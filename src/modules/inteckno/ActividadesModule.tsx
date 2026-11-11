@@ -151,6 +151,7 @@ export const ActividadesModule: React.FC = () => {
 
   // Modal de Detalle / Edición / Checklist de Tarea
   const [selectedTodoForModal, setSelectedTodoForModal] = useState<TodoItem | null>(null);
+  const [todoToCompleteConfirm, setTodoToCompleteConfirm] = useState<TodoItem | null>(null);
   const [newSubtaskText, setNewSubtaskText] = useState('');
   const [isAnalyzingPhoto, setIsAnalyzingPhoto] = useState(false);
   const [m365SyncFeedback, setM365SyncFeedback] = useState<{ todoId: string; msg: string; success: boolean } | null>(null);
@@ -187,23 +188,14 @@ export const ActividadesModule: React.FC = () => {
   const filteredTodos = useMemo(() => {
     return todos
       .filter((t) => {
-        if (activeFilter === 'mine') {
-          return t.assignedToUserId === currentUser.id || t.userId === currentUser.id;
-        }
-        if (activeFilter === 'pending') {
-          return !t.completed && (t.status === 'pendiente' || !t.status);
-        }
-        if (activeFilter === 'in_progress') {
-          return t.status === 'en_curso';
-        }
-        if (activeFilter === 'in_review') {
-          return t.status === 'en_revision';
-        }
-        if (activeFilter === 'completed') {
-          return t.completed || t.status === 'completada';
-        }
         if (activeFilter === 'high') {
-          return t.priority === 'alta';
+          return t.priority === 'alta' && !t.completed && t.status !== 'completada';
+        }
+        if (activeFilter === 'all') {
+          return !t.completed && t.status !== 'completada';
+        }
+        if (activeFilter === 'mine') {
+          return (!t.completed && t.status !== 'completada') && (t.assignedToUserId === currentUser.id || t.userId === currentUser.id);
         }
         return true;
       })
@@ -226,10 +218,11 @@ export const ActividadesModule: React.FC = () => {
 
   // Contadores para KPIs
   const totalPending = todos.filter((t) => !t.completed && (!t.status || t.status === 'pendiente')).length;
-  const totalInProgress = todos.filter((t) => t.status === 'en_curso').length;
-  const totalInReview = todos.filter((t) => t.status === 'en_revision').length;
+  const totalInProgress = todos.filter((t) => !t.completed && t.status === 'en_curso').length;
+  const totalInReview = todos.filter((t) => !t.completed && t.status === 'en_revision').length;
   const totalCompleted = todos.filter((t) => t.completed || t.status === 'completada').length;
-  const totalHigh = todos.filter((t) => t.priority === 'alta').length;
+  const totalHigh = todos.filter((t) => t.priority === 'alta' && !t.completed && t.status !== 'completada').length;
+  const totalActive = todos.filter((t) => !t.completed && t.status !== 'completada').length;
 
   // Manejo de creación manual de tarea
   const handleAddTodo = (e: React.FormEvent) => {
@@ -270,6 +263,14 @@ export const ActividadesModule: React.FC = () => {
 
   // Cambio de estado rápido en Kanban
   const handleMoveStatus = (todoId: string, newStatus: TodoStatus) => {
+    if (newStatus === 'completada') {
+      const targetTodo = todos.find((t) => t.id === todoId);
+      if (targetTodo) {
+        setTodoToCompleteConfirm(targetTodo);
+        return;
+      }
+    }
+
     const isCompleted = newStatus === 'completada';
     updateTodo(todoId, {
       status: newStatus,
@@ -277,6 +278,18 @@ export const ActividadesModule: React.FC = () => {
       completedAt: isCompleted ? new Date().toISOString() : undefined,
       completedBy: isCompleted ? currentUser.name : undefined,
     });
+  };
+
+  const handleConfirmCompletion = () => {
+    if (!todoToCompleteConfirm) return;
+    updateTodo(todoToCompleteConfirm.id, {
+      status: 'completada',
+      completed: true,
+      completedAt: new Date().toISOString(),
+      completedBy: currentUser.name,
+    });
+    notify?.('success', 'Actividad Finalizada', `La actividad "${todoToCompleteConfirm.title}" ha sido completada y retirada del tablero.`);
+    setTodoToCompleteConfirm(null);
   };
 
   // Sincronización individual con Microsoft To Do
@@ -876,7 +889,7 @@ export const ActividadesModule: React.FC = () => {
                   : 'bg-slate-100 dark:bg-slate-800 text-gray-600 dark:text-gray-300 hover:bg-slate-200'
               }`}
             >
-              Todas ({todos.length})
+              Activas ({totalActive})
             </button>
             <button
               onClick={() => setActiveFilter('mine')}
@@ -972,10 +985,10 @@ export const ActividadesModule: React.FC = () => {
       </div>
 
       {/* ========================================================================= */}
-      {/* MODO 1: TABLERO KANBAN OPERATIVO (4 COLUMNAS) */}
+      {/* MODO 1: TABLERO KANBAN OPERATIVO */}
       {/* ========================================================================= */}
       {viewMode === 'kanban' && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-start">
+        <div className={`grid grid-cols-1 sm:grid-cols-2 ${activeFilter === 'completed' ? 'lg:grid-cols-4' : 'lg:grid-cols-3'} gap-4 items-start`}>
           {/* COLUMNA 1: POR INICIAR */}
           <div className="bg-slate-100/80 dark:bg-slate-800/40 rounded-2xl p-3.5 space-y-3 min-h-[500px]">
             <div className="flex items-center justify-between pb-1 border-b border-slate-200/80 dark:border-slate-700/80">
@@ -1071,36 +1084,38 @@ export const ActividadesModule: React.FC = () => {
             </div>
           </div>
 
-          {/* COLUMNA 4: COMPLETADA */}
-          <div className="bg-emerald-50/70 dark:bg-emerald-950/20 rounded-2xl p-3.5 space-y-3 min-h-[500px] border border-emerald-100/80 dark:border-emerald-900/40">
-            <div className="flex items-center justify-between pb-1 border-b border-emerald-200/60 dark:border-emerald-800/60">
-              <div className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-                <h4 className="text-xs font-black text-emerald-900 dark:text-emerald-200 uppercase tracking-wider">
-                  Completadas
-                </h4>
+          {/* COLUMNA 4: COMPLETADA (Histórico visible cuando se filtra por 'Completadas') */}
+          {activeFilter === 'completed' && (
+            <div className="bg-emerald-50/70 dark:bg-emerald-950/20 rounded-2xl p-3.5 space-y-3 min-h-[500px] border border-emerald-100/80 dark:border-emerald-900/40">
+              <div className="flex items-center justify-between pb-1 border-b border-emerald-200/60 dark:border-emerald-800/60">
+                <div className="flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+                  <h4 className="text-xs font-black text-emerald-900 dark:text-emerald-200 uppercase tracking-wider">
+                    Completadas
+                  </h4>
+                </div>
+                <span className="min-w-[22px] h-[20px] px-1.5 text-[10px] font-bold rounded-full bg-white dark:bg-slate-700 text-emerald-800 dark:text-emerald-300 flex items-center justify-center shrink-0 shadow-2xs">
+                  {todos.filter((t) => t.status === 'completada' || t.completed).length}
+                </span>
               </div>
-              <span className="min-w-[22px] h-[20px] px-1.5 text-[10px] font-bold rounded-full bg-white dark:bg-slate-700 text-emerald-800 dark:text-emerald-300 flex items-center justify-center shrink-0 shadow-2xs">
-                {filteredTodos.filter((t) => t.status === 'completada' || t.completed).length}
-              </span>
-            </div>
 
-            <div className="space-y-2.5">
-              {filteredTodos
-                .filter((t) => t.status === 'completada' || t.completed)
-                .map((todo) => (
-                  <KanbanTaskCard
-                    key={todo.id}
-                    todo={todo}
-                    onOpenModal={() => setSelectedTodoForModal(todo)}
-                    onMoveLeft={() => handleMoveStatus(todo.id, 'en_revision')}
-                    onSyncM365={() => handleSyncToMicrosoftToDo(todo)}
-                    onProjectCalendar={() => handleProjectInCalendar(todo)}
-                    onDelete={() => setTodoToDelete(todo)}
-                  />
-                ))}
+              <div className="space-y-2.5">
+                {todos
+                  .filter((t) => t.status === 'completada' || t.completed)
+                  .map((todo) => (
+                    <KanbanTaskCard
+                      key={todo.id}
+                      todo={todo}
+                      onOpenModal={() => setSelectedTodoForModal(todo)}
+                      onMoveLeft={() => handleMoveStatus(todo.id, 'en_revision')}
+                      onSyncM365={() => handleSyncToMicrosoftToDo(todo)}
+                      onProjectCalendar={() => handleProjectInCalendar(todo)}
+                      onDelete={() => setTodoToDelete(todo)}
+                    />
+                  ))}
+              </div>
             </div>
-          </div>
+          )}
         </div>
       )}
 
@@ -1898,6 +1913,54 @@ export const ActividadesModule: React.FC = () => {
                 className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 font-bold text-xs cursor-pointer"
               >
                 Cerrar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal de Confirmación para Finalizar / Completar Actividad */}
+      {todoToCompleteConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-6 shadow-2xl border border-emerald-100 dark:border-emerald-900/50 space-y-4">
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 rounded-2xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                <CheckCircle2 size={26} />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-gray-900 dark:text-white">
+                  ¿Completar esta actividad?
+                </h3>
+                <p className="text-xs text-gray-500">
+                  La tarea se marcará como finalizada y se retirará del tablero operativo activo.
+                </p>
+              </div>
+            </div>
+
+            <div className="p-3 bg-slate-50 dark:bg-slate-800 rounded-2xl border border-slate-200/70 dark:border-slate-700 text-xs space-y-1">
+              <span className="font-bold text-gray-800 dark:text-gray-200 block">
+                {todoToCompleteConfirm.title}
+              </span>
+              <span className="text-[11px] text-gray-400 block">
+                Responsable: {todoToCompleteConfirm.assignedToName || 'No asignado'} • Proyecto: {todoToCompleteConfirm.projectCode || 'General'}
+              </span>
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => setTodoToCompleteConfirm(null)}
+                className="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-gray-700 dark:text-gray-300 text-xs font-bold transition-all cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmCompletion}
+                className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 cursor-pointer active:scale-95"
+              >
+                <Check size={14} />
+                <span>Sí, Marcar Completada</span>
               </button>
             </div>
           </div>
