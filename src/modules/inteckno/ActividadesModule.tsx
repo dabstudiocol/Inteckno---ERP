@@ -203,12 +203,12 @@ export const ActividadesModule: React.FC = () => {
           return t.completed || t.status === 'completada';
         }
         if (activeFilter === 'high') {
-          return t.priority === 'alta' && !t.completed && t.status !== 'completada';
+          return t.priority === 'alta';
         }
         return true;
       })
       .filter((t) => {
-        if (selectedProjectFilter === 'all') return true;
+        if (!selectedProjectFilter || selectedProjectFilter === 'all') return true;
         return t.projectCode === selectedProjectFilter;
       })
       .filter((t) => {
@@ -229,7 +229,7 @@ export const ActividadesModule: React.FC = () => {
   const totalInProgress = todos.filter((t) => t.status === 'en_curso').length;
   const totalInReview = todos.filter((t) => t.status === 'en_revision').length;
   const totalCompleted = todos.filter((t) => t.completed || t.status === 'completada').length;
-  const totalHigh = todos.filter((t) => t.priority === 'alta' && !t.completed && t.status !== 'completada').length;
+  const totalHigh = todos.filter((t) => t.priority === 'alta').length;
 
   // Manejo de creación manual de tarea
   const handleAddTodo = (e: React.FormEvent) => {
@@ -927,11 +927,13 @@ export const ActividadesModule: React.FC = () => {
                 value={selectedProjectFilter}
                 options={[
                   { id: 'all', name: 'Todos los proyectos' },
+                  { id: 'HSEQ-TRANSVERSAL', name: 'HSEQ / SST Transversal' },
+                  { id: 'TALENTO-HUMANO', name: 'Talento Humano' },
+                  { id: 'DOCS-CORP', name: 'Corporativo & General' },
                   ...projects.map((p) => ({ id: p.code, name: `${p.code} - ${p.name}` })),
                 ]}
                 onChange={(val) => setSelectedProjectFilter(val || 'all')}
                 placeholder="Filtrar proyecto..."
-                
               />
             </div>
 

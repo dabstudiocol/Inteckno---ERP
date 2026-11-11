@@ -40,6 +40,7 @@ export const UserLoginAlertsModal: React.FC<UserLoginAlertsModalProps> = ({
     milestones,
     notifications,
     todos,
+    updateTodo,
     markNotificationAsRead,
     markAllNotificationsAsRead,
     canUndo,
@@ -270,18 +271,37 @@ export const UserLoginAlertsModal: React.FC<UserLoginAlertsModalProps> = ({
                         </div>
                       </div>
 
-                      {/* Botón de Acción Específica con Redirección Inmediata */}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onClose();
-                          onNavigateToAction(action.moduleId, action.actionType, action.payload);
-                        }}
-                        className="w-full sm:w-auto justify-center px-3.5 py-2 rounded-xl bg-[#003650] hover:bg-[#00283c] text-white text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 shadow-2xs active:scale-95 cursor-pointer"
-                      >
-                        <span>{action.actionLabel}</span>
-                        <ArrowRight size={13} />
-                      </button>
+                      {/* Botón de Acción Específica con Redirección Inmediata y Chulito para Tareas */}
+                      <div className="flex items-center gap-1.5 shrink-0 w-full sm:w-auto">
+                        {action.moduleId === 'actividades' && action.payload?.todoId && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              updateTodo(action.payload.todoId, {
+                                completed: true,
+                                status: 'completada',
+                              });
+                            }}
+                            title="Marcar tarea como completada"
+                            className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all flex items-center gap-1 shadow-2xs active:scale-95 cursor-pointer"
+                          >
+                            <Check size={14} />
+                            <span>Completar</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onClose();
+                            onNavigateToAction(action.moduleId, action.actionType, action.payload);
+                          }}
+                          className="flex-1 sm:flex-none justify-center px-3.5 py-2 rounded-xl bg-[#003650] hover:bg-[#00283c] text-white text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 shadow-2xs active:scale-95 cursor-pointer"
+                        >
+                          <span>{action.actionLabel}</span>
+                          <ArrowRight size={13} />
+                        </button>
+                      </div>
                     </div>
                   </div>
                 ))

@@ -336,14 +336,30 @@ function mergeEntitiesNonDestructive<T extends { id?: string; email?: string; up
         result.push(remote);
       } else {
         // Reconciliación por marca de tiempo para preservar cambios locales más recientes
+        // Si localmente ya se marcó como completada, se preserva ese estado de finalización
+        const localIsCompleted = (local as any).completed === true || (local as any).status === 'completada';
+        const remoteIsCompleted = (remote as any).completed === true || (remote as any).status === 'completada';
+
         const localTime = new Date(local.updatedAt || local.completedAt || 0).getTime();
         const remoteTime = new Date(remote.updatedAt || remote.completedAt || 0).getTime();
 
+        let merged: T;
         if (localTime > remoteTime) {
-          result.push({ ...remote, ...local });
+          merged = { ...remote, ...local };
         } else {
-          result.push({ ...local, ...remote });
+          merged = { ...local, ...remote };
         }
+
+        // Blindaje: si alguna de las dos fuentes ya estaba completada, no des-completar
+        if (localIsCompleted || remoteIsCompleted) {
+          merged = {
+            ...merged,
+            completed: true,
+            status: 'completada',
+            completedAt: (local as any).completedAt || (remote as any).completedAt || (local as any).updatedAt || new Date().toISOString(),
+          };
+        }
+        result.push(merged);
       }
     }
   }
