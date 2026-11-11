@@ -188,6 +188,9 @@ export const ActividadesModule: React.FC = () => {
   const filteredTodos = useMemo(() => {
     return todos
       .filter((t) => {
+        if (activeFilter === 'completed') {
+          return t.completed || t.status === 'completada';
+        }
         if (activeFilter === 'high') {
           return t.priority === 'alta' && !t.completed && t.status !== 'completada';
         }
@@ -196,6 +199,12 @@ export const ActividadesModule: React.FC = () => {
         }
         if (activeFilter === 'mine') {
           return (!t.completed && t.status !== 'completada') && (t.assignedToUserId === currentUser.id || t.userId === currentUser.id);
+        }
+        if (activeFilter === 'in_progress') {
+          return !t.completed && t.status === 'en_curso';
+        }
+        if (activeFilter === 'in_review') {
+          return !t.completed && t.status === 'en_revision';
         }
         return true;
       })
@@ -637,36 +646,60 @@ export const ActividadesModule: React.FC = () => {
       {/* TARJETAS RESUMEN DE ACTIVIDADES (KPIs) */}
       {/* ========================================================================= */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3.5">
-        <div className="bg-white dark:bg-slate-900 p-4 rounded-[22px] shadow-2xs">
+        <div
+          onClick={() => setActiveFilter('all')}
+          className="bg-white dark:bg-slate-900 p-4 rounded-[22px] shadow-2xs hover:shadow-xs transition-all cursor-pointer border border-transparent hover:border-slate-300"
+          title="Ver actividades pendientes y en curso"
+        >
           <span className="text-[11px] font-semibold text-gray-400 block">Total Actividades</span>
-          <span className="text-2xl font-black text-gray-900 dark:text-white mt-1 block">{todos.length}</span>
-          <span className="text-[10px] text-gray-400 mt-0.5 block">Compromisos registrados</span>
+          <span className="text-2xl font-black text-gray-900 dark:text-white mt-1 block">{totalActive}</span>
+          <span className="text-[10px] text-gray-400 mt-0.5 block">Compromisos activos</span>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 p-4 rounded-[22px] shadow-2xs">
+        <div
+          onClick={() => setActiveFilter('all')}
+          className="bg-white dark:bg-slate-900 p-4 rounded-[22px] shadow-2xs hover:shadow-xs transition-all cursor-pointer border border-transparent hover:border-slate-300"
+          title="Ver actividades por iniciar"
+        >
           <span className="text-[11px] font-semibold text-gray-400 block">Por Iniciar</span>
           <span className="text-2xl font-black text-slate-700 dark:text-slate-300 mt-1 block">{totalPending}</span>
           <span className="text-[10px] text-slate-500 font-semibold mt-0.5 block">Listas para arranque</span>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 p-4 rounded-[22px] shadow-2xs">
+        <div
+          onClick={() => setActiveFilter('in_progress')}
+          className="bg-white dark:bg-slate-900 p-4 rounded-[22px] shadow-2xs hover:shadow-xs transition-all cursor-pointer border border-transparent hover:border-sky-300"
+          title="Ver actividades en curso"
+        >
           <span className="text-[11px] font-semibold text-gray-400 block">En Curso / Campo</span>
           <span className="text-2xl font-black text-[#00668F] dark:text-sky-400 mt-1 block">{totalInProgress}</span>
           <span className="text-[10px] text-[#00668F] font-semibold mt-0.5 block">Técnicos ejecutando</span>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 p-4 rounded-[22px] shadow-2xs">
+        <div
+          onClick={() => setActiveFilter('high')}
+          className="bg-white dark:bg-slate-900 p-4 rounded-[22px] shadow-2xs hover:shadow-xs transition-all cursor-pointer border border-transparent hover:border-rose-300"
+          title="Ver actividades de alta prioridad"
+        >
           <span className="text-[11px] font-semibold text-gray-400 block">Alta Prioridad</span>
           <span className="text-2xl font-black text-rose-600 mt-1 block">{totalHigh}</span>
           <span className="text-[10px] text-rose-500 font-semibold mt-0.5 block">Atención urgente</span>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 p-4 rounded-[22px] shadow-2xs col-span-2 sm:col-span-1">
+        <div
+          onClick={() => setActiveFilter('completed')}
+          className={`bg-white dark:bg-slate-900 p-4 rounded-[22px] shadow-2xs hover:shadow-xs transition-all cursor-pointer col-span-2 sm:col-span-1 border ${
+            activeFilter === 'completed'
+              ? 'border-emerald-500 bg-emerald-50/20 dark:bg-emerald-950/20'
+              : 'border-transparent hover:border-emerald-300'
+          }`}
+          title="Hacer clic para ver el historial de actividades completadas"
+        >
           <span className="text-[11px] font-semibold text-gray-400 block">Completadas</span>
           <span className="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1 block">
             {totalCompleted}
           </span>
-          <span className="text-[10px] text-emerald-600 font-semibold mt-0.5 block">Cierres conformes</span>
+          <span className="text-[10px] text-emerald-600 font-semibold mt-0.5 block">Ver historial de cierres</span>
         </div>
       </div>
 
