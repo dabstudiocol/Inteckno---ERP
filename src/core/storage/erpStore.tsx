@@ -1503,13 +1503,14 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           prev.currentUser ||
           mergedUsers[0];
 
-        // Blindaje de Recuperación Durable Universal: Rescata SOLPEDs, OCs, proyectos y registros si existían en IndexedDB
+        // Blindaje de Recuperación Durable Universal: Rescata SOLPEDs, OCs, proyectos, actividades y registros si existían en IndexedDB
         const restoredRequisitions = mergeEntitiesNonDestructive(prev.requisitions, idbState.requisitions);
         const restoredPOs = mergeEntitiesNonDestructive(prev.purchaseOrders, idbState.purchaseOrders);
         const restoredProjects = mergeEntitiesNonDestructive(prev.projects, idbState.projects);
         const restoredTimesheets = mergeEntitiesNonDestructive(prev.timesheets, idbState.timesheets);
         const restoredExpenses = mergeEntitiesNonDestructive(prev.expenses, idbState.expenses);
         const restoredOpportunities = mergeEntitiesNonDestructive(prev.opportunities, idbState.opportunities);
+        const restoredTodos = mergeEntitiesNonDestructive(prev.todos, idbState.todos);
 
         return {
           ...prev,
@@ -1522,6 +1523,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           timesheets: restoredTimesheets,
           expenses: restoredExpenses,
           opportunities: restoredOpportunities,
+          todos: restoredTodos,
         };
       });
     });
@@ -6549,10 +6551,23 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         createdAt: new Date().toISOString(),
         ...extra,
       };
-      setState((prev) => ({
-        ...prev,
-        todos: [newTodo, ...prev.todos],
-      }));
+      setState((prev) => {
+        const nextTodos = [newTodo, ...prev.todos];
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...prev, todos: nextTodos }));
+        } catch (e) {}
+        saveStateToIdb({ ...prev, todos: nextTodos }).catch(console.warn);
+        syncModuleToCloud('productivity', {
+          todos: nextTodos,
+          calendarEvents: prev.calendarEvents,
+          documents: prev.documents,
+          chatGroups: prev.chatGroups,
+        }, prev.currentUser?.id || 'USR-01').catch(console.warn);
+        return {
+          ...prev,
+          todos: nextTodos,
+        };
+      });
       if (state.currentUser) {
         undoRedoService.recordAction({
           userId: state.currentUser.id,
@@ -6598,15 +6613,17 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return t;
       });
 
-      // Sincronización inmediata a la nube y almacenamiento durable
-      if (isCloudLoadedRef.current) {
-        syncModuleToCloud('productivity', {
-          todos: updatedTodos,
-          calendarEvents: prev.calendarEvents,
-          documents: prev.documents,
-          chatGroups: prev.chatGroups,
-        }, prev.currentUser?.id || 'USR-01').catch(console.warn);
-      }
+      // Sincronización inmediata síncrona/durable a local y a la nube
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...prev, todos: updatedTodos }));
+      } catch (e) {}
+      saveStateToIdb({ ...prev, todos: updatedTodos }).catch(console.warn);
+      syncModuleToCloud('productivity', {
+        todos: updatedTodos,
+        calendarEvents: prev.calendarEvents,
+        documents: prev.documents,
+        chatGroups: prev.chatGroups,
+      }, prev.currentUser?.id || 'USR-01').catch(console.warn);
 
       return {
         ...prev,
@@ -6633,15 +6650,17 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return t;
       });
 
-      // Sincronización inmediata a la nube y almacenamiento durable
-      if (isCloudLoadedRef.current) {
-        syncModuleToCloud('productivity', {
-          todos: updatedTodos,
-          calendarEvents: prev.calendarEvents,
-          documents: prev.documents,
-          chatGroups: prev.chatGroups,
-        }, prev.currentUser?.id || 'USR-01').catch(console.warn);
-      }
+      // Sincronización inmediata síncrona/durable a local y a la nube
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...prev, todos: updatedTodos }));
+      } catch (e) {}
+      saveStateToIdb({ ...prev, todos: updatedTodos }).catch(console.warn);
+      syncModuleToCloud('productivity', {
+        todos: updatedTodos,
+        calendarEvents: prev.calendarEvents,
+        documents: prev.documents,
+        chatGroups: prev.chatGroups,
+      }, prev.currentUser?.id || 'USR-01').catch(console.warn);
 
       return {
         ...prev,
@@ -6665,10 +6684,23 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           previousData: target,
         });
       }
-      setState((prev) => ({
-        ...prev,
-        todos: prev.todos.filter((t) => t.id !== id),
-      }));
+      setState((prev) => {
+        const remainingTodos = prev.todos.filter((t) => t.id !== id);
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...prev, todos: remainingTodos }));
+        } catch (e) {}
+        saveStateToIdb({ ...prev, todos: remainingTodos }).catch(console.warn);
+        syncModuleToCloud('productivity', {
+          todos: remainingTodos,
+          calendarEvents: prev.calendarEvents,
+          documents: prev.documents,
+          chatGroups: prev.chatGroups,
+        }, prev.currentUser?.id || 'USR-01').catch(console.warn);
+        return {
+          ...prev,
+          todos: remainingTodos,
+        };
+      });
       notify('info', 'Actividad Eliminada', 'La tarea fue eliminada de compromisos operativos.');
     },
     [state.todos, state.currentUser, notify]
