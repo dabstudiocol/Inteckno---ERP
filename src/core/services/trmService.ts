@@ -111,6 +111,30 @@ export async function fetchLiveTRM(forceRefresh: boolean = false): Promise<numbe
 
   // Intento 1: API de tipos de cambio oficial en vivo
   try {
+    const response = await fetch('https://www.datos.gov.co/resource/32sa-8pi3.json?$limit=5&$order=vigenciahasta%20DESC', { headers: { Accept: 'application/json' }, cache: 'no-cache' });
+    if (response.ok) {
+      const data = await response.json();
+      if (Array.isArray(data) && data.length > 0 && data[0].valor) {
+        const rate = parseFloat(data[0].valor);
+        if (!isNaN(rate) && rate >= 2500) {
+          const cachePayload: TRMCacheData = {
+            rate: Math.round(rate * 100) / 100,
+            date: data[0].vigenciahasta ? data[0].vigenciahasta.split('T')[0] : todayStr,
+            source: 'superfinanciera_api',
+            lastUpdated: Date.now(),
+          };
+          localStorage.setItem(TRM_CACHE_KEY, JSON.stringify(cachePayload));
+          window.dispatchEvent(new CustomEvent('inteckno_trm_updated', { detail: cachePayload }));
+          return cachePayload.rate;
+        }
+      }
+    }
+  } catch (err) {
+    // try fallback api
+  }
+
+  // Intento 2 (Fallback): API de tipos de cambio internacional
+  try {
     const response = await fetch('https://open.er-api.com/v6/latest/USD', { cache: 'no-cache' });
     if (response.ok) {
       const json = await response.json();
