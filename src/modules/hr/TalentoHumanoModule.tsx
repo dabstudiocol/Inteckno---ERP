@@ -1796,8 +1796,8 @@ export const TalentoHumanoModule: React.FC<TalentoHumanoProps> = ({ initialTab =
                   <th className="p-3 text-center">Horas Base</th>
                   <th className="p-3 text-right">Extras & Recargos (Ley 2101)</th>
                   <th className="p-3 text-right">Viáticos Campo</th>
-                  <th className="p-3 text-right text-rose-700">Deducciones (8%)</th>
-                  <th className="p-3 text-right font-bold text-gray-900">Neto a Liquidar</th>
+                  <th className="p-3 text-right">Deducciones (8%)</th>
+                  <th className="p-3 text-right font-bold !text-white">Neto a Liquidar</th>
                   <th className="p-3 text-right">Desprendible</th>
                 </tr>
               </thead>

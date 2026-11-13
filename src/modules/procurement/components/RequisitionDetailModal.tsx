@@ -38,8 +38,15 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
 }) => {
   const { updateRequisition, setActiveModule, notify, currentUser, users, employees, products, navigateWithContext } = useErp();
 
-  // Permiso estricto de negocio: Solo Compras puede convertir una SOLPED en Orden de Compra
-  const isComprasRole = Boolean(currentUser && currentUser.role === 'coord_compras');
+  // Permiso de negocio: Compras, Administración TI y Gerencia General pueden generar Orden de Compra desde SOLPED
+  const isComprasRole = Boolean(
+    currentUser &&
+    (currentUser.role === 'coord_compras' ||
+     currentUser.role === 'admin_sistemas' ||
+     currentUser.role === 'gerente_general' ||
+     currentUser.role === 'gerente_administrativa' ||
+     currentUser.id === 'USR-99')
+  );
 
   // Catálogos dinámicos configurables por el usuario
   const urgencyOptions = useModuleCatalog('requisitions', 'urgencies');

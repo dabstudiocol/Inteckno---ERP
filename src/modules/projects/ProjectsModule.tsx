@@ -879,8 +879,8 @@ export const ProjectsModule: React.FC<ProjectsModuleProps> = ({ initialView }) =
       ) : viewMode === 'table' ? (
         /* TABLE VIEW */
         <div className="bg-white rounded-2xl p-3">
-          <div className="w-full">
-            <table className="w-full table-fixed text-left text-xs">
+          <div className="w-full overflow-x-auto">
+            <table className="w-full min-w-[980px] table-fixed text-left text-xs">
               <colgroup>
                 <col className="w-[16%]" />
                 <col className="w-[13%]" />

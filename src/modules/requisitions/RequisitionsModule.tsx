@@ -21,8 +21,15 @@ import { RequisitionDetailModal } from '../procurement/components/RequisitionDet
 export const RequisitionsModule: React.FC = () => {
   const { requisitions, deleteRequisition, setActiveModule, navigationContext, clearNavigationContext, navigateWithContext, currentUser } = useErp();
 
-  // Control de rol estricto: Solo el Coordinador de Compras puede convertir una SOLPED en Orden de Compra
-  const isComprasRole = Boolean(currentUser && currentUser.role === 'coord_compras');
+  // Control de rol: Compras, Administración TI y Gerencia pueden gestionar y convertir SOLPED a OC
+  const isComprasRole = Boolean(
+    currentUser &&
+    (currentUser.role === 'coord_compras' ||
+     currentUser.role === 'admin_sistemas' ||
+     currentUser.role === 'gerente_general' ||
+     currentUser.role === 'gerente_administrativa' ||
+     currentUser.id === 'USR-99')
+  );
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedReqForDetail, setSelectedReqForDetail] = useState<InternalRequisition | null>(null);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);

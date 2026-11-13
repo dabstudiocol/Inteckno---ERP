@@ -310,13 +310,17 @@ thead th,
 main thead th,
 table thead th,
 main table thead th,
-thead th span,
-main thead th span,
-thead th div,
-main thead th div {
+thead th *,
+main thead th * {
   color: #FFFFFF !important;
   font-weight: 800 !important;
   letter-spacing: 0.05em !important;
+}
+
+thead th,
+main thead th,
+table thead th,
+main table thead th {
   padding-top: 11px !important;
   padding-bottom: 11px !important;
 }
