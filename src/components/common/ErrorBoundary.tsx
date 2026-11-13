@@ -22,6 +22,17 @@ export class ErrorBoundary extends Component<Props, State> {
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     console.error('ErrorBoundary atrapó un error no controlado:', error, errorInfo);
+    // Si el error es por un chunk desactualizado tras un despliegue reciente de Vite, auto-recargar de inmediato
+    const msg = error?.message || '';
+    if (msg.includes('Failed to fetch dynamically imported module') || msg.includes('Importing a module script failed')) {
+      const key = 'inteckno_chunk_reload_ts';
+      const lastReload = Number(sessionStorage.getItem(key) || 0);
+      const now = Date.now();
+      if (now - lastReload > 8000) {
+        sessionStorage.setItem(key, String(now));
+        window.location.reload();
+      }
+    }
   }
 
   public handleReset = () => {
