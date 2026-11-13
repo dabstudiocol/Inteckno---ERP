@@ -1,5 +1,7 @@
-import React, { useRef, useState, useEffect } from 'react';
+import React, { useRef, useState, useEffect, useMemo } from 'react';
 import { PenTool, RotateCcw, Check, X, ShieldCheck } from 'lucide-react';
+import { useErp } from '../../../core/storage/erpStore';
+import { CreatableSelect } from '../../../components/common/CreatableSelect';
 
 interface BiometricSignatureModalProps {
   isOpen: boolean;
@@ -25,6 +27,30 @@ export const BiometricSignatureModal: React.FC<BiometricSignatureModalProps> = (
   defaultSignerName = '',
   defaultSignerDoc = '',
 }) => {
+  const { employees, users } = useErp();
+  const peopleOptions = useMemo(() => {
+    const map = new Map<string, { id: string; name: string; doc: string }>();
+    (employees || []).forEach((e) => {
+      if (e.name) {
+        map.set(e.name.toLowerCase(), {
+          id: e.name,
+          name: e.name,
+          doc: (e as any).nationalId || (e as any).cedula || (e as any).documentNumber || '',
+        });
+      }
+    });
+    (users || []).forEach((u) => {
+      if (u.name && !map.has(u.name.toLowerCase())) {
+        map.set(u.name.toLowerCase(), {
+          id: u.name,
+          name: u.name,
+          doc: (u as any).nationalId || (u as any).cedula || (u as any).documentNumber || '',
+        });
+      }
+    });
+    return Array.from(map.values());
+  }, [employees, users]);
+
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [isDrawing, setIsDrawing] = useState(false);
   const [hasDrawn, setHasDrawn] = useState(false);
@@ -128,14 +154,19 @@ export const BiometricSignatureModal: React.FC<BiometricSignatureModalProps> = (
         <div className="p-5 space-y-4 text-xs">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="font-bold text-gray-700 block mb-1">Nombre del Responsable de lo que sale</label>
-              <input
-                type="text"
-                required
+              <label className="font-bold text-gray-700 block mb-1">Responsable de la entrega</label>
+              <CreatableSelect
                 value={signerName}
-                onChange={(e) => setSignerName(e.target.value)}
-                placeholder="Ej. Jorge Luis Orozco Genez"
-                className="w-full p-2.5 rounded-xl border border-gray-200 bg-slate-50 focus:bg-white focus:outline-hidden focus:border-[#00668F]"
+                options={peopleOptions.map((p) => ({ id: p.name, name: p.name }))}
+                onChange={(val) => {
+                  setSignerName(val);
+                  const found = peopleOptions.find((p) => p.name.toLowerCase() === val.toLowerCase());
+                  if (found?.doc) {
+                    setSignerDoc(found.doc);
+                  }
+                }}
+                placeholder="Seleccionar o escribir responsable..."
+                allowCustomText={true}
               />
             </div>
             <div>
