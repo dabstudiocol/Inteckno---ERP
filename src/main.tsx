@@ -26,10 +26,23 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
 // Register Service Worker for PWA Add-to-Home-Screen support
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {
+    let refreshing = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!refreshing) {
+        refreshing = true;
+        window.location.reload();
+      }
+    });
+
     navigator.serviceWorker
-      .register('/sw.js')
+      .register('/sw.js', { updateViaCache: 'none' })
       .then((registration) => {
         console.log('[PWA] ServiceWorker registered with scope:', registration.scope);
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') {
+            registration.update().catch(() => {});
+          }
+        });
       })
       .catch((error) => {
         console.error('[PWA] ServiceWorker registration failed:', error);
