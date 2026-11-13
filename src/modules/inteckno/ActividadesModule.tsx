@@ -1749,7 +1749,7 @@ export const ActividadesModule: React.FC = () => {
                 actionLabel = 'Ir a Documentos SST';
                 if (!instructions) instructions = 'Ingresa al módulo de Documentos para leer, descargar y firmar la Política SST y el Reglamento Interno de Trabajo.';
               } else if (codeUpper === 'TALENTO-HUMANO' || titleLower.includes('vinculación') || titleLower.includes('vinculacion') || titleLower.includes('alturas') || codeUpper === 'HSEQ-TRANSVERSAL') {
-                targetModule = 'talento_humano';
+                targetModule = 'empleados';
                 actionLabel = 'Ir a Talento Humano & SST';
                 if (!instructions) instructions = 'Abre Talento Humano & SST, busca la ficha del colaborador y carga los documentos de vinculación o certificado de alturas.';
               } else if (selectedTodoForModal.projectCode && !['TALENTO-HUMANO', 'HSEQ-TRANSVERSAL'].includes(codeUpper)) {

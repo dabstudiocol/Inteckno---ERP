@@ -992,7 +992,7 @@ export const UserManagementModule: React.FC = () => {
           <button
             type="button"
             onClick={() => setActiveTab('permisos')}
-            className={`pb-2.5 px-3 text-xs font-bold flex items-center gap-2 border-b-2 transition-all cursor-pointer ${
+            className={`py-2 px-3.5 rounded-xl text-xs font-bold flex items-center gap-2 border-b-2 transition-all cursor-pointer whitespace-nowrap ${
               activeTab === 'permisos'
                 ? 'border-[#00668F] text-[#00668F]'
                 : 'border-transparent text-gray-500 hover:text-gray-900'
@@ -1006,7 +1006,7 @@ export const UserManagementModule: React.FC = () => {
             <button
               type="button"
               onClick={() => setActiveTab('auditoria')}
-              className={`pb-2.5 px-3 text-xs font-bold flex items-center gap-2 border-b-2 transition-all cursor-pointer ${
+              className={`py-2 px-3.5 rounded-xl text-xs font-bold flex items-center gap-2 border-b-2 transition-all cursor-pointer whitespace-nowrap ${
                 activeTab === 'auditoria'
                   ? 'border-[#00668F] text-[#00668F]'
                   : 'border-transparent text-gray-500 hover:text-gray-900'
