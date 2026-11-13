@@ -436,6 +436,13 @@ ${(projects || []).slice(0, 15).map((p: any) => {
   ${costLines.length > 0 ? `* Detalle de Costos:\n${costLines.slice(0, 10).join('\n')}` : '* Sin costos registrados en matriz.'}`;
 }).join('\n')}
 
+TALENTO HUMANO, FINANZAS, PROVEEDORES Y OPERACIÓN GLOBAL:
+- Empleados (${((context as any).employees || []).length}): ${((context as any).employees || []).slice(0, 15).map((e: any) => `${e.name} (${e.role || 'Sin cargo'}, ${e.contractType || 'indefinido'}, Alturas: ${e.heightCertStatus || 'N/A'})`).join(' | ') || 'Ninguno'}
+- Cargos Oficiales (${((context as any).jobPositions || []).length}) | Novedades Nómina (${((context as any).novelties || []).length})
+- Gastos Registrados (${((context as any).expenses || []).length}): ${((context as any).expenses || []).slice(0, 10).map((ex: any) => `${ex.concept || ex.description}: $${Number(ex.amount || 0).toLocaleString('es-CO')} (${ex.status || 'registrado'})`).join(' | ') || 'Ninguno'}
+- Facturación (${((context as any).invoices || []).length} facturas) | Proveedores (${((context as any).suppliers || []).length}) | Remisiones (${((context as any).remissions || []).length})
+- Actividades/Tareas Pendientes (${((context as any).todos || []).filter((t: any) => !t.completed).length}): ${((context as any).todos || []).filter((t: any) => !t.completed).slice(0, 8).map((t: any) => `${t.title} [${t.assignedToName || 'Sin asignar'}]`).join(' | ') || 'Ninguna'}
+
 BITÁCORA Y MOVIMIENTOS RECIENTES DE ALMACÉN (HISTORIAL INMUTABLE):
 ${auditLogsSummary}
 
