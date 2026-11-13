@@ -1637,8 +1637,11 @@ export type ColombianContractType =
   | 'termino_indefinido'
   | 'termino_fijo'
   | 'obra_labor'
+  | 'medio_tiempo'
+  | 'tiempo_parcial_horas'
   | 'prestacion_servicios'
   | 'aprendizaje'
+  | 'practicante_universitario'
   | 'ocasional_transitorio';
 
 // 4. TALENTO HUMANO Y SST

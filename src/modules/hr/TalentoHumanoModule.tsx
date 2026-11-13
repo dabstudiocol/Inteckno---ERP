@@ -788,7 +788,7 @@ export const TalentoHumanoModule: React.FC<TalentoHumanoProps> = ({ initialTab =
                 const effectiveFactor =
                   emp.customFactorPrestacional && emp.customFactorPrestacional > 0
                     ? emp.customFactorPrestacional
-                    : (emp.contractType === "prestacion_servicios" || emp.contractType === "aprendizaje" ? 1.0 : (laborRates.factorPrestacional || 1.52));
+                    : (emp.contractType === "prestacion_servicios" || emp.contractType === "aprendizaje" || emp.contractType === "practicante_universitario" ? 1.0 : (laborRates.factorPrestacional || 1.52));
                 const effectiveDivisor = laborRates.divisorMensual || 210;
                 const hourlyRateCOP = calculateCustomizableHourlyRate(emp, laborRates);
                 const linkedUser = users.find(
@@ -808,7 +808,21 @@ export const TalentoHumanoModule: React.FC<TalentoHumanoProps> = ({ initialTab =
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <p className="text-xs text-[#00668F] font-semibold">{emp.role}</p>
                           <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-sky-50 text-[#00668F] border border-sky-200">
-                            {emp.contractType === "prestacion_servicios" ? "Prestación de Servicios (1.00x)" : (emp.contractType === "aprendizaje" ? "Aprendizaje (1.00x)" : (emp.contractType === "obra_labor" ? "Obra o Labor (1.52x)" : (emp.contractType === "termino_fijo" ? "Término Fijo (1.52x)" : "Indefinido (1.52x)")))}
+                            {emp.contractType === "prestacion_servicios"
+                              ? "Servicios (1.00x)"
+                              : emp.contractType === "medio_tiempo"
+                              ? "Medio Tiempo (105h - 1.52x)"
+                              : emp.contractType === "tiempo_parcial_horas"
+                              ? "Tiempo Parcial (1.52x)"
+                              : emp.contractType === "aprendizaje"
+                              ? "Aprendizaje SENA (1.00x)"
+                              : emp.contractType === "practicante_universitario"
+                              ? "Práctica Univ. (1.00x)"
+                              : emp.contractType === "obra_labor"
+                              ? "Obra o Labor (1.52x)"
+                              : emp.contractType === "termino_fijo"
+                              ? "Término Fijo (1.52x)"
+                              : "Indefinido (1.52x)"}
                           </span>
                         </div>
                         <p className="text-[11px] text-gray-400">{emp.documentId} • {emp.department}</p>
@@ -2408,7 +2422,7 @@ export const TalentoHumanoModule: React.FC<TalentoHumanoProps> = ({ initialTab =
                     value={empForm.contractType || "termino_indefinido"}
                     onChange={(e) => {
                       const ct = e.target.value as any;
-                      const factor = (ct === "prestacion_servicios" || ct === "aprendizaje") ? 1.0 : 1.52;
+                      const factor = (ct === "prestacion_servicios" || ct === "aprendizaje" || ct === "practicante_universitario") ? 1.0 : 1.52;
                       setEmpForm({
                         ...empForm,
                         contractType: ct as any,
@@ -2610,7 +2624,7 @@ export const TalentoHumanoModule: React.FC<TalentoHumanoProps> = ({ initialTab =
                       value={editingEmployee.contractType || "termino_indefinido"}
                       onChange={(e) => {
                         const ct = e.target.value;
-                        const factor = (ct === "prestacion_servicios" || ct === "aprendizaje") ? 1.0 : 1.52;
+                        const factor = (ct === "prestacion_servicios" || ct === "aprendizaje" || ct === "practicante_universitario") ? 1.0 : 1.52;
                         setEditingEmployee({
                           ...editingEmployee,
                           contractType: ct as any,
