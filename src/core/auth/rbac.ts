@@ -416,7 +416,6 @@ export const SYSTEM_HUBS: SystemHub[] = [
     defaultModuleId: 'proyectos',
     subModules: [
       { id: 'proyectos', label: 'Maestro de Proyectos', shortLabel: 'Proyectos', description: 'Control de proyectos STC y EVM', icon: FolderKanban },
-      { id: 'planeacion', label: 'Cronograma Gantt & WBS', shortLabel: 'Gantt WBS', description: 'Ruta crítica y dependencias de obra', icon: CalendarRange },
     ],
   },
   {

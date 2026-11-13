@@ -2471,8 +2471,8 @@ export const TabCostosPresupuesto: React.FC<TabCostosPresupuestoProps> = ({
             </div>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left border-collapse table-fixed">
+          <div className="overflow-x-auto -mx-2 px-2 sm:mx-0 sm:px-0">
+            <table className="w-full min-w-[700px] text-xs text-left border-collapse table-fixed">
               <colgroup>
                 <col className="w-[28%]" />
                 <col />

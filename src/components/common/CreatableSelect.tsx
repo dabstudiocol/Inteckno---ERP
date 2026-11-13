@@ -262,7 +262,7 @@ export const CreatableSelect: React.FC<CreatableSelectProps> = ({
                 inputRef.current?.focus();
               }}
               title="Limpiar y ver todas las opciones"
-              className="p-1 rounded-md text-[#475569] hover:text-white hover:bg-rose-600 transition-colors cursor-pointer"
+              className="w-5 h-5 rounded-full flex items-center justify-center shrink-0 aspect-square text-[#475569] hover:text-white hover:bg-rose-600 transition-colors cursor-pointer"
             >
               <X size={12} />
             </button>
