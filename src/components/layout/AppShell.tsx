@@ -578,23 +578,13 @@ export const AppShell: React.FC<AppShellProps> = ({
           
           {/* Logo y Encabezado de la Empresa */}
           {(!isSidebarCollapsed || isMobileDrawerOpen) ? (
-            <div className="px-4 py-4 flex items-center justify-between min-h-[80px] bg-[#030914]/60">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="h-12 w-14 rounded-2xl bg-[#0B1E38] p-1.5 flex items-center justify-center shrink-0 relative">
-                  <img src="/inteckno-icon.png" alt="Inteckno" className="h-full w-auto max-w-full object-contain" />
-                  <span className="absolute -top-0.5 -right-0.5 flex h-2.5 w-2.5" title="Conexión reactiva en tiempo real">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-cyan-400"></span>
-                  </span>
-                </div>
-                <div className="min-w-0">
-                  <span className="text-lg font-black tracking-wider text-white block leading-none truncate">
-                    INTECKNO
-                  </span>
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#0284C7]/25 text-[#38BDF8] text-[9.5px] font-black uppercase tracking-widest mt-1.5">
-                    ERP OS 3.0
-                  </span>
-                </div>
+            <div className="px-4 py-4 flex items-center justify-between min-h-[84px] bg-[#030914]/60">
+              <div className="flex-1 flex items-center justify-center min-w-0 relative">
+                <img src="/inteckno-icon.png" alt="Inteckno" className="h-14 w-auto max-w-[180px] object-contain" />
+                <span className="absolute top-0 right-1 flex h-2.5 w-2.5" title="Conexión reactiva en tiempo real">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-cyan-400"></span>
+                </span>
               </div>
 
               <div className="flex items-center gap-1 shrink-0">
