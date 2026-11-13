@@ -33,7 +33,15 @@ import { SmartEmployeeSelect } from '../../components/common/SmartEmployeeSelect
 import { SmartProjectItemSelect } from '../../components/common/SmartProjectItemSelect';
 import { formatCOP } from '../../core/services/trmService';
 
-export const TimesheetModule: React.FC = () => {
+interface TimesheetModuleProps {
+  initialProjectId?: string;
+  hideSidebarHeader?: boolean;
+}
+
+export const TimesheetModule: React.FC<TimesheetModuleProps> = ({
+  initialProjectId,
+  hideSidebarHeader = false,
+}) => {
   const {
     timesheets,
     projects,
@@ -51,7 +59,13 @@ export const TimesheetModule: React.FC = () => {
   } = useErp();
 
   // Estado del formulario rápido móvil
-  const [selectedProjectId, setSelectedProjectId] = useState(projects[0]?.id || '');
+  const [selectedProjectId, setSelectedProjectId] = useState(() => initialProjectId || projects[0]?.id || '');
+
+  useEffect(() => {
+    if (initialProjectId) {
+      setSelectedProjectId(initialProjectId);
+    }
+  }, [initialProjectId]);
   const [selectedItemCode, setSelectedItemCode] = useState<string>('');
   const [selectedUserId, setSelectedUserId] = useState(currentUser.id);
   const [hours, setHours] = useState(8);

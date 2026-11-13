@@ -32,6 +32,7 @@ import { TabWbsGantt } from './components/tabs/TabWbsGantt';
 import { TabCostosPresupuesto } from './components/tabs/TabCostosPresupuesto';
 import { TabSuministrosQC } from './components/tabs/TabSuministrosQC';
 import { TabHojaHoras } from './components/tabs/TabHojaHoras';
+import { TimesheetModule } from '../timesheet/TimesheetModule';
 import { TabHseqOffline } from './components/tabs/TabHseqOffline';
 import { TabOrdenesCambio } from './components/tabs/TabOrdenesCambio';
 import { TabDocumentosEntregables } from './components/tabs/TabDocumentosEntregables';
@@ -297,7 +298,7 @@ export const ProjectsModule: React.FC<ProjectsModuleProps> = ({ initialView }) =
         { id: 'wbs', label: 'Plan y Cronograma', icon: <Layers className="w-4 h-4" /> },
         { id: 'costos', label: 'Costos y Presupuesto', icon: <DollarSign className="w-4 h-4" /> },
         { id: 'cuadrilla', label: 'Personal & Staffing (S1..S52)', icon: <Users className="w-4 h-4" /> },
-        { id: 'horas', label: 'Hojas de Horas / Turnos', icon: <Clock className="w-4 h-4" /> },
+        { id: 'horas', label: 'Registro de Horas (HH)', icon: <Clock className="w-4 h-4" /> },
       ];
 
       // 1. MANTENIMIENTO Y MONTAJE ESPECIALIZADO / IMPLEMENTACIÓN STC
@@ -563,13 +564,9 @@ export const ProjectsModule: React.FC<ProjectsModuleProps> = ({ initialView }) =
           )}
 
           {currentTab === 'horas' && (
-            <TabHojaHoras 
-              project={selectedProject} 
-              tasks={projectTasks}
-              erpUsers={users || []}
-              onUpdateProject={handleUpdateCurrentProject}
-              onUpdateTask={(taskId, updates) => updateTask(taskId, updates)}
-            />
+            <div className="space-y-4">
+              <TimesheetModule initialProjectId={selectedProject.id} hideSidebarHeader={true} />
+            </div>
           )}
 
           {currentTab === 'hseq' && (
