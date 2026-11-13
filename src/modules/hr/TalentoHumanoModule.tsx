@@ -2434,9 +2434,12 @@ export const TalentoHumanoModule: React.FC<TalentoHumanoProps> = ({ initialTab =
                     <option value="termino_indefinido">Término Indefinido (CST - Factor 1.52x)</option>
                     <option value="termino_fijo">Término Fijo (CST - Factor 1.52x)</option>
                     <option value="obra_labor">Obra o Labor (CST - Factor 1.52x)</option>
+                    <option value="medio_tiempo">Medio Tiempo (CST - 105h / Factor 1.52x)</option>
+                    <option value="tiempo_parcial_horas">Tiempo Parcial por Horas (Dec. 2616 - Factor 1.52x)</option>
                     <option value="prestacion_servicios">Prestación de Servicios (Civil - Factor 1.00x)</option>
                     <option value="aprendizaje">Contrato de Aprendizaje (SENA - Factor 1.00x)</option>
-                    <option value="ocasional_transitorio">Ocasional o Transitorio (&lt; 30 días)</option>
+                    <option value="practicante_universitario">Pasantía / Prácticas Universitarias (Factor 1.00x)</option>
+                    <option value="ocasional_transitorio">Ocasional o Transitorio (Menos de 30 días)</option>
                   </select>
                 </div>
                 <div className="col-span-2 sm:col-span-1">
@@ -2636,9 +2639,12 @@ export const TalentoHumanoModule: React.FC<TalentoHumanoProps> = ({ initialTab =
                       <option value="termino_indefinido">Término Indefinido (CST - Factor 1.52x)</option>
                       <option value="termino_fijo">Término Fijo (CST - Factor 1.52x)</option>
                       <option value="obra_labor">Obra o Labor (CST - Factor 1.52x)</option>
+                      <option value="medio_tiempo">Medio Tiempo (CST - 105h / Factor 1.52x)</option>
+                      <option value="tiempo_parcial_horas">Tiempo Parcial por Horas (Dec. 2616 - Factor 1.52x)</option>
                       <option value="prestacion_servicios">Prestación de Servicios (Civil - Factor 1.00x)</option>
                       <option value="aprendizaje">Contrato de Aprendizaje (SENA - Factor 1.00x)</option>
-                      <option value="ocasional_transitorio">Ocasional o Transitorio (&lt; 30 días)</option>
+                      <option value="practicante_universitario">Pasantía / Prácticas Universitarias (Factor 1.00x)</option>
+                      <option value="ocasional_transitorio">Ocasional o Transitorio (Menos de 30 días)</option>
                     </select>
                   </div>
                   <div>
