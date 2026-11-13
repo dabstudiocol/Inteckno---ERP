@@ -51,28 +51,33 @@ export function calculateProjectFinancials(
   const matrixPlanned = costMatrix.reduce((sum, item) => sum + (Number(item.plannedTotal) || (Number(item.plannedQuantity) * Number(item.plannedUnitCost)) || 0), 0);
   const matrixActual = costMatrix.reduce((sum, item) => sum + (Number(item.actualTotal) || (Number(item.actualQuantity) * Number(item.actualUnitCost)) || 0), 0);
 
-  if (matrixPlanned > 0) {
-    // Si la matriz detallada incluye rubros con IVA, sumar el IVA calculado
+  // Presupuesto de Oferta (Consolidado de Oferta oficial)
+  const offerBudgetRaw = (project as any).offerBudget;
+  const offerItems = Array.isArray(offerBudgetRaw)
+    ? offerBudgetRaw
+    : Array.isArray(offerBudgetRaw?.items)
+    ? offerBudgetRaw.items
+    : [];
+  
+  const projectCountry = (project as any).country || project.location || 'Colombia';
+  const taxRate = getProjectTaxRate(projectCountry).rate;
+  const offerBaseCost = offerBudgetRaw?.totalBudgetedCost !== undefined
+    ? Number(offerBudgetRaw.totalBudgetedCost)
+    : offerItems.reduce((acc: number, it: any) => acc + (Number(it.budgetPlanned) || 0), 0);
+  const offerTaxableCost = offerItems
+    .filter((it: any) => it.hasIva !== false)
+    .reduce((acc: number, it: any) => acc + (Number(it.budgetPlanned) || 0), 0);
+  const offerIvaCost = Math.round(offerTaxableCost * taxRate);
+  const offerCostWithIva = offerBaseCost + offerIvaCost;
+
+  // Si existe Consolidado de Oferta con costos presupuestados (>0), este es el Presupuesto Planificado de referencia
+  if (offerCostWithIva > 0) {
+    plannedCostPV = offerCostWithIva;
+  } else if (matrixPlanned > 0) {
     const matrixIva = costMatrix.reduce((sum, item) => sum + (item.hasIva ? (Number(item.ivaAmount) || 0) : 0), 0);
     plannedCostPV = matrixPlanned + matrixIva;
   } else {
-    // Si la matriz no está formulada, recurrir al presupuesto de oferta o campo explícito
-    const offerItems = Array.isArray(project.offerBudget) 
-      ? project.offerBudget 
-      : ((project.offerBudget as any)?.items || []);
-    
-    if (offerItems.length > 0) {
-      const projectCountry = (project as any).country || project.location || 'Colombia';
-      const taxRate = getProjectTaxRate(projectCountry).rate;
-      const baseCost = offerItems.reduce((sum: number, it: any) => sum + (Number(it.budgetPlanned) || 0), 0);
-      const taxableCost = offerItems
-        .filter((it: any) => it.hasIva !== false)
-        .reduce((sum: number, it: any) => sum + (Number(it.budgetPlanned) || 0), 0);
-      const ivaCost = Math.round(taxableCost * taxRate);
-      plannedCostPV = baseCost + ivaCost;
-    } else {
-      plannedCostPV = Number(project.budgetPV) || 0;
-    }
+    plannedCostPV = Number(project.budgetPV) || 0;
   }
 
   // Costo Real Ejecutado (AC): Mayor entre el consolidado de matriz y el acumulador contable del proyecto
@@ -232,9 +237,9 @@ export function reconcileProjectAnalyticalCosts(
         category: poCategory,
         concept: `OC ${po.orderNumber} - ${po.supplierName || 'Proveedor'}`,
         unit: 'unid',
-        plannedQuantity: 1,
-        plannedUnitCost: costCOP,
-        plannedTotal: costCOP,
+        plannedQuantity: 0,
+        plannedUnitCost: 0,
+        plannedTotal: 0,
         committedAmount: isReceived ? 0 : costCOP,
         actualQuantity: isReceived ? 1 : 0,
         actualUnitCost: isReceived ? costCOP : 0,

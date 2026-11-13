@@ -56,10 +56,10 @@ export function recalculateProjectEvm(p: Project): Project {
   );
   const actualCostAC = Math.max(Number(p.actualCostAC || 0), matrixActual);
 
-  // Sincronización bidireccional de Presupuesto Planificado (PV):
-  // 1. Si la matriz de costos de ejecución tiene rubros planeados > 0, es la fuente primaria.
-  // 2. Si no, si el Consolidado de Oferta (offerBudget) tiene rubros presupuestados, se sincroniza con los costos + IVA de los rubros gravados.
-  // 3. Fallback: el valor previo de budgetPV.
+  // Sincronización de Presupuesto Planificado (PV):
+  // 1. Si existe Consolidado de Oferta (offerBudget) con costos presupuestados (>0), es la fuente contractual oficial.
+  // 2. Si no, si la matriz de costos tiene rubros planeados > 0, se toma de la matriz.
+  // 3. Fallback: budgetPV.
   const offerBudgetRaw = (p as any).offerBudget;
   const offerItems = Array.isArray(offerBudgetRaw)
     ? offerBudgetRaw
@@ -81,9 +81,9 @@ export function recalculateProjectEvm(p: Project): Project {
   const matrixIva = (items || []).reduce((sum: number, it: any) => sum + (it.hasIva ? (Number(it.ivaAmount) || 0) : 0), 0);
   const matrixPlannedWithIva = matrixPlanned + matrixIva;
 
-  const syncedBudgetPV = matrixPlannedWithIva > 0
-    ? matrixPlannedWithIva
-    : (offerBudgetCostWithIva > 0 ? offerBudgetCostWithIva : Number(p.budgetPV || 0));
+  const syncedBudgetPV = offerBudgetCostWithIva > 0
+    ? offerBudgetCostWithIva
+    : (matrixPlannedWithIva > 0 ? matrixPlannedWithIva : Number(p.budgetPV || 0));
 
   // El Gran Total de la Oferta (subtotal + IVA) es el Valor Contractual oficial generado por la cotización/presupuesto
   const offerGrandTotal = Number(offerBudgetRaw?.grandTotalOffer) > 0
