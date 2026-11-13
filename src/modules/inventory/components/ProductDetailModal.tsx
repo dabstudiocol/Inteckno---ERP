@@ -115,17 +115,17 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[9999] bg-black/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
-      <div className="bg-white w-full max-w-3xl rounded-2xl shadow-2xl border border-gray-100 overflow-hidden flex flex-col max-h-[92vh] animate-in fade-in zoom-in-95 duration-200">
+    <div className="fixed inset-0 z-[9999] bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto pt-16 sm:pt-4">
+      <div className="bg-white w-full max-w-3xl rounded-t-[28px] sm:rounded-2xl shadow-2xl border border-gray-100 overflow-hidden flex flex-col max-h-[88vh] sm:max-h-[92vh] animate-in fade-in zoom-in-95 duration-200">
         
         {/* ENCABEZADO CON COLOR SÓLIDO CORPORATIVO */}
         <div className="p-4 sm:p-5 bg-[#003650] text-white flex items-start justify-between relative shrink-0">
-          <div className="min-w-0 pr-4">
-            <div className="flex items-center gap-2 flex-wrap">
+          <div className="min-w-0 pr-3 flex-1">
+            <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
               <span className="font-mono text-xs font-black px-2.5 py-0.5 rounded-md bg-white/20 text-white tracking-wider">
                 {product.sku}
               </span>
-              <span className="text-xs px-2.5 py-0.5 rounded-md bg-sky-500/30 text-sky-100 font-semibold truncate">
+              <span className="text-xs px-2.5 py-0.5 rounded-md bg-sky-500/30 text-sky-100 font-semibold truncate max-w-[200px]">
                 {product.category}
               </span>
               {product.isCriticalSpare && (
@@ -139,7 +139,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 </span>
               )}
             </div>
-            <h2 className="text-lg sm:text-xl font-bold mt-2 text-white leading-tight">
+            <h2 className="text-base sm:text-xl font-bold mt-2 text-white leading-tight break-words">
               {product.name}
             </h2>
             <div className="mt-2 flex items-center gap-2 flex-wrap text-xs text-slate-300">
@@ -174,23 +174,23 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
         </div>
 
         {/* RESUMEN RÁPIDO: STOCK OPERATIVO VS FÍSICO */}
-        <div className="bg-slate-100 px-4 py-2.5 border-b border-slate-200 flex items-center justify-between flex-wrap gap-2 text-xs shrink-0">
-          <div className="flex items-center gap-4">
+        <div className="bg-slate-100 px-3 sm:px-4 py-2.5 border-b border-slate-200 flex items-center justify-between flex-wrap gap-2 text-xs shrink-0">
+          <div className="flex items-center gap-2 sm:gap-4 flex-wrap">
             <div>
-              <span className="text-gray-500 block text-[10px] uppercase font-bold">Disponible Operativo</span>
-              <span className="text-sm font-black text-[#00668F]">
+              <span className="text-gray-500 block text-[9px] sm:text-[10px] uppercase font-bold">Disponible</span>
+              <span className="text-xs sm:text-sm font-black text-[#00668F]">
                 {operativeStock} {product.unit}
               </span>
             </div>
-            <div className="border-l border-slate-300 pl-4">
-              <span className="text-gray-500 block text-[10px] uppercase font-bold">Físico en Bodega</span>
-              <span className="text-sm font-bold text-gray-700">
+            <div className="border-l border-slate-300 pl-2 sm:pl-4">
+              <span className="text-gray-500 block text-[9px] sm:text-[10px] uppercase font-bold">Físico</span>
+              <span className="text-xs sm:text-sm font-bold text-gray-700">
                 {product.stockFisico ?? product.realStock ?? 0} {product.unit}
               </span>
             </div>
-            <div className="border-l border-slate-300 pl-4">
-              <span className="text-gray-500 block text-[10px] uppercase font-bold">Reservado Proyectos</span>
-              <span className="text-sm font-bold text-amber-600">
+            <div className="border-l border-slate-300 pl-2 sm:pl-4">
+              <span className="text-gray-500 block text-[9px] sm:text-[10px] uppercase font-bold">Reservado</span>
+              <span className="text-xs sm:text-sm font-bold text-amber-600">
                 {product.stockReservado ?? product.reservedStock ?? 0} {product.unit}
               </span>
             </div>
@@ -740,14 +740,14 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
         </div>
 
         {/* PIE CON ACCIONES ADAPTADAS */}
-        <div className="p-3 sm:p-4 bg-gray-50 border-t border-gray-200 flex items-center justify-between gap-3 shrink-0 flex-wrap">
-          <div className="flex items-center gap-2 flex-wrap">
+        <div className="p-3 sm:p-4 bg-gray-50 border-t border-gray-200 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-2 sm:gap-3 shrink-0">
+          <div className="grid grid-cols-2 sm:flex sm:items-center gap-2">
             <button
               onClick={() => {
                 onClose();
                 onGenerateQr(product);
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold transition-colors cursor-pointer shadow-xs"
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold transition-colors cursor-pointer shadow-xs"
             >
               <QrCode size={14} /> Etiqueta QR
             </button>
@@ -756,9 +756,9 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 onClose();
                 onEdit(product);
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition-colors cursor-pointer shadow-xs"
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition-colors cursor-pointer shadow-xs"
             >
-              <Pencil size={14} /> Editar Artículo
+              <Pencil size={14} /> Editar
             </button>
             {onRequestWriteOff && (
               <button
@@ -766,7 +766,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                   onClose();
                   onRequestWriteOff(product);
                 }}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 text-xs font-bold transition-colors cursor-pointer"
+                className="col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 text-xs font-bold transition-colors cursor-pointer"
               >
                 <Scissors size={14} /> Solicitar Baja
               </button>
@@ -775,7 +775,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 
           <button
             onClick={onClose}
-            className="px-4 py-2 rounded-xl bg-gray-200 hover:bg-gray-300 text-gray-700 text-xs font-bold transition-colors cursor-pointer ml-auto"
+            className="w-full sm:w-auto px-4 py-2 rounded-xl bg-gray-200 hover:bg-gray-300 text-gray-700 text-xs font-bold transition-colors cursor-pointer"
           >
             Cerrar
           </button>

@@ -3401,8 +3401,8 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
       {/* MODAL CREAR / EDITAR PRODUCTO EN INVENTARIO                            */}
       {/* ==================================================================== */}
       {isProductModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="w-full max-w-xl bg-white rounded-2xl shadow-2xl border border-gray-100 max-h-[88vh] sm:max-h-[90vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-150">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150 pt-16 sm:pt-4">
+          <div className="w-full max-w-xl bg-white rounded-t-[28px] sm:rounded-2xl shadow-2xl border border-gray-100 max-h-[88vh] sm:max-h-[90vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-150">
             {/* Cabecera Fija */}
             <div className="flex items-center justify-between px-5 py-3.5 border-b border-gray-100 bg-slate-50/60 shrink-0">
               <div>
