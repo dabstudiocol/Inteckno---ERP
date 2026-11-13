@@ -232,22 +232,7 @@ export function computeUserPendingActions(params: {
     }
   }
 
-  // 6. TI / SISTEMAS: ALERTAS ESPECÍFICAS DE ADMINISTRACIÓN
-  if (isAdminTI) {
-    actions.push({
-      id: 'ti-system-status',
-      title: 'Servidores & Infraestructura ERP',
-      message: 'Todas las conexiones de base de datos cliente y Microsoft Graph API sincronizadas correctamente.',
-      urgency: 'INFO',
-      badge: 'Consola TI',
-      badgeColor: 'bg-emerald-100 text-emerald-900 border-emerald-300',
-      moduleId: 'usuarios-ti',
-      actionType: 'generic',
-      actionLabel: 'Ver Panel TI',
-      timestamp: 'Hoy',
-      isMandatoryAction: false,
-    });
-  }
+  // 6. TI / SISTEMAS: Los estados informativos se consultan en la Consola TI sin bloquear como tareas pendientes obligatorias.
 
   // 7. SEGUIMIENTO DE PETICIONES CREADAS POR EL USUARIO ACTIVO
   const myReqs = requisitions.filter(
