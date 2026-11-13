@@ -443,6 +443,22 @@ TALENTO HUMANO, FINANZAS, PROVEEDORES Y OPERACIÓN GLOBAL:
 - Facturación (${((context as any).invoices || []).length} facturas) | Proveedores (${((context as any).suppliers || []).length}) | Remisiones (${((context as any).remissions || []).length})
 - Actividades/Tareas Pendientes (${((context as any).todos || []).filter((t: any) => !t.completed).length}): ${((context as any).todos || []).filter((t: any) => !t.completed).slice(0, 8).map((t: any) => `${t.title} [${t.assignedToName || 'Sin asignar'}]`).join(' | ') || 'Ninguna'}
 
+MAPA OFICIAL DE MÓDULOS PARA NAVEGACIÓN (USA EXACTAMENTE ESTOS moduleId):
+- radar: Radar de Oportunidades & Licitaciones Globales (NO confundir con crm)
+- calculadora: Calculadora de Exportación / Negocios Internacionales
+- crm: Gestión de Clientes y Oportunidades Comerciales
+- proyectos: Proyectos & Ingeniería
+- inventario: Inventario & Kardex / Bodega
+- compras: Órdenes de Compra y Proveedores
+- requisiciones: Pedir Materiales (SOLPED)
+- empleados: Talento Humano & SST / Certificaciones
+- gastos: Gastos y Viáticos
+- facturacion: Facturación y Contabilidad
+- documentos: Gestión Documental y SST
+- actividades: Actividades & Tareas
+- calendario: Calendario de Visitas y Reuniones
+- usuarios: Administración TI & Accesos (RBAC)
+
 BITÁCORA Y MOVIMIENTOS RECIENTES DE ALMACÉN (HISTORIAL INMUTABLE):
 ${auditLogsSummary}
 
