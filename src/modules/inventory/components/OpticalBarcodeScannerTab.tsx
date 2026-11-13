@@ -176,13 +176,39 @@ export const OpticalBarcodeScannerTab: React.FC<OpticalBarcodeScannerTabProps> =
 
       streamRef.current = stream;
 
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        videoRef.current.setAttribute('playsinline', 'true');
-        await videoRef.current.play();
-      }
-
       setIsCameraActive(true);
+
+      // Esperar al siguiente tick para que videoRef esté montado en el DOM
+      setTimeout(async () => {
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          videoRef.current.setAttribute('playsinline', 'true');
+          await videoRef.current.play().catch(() => {});
+
+          try {
+            const reader = new BrowserMultiFormatReader();
+            codeReaderRef.current = reader;
+            const controls = await reader.decodeFromVideoElement(
+              videoRef.current,
+              (result) => {
+                if (result) {
+                  const detected = result.getText();
+                  const now = Date.now();
+                  if (detected && (detected !== lastScannedCodeRef.current || now - lastScanTimestampRef.current > 2000)) {
+                    lastScannedCodeRef.current = detected;
+                    lastScanTimestampRef.current = now;
+                    playBeep();
+                    handleLookupCode(detected);
+                  }
+                }
+              }
+            );
+            scannerControlsRef.current = controls;
+          } catch (zxErr) {
+            console.warn('[ZXing Scanner] Inicialización del lector:', zxErr);
+          }
+        }
+      }, 100);
 
       // Comprobar si la cámara tiene linterna / flash (Torch)
       const track = stream.getVideoTracks()[0];
@@ -190,32 +216,6 @@ export const OpticalBarcodeScannerTab: React.FC<OpticalBarcodeScannerTabProps> =
         const capabilities: any = track.getCapabilities ? track.getCapabilities() : {};
         if (capabilities.torch) {
           setHasTorch(true);
-        }
-      }
-
-      // Motor de Decodificación Óptica Universal Industrial (ZXing 1D / 2D / QR)
-      if (videoRef.current) {
-        try {
-          const reader = new BrowserMultiFormatReader();
-          codeReaderRef.current = reader;
-          const controls = await reader.decodeFromVideoElement(
-            videoRef.current,
-            (result) => {
-              if (result) {
-                const detected = result.getText();
-                const now = Date.now();
-                if (detected && (detected !== lastScannedCodeRef.current || now - lastScanTimestampRef.current > 2000)) {
-                  lastScannedCodeRef.current = detected;
-                  lastScanTimestampRef.current = now;
-                  playBeep();
-                  handleLookupCode(detected);
-                }
-              }
-            }
-          );
-          scannerControlsRef.current = controls;
-        } catch (zxErr) {
-          console.warn('[ZXing Scanner] Inicialización del lector:', zxErr);
         }
       }
     } catch (err: any) {

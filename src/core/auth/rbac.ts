@@ -430,7 +430,6 @@ export const SYSTEM_HUBS: SystemHub[] = [
     subModules: [
       { id: 'compras', label: 'Órdenes de Compra', shortLabel: 'Compras OC', description: 'Gestión de proveedores y aprobación GM', icon: ShoppingCart },
       { id: 'inventario', label: 'Inventario & Kardex', shortLabel: 'Inventario', description: 'Existencias de repuestos críticos STC', icon: Package },
-      { id: 'codigo-barras', label: 'Lector Código de Barras', shortLabel: 'Escáner', description: 'Escaneo óptico de SKU, seriales y lotes', icon: Barcode },
     ],
   },
   {

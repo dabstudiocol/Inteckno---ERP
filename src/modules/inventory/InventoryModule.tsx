@@ -63,6 +63,7 @@ import { NameplateVisionModal } from './components/NameplateVisionModal';
 import { InventoryForensicsTab } from './components/InventoryForensicsTab';
 import { ProductDetailModal } from './components/ProductDetailModal';
 import { OpticalBarcodeScannerTab } from './components/OpticalBarcodeScannerTab';
+import { QuickBarcodeScannerModal } from '../../components/common/QuickBarcodeScannerModal';
 import { InventoryWriteOffModal } from './components/InventoryWriteOffModal';
 import { InventoryWriteOffsTab } from './components/InventoryWriteOffsTab';
 import { WarehouseReceiptModal } from '../procurement/components/WarehouseReceiptModal';
@@ -495,10 +496,17 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
   }, [navigationContext, clearNavigationContext, products, currentTRM]);
 
   // --------------------------------------------------------------------------
+  // ESTADO PARA LECTOR MODAL DE CÓDIGO DE BARRAS & QR (REGLA 22)
+  // --------------------------------------------------------------------------
+  const [isScannerModalOpen, setIsScannerModalOpen] = useState(false);
+  const [scannerTarget, setScannerTarget] = useState<'inventory_search' | 'dispatch_item' | 'return_item'>('inventory_search');
+  const [scannerActiveDispatchItemId, setScannerActiveDispatchItemId] = useState<string | null>(null);
+
+  // --------------------------------------------------------------------------
   // ESTADO PARA REMISIÓN DE REINGRESO (RETORNO Y LIQUIDACIÓN)
   // --------------------------------------------------------------------------
   const [selectedReturnRemissionId, setSelectedReturnRemissionId] = useState<string>(
-    remissions.find((r) => r.status === 'en_campo' || r.status === 'retornado_parcial')?.id || remissions[0]?.id || ''
+    remissions.find((r) => r.status === 'en_campo' || r.status === 'retornado_parcial')?.id || ''
   );
   const [returnReceiverUserId, setReturnReceiverUserId] = useState<string>(
     users.find((u) => u.role === 'almacenista')?.id || users[0]?.id || ''
@@ -762,22 +770,20 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
   // MANEJADORES DE DESPACHO (REMISIÓN DE SALIDA)
   // --------------------------------------------------------------------------
   const addDispatchItemRow = () => {
-    const defaultProd = products[0];
-    const costCOP = defaultProd?.costPriceCOP || 0;
     setDispatchItems([
       ...dispatchItems,
       {
         id: `d-item-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
-        productId: defaultProd?.id || '',
-        sku: defaultProd?.sku || '',
-        name: defaultProd?.name || '',
-        unit: defaultProd?.unit || 'unid',
-        category: defaultProd?.category || 'General',
+        productId: '',
+        sku: '',
+        name: '',
+        unit: 'unid',
+        category: 'General',
         qtyDispatched: 1,
-        unitCostUSD: defaultProd?.costPriceUSD || 0,
-        unitCostCOP: costCOP,
-        suggestedUnitCostCOP: costCOP,
-        approvedCostCOP: costCOP,
+        unitCostUSD: 0,
+        unitCostCOP: 0,
+        suggestedUnitCostCOP: 0,
+        approvedCostCOP: 0,
       },
     ]);
   };
@@ -1232,12 +1238,15 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
                 </div>
                 <button
                   type="button"
-                  onClick={() => setActiveTab('barcode')}
+                  onClick={() => {
+                    setScannerTarget('inventory_search');
+                    setIsScannerModalOpen(true);
+                  }}
                   className="px-3 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-[#00668F] text-xs font-bold border border-sky-200 shrink-0 flex items-center gap-1.5 transition-colors cursor-pointer"
-                  title="Abrir Estación Óptica de Código de Barras / QR"
+                  title="Escanear Código de Barras o QR para Búsqueda"
                 >
                   <Barcode size={15} />
-                  <span className="hidden md:inline">Lector Óptico</span>
+                  <span className="hidden md:inline">Escanear Código</span>
                 </button>
               </div>
             </div>
@@ -2359,14 +2368,30 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
                   </p>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={addDispatchItemRow}
-                  className="px-3.5 py-1.5 rounded-xl bg-sky-50 text-[#00668F] font-bold hover:bg-sky-100 transition-colors flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Plus size={14} />
-                  <span>Agregar Artículo</span>
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setScannerActiveDispatchItemId(null);
+                      setScannerTarget('dispatch_item');
+                      setIsScannerModalOpen(true);
+                    }}
+                    className="px-3.5 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 font-bold hover:bg-emerald-100 transition-colors flex items-center gap-1.5 cursor-pointer text-xs"
+                    title="Escanear con cámara para añadir artículo"
+                  >
+                    <Barcode size={14} />
+                    <span>Escanear Código</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={addDispatchItemRow}
+                    className="px-3.5 py-1.5 rounded-xl bg-sky-50 text-[#00668F] font-bold hover:bg-sky-100 transition-colors flex items-center gap-1.5 cursor-pointer text-xs"
+                  >
+                    <Plus size={14} />
+                    <span>Agregar Artículo</span>
+                  </button>
+                </div>
               </div>
 
               {/* VISTA MÓVIL: TARJETAS RESPONSIVAS PARA DESPACHO */}
@@ -2378,9 +2403,24 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
                     <div key={item.id} className="bg-white p-3.5 rounded-2xl shadow-xs space-y-3">
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex-1 min-w-0">
-                          <label className="text-[10px] font-bold text-slate-500 block mb-1">
-                            Repuesto o Artículo
-                          </label>
+                          <div className="flex items-center justify-between mb-1">
+                            <label className="text-[10px] font-bold text-slate-500 block">
+                              Repuesto o Artículo
+                            </label>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setScannerActiveDispatchItemId(item.id);
+                                setScannerTarget('dispatch_item');
+                                setIsScannerModalOpen(true);
+                              }}
+                              className="text-[10px] font-bold text-[#00668F] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                              title="Escanear código de barras para este renglón"
+                            >
+                              <Barcode size={12} />
+                              <span>Escanear</span>
+                            </button>
+                          </div>
                           <CreatableSelect
                             value={
                               products.find((p) => p.id === item.productId)
@@ -2489,28 +2529,42 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
 
                         return (
                           <div key={item.id} className="grid grid-cols-12 gap-2 p-2.5 items-center hover:bg-sky-50/30">
-                            <div className="col-span-4">
-                              <CreatableSelect
-                                value={
-                                  products.find((p) => p.id === item.productId)
-                                    ? `${products.find((p) => p.id === item.productId)!.sku} — ${products.find((p) => p.id === item.productId)!.name} (Disp: ${products.find((p) => p.id === item.productId)!.availableStock} ${products.find((p) => p.id === item.productId)!.unit})`
-                                    : ''
-                                }
-                                onChange={(val) => {
-                                  const found = products.find(
-                                    (p) => `${p.sku} — ${p.name} (Disp: ${p.availableStock} ${p.unit})` === val || p.id === val || p.sku === val
-                                  );
-                                  if (found) updateDispatchItem(item.id, 'productId', found.id);
+                            <div className="col-span-4 flex items-center gap-1.5">
+                              <div className="flex-1 min-w-0">
+                                <CreatableSelect
+                                  value={
+                                    products.find((p) => p.id === item.productId)
+                                      ? `${products.find((p) => p.id === item.productId)!.sku} — ${products.find((p) => p.id === item.productId)!.name} (Disp: ${products.find((p) => p.id === item.productId)!.availableStock} ${products.find((p) => p.id === item.productId)!.unit})`
+                                      : ''
+                                  }
+                                  onChange={(val) => {
+                                    const found = products.find(
+                                      (p) => `${p.sku} — ${p.name} (Disp: ${p.availableStock} ${p.unit})` === val || p.id === val || p.sku === val
+                                    );
+                                    if (found) updateDispatchItem(item.id, 'productId', found.id);
+                                  }}
+                                  options={products.map((p) => ({
+                                    id: p.id,
+                                    name: `${p.sku} — ${p.name} (Disp: ${p.availableStock} ${p.unit})`,
+                                    code: p.sku,
+                                  }))}
+                                  placeholder="Buscar repuesto..."
+                                  allowCustomText={false}
+                                  inputClassName="w-full h-10 px-3 text-xs rounded-xl bg-slate-100 font-medium"
+                                />
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setScannerActiveDispatchItemId(item.id);
+                                  setScannerTarget('dispatch_item');
+                                  setIsScannerModalOpen(true);
                                 }}
-                                options={products.map((p) => ({
-                                  id: p.id,
-                                  name: `${p.sku} — ${p.name} (Disp: ${p.availableStock} ${p.unit})`,
-                                  code: p.sku,
-                                }))}
-                                placeholder="Buscar repuesto..."
-                                allowCustomText={false}
-                                inputClassName="w-full h-10 px-3 text-xs rounded-xl bg-slate-100 font-medium"
-                              />
+                                className="p-2.5 rounded-xl bg-slate-100 hover:bg-sky-50 text-slate-600 hover:text-[#00668F] transition-colors shrink-0 cursor-pointer"
+                                title="Escanear con cámara"
+                              >
+                                <Barcode size={15} />
+                              </button>
                             </div>
 
                             <div className="col-span-1 text-center font-mono font-bold text-gray-700">
@@ -2741,9 +2795,23 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
             <form onSubmit={handleProcessReturn} className="space-y-6 text-xs">
               {/* Tabla de Conciliación de Retorno */}
               <div className="space-y-3">
-                <h4 className="font-black text-sm text-gray-900">
-                  Detalle de Artículos y Conciliación (Salieron vs Retornaron)
-                </h4>
+                <div className="flex items-center justify-between pb-1">
+                  <h4 className="font-black text-sm text-gray-900">
+                    Detalle de Artículos y Conciliación (Salieron vs Retornaron)
+                  </h4>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setScannerTarget('return_item');
+                      setIsScannerModalOpen(true);
+                    }}
+                    className="px-3.5 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 font-bold hover:bg-emerald-100 transition-colors flex items-center gap-1.5 cursor-pointer text-xs"
+                    title="Escanear producto retornado para registrar su ingreso"
+                  >
+                    <Barcode size={14} />
+                    <span>Escanear Reingreso</span>
+                  </button>
+                </div>
 
                 {/* VISTA MÓVIL: TARJETAS RESPONSIVAS SIN TEXTOS MONTADOS */}
                 <div className="md:hidden space-y-3">
@@ -4002,6 +4070,86 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
         purchaseOrders={purchaseOrders}
         onApplyReceipt={(orderId, itemReceipts) => {
           return receivePurchaseOrderPartial(orderId, itemReceipts);
+        }}
+      />
+
+      {/* MODAL: LECTOR ÓPTICO RÁPIDO DE CÓDIGO DE BARRAS & QR (REGLA 22) */}
+      <QuickBarcodeScannerModal
+        isOpen={isScannerModalOpen}
+        onClose={() => {
+          setIsScannerModalOpen(false);
+          setScannerActiveDispatchItemId(null);
+        }}
+        onScan={(detectedCode) => {
+          const clean = detectedCode.trim().toLowerCase();
+          const matchedProd = products.find(
+            (p) =>
+              p.sku.toLowerCase() === clean ||
+              p.id.toLowerCase() === clean ||
+              ((p as any).barcode && (p as any).barcode.toLowerCase() === clean) ||
+              (p.serialNumber && p.serialNumber.toLowerCase() === clean) ||
+              p.name.toLowerCase().includes(clean)
+          );
+
+          if (scannerTarget === 'inventory_search') {
+            setSearchQuery(detectedCode);
+            setActiveTab('unified');
+            notify('info', 'Código Escaneado', `Buscando "${detectedCode}" en el inventario.`);
+          } else if (scannerTarget === 'dispatch_item') {
+            if (matchedProd) {
+              if (scannerActiveDispatchItemId) {
+                updateDispatchItem(scannerActiveDispatchItemId, 'productId', matchedProd.id);
+                notify('success', 'Artículo Seleccionado', `${matchedProd.sku} — ${matchedProd.name}`);
+              } else {
+                setDispatchItems((prev) => [
+                  ...prev,
+                  {
+                    id: `d-item-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
+                    productId: matchedProd.id,
+                    sku: matchedProd.sku,
+                    name: matchedProd.name,
+                    unit: matchedProd.unit || 'unid',
+                    category: matchedProd.category || 'General',
+                    qtyDispatched: 1,
+                    unitCostUSD: matchedProd.costPriceUSD || 0,
+                    unitCostCOP: matchedProd.costPriceCOP || 0,
+                    suggestedUnitCostCOP: matchedProd.costPriceCOP || 0,
+                    approvedCostCOP: matchedProd.costPriceCOP || 0,
+                  },
+                ]);
+                notify('success', 'Artículo Añadido al Despacho', `${matchedProd.sku} — ${matchedProd.name}`);
+              }
+            } else {
+              notify('warning', 'Artículo no encontrado', `El código "${detectedCode}" no coincide con ningún producto del inventario.`);
+            }
+          } else if (scannerTarget === 'return_item') {
+            if (activeReturnRemission) {
+              const itemInRemission = activeReturnRemission.items.find(
+                (it) =>
+                  it.sku?.toLowerCase() === clean ||
+                  it.productId?.toLowerCase() === clean ||
+                  it.name?.toLowerCase().includes(clean)
+              );
+
+              if (itemInRemission) {
+                const current = returnItemsState[itemInRemission.id] || {
+                  qtyReturned: itemInRemission.qtyReturned > 0 ? itemInRemission.qtyReturned : itemInRemission.qtyDispatched,
+                  condition: itemInRemission.condition || 'bueno',
+                  notes: itemInRemission.notes || '',
+                };
+                setReturnItemsState({
+                  ...returnItemsState,
+                  [itemInRemission.id]: {
+                    ...current,
+                    qtyReturned: Math.min(itemInRemission.qtyDispatched, (current.qtyReturned || 0) + 1),
+                  },
+                });
+                notify('success', 'Reingreso Registrado (+1)', `${itemInRemission.name}`);
+              } else {
+                notify('warning', 'Artículo ajeno a la remisión', `El código "${detectedCode}" no hace parte de los ítems despachados en esta remisión.`);
+              }
+            }
+          }
         }}
       />
 
