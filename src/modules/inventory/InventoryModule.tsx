@@ -4094,12 +4094,10 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
           if (scannerTarget === 'inventory_search') {
             setSearchQuery(detectedCode);
             setActiveTab('unified');
-            notify('info', 'Código Escaneado', `Buscando "${detectedCode}" en el inventario.`);
           } else if (scannerTarget === 'dispatch_item') {
             if (matchedProd) {
               if (scannerActiveDispatchItemId) {
                 updateDispatchItem(scannerActiveDispatchItemId, 'productId', matchedProd.id);
-                notify('success', 'Artículo Seleccionado', `${matchedProd.sku} — ${matchedProd.name}`);
               } else {
                 setDispatchItems((prev) => [
                   ...prev,
@@ -4117,10 +4115,9 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
                     approvedCostCOP: matchedProd.costPriceCOP || 0,
                   },
                 ]);
-                notify('success', 'Artículo Añadido al Despacho', `${matchedProd.sku} — ${matchedProd.name}`);
               }
             } else {
-              notify('warning', 'Artículo no encontrado', `El código "${detectedCode}" no coincide con ningún producto del inventario.`);
+              notify('warning', 'Artículo no encontrado', `El código "${detectedCode}" no coincide con el inventario.`);
             }
           } else if (scannerTarget === 'return_item') {
             if (activeReturnRemission) {
@@ -4144,7 +4141,6 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
                     qtyReturned: Math.min(itemInRemission.qtyDispatched, (current.qtyReturned || 0) + 1),
                   },
                 });
-                notify('success', 'Reingreso Registrado (+1)', `${itemInRemission.name}`);
               } else {
                 notify('warning', 'Artículo ajeno a la remisión', `El código "${detectedCode}" no hace parte de los ítems despachados en esta remisión.`);
               }

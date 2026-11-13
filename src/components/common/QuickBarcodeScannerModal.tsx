@@ -112,7 +112,7 @@ export const QuickBarcodeScannerModal: React.FC<QuickBarcodeScannerModalProps> =
     setTimeout(() => {
       onScan(clean);
       onClose();
-    }, 350);
+    }, 200);
   };
 
   const stopCamera = () => {
@@ -283,6 +283,12 @@ export const QuickBarcodeScannerModal: React.FC<QuickBarcodeScannerModalProps> =
 
   useEffect(() => {
     if (isOpen) {
+      // Limpiar rastro de escaneos previos para permitir escaneos sucesivos inmediatos
+      lastScannedCodeRef.current = '';
+      lastScanTimestampRef.current = 0;
+      setDetectedBadge(null);
+      setManualCode('');
+
       const t = setTimeout(() => {
         startCamera();
       }, 150);
@@ -292,6 +298,8 @@ export const QuickBarcodeScannerModal: React.FC<QuickBarcodeScannerModalProps> =
       };
     } else {
       stopCamera();
+      setDetectedBadge(null);
+      lastScannedCodeRef.current = '';
     }
   }, [isOpen, facingMode]);
 
