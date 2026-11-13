@@ -1632,6 +1632,15 @@ export interface InternationalLead {
   sourceUrl: string;
 }
 
+// Tipos de Contrato Laboral vigentes en Colombia (CST / Comercial)
+export type ColombianContractType =
+  | 'termino_indefinido'
+  | 'termino_fijo'
+  | 'obra_labor'
+  | 'prestacion_servicios'
+  | 'aprendizaje'
+  | 'ocasional_transitorio';
+
 // 4. TALENTO HUMANO Y SST
 export interface EmployeeRecord {
   id: string;
@@ -1642,6 +1651,7 @@ export interface EmployeeRecord {
   name: string;
   fullName?: string;
   documentId: string;
+  contractType?: ColombianContractType; // Modalidad contractual en Colombia
   role: string;
   position?: string;
   department: string;

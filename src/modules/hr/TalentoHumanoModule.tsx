@@ -443,10 +443,11 @@ export const TalentoHumanoModule: React.FC<TalentoHumanoProps> = ({ initialTab =
     documentId: '',
     role: '',
     department: '',
+    contractType: 'termino_indefinido' as any,
     hireDate: '',
     baseSalaryCOP: 0,
     customHourlyRateCOP: 0,
-    customFactorPrestacional: 0,
+    customFactorPrestacional: 1.52,
     heightCertExpiry: '',
     medicalExamExpiry: '',
     emergencyContact: '',
@@ -488,10 +489,11 @@ export const TalentoHumanoModule: React.FC<TalentoHumanoProps> = ({ initialTab =
       documentId: '',
       role: '',
       department: '',
+      contractType: 'termino_indefinido' as any,
       hireDate: '',
       baseSalaryCOP: 0,
       customHourlyRateCOP: 0,
-      customFactorPrestacional: 0,
+      customFactorPrestacional: 1.52,
       heightCertExpiry: '',
       medicalExamExpiry: '',
       emergencyContact: '',
@@ -786,7 +788,7 @@ export const TalentoHumanoModule: React.FC<TalentoHumanoProps> = ({ initialTab =
                 const effectiveFactor =
                   emp.customFactorPrestacional && emp.customFactorPrestacional > 0
                     ? emp.customFactorPrestacional
-                    : laborRates.factorPrestacional || 1.0;
+                    : (emp.contractType === "prestacion_servicios" || emp.contractType === "aprendizaje" ? 1.0 : (laborRates.factorPrestacional || 1.52));
                 const effectiveDivisor = laborRates.divisorMensual || 210;
                 const hourlyRateCOP = calculateCustomizableHourlyRate(emp, laborRates);
                 const linkedUser = users.find(
@@ -803,7 +805,12 @@ export const TalentoHumanoModule: React.FC<TalentoHumanoProps> = ({ initialTab =
                             {emp.employeeId || emp.id}
                           </span>
                         </div>
-                        <p className="text-xs text-[#00668F] font-semibold">{emp.role}</p>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <p className="text-xs text-[#00668F] font-semibold">{emp.role}</p>
+                          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-sky-50 text-[#00668F] border border-sky-200">
+                            {emp.contractType === "prestacion_servicios" ? "Prestación de Servicios (1.00x)" : (emp.contractType === "aprendizaje" ? "Aprendizaje (1.00x)" : (emp.contractType === "obra_labor" ? "Obra o Labor (1.52x)" : (emp.contractType === "termino_fijo" ? "Término Fijo (1.52x)" : "Indefinido (1.52x)")))}
+                          </span>
+                        </div>
                         <p className="text-[11px] text-gray-400">{emp.documentId} • {emp.department}</p>
                       </div>
                       <div className="flex items-center gap-1.5">
@@ -2395,7 +2402,30 @@ export const TalentoHumanoModule: React.FC<TalentoHumanoProps> = ({ initialTab =
               </div>
 
               <div className="grid grid-cols-2 gap-2">
-                <div>
+                <div className="col-span-2 sm:col-span-1">
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Tipo de Contrato (Colombia) *</label>
+                  <select
+                    value={empForm.contractType || "termino_indefinido"}
+                    onChange={(e) => {
+                      const ct = e.target.value as any;
+                      const factor = (ct === "prestacion_servicios" || ct === "aprendizaje") ? 1.0 : 1.52;
+                      setEmpForm({
+                        ...empForm,
+                        contractType: ct as any,
+                        customFactorPrestacional: factor,
+                      });
+                    }}
+                    className="w-full text-xs p-2.5 rounded-xl border border-gray-300 bg-white font-medium focus:border-[#00668F]"
+                  >
+                    <option value="termino_indefinido">Término Indefinido (CST - Factor 1.52x)</option>
+                    <option value="termino_fijo">Término Fijo (CST - Factor 1.52x)</option>
+                    <option value="obra_labor">Obra o Labor (CST - Factor 1.52x)</option>
+                    <option value="prestacion_servicios">Prestación de Servicios (Civil - Factor 1.00x)</option>
+                    <option value="aprendizaje">Contrato de Aprendizaje (SENA - Factor 1.00x)</option>
+                    <option value="ocasional_transitorio">Ocasional o Transitorio (&lt; 30 días)</option>
+                  </select>
+                </div>
+                <div className="col-span-2 sm:col-span-1">
                   <label className="block text-xs font-bold text-gray-700 mb-1">Salario Base Mensual (COP) *</label>
                   <input
                     type="number"
@@ -2575,12 +2605,35 @@ export const TalentoHumanoModule: React.FC<TalentoHumanoProps> = ({ initialTab =
 
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="block text-xs font-bold text-gray-700 mb-1">Salario Base (COP)</label>
+                    <label className="block text-xs font-bold text-gray-700 mb-1">Tipo de Contrato (Colombia)</label>
+                    <select
+                      value={editingEmployee.contractType || "termino_indefinido"}
+                      onChange={(e) => {
+                        const ct = e.target.value;
+                        const factor = (ct === "prestacion_servicios" || ct === "aprendizaje") ? 1.0 : 1.52;
+                        setEditingEmployee({
+                          ...editingEmployee,
+                          contractType: ct as any,
+                          customFactorPrestacional: factor,
+                        });
+                      }}
+                      className="w-full text-xs p-2.5 rounded-xl border border-gray-300 bg-white font-medium focus:outline-hidden focus:border-[#00668F]"
+                    >
+                      <option value="termino_indefinido">Término Indefinido (CST - Factor 1.52x)</option>
+                      <option value="termino_fijo">Término Fijo (CST - Factor 1.52x)</option>
+                      <option value="obra_labor">Obra o Labor (CST - Factor 1.52x)</option>
+                      <option value="prestacion_servicios">Prestación de Servicios (Civil - Factor 1.00x)</option>
+                      <option value="aprendizaje">Contrato de Aprendizaje (SENA - Factor 1.00x)</option>
+                      <option value="ocasional_transitorio">Ocasional o Transitorio (&lt; 30 días)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-gray-700 mb-1">Salario Base Mensual (COP)</label>
                     <input
                       type="number"
                       min={0}
                       placeholder="0"
-                      value={editingEmployee.baseSalaryCOP || ''}
+                      value={editingEmployee.baseSalaryCOP || ""}
                       onChange={(e) => setEditingEmployee({ ...editingEmployee, baseSalaryCOP: Number(e.target.value) || 0 })}
                       className="w-full text-xs p-2.5 rounded-xl border border-gray-300 focus:outline-hidden focus:border-[#00668F]"
                     />
@@ -2590,16 +2643,28 @@ export const TalentoHumanoModule: React.FC<TalentoHumanoProps> = ({ initialTab =
                       </span>
                     )}
                   </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
                   <div>
                     <label className="block text-xs font-bold text-gray-700 mb-1">Días de Vacaciones Disponibles</label>
                     <input
                       type="number"
                       min={0}
                       placeholder="0"
-                      value={editingEmployee.vacationDaysAvailable || ''}
+                      value={editingEmployee.vacationDaysAvailable || ""}
                       onChange={(e) => setEditingEmployee({ ...editingEmployee, vacationDaysAvailable: Number(e.target.value) || 0 })}
                       className="w-full text-xs p-2.5 rounded-xl border border-gray-300 focus:outline-hidden focus:border-[#00668F]"
                     />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-gray-700 mb-1">Carga Prestacional Empresa</label>
+                    <div className="text-xs p-2.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 font-bold flex items-center justify-between">
+                      <span>Factor:</span>
+                      <span className="font-mono text-emerald-700">
+                        {editingEmployee.customFactorPrestacional ? (editingEmployee.customFactorPrestacional + "x") : (editingEmployee.contractType === "prestacion_servicios" || editingEmployee.contractType === "aprendizaje" ? "1.00x (Sin carga)" : "1.52x (+52%)")}
+                      </span>
+                    </div>
                   </div>
                 </div>
 

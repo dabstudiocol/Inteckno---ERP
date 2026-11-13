@@ -1628,6 +1628,7 @@ export function calculateCustomizableHourlyRate(
     monthlyBaseSalary?: number;
     customHourlyRateCOP?: number;
     customFactorPrestacional?: number;
+    contractType?: string;
   } | null,
   rates?: LaborRatesConfig
 ): number {
@@ -1638,10 +1639,13 @@ export function calculateCustomizableHourlyRate(
   const activeRates = rates || getLaborRates();
   const baseSalary = Number(emp.baseSalaryCOP || emp.monthlyBaseSalary || 0);
   if (baseSalary <= 0) return 0;
-  const factor =
+  let factor =
     emp.customFactorPrestacional !== undefined && emp.customFactorPrestacional > 0
       ? Number(emp.customFactorPrestacional)
-      : activeRates.factorPrestacional || 1.0;
+      : activeRates.factorPrestacional || 1.52;
+  if (emp.customFactorPrestacional === undefined && (emp.contractType === 'prestacion_servicios' || emp.contractType === 'aprendizaje')) {
+    factor = 1.0;
+  }
   const divisor = activeRates.divisorMensual > 0 ? activeRates.divisorMensual : 210;
   return Math.round((baseSalary * factor) / divisor);
 }
