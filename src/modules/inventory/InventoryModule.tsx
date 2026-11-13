@@ -4099,22 +4099,37 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
               if (scannerActiveDispatchItemId) {
                 updateDispatchItem(scannerActiveDispatchItemId, 'productId', matchedProd.id);
               } else {
-                setDispatchItems((prev) => [
-                  ...prev,
-                  {
-                    id: `d-item-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
-                    productId: matchedProd.id,
-                    sku: matchedProd.sku,
-                    name: matchedProd.name,
-                    unit: matchedProd.unit || 'unid',
-                    category: matchedProd.category || 'General',
-                    qtyDispatched: 1,
-                    unitCostUSD: matchedProd.costPriceUSD || 0,
-                    unitCostCOP: matchedProd.costPriceCOP || 0,
-                    suggestedUnitCostCOP: matchedProd.costPriceCOP || 0,
-                    approvedCostCOP: matchedProd.costPriceCOP || 0,
-                  },
-                ]);
+                setDispatchItems((prev) => {
+                  // Si el artículo ya está en la remisión, incrementamos la cantidad (+1)
+                  const existingIndex = prev.findIndex((it) => it.productId === matchedProd.id);
+                  if (existingIndex >= 0) {
+                    const updated = [...prev];
+                    const existing = updated[existingIndex];
+                    updated[existingIndex] = {
+                      ...existing,
+                      qtyDispatched: (Number(existing.qtyDispatched) || 0) + 1,
+                    };
+                    return updated;
+                  }
+
+                  // Si aún no está, agregamos la fila con cantidad 1
+                  return [
+                    ...prev,
+                    {
+                      id: `d-item-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
+                      productId: matchedProd.id,
+                      sku: matchedProd.sku,
+                      name: matchedProd.name,
+                      unit: matchedProd.unit || 'unid',
+                      category: matchedProd.category || 'General',
+                      qtyDispatched: 1,
+                      unitCostUSD: matchedProd.costPriceUSD || 0,
+                      unitCostCOP: matchedProd.costPriceCOP || 0,
+                      suggestedUnitCostCOP: matchedProd.costPriceCOP || 0,
+                      approvedCostCOP: matchedProd.costPriceCOP || 0,
+                    },
+                  ];
+                });
               }
             } else {
               notify('warning', 'Artículo no encontrado', `El código "${detectedCode}" no coincide con el inventario.`);
