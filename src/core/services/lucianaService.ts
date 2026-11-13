@@ -407,7 +407,34 @@ EVENTOS PROGRAMADOS EN EL CALENDARIO ACTUALMENTE (MEMORIA COLECTIVA):
 ${eventsSummary}
 
 STOCK ACTUAL EN ALMACÉN E INVENTARIO ERP:
+Total artículos: ${(context.products || []).length} | Sin stock (0): ${(context.products || []).filter((p) => (p.realStock ?? 0) <= 0).length} | Stock bajo: ${(context.products || []).filter((p) => (p.realStock ?? 0) > 0 && (p.realStock ?? 0) <= (p.minStock ?? 5)).length}
 ${inventorySummary}
+
+DETALLE FINANCIERO Y DE COSTOS POR PROYECTO (OFERTA, COSTOS DIRECTOS/INDIRECTOS, ÓRDENES Y GASTOS):
+${(projects || []).slice(0, 15).map((p: any) => {
+  const matrix = p.costMatrix || [];
+  let directTotal = 0;
+  let indirectTotal = 0;
+  const costLines: string[] = [];
+  matrix.forEach((item: any) => {
+    (item.directCosts || []).forEach((dc: any) => {
+      const val = Number(dc.totalValue || dc.amount || dc.value || 0);
+      directTotal += val;
+      costLines.push(`    * Directo (${item.name || item.code}): ${dc.concept || dc.description || 'Rubro'} = $${val.toLocaleString('es-CO')}`);
+    });
+    (item.indirectCosts || []).forEach((ic: any) => {
+      const val = Number(ic.totalValue || ic.amount || ic.value || 0);
+      indirectTotal += val;
+      costLines.push(`    * Indirecto (${item.name || item.code}): ${ic.concept || ic.description || 'Rubro'} = $${val.toLocaleString('es-CO')}`);
+    });
+  });
+  const offerItems = (p.offerItems || []).map((oi: any) => `${oi.name || oi.rubro}: $${Number(oi.budgetedValue || oi.value || 0).toLocaleString('es-CO')}`).join(' | ');
+  const projPOs = (context.purchaseOrders || []).filter((po: any) => po.projectId === p.id || po.projectCode === p.code);
+  return `- ${p.code} | ${p.name} | Cliente: ${p.clientName || 'N/A'} | Estado: ${p.status} | Contrato/Oferta: $${Number(p.contractValue || p.budget || 0).toLocaleString('es-CO')}
+  * Costos Directos en Matriz: $${directTotal.toLocaleString('es-CO')} | Costos Indirectos: $${indirectTotal.toLocaleString('es-CO')} | Órdenes de Compra vinculadas: ${projPOs.length}
+  ${offerItems ? `* Rubros de Oferta: ${offerItems}` : ''}
+  ${costLines.length > 0 ? `* Detalle de Costos:\n${costLines.slice(0, 10).join('\n')}` : '* Sin costos registrados en matriz.'}`;
+}).join('\n')}
 
 BITÁCORA Y MOVIMIENTOS RECIENTES DE ALMACÉN (HISTORIAL INMUTABLE):
 ${auditLogsSummary}
