@@ -778,6 +778,80 @@ function getHeuristicResponse(
     };
   }
 
+  // 5. Consultas inteligentes sobre Inventario (stock bajo, sin stock, búsqueda)
+  if (q.includes('inventario') || q.includes('stock') || q.includes('articulo') || q.includes('artículo') || q.includes('repuesto') || q.includes('bodega')) {
+    const prods = context.products || [];
+    const getQty = (p: any) => p.stock ?? p.quantity ?? 0;
+    const outOfStock = prods.filter((p) => getQty(p) <= 0);
+    const lowStock = prods.filter((p) => getQty(p) > 0 && getQty(p) <= (p.minStock ?? 5));
+    const sample = [...outOfStock, ...lowStock].slice(0, 6).map((p) => `• ${p.sku || p.id} - ${p.name}: ${getQty(p)} ${p.unit || 'und'}`).join('\n');
+    return {
+      reply: cleanSpecialChars(
+        `En el inventario hay ${prods.length} artículos registrados:\n• Sin stock (0): ${outOfStock.length}\n• Stock bajo: ${lowStock.length}${sample ? `\n\nPrincipales artículos en alerta:\n${sample}` : ''}`
+      ),
+      action: null,
+    };
+  }
+
+  // 6. Consultas sobre Usuarios, Cargos y Talento Humano
+  if (q.includes('quien') || q.includes('quién') || q.includes('administrador') || q.includes('gerente') || q.includes('usuario') || q.includes('cargo') || q.includes('empleado') || q.includes('alturas')) {
+    const usersList = context.users || [];
+    const keywords = q.replace(/[¿?.,]/g, '').split(/\s+/).filter((w) => w.length > 3 && !['quien', 'quién', 'cual', 'cuál', 'esta', 'está', 'como', 'para', 'sobre', 'tiene', 'tienen'].includes(w));
+    const matched = usersList.filter((u) => {
+      const hay = `${u.name} ${u.roleLabel} ${u.role} ${u.department} ${u.email}`.toLowerCase();
+      return keywords.some((k) => hay.includes(k));
+    });
+    const listToShow = matched.length > 0 ? matched : usersList;
+    const formatted = listToShow.slice(0, 8).map((u) => `• ${u.name} — ${u.roleLabel || u.role} (${u.department || 'Inteckno'}) | ${u.email}`).join('\n');
+    return {
+      reply: cleanSpecialChars(
+        matched.length > 0
+          ? `Encontré ${matched.length} persona(s) relacionada(s):\n${formatted}`
+          : `Actualmente hay ${usersList.length} usuario(s) en el ERP:\n${formatted}`
+      ),
+      action: null,
+    };
+  }
+
+  // 7. Consultas sobre Proyectos
+  if (q.includes('proyecto') || q.includes('obra') || q.includes('contrato')) {
+    const projs = context.projects || [];
+    const list = projs.slice(0, 6).map((p) => `• ${p.code} - ${p.name} (${p.status || 'Activo'})`).join('\n');
+    return {
+      reply: cleanSpecialChars(
+        projs.length > 0
+          ? `Hay ${projs.length} proyecto(s) registrado(s):\n${list}`
+          : 'No hay proyectos registrados actualmente en el ERP.'
+      ),
+      action: null,
+    };
+  }
+
+  // 8. Consultas sobre Compras y Requisiciones
+  if (q.includes('compra') || q.includes('orden') || q.includes('solped') || q.includes('requisic')) {
+    const pos = context.purchaseOrders || [];
+    const reqs = context.requisitions || [];
+    return {
+      reply: cleanSpecialChars(
+        `Resumen de Abastecimiento:\n• Órdenes de Compra registradas: ${pos.length}\n• Requisiciones (SOLPED): ${reqs.length}`
+      ),
+      action: null,
+    };
+  }
+
+  // 9. Consultas sobre Tareas / Actividades
+  if (q.includes('tarea') || q.includes('actividad') || q.includes('pendiente')) {
+    const todosList = (context as any).todos || [];
+    const pending = todosList.filter((t: any) => !t.completed);
+    const sample = pending.slice(0, 5).map((t: any) => `• ${t.title} (${t.assignedToName || 'Sin asignar'})`).join('\n');
+    return {
+      reply: cleanSpecialChars(
+        `Tienes ${pending.length} actividad(es) pendiente(s) de ${todosList.length} totales${sample ? `:\n${sample}` : '.'}`
+      ),
+      action: null,
+    };
+  }
+
   // Respuesta conversacional básica
   return {
     reply: cleanSpecialChars(
