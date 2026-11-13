@@ -2124,6 +2124,11 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const notify = useCallback(
     (type: AppNotification['type'], title: string, message: string, extra?: Partial<AppNotification>) => {
+      // Solo las alertas importantes (warning / urgent) se guardan en la campana y reproducen sonido
+      if (type !== 'warning' && type !== 'urgent') {
+        return;
+      }
+
       // Reproducir sonido si está habilitado en las preferencias del usuario
       if (state.currentUser?.preferences?.soundEnabled !== false) {
         playNotificationChime();
