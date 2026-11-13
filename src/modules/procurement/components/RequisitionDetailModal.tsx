@@ -103,7 +103,7 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
   const [requisitionType, setRequisitionType] = useState<string>('');
   const [neededDate, setNeededDate] = useState('');
   const [notes, setNotes] = useState('');
-  const [selectedApproverId, setSelectedApproverId] = useState<string>('USR-18');
+  const [selectedApproverId, setSelectedApproverId] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
@@ -118,19 +118,11 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
       setNeededDate(requisition.neededDate || new Date().toISOString().split('T')[0]);
       setNotes(requisition.notes || '');
 
-      // Selección inteligente del aprobador:
+      // Selección del aprobador: si la requisición ya tiene un aprobador asignado, respetarlo; de lo contrario, dejar limpio
       if (requisition.targetApproverId && requisition.targetApproverId !== 'USR-99') {
         setSelectedApproverId(requisition.targetApproverId);
-      } else if (
-        requisition.projectCode === 'OFICINA-ADMIN' ||
-        requisition.projectName?.toLowerCase().includes('oficina') ||
-        requisition.department?.toLowerCase().includes('admin')
-      ) {
-        // Insumos generales, dirección, oficina -> Clemencia García
-        setSelectedApproverId('USR-04');
       } else {
-        // Proyectos de ingeniería o campo STC -> Wilson Alzate
-        setSelectedApproverId('USR-18');
+        setSelectedApproverId('');
       }
     }
   }, [requisition, urgencyOptions, requisitionTypeOptions]);
@@ -164,7 +156,7 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
     setItems(updated);
   };
 
-  const currentApprover = approverOptions.find((a) => a.id === selectedApproverId) || approverOptions[0];
+  const currentApprover = approverOptions.find((a) => a.id === selectedApproverId) || null;
 
   // Cruce en tiempo real con el stock disponible en Bodega (Inventario)
   const resolvedItems = useMemo(() => {
