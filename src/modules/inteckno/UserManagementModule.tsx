@@ -756,21 +756,21 @@ export const UserManagementModule: React.FC = () => {
       // 2. Asignar actividades de bienvenida (con blindaje contra fallos)
       try {
         const activities = provisioningDraft?.welcomeActivities || [
-          'Completar lectura y firma de Política SST y Reglamento Interno.',
-          'Entregar documentos de vinculación y certificado de alturas vigente a HSEQ.',
+          'Leer y firmar Política SST y Reglamento Interno',
+          'Subir documentos de ingreso y certificado de alturas',
         ];
 
         const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
         const inThreeDays = new Date(Date.now() + 3 * 86400000).toISOString().split('T')[0];
 
         addTodo(
-          activities[0] || 'Completar lectura y firma de Política SST',
+          activities[0] || 'Leer y firmar Política SST y Reglamento Interno',
           'alta',
           tomorrow,
           created.id,
           created.name,
           'HSEQ-TRANSVERSAL',
-          'Ruta de inducción SST obligatoria para nuevo ingreso a Inteckno S.A.S.'
+          '1. Haz clic en "Ir a Documentos SST". 2. Busca la Política SST y el Reglamento Interno. 3. Léelos y fírmalos.'
         );
 
         if (activities[1]) {
@@ -781,7 +781,7 @@ export const UserManagementModule: React.FC = () => {
             created.id,
             created.name,
             'TALENTO-HUMANO',
-            'Entrega de soportes y registro en matriz de aptitud laboral.'
+            '1. Haz clic en "Ir a Talento Humano & SST". 2. Abre la ficha del empleado. 3. Sube sus documentos de ingreso y certificado de alturas.'
           );
         }
       } catch (errTodo) {

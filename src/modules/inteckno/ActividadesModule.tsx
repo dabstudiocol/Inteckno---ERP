@@ -1747,23 +1747,23 @@ export const ActividadesModule: React.FC = () => {
               if (titleLower.includes('política') || titleLower.includes('politica') || titleLower.includes('reglamento')) {
                 targetModule = 'documentos';
                 actionLabel = 'Ir a Documentos SST';
-                if (!instructions) instructions = 'Ingresa al módulo de Documentos para leer, descargar y firmar la Política SST y el Reglamento Interno de Trabajo.';
-              } else if (codeUpper === 'TALENTO-HUMANO' || titleLower.includes('vinculación') || titleLower.includes('vinculacion') || titleLower.includes('alturas') || codeUpper === 'HSEQ-TRANSVERSAL') {
+                if (!instructions) instructions = '1. Haz clic en "Ir a Documentos SST". 2. Busca la Política SST y el Reglamento Interno. 3. Léelos y fírmalos.';
+              } else if (codeUpper === 'TALENTO-HUMANO' || titleLower.includes('vinculación') || titleLower.includes('vinculacion') || titleLower.includes('alturas') || titleLower.includes('ingreso') || codeUpper === 'HSEQ-TRANSVERSAL') {
                 targetModule = 'empleados';
                 actionLabel = 'Ir a Talento Humano & SST';
-                if (!instructions) instructions = 'Abre Talento Humano & SST, busca la ficha del colaborador y carga los documentos de vinculación o certificado de alturas.';
+                if (!instructions) instructions = '1. Haz clic en "Ir a Talento Humano & SST". 2. Abre la ficha del empleado. 3. Sube sus documentos de ingreso o certificado de alturas.';
               } else if (selectedTodoForModal.projectCode && !['TALENTO-HUMANO', 'HSEQ-TRANSVERSAL'].includes(codeUpper)) {
                 targetModule = 'projects';
                 actionLabel = 'Ir al Proyecto';
-                if (!instructions) instructions = 'Abre el proyecto asociado para gestionar esta actividad en su tablero WBS o ejecución.';
+                if (!instructions) instructions = '1. Haz clic en "Ir al Proyecto". 2. Revisa las tareas del proyecto y actualiza el avance.';
               } else if (titleLower.includes('compra') || titleLower.includes('requisición') || titleLower.includes('solped') || titleLower.includes('orden')) {
                 targetModule = 'procurement';
-                actionLabel = 'Ir a Compras y Proveedores';
-                if (!instructions) instructions = 'Abre el módulo de Compras y Proveedores para gestionar la requisición u orden de compra.';
+                actionLabel = 'Ir a Compras';
+                if (!instructions) instructions = '1. Haz clic en "Ir a Compras". 2. Revisa la solicitud o compra pendiente.';
               } else if (titleLower.includes('factura') || titleLower.includes('cobro')) {
                 targetModule = 'billing';
                 actionLabel = 'Ir a Facturación';
-                if (!instructions) instructions = 'Abre el módulo de Facturación para revisar o emitir el soporte correspondiente.';
+                if (!instructions) instructions = '1. Haz clic en "Ir a Facturación". 2. Revisa o registra la factura correspondiente.';
               }
 
               return (
