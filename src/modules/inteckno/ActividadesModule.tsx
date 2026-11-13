@@ -1736,6 +1736,66 @@ export const ActividadesModule: React.FC = () => {
               </div>
             </div>
 
+            {/* Guía Clara de Acción y Redirección Directa */}
+            {(() => {
+              const titleLower = (selectedTodoForModal.title || '').toLowerCase();
+              const codeUpper = (selectedTodoForModal.projectCode || '').toUpperCase();
+              let targetModule: string | null = null;
+              let actionLabel = '';
+              let instructions = (selectedTodoForModal as any).notes || (selectedTodoForModal as any).description || '';
+
+              if (titleLower.includes('política') || titleLower.includes('politica') || titleLower.includes('reglamento')) {
+                targetModule = 'documentos';
+                actionLabel = 'Ir a Documentos SST';
+                if (!instructions) instructions = 'Ingresa al módulo de Documentos para leer, descargar y firmar la Política SST y el Reglamento Interno de Trabajo.';
+              } else if (codeUpper === 'TALENTO-HUMANO' || titleLower.includes('vinculación') || titleLower.includes('vinculacion') || titleLower.includes('alturas') || codeUpper === 'HSEQ-TRANSVERSAL') {
+                targetModule = 'talento_humano';
+                actionLabel = 'Ir a Talento Humano & SST';
+                if (!instructions) instructions = 'Abre Talento Humano & SST, busca la ficha del colaborador y carga los documentos de vinculación o certificado de alturas.';
+              } else if (selectedTodoForModal.projectCode && !['TALENTO-HUMANO', 'HSEQ-TRANSVERSAL'].includes(codeUpper)) {
+                targetModule = 'projects';
+                actionLabel = 'Ir al Proyecto';
+                if (!instructions) instructions = 'Abre el proyecto asociado para gestionar esta actividad en su tablero WBS o ejecución.';
+              } else if (titleLower.includes('compra') || titleLower.includes('requisición') || titleLower.includes('solped') || titleLower.includes('orden')) {
+                targetModule = 'procurement';
+                actionLabel = 'Ir a Compras y Proveedores';
+                if (!instructions) instructions = 'Abre el módulo de Compras y Proveedores para gestionar la requisición u orden de compra.';
+              } else if (titleLower.includes('factura') || titleLower.includes('cobro')) {
+                targetModule = 'billing';
+                actionLabel = 'Ir a Facturación';
+                if (!instructions) instructions = 'Abre el módulo de Facturación para revisar o emitir el soporte correspondiente.';
+              }
+
+              return (
+                <div className="p-3.5 bg-sky-50 border border-sky-200 rounded-2xl space-y-2">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <span className="text-xs font-extrabold text-[#00668F]">¿Qué debes hacer y dónde?</span>
+                    {targetModule && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const dest = targetModule!;
+                          const todoRef = selectedTodoForModal;
+                          setSelectedTodoForModal(null);
+                          navigateWithContext(dest as any, 'open_from_activity', {
+                            todoId: todoRef.id,
+                            projectCode: todoRef.projectCode,
+                          });
+                        }}
+                        className="px-3 py-1.5 bg-[#00668F] hover:bg-[#005273] text-white text-xs font-bold rounded-xl flex items-center gap-1.5 cursor-pointer shadow-xs transition-all"
+                      >
+                        <span>{actionLabel}</span>
+                        <ArrowRight size={13} />
+                      </button>
+                    )}
+                  </div>
+                  <p className="text-xs text-slate-700 leading-relaxed">
+                    {instructions || 'Revisa el título y la lista de verificación de esta actividad para completarla y marcarla como finalizada.'}
+                  </p>
+                </div>
+              );
+            })()}
+
             {/* Checklist de Verificación Técnica */}
             <div className="space-y-2.5">
               <div className="flex items-center justify-between">
