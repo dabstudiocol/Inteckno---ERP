@@ -36,55 +36,60 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
   onClose,
   requisition,
 }) => {
-  const { updateRequisition, setActiveModule, notify, currentUser, users, products, navigateWithContext } = useErp();
+  const { updateRequisition, setActiveModule, notify, currentUser, users, employees, products, navigateWithContext } = useErp();
 
-  // Permiso estricto de negocio: Solo Compras, Gerencia o Administrador pueden convertir una SOLPED en Orden de Compra
-  const canUserAccessCompras = Boolean(
-    currentUser && (
-      currentUser.role === 'coord_compras' ||
-      currentUser.role === 'gerente_general' ||
-      currentUser.role === 'gerente_administrativa' ||
-      currentUser.role === 'admin_sistemas'
-    )
-  );
+  // Permiso estricto de negocio: Solo Compras puede convertir una SOLPED en Orden de Compra
+  const isComprasRole = Boolean(currentUser && currentUser.role === 'coord_compras');
 
   // Catálogos dinámicos configurables por el usuario
   const urgencyOptions = useModuleCatalog('requisitions', 'urgencies');
   const requisitionTypeOptions = useModuleCatalog('requisitions', 'requisitionTypes');
 
-  // Lista de aprobadores reconocidos dinámicamente desde usuarios del ERP
+  // Lista de aprobadores reconocidos dinámicamente desde colaboradores y usuarios del ERP
   const approverOptions = useMemo(() => {
     const keyApprovers: { id: string; name: string; shortName: string; role: string }[] = [];
+    const seenIds = new Set<string>();
+
+    // 1. Usuarios del sistema
     const pool = (users && users.length > 0) ? users : SEED_USERS;
     pool.forEach((u) => {
-      // Excluir cuentas de servicio técnico / TI raíz para que la aprobación sea un responsable humano
       if (u.id === 'USR-99' || u.name?.toLowerCase().includes('sistemas') || u.role === 'admin_sistemas') return;
-
-      if (
-        u.role.includes('gerente') ||
-        u.role.includes('director') ||
-        u.role.includes('lider') ||
-        u.role.includes('coord') ||
-        u.role.includes('super')
-      ) {
+      if (!seenIds.has(u.id)) {
+        seenIds.add(u.id);
         keyApprovers.push({
           id: u.id,
           name: u.name,
           shortName: u.name.split(' ')[0],
-          role: u.roleLabel || u.position || u.department || 'Líder de Área',
+          role: u.roleLabel || u.department || 'Líder / Usuario ERP',
         });
       }
     });
-    if (keyApprovers.length === 0 && currentUser && currentUser.role !== 'admin_sistemas' && !currentUser.name?.toLowerCase().includes('sistemas')) {
+
+    // 2. Colaboradores de Talento Humano
+    if (Array.isArray(employees)) {
+      employees.forEach((emp) => {
+        if (!seenIds.has(emp.id) && (emp as any).accountStatus !== 'inactiva') {
+          seenIds.add(emp.id);
+          keyApprovers.push({
+            id: emp.id,
+            name: emp.name,
+            shortName: emp.name.split(' ')[0],
+            role: emp.role || emp.department || 'Colaborador Inteckno',
+          });
+        }
+      });
+    }
+
+    if (keyApprovers.length === 0 && currentUser) {
       keyApprovers.push({
         id: currentUser.id,
         name: currentUser.name,
         shortName: currentUser.name.split(' ')[0],
-        role: currentUser.roleLabel || currentUser.position || 'Coordinación de Operaciones',
+        role: currentUser.roleLabel || 'Responsable Asignado',
       });
     }
     return keyApprovers;
-  }, [users, currentUser]);
+  }, [users, employees, currentUser]);
 
   const [items, setItems] = useState<InternalRequisitionItem[]>([]);
   const [priority, setPriority] = useState<string>('Normal');
@@ -621,8 +626,8 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
               </button>
             )}
 
-            {/* Botón de conversión a Orden de Compra: Exclusivo del Área de Compras y Dirección */}
-            {canUserAccessCompras && (
+            {/* Botón de conversión a Orden de Compra: Exclusivo del Área de Compras */}
+            {isComprasRole && (
               <button
                 type="button"
                 onClick={() => {
@@ -646,13 +651,14 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
             {/* SELECTOR DE APROBADOR Y NOTIFICACIÓN FORMAL */}
             <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1.5 rounded-xl border border-slate-200">
               <span className="text-[11px] font-bold text-slate-600 pl-1 whitespace-nowrap">Aprobador:</span>
-              <div className="min-w-[200px]">
+              <div className="min-w-[240px]">
                 <CreatableSelect
                   options={approverOptions.map((a) => ({
                     id: a.id,
-                    name: `${a.shortName} (${a.role})`,
+                    name: `${a.name} — ${a.role}`,
                     code: a.id
                   }))}
+                  menuPlacement="top"
                   value={selectedApproverId}
                   onChange={(val) => setSelectedApproverId(val)}
                   placeholder="Seleccionar aprobador..."

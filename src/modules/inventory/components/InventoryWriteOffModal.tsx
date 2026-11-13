@@ -32,12 +32,13 @@ interface InventoryWriteOffModalProps {
 export const InventoryWriteOffModal: React.FC<InventoryWriteOffModalProps> = ({
   isOpen,
   onClose,
-  product,
+  product: initialProduct,
   tramo,
   onSuccess,
 }) => {
-  const { projects, currentUser, notify, createInventoryWriteOff } = useErp();
+  const { projects, products, currentUser, notify, createInventoryWriteOff } = useErp();
 
+  const [selectedProductId, setSelectedProductId] = useState<string>('');
   const [motivo, setMotivo] = useState<InventoryWriteOffReason>('RETAZO_INUTILIZABLE');
   const [destinacion, setDestinacion] = useState<'BAJA_DEFINITIVA' | 'REASIGNAR_ESLINGAS_IZAJE'>('BAJA_DEFINITIVA');
   const [cantidad, setCantidad] = useState<number>(tramo?.longitudMetros || 1);
@@ -46,6 +47,22 @@ export const InventoryWriteOffModal: React.FC<InventoryWriteOffModalProps> = ({
   const [descripcion, setDescripcion] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [isConfigModalOpen, setIsConfigModalOpen] = useState<boolean>(false);
+
+  // Sincronizar producto seleccionado con el prop inicial o permitir selección libre
+  React.useEffect(() => {
+    if (initialProduct) {
+      setSelectedProductId(initialProduct.id);
+    } else {
+      setSelectedProductId('');
+    }
+  }, [initialProduct, isOpen]);
+
+  const activeProduct = React.useMemo(() => {
+    if (selectedProductId) {
+      return products.find((p) => p.id === selectedProductId) || initialProduct || null;
+    }
+    return initialProduct || null;
+  }, [selectedProductId, products, initialProduct]);
 
   // Auto-selección rápida de Centro de Costos si está vacío
   React.useEffect(() => {
@@ -73,13 +90,18 @@ export const InventoryWriteOffModal: React.FC<InventoryWriteOffModalProps> = ({
     }
   }, [availableProjectItems, selectedItemCode]);
 
-  if (!isOpen || !product) return null;
+  if (!isOpen) return null;
 
-  const unitCost = product.costPriceCOP || 0;
+  const unitCost = activeProduct?.costPriceCOP || 0;
   const valorTotalCOP = cantidad * unitCost;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (!activeProduct) {
+      notify?.('warning', 'Producto Requerido', 'Debes seleccionar el producto o material a dar de baja');
+      return;
+    }
 
     if (cantidad <= 0) {
       notify?.('warning', 'Cantidad Inválida', 'La cantidad a dar de baja debe ser mayor a 0');
@@ -100,13 +122,13 @@ export const InventoryWriteOffModal: React.FC<InventoryWriteOffModalProps> = ({
         solicitanteId: currentUser?.id || 'usr_solicitante',
         solicitanteNombre: currentUser?.name || 'Responsable de Almacén',
         solicitanteCargo: currentUser?.roleLabel || 'Ingeniero de Operaciones',
-        productId: product.id,
-        productSku: product.sku,
-        productName: product.name,
+        productId: activeProduct.id,
+        productSku: activeProduct.sku,
+        productName: activeProduct.name,
         idTramo: tramo?.idTramo,
         longitudMetros: tramo?.longitudMetros,
         cantidad,
-        unidad: tramo ? 'metros' : product.unit,
+        unidad: tramo ? 'metros' : activeProduct.unit,
         valorEstimadoCOP: valorTotalCOP,
         motivo,
         descripcionDetallada: `[DESTINO: ${destinacion === 'REASIGNAR_ESLINGAS_IZAJE' ? 'REASIGNACIÓN PARA ESLINGAS / ESTROBOS DE IZAJE EN MONTAJE DE TELEFÉRICOS' : 'BAJA DEFINITIVA / CHATARRA'}] ${selectedItemCode ? `[ÍTEM: ${selectedItemCode}] ` : ''}${descripcion.trim()}`,
@@ -154,7 +176,7 @@ export const InventoryWriteOffModal: React.FC<InventoryWriteOffModalProps> = ({
               Solicitud de Baja por Merma / Daño
             </h2>
             <p className="text-xs text-rose-200 mt-1">
-              {product.name} ({product.sku})
+              {activeProduct ? `${activeProduct.name} (${activeProduct.sku})` : 'Seleccione el material de inventario a afectar'}
             </p>
           </div>
           <div className="flex items-center gap-1.5">
@@ -188,6 +210,31 @@ export const InventoryWriteOffModal: React.FC<InventoryWriteOffModalProps> = ({
 
         {/* FORMULARIO */}
         <form onSubmit={handleSubmit} className="p-4 sm:p-5 overflow-y-auto space-y-4 flex-1 text-xs text-gray-800">
+
+          {/* Selector de Producto de Inventario */}
+          <div>
+            <label className="block text-xs font-bold text-gray-700 mb-1">
+              Producto o Material de Inventario: <span className="text-rose-500">*</span>
+            </label>
+            <CreatableSelect
+              options={products.map((p) => ({
+                id: p.id,
+                name: `${p.name} (${p.sku}) — Stock: ${p.realStock || 0} ${p.unit || 'UND'}`,
+                code: p.sku,
+              }))}
+              value={activeProduct ? `${activeProduct.name} (${activeProduct.sku}) — Stock: ${activeProduct.realStock || 0} ${activeProduct.unit || 'UND'}` : ''}
+              onChange={(val) => {
+                const found = products.find((p) => p.id === val || p.sku === val || `${p.name} (${p.sku}) — Stock: ${p.realStock || 0} ${p.unit || 'UND'}` === val);
+                if (found) {
+                  setSelectedProductId(found.id);
+                } else {
+                  setSelectedProductId(val);
+                }
+              }}
+              placeholder="Buscar por nombre, código o SKU..."
+              disabled={Boolean(initialProduct && tramo)}
+            />
+          </div>
           
           {/* Tramo Físico si aplica */}
           {tramo && (
@@ -266,7 +313,7 @@ export const InventoryWriteOffModal: React.FC<InventoryWriteOffModalProps> = ({
               </label>
               <input
                 type="text"
-                value={tramo ? 'metros' : product.unit}
+                value={tramo ? 'metros' : (activeProduct?.unit || 'UND')}
                 readOnly
                 className="w-full p-2.5 border border-gray-200 bg-gray-100 rounded-xl font-mono font-bold text-gray-600 cursor-not-allowed"
               />

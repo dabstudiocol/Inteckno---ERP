@@ -3322,7 +3322,7 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
       {activeTab === 'writeoffs' && (
         <InventoryWriteOffsTab
           onOpenNewWriteOff={() => {
-            setProductForWriteOff(products[0] || null);
+            setProductForWriteOff(null);
             setTramoForWriteOff(null);
             setIsWriteOffModalOpen(true);
           }}
