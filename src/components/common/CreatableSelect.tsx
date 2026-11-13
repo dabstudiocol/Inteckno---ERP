@@ -64,8 +64,8 @@ export const CreatableSelect: React.FC<CreatableSelectProps> = ({
         return { id: opt, name: opt, explicitValue: undefined as string | undefined, isActive: true };
       }
       const resolvedName = opt.name || opt.label || opt.value || opt.id || '';
-      const hasExplicitValue = opt.value !== undefined || opt.id === 'all';
-      const explicitValue = opt.value !== undefined ? opt.value : opt.id === 'all' ? 'all' : undefined;
+      const hasExplicitValue = opt.value !== undefined || opt.id !== undefined;
+      const explicitValue = opt.value !== undefined ? opt.value : opt.id !== undefined ? opt.id : undefined;
       return {
         id: opt.id || opt.value || resolvedName,
         name: resolvedName,

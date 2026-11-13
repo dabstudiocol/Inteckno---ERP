@@ -2151,10 +2151,10 @@ export const UserManagementModule: React.FC = () => {
 
             {/* CONTENIDO DEL PASO 2: ASIGNACIÓN DE CARGO Y DEPARTAMENTO */}
             {createStep === 2 && (
-              <div className="space-y-3">
+              <div className="space-y-4">
                 <div>
                   <label className="block text-xs font-bold text-gray-700 mb-1">
-                    Cargo:
+                    Cargo: *
                   </label>
                   <CreatableSelect
                     value={newUserData.jobPositionId}
@@ -2167,50 +2167,28 @@ export const UserManagementModule: React.FC = () => {
                     ]}
                     onChange={(val) => handleSelectJobPositionInWizard(val)}
                     placeholder="Seleccionar cargo..."
-
                   />
                 </div>
 
                 {/* Resumen de la Ficha Seleccionada */}
                 {newUserData.jobPositionId && (
-                  <div className="p-3 bg-sky-50 rounded-xl border border-sky-200 space-y-1.5 text-xs text-sky-950">
+                  <div className="p-3.5 bg-sky-50 rounded-xl border border-sky-200 space-y-1.5 text-xs text-sky-950">
                     <div className="font-bold flex items-center justify-between">
-                      <span>Cargo Vinculado</span>
-                      <span className="font-mono text-[10px] px-2 py-0.5 bg-white text-[#00668F] rounded">
+                      <span className="text-[#00668F]">Cargo Vinculado:</span>
+                      <span className="font-mono text-[10px] px-2 py-0.5 bg-white text-[#00668F] font-bold rounded shadow-xs">
                         {officialPositions.find((j) => j.id === newUserData.jobPositionId)?.code}
                       </span>
                     </div>
-                    <p className="text-[11px] text-gray-600 line-clamp-2">
-                      {officialPositions.find((j) => j.id === newUserData.jobPositionId)?.purpose}
-                    </p>
+                    <div className="text-gray-700 font-medium">
+                      {officialPositions.find((j) => j.id === newUserData.jobPositionId)?.title} &bull; <span className="text-gray-500">{officialPositions.find((j) => j.id === newUserData.jobPositionId)?.department}</span>
+                    </div>
+                    {officialPositions.find((j) => j.id === newUserData.jobPositionId)?.purpose && (
+                      <p className="text-[11px] text-gray-600 line-clamp-2 pt-1 border-t border-sky-100">
+                        {officialPositions.find((j) => j.id === newUserData.jobPositionId)?.purpose}
+                      </p>
+                    )}
                   </div>
                 )}
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                  <div>
-                    <label className="block text-xs font-bold text-gray-700 mb-1">Título del Cargo:</label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="ej. Administrador de Sistemas"
-                      value={newUserData.roleLabel}
-                      onChange={(e) => setNewUserData({ ...newUserData, roleLabel: e.target.value })}
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-gray-900 focus:bg-white focus:outline-none focus:border-[#00668F]"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-gray-700 mb-1">Departamento:</label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="ej. Sistemas y Tecnología"
-                      value={newUserData.department}
-                      onChange={(e) => setNewUserData({ ...newUserData, department: e.target.value })}
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-gray-900 focus:bg-white focus:outline-none focus:border-[#00668F]"
-                    />
-                  </div>
-                </div>
 
                 <div>
                   <label className="block text-xs font-bold text-gray-700 mb-1">Perfil de Seguridad RBAC:</label>
@@ -2229,7 +2207,6 @@ export const UserManagementModule: React.FC = () => {
                       });
                     }}
                     placeholder="Seleccionar rol de seguridad..."
-
                   />
                 </div>
               </div>
@@ -2436,8 +2413,8 @@ export const UserManagementModule: React.FC = () => {
                       }
                     }
                     if (createStep === 2) {
-                      if (!newUserData.role || !newUserData.roleLabel?.trim() || !newUserData.department?.trim()) {
-                        notify('warning', 'Cargo y Perfil Requeridos', 'Selecciona el cargo y el perfil de seguridad RBAC para continuar.');
+                      if (!newUserData.jobPositionId || !newUserData.role) {
+                        notify('warning', 'Cargo Requerido', 'Selecciona el Cargo para continuar.');
                         return;
                       }
                     }
