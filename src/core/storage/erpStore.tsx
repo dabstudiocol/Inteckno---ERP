@@ -7059,6 +7059,25 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         syncUserToCloud(syncedUser).catch(console.warn);
       }
 
+      // Autocompletar tareas de vinculación/alturas si se actualizó certificación vigente o examen médico
+      const hasSstUpdate =
+        data.heightCertStatus === 'vigente' ||
+        Boolean((data as any).heightsCourseExpiry) ||
+        Boolean((data as any).medicalExamExpiry);
+      const nextTodos = hasSstUpdate
+        ? (prev.todos || []).map((t) => {
+            const isOwner =
+              t.assignedToUserId === id ||
+              (syncedUser && t.assignedToUserId === syncedUser.id) ||
+              (targetEmp && t.assignedToName === targetEmp.name);
+            const titleLower = (t.title || '').toLowerCase();
+            if (!t.completed && isOwner && (titleLower.includes('vinculación') || titleLower.includes('alturas'))) {
+              return { ...t, completed: true, status: 'completada' as const };
+            }
+            return t;
+          })
+        : prev.todos;
+
       syncModuleToCloud('hr', {
         employees: nextEmployees,
         novelties: prev.novelties || [],
@@ -7070,6 +7089,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ...prev,
         employees: nextEmployees,
         users: nextUsers,
+        todos: nextTodos,
       };
     });
     notify('success', 'Empleado Actualizado', 'Registro de talento humano, usuarios y SST sincronizados.');
