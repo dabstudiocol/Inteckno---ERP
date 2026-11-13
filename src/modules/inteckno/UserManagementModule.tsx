@@ -623,16 +623,16 @@ export const UserManagementModule: React.FC = () => {
       email: '',
       phone: '',
       photoUrl: '',
-      jobPositionId: officialPositions[0]?.id || '',
-      role: 'tecnico_stc',
-      roleLabel: 'Técnico Especialista STC',
-      department: 'Operaciones de Campo',
-      canWorkHeights: true,
-      hseqExpiresAt: '2027-12-31',
-      bloodType: 'O+',
-      birthDate: '1995-01-01',
-      address: 'Medellín, Antioquia',
-      city: 'Medellín',
+      jobPositionId: '',
+      role: '' as any,
+      roleLabel: '',
+      department: '',
+      canWorkHeights: false,
+      hseqExpiresAt: '',
+      bloodType: '',
+      birthDate: '',
+      address: '',
+      city: '',
       emergencyContactName: '',
       emergencyContactPhone: '',
       password: `ITK-2026-${Math.floor(100 + Math.random() * 900)}#`,
@@ -944,16 +944,6 @@ export const UserManagementModule: React.FC = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={handleRunDirectoryDiagnosis}
-              className="px-3 py-2 bg-sky-50 hover:bg-sky-100 text-[#00668F] text-xs font-bold rounded-xl transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs"
-              title="Analizar salud del directorio con inteligencia artificial"
-            >
-              <Sparkles size={14} />
-              <span>Diagnóstico IA</span>
-            </button>
-
             <button
               type="button"
               onClick={handleExportDirectory}
@@ -2001,7 +1991,7 @@ export const UserManagementModule: React.FC = () => {
       {/* ========================================================= */}
       {isCreatingUser && (
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-2xl w-full p-5 sm:p-6 space-y-4 shadow-xl border border-slate-200 max-h-[92vh] overflow-y-auto">
+          <div className="bg-white rounded-2xl max-w-2xl w-full p-5 sm:p-6 space-y-4 shadow-xl border border-slate-200 max-h-[92vh] flex flex-col overflow-visible">
             {/* Header del Wizard */}
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2">
@@ -2027,7 +2017,7 @@ export const UserManagementModule: React.FC = () => {
             </div>
 
             {/* Stepper visual */}
-            <div className="grid grid-cols-4 gap-2 pb-2">
+            <div className="grid grid-cols-4 gap-2 pb-2 shrink-0">
               {[
                 { num: 1, label: 'Identidad' },
                 { num: 2, label: 'Cargo ITK' },
@@ -2164,19 +2154,19 @@ export const UserManagementModule: React.FC = () => {
               <div className="space-y-3">
                 <div>
                   <label className="block text-xs font-bold text-gray-700 mb-1">
-                    Vincular con Ficha de Cargo Oficial (Módulo de Cargos):
+                    Cargo:
                   </label>
                   <CreatableSelect
                     value={newUserData.jobPositionId}
                     options={[
-                      { id: '', name: '-- Seleccionar Ficha Oficial de Cargo --' },
+                      { id: '', name: '-- Seleccionar Cargo --' },
                       ...officialPositions.map((job) => ({
                         id: job.id,
                         name: `${job.code} - ${job.title} (${job.department})`,
                       })),
                     ]}
                     onChange={(val) => handleSelectJobPositionInWizard(val)}
-                    placeholder="Buscar ficha oficial de cargo..."
+                    placeholder="Seleccionar cargo..."
 
                   />
                 </div>
@@ -2185,7 +2175,7 @@ export const UserManagementModule: React.FC = () => {
                 {newUserData.jobPositionId && (
                   <div className="p-3 bg-sky-50 rounded-xl border border-sky-200 space-y-1.5 text-xs text-sky-950">
                     <div className="font-bold flex items-center justify-between">
-                      <span>Ficha Vinculada Exitosamente</span>
+                      <span>Cargo Vinculado</span>
                       <span className="font-mono text-[10px] px-2 py-0.5 bg-white text-[#00668F] rounded">
                         {officialPositions.find((j) => j.id === newUserData.jobPositionId)?.code}
                       </span>
@@ -2198,13 +2188,14 @@ export const UserManagementModule: React.FC = () => {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                   <div>
-                    <label className="block text-xs font-bold text-gray-700 mb-1">Título del Rol / Cargo:</label>
+                    <label className="block text-xs font-bold text-gray-700 mb-1">Título del Cargo:</label>
                     <input
                       type="text"
                       required
+                      placeholder="ej. Administrador de Sistemas"
                       value={newUserData.roleLabel}
                       onChange={(e) => setNewUserData({ ...newUserData, roleLabel: e.target.value })}
-                      className="w-full px-3 py-2 bg-slate-100 rounded-xl text-xs text-gray-900 focus:bg-white focus:outline-none"
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-gray-900 focus:bg-white focus:outline-none focus:border-[#00668F]"
                     />
                   </div>
 
@@ -2213,9 +2204,10 @@ export const UserManagementModule: React.FC = () => {
                     <input
                       type="text"
                       required
+                      placeholder="ej. Sistemas y Tecnología"
                       value={newUserData.department}
                       onChange={(e) => setNewUserData({ ...newUserData, department: e.target.value })}
-                      className="w-full px-3 py-2 bg-slate-100 rounded-xl text-xs text-gray-900 focus:bg-white focus:outline-none"
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-gray-900 focus:bg-white focus:outline-none focus:border-[#00668F]"
                     />
                   </div>
                 </div>
@@ -2437,9 +2429,17 @@ export const UserManagementModule: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => {
-                    if (createStep === 1 && (!newUserData.name || !newUserData.email)) {
-                      notify('warning', 'Campos Obligatorios', 'Ingresa nombre y correo corporativo para continuar.');
-                      return;
+                    if (createStep === 1) {
+                      if (!newUserData.name?.trim() || !newUserData.nationalId?.trim() || !newUserData.email?.trim()) {
+                        notify('warning', 'Campos Obligatorios', 'Ingresa nombre completo, cédula/documento y correo corporativo para continuar.');
+                        return;
+                      }
+                    }
+                    if (createStep === 2) {
+                      if (!newUserData.role || !newUserData.roleLabel?.trim() || !newUserData.department?.trim()) {
+                        notify('warning', 'Cargo y Perfil Requeridos', 'Selecciona el cargo y el perfil de seguridad RBAC para continuar.');
+                        return;
+                      }
                     }
                     setCreateStep((prev) => (prev + 1) as any);
                   }}
