@@ -482,6 +482,11 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
       };
     });
 
+    if (totalAmountCOP <= 0 && totalAmountUSD <= 0) {
+      notify('urgent', 'Precio Unitario Requerido', 'Debes ingresar un precio unitario mayor a 0 antes de emitir o guardar la Orden de Compra.');
+      return;
+    }
+
     if (editingPo) {
       updatePurchaseOrder(editingPo.id, {
         supplierId: selectedSupplier?.id || editingPo.supplierId,
@@ -585,7 +590,9 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h3 className="font-bold text-base text-white">Emitir Nueva Orden de Compra Oficial (OC)</h3>
+                <h3 className="font-bold text-base text-white">
+                  {editingPo ? `Editar Orden de Compra ${editingPo.id}` : 'Emitir Nueva Orden de Compra Oficial (OC)'}
+                </h3>
                 <span className={`text-[10px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider ${signatureLevel.badgeColor}`}>
                   Firma: {signatureLevel.level}
                 </span>
