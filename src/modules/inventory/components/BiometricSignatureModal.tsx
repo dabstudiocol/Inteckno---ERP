@@ -250,6 +250,23 @@ export const BiometricSignatureModal: React.FC<BiometricSignatureModalProps> = (
             <Check size={14} />
             <span>Confirmar y Estampar Firma</span>
           </button>
+          <button
+            type="button"
+            disabled={!signerName.trim()}
+            onClick={() => {
+              if (!signerName.trim()) return;
+              confirm(`SESSION_PIN_${Date.now()}`);
+            }}
+            className={`px-3.5 py-2 rounded-xl font-bold text-xs text-white transition-all flex items-center gap-1.5 ${
+              signerName.trim()
+                ? 'bg-emerald-600 hover:bg-emerald-700 cursor-pointer'
+                : 'bg-gray-300 cursor-not-allowed'
+            }`}
+            title="Confirmación rápida en escritorio sin pantalla táctil"
+          >
+            <Check size={14} />
+            <span>Confirmar con Sesión (PC)</span>
+          </button>
         </div>
       </div>
     </div>
