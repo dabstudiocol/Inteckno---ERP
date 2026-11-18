@@ -488,13 +488,30 @@ export const TabCuadrilla: React.FC<TabCuadrillaProps> = ({ project, onUpdatePro
                       name: hasNov
                         ? `${s.name} (${s.role}) — ⚠️ En Novedad hasta ${hasNov.endDate}`
                         : `${s.name} (${s.role})`,
-                      code: s.department || s.role,
                     };
                   })}
-                  placeholder="Seleccionar empleado de nómina o escribir..."
-                  allowCustomText={true}
-                  inputClassName="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-medium"
+                  placeholder="Seleccionar colaborador..."
                 />
+                {empName && (() => {
+                  const nov = getEmployeeActiveNovelty(empName);
+                  const empObj = (employees || []).find((e: any) => (e.name || e.fullName || '').toLowerCase() === empName.toLowerCase());
+                  const today = new Date().toISOString().split('T')[0];
+                  const expiredDocs: string[] = [];
+                  if ((empObj as any)?.heightsCertExpiry && (empObj as any).heightsCertExpiry < today) {
+                    expiredDocs.push(`Alturas vencido (${(empObj as any).heightsCertExpiry})`);
+                  }
+                  if ((empObj as any)?.medicalExamExpiry && (empObj as any).medicalExamExpiry < today) {
+                    expiredDocs.push(`Examen médico vencido (${(empObj as any).medicalExamExpiry})`);
+                  }
+                  if (!nov && expiredDocs.length === 0) return null;
+                  return (
+                    <div className="mt-2 p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-semibold">
+                      ⚠️ {nov ? `Novedad activa (${nov.type}: ${nov.startDate} a ${nov.endDate})` : ''}
+                      {nov && expiredDocs.length > 0 ? ' • ' : ''}
+                      {expiredDocs.join(' • ')}
+                    </div>
+                  );
+                })()}
               </div>
 
               {/* Alerta Preventiva de Novedad Aprobada */}

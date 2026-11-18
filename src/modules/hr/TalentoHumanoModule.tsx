@@ -284,10 +284,18 @@ export const TalentoHumanoModule: React.FC<TalentoHumanoProps> = ({ initialTab =
     const prj = projects.find((p) => p.id === inspProjectId) || projects[0];
     const tech = employees.find((emp) => emp.id === inspTechnicianId) || employees[0];
     
-    // Todos los 6 checks deben ser verdaderos Y viento <= 45 km/h
+    // Todos los 6 checks deben ser verdaderos, viento <= 45 km/h y vigencias HSEQ al día
+    const todayStr = new Date().toISOString().split('T')[0];
+    const hseqExpired: string[] = [];
+    if ((tech as any)?.heightsCertExpiry && (tech as any).heightsCertExpiry < todayStr) {
+      hseqExpired.push(`Alturas vencido (${(tech as any).heightsCertExpiry})`);
+    }
+    if ((tech as any)?.medicalExamExpiry && (tech as any).medicalExamExpiry < todayStr) {
+      hseqExpired.push(`Examen médico vencido (${(tech as any).medicalExamExpiry})`);
+    }
     const allChecksPassed = Object.values(inspChecks).every(Boolean);
     const windSafe = Number(inspWindSpeed) <= 45;
-    const verdict: 'aprobado' | 'rechazado' = allChecksPassed && windSafe ? 'aprobado' : 'rechazado';
+    const verdict: 'aprobado' | 'rechazado' = allChecksPassed && windSafe && hseqExpired.length === 0 ? 'aprobado' : 'rechazado';
 
     const newRecord: SstInspectionRecord = {
       id: `SST-${Date.now()}`,
