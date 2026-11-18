@@ -66,6 +66,7 @@ interface PoItemRow {
 }
 
 export const ProcurementModule: React.FC = () => {
+  const [editingPo, setEditingPo] = useState<any | null>(null);
   const {
     navigationContext,
     clearNavigationContext,
@@ -175,7 +176,7 @@ export const ProcurementModule: React.FC = () => {
       }
     };
     window.addEventListener('inteckno:open-requisition-detail', handleOpenFromNotification);
-    const [editingPo, setEditingPo] = useState<any | null>(null);
+  
   return () => {
       window.removeEventListener('inteckno:open-requisition-detail', handleOpenFromNotification);
     };
@@ -458,7 +459,7 @@ export const ProcurementModule: React.FC = () => {
     });
   };
 
-  const [editingPo, setEditingPo] = useState<any | null>(null);
+
   return (
     <div className="space-y-4 animate-in fade-in duration-200">
       
@@ -689,7 +690,7 @@ export const ProcurementModule: React.FC = () => {
                 align: 'center',
                 render: (po) => {
                   if (po.status === 'received') {
-                    const [editingPo, setEditingPo] = useState<any | null>(null);
+                  
   return (
                       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-900 border border-emerald-200">
                         <CheckCircle2 size={11} />
@@ -698,7 +699,7 @@ export const ProcurementModule: React.FC = () => {
                     );
                   }
                   if (po.status === 'partial') {
-                    const [editingPo, setEditingPo] = useState<any | null>(null);
+                  
   return (
                       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-200">
                         <Clock size={11} />
@@ -706,7 +707,7 @@ export const ProcurementModule: React.FC = () => {
                       </span>
                     );
                   }
-                  const [editingPo, setEditingPo] = useState<any | null>(null);
+                
   return (
                     <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 text-[#003650] border border-sky-200">
                       En Tránsito
@@ -720,7 +721,7 @@ export const ProcurementModule: React.FC = () => {
                 align: 'center',
                 render: (po) => {
                   if (po.paymentStatus === 'paid') {
-                    const [editingPo, setEditingPo] = useState<any | null>(null);
+                  
   return (
                       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-900">
                         Pagado 100%
@@ -728,7 +729,7 @@ export const ProcurementModule: React.FC = () => {
                     );
                   }
                   if (po.threeWayMatchStatus === 'matched' || po.paymentStatus === 'authorized_for_payment') {
-                    const [editingPo, setEditingPo] = useState<any | null>(null);
+                  
   return (
                       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-900 border border-indigo-200">
                         Cruce 3 Vías OK
@@ -736,14 +737,14 @@ export const ProcurementModule: React.FC = () => {
                     );
                   }
                   if (po.paymentStatus === 'advance_paid') {
-                    const [editingPo, setEditingPo] = useState<any | null>(null);
+                  
   return (
                       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-900">
                         Anticipo {po.advancePaymentPercentage || 30}%
                       </span>
                     );
                   }
-                  const [editingPo, setEditingPo] = useState<any | null>(null);
+                
   return (
                     <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">
                       Pendiente
@@ -905,7 +906,7 @@ export const ProcurementModule: React.FC = () => {
                   const isImmediate = prio.toLowerCase().includes('inmediat') || prio.toLowerCase().includes('crítica');
                   const isHigh = prio.toLowerCase().includes('alta') || prio.toLowerCase().includes('urgente') || prio.toLowerCase().includes('24');
                   
-                  const [editingPo, setEditingPo] = useState<any | null>(null);
+                
   return (
                     <div className="flex flex-col items-center gap-1">
                       <span
@@ -935,7 +936,7 @@ export const ProcurementModule: React.FC = () => {
                 render: (req) => {
                   if (req.status === 'pending_wilson_approval' || req.status === 'pending_approval') {
                     const approverLabel = req.targetApproverName ? req.targetApproverName.split(' ')[0] : 'Coordinación';
-                    const [editingPo, setEditingPo] = useState<any | null>(null);
+                  
   return (
                       <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
                         Pendiente V°B° {approverLabel}
@@ -943,14 +944,14 @@ export const ProcurementModule: React.FC = () => {
                     );
                   }
                   if (req.status === 'approved') {
-                    const [editingPo, setEditingPo] = useState<any | null>(null);
+                  
   return (
                       <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-900 border border-emerald-300">
                         Aprobada
                       </span>
                     );
                   }
-                  const [editingPo, setEditingPo] = useState<any | null>(null);
+                
   return (
                     <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 text-[#003650] border border-sky-200">
                       {req.status === 'submitted' ? 'Radicada' : req.status}
@@ -1143,7 +1144,7 @@ export const ProcurementModule: React.FC = () => {
                 align: 'center',
                 render: (s) => {
                   const isFullyHomologated = s.isHomologatedLegal && s.isHomologatedTechnical;
-                  const [editingPo, setEditingPo] = useState<any | null>(null);
+                
   return (
                     <button
                       onClick={() =>
