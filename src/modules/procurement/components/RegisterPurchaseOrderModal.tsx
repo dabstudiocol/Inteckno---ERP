@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useActiveCurrencies } from '../../../core/services/moduleConfigService';
 import {
   X,
   ShoppingCart,
@@ -68,7 +69,12 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
     (employees || []).forEach((e) => { if (e.fullName) names.add(e.fullName); });
     return Array.from(names);
   }, [users, employees]);
-  const [currency, setCurrency] = useState<'COP' | 'USD'>('COP');
+  const activeCurrencies = useActiveCurrencies();
+  const [currency, setCurrency] = useState<string>('COP');
+  const [hasIva, setHasIva] = useState<boolean>(true);
+  const [ivaRate, setIvaRate] = useState<number>(19);
+  const [discountAmount, setDiscountAmount] = useState<number>(0);
+  const [retentionAmount, setRetentionAmount] = useState<number>(0);
   const [supplierType, setSupplierType] = useState<'registered' | 'custom'>('registered');
   const [selectedSupplierId, setSelectedSupplierId] = useState<string>(partners[0]?.id || '');
   const [customSupplierName, setCustomSupplierName] = useState('');
@@ -433,7 +439,7 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
       projectId: selectedProject.id,
       projectCode: selectedProject.code,
       date,
-      currency,
+      currency: currency as any,
       totalAmountUSD: Math.round(totalAmountUSD),
       totalAmountCOP: Math.round(totalAmountCOP),
       originRequisitionId: originReqId || undefined,
@@ -445,6 +451,12 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
       estimatedArrivalDate: estimatedArrivalDate || undefined,
       notes: notes + (gmOverrideGranted ? ` [EXCEPCIÓN GERENCIA PRESUPUESTO: ${gmOverrideNotes}]` : ''),
       ...(deliveryAddress.trim() ? { deliveryAddress: deliveryAddress.trim() } : {}),
+      ...({
+        hasIva,
+        ivaRate: hasIva ? ivaRate : 0,
+        discountAmount: Number(discountAmount) || 0,
+        retentionAmount: Number(retentionAmount) || 0,
+      } as any),
       isFastTrackEmergency: false,
       budgetProjectTrm: projectBudgetTrm,
       currentTrmAtOrder: currentTrm,
@@ -680,19 +692,12 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
             <div>
               <label className="block text-slate-700 font-semibold mb-1">Moneda de Negociación</label>
               <CreatableSelect
-                value={
-                  currency === 'COP' ? 'COP (Pesos Colombianos)' :
-                  currency === 'USD' ? 'USD (Dólares Americanos)' :
-                  currency
-                }
+                value={activeCurrencies.find((c) => c.code === currency)?.name || currency}
                 onChange={(val) => {
-                  if (val.includes('USD')) setCurrency('USD');
-                  else setCurrency('COP');
+                  const matched = activeCurrencies.find((c) => c.name === val || c.code === val);
+                  setCurrency(matched ? matched.code : (val.split(' ')[0] || 'COP').toUpperCase());
                 }}
-                options={[
-                  'COP (Pesos Colombianos)',
-                  'USD (Dólares Americanos)',
-                ]}
+                options={activeCurrencies.map((c) => c.name)}
                 placeholder="Moneda..."
                 
                 allowCustomText={false}
@@ -989,6 +994,65 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
                   })}
                 </tbody>
               </table>
+            </div>
+          </div>
+
+          {/* IVA, DESCUENTO, RETENCIÓN Y OBSERVACIONES */}
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
+            <div>
+              <label className="block text-slate-700 font-semibold mb-1">IVA</label>
+              <div className="flex items-center gap-2">
+                <select
+                  value={hasIva ? 'con_iva' : 'sin_iva'}
+                  onChange={(e) => setHasIva(e.target.value === 'con_iva')}
+                  className="px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold"
+                >
+                  <option value="con_iva">Con IVA</option>
+                  <option value="sin_iva">Sin IVA (0%)</option>
+                </select>
+                {hasIva && (
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={ivaRate || ''}
+                    onChange={(e) => setIvaRate(Number(e.target.value) || 0)}
+                    placeholder="19"
+                    className="w-14 px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-mono text-right"
+                  />
+                )}
+              </div>
+            </div>
+            <div>
+              <label className="block text-slate-700 font-semibold mb-1">Descuento ({currency})</label>
+              <input
+                type="number"
+                min={0}
+                value={discountAmount || ''}
+                onChange={(e) => setDiscountAmount(Number(e.target.value) || 0)}
+                placeholder="0"
+                className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-mono text-right"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-700 font-semibold mb-1">Retención ({currency})</label>
+              <input
+                type="number"
+                min={0}
+                value={retentionAmount || ''}
+                onChange={(e) => setRetentionAmount(Number(e.target.value) || 0)}
+                placeholder="0"
+                className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-mono text-right"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-700 font-semibold mb-1">Observaciones (PDF Proveedor)</label>
+              <textarea
+                rows={2}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
+              />
             </div>
           </div>
 
