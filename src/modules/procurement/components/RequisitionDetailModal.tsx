@@ -37,6 +37,7 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
   requisition,
 }) => {
   const { updateRequisition, setActiveModule, notify, currentUser, users, employees, products, navigateWithContext } = useErp();
+  const [selectedItemIdsForPo, setSelectedItemIdsForPo] = useState<string[]>([]);
 
   // Permiso de negocio: Compras, Administración TI y Gerencia General pueden generar Orden de Compra desde SOLPED
   const isComprasRole = Boolean(
@@ -484,7 +485,19 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
               <div className="divide-y divide-slate-100 max-h-60 overflow-y-auto">
                 {resolvedItems.map((item, idx) => (
                   <div key={item.id || idx} className="grid grid-cols-12 gap-2 p-2.5 items-center hover:bg-slate-50/60">
-                    <div className="col-span-2">
+                    <div className="col-span-2 flex items-center gap-1.5">
+                      <input
+                        type="checkbox"
+                        checked={selectedItemIdsForPo.includes(String(idx))}
+                        onChange={(e) => {
+                          const key = String(idx);
+                          setSelectedItemIdsForPo((prev) =>
+                            e.target.checked ? [...prev, key] : prev.filter((k) => k !== key)
+                          );
+                        }}
+                        title="Seleccionar ítem para incluir en la Orden de Compra"
+                        className="w-3.5 h-3.5 rounded accent-[#00668F] cursor-pointer shrink-0"
+                      />
                       <input
                         type="text"
                         value={item.productSku || ''}
@@ -505,7 +518,19 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
                       />
                     </div>
 
-                    <div className="col-span-2">
+                    <div className="col-span-2 flex items-center gap-1.5">
+                      <input
+                        type="checkbox"
+                        checked={selectedItemIdsForPo.includes(String(idx))}
+                        onChange={(e) => {
+                          const key = String(idx);
+                          setSelectedItemIdsForPo((prev) =>
+                            e.target.checked ? [...prev, key] : prev.filter((k) => k !== key)
+                          );
+                        }}
+                        title="Seleccionar ítem para incluir en la Orden de Compra"
+                        className="w-3.5 h-3.5 rounded accent-[#00668F] cursor-pointer shrink-0"
+                      />
                       <input
                         type="text"
                         value={item.measures || ''}
@@ -635,7 +660,10 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
                   navigateWithContext('compras', 'create_po_from_req', {
                     requisition: {
                       ...requisition,
-                      items: resolvedItems,
+                      items:
+                        selectedItemIdsForPo.length > 0
+                          ? resolvedItems.filter((_, idx) => selectedItemIdsForPo.includes(String(idx)))
+                          : resolvedItems,
                     },
                   });
                 }}

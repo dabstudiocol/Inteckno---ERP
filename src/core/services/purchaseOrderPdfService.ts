@@ -21,6 +21,11 @@ export function openPurchaseOrderSupplierPdf(
     return `$ ${n.toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   };
 
+  const rawDate = po.createdDate || po.date || new Date().toISOString().split('T')[0];
+  const formattedDate = /^\d{4}-\d{2}-\d{2}/.test(rawDate)
+    ? rawDate.slice(0, 10).split('-').reverse().join('/')
+    : rawDate;
+
   const subtotal = (po.items || []).reduce((acc, it) => {
     const unit = cur === 'USD' ? (it.unitPriceUSD || 0) : (it.unitPriceCOP || 0);
     return acc + unit * (it.qty || 0);
@@ -62,7 +67,7 @@ export function openPurchaseOrderSupplierPdf(
   <title>${esc(po.id)} - ${esc(po.supplierName)}</title>
   <style>
     @page { size: letter; margin: 12mm; }
-    * { box-sizing: border-box; font-family: Arial, Helvetica, sans-serif; }
+    * { box-sizing: border-box; font-family: 'Calibri', 'Arial Narrow', Arial, Helvetica, sans-serif; }
     body { margin: 0; color: #111; font-size: 11px; }
     .sheet { border: 1.5px solid #1e3a5f; padding: 14px; }
     .top { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
@@ -101,8 +106,17 @@ export function openPurchaseOrderSupplierPdf(
   <div class="sheet">
     <div class="top">
       <div class="brand">
-        <h1>INTECKNO</h1>
-        <div class="sub">INGENIERÍA, TECNOLOGÍA Y CONOCIMIENTO</div>
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px;">
+          <svg width="42" height="42" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+            <polygon points="32,4 58,18 58,46 32,60 6,46 6,18" fill="none" stroke="#0b4a75" stroke-width="4.5"/>
+            <polygon points="32,14 48,23 48,41 32,50 16,41 16,23" fill="none" stroke="#c59b27" stroke-width="3.5"/>
+            <circle cx="32" cy="32" r="6" fill="#0b4a75"/>
+          </svg>
+          <div>
+            <h1 style="margin:0;line-height:1;">INTECKNO</h1>
+            <div class="sub" style="margin:2px 0 0;font-size:9px;color:#334155;">INGENIERÍA, TECNOLOGÍA Y CONOCIMIENTO</div>
+          </div>
+        </div>
         <p>NIT : 901.166.216-5</p>
         <p>Calle 31 # 65F - 71 - Belén Malibu</p>
         <p>Medellín - Colombia</p>
@@ -111,7 +125,7 @@ export function openPurchaseOrderSupplierPdf(
       <div class="meta-box">
         <div class="meta-title">ORDEN DE COMPRA</div>
         <table class="meta-table">
-          <tr><td class="navy-hdr">Fecha</td><td style="text-align:center;">${esc(po.createdDate)}</td></tr>
+          <tr><td class="navy-hdr">Fecha</td><td style="text-align:center;">${esc(formattedDate)}</td></tr>
           <tr><td class="navy-hdr">N° Orden</td><td style="text-align:center;font-weight:bold;">${esc(po.id)}</td></tr>
           <tr><td class="navy-hdr">Forma de pago</td><td style="text-align:center;">${esc(po.paymentTerms || 'Contado')}</td></tr>
           <tr><td class="navy-hdr">Código proyecto</td><td style="text-align:center;">${esc(po.projectCode || 'OFICINA')}</td></tr>
