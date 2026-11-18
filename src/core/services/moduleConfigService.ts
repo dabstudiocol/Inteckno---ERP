@@ -84,6 +84,20 @@ export const DEFAULT_MODULE_CONFIGS: Record<string, ModuleConfigGroup> = {
           { id: 'wh-6', name: 'Contenedor Móvil de Obra (Sistemas de Cable)', code: 'BOD-MOV-06', isActive: true },
         ],
       },
+      scrapReasons: {
+        key: 'scrapReasons',
+        title: 'Motivos de Bajas y Mermas',
+        description: 'Causales oficiales para dar de baja herramientas, repuestos o consumibles.',
+        hasCode: true,
+        codeLabel: 'Código',
+        items: [
+          { id: 'scr-1', name: 'Desgaste natural por uso en obra', code: 'DESG', isActive: true },
+          { id: 'scr-2', name: 'Daño irreparable / Fractura', code: 'DANO', isActive: true },
+          { id: 'scr-3', name: 'Pérdida o extravío en campo', code: 'PERD', isActive: true },
+          { id: 'scr-4', name: 'Obsolescencia técnica', code: 'OBSO', isActive: true },
+          { id: 'scr-5', name: 'Vencimiento / Caducidad de consumible', code: 'VENC', isActive: true },
+        ],
+      },
       categories: {
         key: 'categories',
         title: 'Categorías de Repuestos y Materiales',
@@ -370,6 +384,12 @@ export const DEFAULT_MODULE_CONFIGS: Record<string, ModuleConfigGroup> = {
           { id: 'cur-9', name: 'CAD ($ - Dólar Canadiense)', code: 'CAD', isActive: true },
           { id: 'cur-10', name: 'BRL (R$ - Real Brasileño)', code: 'BRL', isActive: true },
           { id: 'cur-11', name: 'GBP (£ - Libra Esterlina)', code: 'GBP', isActive: true },
+          { id: 'cur-12', name: 'ARS ($ - Peso Argentino)', code: 'ARS', isActive: false },
+          { id: 'cur-13', name: 'JPY (¥ - Yen Japonés)', code: 'JPY', isActive: false },
+          { id: 'cur-14', name: 'CNY (¥ - Yuan Chino)', code: 'CNY', isActive: false },
+          { id: 'cur-15', name: 'AUD ($ - Dólar Australiano)', code: 'AUD', isActive: false },
+          { id: 'cur-16', name: 'PAB (B/. - Balboa Panameño)', code: 'PAB', isActive: false },
+          { id: 'cur-17', name: 'CRC (₡ - Colón Costarricense)', code: 'CRC', isActive: false },
         ],
       },
       paymentTerms: {
@@ -610,6 +630,20 @@ export const DEFAULT_MODULE_CONFIGS: Record<string, ModuleConfigGroup> = {
     moduleId: 'documentos',
     moduleName: 'Gestión Documental & Planos',
     catalogs: {
+      scrapReasons: {
+        key: 'scrapReasons',
+        title: 'Motivos de Bajas y Mermas',
+        description: 'Causales oficiales para dar de baja herramientas, repuestos o consumibles.',
+        hasCode: true,
+        codeLabel: 'Código',
+        items: [
+          { id: 'scr-1', name: 'Desgaste natural por uso en obra', code: 'DESG', isActive: true },
+          { id: 'scr-2', name: 'Daño irreparable / Fractura', code: 'DANO', isActive: true },
+          { id: 'scr-3', name: 'Pérdida o extravío en campo', code: 'PERD', isActive: true },
+          { id: 'scr-4', name: 'Obsolescencia técnica', code: 'OBSO', isActive: true },
+          { id: 'scr-5', name: 'Vencimiento / Caducidad de consumible', code: 'VENC', isActive: true },
+        ],
+      },
       categories: {
         key: 'categories',
         title: 'Categorías Documentales',
@@ -739,6 +773,20 @@ export const DEFAULT_MODULE_CONFIGS: Record<string, ModuleConfigGroup> = {
     moduleId: 'actividades',
     moduleName: 'Actividades & Tareas Operativas',
     catalogs: {
+      scrapReasons: {
+        key: 'scrapReasons',
+        title: 'Motivos de Bajas y Mermas',
+        description: 'Causales oficiales para dar de baja herramientas, repuestos o consumibles.',
+        hasCode: true,
+        codeLabel: 'Código',
+        items: [
+          { id: 'scr-1', name: 'Desgaste natural por uso en obra', code: 'DESG', isActive: true },
+          { id: 'scr-2', name: 'Daño irreparable / Fractura', code: 'DANO', isActive: true },
+          { id: 'scr-3', name: 'Pérdida o extravío en campo', code: 'PERD', isActive: true },
+          { id: 'scr-4', name: 'Obsolescencia técnica', code: 'OBSO', isActive: true },
+          { id: 'scr-5', name: 'Vencimiento / Caducidad de consumible', code: 'VENC', isActive: true },
+        ],
+      },
       categories: {
         key: 'categories',
         title: 'Categorías de Compromisos',
@@ -1106,6 +1154,20 @@ export const DEFAULT_MODULE_CONFIGS: Record<string, ModuleConfigGroup> = {
           { id: 'pay-4', name: 'Transferencia Bancolombia', isActive: true },
           { id: 'pay-5', name: 'Nequi / Daviplata', isActive: true },
           { id: 'pay-6', name: 'Caja Menor de Obra', isActive: true },
+        ],
+      },
+      scrapReasons: {
+        key: 'scrapReasons',
+        title: 'Motivos de Bajas y Mermas',
+        description: 'Causales oficiales para dar de baja herramientas, repuestos o consumibles.',
+        hasCode: true,
+        codeLabel: 'Código',
+        items: [
+          { id: 'scr-1', name: 'Desgaste natural por uso en obra', code: 'DESG', isActive: true },
+          { id: 'scr-2', name: 'Daño irreparable / Fractura', code: 'DANO', isActive: true },
+          { id: 'scr-3', name: 'Pérdida o extravío en campo', code: 'PERD', isActive: true },
+          { id: 'scr-4', name: 'Obsolescencia técnica', code: 'OBSO', isActive: true },
+          { id: 'scr-5', name: 'Vencimiento / Caducidad de consumible', code: 'VENC', isActive: true },
         ],
       },
       categories: {
@@ -1491,6 +1553,18 @@ export function useModuleCatalog(moduleId: string, catalogKey: string): CatalogI
   return items;
 }
 
+
+/**
+ * Hook transversal para obtener las monedas de negociación activas en todo el ERP.
+ * Se administra desde Configuración del Módulo -> Monedas y Listas de Precios.
+ */
+export function useActiveCurrencies(): { code: string; name: string }[] {
+  const items = useModuleCatalog('crm', 'currencies');
+  return items.map((it) => ({
+    code: (it.code || it.name.split(' ')[0] || 'COP').toUpperCase(),
+    name: it.name,
+  }));
+}
 
 export interface LaborRatesConfig {
   hod: number;

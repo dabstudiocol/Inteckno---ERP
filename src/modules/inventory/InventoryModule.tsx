@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import * as XLSX from 'xlsx';
 import {
   Package,
   Wrench,
@@ -28,6 +29,8 @@ import {
   Tag,
   ScanLine,
   Settings,
+  Download,
+  Paperclip,
   QrCode,
   PenTool,
   Cpu,
@@ -307,6 +310,7 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
   const catalogUnits = useModuleCatalog('inventario', 'units');
   const catalogWarehouses = useModuleCatalog('inventario', 'warehouses');
   const catalogShelves = useModuleCatalog('inventario', 'shelves');
+  const catalogScrapReasons = useModuleCatalog('inventario', 'scrapReasons');
 
   // Formulario Producto / Repuesto
   const [prodForm, setProdForm] = useState({
@@ -1088,6 +1092,40 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
               <span>Ingreso al Almacén (OC)</span>
             </button>
 
+            <button
+              onClick={() => {
+                const rows = products.map((p: any) => {
+                  const activeRem: any = remissions.find(
+                    (r: any) =>
+                      (r.status === 'activa' || r.status === 'en_campo' || r.status === 'parcial') &&
+                      r.items.some((it: any) => it.productId === p.id && it.qtyDispatched > (it.qtyReturned || 0))
+                  );
+                  return {
+                    SKU: p.sku || '',
+                    Nombre: p.name || '',
+                    Categoría: p.category || '',
+                    Bodega: p.location || p.warehouse || '',
+                    Estantería: p.shelf || '',
+                    'Stock Actual': p.qty ?? p.stock ?? 0,
+                    'Stock Mínimo': p.minStock ?? 0,
+                    Unidad: p.unit || 'UND',
+                    'Costo Unitario': p.unitCostUSD ?? p.unitCost ?? 0,
+                    Moneda: p.currency || 'USD',
+                    'Ubicación / Proyecto Actual': activeRem ? `${activeRem.projectCode || ''} - ${activeRem.projectName || ''}` : 'En Bodega',
+                    'Responsable Actual': activeRem ? activeRem.deliveredToName || activeRem.responsibleName || '' : 'Almacén',
+                  };
+                });
+                const ws = XLSX.utils.json_to_sheet(rows);
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, 'Inventario');
+                XLSX.writeFile(wb, `Inventario_Inteckno_${new Date().toISOString().split('T')[0]}.xlsx`);
+              }}
+              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition-transform active:scale-95 cursor-pointer"
+              title="Descargar catálogo y estado actual del inventario en Excel"
+            >
+              <Download size={14} />
+              <span>Exportar Excel</span>
+            </button>
             <button
               onClick={() => {
                 setEditingProduct(null);
@@ -2996,19 +3034,11 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
                                 ${costUSD.toLocaleString()} USD
                               </div>
 
-                              <div className="col-span-2 text-center">
-                                <CreatableSelect
-                                  value={
-                                    itemState.condition === 'bueno' ? '✓ Buen Estado' :
-                                    itemState.condition === 'regular' ? '⚠️ Requiere Mantenimiento' :
-                                    itemState.condition === 'danado' ? '❌ Dañado' :
-                                    '📦 Consumido en Obra'
-                                  }
-                                  onChange={(val) => {
-                                    let cond: any = 'bueno';
-                                    if (val.includes('Mantenimiento')) cond = 'regular';
-                                    else if (val.includes('Dañado')) cond = 'danado';
-                                    else if (val.includes('Consumido')) cond = 'consumido';
+                              <div className="col-span-2 text-center space-y-1">
+                                <select
+                                  value={itemState.condition}
+                                  onChange={(e) => {
+                                    const cond = e.target.value as 'bueno' | 'regular' | 'danado' | 'consumido';
                                     setReturnItemsState({
                                       ...returnItemsState,
                                       [item.id]: {
@@ -3017,17 +3047,13 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
                                       },
                                     });
                                   }}
-                                  options={[
-                                    '✓ Buen Estado',
-                                    '⚠️ Requiere Mantenimiento',
-                                    '❌ Dañado',
-                                    '📦 Consumido en Obra',
-                                  ]}
-                                  placeholder="Estado..."
-                                  allowCustomText={false}
-                                  
-                                  inputClassName="w-full h-9 p-1.5 text-xs rounded-lg bg-slate-100 font-semibold"
-                                />
+                                  className="w-full h-9 px-2 text-xs rounded-lg bg-slate-100 border border-slate-200 font-semibold text-slate-800 focus:bg-white focus:border-[#00668F] focus:outline-none"
+                                >
+                                  <option value="bueno">✓ Buen Estado (Reintegro Stock)</option>
+                                  <option value="regular">⚠️ Requiere Mantenimiento</option>
+                                  <option value="danado">❌ Dañado (Enviar a Bajas/Mermas)</option>
+                                  <option value="consumido">📦 Consumido en Obra</option>
+                                </select>
                               </div>
                             </div>
                           );

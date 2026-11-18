@@ -46,6 +46,7 @@ import { ProcurementReportsDashboard } from './components/ProcurementReportsDash
 import { PurchaseOrderDetailDrawer } from './components/PurchaseOrderDetailDrawer';
 import { QuoteComparisonModal, VendorQuoteCandidate } from './components/QuoteComparisonModal';
 import { RegisterPurchaseOrderModal } from './components/RegisterPurchaseOrderModal';
+import { openPurchaseOrderSupplierPdf } from '../../core/services/purchaseOrderPdfService';
 import { ProcurementPayablesTab } from './components/ProcurementPayablesTab';
 import { ProcurementPendingDeliveryTab } from './components/ProcurementPendingDeliveryTab';
 import { ProcurementCorporateMatrixTab } from './components/ProcurementCorporateMatrixTab';
@@ -771,6 +772,17 @@ export const ProcurementModule: React.FC = () => {
                       className="p-1.5 rounded-lg text-slate-500 hover:text-[#003650] hover:bg-slate-100 transition-colors cursor-pointer"
                     >
                       <Eye size={13} />
+                    </button>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        const sup = suppliers.find((s) => s.id === po.supplierId || s.name === po.supplierName);
+                        openPurchaseOrderSupplierPdf(po, { nit: sup?.nit, address: sup?.address });
+                      }}
+                      title="Generar PDF Oficial para Proveedor"
+                      className="p-1.5 rounded-lg text-emerald-700 hover:bg-emerald-50 transition-colors cursor-pointer"
+                    >
+                      <FileText size={14} />
                     </button>
                     <button
                       onClick={(e) => {

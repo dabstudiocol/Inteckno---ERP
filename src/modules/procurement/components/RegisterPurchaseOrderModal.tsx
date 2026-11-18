@@ -84,7 +84,8 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
   const [estimatedArrivalDate, setEstimatedArrivalDate] = useState('');
   const [carrierName, setCarrierName] = useState('');
-  const [notes, setNotes] = useState('');
+  const [notes, setNotes] = useState('TODA FACTURA DEBE LLEVAR RELACIONADO EL NUMERO DE OC');
+  const [deliveryAddress, setDeliveryAddress] = useState('Calle 31 # 65F - 71 - Belén Malibu');
   // Campos Oficiales de la Matriz Corporativa de Compras (BD COMPRAS)
   const [solpedNumber, setSolpedNumber] = useState('');
   const [requesterName, setRequesterName] = useState(currentUser?.name || '');
@@ -443,6 +444,7 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
       carrierName,
       estimatedArrivalDate: estimatedArrivalDate || undefined,
       notes: notes + (gmOverrideGranted ? ` [EXCEPCIÓN GERENCIA PRESUPUESTO: ${gmOverrideNotes}]` : ''),
+      ...(deliveryAddress.trim() ? { deliveryAddress: deliveryAddress.trim() } : {}),
       isFastTrackEmergency: false,
       budgetProjectTrm: projectBudgetTrm,
       currentTrmAtOrder: currentTrm,
@@ -539,7 +541,7 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
         )}
 
         {/* FORMULARIO BLINDADO CON SCROLL */}
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 text-xs">
+        <form onSubmit={handleSubmit} onKeyDown={(e) => { if (e.key === 'Enter' && (e.target as HTMLElement).tagName !== 'TEXTAREA') e.preventDefault(); }} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 text-xs">
           
           {/* SECCIÓN 1: PROVEEDOR Y CENTRO DE COSTOS (AMARRE OBLIGATORIO) */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 rounded-xl bg-slate-50 border border-slate-200">
@@ -854,12 +856,13 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
             </div>
 
             <div>
-              <label className="block text-slate-700 font-semibold mb-1">Vencimiento Factura</label>
+              <label className="block text-slate-700 font-semibold mb-1">Dirección de Entrega</label>
               <input
-                type="date"
-                value={paymentDueDate}
-                onChange={(e) => setPaymentDueDate(e.target.value)}
-                className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-xs"
+                type="text"
+                value={deliveryAddress}
+                onChange={(e) => setDeliveryAddress(e.target.value)}
+                placeholder="Calle 31 # 65F - 71 - Belén Malibu"
+                className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
               />
             </div>
           </div>
