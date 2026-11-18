@@ -655,15 +655,23 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  handleSaveChanges();
+                  const hasSelection = selectedItemIdsForPo.length > 0;
+                  const itemsForPo = hasSelection
+                    ? resolvedItems.filter((_, idx) => selectedItemIdsForPo.includes(String(idx)))
+                    : resolvedItems;
+                  const remainingItems = hasSelection
+                    ? resolvedItems.filter((_, idx) => !selectedItemIdsForPo.includes(String(idx)))
+                    : [];
+                  if (hasSelection && remainingItems.length > 0) {
+                    updateRequisition(requisition.id, { items: remainingItems });
+                  } else {
+                    handleSaveChanges();
+                  }
                   onClose();
                   navigateWithContext('compras', 'create_po_from_req', {
                     requisition: {
                       ...requisition,
-                      items:
-                        selectedItemIdsForPo.length > 0
-                          ? resolvedItems.filter((_, idx) => selectedItemIdsForPo.includes(String(idx)))
-                          : resolvedItems,
+                      items: itemsForPo,
                     },
                   });
                 }}

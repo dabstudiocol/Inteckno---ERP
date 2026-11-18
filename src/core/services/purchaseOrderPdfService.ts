@@ -106,17 +106,7 @@ export function openPurchaseOrderSupplierPdf(
   <div class="sheet">
     <div class="top">
       <div class="brand">
-        <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px;">
-          <svg width="42" height="42" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
-            <polygon points="32,4 58,18 58,46 32,60 6,46 6,18" fill="none" stroke="#0b4a75" stroke-width="4.5"/>
-            <polygon points="32,14 48,23 48,41 32,50 16,41 16,23" fill="none" stroke="#c59b27" stroke-width="3.5"/>
-            <circle cx="32" cy="32" r="6" fill="#0b4a75"/>
-          </svg>
-          <div>
-            <h1 style="margin:0;line-height:1;">INTECKNO</h1>
-            <div class="sub" style="margin:2px 0 0;font-size:9px;color:#334155;">INGENIERÍA, TECNOLOGÍA Y CONOCIMIENTO</div>
-          </div>
-        </div>
+        <img src="${window.location.origin}/inteckno-logo-oc.png" alt="INTECKNO" style="height:66px;width:auto;object-fit:contain;margin-bottom:4px;display:block;" />
         <p>NIT : 901.166.216-5</p>
         <p>Calle 31 # 65F - 71 - Belén Malibu</p>
         <p>Medellín - Colombia</p>
