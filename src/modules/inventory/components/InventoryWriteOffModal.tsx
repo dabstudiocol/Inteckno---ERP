@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useModuleCatalog } from '../../../core/services/moduleConfigService';
 import {
   X,
   AlertTriangle,
@@ -40,6 +41,7 @@ export const InventoryWriteOffModal: React.FC<InventoryWriteOffModalProps> = ({
 
   const [selectedProductId, setSelectedProductId] = useState<string>('');
   const [motivo, setMotivo] = useState<InventoryWriteOffReason>('RETAZO_INUTILIZABLE');
+  const catalogScrapReasons = useModuleCatalog('inventario', 'scrapReasons');
   const [destinacion, setDestinacion] = useState<'BAJA_DEFINITIVA' | 'REASIGNAR_ESLINGAS_IZAJE'>('BAJA_DEFINITIVA');
   const [cantidad, setCantidad] = useState<number>(tramo?.longitudMetros || 1);
   const [selectedProjectId, setSelectedProjectId] = useState<string>(() => projects[0]?.id || '');
@@ -261,6 +263,7 @@ export const InventoryWriteOffModal: React.FC<InventoryWriteOffModalProps> = ({
                 { id: 'CADUCIDAD_QUIMICO', name: 'Caducidad de Químico END / Lubricante (Vencimiento FEFO)' },
                 { id: 'OBSOLESCENCIA', name: 'Obsolescencia Técnica / Cambio de Norma' },
                 { id: 'DESGASTE_NORMAL', name: 'Desgaste Excesivo Fuera de Tolerancia Técnica' },
+                ...catalogScrapReasons.map((r) => ({ id: r.code || r.id, name: r.name })),
               ]}
               value={motivo}
               onChange={(val) => setMotivo(val as InventoryWriteOffReason)}

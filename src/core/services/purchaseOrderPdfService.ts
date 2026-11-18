@@ -64,7 +64,7 @@ export function openPurchaseOrderSupplierPdf(
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <title>${esc(po.id)} - ${esc(po.supplierName)}</title>
+  <title>${esc(po.orderNumber || po.id)} - ${esc(po.supplierName)}</title>
   <style>
     @page { size: letter; margin: 12mm; }
     * { box-sizing: border-box; font-family: 'Calibri', 'Arial Narrow', Arial, Helvetica, sans-serif; }
@@ -116,7 +116,7 @@ export function openPurchaseOrderSupplierPdf(
         <div class="meta-title">ORDEN DE COMPRA</div>
         <table class="meta-table">
           <tr><td class="navy-hdr">Fecha</td><td style="text-align:center;">${esc(formattedDate)}</td></tr>
-          <tr><td class="navy-hdr">N° Orden</td><td style="text-align:center;font-weight:bold;">${esc(po.id)}</td></tr>
+          <tr><td class="navy-hdr">N° Orden</td><td style="text-align:center;font-weight:bold;">${esc(po.orderNumber || po.id)}</td></tr>
           <tr><td class="navy-hdr">Forma de pago</td><td style="text-align:center;">${esc(po.paymentTerms || 'Contado')}</td></tr>
           <tr><td class="navy-hdr">Código proyecto</td><td style="text-align:center;">${esc(po.projectCode || 'OFICINA')}</td></tr>
         </table>
