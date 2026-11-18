@@ -1881,3 +1881,42 @@ export const STANDARD_SHELVES_CATALOG = [
   { id: 'SHLF-PATIO', code: 'PATIO', locationId: 'LOC-CENTRAL', name: 'Patio de Maniobras y Equipos de Tracción' },
   { id: 'SHLF-CENTRAL', code: 'CENTRAL', locationId: 'LOC-CENTRAL', name: 'Estante General Bodega Central' },
 ];
+
+
+export interface InitialConsecutivesConfig {
+  purchaseOrderStart: number;
+  remissionStart: number;
+  solpedStart: number;
+}
+
+const CONSECUTIVES_STORAGE_KEY = 'itk_initial_consecutives_v1';
+
+export function getInitialConsecutives(): InitialConsecutivesConfig {
+  try {
+    const raw = localStorage.getItem(CONSECUTIVES_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        purchaseOrderStart: Math.max(1, Number(parsed.purchaseOrderStart) || 1),
+        remissionStart: Math.max(1, Number(parsed.remissionStart) || 1),
+        solpedStart: Math.max(1, Number(parsed.solpedStart) || 1),
+      };
+    }
+  } catch {}
+  return { purchaseOrderStart: 1, remissionStart: 1, solpedStart: 1 };
+}
+
+export function saveInitialConsecutives(config: InitialConsecutivesConfig): void {
+  const clean: InitialConsecutivesConfig = {
+    purchaseOrderStart: Math.max(1, Number(config.purchaseOrderStart) || 1),
+    remissionStart: Math.max(1, Number(config.remissionStart) || 1),
+    solpedStart: Math.max(1, Number(config.solpedStart) || 1),
+  };
+  try {
+    localStorage.setItem(CONSECUTIVES_STORAGE_KEY, JSON.stringify(clean));
+    const db = getFirebaseDb();
+    if (db) {
+      setDoc(doc(db, 'erp_config', 'consecutives'), clean, { merge: true }).catch(() => {});
+    }
+  } catch {}
+}

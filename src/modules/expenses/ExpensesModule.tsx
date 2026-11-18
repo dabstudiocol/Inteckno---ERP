@@ -123,8 +123,10 @@ export const ExpensesModule: React.FC = () => {
   const [invoiceNumber, setInvoiceNumber] = useState<string>('');
   const [expenseDate, setExpenseDate] = useState<string>(new Date().toISOString().split('T')[0]);
   const [paymentMethod, setPaymentMethod] = useState<string>(
-    moduleConfig.paymentMethods[0]?.name || 'Efectivo'
+    moduleConfig.paymentMethods[0]?.name || 'Caja Menor'
   );
+  const [receiptNumber, setReceiptNumber] = useState<string>('');
+  const [expenseAttachmentName, setExpenseAttachmentName] = useState<string>('');
 
   // Líneas de detalle de la factura (Productos / Servicios)
   const [lineItems, setLineItems] = useState<InvoiceLineItem[]>([]);
@@ -1132,13 +1134,49 @@ export const ExpensesModule: React.FC = () => {
                       required
                       value={paymentMethod}
                       onChange={(val) => setPaymentMethod(val)}
-                      options={moduleConfig.paymentMethods
-                        .filter((p) => p.isActive)
-                        .map((p) => ({ id: p.id, name: p.name }))}
+                      options={
+                        moduleConfig.paymentMethods.filter((p) => p.isActive).length > 0
+                          ? moduleConfig.paymentMethods.filter((p) => p.isActive).map((p) => ({ id: p.id, name: p.name }))
+                          : [
+                              { id: 'pm-1', name: 'Caja Menor' },
+                              { id: 'pm-2', name: 'Tarjeta Corporativa' },
+                              { id: 'pm-3', name: 'Reembolso a Empleado' },
+                              { id: 'pm-4', name: 'Transferencia Bancaria' },
+                            ]
+                      }
                       placeholder="Seleccionar o escribir método de pago..."
                       allowCustomText={true}
                       inputClassName="bg-slate-50"
                     />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-gray-700 mb-1">N° de Factura / Soporte *</label>
+                    <input
+                      type="text"
+                      required
+                      value={receiptNumber}
+                      onChange={(e) => setReceiptNumber(e.target.value)}
+                      placeholder="Ej. FE-9012 o Recibo Caja #44"
+                      className="w-full p-2.5 rounded-xl bg-slate-50 font-mono text-xs font-semibold text-gray-900 shadow-2xs focus:ring-2 focus:ring-[#00668F] focus:outline-hidden"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-gray-700 mb-1">Adjuntar Soporte (PDF / Imagen)</label>
+                    <input
+                      type="file"
+                      accept=".pdf,image/*"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) setExpenseAttachmentName(file.name);
+                      }}
+                      className="w-full p-2 rounded-xl bg-slate-50 border border-dashed border-slate-300 text-xs text-slate-600"
+                    />
+                    {expenseAttachmentName && (
+                      <span className="text-[10px] text-emerald-700 font-semibold block mt-0.5 truncate">{expenseAttachmentName}</span>
+                    )}
                   </div>
                 </div>
 

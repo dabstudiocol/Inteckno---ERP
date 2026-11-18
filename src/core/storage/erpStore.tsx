@@ -624,7 +624,19 @@ export interface ErpContextType extends ErpState {
   createMilestone: (milestoneData: Partial<BillingMilestone>) => void;
   signMilestoneAct: (milestoneId: string, signerData?: { signerName: string; signerId: string; signerRole: string; gps?: { lat: number; lng: number }; signatureHash?: string }) => void;
   issueMilestoneInvoice: (milestoneId: string, invoiceNumber: string) => void;
-  markMilestonePaid: (milestoneId: string, paymentData?: { paidAt?: string; paymentReference?: string; paymentAmountCOP?: number }) => void;
+  markMilestonePaid: (milestoneId: string, paymentData?: {
+    paidAt?: string;
+    paymentReference?: string;
+    paymentAmountCOP?: number;
+    bankAccount?: string;
+    reteFuenteCOP?: number;
+    reteIcaCOP?: number;
+    reteIvaCOP?: number;
+    netReceivedCOP?: number;
+    notes?: string;
+    attachmentName?: string;
+    attachmentDataUrl?: string;
+  }) => void;
   deleteMilestone: (milestoneId: string) => void;
 
   // MÓDULOS INTECKNO (TRANSVERSALES)
@@ -5707,24 +5719,55 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   const markMilestonePaid = useCallback(
-    (milestoneId: string, paymentData?: { paidAt?: string; paymentReference?: string; paymentAmountCOP?: number }) => {
+    (milestoneId: string, paymentData?: {
+      paidAt?: string;
+      paymentReference?: string;
+      paymentAmountCOP?: number;
+      bankAccount?: string;
+      reteFuenteCOP?: number;
+      reteIcaCOP?: number;
+      reteIvaCOP?: number;
+      netReceivedCOP?: number;
+      notes?: string;
+      attachmentName?: string;
+      attachmentDataUrl?: string;
+    }) => {
       const milestone = state.milestones.find((m) => m.id === milestoneId);
       setState((prev) => {
         const paidAt = paymentData?.paidAt || new Date().toISOString();
         const paymentReference = paymentData?.paymentReference || '';
         const paidCOP = paymentData?.paymentAmountCOP || milestone?.amountCOP || 0;
 
-        const updatedMilestones = prev.milestones.map((m) =>
-          m.id === milestoneId
-            ? {
-                ...m,
-                isPaid: true,
-                paidAt,
-                paymentReference,
-                paymentAmountCOP: paidCOP,
-              }
-            : m
-        );
+        const updatedMilestones = prev.milestones.map((m) => {
+          if (m.id !== milestoneId) return m;
+          const prevPaid = m.paidAmountCOP || (m.isPaid ? m.paymentAmountCOP || m.amountCOP : 0);
+          const newTotalPaid = prevPaid + paidCOP;
+          const isFullyPaid = newTotalPaid >= (m.amountCOP || 0);
+          const newRecord = {
+            id: `REC-CLI-${Date.now()}`,
+            date: paidAt.split('T')[0],
+            grossAmountCOP: paidCOP,
+            reteFuenteCOP: paymentData?.reteFuenteCOP || 0,
+            reteIcaCOP: paymentData?.reteIcaCOP || 0,
+            reteIvaCOP: paymentData?.reteIvaCOP || 0,
+            netReceivedCOP: paymentData?.netReceivedCOP ?? paidCOP,
+            bankAccount: paymentData?.bankAccount || 'Bancolombia Cta. Cte.',
+            referenceNumber: paymentReference,
+            notes: paymentData?.notes,
+            attachmentName: paymentData?.attachmentName,
+            attachmentDataUrl: paymentData?.attachmentDataUrl,
+            recordedAt: new Date().toISOString(),
+          };
+          return {
+            ...m,
+            isPaid: isFullyPaid,
+            paidAt,
+            paymentReference,
+            paymentAmountCOP: newTotalPaid,
+            paidAmountCOP: newTotalPaid,
+            paymentHistory: [...(m.paymentHistory || []), newRecord],
+          };
+        });
 
         // Si el hito pertenece a un proyecto, sincronizar su registro en billingItems y totalPaid
         const updatedProjects = milestone?.projectId

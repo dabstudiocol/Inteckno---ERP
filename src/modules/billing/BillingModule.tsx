@@ -237,6 +237,14 @@ export const BillingModule: React.FC<BillingModuleProps> = ({ initialView }) => 
   const [paymentRef, setPaymentRef] = useState('');
   const [paymentAmountCOP, setPaymentAmountCOP] = useState<number>(0);
   const [paymentDate, setPaymentDate] = useState(new Date().toISOString().split('T')[0]);
+  const [paymentBankAccount, setPaymentBankAccount] = useState('Bancolombia Cta. Cte.');
+  const [showBillingWithholdings, setShowBillingWithholdings] = useState(false);
+  const [billingReteFuente, setBillingReteFuente] = useState<number>(0);
+  const [billingReteIca, setBillingReteIca] = useState<number>(0);
+  const [billingReteIva, setBillingReteIva] = useState<number>(0);
+  const [billingPaymentNotes, setBillingPaymentNotes] = useState('');
+  const [billingAttachmentName, setBillingAttachmentName] = useState('');
+  const [billingAttachmentDataUrl, setBillingAttachmentDataUrl] = useState('');
   const [isConfigModalOpen, setIsConfigModalOpen] = useState(false);
   const [isRutModalOpen, setIsRutModalOpen] = useState(false);
 
@@ -276,14 +284,32 @@ export const BillingModule: React.FC<BillingModuleProps> = ({ initialView }) => 
     e.preventDefault();
     if (!paymentModalMilestone) return;
 
+    const gross = Number(paymentAmountCOP) || paymentModalMilestone.amountCOP || 0;
+    const retTotal = (billingReteFuente || 0) + (billingReteIca || 0) + (billingReteIva || 0);
+    const netReceived = Math.max(0, gross - retTotal);
+
     markMilestonePaid(paymentModalMilestone.id, {
       paidAt: paymentDate,
       paymentReference: paymentRef || 'Transferencia Bancaria',
-      paymentAmountCOP: Number(paymentAmountCOP) || paymentModalMilestone.amountCOP || 0,
+      paymentAmountCOP: gross,
+      bankAccount: paymentBankAccount,
+      reteFuenteCOP: billingReteFuente || 0,
+      reteIcaCOP: billingReteIca || 0,
+      reteIvaCOP: billingReteIva || 0,
+      netReceivedCOP: netReceived,
+      notes: billingPaymentNotes.trim() || undefined,
+      attachmentName: billingAttachmentName || undefined,
+      attachmentDataUrl: billingAttachmentDataUrl || undefined,
     });
 
     setPaymentModalMilestone(null);
     setPaymentRef('');
+    setBillingReteFuente(0);
+    setBillingReteIca(0);
+    setBillingReteIva(0);
+    setBillingPaymentNotes('');
+    setBillingAttachmentName('');
+    setBillingAttachmentDataUrl('');
   };
 
   const isFinance =
@@ -1180,9 +1206,127 @@ export const BillingModule: React.FC<BillingModuleProps> = ({ initialView }) => 
                 />
               </div>
 
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Cuenta Bancaria de Ingreso *
+                  </label>
+                  <select
+                    value={paymentBankAccount}
+                    onChange={(e) => setPaymentBankAccount(e.target.value)}
+                    className="w-full p-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-emerald-600 font-semibold text-slate-800"
+                  >
+                    <option value="Bancolombia Cta. Cte.">Bancolombia Cta. Cte.</option>
+                    <option value="Davivienda Cta. Cte.">Davivienda Cta. Cte.</option>
+                    <option value="Banco de Bogotá">Banco de Bogotá</option>
+                    <option value="Caja General">Caja General</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Soporte Consignación (PDF/Img)
+                  </label>
+                  <input
+                    type="file"
+                    accept=".pdf,image/*"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      setBillingAttachmentName(file.name);
+                      const reader = new FileReader();
+                      reader.onload = () => {
+                        if (typeof reader.result === 'string') setBillingAttachmentDataUrl(reader.result);
+                      };
+                      reader.readAsDataURL(file);
+                    }}
+                    className="w-full p-2 rounded-xl border border-dashed border-slate-300 text-[11px] text-slate-600"
+                  />
+                  {billingAttachmentName && (
+                    <span className="text-[10px] text-emerald-700 font-semibold block mt-0.5 truncate">{billingAttachmentName}</span>
+                  )}
+                </div>
+              </div>
+
+              <div className="border border-slate-200 rounded-xl overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setShowBillingWithholdings((p) => !p)}
+                  className="w-full px-3 py-2 bg-slate-50 hover:bg-slate-100 text-left text-[11px] font-bold text-slate-700 flex justify-between items-center"
+                >
+                  <span>Retenciones Practicadas por el Cliente (ReteFuente, ReteICA, ReteIVA)</span>
+                  <span>{showBillingWithholdings ? '▲' : '▼'}</span>
+                </button>
+                {showBillingWithholdings && (
+                  <div className="p-3 grid grid-cols-3 gap-2 bg-white border-t border-slate-100">
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-600 mb-1">ReteFuente</label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={billingReteFuente || ''}
+                        placeholder="0"
+                        onChange={(e) => setBillingReteFuente(Number(e.target.value) || 0)}
+                        className="w-full p-1.5 rounded-lg border border-slate-200 text-right font-mono text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-600 mb-1">ReteICA</label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={billingReteIca || ''}
+                        placeholder="0"
+                        onChange={(e) => setBillingReteIca(Number(e.target.value) || 0)}
+                        className="w-full p-1.5 rounded-lg border border-slate-200 text-right font-mono text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-600 mb-1">ReteIVA</label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={billingReteIva || ''}
+                        placeholder="0"
+                        onChange={(e) => setBillingReteIva(Number(e.target.value) || 0)}
+                        className="w-full p-1.5 rounded-lg border border-slate-200 text-right font-mono text-xs"
+                      />
+                    </div>
+                  </div>
+                )}
+                <div className="px-3 py-2 bg-emerald-50/70 border-t border-slate-200 flex justify-between items-center text-xs">
+                  <span className="font-bold text-emerald-900">Neto Consignado en Banco:</span>
+                  <span className="font-mono font-black text-emerald-700">
+                    $ {Math.max(0, (Number(paymentAmountCOP) || 0) - ((billingReteFuente || 0) + (billingReteIca || 0) + (billingReteIva || 0))).toLocaleString('es-CO')} COP
+                  </span>
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Observaciones</label>
+                <input
+                  type="text"
+                  value={billingPaymentNotes}
+                  onChange={(e) => setBillingPaymentNotes(e.target.value)}
+                  placeholder="Detalle del abono o conciliación..."
+                  className="w-full p-2.5 rounded-xl border border-slate-200 text-xs text-slate-800"
+                />
+              </div>
+
+              {paymentModalMilestone.paymentHistory && paymentModalMilestone.paymentHistory.length > 0 && (
+                <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200 space-y-1 max-h-28 overflow-y-auto">
+                  <span className="block text-[10px] font-bold text-slate-500 uppercase">Historial de Recaudos ({paymentModalMilestone.paymentHistory.length})</span>
+                  {paymentModalMilestone.paymentHistory.map((rec) => (
+                    <div key={rec.id} className="text-[11px] flex justify-between bg-white px-2 py-1 rounded border border-slate-100">
+                      <span>{rec.date} • {rec.bankAccount} • Ref: {rec.referenceNumber}</span>
+                      <span className="font-mono font-bold text-emerald-700">$ {rec.netReceivedCOP.toLocaleString('es-CO')}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="font-bold text-slate-700">Monto Recaudado en COP *</label>
+                  <label className="font-bold text-slate-700">Monto Bruto Aplicado a Factura (COP) *</label>
                   <span className="text-[11px] font-bold text-emerald-700">
                     $ {Number(paymentAmountCOP || 0).toLocaleString('es-CO')} COP
                   </span>

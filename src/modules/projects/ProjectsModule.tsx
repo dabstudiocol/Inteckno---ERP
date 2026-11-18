@@ -87,6 +87,10 @@ export const ProjectsModule: React.FC<ProjectsModuleProps> = ({ initialView }) =
   const [editingProject, setEditingProject] = useState<Project | null>(null);
   const [isModuleConfigOpen, setIsModuleConfigOpen] = useState<boolean>(false);
   const [projectToDelete, setProjectToDelete] = useState<Project | null>(null);
+  const [isHistoricalCostModalOpen, setIsHistoricalCostModalOpen] = useState(false);
+  const [histCostInput, setHistCostInput] = useState<number>(0);
+  const [histCutoffInput, setHistCutoffInput] = useState<string>(new Date().toISOString().split('T')[0]);
+  const [histNotesInput, setHistNotesInput] = useState<string>('');
   const [detailProject, setDetailProject] = useState<Project | null>(null);
   const [isTemplateManagerOpen, setIsTemplateManagerOpen] = useState<boolean>(false);
 
@@ -494,6 +498,20 @@ export const ProjectsModule: React.FC<ProjectsModuleProps> = ({ initialView }) =
             </button>
 
             <button
+              onClick={() => {
+                setHistCostInput(selectedProject.historicalCostCOP || 0);
+                setHistCutoffInput(selectedProject.historicalCostCutoffDate || new Date().toISOString().split('T')[0]);
+                setHistNotesInput(selectedProject.historicalCostNotes || '');
+                setIsHistoricalCostModalOpen(true);
+              }}
+              className="p-2 rounded-lg border border-amber-200 hover:bg-amber-50 text-amber-700 transition-colors flex items-center gap-1.5 text-xs font-semibold cursor-pointer"
+              title="Cargar costo histórico acumulado previo al ERP"
+            >
+              <DollarSign className="w-4 h-4" />
+              <span className="hidden md:inline">Saldo Histórico</span>
+            </button>
+
+            <button
               onClick={() => setProjectToDelete(selectedProject)}
               className="p-2 rounded-lg border border-rose-200 dark:border-rose-900/60 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 transition-colors flex items-center gap-1.5 text-xs font-semibold"
               title="Eliminar proyecto permanentemente"
@@ -632,6 +650,87 @@ export const ProjectsModule: React.FC<ProjectsModuleProps> = ({ initialView }) =
         />
 
         {/* Modal Confirmar Eliminación Crítica de Proyecto (Dentro de la vista detalle) */}
+        {isHistoricalCostModalOpen && (
+          <div className="fixed inset-0 z-[9999] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
+            <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full p-5 space-y-4">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">Costo Histórico Acumulado Inicial</h3>
+                  <p className="text-[11px] text-slate-500">{selectedProject.code} • {selectedProject.name}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsHistoricalCostModalOpen(false)}
+                  className="text-slate-400 hover:text-slate-600 font-bold px-2 py-1 rounded-lg hover:bg-slate-100"
+                >
+                  ✕
+                </button>
+              </div>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  updateProject(selectedProject.id, {
+                    historicalCostCOP: histCostInput,
+                    historicalCostCutoffDate: histCutoffInput,
+                    historicalCostNotes: histNotesInput.trim(),
+                  });
+                  setIsHistoricalCostModalOpen(false);
+                }}
+                className="space-y-3 text-xs"
+              >
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Costo Histórico Acumulado (COP) *</label>
+                  <input
+                    type="number"
+                    required
+                    min="0"
+                    value={histCostInput || ''}
+                    placeholder="0"
+                    onChange={(e) => setHistCostInput(Number(e.target.value) || 0)}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono text-sm font-bold text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Fecha de Corte *</label>
+                  <input
+                    type="date"
+                    required
+                    value={histCutoffInput}
+                    onChange={(e) => setHistCutoffInput(e.target.value)}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Soporte / Observación *</label>
+                  <input
+                    type="text"
+                    required
+                    value={histNotesInput}
+                    onChange={(e) => setHistNotesInput(e.target.value)}
+                    placeholder="Ej. Costos ejecutados antes de migración al ERP (Acta #12)"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900"
+                  />
+                </div>
+                <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => setIsHistoricalCostModalOpen(false)}
+                    className="px-3.5 py-1.5 rounded-xl text-slate-600 font-bold hover:bg-slate-100"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-4 py-1.5 bg-[#00668F] hover:bg-[#004f70] text-white rounded-xl font-bold transition-all shadow-2xs"
+                  >
+                    Guardar Saldo Inicial
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
         <ConfirmDeleteModal
           isOpen={Boolean(projectToDelete)}
           title="¿Eliminar Proyecto Crítico?"

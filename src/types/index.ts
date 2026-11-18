@@ -322,6 +322,9 @@ export type ProjectStatus =
 
 export interface Project {
   id: string;
+  historicalCostCOP?: number;
+  historicalCostCutoffDate?: string;
+  historicalCostNotes?: string;
   code: string; // ej. PRJ-2026-MED-01
   name: string;
   clientId?: string; // ID foráneo de Partner o CRMContact
@@ -1102,6 +1105,22 @@ export interface InternalRequisition {
   deletedBy?: string;
 }
 
+export interface BillingPaymentRecord {
+  id: string;
+  date: string;
+  grossAmountCOP: number;
+  reteFuenteCOP?: number;
+  reteIcaCOP?: number;
+  reteIvaCOP?: number;
+  netReceivedCOP: number;
+  bankAccount: string;
+  referenceNumber: string;
+  notes?: string;
+  attachmentName?: string;
+  attachmentDataUrl?: string;
+  recordedAt: string;
+}
+
 export interface BillingMilestone {
   id: string;
   projectId: string;
@@ -1130,6 +1149,8 @@ export interface BillingMilestone {
   paidAt?: string;
   paymentReference?: string;
   paymentAmountCOP?: number;
+  paidAmountCOP?: number;
+  paymentHistory?: BillingPaymentRecord[];
   bankAccount?: string;
   paymentVoucher?: string;
   taxDeductionsCOP?: number;
