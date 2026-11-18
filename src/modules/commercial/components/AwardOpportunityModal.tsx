@@ -322,7 +322,7 @@ export const AwardOpportunityModal: React.FC<AwardOpportunityModalProps> = ({
       clientCountry: opportunity.country || 'Colombia',
       paymentMilestones: opportunity.paymentMilestones,
       quoteCode: activeQuote?.code || `COT-${opportunity.code}-01`,
-      contractCode: `TL-OF-${new Date().getFullYear()}-${cleanCode.slice(-3)}`,
+      contractCode: `TL-OF-${new Date().getFullYear()}-${cleanCode.replace(/[^A-Z0-9]/gi, '').slice(-3) || '001'}`,
       commercialContact: {
         name: clientContact,
         email: opportunity.clientEmail || '',

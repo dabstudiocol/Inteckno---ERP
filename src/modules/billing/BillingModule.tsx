@@ -1253,6 +1253,97 @@ export const BillingModule: React.FC<BillingModuleProps> = ({ initialView }) => 
         }}
         onCancel={() => setMilestoneToDelete(null)}
       />
+
+      {/* MODAL: RADICAR HITO CONTRACTUAL */}
+      {isNewMilestoneModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full overflow-hidden">
+            <div className="bg-[#0B1E38] text-white px-5 py-3.5 flex items-center justify-between">
+              <h3 className="font-bold text-sm">Radicar Nuevo Hito Contractual</h3>
+              <button
+                type="button"
+                onClick={() => setIsNewMilestoneModalOpen(false)}
+                className="text-slate-300 hover:text-white text-sm font-bold cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+            <form onSubmit={handleCreateMilestoneSubmit} className="p-5 space-y-4 text-xs">
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Proyecto *</label>
+                <select
+                  value={msProjectId}
+                  onChange={(e) => {
+                    const pid = e.target.value;
+                    setMsProjectId(pid);
+                    const prj = projects.find((p) => p.id === pid);
+                    if (prj) setMsClientNit(prj.clientNit || '');
+                  }}
+                  required
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold"
+                >
+                  <option value="">Seleccionar proyecto...</option>
+                  {projects.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.code} — {p.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Concepto / Hito Contractual *</label>
+                <input
+                  type="text"
+                  required
+                  value={msTitle}
+                  onChange={(e) => setMsTitle(e.target.value)}
+                  placeholder="Ej. Anticipo 30% / Entrega Fase 1"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Valor del Hito (COP) *</label>
+                  <input
+                    type="number"
+                    required
+                    min={1}
+                    value={msAmountUSD || ''}
+                    onChange={(e) => setMsAmountUSD(Number(e.target.value) || 0)}
+                    placeholder="0"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-mono text-right"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Fecha Estimada *</label>
+                  <input
+                    type="date"
+                    required
+                    value={msDueDate}
+                    onChange={(e) => setMsDueDate(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-mono"
+                  />
+                </div>
+              </div>
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setIsNewMilestoneModalOpen(false)}
+                  className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-xl bg-[#00668F] hover:bg-[#005073] text-white font-bold cursor-pointer"
+                >
+                  Guardar Hito Contractual
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
