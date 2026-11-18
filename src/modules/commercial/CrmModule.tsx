@@ -1087,6 +1087,7 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
   };
 
   const handleCancelAward = () => {
+    setSelectedOppForAward(null);
     if (selectedOppForAward && oppPreviousStage && selectedOppForAward.stage !== oppPreviousStage) {
       // Revertir a la fase previa
       updateOpportunity(selectedOppForAward.id, {

@@ -298,6 +298,14 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
                     ? 'Aprobada'
                     : requisition.status === 'submitted'
                     ? 'Radicada'
+                    : requisition.status === 'draft'
+                    ? 'Borrador'
+                    : requisition.status === 'auto_po_generated'
+                    ? 'OC Generada'
+                    : (requisition.status as string) === 'dispatched'
+                    ? 'Despachada'
+                    : requisition.status === 'rejected'
+                    ? 'Rechazada'
                     : requisition.status}
                 </span>
               </div>
