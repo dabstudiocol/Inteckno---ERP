@@ -633,7 +633,7 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
         )}
 
         {/* FORMULARIO BLINDADO CON SCROLL */}
-        <form onSubmit={handleSubmit} onKeyDown={(e) => { if (e.key === 'Enter' && (e.target as HTMLElement).tagName !== 'TEXTAREA') e.preventDefault(); }} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 text-xs">
+        <form noValidate onSubmit={handleSubmit} onKeyDown={(e) => { if (e.key === 'Enter' && (e.target as HTMLElement).tagName !== 'TEXTAREA') e.preventDefault(); }} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 text-xs">
           
           {/* SECCIÓN 1: PROVEEDOR Y CENTRO DE COSTOS (AMARRE OBLIGATORIO) */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 rounded-xl bg-slate-50 border border-slate-200">
@@ -825,7 +825,7 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
           </div>
 
           {/* SECCIÓN 2.1: PARÁMETROS CORPORATIVOS DE LA MATRIZ DE COMPRAS */}
-          <div className="grid grid-cols-1 sm:grid-cols-6 gap-3 p-3 bg-slate-50 border border-slate-200 rounded-xl">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-4 bg-slate-50 border border-slate-200 rounded-xl">
             <div>
               <label className="block text-slate-700 font-semibold mb-1">N° # SOLPED</label>
               <input
@@ -1168,7 +1168,7 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
               type="submit"
               className="px-5 py-2.5 rounded-xl bg-[#003650] hover:bg-[#00283c] text-white font-bold transition-colors cursor-pointer flex items-center gap-2 shadow-xs"
             >
-              <CheckCircle2 size={16} /> Emitir y Guardar Orden
+              <CheckCircle2 size={16} /> {editingPo ? 'Guardar Cambios de la Orden' : 'Emitir y Guardar Orden'}
             </button>
           </div>
 
