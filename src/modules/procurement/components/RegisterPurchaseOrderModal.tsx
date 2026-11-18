@@ -62,7 +62,7 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
   initialRequisitionId,
   onCreatePo,
 }) => {
-  const { currentUser, users, employees, notify } = useErp();
+  const { currentUser, users, employees, purchaseOrders, notify } = useErp();
   const staffNames = React.useMemo(() => {
     const names = new Set<string>();
     (users || []).forEach((u) => { if (u.name) names.add(u.name); });
@@ -146,9 +146,27 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
           );
           const avail = prod ? Math.max(0, prod.availableStock || 0) : 0;
           const reqQty = Math.max(1, Number(it.qtyRequested) || 1);
+          const dispatchedQty = Number((it as any).qtyDispatched) || 0;
+          const alreadyOrderedQty = (purchaseOrders || [])
+            .filter((po: any) => po.requisitionId === req.id)
+            .reduce(
+              (sum, po) =>
+                sum +
+                (po.items || [])
+                  .filter(
+                    (pi) =>
+                      (pi.productId && pi.productId === it.productId) ||
+                      pi.name.trim().toLowerCase() === it.productName.trim().toLowerCase()
+                  )
+                  .reduce((s, pi) => s + (Number(pi.qty) || 0), 0),
+              0
+            );
+          const pendingAfterDispatchAndPOs = Math.max(0, reqQty - dispatchedQty - alreadyOrderedQty);
           const netShortage =
-            it.qtyToPurchase !== undefined
-              ? it.qtyToPurchase
+            dispatchedQty > 0 || alreadyOrderedQty > 0
+              ? pendingAfterDispatchAndPOs
+              : it.qtyToPurchase !== undefined
+              ? Math.max(0, it.qtyToPurchase)
               : Math.max(0, reqQty - Math.min(reqQty, avail));
           return { it, prod, netShortage, reqQty };
         });
@@ -910,13 +928,13 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
                     return (
                       <tr key={it.id} className={isPriceAnomaly ? 'bg-amber-50/70' : 'hover:bg-slate-50'}>
                         <td className="p-2 min-w-[260px] space-y-1">
-                          <input
-                            type="text"
+                          <textarea
+                            rows={2}
                             required
-                            placeholder="Nombre / Descripción del repuesto o insumo..."
+                            placeholder="Descripción detallada / especificaciones a la medida del repuesto o servicio..."
                             value={it.name}
                             onChange={(e) => handleUpdateItem(it.id, 'name', e.target.value)}
-                            className="w-full px-2 py-1 text-xs border border-slate-300 rounded bg-white font-semibold text-slate-800"
+                            className="w-full px-2 py-1 text-xs border border-slate-300 rounded bg-white font-semibold text-slate-800 resize-y"
                           />
                           <div className="pt-0.5">
                             <CreatableSelect
