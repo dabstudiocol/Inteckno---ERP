@@ -4440,10 +4440,16 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           const deltaReceived = receiptMap.get(prod.sku) || 0;
           if (deltaReceived > 0) {
             const newStock = prod.realStock + deltaReceived;
+            const poItem = po.items.find((it) => it.sku === prod.sku);
+            const incomingUnitCOP = poItem?.unitPriceCOP || (prod as any).costCOP || (prod as any).unitPriceCOP || 0;
+            const prevTotalVal = Math.max(0, prod.realStock) * ((prod as any).costCOP || (prod as any).unitPriceCOP || 0);
+            const incomingVal = deltaReceived * incomingUnitCOP;
+            const weightedAvgCOP = newStock > 0 ? Math.round((prevTotalVal + incomingVal) / newStock) : incomingUnitCOP;
             return {
               ...prod,
               realStock: newStock,
               availableStock: Math.max(0, newStock - prod.reservedStock),
+              costCOP: weightedAvgCOP > 0 ? weightedAvgCOP : (prod as any).costCOP,
             };
           }
           return prod;

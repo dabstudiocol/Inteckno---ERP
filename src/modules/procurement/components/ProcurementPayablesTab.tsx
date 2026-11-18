@@ -59,6 +59,7 @@ export const ProcurementPayablesTab: React.FC<Props> = ({
   const [paymentNotesInput, setPaymentNotesInput] = useState<string>('');
   const [attachmentName, setAttachmentName] = useState<string>('');
   const [attachmentDataUrl, setAttachmentDataUrl] = useState<string>('');
+  const [threeWayOverrideConfirmed, setThreeWayOverrideConfirmed] = useState<boolean>(false);
 
   // Filtrar POs no rechazadas
   const validPOs = purchaseOrders.filter((po) => po.status !== 'rejected');
@@ -138,6 +139,7 @@ export const ProcurementPayablesTab: React.FC<Props> = ({
     setPaymentNotesInput('');
     setAttachmentName('');
     setAttachmentDataUrl('');
+    setThreeWayOverrideConfirmed(false);
   };
 
   const handleAttachmentChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -665,6 +667,25 @@ export const ProcurementPayablesTab: React.FC<Props> = ({
                       </div>
                     ))}
                   </div>
+                </div>
+              )}
+
+              {!payingPo.physicalReceiptDone && payingPo.deliveryStatus !== 'entregado' && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 space-y-2">
+                  <div className="font-bold text-xs flex items-center gap-1.5">
+                    <AlertTriangle size={14} className="text-rose-600 shrink-0" />
+                    <span>Cruce de 3 Vías Incompleto: Sin Recepción Física en Almacén</span>
+                  </div>
+                  <label className="flex items-start gap-2 text-[11px] font-semibold cursor-pointer">
+                    <input
+                      type="checkbox"
+                      required
+                      checked={threeWayOverrideConfirmed}
+                      onChange={(e) => setThreeWayOverrideConfirmed(e.target.checked)}
+                      className="mt-0.5 rounded border-rose-300 text-rose-600"
+                    />
+                    <span>Confirmo autorización gerencial explícita para pagar esta OC sin entrada física de almacén.</span>
+                  </label>
                 </div>
               )}
 

@@ -447,6 +447,9 @@ export const DocumentosModule: React.FC = () => {
     iconColor: '#00668F',
   });
 
+  const [drawingRevision, setDrawingRevision] = useState<'Rev A' | 'Rev B' | 'Rev C' | 'As-Built'>('Rev A');
+  const [revisionStatus, setRevisionStatus] = useState<'Vigente' | 'Obsoleta'>('Vigente');
+
   // Formulario nuevo documento (individual)
   const [uploadForm, setUploadForm] = useState({
     title: '',
