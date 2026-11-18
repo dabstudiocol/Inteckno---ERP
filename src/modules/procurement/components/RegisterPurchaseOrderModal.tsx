@@ -48,6 +48,7 @@ interface Props {
   existingPurchaseOrders: PurchaseOrder[];
   currentTrm: number;
   initialRequisitionId?: string;
+  editingPo?: any;
   onCreatePo: (poData: Omit<PurchaseOrder, 'id' | 'orderNumber' | 'status' | 'gmApproved'>) => void;
 }
 
@@ -61,9 +62,10 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
   existingPurchaseOrders,
   currentTrm,
   initialRequisitionId,
+  editingPo,
   onCreatePo,
 }) => {
-  const { currentUser, users, employees, purchaseOrders, notify } = useErp();
+  const { currentUser, users, employees, purchaseOrders, updatePurchaseOrder, notify } = useErp();
   const staffNames = React.useMemo(() => {
     const names = new Set<string>();
     (users || []).forEach((u) => { if (u.name) names.add(u.name); });
@@ -215,6 +217,34 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
   useEffect(() => {
     if (isOpen && initialRequisitionId) {
       handleOriginReqChange(initialRequisitionId);
+    }
+    if (isOpen && editingPo) {
+      setSelectedSupplierId(editingPo.supplierId || '');
+      setSelectedProjectId(editingPo.projectId || '');
+      setCurrency(editingPo.currency || 'COP');
+      setPaymentTermType(editingPo.paymentTerms || 'Contado');
+      setDeliveryAddress(editingPo.deliveryAddress || 'Calle 31 # 65F - 71 - Belén Malibu');
+      setNotes(editingPo.notes || 'TODA FACTURA DEBE LLEVAR RELACIONADO EL NUMERO DE OC');
+      setHasIva(editingPo.hasIva !== false);
+      setIvaRate(editingPo.ivaRate ?? 19);
+      setDiscountAmount(editingPo.discountAmount ?? 0);
+      setRetentionAmount(editingPo.retentionAmount ?? 0);
+      if (Array.isArray(editingPo.items) && editingPo.items.length > 0) {
+        setItems(
+          editingPo.items.map((it: any, idx: number) => ({
+            id: it.id || `edit-row-${idx}-${Date.now()}`,
+            productId: it.productId,
+            sku: it.sku,
+            name: it.name || '',
+            unit: it.unit || 'unid',
+            qty: Number(it.qty) || 1,
+            unitPriceCOP: Number(it.unitPriceCOP) || 0,
+            unitPriceUSD: Number(it.unitPriceUSD) || 0,
+            projectItemId: it.projectItemId || '',
+            projectItemName: it.projectItemName || '',
+          }))
+        );
+      }
     }
   }, [isOpen, initialRequisitionId]);
 
@@ -451,6 +481,36 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
         costMatrixItemId: it.costMatrixItemId || origReqItem?.costMatrixItemId || selectedCostItemId || undefined,
       };
     });
+
+    if (editingPo) {
+      updatePurchaseOrder(editingPo.id, {
+        supplierId: selectedSupplier?.id || editingPo.supplierId,
+        supplierName: selectedSupplier?.name || editingPo.supplierName,
+        projectId: selectedProject?.id || editingPo.projectId,
+        projectCode: selectedProject?.code || editingPo.projectCode,
+        projectName: selectedProject?.name || editingPo.projectName,
+        currency: currency as any,
+        paymentTerms: paymentTermType,
+        notes: notes + (gmOverrideGranted ? ` [EXCEPCIÓN GERENCIA PRESUPUESTO: ${gmOverrideNotes}]` : ''),
+        ...(deliveryAddress.trim() ? { deliveryAddress: deliveryAddress.trim() } : {}),
+        ...({
+          hasIva,
+          ivaRate: hasIva ? ivaRate : 0,
+          discountAmount: Number(discountAmount) || 0,
+          retentionAmount: Number(retentionAmount) || 0,
+        } as any),
+        items: items.map((it) => ({
+          ...it,
+          subtotalCOP: it.unitPriceCOP * it.qty,
+          subtotalUSD: it.unitPriceUSD * it.qty,
+        })),
+        totalAmountCOP,
+        totalAmountUSD,
+      } as any);
+      notify('success', 'Orden de Compra Actualizada', `La orden ${editingPo.id} ha sido actualizada.`);
+      onClose();
+      return;
+    }
 
     onCreatePo({
       supplierId,
