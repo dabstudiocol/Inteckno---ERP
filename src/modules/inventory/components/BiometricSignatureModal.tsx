@@ -237,6 +237,29 @@ export const BiometricSignatureModal: React.FC<BiometricSignatureModalProps> = (
           >
             Cancelar
           </button>
+          {(() => {
+            const emp: any = (employees || []).find(
+              (e) => e.fullName?.toLowerCase() === signerName.trim().toLowerCase()
+            );
+            if (!emp) return null;
+            const now = Date.now();
+            const expiredItems: string[] = [];
+            if (emp.medicalExamExpiry && new Date(emp.medicalExamExpiry).getTime() < now) expiredItems.push('Examen Médico');
+            if (emp.heightsCertExpiry && new Date(emp.heightsCertExpiry).getTime() < now) expiredItems.push('Curso de Alturas');
+            if (expiredItems.length === 0) {
+              return (
+                <div className="px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-semibold">
+                  🟢 Vigencia HSEQ al día para {emp.fullName}
+                </div>
+              );
+            }
+            return (
+              <div className="px-3 py-1.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-[11px] font-bold">
+                🔴 Alerta HSEQ: {emp.fullName} tiene vencido: {expiredItems.join(', ')}
+              </div>
+            );
+          })()}
+
           <button
             type="button"
             disabled={!hasDrawn || !signerName.trim()}
