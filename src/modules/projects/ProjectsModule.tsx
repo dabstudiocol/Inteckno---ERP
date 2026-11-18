@@ -1001,7 +1001,7 @@ export const ProjectsModule: React.FC<ProjectsModuleProps> = ({ initialView }) =
                             title="Ir directo a Matriz de Costos del Proyecto"
                             onClick={(e) => {
                               e.stopPropagation();
-                              setDetailProject(proj);
+                              setDetailProject(null);
                               setSelectedProjectId(proj.id);
                               setActiveTab('costos');
                             }}
