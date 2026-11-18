@@ -954,7 +954,16 @@ export const ProcurementModule: React.FC = () => {
                 
   return (
                     <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 text-[#003650] border border-sky-200">
-                      {req.status === 'submitted' ? 'Radicada' : req.status}
+                      {{
+                        draft: 'Borrador',
+                        submitted: 'Radicada',
+                        pending_approval: 'Pendiente Aprobación',
+                        pending_wilson_approval: 'Pendiente Aprobación',
+                        approved: 'Aprobada',
+                        auto_po_generated: 'OC Generada',
+                        dispatched: 'Despachada',
+                        rejected: 'Rechazada',
+                      }[req.status as string] || req.status}
                     </span>
                   );
                 },
