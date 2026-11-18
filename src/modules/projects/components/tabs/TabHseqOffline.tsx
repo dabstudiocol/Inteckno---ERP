@@ -63,6 +63,23 @@ export const TabHseqOffline: React.FC<TabHseqOfflineProps> = ({ project }) => {
   const [taskDescription, setTaskDescription] = useState<string>('');
   const [supervisorName, setSupervisorName] = useState<string>(project.supervisorName || currentUser.name || '');
   const [personnelName, setPersonnelName] = useState<string>('');
+
+  const selectedPersonnelHseqIssue = React.useMemo(() => {
+    if (!personnelName.trim()) return null;
+    const emp = (employees || []).find(
+      (e: any) => (e.fullName || e.name || '').toLowerCase() === personnelName.trim().toLowerCase()
+    );
+    if (!emp) return null;
+    const today = new Date().toISOString().split('T')[0];
+    const issues: string[] = [];
+    if ((emp as any).heightsCertExpiry && (emp as any).heightsCertExpiry < today) {
+      issues.push(`Curso de Alturas vencido (${(emp as any).heightsCertExpiry})`);
+    }
+    if ((emp as any).medicalExamExpiry && (emp as any).medicalExamExpiry < today) {
+      issues.push(`Examen Médico vencido (${(emp as any).medicalExamExpiry})`);
+    }
+    return issues.length > 0 ? issues.join(' • ') : null;
+  }, [personnelName, employees]);
   const [startTime, setStartTime] = useState<string>('08:00');
   const [endTime, setEndTime] = useState<string>('17:00');
 
@@ -485,6 +502,12 @@ export const TabHseqOffline: React.FC<TabHseqOfflineProps> = ({ project }) => {
                   />
                 </div>
               </div>
+
+              {selectedPersonnelHseqIssue && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center gap-2">
+                  <span>⚠️ Bloqueo / Alerta HSEQ: {selectedPersonnelHseqIssue}. No apto para trabajo en alturas hasta renovar vigencia.</span>
+                </div>
+              )}
 
               {/* Checklist de Controles Críticos de Teleférico */}
               <div className="space-y-2 border-t pt-3 border-slate-200 dark:border-slate-800">

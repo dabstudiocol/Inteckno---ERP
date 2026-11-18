@@ -80,13 +80,18 @@ export const TabOrdenesCambio: React.FC<TabOrdenesCambioProps> = ({
 
     // If approved, update project budget, contractAmount, offerBudget and end date
     if (isApproved && onUpdateProject) {
-      const currentPV = project.budgetPV || 0;
+      const currentPV =
+        (project as any).contractValueCOP ||
+        (project as any).totalBudgetCOP ||
+        project.contractAmount ||
+        project.budgetPV ||
+        0;
       const currentContract = project.contractAmount || currentPV;
       let newEndDate = project.endDate;
-      if (days > 0 && project.endDate) {
-        const d = new Date(project.endDate);
-        d.setDate(d.getDate() + days);
-        newEndDate = d.toISOString().split('T')[0];
+      if (days > 0) {
+        const baseDate = project.endDate ? new Date(project.endDate) : new Date();
+        baseDate.setDate(baseDate.getDate() + days);
+        newEndDate = baseDate.toISOString().split('T')[0];
       }
 
       onUpdateProject({

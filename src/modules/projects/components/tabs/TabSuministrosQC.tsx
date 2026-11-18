@@ -300,6 +300,23 @@ export const TabSuministrosQC: React.FC<TabSuministrosQCProps> = ({ project, onU
           </button>
         </div>
 
+        {activeSubTab === 'qc_equipos' && (() => {
+          const today = new Date().toISOString().split('T')[0];
+          const expiredCalib = (products || []).filter(
+            (p: any) => p.nextCalibrationDate && p.nextCalibrationDate < today
+          );
+          if (expiredCalib.length === 0) return null;
+          return (
+            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-2">
+              <AlertTriangle size={15} className="text-amber-600 shrink-0 mt-0.5" />
+              <div>
+                <span className="font-bold">Alerta de Calibración en Inventario:</span>{' '}
+                {expiredCalib.map((p: any) => `${p.name} (${p.sku}, venció ${p.nextCalibrationDate})`).join(' • ')}
+              </div>
+            </div>
+          );
+        })()}
+
         <button
           type="button"
           onClick={() => setIsBomDiffModalOpen(true)}

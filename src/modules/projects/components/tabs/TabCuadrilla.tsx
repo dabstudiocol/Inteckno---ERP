@@ -316,6 +316,25 @@ export const TabCuadrilla: React.FC<TabCuadrillaProps> = ({ project, onUpdatePro
           </div>
         </div>
 
+        {(() => {
+          const staffList = (project as any).staffing || [];
+          const approvedAbsences = (novelties || []).filter(
+            (n: any) =>
+              n.status === 'aprobado' &&
+              staffList.some((r: any) => r.employeeId === n.employeeId || (r.employeeName && n.employeeName && r.employeeName.toLowerCase() === n.employeeName.toLowerCase()))
+          );
+          if (approvedAbsences.length === 0) return null;
+          return (
+            <div className="mb-3 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-2">
+              <span className="shrink-0">⚠️</span>
+              <div>
+                <span className="font-bold">Alerta de Disponibilidad RRHH:</span>{' '}
+                {approvedAbsences.map((a: any) => `${a.employeeName} (${a.type}: ${a.startDate} a ${a.endDate})`).join(' • ')}
+              </div>
+            </div>
+          );
+        })()}
+
         <table className="w-full text-xs text-left border-collapse">
           <thead>
             <tr className="border-b border-slate-700 bg-[#0B1E38] text-white font-bold">
