@@ -998,8 +998,23 @@ export const ProjectsModule: React.FC<ProjectsModuleProps> = ({ initialView }) =
                       <td className="py-3 pl-1 pr-2 text-right whitespace-nowrap">
                         <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
                           <button
-                            onClick={() => setDetailProject(proj)}
-                            className="w-7 h-7 rounded-lg bg-[#EBF2FA] hover:bg-[#0284C7] text-[#0284C7] hover:text-white flex items-center justify-center transition-all cursor-pointer shrink-0"
+                            title="Ir directo a Matriz de Costos del Proyecto"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedProjectId(proj.id);
+                              setActiveTab('costos');
+                            }}
+                            className="px-2 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[10px] font-bold transition-colors cursor-pointer mr-1"
+                          >
+                            Matriz
+                          </button>
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedProjectId(proj.id);
+                              setActiveTab('dashboard');
+                            }}
+                            className="p-1.5 rounded-lg text-slate-500 hover:text-[#00668F] hover:bg-blue-50 transition-colors cursor-pointer"
                             title="Ver detalles completos del proyecto"
                           >
                             <Info className="w-3.5 h-3.5" />
@@ -1087,7 +1102,6 @@ export const ProjectsModule: React.FC<ProjectsModuleProps> = ({ initialView }) =
                         <span>PM: {proj.supervisorName || 'N/A'}</span>
                         <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
                           <button
-                            onClick={() => setDetailProject(proj)}
                             className="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 rounded text-slate-400 hover:text-[#00668F]"
                             title="Ficha completa"
                           >

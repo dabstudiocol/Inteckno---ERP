@@ -2052,7 +2052,22 @@ export const UserManagementModule: React.FC = () => {
                       type="text"
                       required
                       value={newUserData.name}
-                      onChange={(e) => setNewUserData({ ...newUserData, name: e.target.value })}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        const clean = val
+                          .normalize('NFD')
+                          .replace(/[\u0300-\u036f]/g, '')
+                          .toLowerCase()
+                          .trim()
+                          .split(/\s+/)
+                          .filter(Boolean);
+                        const autoEmail = clean.length >= 2 ? `${clean[0]}.${clean[clean.length - 1]}@inteckno.com` : clean.length === 1 ? `${clean[0]}@inteckno.com` : '';
+                        setNewUserData((prev) => ({
+                          ...prev,
+                          name: val,
+                          email: !prev.email || prev.email.endsWith('@inteckno.com') ? autoEmail : prev.email,
+                        }));
+                      }}
                       placeholder="ej. Mateo Velásquez Restrepo"
                       className="w-full px-3 py-2 bg-slate-100 rounded-xl text-xs text-gray-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#00668F]/30"
                     />
