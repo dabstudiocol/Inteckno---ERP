@@ -338,6 +338,7 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
 
   // --------------------------------------------------------------------------
   // ESTADO PARA REMISIÓN DE SALIDA (DESPACHO MULTI-ÍTEM)
+  const [dispatchCategory, setDispatchCategory] = useState<'herramienta' | 'consumible'>('herramienta');
   // --------------------------------------------------------------------------
   const [dispatchProjectId, setDispatchProjectId] = useState(projects[0]?.id || '');
   const [dispatchItemCode, setDispatchItemCode] = useState<string>('');
@@ -2343,8 +2344,34 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
                   ]}
                   placeholder="Seleccionar destino..."
                   allowCustomText={true}
-                  inputClassName="bg-white border-gray-200"
                 />
+              <div className="mt-3">
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">Tipo de Salida *</label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setDispatchCategory('herramienta')}
+                    className={`px-3 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                      dispatchCategory === 'herramienta'
+                        ? 'bg-[#00668F] text-white border-[#00668F]'
+                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                    }`}
+                  >
+                    🔧 Herramientas (Siempre retornan)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDispatchCategory('consumible')}
+                    className={`px-3 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                      dispatchCategory === 'consumible'
+                        ? 'bg-amber-600 text-white border-amber-600'
+                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                    }`}
+                  >
+                    📦 Consumibles (Retorno opcional)
+                  </button>
+                </div>
+              </div>
                 {availableDispatchProjectItems.length > 0 && (
                   <div className="pt-2">
                     <SmartProjectItemSelect
