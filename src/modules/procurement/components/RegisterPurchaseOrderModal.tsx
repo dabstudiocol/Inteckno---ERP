@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useActiveCurrencies } from '../../../core/services/moduleConfigService';
+import { ConfirmDeleteModal } from '../../../components/common/ConfirmDeleteModal';
 import {
   X,
   ShoppingCart,
@@ -75,6 +76,7 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
   const [ivaRate, setIvaRate] = useState<number>(19);
   const [discountAmount, setDiscountAmount] = useState<number>(0);
   const [retentionAmount, setRetentionAmount] = useState<number>(0);
+  const [itemToDeleteId, setItemToDeleteId] = useState<string | null>(null);
   const [supplierType, setSupplierType] = useState<'registered' | 'custom'>('registered');
   const [selectedSupplierId, setSelectedSupplierId] = useState<string>(partners[0]?.id || '');
   const [customSupplierName, setCustomSupplierName] = useState('');
@@ -1001,7 +1003,7 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
                         <td className="p-2 text-center">
                           <button
                             type="button"
-                            onClick={() => handleRemoveItem(it.id)}
+                            onClick={() => setItemToDeleteId(it.id)}
                             className="p-1 rounded text-slate-400 hover:text-rose-600 cursor-pointer"
                           >
                             <Trash2 size={13} />
@@ -1113,6 +1115,20 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
         </form>
 
       </div>
+      <ConfirmDeleteModal
+        isOpen={!!itemToDeleteId}
+        onClose={() => setItemToDeleteId(null)}
+        onConfirm={() => {
+          if (itemToDeleteId) {
+            handleRemoveItem(itemToDeleteId);
+            setItemToDeleteId(null);
+          }
+        }}
+        title="¿Eliminar ítem de la Orden de Compra?"
+        description="Esta acción retirará el ítem seleccionado de la Orden de Compra actual."
+        confirmText="Eliminar Ítem"
+        requireConfirmWord={true}
+      />
     </div>
   );
 };

@@ -19,7 +19,7 @@ import { RequisitionDetailModal } from '../procurement/components/RequisitionDet
 
 
 export const RequisitionsModule: React.FC = () => {
-  const { requisitions, deleteRequisition, setActiveModule, navigationContext, clearNavigationContext, navigateWithContext, currentUser } = useErp();
+  const { requisitions, purchaseOrders, deleteRequisition, setActiveModule, navigationContext, clearNavigationContext, navigateWithContext, currentUser } = useErp();
 
   // Control de rol: Compras, Administración TI y Gerencia pueden gestionar y convertir SOLPED a OC
   const isComprasRole = Boolean(
@@ -247,9 +247,28 @@ export const RequisitionsModule: React.FC = () => {
               key: 'actions',
               header: 'Seguimiento / Acciones',
               align: 'right',
-              render: (req) => (
+              render: (req) => {
+                const linkedPOs = (purchaseOrders || []).filter((po: any) => po.requisitionId === req.id);
+                const hasPendingToOrder = (req.items || []).some((it: any) => {
+                  const reqQty = Number(it.qtyRequested) || 0;
+                  const dispatched = Number(it.qtyDispatched) || 0;
+                  const ordered = linkedPOs.reduce(
+                    (sum, po) =>
+                      sum +
+                      (po.items || [])
+                        .filter(
+                          (pi: any) =>
+                            (pi.productId && pi.productId === it.productId) ||
+                            (pi.name || '').trim().toLowerCase() === (it.productName || '').trim().toLowerCase()
+                        )
+                        .reduce((s: number, pi: any) => s + (Number(pi.qty) || 0), 0),
+                    0
+                  );
+                  return Math.max(0, reqQty - dispatched - ordered) > 0;
+                });
+                return (
                 <div className="flex items-center justify-end gap-2">
-                  {req.generatedPoNumber ? (
+                  {(req.generatedPoNumber || linkedPOs.length > 0) && (
                     <button
                       type="button"
                       onClick={(e) => {
@@ -258,10 +277,11 @@ export const RequisitionsModule: React.FC = () => {
                       }}
                       className="text-xs text-[#00668F] font-bold hover:underline flex items-center gap-1 cursor-pointer"
                     >
-                      <span>Ver Compra {req.generatedPoNumber}</span>
+                      <span>Ver Compra{linkedPOs.length > 1 ? `s (${linkedPOs.length})` : req.generatedPoNumber ? ` ${req.generatedPoNumber}` : ''}</span>
                       <ArrowRight size={13} />
                     </button>
-                  ) : isComprasRole ? (
+                  )}
+                  {isComprasRole && (!req.generatedPoNumber || hasPendingToOrder) ? (
                     <button
                       type="button"
                       onClick={(e) => {
@@ -272,11 +292,11 @@ export const RequisitionsModule: React.FC = () => {
                       title="Convertir esta SOLPED en Orden de Compra (Exclusivo Compras)"
                     >
                       <ShoppingCart size={12} />
-                      <span>Convertir en OC</span>
+                      <span>{req.generatedPoNumber || linkedPOs.length > 0 ? 'Otra OC' : 'Convertir en OC'}</span>
                     </button>
-                  ) : (
+                  ) : !req.generatedPoNumber && linkedPOs.length === 0 ? (
                     <span className="text-[11px] text-slate-400 italic">En trámite de compras</span>
-                  )}
+                  ) : null}
                   <button
                     type="button"
                     onClick={(e) => {
@@ -289,7 +309,8 @@ export const RequisitionsModule: React.FC = () => {
                     <Trash2 size={13} />
                   </button>
                 </div>
-              ),
+                );
+              },
             },
           ]}
         />
