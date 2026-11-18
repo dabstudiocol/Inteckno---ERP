@@ -63,6 +63,7 @@ import {
 } from '../../types';
 import { ContactDetailModal } from './ContactDetailModal';
 import { AwardOpportunityModal } from './components/AwardOpportunityModal';
+import { openQuotationClientPdf } from '../../core/services/quotationPdfService';
 import { UniversalModuleConfigModal } from '../../components/common/UniversalModuleConfigModal';
 import { ConfirmDeleteModal } from '../../components/common/ConfirmDeleteModal';
 import { useModuleCatalog } from '../../core/services/moduleConfigService';
@@ -1565,6 +1566,17 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
                             <button
                               onClick={() => {
                                 setOppPreviousStage(opp.stage);
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    openQuotationClientPdf(opp);
+                                  }}
+                                  className="px-2 py-1 rounded-lg bg-blue-50 hover:bg-[#00668F] text-[#00668F] hover:text-white text-[10px] font-bold transition-colors cursor-pointer"
+                                  title="Generar PDF Oficial de Cotización para el Cliente"
+                                >
+                                  PDF Cotización
+                                </button>
                                 setSelectedOppForAward(opp);
                               }}
                               className="w-full flex items-center justify-center gap-1 py-1.5 px-2 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white rounded-lg text-[10px] font-bold shadow-2xs transition-all cursor-pointer leading-none min-w-0"
