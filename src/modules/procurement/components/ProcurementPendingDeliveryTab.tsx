@@ -13,11 +13,13 @@ import {
   Calendar,
   Layers,
   MapPin,
+  Paperclip,
 } from 'lucide-react';
 import { PurchaseOrder, Partner, Project } from '../../../types';
 import { LightTable } from '../../../components/ui/LightTable';
 import { formatCOP } from '../../../core/services/trmService';
 import { CreatableSelect } from '../../../components/common/CreatableSelect';
+import { useErp } from '../../../core/storage/erpStore';
 
 interface Props {
   purchaseOrders: PurchaseOrder[];
@@ -34,11 +36,53 @@ export const ProcurementPendingDeliveryTab: React.FC<Props> = ({
   onSelectPo,
   onUpdatePo,
 }) => {
+  const { receivePurchaseOrderPartial } = useErp();
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'in_transit' | 'delayed'>('all');
   const [receivingPo, setReceivingPo] = useState<PurchaseOrder | null>(null);
   const [receivedDateInput, setReceivedDateInput] = useState<string>(new Date().toISOString().split('T')[0]);
   const [receivedWarehouse, setReceivedWarehouse] = useState<string>('BOD-MED-01');
+  const [receiptQtys, setReceiptQtys] = useState<Record<string, number>>({});
+  const [guideNumberInput, setGuideNumberInput] = useState<string>('');
+  const [carrierNameInput, setCarrierNameInput] = useState<string>('');
+  const [receivedByInput, setReceivedByInput] = useState<string>('');
+  const [qualityStatusInput, setQualityStatusInput] = useState<'Conforme' | 'Con Novedad / Dañado'>('Conforme');
+  const [receiptNotesInput, setReceiptNotesInput] = useState<string>('');
+  const [receiptAttachmentName, setReceiptAttachmentName] = useState<string>('');
+  const [receiptAttachmentDataUrl, setReceiptAttachmentDataUrl] = useState<string>('');
+
+  const handleOpenReceiveModal = (po: PurchaseOrder) => {
+    setReceivingPo(po);
+    setReceivedDateInput(new Date().toISOString().split('T')[0]);
+    setReceivedWarehouse('BOD-MED-01');
+    setGuideNumberInput(po.trackingNumber || '');
+    setCarrierNameInput(po.carrierName || '');
+    setReceivedByInput('');
+    setQualityStatusInput('Conforme');
+    setReceiptNotesInput('');
+    setReceiptAttachmentName('');
+    setReceiptAttachmentDataUrl('');
+    const initialQtys: Record<string, number> = {};
+    (po.items || []).forEach((it) => {
+      const ordered = it.orderedQty ?? it.qty ?? 0;
+      const already = it.receivedQty ?? 0;
+      initialQtys[it.sku] = Math.max(0, ordered - already);
+    });
+    setReceiptQtys(initialQtys);
+  };
+
+  const handleReceiptAttachmentChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setReceiptAttachmentName(file.name);
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setReceiptAttachmentDataUrl(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
 
   const todayStr = new Date().toISOString().split('T')[0];
 
@@ -77,12 +121,24 @@ export const ProcurementPendingDeliveryTab: React.FC<Props> = ({
     e.preventDefault();
     if (!receivingPo) return;
 
-    onUpdatePo(receivingPo.id, {
-      deliveryStatus: 'entregado',
-      deliveryDate: receivedDateInput,
-      physicalReceiptDone: true,
-      status: 'received',
-      notes: `${receivingPo.notes || ''} [Recepción física confirmada en ${receivedWarehouse} el ${receivedDateInput}]`.trim(),
+    const itemReceipts = (receivingPo.items || []).map((it) => ({
+      sku: it.sku,
+      receivedQty: Math.max(0, Number(receiptQtys[it.sku] || 0)),
+    }));
+
+    const totalReceivingNow = itemReceipts.reduce((sum, r) => sum + r.receivedQty, 0);
+    if (totalReceivingNow <= 0) return;
+
+    receivePurchaseOrderPartial(receivingPo.id, itemReceipts, {
+      date: receivedDateInput,
+      warehouseCode: receivedWarehouse,
+      guideNumber: guideNumberInput.trim(),
+      carrierName: carrierNameInput.trim() || undefined,
+      receivedBy: receivedByInput.trim(),
+      qualityStatus: qualityStatusInput,
+      notes: receiptNotesInput.trim() || undefined,
+      attachmentName: receiptAttachmentName || undefined,
+      attachmentDataUrl: receiptAttachmentDataUrl || undefined,
     });
 
     setReceivingPo(null);
@@ -283,7 +339,7 @@ export const ProcurementPendingDeliveryTab: React.FC<Props> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      setReceivingPo(po);
+                      handleOpenReceiveModal(po);
                       setReceivedDateInput(todayStr);
                     }}
                     className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold flex items-center gap-1 shadow-2xs transition-all cursor-pointer"
@@ -310,8 +366,8 @@ export const ProcurementPendingDeliveryTab: React.FC<Props> = ({
       {/* MODAL CONFIRMAR RECEPCIÓN EN BODEGA */}
       {receivingPo && (
         <div className="fixed inset-0 z-[9999] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 overflow-y-auto animate-in fade-in duration-150">
-          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full p-5 space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-3xl w-full p-5 space-y-4 my-auto max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
               <div>
                 <h3 className="text-sm font-bold text-slate-900">Recepción Física en Almacén</h3>
                 <p className="text-[11px] text-slate-500 font-mono">
@@ -321,62 +377,183 @@ export const ProcurementPendingDeliveryTab: React.FC<Props> = ({
               <button
                 type="button"
                 onClick={() => setReceivingPo(null)}
-                className="text-slate-400 hover:text-slate-600 font-bold"
+                className="text-slate-400 hover:text-slate-600 font-bold px-2 py-1 rounded-lg hover:bg-slate-100"
               >
                 ✕
               </button>
             </div>
 
-            <form onSubmit={handleConfirmReceive} className="space-y-3 text-xs">
-              <div className="p-3 bg-emerald-50 rounded-xl border border-emerald-200 text-emerald-900 space-y-1">
-                <p className="font-bold text-[11px]">
-                  ✓ Entrada de Mercancía al Inventario
-                </p>
-                <p className="text-[10px] text-emerald-800">
-                  Al confirmar la recepción, los ítems de esta orden ingresarán como inventario disponible en la bodega seleccionada y se cerrará la pendiente logística.
-                </p>
+            <form onSubmit={handleConfirmReceive} className="space-y-3.5 text-xs">
+              {/* TABLA DE ÍTEMS PARA RECEPCIÓN PARCIAL O TOTAL */}
+              <div className="border border-slate-200 rounded-xl overflow-hidden">
+                <table className="w-full text-left border-collapse table-fixed">
+                  <colgroup>
+                    <col className="w-[42%]" />
+                    <col className="w-[18%]" />
+                    <col className="w-[18%]" />
+                    <col className="w-[22%]" />
+                  </colgroup>
+                  <thead>
+                    <tr className="bg-[#0B1E38] text-white text-[10px] uppercase">
+                      <th className="px-3 py-2 font-bold">Ítem / SKU</th>
+                      <th className="px-2 py-2 font-bold text-right">Pedida</th>
+                      <th className="px-2 py-2 font-bold text-right">Ya Recibida</th>
+                      <th className="px-3 py-2 font-bold text-right">Recibir Ahora</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-xs">
+                    {(receivingPo.items || []).map((item) => {
+                      const ordered = item.orderedQty ?? item.qty ?? 0;
+                      const already = item.receivedQty ?? 0;
+                      const pending = Math.max(0, ordered - already);
+                      return (
+                        <tr key={item.sku} className="hover:bg-slate-50/70">
+                          <td className="px-3 py-2">
+                            <div className="font-bold text-slate-900 truncate">{item.name}</div>
+                            <div className="text-[10px] font-mono text-slate-500">{item.sku}</div>
+                          </td>
+                          <td className="px-2 py-2 text-right font-mono font-semibold text-slate-700">{ordered}</td>
+                          <td className="px-2 py-2 text-right font-mono text-emerald-700 font-semibold">{already}</td>
+                          <td className="px-3 py-2 text-right">
+                            <input
+                              type="number"
+                              min="0"
+                              max={pending}
+                              step="any"
+                              disabled={pending <= 0}
+                              value={receiptQtys[item.sku] ?? ''}
+                              placeholder="0"
+                              onChange={(e) => {
+                                const val = Math.min(pending, Math.max(0, Number(e.target.value) || 0));
+                                setReceiptQtys((prev) => ({ ...prev, [item.sku]: val }));
+                              }}
+                              className="w-20 px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg font-mono text-right font-bold text-slate-900 disabled:opacity-50"
+                            />
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
               </div>
 
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Bodega / Almacén de Destino *</label>
-                <CreatableSelect
-                  value={
-                    receivedWarehouse === 'BOD-MED-01' ? 'BOD-MED-01 (Almacén Central Poblado, Medellín)' :
-                    receivedWarehouse === 'TAL-GBL-02' ? 'TAL-GBL-02 (Taller de Fabricación Guayabal)' :
-                    receivedWarehouse === 'BOD-METRO-03' ? 'BOD-METRO-03 (Patios Bello Metro Medellín Línea K)' :
-                    receivedWarehouse === 'BOD-BOL-04' ? 'BOD-BOL-04 (Almacén de Obra Bolivia - Mi Teleférico)' :
-                    receivedWarehouse === 'BOD-RD-05' ? 'BOD-RD-05 (Almacén Obra República Dominicana)' :
-                    receivedWarehouse === 'BOD-MOV-06' ? 'BOD-MOV-06 (Contenedor Móvil de Obra)' :
-                    receivedWarehouse
-                  }
-                  onChange={(val) => {
-                    const code = val.split(' ')[0]?.trim() || val;
-                    setReceivedWarehouse(code);
-                  }}
-                  options={[
-                    'BOD-MED-01 (Almacén Central Poblado, Medellín)',
-                    'TAL-GBL-02 (Taller de Fabricación Guayabal)',
-                    'BOD-METRO-03 (Patios Bello Metro Medellín Línea K)',
-                    'BOD-BOL-04 (Almacén de Obra Bolivia - Mi Teleférico)',
-                    'BOD-RD-05 (Almacén Obra República Dominicana)',
-                    'BOD-MOV-06 (Contenedor Móvil de Obra)',
-                  ]}
-                  placeholder="Seleccionar almacén..."
-                  
-                  allowCustomText={true}
-                  inputClassName="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-800"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Bodega / Almacén de Destino *</label>
+                  <CreatableSelect
+                    value={
+                      receivedWarehouse === 'BOD-MED-01' ? 'BOD-MED-01 (Almacén Central Poblado, Medellín)' :
+                      receivedWarehouse === 'TAL-GBL-02' ? 'TAL-GBL-02 (Taller de Fabricación Guayabal)' :
+                      receivedWarehouse === 'BOD-METRO-03' ? 'BOD-METRO-03 (Patios Bello Metro Medellín Línea K)' :
+                      receivedWarehouse === 'BOD-BOL-04' ? 'BOD-BOL-04 (Almacén de Obra Bolivia - Mi Teleférico)' :
+                      receivedWarehouse === 'BOD-RD-05' ? 'BOD-RD-05 (Almacén Obra República Dominicana)' :
+                      receivedWarehouse === 'BOD-MOV-06' ? 'BOD-MOV-06 (Contenedor Móvil de Obra)' :
+                      receivedWarehouse
+                    }
+                    onChange={(val) => {
+                      const code = val.split(' ')[0]?.trim() || val;
+                      setReceivedWarehouse(code);
+                    }}
+                    options={[
+                      'BOD-MED-01 (Almacén Central Poblado, Medellín)',
+                      'TAL-GBL-02 (Taller de Fabricación Guayabal)',
+                      'BOD-METRO-03 (Patios Bello Metro Medellín Línea K)',
+                      'BOD-BOL-04 (Almacén de Obra Bolivia - Mi Teleférico)',
+                      'BOD-RD-05 (Almacén Obra República Dominicana)',
+                      'BOD-MOV-06 (Contenedor Móvil de Obra)',
+                    ]}
+                    placeholder="Seleccionar almacén..."
+                    allowCustomText={true}
+                    inputClassName="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-800"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Fecha Real de Llegada *</label>
+                  <input
+                    type="date"
+                    required
+                    value={receivedDateInput}
+                    onChange={(e) => setReceivedDateInput(e.target.value)}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono text-xs font-semibold text-slate-900"
+                  />
+                </div>
               </div>
 
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Fecha Real de Llegada *</label>
-                <input
-                  type="date"
-                  required
-                  value={receivedDateInput}
-                  onChange={(e) => setReceivedDateInput(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono text-xs font-semibold text-slate-900"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">N° Remisión / Guía *</label>
+                  <input
+                    type="text"
+                    required
+                    value={guideNumberInput}
+                    onChange={(e) => setGuideNumberInput(e.target.value)}
+                    placeholder="Ej. REM-8841 o Guía Servientrega"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono text-xs font-semibold text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Transportadora</label>
+                  <input
+                    type="text"
+                    value={carrierNameInput}
+                    onChange={(e) => setCarrierNameInput(e.target.value)}
+                    placeholder="Ej. Coordinadora, TCC, Propia..."
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Responsable que Recibe *</label>
+                  <input
+                    type="text"
+                    required
+                    value={receivedByInput}
+                    onChange={(e) => setReceivedByInput(e.target.value)}
+                    placeholder="Nombre completo en almacén"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Estado de Inspección / Calidad *</label>
+                  <select
+                    value={qualityStatusInput}
+                    onChange={(e) => setQualityStatusInput(e.target.value as 'Conforme' | 'Con Novedad / Dañado')}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900"
+                  >
+                    <option value="Conforme">Conforme</option>
+                    <option value="Con Novedad / Dañado">Con Novedad / Dañado</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Observaciones</label>
+                  <input
+                    type="text"
+                    value={receiptNotesInput}
+                    onChange={(e) => setReceiptNotesInput(e.target.value)}
+                    placeholder="Novedades de empaque, faltantes, etc."
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Foto Mercancía / Remisión Firmada</label>
+                  <label className="flex items-center gap-2 px-3 py-2 bg-slate-50 border border-dashed border-slate-300 rounded-xl cursor-pointer hover:bg-slate-100 transition-colors">
+                    <Paperclip size={14} className="text-[#00668F] shrink-0" />
+                    <span className="truncate text-xs text-slate-600 font-medium">
+                      {receiptAttachmentName || 'Adjuntar foto o PDF...'}
+                    </span>
+                    <input
+                      type="file"
+                      accept=".pdf,image/*"
+                      onChange={handleReceiptAttachmentChange}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
               </div>
 
               <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
@@ -389,9 +566,9 @@ export const ProcurementPendingDeliveryTab: React.FC<Props> = ({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold transition-all shadow-2xs"
+                  className="px-4 py-1.5 bg-[#00668F] hover:bg-[#004f70] text-white rounded-xl font-bold transition-all shadow-2xs"
                 >
-                  Confirmar Ingreso a Bodega
+                  Confirmar Entrada a Inventario
                 </button>
               </div>
             </form>

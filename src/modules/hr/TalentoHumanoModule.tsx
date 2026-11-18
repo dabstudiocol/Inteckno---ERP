@@ -135,6 +135,11 @@ export const TalentoHumanoModule: React.FC<TalentoHumanoProps> = ({ initialTab =
   const [noveltySearch, setNoveltySearch] = useState('');
   const [noveltyTypeFilter, setNoveltyTypeFilter] = useState<string>('all');
   const [noveltyStatusFilter, setNoveltyStatusFilter] = useState<string>('all');
+  const [adjustingVacEmp, setAdjustingVacEmp] = useState<any | null>(null);
+  const [vacAvailableInput, setVacAvailableInput] = useState<number>(0);
+  const [vacTakenInput, setVacTakenInput] = useState<number>(0);
+  const [vacCutoffInput, setVacCutoffInput] = useState<string>('');
+  const [vacReasonInput, setVacReasonInput] = useState<string>('');
 
   // Estados para SST e Inspecciones Pre-Operacionales (Sincronizadas con Cloud Firestore)
   const sstInspections = storeSstInspections || [];
@@ -927,7 +932,7 @@ export const TalentoHumanoModule: React.FC<TalentoHumanoProps> = ({ initialTab =
                     })()}
 
                     <div className="pt-2 border-t border-gray-100 flex items-center justify-between text-xs text-gray-500">
-                      <span>Días de Vacaciones: <strong className="text-gray-900">{emp.vacationDaysAvailable || 15} días</strong></span>
+                      <span>Días de Vacaciones: <strong className="text-gray-900">{emp.vacationDaysAvailable ?? 0} días</strong></span>
                       <span>Emergencia: <strong className="text-gray-700">{emp.emergencyPhone || emp.emergencyContact || 'Registrado'}</strong></span>
                     </div>
                   </div>
@@ -1295,11 +1300,26 @@ export const TalentoHumanoModule: React.FC<TalentoHumanoProps> = ({ initialTab =
                         </div>
                       </div>
                       <div className="text-right text-[11px] text-emerald-700">
-                        <span>Disfrutados: <strong>{daysUsed} d</strong></span>
+                        <span>Disfrutados: <strong>{(emp.vacationDaysTaken ?? 0) + daysUsed} d</strong></span>
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-end pt-1">
+                    <div className="flex items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAdjustingVacEmp(emp);
+                          setVacAvailableInput(emp.vacationDaysAvailable ?? 0);
+                          setVacTakenInput(emp.vacationDaysTaken ?? daysUsed);
+                          setVacCutoffInput(emp.vacationCutoffDate || emp.hireDate || new Date().toISOString().split('T')[0]);
+                          setVacReasonInput('');
+                        }}
+                        className="py-2 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                        title="Editar saldo histórico o ajustar días de vacaciones"
+                      >
+                        <CalendarDays size={13} />
+                        <span>Ajustar Saldo</span>
+                      </button>
                       <button
                         type="button"
                         onClick={() => {
@@ -1307,10 +1327,10 @@ export const TalentoHumanoModule: React.FC<TalentoHumanoProps> = ({ initialTab =
                           setNoveltyType('vacaciones');
                           setIsNewNoveltyModalOpen(true);
                         }}
-                        className="w-full py-2 px-3 rounded-xl bg-slate-50 hover:bg-sky-50 text-[#00668F] border border-slate-200 hover:border-sky-300 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                        className="flex-1 py-2 px-3 rounded-xl bg-slate-50 hover:bg-sky-50 text-[#00668F] border border-slate-200 hover:border-sky-300 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                       >
                         <Plus size={14} />
-                        <span>Radicar Novedad para {emp.name.split(' ')[0]}</span>
+                        <span>Radicar Novedad</span>
                       </button>
                     </div>
                   </div>
@@ -2822,6 +2842,135 @@ export const TalentoHumanoModule: React.FC<TalentoHumanoProps> = ({ initialTab =
         requireConfirmWord={true}
         confirmWord="BORRAR"
       />
+
+      {/* Modal Ajustar Saldo de Vacaciones */}
+      {adjustingVacEmp && (
+        <div className="fixed inset-0 z-[9999] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 overflow-y-auto animate-in fade-in duration-150">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full p-5 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">Ajustar Saldo de Vacaciones</h3>
+                <p className="text-[11px] text-slate-500">{adjustingVacEmp.name} • {adjustingVacEmp.role}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAdjustingVacEmp(null)}
+                className="text-slate-400 hover:text-slate-600 font-bold px-2 py-1 rounded-lg hover:bg-slate-100"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!adjustingVacEmp) return;
+                const prevDays = adjustingVacEmp.vacationDaysAvailable ?? 0;
+                const historyEntry = {
+                  id: `VAC-ADJ-${Date.now()}`,
+                  date: new Date().toISOString().split('T')[0],
+                  previousDays: prevDays,
+                  newDays: vacAvailableInput,
+                  daysTaken: vacTakenInput,
+                  cutoffDate: vacCutoffInput,
+                  reason: vacReasonInput.trim(),
+                };
+                updateEmployee(adjustingVacEmp.id, {
+                  vacationDaysAvailable: vacAvailableInput,
+                  vacationDaysTaken: vacTakenInput,
+                  vacationCutoffDate: vacCutoffInput,
+                  vacationAdjustmentHistory: [
+                    ...(adjustingVacEmp.vacationAdjustmentHistory || []),
+                    historyEntry,
+                  ],
+                });
+                notify('success', 'Saldo de Vacaciones Actualizado', `${adjustingVacEmp.name}: ${vacAvailableInput} días disponibles`);
+                setAdjustingVacEmp(null);
+              }}
+              className="space-y-3 text-xs"
+            >
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Días Disponibles *</label>
+                  <input
+                    type="number"
+                    required
+                    min="0"
+                    step="0.5"
+                    value={vacAvailableInput || ''}
+                    placeholder="0"
+                    onChange={(e) => setVacAvailableInput(Number(e.target.value) || 0)}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono text-sm font-bold text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Días Disfrutados (Histórico)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.5"
+                    value={vacTakenInput || ''}
+                    placeholder="0"
+                    onChange={(e) => setVacTakenInput(Number(e.target.value) || 0)}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono text-sm font-bold text-slate-900"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Fecha de Ingreso / Corte *</label>
+                <input
+                  type="date"
+                  required
+                  value={vacCutoffInput}
+                  onChange={(e) => setVacCutoffInput(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Motivo del Ajuste *</label>
+                <input
+                  type="text"
+                  required
+                  value={vacReasonInput}
+                  onChange={(e) => setVacReasonInput(e.target.value)}
+                  placeholder="Ej. Carga de saldo histórico acumulado 2024-2026"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900"
+                />
+              </div>
+
+              {adjustingVacEmp.vacationAdjustmentHistory && adjustingVacEmp.vacationAdjustmentHistory.length > 0 && (
+                <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200 space-y-1 max-h-28 overflow-y-auto">
+                  <span className="block text-[10px] font-bold text-slate-500 uppercase">Historial de Ajustes</span>
+                  {adjustingVacEmp.vacationAdjustmentHistory.map((h) => (
+                    <div key={h.id} className="text-[11px] text-slate-700 flex justify-between gap-2">
+                      <span className="truncate">{h.date}: {h.reason}</span>
+                      <span className="font-mono font-bold shrink-0">{h.previousDays} → {h.newDays}d</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setAdjustingVacEmp(null)}
+                  className="px-3.5 py-1.5 rounded-xl text-slate-600 font-bold hover:bg-slate-100"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-1.5 bg-[#00668F] hover:bg-[#004f70] text-white rounded-xl font-bold transition-all shadow-2xs"
+                >
+                  Guardar Ajuste
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Modal Universal de Configuración de Talento Humano */}
       <UniversalModuleConfigModal

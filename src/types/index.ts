@@ -835,6 +835,44 @@ export type PurchaseOrderStatus =
   | 'rejected'
   | 'warranty_return';
 
+export interface PurchaseOrderPaymentRecord {
+  id: string;
+  date: string;
+  grossAmountCOP: number;
+  reteFuenteCOP?: number;
+  reteIcaCOP?: number;
+  reteIvaCOP?: number;
+  netPaidCOP: number;
+  paymentMethod: 'Transferencia Bancaria' | 'Cheque' | 'Efectivo / Caja Menor' | 'Tarjeta Corporativa' | 'PSE';
+  bankAccount: string;
+  referenceNumber: string;
+  supplierInvoiceNumber: string;
+  notes?: string;
+  attachmentName?: string;
+  attachmentDataUrl?: string;
+  recordedBy?: string;
+  recordedAt: string;
+}
+
+export interface PurchaseOrderReceiptRecord {
+  id: string;
+  date: string;
+  warehouseCode: string;
+  guideNumber: string;
+  carrierName?: string;
+  receivedBy: string;
+  qualityStatus: 'Conforme' | 'Con Novedad / Dañado';
+  notes?: string;
+  attachmentName?: string;
+  attachmentDataUrl?: string;
+  items: {
+    sku: string;
+    name: string;
+    qtyReceivedNow: number;
+  }[];
+  recordedAt: string;
+}
+
 export interface PurchaseOrder {
   id: string;
   orderNumber: string; // PO-2026-001
@@ -888,6 +926,8 @@ export interface PurchaseOrder {
   threeWayMatchApprovedBy?: string;
   fiscalInvoiceNumber?: string;
   fiscalInvoiceNit?: string;
+  paymentHistory?: PurchaseOrderPaymentRecord[];
+  receiptHistory?: PurchaseOrderReceiptRecord[];
   // Historial de Enmiendas Auditables
   amendments?: {
     id: string;
@@ -1671,6 +1711,17 @@ export interface EmployeeRecord {
   medicalExamExpiry: string;
   medicalExamStatus: 'vigente' | 'por_vencer' | 'vencido';
   vacationDaysAvailable: number;
+  vacationDaysTaken?: number;
+  vacationCutoffDate?: string;
+  vacationAdjustmentHistory?: {
+    id: string;
+    date: string;
+    previousDays: number;
+    newDays: number;
+    daysTaken?: number;
+    cutoffDate?: string;
+    reason: string;
+  }[];
   emergencyContact: string;
   emergencyPhone: string;
 }

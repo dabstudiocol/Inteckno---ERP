@@ -555,7 +555,21 @@ export interface ErpContextType extends ErpState {
   };
   approvePurchaseOrderGM: (poId: string) => void;
   receivePurchaseOrder: (poId: string) => { success: boolean; error?: string };
-  receivePurchaseOrderPartial: (poId: string, itemReceipts: { sku: string; receivedQty: number }[]) => { success: boolean; error?: string };
+  receivePurchaseOrderPartial: (
+    poId: string,
+    itemReceipts: { sku: string; receivedQty: number }[],
+    metadata?: {
+      date: string;
+      warehouseCode: string;
+      guideNumber: string;
+      carrierName?: string;
+      receivedBy: string;
+      qualityStatus: 'Conforme' | 'Con Novedad / Dañado';
+      notes?: string;
+      attachmentName?: string;
+      attachmentDataUrl?: string;
+    }
+  ) => { success: boolean; error?: string };
   deletePurchaseOrder: (id: string) => void;
   updatePurchaseOrder: (id: string, data: Partial<PurchaseOrder>) => void;
   createRequisition: (req: Omit<InternalRequisition, 'id' | 'reqNumber' | 'createdAt' | 'status'> & { status?: InternalRequisition['status'] }) => {
@@ -1136,32 +1150,35 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } catch (e) {}
   }, [state.currentUser, state.isAuthenticated]);
 
-  // Persistir concurrentemente en IndexedDB (sin límite de 5MB) y localStorage
+  // Persistir concurrentemente en IndexedDB (sin límite de 5MB) y localStorage (con debounce de 400ms para no bloquear el hilo principal)
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch (e) {
-      console.warn('Alerta de cuota en localStorage, guardando versión compacta y persistiendo en IndexedDB:', e);
+    const timer = setTimeout(() => {
       try {
-        const lightChat = state.chatMessages.map((m) => {
-          if (m.audioData?.base64 && m.audioData.base64.length > 30000) {
-            return {
-              ...m,
-              audioData: { ...m.audioData, base64: '' },
-              attachment: m.attachment?.base64Data ? { ...m.attachment, base64Data: '' } : m.attachment,
-            };
-          }
-          return m;
-        });
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, chatMessages: lightChat }));
-      } catch (e2) {
-        console.warn('LocalStorage saturado totalmente, confiando en IndexedDB:', e2);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn('Alerta de cuota en localStorage, guardando versión compacta y persistiendo en IndexedDB:', e);
+        try {
+          const lightChat = state.chatMessages.map((m) => {
+            if (m.audioData?.base64 && m.audioData.base64.length > 30000) {
+              return {
+                ...m,
+                audioData: { ...m.audioData, base64: '' },
+                attachment: m.attachment?.base64Data ? { ...m.attachment, base64Data: '' } : m.attachment,
+              };
+            }
+            return m;
+          });
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, chatMessages: lightChat }));
+        } catch (e2) {
+          console.warn('LocalStorage saturado totalmente, confiando en IndexedDB:', e2);
+        }
       }
-    }
-    // Guardar copia durable completa en IndexedDB (sin límite de tamaño)
-    saveStateToIdb(state).catch((err) => {
-      console.warn('Error guardando en IndexedDB:', err);
-    });
+      // Guardar copia durable completa en IndexedDB (sin límite de tamaño)
+      saveStateToIdb(state).catch((err) => {
+        console.warn('Error guardando en IndexedDB:', err);
+      });
+    }, 400);
+    return () => clearTimeout(timer);
   }, [state]);
 
   // Garantizar modo diurno de alto contraste y legibilidad óptima, y aplicar preferencias de densidad y fuente
@@ -4379,7 +4396,21 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   const receivePurchaseOrderPartial = useCallback(
-    (poId: string, itemReceipts: { sku: string; receivedQty: number }[]) => {
+    (
+      poId: string,
+      itemReceipts: { sku: string; receivedQty: number }[],
+      metadata?: {
+        date: string;
+        warehouseCode: string;
+        guideNumber: string;
+        carrierName?: string;
+        receivedBy: string;
+        qualityStatus: 'Conforme' | 'Con Novedad / Dañado';
+        notes?: string;
+        attachmentName?: string;
+        attachmentDataUrl?: string;
+      }
+    ) => {
       const po = state.purchaseOrders.find((p) => p.id === poId);
       if (!po) return { success: false, error: 'Orden no encontrada' };
 
@@ -4509,9 +4540,32 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                   ...p,
                   status: newStatus,
                   deliveryStatus: allCompleted ? 'entregado' : 'parcial',
+                  deliveryDate: metadata?.date || p.deliveryDate,
+                  carrierName: metadata?.carrierName || p.carrierName,
+                  trackingNumber: metadata?.guideNumber || p.trackingNumber,
                   items: updatedPoItems,
                   physicalReceiptDone: allCompleted,
-                  technicalQualityInspectionDone: allCompleted,
+                  technicalQualityInspectionDone: allCompleted && metadata?.qualityStatus !== 'Con Novedad / Dañado',
+                  deliveryBatchesCount: (p.deliveryBatchesCount || 0) + 1,
+                  receiptHistory: metadata
+                    ? [
+                        ...(p.receiptHistory || []),
+                        {
+                          id: `REC-${Date.now()}`,
+                          ...metadata,
+                          items: itemReceipts
+                            .filter((r) => r.receivedQty > 0)
+                            .map((r) => {
+                              const matched = p.items.find((it) => it.sku === r.sku);
+                              return { sku: r.sku, name: matched?.name || r.sku, qtyReceivedNow: r.receivedQty };
+                            }),
+                          recordedAt: new Date().toISOString(),
+                        },
+                      ]
+                    : p.receiptHistory,
+                  notes: metadata
+                    ? `${p.notes || ''} [Recepción ${allCompleted ? 'Total' : 'Parcial'} en ${metadata.warehouseCode} el ${metadata.date} • Guía: ${metadata.guideNumber} • Recibe: ${metadata.receivedBy} • Calidad: ${metadata.qualityStatus}]`.trim()
+                    : p.notes,
                 }
               : p
           ),
