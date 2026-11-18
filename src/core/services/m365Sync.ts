@@ -1128,6 +1128,9 @@ export async function fetchM365TenantUsers(): Promise<{
           },
         }
       );
+      if (res.status === 401) {
+        return { success: false, users: [], message: 'Sesión M365 expirada o no conectada.', source: 'mock_directory' };
+      }
 
       if (res.ok) {
         const data = await res.json();
