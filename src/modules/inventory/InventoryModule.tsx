@@ -1071,8 +1071,8 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
               <span>Subir Archivo Excel</span>
             </button>
 
-            {/* Botón Vaciar Inventario con Verificación Estricta Poka-Yoke */}
-            {products.length > 0 && (
+            {/* Botón Vaciar Inventario con Verificación Estricta Poka-Yoke (Solo SuperAdmin TI) */}
+            {products.length > 0 && currentUser?.role === 'admin_sistemas' && (
               <button
                 type="button"
                 onClick={() => setIsClearInventoryModalOpen(true)}
@@ -2076,14 +2076,12 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
                             className="inline-flex items-center gap-1.5 bg-slate-50 rounded-xl p-1"
                             onClick={(e) => e.stopPropagation()}
                           >
-                            <input
-                              type="number"
-                              min="0"
-                              value={p.availableStock}
-                              onChange={(e) => updateProductStockDirect(p.id, Number(e.target.value))}
-                              title="Stock operativo disponible (Escribe directamente para ajustar)"
-                              className="w-16 p-1 text-center font-black text-xs rounded-lg bg-white focus:outline-hidden"
-                            />
+                            <span
+                              title="Stock operativo disponible (usar Movimiento formal de Ajuste para modificar)"
+                              className="px-2 py-1 text-center font-black text-xs rounded-lg bg-white text-slate-900 border border-slate-200"
+                            >
+                              {p.availableStock}
+                            </span>
                             <span className="text-[10px] text-gray-400 font-medium pr-1">
                               {p.unit}
                             </span>

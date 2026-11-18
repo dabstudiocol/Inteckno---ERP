@@ -802,7 +802,8 @@ export const TalentoHumanoModule: React.FC<TalentoHumanoProps> = ({ initialTab =
                   emp.customFactorPrestacional && emp.customFactorPrestacional > 0
                     ? emp.customFactorPrestacional
                     : (emp.contractType === "prestacion_servicios" || emp.contractType === "aprendizaje" || emp.contractType === "practicante_universitario" ? 1.0 : (laborRates.factorPrestacional || 1.52));
-                const effectiveDivisor = laborRates.divisorMensual || 210;
+                const isHalfTime = (emp.contractType || '').toLowerCase().includes('medio') || (emp.contractType || '').includes('105');
+                const effectiveDivisor = isHalfTime ? 105 : (laborRates.divisorMensual || 210);
                 const hourlyRateCOP = calculateCustomizableHourlyRate(emp, laborRates);
                 const linkedUser = users.find(
                   (u) => u.id === emp.userId || u.employeeId === emp.id || u.id === emp.id || u.name.toLowerCase() === emp.name.toLowerCase()

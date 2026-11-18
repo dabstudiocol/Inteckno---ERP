@@ -69,13 +69,22 @@ export const DashboardModule: React.FC = () => {
 
   const effectiveRevenueCOP = totalInvoicedRevenueCOP > 0 ? totalInvoicedRevenueCOP : totalContractRevenueCOP;
 
-  // 2. Costo de Ventas (COGS - Costos Directos de Obra Ejecutados)
+  // 2. Costo de Ventas (COGS - Costos Directos de Obra Ejecutados + OCs Aprobadas/Recibidas + Saldos Históricos)
   const totalDirectCostsCOP = useMemo(() => {
-    return (projects || []).reduce((acc, p) => {
+    const projectCosts = (projects || []).reduce((acc, p) => {
       const directs = ((p as any).costMatrix?.directCosts || (p as any).directCosts || []) as any[];
-      return acc + directs.reduce((sum, d) => sum + (Number(d.executedAmount || d.amountCOP || d.subtotal || d.total) || 0), 0);
+      const matrixSum = directs.reduce((sum, d) => sum + (Number(d.executedAmount || d.amountCOP || d.subtotal || d.total) || 0), 0);
+      const historical = Number((p as any).historicalCostCOP) || 0;
+      return acc + matrixSum + historical;
     }, 0);
-  }, [projects]);
+    const poCosts = (purchaseOrders || [])
+      .filter((po) => ['approved', 'ordered', 'partial', 'received'].includes(po.status))
+      .reduce((sum, po) => sum + (Number(po.totalAmountCOP) || 0), 0);
+    const projectExpenses = (expenses || [])
+      .filter((e) => e.status === 'approved' && e.projectId && e.imputationType !== 'oficina')
+      .reduce((sum, e) => sum + (e.currency === 'USD' ? (Number(e.amount) || 0) * trm : (Number(e.amount) || 0)), 0);
+    return projectCosts > 0 ? projectCosts : poCosts + projectExpenses;
+  }, [projects, purchaseOrders, expenses, trm]);
 
   // 3. Utilidad Bruta Operacional (Gross Profit)
   const grossProfitCOP = effectiveRevenueCOP - totalDirectCostsCOP;

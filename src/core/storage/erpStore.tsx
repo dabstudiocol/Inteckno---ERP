@@ -4176,6 +4176,10 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const approvePurchaseOrderGM = useCallback(
     (poId: string) => {
       const targetPo = state.purchaseOrders.find((p) => p.id === poId);
+      if (targetPo && (targetPo.totalAmountCOP || 0) <= 0 && (targetPo.totalAmountUSD || 0) <= 0) {
+        notify('urgent', 'Monto Inválido ($0)', 'No se puede aprobar ni emitir una Orden de Compra con valor total en $0.');
+        return;
+      }
       setState((prev) => ({
         ...prev,
         purchaseOrders: prev.purchaseOrders.map((po) =>

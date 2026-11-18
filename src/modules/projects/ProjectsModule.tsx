@@ -514,10 +514,10 @@ export const ProjectsModule: React.FC<ProjectsModuleProps> = ({ initialView }) =
             <button
               onClick={() => setProjectToDelete(selectedProject)}
               className="p-2 rounded-lg border border-rose-200 dark:border-rose-900/60 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 transition-colors flex items-center gap-1.5 text-xs font-semibold"
-              title="Eliminar proyecto permanentemente"
+              title="Archivar / Anular proyecto (conserva trazabilidad histórica)"
             >
               <Trash2 className="w-4 h-4" />
-              <span className="hidden md:inline">Eliminar</span>
+              <span className="hidden md:inline">Archivar</span>
             </button>
           </div>
         </div>
