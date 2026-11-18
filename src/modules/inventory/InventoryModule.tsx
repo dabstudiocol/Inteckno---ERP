@@ -338,6 +338,7 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
 
   // --------------------------------------------------------------------------
   // ESTADO PARA REMISIÓN DE SALIDA (DESPACHO MULTI-ÍTEM)
+  const [returnReason, setReturnReason] = useState<string>('');
   const [dispatchCategory, setDispatchCategory] = useState<'herramienta' | 'consumible'>('herramienta');
   // --------------------------------------------------------------------------
   const [dispatchProjectId, setDispatchProjectId] = useState(projects[0]?.id || '');
@@ -3005,6 +3006,18 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
                         <div className="col-span-2 text-center">Estado al Regreso</div>
                       </div>
 
+                      <div className="mb-3 p-3 rounded-xl bg-blue-50/70 border border-blue-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div className="text-xs text-[#003650]">
+                          <span className="font-bold">Salida Origen:</span> {activeReturnRemission.remissionNumber} • {activeReturnRemission.projectName || 'Bodega'}
+                        </div>
+                        <input
+                          type="text"
+                          value={returnReason}
+                          onChange={(e) => setReturnReason(e.target.value)}
+                          placeholder="Motivo del reingreso (ej. Sobrante de obra, Cambio de frente, Daño)..."
+                          className="sm:w-80 px-3 py-1.5 rounded-lg border border-blue-200 bg-white text-xs focus:outline-none focus:border-[#00668F]"
+                        />
+                      </div>
                       <div className="divide-y divide-gray-100">
                         {activeReturnRemission.items.map((item) => {
                           const itemState = returnItemsState[item.id] || {

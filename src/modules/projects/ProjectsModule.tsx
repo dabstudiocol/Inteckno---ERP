@@ -378,6 +378,11 @@ export const ProjectsModule: React.FC<ProjectsModuleProps> = ({ initialView }) =
                 <span className="font-mono text-xs font-bold text-[#00668F] bg-blue-50 dark:bg-blue-950/40 px-2 py-0.5 rounded">
                   {selectedProject.code}
                 </span>
+                {(!(selectedProject as any).items || (selectedProject as any).items.length === 0) && (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                    Matriz ID: MC-{selectedProject.code}
+                  </span>
+                )}
                 {selectedProject.currency && (
                   <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
                     {selectedProject.currency}
