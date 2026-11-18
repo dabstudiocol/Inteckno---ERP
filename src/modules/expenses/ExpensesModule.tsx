@@ -1,4 +1,5 @@
 import React, { useState, useRef } from 'react';
+import { AttachmentPicker } from '../../components/common/AttachmentPicker';
 import {
   Receipt,
   Camera,
@@ -1164,19 +1165,11 @@ export const ExpensesModule: React.FC = () => {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-gray-700 mb-1">Adjuntar Soporte (PDF / Imagen)</label>
-                    <input
-                      type="file"
-                      accept=".pdf,image/*"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (file) setExpenseAttachmentName(file.name);
-                      }}
-                      className="w-full p-2 rounded-xl bg-slate-50 border border-dashed border-slate-300 text-xs text-slate-600"
+                    <label className="block text-xs font-bold text-gray-700 mb-1">Adjuntar Soporte (Cámara, PDF o Imagen)</label>
+                    <AttachmentPicker
+                      fileName={expenseAttachmentName}
+                      onSelect={(name) => setExpenseAttachmentName(name)}
                     />
-                    {expenseAttachmentName && (
-                      <span className="text-[10px] text-emerald-700 font-semibold block mt-0.5 truncate">{expenseAttachmentName}</span>
-                    )}
                   </div>
                 </div>
 

@@ -318,7 +318,7 @@ export const TabCuadrilla: React.FC<TabCuadrillaProps> = ({ project, onUpdatePro
 
         <table className="w-full text-xs text-left border-collapse">
           <thead>
-            <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 font-bold">
+            <tr className="border-b border-slate-700 bg-[#0B1E38] text-white font-bold">
               <th className="py-2.5 px-3 min-w-[200px]">Empleado / Cargo</th>
               <th className="py-2.5 px-3 min-w-[140px]">Frente / Ubicación</th>
               <th className="py-2.5 px-2 text-center min-w-[80px]">Dedicación</th>

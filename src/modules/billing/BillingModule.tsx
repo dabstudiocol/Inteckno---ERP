@@ -19,6 +19,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useErp } from '../../core/storage/erpStore';
+import { AttachmentPicker } from '../../components/common/AttachmentPicker';
 import { BillingMilestone, DianRutData } from '../../types';
 import { getStoredTRM, formatCOP, formatUSD } from '../../core/services/trmService';
 import { LightTable } from '../../components/ui/LightTable';
@@ -1224,26 +1225,15 @@ export const BillingModule: React.FC<BillingModuleProps> = ({ initialView }) => 
                 </div>
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">
-                    Soporte Consignación (PDF/Img)
+                    Soporte Consignación (Cámara, PDF o Imagen)
                   </label>
-                  <input
-                    type="file"
-                    accept=".pdf,image/*"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (!file) return;
-                      setBillingAttachmentName(file.name);
-                      const reader = new FileReader();
-                      reader.onload = () => {
-                        if (typeof reader.result === 'string') setBillingAttachmentDataUrl(reader.result);
-                      };
-                      reader.readAsDataURL(file);
+                  <AttachmentPicker
+                    fileName={billingAttachmentName}
+                    onSelect={(name, dataUrl) => {
+                      setBillingAttachmentName(name);
+                      setBillingAttachmentDataUrl(dataUrl);
                     }}
-                    className="w-full p-2 rounded-xl border border-dashed border-slate-300 text-[11px] text-slate-600"
                   />
-                  {billingAttachmentName && (
-                    <span className="text-[10px] text-emerald-700 font-semibold block mt-0.5 truncate">{billingAttachmentName}</span>
-                  )}
                 </div>
               </div>
 
