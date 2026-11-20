@@ -1,5 +1,6 @@
 import { InternationalCalculationState, QuoteCostBreakdown } from '../types';
 import { calculateCargoMetrics } from './internationalAiService';
+import { getStoredTRM } from '../../../core/services/trmService';
 
 export function calculateQuoteBreakdown(state: InternationalCalculationState): QuoteCostBreakdown {
   const metrics = calculateCargoMetrics(state.packages, state.unitSystem);
@@ -118,7 +119,7 @@ export function calculateQuoteBreakdown(state: InternationalCalculationState): Q
   
   // Utilidad Real Inteckno (Precio Final menos Costos Reales)
   const totalProfitIntecknoUSD = selectedIncotermPriceUSD - totalCostIntecknoUSD;
-  const totalProfitIntecknoCOP = Math.round(totalProfitIntecknoUSD * (state.exchangeRates.COP || 4200));
+  const totalProfitIntecknoCOP = Math.round(totalProfitIntecknoUSD * (state.exchangeRates.COP || getStoredTRM()));
 
   const netMarginPct = selectedIncotermPriceUSD > 0
     ? Math.round((totalProfitIntecknoUSD / selectedIncotermPriceUSD) * 1000) / 10

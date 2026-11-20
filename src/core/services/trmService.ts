@@ -258,6 +258,10 @@ export function formatUSD(amount: number): string {
   }).format(amount || 0);
 }
 
+export function isUsingFallbackTRM(): boolean {
+  return getTRMDetails().source === 'fallback';
+}
+
 // Formateador para valor de la TRM con decimales oficiales
 export function formatTRM(rate: number): string {
   return new Intl.NumberFormat('es-CO', {

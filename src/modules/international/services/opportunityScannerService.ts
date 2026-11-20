@@ -1,5 +1,6 @@
 import { GlobalOpportunity } from '../types';
 import { getGeminiApiKey } from '../../../core/services/aiVisionExpenseService';
+import { getStoredTRM } from '../../../core/services/trmService';
 
 // Clave única v12 para purgar automáticamente cualquier registro anterior en caché
 const STORAGE_KEY = 'inteckno_global_opportunities_v12';
@@ -634,7 +635,7 @@ export async function queryLiveSecopTenders(keyword: string = ''): Promise<Globa
 
         return validTenders.map((item: any, idx: number) => {
           const precioCOP = Number(item.precio_base) || 45000000;
-          const budgetUSD = Math.round(precioCOP / 4150);
+          const budgetUSD = Math.round(precioCOP / getStoredTRM());
           const directUrl = item.urlproceso?.url || 'https://community.secop.gov.co/Public/Tendering/ContractNoticeManagement/Index';
 
           return {

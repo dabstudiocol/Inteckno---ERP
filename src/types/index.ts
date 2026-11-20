@@ -790,7 +790,7 @@ export interface EquipmentTool {
   calibrationExpiry: string;
   isCalibrated: boolean;
   calibrationCertNumber: string;
-  status: 'available' | 'assigned_in_field' | 'maintenance' | 'damaged_pending_compensation';
+  status: 'available' | 'assigned_in_field' | 'maintenance' | 'damaged_pending_compensation' | 'pendiente_verificacion_metrologica';
   assignedProjectId?: string;
   assignedProjectCode?: string;
   assignedUserId?: string;

@@ -1,4 +1,5 @@
 import { getGeminiApiKey, getBestAvailableModel } from './geminiChatService';
+import { getStoredTRM } from './trmService';
 import { canUserAccessModule } from '../auth/rbac';
 import { User, Project, CalendarEvent, TodoItem, ExpenseEntry, InternalRequisition, JobPosition, LucianaImprovementPlan, JobApplicationCandidate, EmployeeCertification, PerformanceEvaluation, Opportunity, OpportunityActivity, OpportunityQuotation, OpportunityPliegoAnalysis, OpportunityStakeholder, CRMContact, Product, InventoryAuditLog, EquipmentTool, PurchaseOrder, DispatchRemission, DailyProgressReport, TimesheetEntry, BillingMilestone, WBSTask, DocumentItem } from '../../types';
 import {
@@ -1229,7 +1230,7 @@ export async function executeLucianaAction(
             country: p.country || 'Colombia',
             currency,
             estimatedValue: estVal,
-            estimatedValueUSD: currency === 'COP' ? Math.round(estVal / 4150) : estVal,
+            estimatedValueUSD: currency === 'COP' ? Math.round(estVal / getStoredTRM()) : estVal,
             probabilityPct: Number(p.probabilityPct) || 70,
             stage: p.stage || 'propuesta_tecnica_economica',
             expectedCloseDate: p.expectedCloseDate || getSystemDate().tomorrowStr,
@@ -3507,8 +3508,8 @@ export function calculateDealScore(
     let rawVal = opp.estimatedValue || opp.estimatedValueUSD || 0;
     let valUSD = rawVal;
     if (opp.currency === 'COP' || rawVal > 1000000) {
-      // Si fue ingresado en pesos colombianos, convertir a USD (~4150 COP)
-      valUSD = rawVal / 4150;
+      // Convertir a USD usando TRM centralizada
+      valUSD = rawVal / getStoredTRM();
     } else if (opp.currency === 'EUR') {
       valUSD = rawVal * 1.08;
     }

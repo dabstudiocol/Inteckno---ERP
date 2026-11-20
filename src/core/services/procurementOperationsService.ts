@@ -105,10 +105,6 @@ export function detectPrecisionEquipmentForCalib(
     );
 
     if (isHighPrecision || po.isEquipmentPurchase) {
-      const today = new Date();
-      const calibMonths = po.equipmentCalibPeriodMonths || 12;
-      const nextDue = new Date(today.getTime() + calibMonths * 30 * 24 * 60 * 60 * 1000);
-      const nextDueDateStr = nextDue.toISOString().split('T')[0];
       const eqCode = `EQ-${it.sku || 'TOOL'}-${Date.now().toString().slice(-4)}`;
 
       newEquipmentTools.push({
@@ -117,20 +113,20 @@ export function detectPrecisionEquipmentForCalib(
         name: it.name || 'Herramienta de Precisión',
         serialNumber: `SN-${Date.now().toString().slice(-6)}`,
         type: 'herramienta_especial',
-        calibrationDate: today.toISOString().split('T')[0],
-        calibrationExpiry: nextDueDateStr,
-        nextDueDate: nextDueDateStr,
-        isCalibrated: true,
-        calibrationCertNumber: `CAL-${Date.now().toString().slice(-5)}`,
-        status: 'available',
+        calibrationDate: '',
+        calibrationExpiry: '',
+        nextDueDate: '',
+        isCalibrated: false,
+        calibrationCertNumber: '',
+        status: 'pendiente_verificacion_metrologica',
         dailyUsageCostCOP: Math.round((it.unitPriceCOP || 100000) * 0.03),
       });
 
       newNotifications.push({
         id: `notif-eq-${Date.now()}-${idx}`,
         type: 'urgent',
-        title: 'Metrología y Calibración HSEQ',
-        message: `Herramienta de precisión recibida: ${it.name} (${eqCode}). Próxima calibración obligatoria: ${nextDueDateStr}. Revisar re-calibración antes de la fecha indicada.`,
+        title: 'Cuarentena Metrológica HSEQ (ISO/IEC 17025)',
+        message: `Instrumento recibido en estado PENDIENTE DE VERIFICACIÓN METROLÓGICA: ${it.name} (${eqCode}). Bloqueado para despacho hasta cargar certificado de calibración vigente de laboratorio acreditado.`,
         targetRole: 'hseq',
         timestamp: new Date().toISOString(),
         read: false,

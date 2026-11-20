@@ -180,13 +180,6 @@ const MainContent: React.FC = () => {
           subtitle: 'Stock en bodega, control de mínimos y trazabilidad de piezas',
           component: <InventoryModule initialTab="unified" />,
         };
-      case 'codigo-barras':
-      case 'barcode':
-        return {
-          title: 'Lector & Escáner de Códigos de Barras',
-          subtitle: 'Escaneo óptico de SKU, seriales y números de lote STC',
-          component: <InventoryModule initialTab="barcode" />,
-        };
 
       // 5. SOPORTE TRANSVERSAL: TALENTO HUMANO Y SST
       case 'empleados':

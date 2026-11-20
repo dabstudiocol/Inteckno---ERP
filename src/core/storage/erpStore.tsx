@@ -98,7 +98,9 @@ export function recalculateProjectEvm(p: Project): Project {
 
   const contractVal = syncedContractAmount;
   const effectivePlanned = matrixPlanned > 0 ? matrixPlanned : syncedBudgetPV;
-  const eac = Math.max(actualCostAC, effectivePlanned);
+  const matrixCommitted = matrix.reduce((sum: number, row: any) => sum + (Number(row?.committedAmount) || 0), 0);
+  const committedCost = Math.max(matrixCommitted, Number((p as any).committedCostPO || 0));
+  const eac = Math.max(actualCostAC + committedCost, effectivePlanned);
   const computedMarginPct =
     eac > 0 && contractVal > 0 ? Number((((contractVal - eac) / contractVal) * 100).toFixed(2)) : 'N/D';
 
@@ -1482,7 +1484,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
         // Reconciliación Analítica Transversal al cargar desde Cloud (SAP/Odoo Single Source of Truth)
         if (Array.isArray(next.projects) && next.projects.length > 0) {
-          const activeTrm = getStoredTRM() || 4150;
+          const activeTrm = getStoredTRM();
           next.projects = next.projects.map((p) =>
             recalculateProjectEvm(
               reconcileProjectAnalyticalCosts(p, {
@@ -1790,7 +1792,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           });
         }
 
-        const currentTrm = getStoredTRM() || 4200;
+        const currentTrm = getStoredTRM();
         const nextProjects = mergedProjects.map((p: Project) =>
           recalculateProjectEvm(
             reconcileProjectAnalyticalCosts(p, {
@@ -1823,7 +1825,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const nextReqs = Array.isArray(data.requisitions)
           ? mergeEntitiesNonDestructive(data.requisitions, prev.requisitions)
           : prev.requisitions;
-        const currentTrm = getStoredTRM() || 4200;
+        const currentTrm = getStoredTRM();
         const reconciledProjects = prev.projects.map((p) =>
           recalculateProjectEvm(
             reconcileProjectAnalyticalCosts(p, {
@@ -1894,7 +1896,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const nextTimesheets = Array.isArray(data.timesheets) ? mergeEntitiesNonDestructive(data.timesheets, prev.timesheets) : prev.timesheets;
         const nextExpenses = Array.isArray(data.expenses) ? mergeEntitiesNonDestructive(data.expenses, prev.expenses) : prev.expenses;
         const nextRemissions = Array.isArray(data.remissions) ? mergeEntitiesNonDestructive(data.remissions, prev.remissions) : prev.remissions;
-        const currentTrm = getStoredTRM() || 4200;
+        const currentTrm = getStoredTRM();
         const reconciledProjects = prev.projects.map((p) =>
           recalculateProjectEvm(
             reconcileProjectAnalyticalCosts(p, {
@@ -2662,8 +2664,8 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     almacen: 'inventario',
     bodega: 'inventario',
     stock: 'inventario',
-    'codigo-barras': 'codigo-barras',
-    barcode: 'codigo-barras',
+    'codigo-barras': 'inventario',
+    barcode: 'inventario',
     requisitions: 'requisiciones',
     requisiciones: 'requisiciones',
     solped: 'requisiciones',
@@ -3142,7 +3144,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setState((prev) => {
         let updatedProjects = prev.projects;
         if (target && (target.projectId || target.projectCode) && (target.status === 'approved' || target.status === 'legalized')) {
-          const expTrm = getStoredTRM() || 4150.00;
+          const expTrm = getStoredTRM();
           const costCOP = target.currency === 'USD'
             ? Math.round((target.amount || 0) * expTrm)
             : target.currency === 'EUR'
@@ -3462,7 +3464,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         endDate: customData?.endDate || opp.expectedCloseDate,
         location: customData?.location || `${opp.country} (En sitio)`,
         costCenter: customData?.costCenter || `CC-${projectCode}`,
-        budgetPV: customData?.budgetPV || (customData?.contractAmount ? customData.contractAmount : opp.estimatedValueUSD * (getStoredTRM() || 4150.00)),
+        budgetPV: customData?.budgetPV || (customData?.contractAmount ? customData.contractAmount : opp.estimatedValueUSD * (getStoredTRM())),
         actualCostAC: 0,
         committedCostPO: 0,
         earnedValueEV: 0,
@@ -3526,7 +3528,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           title: m.name || `Hito ${idx + 1}: Facturación contractual`,
           percentage: m.percentage,
           amountCOP: m.amount,
-          amountUSD: Math.round(m.amount / (getStoredTRM() || 4150.00)),
+          amountUSD: Math.round(m.amount / (getStoredTRM())),
           dueDate: newProject.endDate,
           acceptanceActSigned: false,
           invoiceIssued: m.status === 'invoiced' || m.status === 'paid',
@@ -3546,7 +3548,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             title: `Hito 1: Facturación contractual - ${newProject.name}`,
             percentage: 100,
             amountCOP: initialContractCOP,
-            amountUSD: Math.round(initialContractCOP / (getStoredTRM() || 4150.00)),
+            amountUSD: Math.round(initialContractCOP / (getStoredTRM())),
             dueDate: newProject.endDate,
             acceptanceActSigned: false,
             invoiceIssued: false,
@@ -3898,7 +3900,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const laborRates = getLaborRates();
         const LABOR_BURDEN_FACTOR = laborRates.factorPrestacional;
         const MONTHLY_LEGAL_HOURS = laborRates.divisorMensual;
-        const projectTrmForCost = getStoredTRM() || 4150.00;
+        const projectTrmForCost = getStoredTRM();
         let hourlyRateCOP = targetTs.hourlyRateCOP || 0;
         if (!hourlyRateCOP) {
           if (employeeRecord?.baseSalaryCOP && employeeRecord.baseSalaryCOP > 0) {
@@ -4040,7 +4042,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const currentTrm = getStoredTRM();
       const totalUSD = poData.currency === 'USD'
         ? (poData.totalAmountUSD || 0)
-        : Math.round((poData.totalAmountCOP || 0) / (currentTrm || 4150));
+        : Math.round((poData.totalAmountCOP || 0) / (currentTrm || getStoredTRM()));
       const requiresGM = false;
 
       const newPo: PurchaseOrder = {
@@ -4855,6 +4857,20 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const prj = state.projects.find((p) => p.id === projectId);
       const targetUsr = state.users.find((u) => u.id === userId);
 
+      if (
+        tool &&
+        (tool.status === 'pendiente_verificacion_metrologica' ||
+          !tool.isCalibrated ||
+          (tool.calibrationExpiry && new Date(tool.calibrationExpiry).getTime() < Date.now()))
+      ) {
+        notify(
+          'urgent',
+          'Bloqueo Metrológico (ISO/IEC 17025)',
+          `El equipo ${tool.name} (${tool.code}) está en cuarentena metrológica o con certificado vencido. No puede asignarse hasta registrar calibración vigente.`
+        );
+        return { success: false };
+      }
+
       setState((prev) => ({
         ...prev,
         equipment: prev.equipment.map((t) =>
@@ -5048,7 +5064,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         // Calcular valor de materiales consumibles / repuestos despachados directamente al proyecto
         let dispatchTotalCOP = 0;
         let dispatchTotalUSD = 0;
-        const currentTrmVal = getStoredTRM() || 4150.00;
+        const currentTrmVal = getStoredTRM();
         const consumedItemsDesc: string[] = [];
 
         remData.items.forEach((it) => {
@@ -5449,7 +5465,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
         // Si el gasto está imputado a un Proyecto y no es una recarga/depósito de caja, inyectar en la Matriz de Costos del Proyecto
         if (targetExp && (targetExp.projectId || targetExp.projectCode) && targetExp.movementType !== 'deposito') {
-          const expTrm = getStoredTRM() || 4150.00;
+          const expTrm = getStoredTRM();
           const amountCOP = targetExp.currency === 'USD'
             ? Math.round((targetExp.amount || 0) * expTrm)
             : targetExp.currency === 'EUR'
@@ -6919,7 +6935,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const updateProject = useCallback((id: string, data: Partial<Project>) => {
     setState((prev) => {
       const nowStr = new Date().toISOString();
-      const activeTrm = getStoredTRM() || 4150;
+      const activeTrm = getStoredTRM();
       let updatedMilestones = [...(prev.milestones || [])];
 
       const updatedProjects = prev.projects.map((p) => {

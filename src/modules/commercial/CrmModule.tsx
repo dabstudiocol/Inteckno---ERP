@@ -1915,7 +1915,7 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
                       value={oppForm.currency || 'COP'}
                       onChange={(val) => {
                         const newCurr = val as 'COP' | 'USD' | 'EUR';
-                        const trm = currentTrm > 0 ? currentTrm : 4150;
+                        const trm = currentTrm > 0 ? currentTrm : getStoredTRM();
                         let newVal = oppForm.estimatedValue;
                         if (oppForm.currency === 'COP' && newCurr !== 'COP') {
                           newVal = Math.round(oppForm.estimatedValue / trm);
@@ -1939,7 +1939,7 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
                       <span>Valor ({oppForm.currency})</span>
                       <span className="text-[10px] text-gray-400 font-normal">
                         {oppForm.currency === 'COP'
-                          ? `≈ ${formatUSD(Math.round((oppForm.estimatedValue || 0) / (currentTrm || 4150)))}`
+                          ? `≈ ${formatUSD(Math.round((oppForm.estimatedValue || 0) / (currentTrm || getStoredTRM())))}`
                           : `≈ ${formatCOP(convertUSDToCOP(oppForm.estimatedValue || 0, currentTrm))}`}
                       </span>
                     </label>
@@ -1950,7 +1950,7 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
                       value={oppForm.estimatedValue}
                       onChange={(e) => {
                         const val = Number(e.target.value);
-                        const trm = currentTrm > 0 ? currentTrm : 4150;
+                        const trm = currentTrm > 0 ? currentTrm : getStoredTRM();
                         const estUSD = oppForm.currency === 'COP' ? Math.round(val / trm) : val;
                         setOppForm({
                           ...oppForm,
@@ -2937,7 +2937,7 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
                           value={editingOpp.currency || 'USD'}
                           onChange={(val) => {
                             const newCurr = val as 'COP' | 'USD' | 'EUR';
-                            const trm = currentTrm > 0 ? currentTrm : 4150;
+                            const trm = currentTrm > 0 ? currentTrm : getStoredTRM();
                             const prevCurr = editingOpp.currency || 'USD';
                             let newVal = editingOpp.estimatedValue || editingOpp.estimatedValueUSD;
                             if (prevCurr === 'COP' && newCurr !== 'COP') {
@@ -2968,7 +2968,7 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
                           value={editingOpp.estimatedValue ?? editingOpp.estimatedValueUSD}
                           onChange={(e) => {
                             const val = Number(e.target.value);
-                            const trm = currentTrm > 0 ? currentTrm : 4150;
+                            const trm = currentTrm > 0 ? currentTrm : getStoredTRM();
                             const isCop = (editingOpp.currency || 'USD') === 'COP';
                             const estUSD = isCop ? Math.round(val / trm) : val;
                             setEditingOpp({
@@ -3332,7 +3332,7 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
                           createdAt: new Date().toISOString().split('T')[0],
                           incoterm: '',
                           currency: quoteCurrency,
-                          exchangeRateTRM: currentTrm > 0 ? currentTrm : 4150,
+                          exchangeRateTRM: currentTrm > 0 ? currentTrm : getStoredTRM(),
                         };
                         const updatedQuotes = [...(editingOpp.quotations || []), newQuote];
                         setEditingOpp({ ...editingOpp, quotations: updatedQuotes });
@@ -3663,7 +3663,7 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
                             type="button"
                             onClick={() => {
                               const isCop = currentQuote.currency === 'COP';
-                              const trm = currentQuote.exchangeRateTRM || currentTrm || 4150;
+                              const trm = currentQuote.exchangeRateTRM || currentTrm || getStoredTRM();
                               const item: OpportunityQuotationItem = {
                                 id: `ITEM-${Date.now()}`,
                                 category: 'Servicio STC',
@@ -3683,7 +3683,7 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
                             type="button"
                             onClick={() => {
                               const isCop = currentQuote.currency === 'COP';
-                              const trm = currentQuote.exchangeRateTRM || currentTrm || 4150;
+                              const trm = currentQuote.exchangeRateTRM || currentTrm || getStoredTRM();
                               const item: OpportunityQuotationItem = {
                                 id: `ITEM-${Date.now()}`,
                                 category: 'Ensayos NDT/MRT',
@@ -3703,7 +3703,7 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
                             type="button"
                             onClick={() => {
                               const isCop = currentQuote.currency === 'COP';
-                              const trm = currentQuote.exchangeRateTRM || currentTrm || 4150;
+                              const trm = currentQuote.exchangeRateTRM || currentTrm || getStoredTRM();
                               const item: OpportunityQuotationItem = {
                                 id: `ITEM-${Date.now()}`,
                                 category: 'Repuestos OEM',
@@ -3723,7 +3723,7 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
                             type="button"
                             onClick={() => {
                               const isCop = currentQuote.currency === 'COP';
-                              const trm = currentQuote.exchangeRateTRM || currentTrm || 4150;
+                              const trm = currentQuote.exchangeRateTRM || currentTrm || getStoredTRM();
                               const item: OpportunityQuotationItem = {
                                 id: `ITEM-${Date.now()}`,
                                 category: 'Viáticos & Logística',
@@ -3743,7 +3743,7 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
                             type="button"
                             onClick={() => {
                               const isCop = currentQuote.currency === 'COP';
-                              const trm = currentQuote.exchangeRateTRM || currentTrm || 4150;
+                              const trm = currentQuote.exchangeRateTRM || currentTrm || getStoredTRM();
                               const item: OpportunityQuotationItem = {
                                 id: `ITEM-${Date.now()}`,
                                 category: 'Servicio STC',
@@ -4353,7 +4353,7 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
                                     onClick={() => {
                                       const quoteTotal = Math.round(currentQuote.total || 0);
                                       const qCurr = currentQuote.currency || 'COP';
-                                      const trm = currentTrm || 4150;
+                                      const trm = currentTrm || getStoredTRM();
                                       const valUSD = qCurr === 'COP' ? Math.round(quoteTotal / trm) : quoteTotal;
                                       setEditingOpp((prev) => prev ? {
                                         ...prev,
@@ -5072,7 +5072,7 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
                       const qCurr = activeQuote.currency || finalOpp.currency || 'COP';
                       finalOpp.currency = qCurr;
                       finalOpp.estimatedValue = qTotal;
-                      const trm = currentTrm || 4150;
+                      const trm = currentTrm || getStoredTRM();
                       finalOpp.estimatedValueUSD = qCurr === 'COP' ? Math.round(qTotal / trm) : qTotal;
                     }
                     updateOpportunity(finalOpp.id, finalOpp);

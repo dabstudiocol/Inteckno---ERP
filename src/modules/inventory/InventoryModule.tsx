@@ -137,14 +137,12 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
   const [tramoForWriteOff, setTramoForWriteOff] = useState<PhysicalCableSegment | null>(null);
   const [productToDelete, setProductToDelete] = useState<Product | null>(null);
 
-  const defaultTab = initialTab || (activeModuleId === 'codigo-barras' ? 'barcode' : 'unified');
+  const defaultTab = initialTab || 'unified';
   const [activeTab, setActiveTab] = useState<'unified' | 'dispatch' | 'return' | 'history' | 'barcode' | 'audit' | 'writeoffs'>(defaultTab);
 
   React.useEffect(() => {
     if (initialTab) {
       setActiveTab(initialTab as any);
-    } else if (activeModuleId === 'codigo-barras') {
-      setActiveTab('barcode');
     } else if (activeModuleId === 'inventario' && activeTab === 'barcode') {
       setActiveTab('unified');
     }
@@ -342,7 +340,7 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
   const [detailModalProduct, setDetailModalProduct] = useState<any | null>(null);
   const [dispatchCategory, setDispatchCategory] = useState<'herramienta' | 'consumible' | 'mixta'>('mixta');
   // --------------------------------------------------------------------------
-  const [dispatchProjectId, setDispatchProjectId] = useState(projects[0]?.id || '');
+  const [dispatchProjectId, setDispatchProjectId] = useState('');
   const [dispatchItemCode, setDispatchItemCode] = useState<string>('');
 
   const availableDispatchProjectItems = React.useMemo(() => {
@@ -369,7 +367,7 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
       setDispatchItemCode('');
     }
   }, [dispatchProjectId, availableDispatchProjectItems]);
-  const [dispatchTechId, setDispatchTechId] = useState(users[0]?.id || '');
+  const [dispatchTechId, setDispatchTechId] = useState('');
   const [departureDate, setDepartureDate] = useState(new Date().toISOString().split('T')[0]);
   const [expectedReturnDate, setExpectedReturnDate] = useState(
     new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0]
@@ -422,8 +420,8 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
               );
               const qtyToDispatch = Number(it.qtyFromStock) || Number(it.qtyRequested) || 0;
               if (!prod || qtyToDispatch <= 0) return null;
-              const cop = prod.costPriceCOP || Math.round((prod.costPriceUSD || 0) * currentTRM);
-              const usd = prod.costPriceUSD || Number((cop / (currentTRM || 4200)).toFixed(2));
+              const cop = prod.costPriceCOP || Math.round((prod.costPriceUSD || 0) * (currentTRM || getStoredTRM()));
+              const usd = prod.costPriceUSD || Number((cop / (currentTRM || getStoredTRM())).toFixed(2));
               return {
                 id: `disp-req-${idx}-${Date.now()}`,
                 productId: prod.id,
@@ -464,7 +462,7 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
               const qtyEntered = receiptMatch ? Number(receiptMatch.receivedQty) : (Number(it.orderedQty) || Number(it.qty) || 0);
               if (qtyEntered <= 0) return null;
               const cop = it.unitPriceCOP || prod?.costPriceCOP || 0;
-              const usd = it.unitPriceUSD || prod?.costPriceUSD || Number((cop / (currentTRM || 4200)).toFixed(2));
+              const usd = it.unitPriceUSD || prod?.costPriceUSD || Number((cop / (currentTRM || getStoredTRM())).toFixed(2));
               return {
                 id: `disp-po-${idx}-${Date.now()}`,
                 productId: prod?.id || it.productId || `PROD-${it.sku}`,
@@ -982,8 +980,7 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
   return (
     <div className="space-y-4 animate-in fade-in duration-200">
       {/* Barra Superior con Opciones de Inventario en Contenedor Fluido y Seguro */}
-      {activeModuleId !== 'codigo-barras' && (
-        <div className="flex flex-col 2xl:flex-row 2xl:items-center justify-between gap-3 pb-2 w-full min-w-0">
+      <div className="flex flex-col 2xl:flex-row 2xl:items-center justify-between gap-3 pb-2 w-full min-w-0">
           <div className="flex items-center gap-1.5 bg-slate-100 p-1.5 rounded-2xl overflow-x-auto max-w-full min-w-0">
             <button
               onClick={() => handleTabChangeWithCheck('unified')}
@@ -1163,7 +1160,6 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
             </button>
           </div>
         </div>
-      )}
 
       {/* ==================================================================== */}
       {/* PESTAÑA 1: INVENTARIO UNIFICADO (TABLA ÚNICA DE 9 COLUMNAS SOLICITADA) */}

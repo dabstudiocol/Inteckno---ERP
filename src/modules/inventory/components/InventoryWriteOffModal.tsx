@@ -44,7 +44,7 @@ export const InventoryWriteOffModal: React.FC<InventoryWriteOffModalProps> = ({
   const catalogScrapReasons = useModuleCatalog('inventario', 'scrapReasons');
   const [destinacion, setDestinacion] = useState<'BAJA_DEFINITIVA' | 'REASIGNAR_ESLINGAS_IZAJE'>('BAJA_DEFINITIVA');
   const [cantidad, setCantidad] = useState<number>(tramo?.longitudMetros || 1);
-  const [selectedProjectId, setSelectedProjectId] = useState<string>(() => projects[0]?.id || '');
+  const [selectedProjectId, setSelectedProjectId] = useState<string>('');
   const [selectedItemCode, setSelectedItemCode] = useState<string>('');
   const [descripcion, setDescripcion] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
@@ -66,14 +66,7 @@ export const InventoryWriteOffModal: React.FC<InventoryWriteOffModalProps> = ({
     return initialProduct || null;
   }, [selectedProductId, products, initialProduct]);
 
-  // Auto-selección rápida de Centro de Costos si está vacío
-  React.useEffect(() => {
-    if (!selectedProjectId && projects.length > 0) {
-      setSelectedProjectId(projects[0].id);
-    }
-  }, [projects, selectedProjectId]);
-
-  // Encontrar proyecto seleccionado
+  // Encontrar proyecto seleccionado (sin preselección automática)
   const selectedProj = projects.find((p) => p.id === selectedProjectId);
   const projectCode = selectedProj?.code || selectedProj?.id || 'CENTRO_COSTOS_GENERAL';
 

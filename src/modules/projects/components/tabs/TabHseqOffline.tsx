@@ -72,14 +72,16 @@ export const TabHseqOffline: React.FC<TabHseqOfflineProps> = ({ project }) => {
     if (!emp) return null;
     const today = new Date().toISOString().split('T')[0];
     const issues: string[] = [];
-    if ((emp as any).heightsCertExpiry && (emp as any).heightsCertExpiry < today) {
-      issues.push(`Curso de Alturas vencido (${(emp as any).heightsCertExpiry})`);
+    if (emp.heightCertStatus === 'vencido' || (emp.heightCertExpiry && emp.heightCertExpiry < today)) {
+      issues.push(`Curso de Alturas vencido (${emp.heightCertExpiry || 'sin fecha'})`);
     }
-    if ((emp as any).medicalExamExpiry && (emp as any).medicalExamExpiry < today) {
-      issues.push(`Examen Médico vencido (${(emp as any).medicalExamExpiry})`);
+    if (emp.medicalExamStatus === 'vencido' || (emp.medicalExamExpiry && emp.medicalExamExpiry < today)) {
+      issues.push(`Examen Médico vencido (${emp.medicalExamExpiry || 'sin fecha'})`);
     }
     return issues.length > 0 ? issues.join(' • ') : null;
   }, [personnelName, employees]);
+  const [supervisorApprovedChecked, setSupervisorApprovedChecked] = useState<boolean>(false);
+  const [workerSignatureConfirmed, setWorkerSignatureConfirmed] = useState<boolean>(false);
   const [startTime, setStartTime] = useState<string>('08:00');
   const [endTime, setEndTime] = useState<string>('17:00');
 
@@ -137,7 +139,73 @@ export const TabHseqOffline: React.FC<TabHseqOfflineProps> = ({ project }) => {
       return;
     }
 
+    const parsedNames = personnelName
+      .split(',')
+      .map((n) => n.trim())
+      .filter((n) => n.length > 0);
+
+    if (parsedNames.length === 0) {
+      setMsg({ text: 'Debe seleccionar al menos un técnico autorizado para emitir el permiso ARO.', type: 'error' });
+      return;
+    }
+
     const todayStr = new Date().toISOString().split('T')[0];
+    const resolvedPersonnel: Array<{
+      name: string;
+      idNumber: string;
+      heightCertStatus: 'vigente' | 'vencido';
+      signatureCaptured: boolean;
+    }> = [];
+    const blockingReasons: string[] = [];
+
+    for (const rawName of parsedNames) {
+      const emp = (employees || []).find(
+        (empItem: any) => (empItem.fullName || empItem.name || '').toLowerCase() === rawName.toLowerCase()
+      );
+      const usr = (users || []).find((u) => (u.name || '').toLowerCase() === rawName.toLowerCase());
+
+      const hasExpiredHeights =
+        !emp ||
+        emp.heightCertStatus === 'vencido' ||
+        !emp.heightCertExpiry ||
+        emp.heightCertExpiry < todayStr;
+      const hasExpiredMedical =
+        !emp ||
+        emp.medicalExamStatus === 'vencido' ||
+        !emp.medicalExamExpiry ||
+        emp.medicalExamExpiry < todayStr;
+
+      if (hasExpiredHeights) {
+        blockingReasons.push(`${rawName}: sin curso de alturas vigente`);
+      }
+      if (hasExpiredMedical) {
+        blockingReasons.push(`${rawName}: sin examen médico ocupacional vigente`);
+      }
+
+      resolvedPersonnel.push({
+        name: rawName,
+        idNumber: emp?.documentId || usr?.nationalId || 'SIN-DOC',
+        heightCertStatus: hasExpiredHeights ? 'vencido' : 'vigente',
+        signatureCaptured: workerSignatureConfirmed,
+      });
+    }
+
+    if (blockingReasons.length > 0) {
+      setMsg({
+        text: `Bloqueo HSEQ (Res. 4272/2021): No se puede emitir el permiso — ${blockingReasons.join(' | ')}.`,
+        type: 'error',
+      });
+      return;
+    }
+
+    if (!supervisorApprovedChecked) {
+      setMsg({
+        text: 'El Coordinador/Supervisor HSEQ debe confirmar explícitamente la verificación en sitio antes de aprobar el permiso.',
+        type: 'error',
+      });
+      return;
+    }
+
     const newPermit: HSEQAroPermit = {
       id: `ARO-${Date.now()}`,
       projectId: project.id,
@@ -151,26 +219,34 @@ export const TabHseqOffline: React.FC<TabHseqOfflineProps> = ({ project }) => {
       heightMeters: heightMeters ? Number(heightMeters) : undefined,
       taskDescription: taskDescription.trim(),
       safetyChecklist,
-      authorizedPersonnel: personnelName.split(',').map((name) => ({
-        name: name.trim(),
-        idNumber: 'CC-OFICIAL',
-        heightCertStatus: 'vigente' as const,
-        signatureCaptured: true,
-      })).filter((p) => p.name.length > 0),
+      authorizedPersonnel: resolvedPersonnel,
       supervisorName: supervisorName.trim(),
-      supervisorApproved: true,
+      supervisorApproved: supervisorApprovedChecked,
       isOfflineDraft: !navigator.onLine,
-      syncedToFirebase: navigator.onLine,
+      syncedToFirebase: false,
       createdAt: Date.now(),
     };
 
     await savePermitOffline(newPermit);
+    let syncedCount = 0;
+    if (navigator.onLine) {
+      syncedCount = await syncOfflinePermitsToFirebase(project.id);
+    }
+
     setShowModal(false);
-    setMsg({ 
-      text: navigator.onLine 
-        ? 'Permiso de Trabajo en Alturas registrado y sincronizado en la nube.' 
-        : 'Permiso guardado localmente en IndexedDB (Modo Offline PWA Montaña). Se sincronizará al detectar señal.', 
-      type: 'success' 
+    setPersonnelName('');
+    setTaskDescription('');
+    setWorkLocation('');
+    setTowerNumber('');
+    setHeightMeters('');
+    setSupervisorApprovedChecked(false);
+    setWorkerSignatureConfirmed(false);
+
+    setMsg({
+      text: syncedCount > 0
+        ? 'Permiso de Trabajo en Alturas validado y sincronizado en la nube.'
+        : 'Permiso validado y guardado localmente en IndexedDB (pendiente de sincronización con nube).',
+      type: 'success',
     });
 
     loadPermits();
@@ -559,6 +635,27 @@ export const TabHseqOffline: React.FC<TabHseqOfflineProps> = ({ project }) => {
                   />
                   <span>Bloqueo y etiquetado (LOTO) aplicado al accionamiento motriz del cable</span>
                 </label>
+
+                <div className="pt-2 mt-2 border-t border-slate-200 dark:border-slate-700 space-y-2">
+                  <label className="flex items-center gap-2 text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={workerSignatureConfirmed}
+                      onChange={(e) => setWorkerSignatureConfirmed(e.target.checked)}
+                      className="rounded border-slate-300 text-emerald-600"
+                    />
+                    <span>Confirmo socialización de ATS y firma del personal autorizado en campo</span>
+                  </label>
+                  <label className="flex items-center gap-2 text-xs font-semibold text-[#00668F] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={supervisorApprovedChecked}
+                      onChange={(e) => setSupervisorApprovedChecked(e.target.checked)}
+                      className="rounded border-slate-300 text-[#00668F]"
+                    />
+                    <span>Aprobación explícita de Supervisor / Coordinador de Trabajo en Alturas *</span>
+                  </label>
+                </div>
               </div>
 
               <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">

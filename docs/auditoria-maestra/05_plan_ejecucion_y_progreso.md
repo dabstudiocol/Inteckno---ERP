@@ -18,7 +18,7 @@
 
 | Fase | Sprints | Estado | Progreso |
 | :--- | :--- | :--- | :---: |
-| **FASE 0: Cimientos, Seguridad Zero-Trust y Datos Granulares** | `0.0` – `0.5` | EN PROGRESO (`0.0` completado) | 1 / 6 Sprints |
+| **FASE 0: Cimientos, Seguridad Zero-Trust y Datos Granulares** | `0.0` – `0.5` | EN PROGRESO (`0.1` completado) | 2 / 6 Sprints |
 | **FASE 1: Core Operativo y Financiero Conectado** | `1.1` – `1.6` | PENDIENTE | 0 / 6 Sprints |
 | **FASE 2: Dotación/EPP, HSEQ, EAM/CMMS, Metrología y EDMS/ETO** | `2.1` – `2.6` | PENDIENTE | 0 / 6 Sprints |
 | **FASE 3: Campo Offline PWA, Fiscal Real DIAN y BI Gerencial** | `3.1` – `3.4` | PENDIENTE | 0 / 4 Sprints |
@@ -36,15 +36,17 @@
 * **Build:** `tsc` (`0` errores) | `vite build` (`OK`) | `functions tsc` (`OK`).
 
 ### SPRINT 0.1 — Reparación de Bugs Críticos y Limpieza Operativa Inmediata
-* [ ] Corregir `src/core/services/projectFinancialEngine.ts`: `EAC = Math.max(actualCostAC + committedCostCOP, plannedCostPV)` y corregir cálculo de `EV`/`CPI` usando presupuesto base de costo (BAC/PV) separado del valor contractual (precio venta).
-* [ ] Corregir `src/modules/dashboard/DashboardModule.tsx`: leer tareas WBS reales desde `state.tasks` filtrado por `projectId` en lugar de `(p as any).wbsTasks || []`.
-* [ ] Corregir `src/core/services/procurementOperationsService.ts`: eliminar la auto-generación falsa de certificados (`CAL-...` / `isCalibrated: true`); ingresar instrumentos en estado `PENDIENTE_VERIFICACION_METROLOGICA` / cuarentena hasta cargar certificado real.
-* [ ] Corregir `src/modules/projects/components/tabs/TabCuadrilla.tsx`: unificar `'aprobada'` vs `'aprobado'` en validación de ausencias/novedades aprobadas.
-* [ ] Corregir `src/modules/projects/components/tabs/TabHseqOffline.tsx`: eliminar pre-asignación `heightCertStatus: 'vigente'` y `supervisorApproved: true`; validar contra expediente real del trabajador y exigir aprobación explícita del coordinador.
-* [ ] Eliminar fallbacks quemados de TRM (`4150` en `projectFinancialEngine.ts` y `DashboardModule.tsx`; `4200` en `costCalculatorEngine.ts`) centralizando lectura desde `trmService.ts` con indicador/alerta explícita si no hay TRM vigente configurada.
-* [ ] Corregir preselecciones por defecto en `InventoryModule.tsx` (despacho/items sin `projects[0]`/`users[0]` preseleccionados) y `TimesheetModule.tsx` (sin `projects[0]` ni `hours = 8` quemado).
-* [ ] Retirar `codigo-barras` como módulo aislado del menú lateral (`src/core/auth/rbac.ts` y `src/App.tsx`), manteniéndolo únicamente como modal transversal (`QuickBarcodeScannerModal`).
-* **Despliegue tras aprobar:** `firebase deploy --only hosting:inteckno`.
+* [x] Corregir `src/core/services/projectFinancialEngine.ts`: `EAC = Math.max(actualCostAC + committedCostCOP, plannedCostPV)` y corregir cálculo de `EV`/`CPI` usando presupuesto base de costo (BAC/PV) separado del valor contractual (precio venta).
+* [x] Corregir `src/modules/dashboard/DashboardModule.tsx`: leer tareas WBS reales desde `state.tasks` filtrado por `projectId` en lugar de `(p as any).wbsTasks || []`.
+* [x] Corregir `src/core/services/procurementOperationsService.ts`: eliminar la auto-generación falsa de certificados (`CAL-...` / `isCalibrated: true`); ingresar instrumentos en estado `pendiente_verificacion_metrologica` / cuarentena hasta cargar certificado real (y bloqueo metrológico en `loanEquipment`).
+* [x] Corregir `src/modules/projects/components/tabs/TabCuadrilla.tsx`: unificar `'aprobada'` vs `'aprobado'` y lectura de `staffAssignments` en validación de ausencias/novedades aprobadas.
+* [x] Corregir `src/modules/projects/components/tabs/TabHseqOffline.tsx`: eliminar pre-asignación `heightCertStatus: 'vigente'` y `supervisorApproved: true`; validar `heightCertExpiry` y `medicalExamExpiry` reales del trabajador y exigir aprobación explícita del coordinador.
+* [x] Eliminar fallbacks quemados de TRM (`4150` / `4200`) centralizando lectura desde `trmService.ts` con indicador visual en `AppShell.tsx` y `DashboardModule.tsx` cuando se usa TRM de referencia (`isUsingFallbackTRM()`).
+* [x] Corregir preselecciones por defecto en `InventoryModule.tsx`, `InventoryWriteOffModal.tsx` y `TimesheetModule.tsx` (sin `projects[0]`, `users[0]` ni `hours = 8` quemado).
+* [x] Retirar `codigo-barras` como módulo aislado del menú lateral (`src/core/auth/rbac.ts`, `src/components/layout/AppShell.tsx` y `src/App.tsx`), manteniéndolo únicamente como modal transversal (`QuickBarcodeScannerModal`).
+* **Archivos modificados:** `src/types/index.ts`, `src/core/services/trmService.ts`, `src/core/services/projectFinancialEngine.ts`, `src/core/services/procurementOperationsService.ts`, `src/core/storage/erpStore.tsx`, `src/core/auth/rbac.ts`, `src/App.tsx`, `src/components/layout/AppShell.tsx`, `src/modules/dashboard/DashboardModule.tsx`, `src/modules/projects/components/tabs/TabCuadrilla.tsx`, `src/modules/projects/components/tabs/TabHseqOffline.tsx`, `src/modules/inventory/InventoryModule.tsx`, `src/modules/inventory/components/InventoryWriteOffModal.tsx`, `src/modules/timesheet/TimesheetModule.tsx`, `src/modules/commercial/CrmModule.tsx`, `src/modules/international/services/costCalculatorEngine.ts`, `src/modules/international/components/InternationalCalculator.tsx`, `src/modules/international/services/opportunityScannerService.ts`, `src/modules/international/services/exchangeRateService.ts`, `src/core/services/lucianaService.ts`.
+* **Build:** `tsc -p tsconfig.app.json --noEmit` (`0` errores) | `npm run build` (`OK`, 2.33s).
+* **Despliegue:** `firebase deploy --only hosting:inteckno`.
 
 ### SPRINT 0.2 — Seguridad Zero-Trust: Firebase Auth Real, RBAC Centralizado y `firestore.rules`
 * [ ] Implementar autenticación real con Firebase Auth (`signInWithEmailAndPassword`, persistencia de sesión, `signOut`, cambio y recuperación de contraseña) en `LoginView.tsx`, `firebaseClient.ts` y `erpStore.tsx`.
@@ -187,3 +189,4 @@
 
 ## Registro Cronológico de Ejecución
 * **2026-11-20 — Sprint 0.0 completado:** Rama `feat/plan-mejora-fase-0` creada desde `master`; línea base `tsc --noEmit` (`0` errores), `vite build` (`OK`) y `functions tsc` (`OK`) verificados; tracker maestro `05_plan_ejecucion_y_progreso.md` creado.
+* **2026-11-20 — Sprint 0.1 completado:** Corregidos bugs críticos de EVM/EAC/CPI, lectura WBS en Dashboard, cuarentena metrológica en recepción/préstamo, validación de ausencias en `TabCuadrilla`, compuerta HSEQ real en `TabHseqOffline`, centralización TRM con alerta de referencia, limpieza de preselecciones en Inventario/Timesheets y retiro de `codigo-barras` como módulo aislado; `tsc` (`0` errores) y `vite build` (`OK`, 2.33s) verificados.

@@ -93,7 +93,7 @@ export const ALL_AREAS: { [key in AreaId]: AreaInfo } = {
     modules: [
       { id: 'compras', label: 'Compras', description: 'Órdenes de compra y visto bueno de Gerencia General' },
       { id: 'inventario', label: 'Inventario', description: 'Existencias de repuestos críticos y herramientas' },
-      { id: 'codigo-barras', label: 'Código de barras', description: 'Escáner y trazabilidad serial y por lote' },
+      // Escáner QR integrado como modal transversal en Inventario (Regla 22)
     ],
   },
   talento: {

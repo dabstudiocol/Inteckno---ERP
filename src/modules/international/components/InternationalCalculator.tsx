@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { getStoredTRM } from '../../../core/services/trmService';
 import {
   Calculator,
   Ship,
@@ -419,7 +420,7 @@ export const InternationalCalculator: React.FC<InternationalCalculatorProps> = (
   const handleSendToCrm = () => {
     const titleToUse = quoteTitle.trim() || `Suministro Internacional (${state.selectedIncoterm}) - ${state.destinationCountry || 'Exportación'}`;
     const clientToUse = clientName.trim() || 'Cliente Internacional';
-    const copRate = state.exchangeRates.COP || 4200;
+    const copRate = state.exchangeRates.COP || getStoredTRM();
     const totalUSD = Math.round(breakdown.selectedIncotermPriceUSD || 0);
     const totalCOP = Math.round(totalUSD * copRate);
 

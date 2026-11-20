@@ -40,7 +40,7 @@ import { UserUndoAction } from '../../core/services/undoRedoService';
 import { getUserAccessibleAreas, ALL_AREAS, MODULE_ICONS, getUserAccessibleHubs, getHubForModule, SYSTEM_HUBS, SystemHub } from '../../core/auth/rbac';
 import { AreaId } from '../../types';
 import { LucianaFloatingWidget } from '../ai/LucianaFloatingWidget';
-import { getStoredTRM, formatTRM, fetchLiveTRM, fetchTRMWithLucianaWeb, setCustomTRM, getTRMDetails } from '../../core/services/trmService';
+import { getStoredTRM, isUsingFallbackTRM, formatTRM, fetchLiveTRM, fetchTRMWithLucianaWeb, setCustomTRM, getTRMDetails } from '../../core/services/trmService';
 import { computeUserPendingActions } from '../../utils/userActionsUtils';
 
 interface AppShellProps {
@@ -333,7 +333,7 @@ export const AppShell: React.FC<AppShellProps> = ({
     supervisor_tecnico: ['dashboard', 'proyectos', 'registro-horas', 'conversaciones'],
     tecnico_stc: ['dashboard', 'proyectos', 'registro-horas', 'conversaciones'],
     coord_compras: ['dashboard', 'compras', 'inventario', 'conversaciones'],
-    almacenista: ['dashboard', 'inventario', 'codigo-barras', 'conversaciones'],
+    almacenista: ['dashboard', 'inventario', 'requisiciones', 'conversaciones'],
     coord_comercial: ['dashboard', 'crm', 'contactos', 'conversaciones'],
     asistente_negocios_internacionales: ['dashboard', 'crm', 'radar-oportunidades', 'conversaciones'],
     hseq: ['dashboard', 'proyectos', 'actividades', 'conversaciones'],
@@ -414,7 +414,6 @@ export const AppShell: React.FC<AppShellProps> = ({
       'registro-horas': 'Horas',
       compras: 'Compras',
       inventario: 'Inventario',
-      'codigo-barras': 'Código QR',
       crm: 'CRM',
       'radar-oportunidades': 'Radar',
       actividades: 'Actividades',
@@ -914,35 +913,42 @@ export const AppShell: React.FC<AppShellProps> = ({
           {/* Acciones y Herramientas en Cápsulas Coloridas */}
           <div className="flex items-center gap-2 sm:gap-2.5">
             {/* TRM Oficial Colombia en Vivo */}
-            {showTrmBadge && (
+            {showTrmBadge && (() => {
+              const fallbackTrm = isUsingFallbackTRM();
+              return (
               <div
-                className="hidden sm:flex items-center gap-1.5 h-10 px-3.5 rounded-2xl bg-[#DCF5E6] text-[#0D5C31] text-xs font-extrabold select-none shrink-0"
-                title="Tasa Representativa del Mercado Oficial (Haga clic para ver o ajustar)"
+                className={`hidden sm:flex items-center gap-1.5 h-10 px-3.5 rounded-2xl text-xs font-extrabold select-none shrink-0 ${
+                  fallbackTrm ? 'bg-amber-100 text-amber-900 border border-amber-300' : 'bg-[#DCF5E6] text-[#0D5C31]'
+                }`}
+                title={fallbackTrm ? 'TRM de referencia sin sincronización en vivo (clic para actualizar o ajustar)' : 'Tasa Representativa del Mercado Oficial (Haga clic para ver o ajustar)'}
               >
-                <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse shrink-0"></span>
-                <span className="hidden md:inline text-[10px] text-[#0D5C31] font-black uppercase tracking-wider">TRM:</span>
+                <span className={`w-2 h-2 rounded-full animate-pulse shrink-0 ${fallbackTrm ? 'bg-amber-600' : 'bg-emerald-600'}`}></span>
+                <span className={`hidden md:inline text-[10px] font-black uppercase tracking-wider ${fallbackTrm ? 'text-amber-900' : 'text-[#0D5C31]'}`}>
+                  {fallbackTrm ? 'TRM Ref:' : 'TRM:'}
+                </span>
                 <button
                   type="button"
                   onClick={() => {
                     setCustomTrmInput(trmRate.toString());
                     setIsTrmModalOpen(true);
                   }}
-                  className="font-mono font-black text-xs text-[#063F20] hover:underline cursor-pointer flex items-center gap-1"
+                  className={`font-mono font-black text-xs hover:underline cursor-pointer flex items-center gap-1 ${fallbackTrm ? 'text-amber-950' : 'text-[#063F20]'}`}
                   title="Clic para cambiar la TRM manualmente"
                 >
                   ${formatTRM(trmRate)} COP
-                  <Edit3 size={11} className="text-[#0D5C31]" />
+                  <Edit3 size={11} className={fallbackTrm ? 'text-amber-800' : 'text-[#0D5C31]'} />
                 </button>
                 <button
                   type="button"
                   onClick={handleRefreshTrm}
                   title="Actualizar TRM oficial del día automáticamente"
-                  className="p-1 hover:bg-emerald-200/70 rounded-xl text-[#0D5C31] transition-colors cursor-pointer"
+                  className={`p-1 rounded-xl transition-colors cursor-pointer ${fallbackTrm ? 'hover:bg-amber-200/70 text-amber-900' : 'hover:bg-emerald-200/70 text-[#0D5C31]'}`}
                 >
                   <RotateCcw size={12} className={isRefreshingTrm ? 'animate-spin' : ''} />
                 </button>
               </div>
-            )}
+              );
+            })()}
 
             {/* Botones Deshacer y Rehacer */}
             <div className="hidden sm:flex items-center gap-1 bg-[#EBF2FA] rounded-2xl p-1">
