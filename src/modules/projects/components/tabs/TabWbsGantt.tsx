@@ -1175,32 +1175,16 @@ export const TabWbsGantt: React.FC<TabWbsGanttProps> = ({
                         {/* Estado */}
                         <td className="py-2 px-2 border-r border-slate-100 dark:border-slate-800 text-center" onClick={(e) => e.stopPropagation()}>
                           <div className="w-28 mx-auto">
-                            <CreatableSelect
-                              value={
-                                task.status === 'pending' ? 'Programada' :
-                                task.status === 'in_progress' ? 'En Ejecución' :
-                                task.status === 'completed' ? 'Finalizada' :
-                                task.status === 'blocked' ? 'Detenida' :
-                                task.status
-                              }
-                              onChange={(val) => {
-                                if (val === 'Programada') onUpdateTask(task.id, { status: 'pending' });
-                                else if (val === 'En Ejecución') onUpdateTask(task.id, { status: 'in_progress' });
-                                else if (val === 'Finalizada') onUpdateTask(task.id, { status: 'completed' });
-                                else if (val === 'Detenida') onUpdateTask(task.id, { status: 'blocked' });
-                                else onUpdateTask(task.id, { status: val as any });
-                              }}
-                              options={[
-                                'Programada',
-                                'En Ejecución',
-                                'Finalizada',
-                                'Detenida',
-                              ]}
-                              placeholder="Estado..."
-                              
-                              allowCustomText={false}
-                              inputClassName={`text-[10px] font-bold px-1.5 py-0.5 rounded cursor-pointer border-0 focus:outline-none ${st.bg}`}
-                            />
+                            <select
+                              value={task.status}
+                              onChange={(e) => onUpdateTask(task.id, { status: e.target.value as any })}
+                              className={`w-full text-[10px] font-bold px-2 py-1 rounded-lg cursor-pointer border-0 focus:outline-none ${st.bg}`}
+                            >
+                              <option value="pending">Programada</option>
+                              <option value="in_progress">En Ejecución</option>
+                              <option value="completed">Finalizada</option>
+                              <option value="blocked">Detenida</option>
+                            </select>
                           </div>
                         </td>
 
