@@ -1137,15 +1137,15 @@ export const TabWbsGantt: React.FC<TabWbsGanttProps> = ({
                       <th
                         key={week.weekNum}
                         colSpan={7}
-                        className="py-1 px-1 border-r border-slate-200 dark:border-slate-700 text-center bg-slate-200/60 dark:bg-slate-700/60 text-[9px]"
+                        className="py-1 px-1 border-r border-slate-700 text-center bg-[#0B1E38] text-white text-[9px]"
                       >
                         Semana {week.weekNum}
                       </th>
                     ))}
                   </tr>
 
-                  <tr className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 border-b border-slate-200 dark:border-slate-700 text-[9px] font-mono">
-                    <th colSpan={11} className="border-r border-slate-200 dark:border-slate-700 py-1 px-3 text-right font-sans font-semibold text-slate-400">
+                  <tr className="bg-[#0B1E38] text-white border-b border-slate-700 text-[9px] font-mono">
+                    <th colSpan={11} className="border-r border-slate-700 py-1 px-3 text-right font-sans font-semibold text-slate-300">
                       Escala Diaria del Mes:
                     </th>
                     {timelineWeeks.weeks.map((week) =>
