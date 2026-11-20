@@ -302,7 +302,7 @@ export const CreatableSelect: React.FC<CreatableSelectProps> = ({
 
       {/* MENÚ DESPLEGABLE CON FILTRADO Y ESCRITURA LIBRE (Adaptable y Reactivo) */}
       {isOpen && !disabled && (
-        <div className={`absolute left-0 z-50 bg-[#08172B] text-white rounded-2xl p-2 space-y-1 max-h-64 overflow-y-auto scrollbar-thin min-w-[260px] w-full sm:w-max max-w-md animate-in fade-in-50 zoom-in-95 shadow-2xl border border-slate-700/50 ${
+        <div className={`absolute left-0 right-0 z-50 bg-[#08172B] text-white rounded-2xl p-2 space-y-1 max-h-64 overflow-y-auto scrollbar-thin w-full max-w-full whitespace-normal break-words animate-in fade-in-50 zoom-in-95 shadow-2xl border border-slate-700/50 ${
           dropdownPosition === 'top' ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
         }`}>
           {/* Indicador de escritura rápida */}

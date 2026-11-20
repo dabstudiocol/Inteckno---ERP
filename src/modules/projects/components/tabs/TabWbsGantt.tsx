@@ -1120,7 +1120,7 @@ export const TabWbsGantt: React.FC<TabWbsGanttProps> = ({
             <div className="overflow-x-auto w-full">
               <table className="w-full text-left text-xs border-collapse min-w-[1300px]">
                 <thead>
-                  <tr className="bg-slate-100 dark:bg-slate-800/90 text-slate-700 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700 text-[10px] uppercase font-bold tracking-wider">
+                  <tr className="bg-[#0B1E38] text-white border-b border-slate-700 text-[10px] uppercase font-bold tracking-wider">
                     <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-700 text-center w-24">Estado</th>
                     <th className="py-2.5 px-2.5 border-r border-slate-200 dark:border-slate-700 text-center w-16">Prioridad</th>
                     <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-700 w-64">Código / Actividad Técnica</th>

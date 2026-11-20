@@ -502,7 +502,7 @@ export const TabCuadrilla: React.FC<TabCuadrillaProps> = ({ project, onUpdatePro
                         : `${s.name} (${s.role})`,
                     };
                   })}
-                  placeholder="Seleccionar colaborador..."
+                  placeholder="Seleccionar empleado..."
                 />
                 {empName && (() => {
                   const nov = getEmployeeActiveNovelty(empName);
@@ -564,12 +564,24 @@ export const TabCuadrilla: React.FC<TabCuadrillaProps> = ({ project, onUpdatePro
 
               <div>
                 <label className="block font-bold text-slate-700 mb-1">Ubicación / Frente de Obra</label>
-                <input
-                  type="text"
-                  placeholder={project.location || 'Ubicación de obra'}
+                <CreatableSelect
                   value={empLocation}
-                  onChange={(e) => setEmpLocation(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-medium"
+                  onChange={(val) => setEmpLocation(val)}
+                  options={[
+                    'Colombia',
+                    'Bolivia',
+                    'República Dominicana',
+                    'Ecuador',
+                    'Perú',
+                    'Chile',
+                    'Panamá',
+                    'México',
+                    'Taller Guayabal (Medellín)',
+                    'Oficina Central Inteckno',
+                  ]}
+                  placeholder={project.location || 'Seleccionar frente o país...'}
+                  allowCustomText={true}
+                  inputClassName="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-medium"
                 />
               </div>
 
@@ -578,7 +590,7 @@ export const TabCuadrilla: React.FC<TabCuadrillaProps> = ({ project, onUpdatePro
                   <label className="block font-bold text-slate-700 mb-1">Semana Inicial</label>
                   <CreatableSelect
                     value={weekStart}
-                    options={Array.from({ length: 52 }, (_, i) => {
+                    options={Array.from({ length: totalProjectWeeks }, (_, i) => {
                       const s = `S${String(i + 1).padStart(2, '0')}`;
                       return { id: s, name: s };
                     })}
@@ -591,7 +603,7 @@ export const TabCuadrilla: React.FC<TabCuadrillaProps> = ({ project, onUpdatePro
                   <label className="block font-bold text-slate-700 mb-1">Semana Final</label>
                   <CreatableSelect
                     value={weekEnd}
-                    options={Array.from({ length: 52 }, (_, i) => {
+                    options={Array.from({ length: totalProjectWeeks }, (_, i) => {
                       const s = `S${String(i + 1).padStart(2, '0')}`;
                       return { id: s, name: s };
                     })}
