@@ -1,4 +1,9 @@
 import { ExpenseCategory, InvoiceLineItem } from '../../types';
+import {
+  proxyGeminiFetch,
+  checkAiProxyHealth,
+  isAiProxyAuthenticated,
+} from './aiProxyClient';
 
 export interface ExtractedExpenseData {
   supplierName: string;
@@ -22,46 +27,20 @@ export interface ExtractedExpenseData {
   rawSummary?: string;
 }
 
-const STORAGE_API_KEY = 'inteckno_gemini_api_key';
-
 export function getGeminiApiKey(): string {
-  try {
-    const envKey = (import.meta as any).env?.VITE_GEMINI_API_KEY;
-    if (envKey && typeof envKey === 'string' && envKey.trim()) {
-      return envKey.trim();
-    }
-    return localStorage.getItem(STORAGE_API_KEY) || '';
-  } catch {
-    return '';
-  }
+  return isAiProxyAuthenticated() ? 'cloud-proxy-session' : '';
 }
 
-export function saveGeminiApiKey(key: string): void {
-  try {
-    localStorage.setItem(STORAGE_API_KEY, key.trim());
-  } catch (e) {
-    console.error('Error guardando API key de Gemini:', e);
-  }
+export function saveGeminiApiKey(_key: string): void {
+  // Las claves Gemini viven exclusivamente en Cloud Secret Manager.
 }
 
 export const getStoredApiKey = getGeminiApiKey;
 export const storeApiKey = saveGeminiApiKey;
 
-export async function testApiKey(apiKey: string): Promise<{ valid: boolean; error?: string }> {
-  if (!apiKey || !apiKey.trim()) {
-    return { valid: false, error: 'Por favor ingresa una clave de API válida.' };
-  }
-
-  try {
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey.trim())}`);
-    if (res.ok) {
-      return { valid: true };
-    }
-    const data = await res.json().catch(() => ({}));
-    return { valid: false, error: data?.error?.message || `Error HTTP ${res.status}: Clave no autorizada.` };
-  } catch (err: any) {
-    return { valid: false, error: err?.message || 'Error de red al conectar con Google API.' };
-  }
+export async function testApiKey(_apiKey?: string): Promise<{ valid: boolean; error?: string }> {
+  const health = await checkAiProxyHealth(true);
+  return health.ok ? { valid: true } : { valid: false, error: health.message };
 }
 
 
@@ -79,60 +58,19 @@ export const OFFICE_COST_CENTERS = [
 /**
  * Encuentra el modelo óptimo disponible en la cuenta de Google AI del usuario
  */
-async function getBestAvailableModel(apiKey: string): Promise<string> {
-  try {
-    const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`);
-    if (listRes.ok) {
-      const listData = await listRes.json();
-      const models = listData.models || [];
-      const usable = models.filter((m: any) =>
-        Array.isArray(m.supportedGenerationMethods) &&
-        m.supportedGenerationMethods.includes('generateContent')
-      );
-
-      if (usable.length > 0) {
-        // Preferencias de mayor a menor modernidad (2026 generation)
-        const preference = [
-          'gemini-3.5-flash-lite',
-          'gemini-3.5-flash',
-          'gemini-3.1-flash-lite',
-          'gemini-2.5-flash',
-          'gemini-2.0-flash',
-          'gemini-2.5-flash-lite',
-          'gemini-2.5-pro',
-          'gemini-1.5-flash',
-          'gemini-pro',
-        ];
-
-        for (const pref of preference) {
-          const found = usable.find((m: any) => m.name.endsWith(pref) || m.name === `models/${pref}`);
-          if (found) {
-            return found.name.replace('models/', '');
-          }
-        }
-
-        return usable[0].name.replace('models/', '');
-      }
-    }
-  } catch (e) {
-    console.warn('No se pudo listar modelos dinámicamente, usando valor por defecto:', e);
-  }
-
-  // Modelo insignia activo recomendado por Google para nuevos usuarios
-  return 'gemini-3.5-flash-lite';
+async function getBestAvailableModel(): Promise<string> {
+  return 'gemini-2.5-flash';
 }
 
 /**
- * Analiza un comprobante con Google Gemini Vision utilizando la API Key del usuario
+ * Analiza un comprobante con Google Gemini Vision a través del Proxy Seguro en Cloud Functions
  */
 export async function analyzeInvoiceReceiptImage(
   file: File,
   previewDataUrl: string
 ): Promise<ExtractedExpenseData> {
-  const apiKey = getGeminiApiKey();
-
-  if (!apiKey) {
-    throw new Error('MISSING_API_KEY');
+  if (!isAiProxyAuthenticated()) {
+    throw new Error('Sesión Firebase Auth requerida para analizar comprobantes con IA.');
   }
 
   const base64Data = previewDataUrl.includes('base64,')
@@ -178,27 +116,24 @@ Devuelve ÚNICAMENTE un objeto JSON válido (sin etiquetas markdown ni texto int
   "confidence": 98.5
 }`;
 
-  // Obtener dinámicamente el modelo activo en la cuenta del usuario
-  const activeModel = await getBestAvailableModel(apiKey);
-  const candidateModels = [
+  // Ejecutar mediante Proxy Seguro en Cloud Functions
+  const activeModel = await getBestAvailableModel();
+  const uniqueCandidates = [
     activeModel,
-    'gemini-3.5-flash-lite',
-    'gemini-3.5-flash',
-    'gemini-3.1-flash-lite',
-    'gemini-2.5-flash',
+    'gemini-2.5-flash-lite',
+    'gemini-2.0-flash',
+    'gemini-2.5-pro',
   ];
-  const uniqueCandidates = Array.from(new Set(candidateModels));
 
   let lastErrorMessage = '';
 
   for (const model of uniqueCandidates) {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-
     try {
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const res = await proxyGeminiFetch({
+        taskType: 'vision_expense',
+        model,
+        preferredModels: uniqueCandidates,
+        body: {
           contents: [
             {
               parts: [
@@ -216,7 +151,8 @@ Devuelve ÚNICAMENTE un objeto JSON válido (sin etiquetas markdown ni texto int
             temperature: 0.1,
             response_mime_type: 'application/json',
           },
-        }),
+        },
+        timeoutMs: 45000,
       });
 
       if (res.ok) {

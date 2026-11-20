@@ -1,4 +1,13 @@
-import { getGeminiApiKey, getBestAvailableModel } from './geminiChatService';
+import { proxyGeminiFetch, isAiProxyAuthenticated, AiTaskType } from './aiProxyClient';
+
+function callLucianaProxy(
+  model: string,
+  body: Record<string, any>,
+  taskType: AiTaskType = 'engineering',
+  timeoutMs = 35000
+): Promise<Response> {
+  return proxyGeminiFetch({ taskType, model, body, timeoutMs });
+}
 import { getStoredTRM } from './trmService';
 import { canUserAccessModule } from '../auth/rbac';
 import { User, Project, CalendarEvent, TodoItem, ExpenseEntry, InternalRequisition, JobPosition, LucianaImprovementPlan, JobApplicationCandidate, EmployeeCertification, PerformanceEvaluation, Opportunity, OpportunityActivity, OpportunityQuotation, OpportunityPliegoAnalysis, OpportunityStakeholder, CRMContact, Product, InventoryAuditLog, EquipmentTool, PurchaseOrder, DispatchRemission, DailyProgressReport, TimesheetEntry, BillingMilestone, WBSTask, DocumentItem } from '../../types';
@@ -1431,7 +1440,7 @@ export async function askLuciana(
   audio?: LucianaAudio,
   handlers?: LucianaStoreHandlers
 ): Promise<LucianaResponseResult> {
-  const apiKey = getGeminiApiKey();
+  const apiKey = isAiProxyAuthenticated() ? 'proxy-session' : '';
 
   // Si no hay API Key o estamos sin conexión, usamos el motor heurístico local
   if (!apiKey) {
@@ -1449,7 +1458,7 @@ export async function askLuciana(
   }
 
   try {
-    const model = await getBestAvailableModel(apiKey);
+    const model = 'gemini-2.5-flash';
     const systemPrompt = buildLucianaSystemPrompt(context);
 
     // Preparar el historial reciente
@@ -1526,21 +1535,19 @@ export async function askLuciana(
       parts: currentParts,
     });
 
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-
-    const res = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+    const res = await callLucianaProxy(
+      model,
+      {
         contents,
         generationConfig: {
           temperature: 0.25,
           maxOutputTokens: 1200,
           responseMimeType: 'application/json',
         },
-      }),
-      signal: AbortSignal.timeout(18000),
-    });
+      },
+      'chat',
+      18000
+    );
 
     if (!res.ok) {
       console.warn('Error en Gemini API, pasando a fallback:', res.status);
@@ -1646,7 +1653,7 @@ export async function generateTechnicalChecklistWithLuciana(
   prompt: string,
   context: LucianaContext
 ): Promise<TechnicalChecklistResult> {
-  const apiKey = getGeminiApiKey();
+  const apiKey = isAiProxyAuthenticated() ? 'proxy-session' : '';
   const sysDate = getSystemDate();
   const currentDate = sysDate.dateStr;
 
@@ -1783,12 +1790,9 @@ Responde ÚNICAMENTE con un objeto JSON válido con esta estructura exacta:
   "reasoning": "Explicación cálida y humana de lo que preparaste sin asteriscos"
 }`;
 
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
-
-    const res = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+    const res = await callLucianaProxy(
+      'gemini-2.5-flash',
+      {
         contents: [
           { role: 'user', parts: [{ text: systemPrompt }, { text: `Solicitud del usuario: "${prompt}"` }] },
         ],
@@ -1797,9 +1801,10 @@ Responde ÚNICAMENTE con un objeto JSON válido con esta estructura exacta:
           maxOutputTokens: 1000,
           responseMimeType: 'application/json',
         },
-      }),
-      signal: AbortSignal.timeout(12000),
-    });
+      },
+      'engineering',
+      15000
+    );
 
     if (!res.ok) {
       return buildFallback();
@@ -1853,7 +1858,7 @@ export async function validatePhotoEvidenceWithLuciana(
   mimeType: string,
   taskTitle: string
 ): Promise<{ isValid: boolean; feedback: string }> {
-  const apiKey = getGeminiApiKey();
+  const apiKey = isAiProxyAuthenticated() ? 'proxy-session' : '';
   const cleanBase64 = photoBase64.includes(',') ? photoBase64.split(',')[1] : photoBase64;
 
   const fallback = {
@@ -1866,8 +1871,6 @@ export async function validatePhotoEvidenceWithLuciana(
   if (!apiKey || !cleanBase64) return fallback;
 
   try {
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
-
     const prompt = `Eres LUC-IA-NA, supervisora técnica de teleféricos y transporte por cable (STC) en Inteckno S.A.S.
 Analiza esta fotografía tomada como evidencia de campo para la actividad: "${taskTitle}".
 
@@ -1882,10 +1885,9 @@ Responde ÚNICAMENTE con un JSON con:
   "feedback": "Tu diagnóstico técnico amigable y claro sin asteriscos"
 }`;
 
-    const res = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+    const res = await callLucianaProxy(
+      'gemini-2.5-flash',
+      {
         contents: [
           {
             role: 'user',
@@ -1905,9 +1907,10 @@ Responde ÚNICAMENTE con un JSON con:
           maxOutputTokens: 300,
           responseMimeType: 'application/json',
         },
-      }),
-      signal: AbortSignal.timeout(10000),
-    });
+      },
+      'engineering',
+      15000
+    );
 
     if (!res.ok) return fallback;
 
@@ -1933,7 +1936,7 @@ export async function diagnoseJobReadinessWithLuciana(
   user: User,
   jobPosition: JobPosition
 ): Promise<LucianaImprovementPlan> {
-  const apiKey = getGeminiApiKey();
+  const apiKey = isAiProxyAuthenticated() ? 'proxy-session' : '';
 
   // 1. Unificar todas las habilidades y competencias del colaborador
   const reqSkills = Array.from(
@@ -2084,7 +2087,7 @@ export async function diagnoseJobReadinessWithLuciana(
   if (!apiKey) return fallback;
 
   try {
-    const model = await getBestAvailableModel(apiKey);
+    const model = 'gemini-2.5-flash';
     const promptText = `Actúa como LUC-IA-NA, Mentora Organizacional y de Talento Humano en Inteckno S.A.S.
 Realiza un diagnóstico estructurado y objetivo de adecuación al cargo oficial para el colaborador:
 - Colaborador: ${user.name}
@@ -2126,15 +2129,15 @@ Instrucciones Críticas:
   "summary": string
 }`;
 
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+    const res = await callLucianaProxy(
+      model,
+      {
         contents: [{ role: 'user', parts: [{ text: promptText }] }],
         generationConfig: { temperature: 0.0, maxOutputTokens: 750, responseMimeType: 'application/json' },
-      }),
-      signal: AbortSignal.timeout(10000),
-    });
+      },
+      'hr',
+      15000
+    );
 
     if (!res.ok) return fallback;
     const data = await res.json();
@@ -2170,7 +2173,7 @@ export async function suggestLinkedInProfileSkillsWithLuciana(
   user: User,
   linkedInUrl?: string
 ): Promise<{ skills: string[]; headlineSuggestion: string; suggestedCourses: string[] }> {
-  const apiKey = getGeminiApiKey();
+  const apiKey = isAiProxyAuthenticated() ? 'proxy-session' : '';
 
   const fallback = {
     skills: [
@@ -2193,7 +2196,7 @@ export async function suggestLinkedInProfileSkillsWithLuciana(
   if (!apiKey) return fallback;
 
   try {
-    const model = await getBestAvailableModel(apiKey);
+    const model = 'gemini-2.5-flash';
     const promptText = `Eres LUC-IA-NA en Inteckno S.A.S.
 Genera sugerencias profesionales de optimización de perfil de LinkedIn para:
 - Nombre: ${user.name}
@@ -2213,15 +2216,15 @@ Instrucciones:
   "suggestedCourses": string[]
 }`;
 
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+    const res = await callLucianaProxy(
+      model,
+      {
         contents: [{ role: 'user', parts: [{ text: promptText }] }],
         generationConfig: { temperature: 0.2, maxOutputTokens: 450, responseMimeType: 'application/json' },
-      }),
-      signal: AbortSignal.timeout(8000),
-    });
+      },
+      'hr',
+      12000
+    );
 
     if (!res.ok) return fallback;
     const data = await res.json();
@@ -2243,7 +2246,7 @@ Instrucciones:
 }
 
 export async function generateJobOfferWithLuciana(job: JobPosition): Promise<string> {
-  const apiKey = getGeminiApiKey();
+  const apiKey = isAiProxyAuthenticated() ? 'proxy-session' : '';
   const salaryText =
     typeof job.salaryRange === 'object' && job.salaryRange
       ? `${job.salaryRange.currency} $${job.salaryRange.min.toLocaleString()} - $${job.salaryRange.max.toLocaleString()} (${job.salaryRange.isConfidential ? 'Banda reservada' : 'Visible'})`
@@ -2278,7 +2281,7 @@ ${(job.responsibilities || []).map((r) => `• ${r}`).join('\n')}
   if (!apiKey) return fallback;
 
   try {
-    const model = await getBestAvailableModel(apiKey);
+    const model = 'gemini-2.5-flash';
     const promptText = `Eres LUC-IA-NA, Asistente de Talento Humano en Inteckno S.A.S., empresa lider en transporte por cable (telefericos).
 Redacta una oferta laboral de alto impacto, profesional y atractiva para publicar en LinkedIn Jobs y redes profesionales.
 Ficha del Cargo:
@@ -2297,15 +2300,15 @@ Reglas:
 2. Destaca el valor de integrarse al equipo tecnico de telefericos de Inteckno S.A.S.
 3. Incluye correo de postulacion: talento@inteckno.com y asunto sugerido.`;
 
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+    const res = await callLucianaProxy(
+      model,
+      {
         contents: [{ role: 'user', parts: [{ text: promptText }] }],
         generationConfig: { temperature: 0.3, maxOutputTokens: 900 },
-      }),
-      signal: AbortSignal.timeout(10000),
-    });
+      },
+      'hr',
+      15000
+    );
 
     if (!res.ok) return fallback;
     const data = await res.json();
@@ -2322,7 +2325,7 @@ export async function analyzeCandidateCvWithLuciana(
   cvText: string,
   candidateName: string
 ): Promise<NonNullable<JobApplicationCandidate['aiAnalysis']>> {
-  const apiKey = getGeminiApiKey();
+  const apiKey = isAiProxyAuthenticated() ? 'proxy-session' : '';
 
   const techSkills = (job.technicalSkills || job.technicalSkillsRequired || []).map((s) => s.toLowerCase());
   const cvLower = cvText.toLowerCase();
@@ -2351,7 +2354,7 @@ export async function analyzeCandidateCvWithLuciana(
   if (!apiKey) return fallback;
 
   try {
-    const model = await getBestAvailableModel(apiKey);
+    const model = 'gemini-2.5-flash';
     const promptText = `Eres LUC-IA-NA, experta en seleccion tecnica para transporte por cable en Inteckno S.A.S.
 Analiza la siguiente Hoja de Vida para el cargo de: ${job.title} (${job.code}).
 Requisitos del Cargo:
@@ -2374,15 +2377,15 @@ Evalua rigurosamente y responde UNICAMENTE con un JSON valido con esta estructur
 }
 Regla estricta: NO uses asteriscos en ningun valor.`;
 
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+    const res = await callLucianaProxy(
+      model,
+      {
         contents: [{ role: 'user', parts: [{ text: promptText }] }],
         generationConfig: { temperature: 0.1, maxOutputTokens: 600, responseMimeType: 'application/json' },
-      }),
-      signal: AbortSignal.timeout(10000),
-    });
+      },
+      'hr',
+      15000
+    );
 
     if (!res.ok) return fallback;
     const data = await res.json();
@@ -2463,13 +2466,13 @@ export async function autoCompleteUserProfileFromCvWithLuciana(
     );
   }
 
-  const apiKey = getGeminiApiKey();
+  const apiKey = isAiProxyAuthenticated() ? 'proxy-session' : '';
   if (!apiKey) {
     throw new Error('No se encontró la clave de API de Google Gemini para procesar el documento.');
   }
 
   try {
-    const model = await getBestAvailableModel(apiKey);
+    const model = 'gemini-2.5-flash';
     const systemPrompt = `Eres LUC-IA-NA, Asistente de Gestión de Talento Humano y Perfil Profesional de Inteckno S.A.S.
 Tu misión es extraer con 100% de exactitud y fidelidad la información auténtica del profesional a partir del documento o texto suministrado (CV / Hoja de Vida o Perfil de LinkedIn).
 
@@ -2554,21 +2557,18 @@ Devuelve UNICAMENTE un JSON válido con esta estructura exacta:
     }
     parts.push({ text: instructionText });
 
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+    const res = await callLucianaProxy(
+      model,
       {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts }],
-          generationConfig: {
-            temperature: 0.1,
-            maxOutputTokens: 2500,
-            responseMimeType: 'application/json',
-          },
-        }),
-        signal: AbortSignal.timeout(25000),
-      }
+        contents: [{ role: 'user', parts }],
+        generationConfig: {
+          temperature: 0.1,
+          maxOutputTokens: 2500,
+          responseMimeType: 'application/json',
+        },
+      },
+      'hr',
+      30000
     );
 
     if (!res.ok) {
@@ -2710,11 +2710,11 @@ export async function generateJobPositionDraftWithLuciana(
     salaryMax: 4800000,
   };
 
-  const apiKey = getGeminiApiKey();
+  const apiKey = isAiProxyAuthenticated() ? 'proxy-session' : '';
   if (!apiKey) return fallback;
 
   try {
-    const model = await getBestAvailableModel(apiKey);
+    const model = 'gemini-2.5-flash';
     const systemPrompt = `Eres LUC-IA-NA, Asistente de Estructuración Organizacional y Talento Humano de Inteckno S.A.S.
 Con base en el Manual Oficial de Estructuración ITK, la jerarquía de la compañía (Gerencia General, Gerencia de Proyectos, Gerencia Administrativa, Compras y Suministros, Talento Humano, SST y Ambiental, Comercial) y el mercado laboral en Colombia:
 
@@ -2763,21 +2763,18 @@ Devuelve UNICAMENTE un JSON válido con esta estructura:
 }
 Regla estricta: PROHIBIDO TOTALMENTE usar asteriscos en ningún texto.`;
 
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+    const res = await callLucianaProxy(
+      model,
       {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ text: systemPrompt }] }],
-          generationConfig: {
-            temperature: 0.2,
-            maxOutputTokens: 1200,
-            responseMimeType: 'application/json',
-          },
-        }),
-        signal: AbortSignal.timeout(15000),
-      }
+        contents: [{ role: 'user', parts: [{ text: systemPrompt }] }],
+        generationConfig: {
+          temperature: 0.2,
+          maxOutputTokens: 1200,
+          responseMimeType: 'application/json',
+        },
+      },
+      'hr',
+      20000
     );
 
     if (!res.ok) return fallback;
@@ -2851,11 +2848,11 @@ export async function generatePerformanceEvaluationPreDiagnosticWithLuciana(
     ],
   };
 
-  const apiKey = getGeminiApiKey();
+  const apiKey = isAiProxyAuthenticated() ? 'proxy-session' : '';
   if (!apiKey) return fallback;
 
   try {
-    const model = await getBestAvailableModel(apiKey);
+    const model = 'gemini-2.5-flash';
     const promptText = `Eres LUC-IA-NA en Inteckno S.A.S.
 Genera un pre-diagnostico objetivo para la evaluacion de desempeno de:
 Colaborador: ${employee.name} (${employee.roleLabel})
@@ -2875,15 +2872,15 @@ Genera una sugerencia objetiva y responde UNICAMENTE con un JSON:
 }
 Regla: NO uses asteriscos.`;
 
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+    const res = await callLucianaProxy(
+      model,
+      {
         contents: [{ role: 'user', parts: [{ text: promptText }] }],
         generationConfig: { temperature: 0.2, maxOutputTokens: 600, responseMimeType: 'application/json' },
-      }),
-      signal: AbortSignal.timeout(9000),
-    });
+      },
+      'hr',
+      15000
+    );
 
     if (!res.ok) return fallback;
     const data = await res.json();
@@ -2950,11 +2947,11 @@ export async function generateOnboardingProvisioningWithLuciana(
     ),
   };
 
-  const apiKey = getGeminiApiKey();
+  const apiKey = isAiProxyAuthenticated() ? 'proxy-session' : '';
   if (!apiKey) return fallback;
 
   try {
-    const model = await getBestAvailableModel(apiKey);
+    const model = 'gemini-2.5-flash';
     const systemPrompt = `Eres LUC-IA-NA, Asistente de Talento Humano y TI de Inteckno S.A.S.
 Genera el plan de aprovisionamiento inicial y bienvenida para el nuevo colaborador:
 - Nombre: ${userData.name}
@@ -2975,18 +2972,19 @@ Devuelve UNICAMENTE un JSON valido con esta estructura:
   "summary": "Resumen ejecutivo del plan de onboarding en 2 oraciones"
 }`;
 
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+    const res = await callLucianaProxy(
+      model,
+      {
         contents: [{ role: 'user', parts: [{ text: systemPrompt }] }],
         generationConfig: {
           temperature: 0.2,
           maxOutputTokens: 600,
           responseMimeType: 'application/json',
         },
-      }),
-    });
+      },
+      'hr',
+      15000
+    );
 
     if (!res.ok) return fallback;
     const data = await res.json();
@@ -3123,11 +3121,11 @@ export async function diagnoseUserDirectoryWithLuciana(
     ],
   };
 
-  const apiKey = getGeminiApiKey();
+  const apiKey = isAiProxyAuthenticated() ? 'proxy-session' : '';
   if (!apiKey) return fallback;
 
   try {
-    const model = await getBestAvailableModel(apiKey);
+    const model = 'gemini-2.5-flash';
     const systemPrompt = `Eres LUC-IA-NA, Asistente de Auditoria y Seguridad TI de Inteckno S.A.S.
 Analiza la salud del directorio de usuarios con estas metricas:
 - Total usuarios: ${users.length}
@@ -3150,18 +3148,19 @@ Devuelve UNICAMENTE un JSON valido con esta estructura:
   ]
 }`;
 
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+    const res = await callLucianaProxy(
+      model,
+      {
         contents: [{ role: 'user', parts: [{ text: systemPrompt }] }],
         generationConfig: {
           temperature: 0.2,
           maxOutputTokens: 600,
           responseMimeType: 'application/json',
         },
-      }),
-    });
+      },
+      'hr',
+      15000
+    );
 
     if (!res.ok) return fallback;
     const data = await res.json();
@@ -3209,11 +3208,11 @@ export async function searchEmployeesWithLuciana(
     explanation: cleanSpecialChars(`Se identificaron ${localIds.length} colaborador(es) que coinciden con el criterio de búsqueda.`),
   };
 
-  const apiKey = getGeminiApiKey();
+  const apiKey = isAiProxyAuthenticated() ? 'proxy-session' : '';
   if (!apiKey || queryText.length < 5) return fallback;
 
   try {
-    const model = await getBestAvailableModel(apiKey);
+    const model = 'gemini-2.5-flash';
     const usersSummarized = users.map((u) => ({
       id: u.id,
       name: u.name,
@@ -3235,18 +3234,19 @@ Devuelve UNICAMENTE un JSON valido con los IDs de los usuarios que cumplen exact
   "explanation": "Explicacion en 1 frase de por que estos usuarios coinciden."
 }`;
 
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+    const res = await callLucianaProxy(
+      model,
+      {
         contents: [{ role: 'user', parts: [{ text: promptText }] }],
         generationConfig: {
           temperature: 0.1,
           maxOutputTokens: 300,
           responseMimeType: 'application/json',
         },
-      }),
-    });
+      },
+      'hr',
+      15000
+    );
 
     if (!res.ok) return fallback;
     const data = await res.json();
@@ -3685,7 +3685,7 @@ export async function generateCommercialProposalDraft(
   user: User,
   quotation?: OpportunityQuotation
 ): Promise<{ subject: string; body: string; executiveSummary: string }> {
-  const apiKey = getGeminiApiKey();
+  const apiKey = isAiProxyAuthenticated() ? 'proxy-session' : '';
   const sysDate = getSystemDate();
 
   const senderName = opp.assignedOwnerName || user.name;
@@ -3745,7 +3745,7 @@ Email: comercial@inteckno.com | Tel: ${senderPhone} | Web: www.inteckno.com`;
   }
 
   try {
-    const model = await getBestAvailableModel(apiKey);
+    const model = 'gemini-2.5-flash';
     const promptText = `Actúa como un Vicepresidente Comercial y Director de Ingeniería B2B Senior de INTECKNO S.A.S., un negociador de alto nivel con amplia trayectoria cerrando contratos de ingeniería con operadores de teleféricos en Latinoamérica (Metro de Medellín, TransMiCable, Cablebús CDMX, Mi Teleférico, Aerovía).
 Redacta una carta formal de propuesta técnico-económica persuasiva, de contundencia ejecutiva y orientada al cierre, escrita en primera persona por el ejecutivo responsable: ${senderName} (${senderCargo}).
 
@@ -3773,21 +3773,18 @@ Email: comercial@inteckno.com | Tel: ${senderPhone} | Web: www.inteckno.com
 
 Responde ÚNICAMENTE con un JSON con los campos: "subject", "body", "executiveSummary".`;
 
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+    const res = await callLucianaProxy(
+      model,
       {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ text: promptText }] }],
-          generationConfig: {
-            temperature: 0.25,
-            maxOutputTokens: 2048,
-            responseMimeType: 'application/json',
-          },
-        }),
-        signal: AbortSignal.timeout(16000),
-      }
+        contents: [{ role: 'user', parts: [{ text: promptText }] }],
+        generationConfig: {
+          temperature: 0.25,
+          maxOutputTokens: 2048,
+          responseMimeType: 'application/json',
+        },
+      },
+      'international',
+      20000
     );
 
     if (!res.ok) return { subject: fallbackSubject, body: fallbackBody, executiveSummary: fallbackSummary };
@@ -3818,7 +3815,7 @@ export async function analyzeBiddingPliego(
   textOrSummary: string,
   opp?: Opportunity
 ): Promise<OpportunityPliegoAnalysis> {
-  const apiKey = getGeminiApiKey();
+  const apiKey = isAiProxyAuthenticated() ? 'proxy-session' : '';
   const sysDate = getSystemDate();
 
   const fallback: OpportunityPliegoAnalysis = {
@@ -3848,7 +3845,7 @@ export async function analyzeBiddingPliego(
   if (!apiKey || (!textOrSummary && !fileName)) return fallback;
 
   try {
-    const model = await getBestAvailableModel(apiKey);
+    const model = 'gemini-2.5-flash';
     const promptText = `Eres LUC-IA-NA, experta en análisis de licitaciones públicas de ingeniería (SECOP II Colombia, CompraNet México, Sercop Ecuador) para INTECKNO S.A.S.
 Analiza el siguiente documento/pliego técnico de licitación:
 
@@ -3878,21 +3875,18 @@ Devuelve UNICAMENTE un JSON válido con la siguiente estructura:
 
 Regla estricta: PROHIBIDO TOTALMENTE usar asteriscos (*) en ningún texto.`;
 
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+    const res = await callLucianaProxy(
+      model,
       {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ text: promptText }] }],
-          generationConfig: {
-            temperature: 0.2,
-            maxOutputTokens: 1500,
-            responseMimeType: 'application/json',
-          },
-        }),
-        signal: AbortSignal.timeout(18000),
-      }
+        contents: [{ role: 'user', parts: [{ text: promptText }] }],
+        generationConfig: {
+          temperature: 0.2,
+          maxOutputTokens: 1500,
+          responseMimeType: 'application/json',
+        },
+      },
+      'international',
+      25000
     );
 
     if (!res.ok) return fallback;
@@ -3935,7 +3929,7 @@ Regla estricta: PROHIBIDO TOTALMENTE usar asteriscos (*) en ningún texto.`;
  * Enriquece un contacto comercial con sugerencias de sistemas STC, términos fiscales y perfil estratégico
  */
 export async function enrichContactWithAI(contact: CRMContact): Promise<Partial<CRMContact>> {
-  const apiKey = getGeminiApiKey();
+  const apiKey = isAiProxyAuthenticated() ? 'proxy-session' : '';
 
   // Heurística de respaldo
   const companyLower = (contact.company || '').toLowerCase();
@@ -3981,7 +3975,7 @@ export async function enrichContactWithAI(contact: CRMContact): Promise<Partial<
   if (!apiKey) return fallback;
 
   try {
-    const model = await getBestAvailableModel(apiKey);
+    const model = 'gemini-2.5-flash';
     const promptText = `Eres LUC-IA-NA, Asistente de Directorio Comercial en Inteckno S.A.S.
 Enriquece la ficha del siguiente cliente/contacto del sector transporte por cable:
 - Nombre: ${contact.name}
@@ -4001,21 +3995,18 @@ Devuelve UNICAMENTE un JSON válido con campos sugeridos:
 }
 Regla: NO uses asteriscos en ningún texto.`;
 
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+    const res = await callLucianaProxy(
+      model,
       {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ text: promptText }] }],
-          generationConfig: {
-            temperature: 0.2,
-            maxOutputTokens: 600,
-            responseMimeType: 'application/json',
-          },
-        }),
-        signal: AbortSignal.timeout(10000),
-      }
+        contents: [{ role: 'user', parts: [{ text: promptText }] }],
+        generationConfig: {
+          temperature: 0.2,
+          maxOutputTokens: 600,
+          responseMimeType: 'application/json',
+        },
+      },
+      'international',
+      15000
     );
 
     if (!res.ok) return fallback;
@@ -4072,7 +4063,7 @@ export async function detectInventoryAnomaliesWithLuciana(
   logs: InventoryAuditLog[],
   products: Product[]
 ): Promise<InventoryAnomalyDetectionResult> {
-  const apiKey = getGeminiApiKey();
+  const apiKey = isAiProxyAuthenticated() ? 'proxy-session' : '';
 
   // Heurística local de seguridad
   const localAnomalies: InventoryAnomalyDetectionResult['anomaliesDetected'] = [];
@@ -4130,7 +4121,7 @@ export async function detectInventoryAnomaliesWithLuciana(
   if (!apiKey) return defaultResult;
 
   try {
-    const model = await getBestAvailableModel(apiKey);
+    const model = 'gemini-2.5-flash';
     const promptText = `Eres LUC-IA-NA, auditora forense de inventarios y activos industriales de Inteckno S.A.S. (especialistas en teleféricos y transporte por cable).
 Analiza los siguientes registros de movimiento de inventario contra el catálogo de productos:
 Registros: ${JSON.stringify(logs.slice(-15))}
@@ -4159,21 +4150,18 @@ Responde ÚNICAMENTE en formato JSON:
   "overallRiskLevel": "bajo" | "medio" | "alto" | "critico"
 }`;
 
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+    const res = await callLucianaProxy(
+      model,
       {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ text: promptText }] }],
-          generationConfig: {
-            temperature: 0.1,
-            maxOutputTokens: 1200,
-            responseMimeType: 'application/json',
-          },
-        }),
-        signal: AbortSignal.timeout(12000),
-      }
+        contents: [{ role: 'user', parts: [{ text: promptText }] }],
+        generationConfig: {
+          temperature: 0.1,
+          maxOutputTokens: 1200,
+          responseMimeType: 'application/json',
+        },
+      },
+      'engineering',
+      15000
     );
 
     if (!res.ok) return defaultResult;
@@ -4319,7 +4307,7 @@ export async function extractBOMFromPdfWithLuciana(
   mimeType: string,
   currentProducts: Product[]
 ): Promise<BOMExtractionResult> {
-  const apiKey = getGeminiApiKey();
+  const apiKey = isAiProxyAuthenticated() ? 'proxy-session' : '';
 
   const fallback: BOMExtractionResult = {
     projectNameSuggested: 'Mantenimiento Mayor STC',
@@ -4358,7 +4346,7 @@ export async function extractBOMFromPdfWithLuciana(
   if (!apiKey) return fallback;
 
   try {
-    const model = await getBestAvailableModel(apiKey);
+    const model = 'gemini-2.5-flash';
     const catalogSnippet = currentProducts.map((p) => ({
       id: p.id,
       sku: p.sku,
@@ -4408,34 +4396,31 @@ Responde ÚNICAMENTE en formato JSON estricto con esta estructura:
   "lucianaAnalysis": "string conciso sin asteriscos"
 }`;
 
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+    const res = await callLucianaProxy(
+      model,
       {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [
-            {
-              role: 'user',
-              parts: [
-                {
-                  inlineData: {
-                    mimeType: mimeType || 'application/pdf',
-                    data: pdfOrImageBase64.replace(/^data:[^;]+;base64,/, ''),
-                  },
+        contents: [
+          {
+            role: 'user',
+            parts: [
+              {
+                inlineData: {
+                  mimeType: mimeType || 'application/pdf',
+                  data: pdfOrImageBase64.replace(/^data:[^;]+;base64,/, ''),
                 },
-                { text: promptText },
-              ],
-            },
-          ],
-          generationConfig: {
-            temperature: 0.1,
-            maxOutputTokens: 2500,
-            responseMimeType: 'application/json',
+              },
+              { text: promptText },
+            ],
           },
-        }),
-        signal: AbortSignal.timeout(20000),
-      }
+        ],
+        generationConfig: {
+          temperature: 0.1,
+          maxOutputTokens: 2500,
+          responseMimeType: 'application/json',
+        },
+      },
+      'engineering',
+      35000
     );
 
     if (!res.ok) return fallback;
@@ -4503,7 +4488,7 @@ export async function identifyNameplateWithLuciana(
   products: Product[],
   equipment: EquipmentTool[]
 ): Promise<NameplateVisionResult> {
-  const apiKey = getGeminiApiKey();
+  const apiKey = isAiProxyAuthenticated() ? 'proxy-session' : '';
 
   const fallback: NameplateVisionResult = {
     serialNumber: 'DMT-DE-88349',
@@ -4532,7 +4517,7 @@ export async function identifyNameplateWithLuciana(
   if (!apiKey) return fallback;
 
   try {
-    const model = await getBestAvailableModel(apiKey);
+    const model = 'gemini-2.5-flash';
     const contextInfo = {
       equipos: equipment.map((e) => ({
         id: e.id,
@@ -4589,34 +4574,31 @@ Responde ÚNICAMENTE en formato JSON estricto:
   "lucianaVerdict": "string sin asteriscos"
 }`;
 
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+    const res = await callLucianaProxy(
+      model,
       {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [
-            {
-              role: 'user',
-              parts: [
-                {
-                  inlineData: {
-                    mimeType: 'image/jpeg',
-                    data: imageBase64.replace(/^data:[^;]+;base64,/, ''),
-                  },
+        contents: [
+          {
+            role: 'user',
+            parts: [
+              {
+                inlineData: {
+                  mimeType: 'image/jpeg',
+                  data: imageBase64.replace(/^data:[^;]+;base64,/, ''),
                 },
-                { text: promptText },
-              ],
-            },
-          ],
-          generationConfig: {
-            temperature: 0.1,
-            maxOutputTokens: 1200,
-            responseMimeType: 'application/json',
+              },
+              { text: promptText },
+            ],
           },
-        }),
-        signal: AbortSignal.timeout(15000),
-      }
+        ],
+        generationConfig: {
+          temperature: 0.1,
+          maxOutputTokens: 1200,
+          responseMimeType: 'application/json',
+        },
+      },
+      'engineering',
+      25000
     );
 
     if (!res.ok) return fallback;
@@ -4657,7 +4639,7 @@ export async function queryInventoryForensicWithLuciana(
   auditLogs: InventoryAuditLog[],
   products: Product[]
 ): Promise<string> {
-  const apiKey = getGeminiApiKey();
+  const apiKey = isAiProxyAuthenticated() ? 'proxy-session' : '';
   const q = userQuery.toLowerCase().trim();
 
   // Búsqueda inteligente en bitácora de movimientos
@@ -4727,7 +4709,7 @@ export async function queryInventoryForensicWithLuciana(
   }
 
   try {
-    const model = await getBestAvailableModel(apiKey);
+    const model = 'gemini-2.5-flash';
     const promptText = `Eres LUC-IA-NA, asistente y auditora de Almacén Técnico de Inteckno S.A.S.
 Responde de forma concisa, cálida, sin asteriscos de formato, a la siguiente pregunta del equipo:
 Pregunta: "${userQuery}"
@@ -4739,20 +4721,17 @@ Catálogo de productos:
 ${JSON.stringify(products.map((p) => ({ sku: p.sku, name: p.name, real: p.realStock, res: p.reservedStock, disp: p.availableStock, loc: p.locationName })))}
 `;
 
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+    const res = await callLucianaProxy(
+      model,
       {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ text: promptText }] }],
-          generationConfig: {
-            temperature: 0.2,
-            maxOutputTokens: 500,
-          },
-        }),
-        signal: AbortSignal.timeout(10000),
-      }
+        contents: [{ role: 'user', parts: [{ text: promptText }] }],
+        generationConfig: {
+          temperature: 0.2,
+          maxOutputTokens: 500,
+        },
+      },
+      'engineering',
+      15000
     );
 
     if (!res.ok) return 'No se pudo conectar con el motor de IA en este momento. Revisa el historial de auditoría tabular.';
@@ -4773,7 +4752,7 @@ export async function extractBOMWithLuciana(
   mimeType: string = 'application/pdf',
   filename: string = 'Plano-Ingenieria.pdf'
 ): Promise<{ success: boolean; revision: string; items: Array<{ sku?: string; name: string; qty: number; unit?: string; measures?: string; notes?: string }>; error?: string }> {
-  const apiKey = getGeminiApiKey();
+  const apiKey = isAiProxyAuthenticated() ? 'proxy-session' : '';
 
   if (!apiKey) {
     // Modo de contingencia sin API Key: Genera extracción simulada de plano típica de Inteckno
@@ -4790,7 +4769,7 @@ export async function extractBOMWithLuciana(
   }
 
   try {
-    const model = await getBestAvailableModel(apiKey);
+    const model = 'gemini-2.5-flash';
     const cleanBase64 = fileBase64.includes(',') ? fileBase64.split(',')[1] : fileBase64;
 
     const systemPrompt = `Eres LUC-IA-NA, especialista en Ingeniería Mecánica y de Teleféricos en Inteckno S.A.S.
@@ -4810,34 +4789,31 @@ Retorna EXCLUSIVAMENTE un objeto JSON válido con esta estructura exacta (sin ma
   ]
 }`;
 
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+    const res = await callLucianaProxy(
+      model,
       {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [
-            {
-              role: 'user',
-              parts: [
-                { text: systemPrompt },
-                {
-                  inlineData: {
-                    mimeType: mimeType.includes('pdf') ? 'application/pdf' : 'image/jpeg',
-                    data: cleanBase64,
-                  },
+        contents: [
+          {
+            role: 'user',
+            parts: [
+              { text: systemPrompt },
+              {
+                inlineData: {
+                  mimeType: mimeType.includes('pdf') ? 'application/pdf' : 'image/jpeg',
+                  data: cleanBase64,
                 },
-              ],
-            },
-          ],
-          generationConfig: {
-            temperature: 0.1,
-            maxOutputTokens: 2500,
-            responseMimeType: 'application/json',
+              },
+            ],
           },
-        }),
-        signal: AbortSignal.timeout(25000),
-      }
+        ],
+        generationConfig: {
+          temperature: 0.1,
+          maxOutputTokens: 2500,
+          responseMimeType: 'application/json',
+        },
+      },
+      'engineering',
+      35000
     );
 
     if (!res.ok) {
@@ -4883,8 +4859,8 @@ export async function generateWBSWithLuciana(
   lineOfBusiness: string = 'tuberias',
   serviceType: string = 'Ingeniería Mecánica STC'
 ): Promise<LucianaWBSTaskDraft[]> {
-  const apiKey = getGeminiApiKey();
-  const model = await getBestAvailableModel(apiKey);
+  const apiKey = isAiProxyAuthenticated() ? 'proxy-session' : '';
+  const model = 'gemini-2.5-flash';
 
   const promptText = `Eres LUC-IA-NA, Asistente de IA Senior especializada en Dirección de Proyectos de Sistemas de Transporte por Cable (Teleféricos) e Inspecciones END (MRT) para Inteckno S.A.S.
 Genera la Estructura de Desglose del Trabajo (EDT / WBS) jerárquica para el siguiente proyecto:
@@ -4913,19 +4889,17 @@ REGLAS DE NEGOCIO ESTRICTAS (TELEFÉRICOS):
   try {
     if (!apiKey) throw new Error('API key de Gemini no configurada');
 
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+    const res = await callLucianaProxy(
+      model,
       {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ text: promptText }] }],
-          generationConfig: {
-            temperature: 0.2,
-            responseMimeType: 'application/json',
-          },
-        }),
-      }
+        contents: [{ role: 'user', parts: [{ text: promptText }] }],
+        generationConfig: {
+          temperature: 0.2,
+          responseMimeType: 'application/json',
+        },
+      },
+      'engineering',
+      20000
     );
 
     if (!res.ok) throw new Error(`HTTP error ${res.status}`);

@@ -274,9 +274,8 @@ export const ExpensesModule: React.FC = () => {
       return;
     }
 
-    const apiKey = getGeminiApiKey();
-    if (!apiKey) {
-      setAiError('No has configurado tu Gemini API Key. Ingresa tu clave para que la IA lea la factura o agrégala a mano.');
+    if (!getGeminiApiKey()) {
+      setAiError('Inicia sesión con tu cuenta corporativa para analizar la factura mediante el Proxy Seguro de IA.');
       return;
     }
 
@@ -290,9 +289,9 @@ export const ExpensesModule: React.FC = () => {
     } catch (err: any) {
       console.error('Error al analizar factura con Gemini:', err);
       if (err.message === 'MISSING_API_KEY') {
-        setAiError('Ingresa tu Gemini API Key en "Configuración del Módulo" para leer la factura en vivo.');
+        setAiError('El secreto GEMINI_API_KEY debe estar configurado en Cloud Secret Manager por el administrador TI.');
       } else {
-        setAiError(`Error al conectar con Google Gemini: ${err.message || 'Verifica tu clave y conexión.'}`);
+        setAiError(`Error al conectar con Proxy IA: ${err.message || 'Verifica tu sesión y conexión.'}`);
       }
     } finally {
       setIsScanningAi(false);

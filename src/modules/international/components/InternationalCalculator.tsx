@@ -268,13 +268,12 @@ export const InternationalCalculator: React.FC<InternationalCalculatorProps> = (
 
   const handleSaveApiKey = async () => {
     setApiKeyTestResult({ testing: true });
-    const res = await testApiKey(apiKeyInput);
+    const res = await testApiKey();
     if (res.valid) {
-      saveGeminiApiKey(apiKeyInput);
-      setApiKeyTestResult({ testing: false, valid: true, message: '¡API Key de Google Gemini validada y guardada con éxito!' });
+      setApiKeyTestResult({ testing: false, valid: true, message: '¡Proxy Seguro de IA en Cloud Functions activo y autenticado!' });
       setTimeout(() => setIsApiKeyModalOpen(false), 1200);
     } else {
-      setApiKeyTestResult({ testing: false, valid: false, message: res.error || 'Clave de API inválida' });
+      setApiKeyTestResult({ testing: false, valid: false, message: res.error || 'No se pudo verificar el Proxy Cloud IA' });
     }
   };
 
@@ -1834,7 +1833,7 @@ export const InternationalCalculator: React.FC<InternationalCalculatorProps> = (
             <div className="flex items-center justify-between border-b pb-3">
               <div className="flex items-center gap-2 font-bold text-sm text-gray-900">
                 <Sparkles size={18} className="text-[#00668F]" />
-                <span>Configurar Google Gemini API Key</span>
+                <span>Estado del Proxy Seguro IA</span>
               </div>
               <button
                 onClick={() => setIsApiKeyModalOpen(false)}
@@ -1845,22 +1844,8 @@ export const InternationalCalculator: React.FC<InternationalCalculatorProps> = (
             </div>
 
             <p className="text-xs text-gray-600 leading-relaxed">
-              Inteckno ERP utiliza <strong>Google Gemini 2.5 Flash</strong> para el análisis inteligente de facturas, recomendación de embalaje industrial, clasificación arancelaria OMA y auditoría de normativas técnicas.
+              Las capacidades de comercio exterior, clasificación arancelaria OMA y análisis de embalaje operan mediante nuestro <strong>Proxy Seguro en Cloud Functions</strong> con credenciales resguardadas en Secret Manager.
             </p>
-
-            <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">Clave de API de Google AI Studio:</label>
-              <input
-                type="password"
-                value={apiKeyInput}
-                onChange={(e) => setApiKeyInput(e.target.value)}
-                placeholder="AIzaSy..."
-                className="w-full text-xs p-2.5 rounded-xl border border-gray-300 font-mono focus:outline-none focus:border-[#00668F]"
-              />
-              <span className="text-[10px] text-gray-400 mt-1 block">
-                La clave se almacena de forma segura en tu navegador y se comparte entre todos los módulos de IA del ERP.
-              </span>
-            </div>
 
             {apiKeyTestResult.message && (
               <div
@@ -1887,7 +1872,7 @@ export const InternationalCalculator: React.FC<InternationalCalculatorProps> = (
                 className="px-4 py-2 text-xs font-bold bg-[#00668F] hover:bg-[#005073] text-white rounded-xl shadow-xs transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
               >
                 {apiKeyTestResult.testing && <RefreshCw size={13} className="animate-spin" />}
-                <span>{apiKeyTestResult.testing ? 'Validando...' : 'Guardar y Validar'}</span>
+                <span>{apiKeyTestResult.testing ? 'Verificando...' : 'Verificar Proxy Cloud'}</span>
               </button>
             </div>
           </div>

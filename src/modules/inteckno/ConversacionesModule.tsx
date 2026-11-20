@@ -4784,63 +4784,11 @@ export const ConversacionesModule: React.FC = () => {
             <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-3.5 space-y-2 text-xs">
               <div className="flex items-center gap-1.5 font-bold text-gray-900">
                 <Sparkles size={14} className="text-[#00668F]" />
-                <span>¿Cómo obtener tu clave gratuita en 1 minuto?</span>
+                <span>Arquitectura Segura Zero-Trust (Proxy Cloud Functions)</span>
               </div>
-              <ol className="list-decimal list-inside text-gray-600 space-y-1 text-[11px] leading-relaxed">
-                <li>
-                  Ingresa a{' '}
-                  <a
-                    href="https://aistudio.google.com/app/apikey"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-[#00668F] font-bold underline inline-flex items-center gap-0.5 hover:text-[#005273]"
-                  >
-                    Google AI Studio (aistudio.google.com)
-                    <ExternalLink size={10} />
-                  </a>.
-                </li>
-                <li>Inicia sesión con tu cuenta de Google.</li>
-                <li>
-                  Haz clic en <strong>"Create API key"</strong> y elige <strong>"Create API key in new project"</strong> (para evitar bloqueos de organización en Google Cloud).
-                </li>
-                <li>Copia la clave generada y pégala a continuación.</li>
-              </ol>
-            </div>
-
-            {/* Input de la Clave */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold text-gray-700 flex items-center justify-between">
-                <span>Clave de API Gemini (API Key)</span>
-                {geminiKeyInput && (
-                  <span className="text-[10px] text-gray-400 font-normal">
-                    {geminiKeyInput.length} caracteres
-                  </span>
-                )}
-              </label>
-              <div className="relative">
-                <input
-                  type="text"
-                  value={geminiKeyInput}
-                  onChange={(e) => {
-                    setGeminiKeyInput(e.target.value);
-                    setTestResult(null);
-                  }}
-                  placeholder="AIzaSy..."
-                  className="w-full text-xs font-mono p-3 pr-9 rounded-xl border border-slate-200 focus:border-[#00668F] focus:outline-hidden bg-slate-50/50 text-gray-900"
-                />
-                {geminiKeyInput && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setGeminiKeyInput('');
-                      setTestResult(null);
-                    }}
-                    className="absolute right-2.5 top-3 text-gray-400 hover:text-gray-600 cursor-pointer"
-                  >
-                    <X size={14} />
-                  </button>
-                )}
-              </div>
+              <p className="text-gray-600 text-[11px] leading-relaxed">
+                Las claves de Google Gemini ya no se almacenan ni exponen en el navegador. Todas las transcripciones, diagnósticos fotográficos y resúmenes operan mediante nuestro Proxy autenticado en Cloud Functions respaldado por <strong>Secret Manager</strong> y auditoría <code>ai_audit_log</code>.
+              </p>
             </div>
 
             {/* Resultado de la prueba */}
@@ -4858,60 +4806,40 @@ export const ConversacionesModule: React.FC = () => {
                   <AlertTriangle size={16} className="text-rose-600 shrink-0 mt-0.5" />
                 )}
                 <div className="leading-relaxed">
-                  <strong className="block">{testResult.ok ? '¡Conexión Exitosa!' : 'Error de Conexión'}</strong>
+                  <strong className="block">{testResult.ok ? '¡Proxy Activo!' : 'Aviso de Estado'}</strong>
                   <span className="text-[11px]">{testResult.message}</span>
                 </div>
               </div>
             )}
 
             {/* Acciones */}
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-2 pt-3 border-t border-slate-100">
+            <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-100">
               <button
                 type="button"
                 onClick={async () => {
                   setTestingKey(true);
                   setTestResult(null);
                   try {
-                    const res = await testGeminiApiKey(geminiKeyInput);
+                    const res = await testGeminiApiKey();
                     setTestResult(res);
                   } finally {
                     setTestingKey(false);
                   }
                 }}
-                disabled={testingKey || !geminiKeyInput.trim()}
-                className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-100 text-gray-700 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40"
+                disabled={testingKey}
+                className="px-4 py-2.5 rounded-xl bg-[#00668F] hover:bg-[#005273] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40"
               >
-                {testingKey ? <Loader2 size={13} className="animate-spin text-[#00668F]" /> : <RefreshCw size={13} />}
-                <span>Probar Conexión</span>
+                {testingKey ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />}
+                <span>Verificar Conexión Proxy Cloud</span>
               </button>
 
-              <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
-                <button
-                  type="button"
-                  onClick={() => {
-                    saveGeminiApiKey('');
-                    setGeminiKeyInput('');
-                    setTestResult(null);
-                    notify('info', 'Clave Restablecida', 'Se eliminó la clave personalizada.');
-                  }}
-                  className="px-3 py-2.5 rounded-xl text-gray-500 hover:bg-slate-100 text-xs font-bold cursor-pointer"
-                >
-                  Restablecer
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    saveGeminiApiKey(geminiKeyInput);
-                    notify('success', 'Clave Guardada', 'La API Key de Gemini ha sido guardada y está activa.');
-                    setIsApiKeyModalOpen(false);
-                  }}
-                  disabled={!geminiKeyInput.trim()}
-                  className="px-5 py-2.5 rounded-xl bg-[#00668F] hover:bg-[#005273] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer shadow-sm active:scale-95 disabled:opacity-40"
-                >
-                  <Check size={14} />
-                  <span>Guardar Clave</span>
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => setIsApiKeyModalOpen(false)}
+                className="px-4 py-2.5 rounded-xl text-gray-600 hover:bg-slate-100 text-xs font-bold cursor-pointer"
+              >
+                Cerrar
+              </button>
             </div>
           </div>
         </div>

@@ -1,4 +1,4 @@
-import { getGeminiApiKey } from '../../../core/services/aiVisionExpenseService';
+import { proxyGeminiFetch, isAiProxyAuthenticated } from '../../../core/services/aiProxyClient';
 import {
   CargoPackage,
   UnitSystem,
@@ -93,13 +93,12 @@ export async function suggestPackagingAndFreight(
   unitSystem: UnitSystem
 ): Promise<AiPackagingRecommendation> {
   const metrics = calculateCargoMetrics(packages, unitSystem);
-  const apiKey = getGeminiApiKey();
 
   const isOversized = metrics.maxPackageLengthM > 5.8 || metrics.maxPackageHeightM > 2.35;
   const hasMoistureSensitive = packages.some((p) => p.moistureSensitive);
   const hasFragile = packages.some((p) => p.fragile);
 
-  if (apiKey) {
+  if (isAiProxyAuthenticated()) {
     try {
       const prompt = `Actúa como Director Experto en Logística Internacional y Embalaje Industrial para maquinaria pesada y Sistemas de Transporte por Cable (STC - Teleféricos).
 Analiza esta carga:
@@ -123,17 +122,15 @@ Responde ÚNICAMENTE en formato JSON con la siguiente estructura:
   "suggestedMeasures": "Recomendaciones específicas (ej: bolsas desecantes, trincaje con eslingas de 5T)"
 }`;
 
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: { responseMimeType: 'application/json', temperature: 0.2 },
-          }),
-        }
-      );
+      const res = await proxyGeminiFetch({
+        taskType: 'international',
+        model: 'gemini-2.5-flash',
+        body: {
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { responseMimeType: 'application/json', temperature: 0.2 },
+        },
+        timeoutMs: 30000,
+      });
 
       if (res.ok) {
         const json = await res.json();
@@ -246,9 +243,7 @@ export async function classifyHsCodeAndFta(
   destinationCountry: string,
   originCountry: string = 'Colombia'
 ): Promise<AiHsCodeRecommendation> {
-  const apiKey = getGeminiApiKey();
-
-  if (apiKey) {
+  if (isAiProxyAuthenticated()) {
     try {
       const prompt = `Actúa como Agente de Aduanas y Especialista en Nomenclatura Arancelaria de la Organización Mundial de Aduanas (OMA).
 Clasifica este producto para comercio exterior entre ${originCountry} y ${destinationCountry}:
@@ -276,17 +271,15 @@ Responde ÚNICAMENTE en JSON con esta estructura exacta:
   "rationale": "Justificación técnica aduanera de por qué clasifica en esta partida"
 }`;
 
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: { responseMimeType: 'application/json', temperature: 0.1 },
-          }),
-        }
-      );
+      const res = await proxyGeminiFetch({
+        taskType: 'international',
+        model: 'gemini-2.5-flash',
+        body: {
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { responseMimeType: 'application/json', temperature: 0.1 },
+        },
+        timeoutMs: 30000,
+      });
 
       if (res.ok) {
         const json = await res.json();
@@ -551,9 +544,7 @@ export async function auditComplianceWithAi(
   destinationCountry: string,
   equipmentType: string
 ): Promise<{ standards: ComplianceStandard[]; summary: string }> {
-  const apiKey = getGeminiApiKey();
-
-  if (apiKey) {
+  if (isAiProxyAuthenticated()) {
     try {
       const prompt = `Actúa como Auditor Técnico Internacional de Homologación Industrial y Sistemas de Transporte por Cable (STC - Teleféricos).
 Determina qué normas técnicas, directivas y certificaciones de seguridad son OBLIGATORIAS para importar, comisionar y operar en ${destinationCountry} el siguiente equipo:
@@ -577,17 +568,15 @@ Responde ÚNICAMENTE en JSON con la siguiente estructura:
   ]
 }`;
 
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: { responseMimeType: 'application/json', temperature: 0.1 },
-          }),
-        }
-      );
+      const res = await proxyGeminiFetch({
+        taskType: 'international',
+        model: 'gemini-2.5-flash',
+        body: {
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { responseMimeType: 'application/json', temperature: 0.1 },
+        },
+        timeoutMs: 30000,
+      });
 
       if (res.ok) {
         const json = await res.json();

@@ -199,26 +199,20 @@ export const UniversalModuleConfigModal: React.FC<UniversalModuleConfigModalProp
   };
 
   const handleSaveGeminiKey = async () => {
-    if (!geminiApiKey.trim()) {
-      storeApiKey('');
-      showToast('Clave API eliminada');
-      return;
-    }
     setGeminiTestStatus('testing');
     setGeminiErrorMsg('');
     try {
-      const res = await testApiKey(geminiApiKey.trim());
+      const res = await testApiKey();
       if (res.valid) {
-        storeApiKey(geminiApiKey.trim());
         setGeminiTestStatus('success');
-        showToast('✓ Clave API de Gemini validada y guardada');
+        showToast('✓ Proxy Seguro de IA en Cloud Functions activo');
       } else {
         setGeminiTestStatus('error');
-        setGeminiErrorMsg(res.error || 'La clave API no es válida o expiró.');
+        setGeminiErrorMsg(res.error || 'No se pudo verificar el Proxy IA Cloud.');
       }
     } catch (e: any) {
       setGeminiTestStatus('error');
-      setGeminiErrorMsg(e?.message || 'Error de conexión con Google Gemini.');
+      setGeminiErrorMsg(e?.message || 'Error de conexión con Proxy Cloud IA.');
     }
   };
 
@@ -330,34 +324,25 @@ export const UniversalModuleConfigModal: React.FC<UniversalModuleConfigModalProp
         {/* CONTENIDO PRINCIPAL */}
         <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4">
           
-          {/* VISTA ESPECIAL: PESTAÑA GEMINI IA EN GASTOS */}
+          {/* VISTA ESPECIAL: ESTADO DEL PROXY IA CLOUD EN MÓDULO */}
           {activeCatalogKey === 'gemini_ai_tab' && (
             <div className="space-y-4">
               <div className="p-4 rounded-2xl bg-indigo-50/60 space-y-2">
                 <div className="flex items-center gap-2 text-indigo-900 font-bold text-sm">
-                  <Key size={16} />
-                  <span>Conexión de IA para Lectura Automática de Facturas</span>
+                  <ShieldCheck size={16} />
+                  <span>Proxy Seguro de IA (Cloud Functions + Secret Manager)</span>
                 </div>
                 <p className="text-xs text-indigo-700 leading-relaxed font-medium">
-                  Inteckno ERP utiliza <strong>Google Gemini 3.5 Flash</strong> para digitalizar facturas y comprobantes al instante. Ingrese su API Key obtenida en Google AI Studio para activar la extracción inteligente en vivo.
+                  Por seguridad empresarial Zero-Trust, las claves de Google Gemini se resguardan exclusivamente en <strong>Google Cloud Secret Manager</strong>. No se requieren ni almacenan claves API en el navegador.
                 </p>
               </div>
 
               <div className="bg-slate-50 p-4.5 rounded-2xl space-y-3">
-                <label className="block text-xs font-bold text-slate-800">
-                  Google Gemini API Key
-                </label>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="password"
-                    value={geminiApiKey}
-                    onChange={(e) => {
-                      setGeminiApiKey(e.target.value);
-                      setGeminiTestStatus('idle');
-                    }}
-                    placeholder="AIzaSy..."
-                    className="flex-1 px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-xs font-mono focus:outline-hidden focus:border-[#00668F]"
-                  />
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-bold text-slate-800">Diagnóstico de Conexión Cloud IA</p>
+                    <p className="text-[11px] text-slate-500">Verifica disponibilidad del endpoint autenticado y cuota diaria asignada.</p>
+                  </div>
                   <button
                     type="button"
                     onClick={handleSaveGeminiKey}
@@ -365,11 +350,11 @@ export const UniversalModuleConfigModal: React.FC<UniversalModuleConfigModalProp
                     className="px-4 py-2.5 rounded-xl bg-[#00668F] hover:bg-[#005273] text-white font-bold text-xs shadow-xs cursor-pointer flex items-center gap-1.5 shrink-0"
                   >
                     {geminiTestStatus === 'testing' ? (
-                      <span>Validando...</span>
+                      <span>Verificando...</span>
                     ) : (
                       <>
                         <ShieldCheck size={14} />
-                        <span>Guardar & Probar</span>
+                        <span>Probar Proxy IA</span>
                       </>
                     )}
                   </button>
@@ -378,7 +363,7 @@ export const UniversalModuleConfigModal: React.FC<UniversalModuleConfigModalProp
                 {geminiTestStatus === 'success' && (
                   <div className="flex items-center gap-2 text-emerald-700 text-xs font-bold bg-emerald-50 p-2.5 rounded-xl">
                     <CheckCircle2 size={15} />
-                    <span>Conexión con Gemini 3.5 establecida con éxito. Listo para escanear facturas.</span>
+                    <span>Proxy Seguro Cloud Functions activo y autenticado.</span>
                   </div>
                 )}
 

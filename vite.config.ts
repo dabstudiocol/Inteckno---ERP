@@ -20,5 +20,12 @@ export default defineConfig({
   server: {
     port: 3000,
     open: false,
+    proxy: {
+      '/api/v1/ai': {
+        target: 'https://inteckno.web.app',
+        changeOrigin: true,
+        secure: true,
+      },
+    },
   }
 });

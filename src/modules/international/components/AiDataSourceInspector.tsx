@@ -526,7 +526,7 @@ export const AiDataSourceInspector: React.FC<AiDataSourceInspectorProps> = ({
                   {hasGeminiApiKey ? 'Google Gemini 2.5 Flash' : 'Motor Heurístico STC'}
                 </span>
                 <span className="text-[10px] text-slate-500 block">
-                  {hasGeminiApiKey ? 'API Cloud generativelanguage' : 'Modo local seguro en memoria'}
+                  {hasGeminiApiKey ? 'Proxy Seguro Cloud Functions' : 'Modo local seguro en memoria'}
                 </span>
               </div>
 

@@ -1,5 +1,5 @@
 import { GlobalOpportunity } from '../types';
-import { getGeminiApiKey } from '../../../core/services/aiVisionExpenseService';
+import { proxyGeminiFetch, isAiProxyAuthenticated } from '../../../core/services/aiProxyClient';
 import { getStoredTRM } from '../../../core/services/trmService';
 
 // Clave única v12 para purgar automáticamente cualquier registro anterior en caché
@@ -726,9 +726,8 @@ export async function scanOpportunitiesWithAi(
     }
   }
 
-  // 2. Si hay clave Gemini, enriquecer con licitaciones mundiales (Público + Privado en Europa, América, Asia, etc.)
-  const apiKey = getGeminiApiKey();
-  if (apiKey && (targetCountry !== 'Colombia' || searchQuery.trim().length > 0)) {
+  // 2. Si hay sesión activa en Proxy IA, enriquecer con licitaciones mundiales (Público + Privado en Europa, América, Asia, etc.)
+  if (isAiProxyAuthenticated() && (targetCountry !== 'Colombia' || searchQuery.trim().length > 0)) {
     try {
       const prompt = `Actúa como Director Internacional de Licitaciones para INTECKNO S.A.S. (https://inteckno.com/ - Especialistas en Sistemas de Transporte por Cable, teleféricos urbanos y turísticos, funiculares, recorte y empalmes de cable portador-tractor, fabricación de rodillos, poleas, rodamientos, casquillos, pinzas desembragables y mantenimiento electromecánico).
 
@@ -782,17 +781,15 @@ Genera ÚNICAMENTE un JSON con 2 oportunidades reales o pliegos técnicos estric
   ]
 }`;
 
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: { responseMimeType: 'application/json', temperature: 0.2 },
-          }),
-        }
-      );
+      const res = await proxyGeminiFetch({
+        taskType: 'international',
+        model: 'gemini-2.5-flash',
+        body: {
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { responseMimeType: 'application/json', temperature: 0.2 },
+        },
+        timeoutMs: 35000,
+      });
 
       if (res.ok) {
         const json = await res.json();

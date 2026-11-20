@@ -18,7 +18,7 @@
 
 | Fase | Sprints | Estado | Progreso |
 | :--- | :--- | :--- | :---: |
-| **FASE 0: Cimientos, Seguridad Zero-Trust y Datos Granulares** | `0.0` – `0.5` | EN PROGRESO (`0.2` completado) | 3 / 6 Sprints |
+| **FASE 0: Cimientos, Seguridad Zero-Trust y Datos Granulares** | `0.0` – `0.5` | EN PROGRESO (`0.3` completado) | 4 / 6 Sprints |
 | **FASE 1: Core Operativo y Financiero Conectado** | `1.1` – `1.6` | PENDIENTE | 0 / 6 Sprints |
 | **FASE 2: Dotación/EPP, HSEQ, EAM/CMMS, Metrología y EDMS/ETO** | `2.1` – `2.6` | PENDIENTE | 0 / 6 Sprints |
 | **FASE 3: Campo Offline PWA, Fiscal Real DIAN y BI Gerencial** | `3.1` – `3.4` | PENDIENTE | 0 / 4 Sprints |
@@ -61,10 +61,12 @@
 * **Despliegue tras aprobar:** NO auto-desplegado (requiere bootstrap previo de Email/Password + usuario `sistemas@inteckno.com` en Firebase Console y ejecución sincronizada de `firebase deploy --only hosting:inteckno,firestore:rules`).
 
 ### SPRINT 0.3 — Proxy Seguro de IA en Cloud Functions
-* [ ] Crear/ampliar endpoints autenticados con Firebase Auth JWT en `functions/src/` para proxy seguro hacia Gemini (chat LUC-IA-NA, extracción de documentos/RUT/pliegos, visión de comprobantes de gastos y análisis internacional).
-* [ ] Migrar `geminiChatService.ts`, `aiDocumentService.ts`, `aiVisionExpenseService.ts`, `internationalAiService.ts` y `lucianaService.ts` para consumir el proxy de `functions/` sin API keys expuestas en el cliente ni en `localStorage`.
-* [ ] Verificar enmascaramiento PII y registro de auditoría/cuota en `ai_audit_log`.
-* **Despliegue tras aprobar:** NO auto-desplegar; indicar comandos para `functions` + `hosting:inteckno` y configuración de secretos en Google Cloud/Firebase.
+* [x] Crear endpoints autenticados con Firebase Auth JWT (`Authorization: Bearer <ID Token>`) en `functions/src/` (`/api/v1/ai/gemini/health` y `/api/v1/ai/gemini/generate`) mediante `firebaseJwtAuth.ts` y `geminiProxyRoutes.ts`, integrados en `functions/src/index.ts` con Secret Manager `GEMINI_API_KEY` y CORS `Authorization`.
+* [x] Crear cliente único [`aiProxyClient.ts`](file:///C:/Users/david/OneDrive/Documents/inteckno-erp/src/core/services/aiProxyClient.ts) (con proxy `/api/v1/ai` en `vite.config.ts`) y migrar `geminiChatService.ts`, `aiDocumentService.ts`, `aiVisionExpenseService.ts`, `aiCalendarService.ts`, `dianRutParserService.ts`, `internationalAiService.ts`, `opportunityScannerService.ts` y `lucianaService.ts` (más vistas/modales de configuración UI) para consumir el proxy de `functions/` sin API keys expuestas en el cliente ni en `localStorage`.
+* [x] Implementar y verificar enmascaramiento PII (`piiMaskingService.ts`), limitación por minuto (30 req/min), cuota diaria atómica por rol en Firestore (`ai_quotas/{uid_YYYY-MM-DD}`) y trazabilidad inmutable de tokens/latencia en `ai_audit_log`.
+* **Archivos creados/modificados:** `functions/src/services/piiMaskingService.ts`, `functions/src/middleware/firebaseJwtAuth.ts`, `functions/src/routes/geminiProxyRoutes.ts`, `functions/src/index.ts`, `vite.config.ts`, `src/core/services/aiProxyClient.ts`, `src/core/services/geminiChatService.ts`, `src/core/services/aiVisionExpenseService.ts`, `src/core/services/aiDocumentService.ts`, `src/core/services/aiCalendarService.ts`, `src/core/services/lucianaService.ts`, `src/modules/billing/services/dianRutParserService.ts`, `src/modules/international/services/internationalAiService.ts`, `src/modules/international/services/opportunityScannerService.ts`, `src/components/common/UniversalModuleConfigModal.tsx`, `src/modules/expenses/ExpensesConfigModal.tsx`, `src/modules/expenses/ExpensesModule.tsx`, `src/modules/inteckno/ConversacionesModule.tsx`, `src/modules/international/components/InternationalCalculator.tsx`, `src/modules/international/components/AiDataSourceInspector.tsx`, `docs/auditoria-maestra/05_plan_ejecucion_y_progreso.md`.
+* **Build:** `tsc -p tsconfig.app.json --noEmit` (`0` errores) | `vite build` (`OK`, 1.78s) | `functions tsc` (`OK`, `0` errores).
+* **Despliegue tras aprobar:** NO auto-desplegado (requiere configurar secreto `GEMINI_API_KEY` en Secret Manager y ejecutar `firebase deploy --only functions,hosting:inteckno`).
 
 ### SPRINT 0.4 — Desmantelamiento de Mega-Documentos `erp_modules/*` y Eliminación de `localStorage`
 * [ ] Diseñar e implementar capa de repositorios granulares en Firestore (colecciones raíz por entidad maestra + subcolecciones por proyecto/activo según `03_arquitectura_maestra_to_be.md` §9.1).
