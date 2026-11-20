@@ -18,7 +18,7 @@
 
 | Fase | Sprints | Estado | Progreso |
 | :--- | :--- | :--- | :---: |
-| **FASE 0: Cimientos, Seguridad Zero-Trust y Datos Granulares** | `0.0` – `0.5` | EN PROGRESO (`0.4` completado) | 5 / 6 Sprints |
+| **FASE 0: Cimientos, Seguridad Zero-Trust y Datos Granulares** | `0.0` – `0.5` | COMPLETADA | 6 / 6 Sprints |
 | **FASE 1: Core Operativo y Financiero Conectado** | `1.1` – `1.6` | PENDIENTE | 0 / 6 Sprints |
 | **FASE 2: Dotación/EPP, HSEQ, EAM/CMMS, Metrología y EDMS/ETO** | `2.1` – `2.6` | PENDIENTE | 0 / 6 Sprints |
 | **FASE 3: Campo Offline PWA, Fiscal Real DIAN y BI Gerencial** | `3.1` – `3.4` | PENDIENTE | 0 / 4 Sprints |
@@ -81,14 +81,17 @@
 * **Despliegue tras aprobar:** NO auto-desplegado; entregar comandos (`firestore:rules`, `firestore:indexes`, `functions`, `hosting:inteckno`) y plan de ejecución de migración automática idempotente al primer arranque autenticado.
 
 ### SPRINT 0.5 — Asistente de Migración de Empresa Real, Saldos Iniciales y Retiro de `SEED_*`
-* [ ] Desacoplar `src/seed/intecknoData.ts` y `src/seed/officialSuppliersData.ts` del arranque productivo por defecto (solo carga explícita en entorno sandbox/demo si se solicita).
-* [ ] Implementar el **Asistente de Arranque y Saldos Iniciales** para migrar la empresa real desde Excel/papel:
-  * Consecutivos iniciales por tipo de documento.
-  * Stock físico inicial y costo promedio por SKU/bodega.
-  * Costos históricos acumulados de proyectos en curso (con fecha de corte).
-  * Saldos iniciales de vacaciones por colaborador a fecha de corte.
-  * Cartera abierta (CxC) y Cuentas por Pagar (CxP) iniciales.
-  * Fechas previas de última calibración de instrumentos y última entrega de dotación/EPP.
+* [x] Desacoplar `src/seed/intecknoData.ts` y `src/seed/officialSuppliersData.ts` del arranque productivo por defecto (`erpStore.tsx`, `RequisitionDetailModal.tsx`), moviendo `src/seed/*` a carga dinámica diferida (`loadDemoSandboxSeeds`) únicamente bajo confirmación explícita de `admin_sistemas` en Sandbox.
+* [x] Implementar el **Asistente de Arranque y Saldos Iniciales** ([`openingBalancesService.ts`](file:///C:/Users/david/OneDrive/Documents/inteckno-erp/src/core/services/openingBalancesService.ts) y [`OpeningBalancesWizardModule.tsx`](file:///C:/Users/david/OneDrive/Documents/inteckno-erp/src/modules/inteckno/OpeningBalancesWizardModule.tsx), conectado vía RBAC en `rbac.ts`, `App.tsx` y acceso rápido en `UserManagementModule.tsx`):
+  * [x] Consecutivos iniciales por tipo de documento (`OC`, `SOLPED`, `REM`, `FACT`, `DDR`, `OT`, `DSE`, `NIE`) en `counters/{key}`.
+  * [x] Stock físico inicial y costo promedio por SKU/bodega con asiento inmutable de apertura en `erp_kardex`.
+  * [x] Costos históricos acumulados de proyectos en curso (con fecha de corte y respaldo previo automático).
+  * [x] Saldos iniciales de vacaciones por colaborador a fecha de corte + última fecha de entrega de dotación legal (CST Art. 230) y EPP.
+  * [x] Cartera abierta (CxC → `milestones`) y Cuentas por Pagar (CxP → `purchase_orders`) iniciales.
+  * [x] Fechas previas de última calibración de instrumentos (`equipment`) con verificación real de vencimiento (cuarentena si vencido).
+* **Archivos creados/modificados:** `src/types/index.ts`, `src/core/services/openingBalancesService.ts`, `src/modules/inteckno/OpeningBalancesWizardModule.tsx`, `src/core/storage/erpStore.tsx`, `src/modules/procurement/components/RequisitionDetailModal.tsx`, `src/core/auth/rbac.ts`, `src/App.tsx`, `src/modules/inteckno/UserManagementModule.tsx`, `docs/auditoria-maestra/05_plan_ejecucion_y_progreso.md`.
+* **Build:** `npx tsc --noEmit` (`0` errores) | `npm run build` (`OK`, 1.55s; `intecknoData` separado en chunk lazy).
+* **Despliegue:** `firebase deploy --only hosting:inteckno`.
 
 ---
 
@@ -199,3 +202,4 @@
 * **2026-11-20 — Sprint 0.2 completado:** Implementada autenticación real Firebase Auth + eliminación de contraseñas quemadas + `firestore.rules` Zero-Trust + RBAC/Audit en Firestore; desplegado en vivo (`hosting:inteckno` y `firestore:rules`).
 * **2026-11-20 — Sprint 0.3 completado:** Implementado Proxy Seguro de IA en Cloud Functions (`aiApi`) con verificación JWT Firebase Auth, enmascaramiento PII, cuotas diarias `ai_quotas`, `ai_audit_log` y secreto `GEMINI_API_KEY` en Secret Manager; desplegado en vivo (`functions` y `hosting:inteckno`).
 * **2026-11-20 — Sprint 0.4 completado:** Desmantelamiento de mega-documentos `erp_modules/*` hacia repositorios granulares (`granularRepositories.ts`) y slices (`cloudGranularSync.ts`, `persistenceCache.ts`), concurrencia optimista `_version`, consecutivos atómicos `runTransaction` (`counters/{key}`), unificación de inventario a `erp_products`, migración de DIAN/Documentos/Cargos/Tabs dinámicos/Radar fuera de `localStorage`, reglas Zero-Trust para colecciones granulares e índices actualizados; `tsc` (`0`), `vite build` (2.29s), `functions` (`0`) y `firestore:rules --dry-run` aprobados.
+* **2026-11-20 — Sprint 0.5 completado (Cierre de Fase 0):** Desacoplo completo de `src/seed/*` del bundle de arranque (chunk diferido bajo demanda `loadDemoSandboxSeeds`) y construcción del Asistente de Arranque & Saldos Iniciales (`OpeningBalancesWizardModule.tsx` + `openingBalancesService.ts`) para consecutivos, inventario inicial/Kardex, costos históricos en proyectos, vacaciones y última dotación/EPP, cartera CxC/CxP y calibraciones metrológicas; `tsc` (`0`) y `vite build` (1.55s) aprobados.

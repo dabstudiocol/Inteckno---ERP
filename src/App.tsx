@@ -23,6 +23,7 @@ const UserProfileModule = React.lazy(() => import('./modules/inteckno/UserProfil
 const UserManagementModule = React.lazy(() => import('./modules/inteckno/UserManagementModule').then((m) => ({ default: m.UserManagementModule })));
 const CargosModule = React.lazy(() => import('./modules/inteckno/CargosModule').then((m) => ({ default: m.CargosModule })));
 const RequisitionsModule = React.lazy(() => import('./modules/requisitions/RequisitionsModule').then((m) => ({ default: m.RequisitionsModule })));
+const OpeningBalancesWizardModule = React.lazy(() => import('./modules/inteckno/OpeningBalancesWizardModule').then((m) => ({ default: m.OpeningBalancesWizardModule })));
 
 import { Forbidden403View } from './components/common/Forbidden403View';
 import { canUserAccessModule, getUserAccessibleAreas, useRbacSync } from './core/auth/rbac';
@@ -117,6 +118,13 @@ const MainContent: React.FC = () => {
           title: 'Administración de Usuarios TI',
           subtitle: 'Control de accesos, creación de cuentas y reseteo de contraseñas de personal',
           component: <UserManagementModule />,
+        };
+      case 'saldos-iniciales':
+      case 'onboarding-saldos':
+        return {
+          title: 'Asistente de Arranque & Saldos Iniciales',
+          subtitle: 'Migración operativa y financiera desde Excel/papel hacia Firestore sin datos de ejemplo',
+          component: <OpeningBalancesWizardModule />,
         };
 
       // 2. LA GESTIÓN COMERCIAL

@@ -36,6 +36,7 @@ import {
   UserCircle2,
   ShieldCheck,
   Radar,
+  Database,
 } from 'lucide-react';
 
 export interface ModuleDefinition {
@@ -62,6 +63,7 @@ export const ALL_AREAS: { [key in AreaId]: AreaInfo } = {
       { id: 'perfil', label: 'Mi Perfil', description: 'Datos personales, foto, teléfono y credenciales' },
       { id: 'requisiciones', label: 'Peticiones de Compra', description: 'Solicitar materiales, repuestos o servicios a Compras' },
       { id: 'usuarios-ti', label: 'Gestión Usuarios TI', description: 'Control de accesos y administración de cuentas' },
+      { id: 'saldos-iniciales', label: 'Arranque & Saldos Iniciales', description: 'Migración real: consecutivos, stock inicial, proyectos, vacaciones y cartera' },
     ],
   },
   comercial: {
@@ -96,7 +98,6 @@ export const ALL_AREAS: { [key in AreaId]: AreaInfo } = {
     modules: [
       { id: 'compras', label: 'Compras', description: 'Órdenes de compra y visto bueno de Gerencia General' },
       { id: 'inventario', label: 'Inventario', description: 'Existencias de repuestos críticos y herramientas' },
-      // Escáner QR integrado como modal transversal en Inventario (Regla 22)
     ],
   },
   talento: {
@@ -144,18 +145,22 @@ export const MODULE_ICONS: { [moduleId: string]: any } = {
   conversaciones: MessageSquare,
   documentos: FileText,
   calendario: Calendar,
-  actividades: CheckSquare,  cargos: Briefcase,
+  actividades: CheckSquare,
+  cargos: Briefcase,
   perfil: UserCircle2,
   requisiciones: ShoppingCart,
   'usuarios-ti': ShieldCheck,
+  'saldos-iniciales': Database,
 
   // Comercial
   crm: Briefcase,
-  contactos: Users,
+  contactos: Users,
+
   // Operaciones
   proyectos: FolderKanban,
   'registro-horas': Clock,
-  planeacion: CalendarRange,
+  planeacion: CalendarRange,
+
   // Abastecimiento
   compras: ShoppingCart,
   inventario: Package,
@@ -179,18 +184,16 @@ export const MODULE_ICONS: { [moduleId: string]: any } = {
   'leads-internacionales': Radar,
 };
 
+// Suppress unused imports kept for future icons
+void [BookOpen, TrendingUp, MessageCircle, Wrench, Hammer, Factory, Cog, FileCode2, SearchCheck];
+
 // MATRIZ DE PERMISOS POR ROL
 export const ROLE_PERMISSIONS: { [key in UserRole]: AreaId[] } = {
-  // SuperAdmins con acceso a los 7 pilares
   admin_sistemas: ['empresa', 'comercial', 'operaciones', 'abastecimiento', 'talento', 'financiera', 'internacional'],
   gerente_general: ['empresa', 'comercial', 'operaciones', 'abastecimiento', 'talento', 'financiera', 'internacional'],
   gerente_administrativa: ['empresa', 'comercial', 'operaciones', 'abastecimiento', 'talento', 'financiera', 'internacional'],
-
-  // Comercial & Internacional
   coord_comercial: ['empresa', 'comercial', 'internacional'],
   asistente_negocios_internacionales: ['empresa', 'comercial', 'internacional'],
-
-  // Operaciones & Campo
   gerente_proyectos: ['empresa', 'operaciones'],
   lider_proyectos: ['empresa', 'operaciones'],
   lider_ingenieria: ['empresa', 'operaciones'],
@@ -200,19 +203,13 @@ export const ROLE_PERMISSIONS: { [key in UserRole]: AreaId[] } = {
   auxiliar_tecnico: ['empresa', 'operaciones'],
   practicante_ingenieria: ['empresa', 'operaciones'],
   conductor: ['empresa', 'operaciones', 'abastecimiento'],
-
-  // Compras & Bodega
   coord_compras: ['empresa', 'abastecimiento'],
   almacenista: ['empresa', 'abastecimiento'],
-
-  // SST & Talento
   hseq: ['empresa', 'talento', 'operaciones'],
   auxiliar_sst: ['empresa', 'talento', 'operaciones'],
   gestor_ambiental: ['empresa', 'talento', 'operaciones'],
   coord_talento_humano: ['empresa', 'talento'],
   auxiliar_talento_humano: ['empresa', 'talento'],
-
-  // Administración & Finanzas
   coord_administrativo: ['empresa', 'financiera', 'talento'],
   auxiliar_administrativo: ['empresa', 'talento', 'financiera'],
   contador_externo: ['empresa', 'financiera'],
@@ -233,6 +230,7 @@ const MODULE_ID_ALIASES: Record<string, string> = {
   'codigo-barras': 'inventario',
   'activos': 'inventario',
   'leads-internacionales': 'radar-oportunidades',
+  'onboarding-saldos': 'saldos-iniciales',
 };
 
 export function resolveCanonicalModuleId(moduleId: string): string {
@@ -242,7 +240,6 @@ export function resolveCanonicalModuleId(moduleId: string): string {
 export function getUserAccessibleAreas(role: UserRole): AreaInfo[] {
   const allowedAreaIds = ROLE_PERMISSIONS[role] || ['empresa'];
   const areasToInspect = new Set<AreaId>(allowedAreaIds);
-  // Incluir áreas donde el administrador haya otorgado permisos personalizados en Firestore
   const custom = getCustomRbacMatrix()[role];
   if (custom) {
     Object.entries(custom).forEach(([modId, level]) => {
@@ -271,6 +268,7 @@ export function canUserAccessModule(role: UserRole, moduleId: string): boolean {
   const canonicalId = resolveCanonicalModuleId(moduleId);
   if (canonicalId === 'perfil') return true;
   if (canonicalId === 'usuarios-ti' && role === 'admin_sistemas') return true;
+  if (canonicalId === 'saldos-iniciales' && role === 'admin_sistemas') return true;
   return getEffectiveModulePermission(role, canonicalId) !== 'none';
 }
 
@@ -292,7 +290,6 @@ export function findAreaOfModule(moduleId: string): AreaId {
   return 'empresa';
 }
 
-// Niveles de acceso granular para matriz de gobierno RBAC
 export type PermissionLevel = 'none' | 'read' | 'write' | 'admin';
 
 export interface ModulePermissionInfo {
@@ -302,7 +299,6 @@ export interface ModulePermissionInfo {
   areaName: string;
 }
 
-// Retorna la lista plana de todos los modulos del ERP
 export function getAllSystemModules(): ModulePermissionInfo[] {
   const list: ModulePermissionInfo[] = [];
   (Object.keys(ALL_AREAS) as AreaId[]).forEach((areaKey) => {
@@ -330,13 +326,21 @@ export function hasBaseRoleAreaAccess(role: UserRole, moduleId: string): boolean
       'coord_talento_humano',
     ].includes(role);
   }
+  if (canonicalId === 'saldos-iniciales') {
+    return [
+      'admin_sistemas',
+      'gerente_general',
+      'gerente_administrativa',
+      'coord_administrativo',
+      'contador_externo',
+    ].includes(role);
+  }
   const allowedAreaIds = ROLE_PERMISSIONS[role] || ['empresa'];
   return allowedAreaIds.some((areaId) =>
     Boolean(ALL_AREAS[areaId]?.modules.some((m) => m.id === canonicalId))
   );
 }
 
-// Calcula nivel por defecto segun el rol y el modulo (Principio de Menor Privilegio)
 export function getDefaultPermissionLevel(role: UserRole, moduleId: string): PermissionLevel {
   const canonicalId = resolveCanonicalModuleId(moduleId);
   if (canonicalId === 'perfil') return 'write';
@@ -347,11 +351,14 @@ export function getDefaultPermissionLevel(role: UserRole, moduleId: string): Per
     if (role === 'coord_talento_humano') return 'write';
     return 'none';
   }
+  if (canonicalId === 'saldos-iniciales') {
+    if (role === 'coord_administrativo' || role === 'contador_externo') return 'write';
+    return 'none';
+  }
 
   const hasAccess = hasBaseRoleAreaAccess(role, canonicalId);
   if (!hasAccess) return 'none';
 
-  // Principio de Menor Privilegio por rol operativo/auxiliar
   if (role === 'tecnico_stc') {
     if (['conversaciones', 'calendario', 'actividades', 'requisiciones', 'registro-horas'].includes(canonicalId)) {
       return 'write';
@@ -400,7 +407,6 @@ export function getDefaultPermissionLevel(role: UserRole, moduleId: string): Per
     return 'read';
   }
 
-  // Coordinadores y líderes con autoridad sobre sus pilares
   if (['lider_proyectos', 'gerente_proyectos', 'lider_ingenieria', 'coord_talento_humano', 'coord_compras', 'coord_comercial', 'coord_administrativo'].includes(role)) {
     return 'admin';
   }
@@ -410,7 +416,6 @@ export function getDefaultPermissionLevel(role: UserRole, moduleId: string): Per
   return 'read';
 }
 
-// Matriz personalizada de permisos RBAC sincronizada con Cloud Firestore (rbac_policies/{roleId})
 let cloudRbacMatrix: Record<string, Record<string, PermissionLevel>> = {};
 let rbacVersion = 0;
 const rbacListeners = new Set<(v: number) => void>();
@@ -494,7 +499,6 @@ export function useRbacSync(): number {
   return ver;
 }
 
-// Guarda ajustes en la matriz de permisos directamente en Cloud Firestore (rbac_policies/{roleId})
 export async function saveCustomRbacMatrix(
   matrix: Record<string, Record<string, PermissionLevel>>,
   updatedBy = ''
@@ -528,7 +532,6 @@ export async function saveCustomRbacMatrix(
   }
 }
 
-// Obtiene el permiso efectivo para un rol y modulo especifico
 export function getEffectiveModulePermission(role: UserRole, moduleId: string): PermissionLevel {
   const canonicalId = resolveCanonicalModuleId(moduleId);
   const custom = getCustomRbacMatrix();
@@ -537,7 +540,6 @@ export function getEffectiveModulePermission(role: UserRole, moduleId: string): 
   }
   return getDefaultPermissionLevel(role, canonicalId);
 }
-
 
 export interface SystemHubSubModule {
   id: string;
@@ -575,6 +577,7 @@ export const SYSTEM_HUBS: SystemHub[] = [
       { id: 'calendario', label: 'Calendario de Visitas', shortLabel: 'Calendario', description: 'Cronograma de visitas a campo e hitos', icon: Calendar },
       { id: 'actividades', label: 'Actividades & Tareas', shortLabel: 'Tareas', description: 'To-Dos y compromisos operativos', icon: CheckSquare },
       { id: 'requisiciones', label: 'Pedir Materiales (SOLPED)', shortLabel: 'SOLPED', description: 'Solicitudes de materiales y repuestos', icon: ShoppingCart },
+      { id: 'saldos-iniciales', label: 'Arranque & Saldos Iniciales', shortLabel: 'Saldos Iniciales', description: 'Migración real de empresa y saldos iniciales', icon: Database },
     ],
   },
   {

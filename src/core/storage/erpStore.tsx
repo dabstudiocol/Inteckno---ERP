@@ -152,13 +152,37 @@ import {
   UserPreferences,
   InventoryAuditLog,  SstInspectionRecord,  InventoryWriteOffRequest,  JobPosition,  JobApplicationCandidate,} from '../../types';
 import { INITIAL_JOB_POSITIONS } from '../../modules/inteckno/CargosModule';
-import {
-  SEED_USERS,
-  SEED_PARTNERS,
-  SEED_EQUIPMENT,
-  SEED_CONTACTS,
-  SEED_CHAT_GROUPS,
-} from '../../seed/intecknoData';
+
+const DEFAULT_UNAUTHENTICATED_USER: User = {
+  id: 'guest',
+  name: 'Sesión No Autenticada',
+  email: '',
+  role: 'tecnico_stc',
+  roleLabel: 'Sin Sesión',
+  department: '',
+  avatar: 'IT',
+  avatarColor: '#00668F',
+  competencies: [],
+  hseqStatus: 'pending',
+  hseqExpiresAt: '',
+  canWorkHeights: false,
+  isActive: true,
+  phone: '',
+  bloodType: 'O+',
+};
+
+const DEFAULT_CHAT_GROUPS: ChatGroup[] = [
+  {
+    id: 'general',
+    name: 'Chat General Inteckno',
+    description: 'Canal institucional para comunicación operativa de toda la empresa',
+    createdBy: 'system',
+    category: 'general',
+    isDirect: false,
+    members: [],
+    createdAt: new Date().toISOString(),
+  },
+];
 import { BusinessRulesEngine } from '../rules/businessRules';
 import { domainEventBus } from '../events/eventBus';
 import { playNotificationSound } from '../../utils/sound';
@@ -702,6 +726,10 @@ export interface ErpContextType extends ErpState {
   updateEmployee: (id: string, data: Partial<EmployeeRecord>) => void;
   deleteEmployee: (id: string) => void;
   seedEmployeesFromUsers: () => void;
+  upsertEquipment: (eq: EquipmentTool) => void;
+  upsertPurchaseOrderRecord: (po: PurchaseOrder) => void;
+  upsertMilestoneRecord: (m: BillingMilestone) => void;
+  loadDemoSandboxSeeds: () => Promise<{ loaded: boolean; message: string }>;
   requestPayrollNovelty: (novelty: Omit<PayrollNovelty, 'id' | 'status' | 'requestedAt'>) => { success: boolean; id?: string };
   approvePayrollNovelty: (id: string, approverName: string) => void;
   rejectPayrollNovelty: (id: string, approverName: string, reason?: string) => void;
@@ -968,14 +996,14 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [state, setState] = useState<ErpState>(() => {
     const defaultState: ErpState = {
       isAuthenticated: false,
-      currentUser: SEED_USERS[0], // Gustavo Mejía
+      currentUser: DEFAULT_UNAUTHENTICATED_USER,
       activeModuleId: 'proyectos',
-      users: SEED_USERS,
+      users: [],
       projects: [],
       tasks: [],
-      partners: SEED_PARTNERS,
+      partners: [],
       products: [],
-      equipment: SEED_EQUIPMENT,
+      equipment: [],
       purchaseOrders: [],
       requisitions: [],
       milestones: [],
@@ -984,9 +1012,9 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ddrs: [],
       notifications: [],
       opportunities: [],
-      contacts: SEED_CONTACTS,
+      contacts: [],
       chatMessages: [],
-      chatGroups: SEED_CHAT_GROUPS,
+      chatGroups: DEFAULT_CHAT_GROUPS,
       activeChatChannelId: 'general',
       activeChatToast: null,
       activeCalendarToast: null,
@@ -995,13 +1023,13 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       todos: [],
       calendarEvents: [],
       leads: [],
-      employees: buildInitialEmployeesFromUsers(SEED_USERS),
+      employees: [],
       novelties: [],
       remissions: [],
       inventoryAuditLogs: [],
       inventoryWriteOffs: [],
       sstInspections: [],
-      jobPositions: INITIAL_JOB_POSITIONS,
+      jobPositions: [],
       candidates: [],
     };
 
@@ -1034,62 +1062,31 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           activeUser = cleanParsedUser;
         }
 
-        const seedUsers = defaultState.users.filter((su) => !isEntityDeletedPermanent(su.id, su.email));
-        const mergedUsers: User[] = (parsed.users && Array.isArray(parsed.users) ? parsed.users : seedUsers)
+        const mergedUsers: User[] = (Array.isArray(parsed.users) ? parsed.users : [])
           .filter((u: User) => !isEntityDeletedPermanent(u?.id, u?.email))
-          .map((u: User) => {
-          const seed = seedUsers.find((su) => su.id === u.id || su.email?.toLowerCase() === u.email?.toLowerCase());
-          return {
-            ...seed,
+          .map((u: User) => ({
             ...u,
-            name: u.name || seed?.name || '',
-            nationalId: u.nationalId || (u as any)?.cedula || seed?.nationalId || '',
-            email: u.email || seed?.email || '',
-            jobPositionId: u.jobPositionId || seed?.jobPositionId,
-            jobPosition: u.jobPosition || seed?.jobPosition,
-            role: (u.email === 'sistemas@inteckno.com' ? 'admin_sistemas' : (u.role || seed?.role || 'tecnico_stc')) as User['role'],
-            roleLabel: u.email === 'sistemas@inteckno.com' ? 'Administrador de Sistemas & TI' : (u.roleLabel || seed?.roleLabel || ''),
-            department: u.department || seed?.department || 'Ingeniería y Proyectos',
-            birthDate: u.birthDate || seed?.birthDate,
-            bloodType: u.bloodType || seed?.bloodType || 'O+',
-            phone: u.phone !== undefined ? u.phone : seed?.phone,
-            address: u.address !== undefined ? u.address : seed?.address,
-            city: u.city !== undefined ? u.city : seed?.city,
-            emergencyContactName: u.emergencyContactName !== undefined ? u.emergencyContactName : seed?.emergencyContactName,
-            emergencyContactPhone: u.emergencyContactPhone !== undefined ? u.emergencyContactPhone : seed?.emergencyContactPhone,
-            photoUrl: u.photoUrl !== undefined ? u.photoUrl : (seed?.photoUrl || ''),
-            avatar: u.avatar || seed?.avatar || '',
-            avatarColor: u.avatarColor || seed?.avatarColor || '#0078D4',
-            isActive: u.isActive !== undefined ? u.isActive : (seed?.isActive ?? true),
-            preferences: u.preferences || seed?.preferences,
+            name: u.name || '',
+            nationalId: u.nationalId || (u as any)?.cedula || '',
+            email: u.email || '',
+            role: (u.email === 'sistemas@inteckno.com' ? 'admin_sistemas' : (u.role || 'tecnico_stc')) as User['role'],
+            roleLabel: u.email === 'sistemas@inteckno.com' ? 'Administrador de Sistemas & TI' : (u.roleLabel || ''),
+            department: u.department || 'Ingeniería y Proyectos',
+            bloodType: u.bloodType || 'O+',
+            photoUrl: u.photoUrl || '',
+            avatar: u.avatar || '',
+            avatarColor: u.avatarColor || '#0078D4',
+            isActive: u.isActive !== undefined ? u.isActive : true,
             verifiedSkills: u.verifiedSkills || [],
             certifications: u.certifications || [],
-            professionalProfile: u.professionalProfile || seed?.professionalProfile,
-            lucianaImprovementPlan: u.lucianaImprovementPlan || seed?.lucianaImprovementPlan,
-          };
-        });
-
-        seedUsers.forEach((su) => {
-          if (
-            (!isEntityDeletedPermanent(su.id, su.email) || su.email.toLowerCase() === 'sistemas@inteckno.com') &&
-            !mergedUsers.some((mu) => mu.id === su.id || mu.email.toLowerCase() === su.email.toLowerCase())
-          ) {
-            mergedUsers.push(su);
-          }
-        });
-
-        // Garantía absoluta: el usuario Sistemas Inteckno siempre debe estar presente
-        const sistemasSeed = SEED_USERS.find((su) => su.email === 'sistemas@inteckno.com');
-        if (sistemasSeed && !mergedUsers.some((u) => u.email.toLowerCase() === 'sistemas@inteckno.com')) {
-          mergedUsers.unshift(sistemasSeed);
-        }
+          }));
 
         const resolvedActiveUser =
           (activeUser?.id && mergedUsers.find((u) => u.id === activeUser.id)) ||
           mergedUsers[0] ||
           defaultState.currentUser;
 
-        // Cargar registros saneados filtrando eliminados permanentemente
+        // Cargar registros saneados sin reinyectar datos ficticios de SEED_*
         return {
           ...defaultState,
           ...parsed,
@@ -1101,9 +1098,9 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           activeCalendarToast: null,
           projects: Array.isArray(parsed.projects) ? parsed.projects.filter((x: any) => !isEntityDeletedPermanent(x?.id)) : [],
           tasks: Array.isArray(parsed.tasks) ? parsed.tasks.filter((x: any) => !isEntityDeletedPermanent(x?.id)) : [],
-          partners: (Array.isArray(parsed.partners) ? parsed.partners : SEED_PARTNERS).filter((x: any) => !isEntityDeletedPermanent(x?.id)),
+          partners: Array.isArray(parsed.partners) ? parsed.partners.filter((x: any) => !isEntityDeletedPermanent(x?.id)) : [],
           products: Array.isArray(parsed.products) ? parsed.products.filter((x: any) => !isEntityDeletedPermanent(x?.id)) : [],
-          equipment: (Array.isArray(parsed.equipment) ? parsed.equipment : SEED_EQUIPMENT).filter((x: any) => !isEntityDeletedPermanent(x?.id)),
+          equipment: Array.isArray(parsed.equipment) ? parsed.equipment.filter((x: any) => !isEntityDeletedPermanent(x?.id)) : [],
           purchaseOrders: Array.isArray(parsed.purchaseOrders) ? parsed.purchaseOrders.filter((x: any) => !isEntityDeletedPermanent(x?.id)) : [],
           requisitions: Array.isArray(parsed.requisitions) ? parsed.requisitions.filter((x: any) => !isEntityDeletedPermanent(x?.id)) : [],
           milestones: Array.isArray(parsed.milestones) ? parsed.milestones.filter((x: any) => !isEntityDeletedPermanent(x?.id)) : [],
@@ -1112,10 +1109,10 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           ddrs: Array.isArray(parsed.ddrs) ? parsed.ddrs.filter((x: any) => !isEntityDeletedPermanent(x?.id)) : [],
           notifications: Array.isArray(parsed.notifications) ? parsed.notifications : [],
           opportunities: Array.isArray(parsed.opportunities) ? parsed.opportunities.filter((x: any) => !isEntityDeletedPermanent(x?.id)) : [],
-          contacts: (Array.isArray(parsed.contacts) ? parsed.contacts : SEED_CONTACTS).filter((x: any) => !isEntityDeletedPermanent(x?.id)),
+          contacts: Array.isArray(parsed.contacts) ? parsed.contacts.filter((x: any) => !isEntityDeletedPermanent(x?.id)) : [],
           chatMessages: Array.isArray(parsed.chatMessages) ? parsed.chatMessages : [],
           chatGroups: sanitizeAndFilterChatGroups(
-            Array.isArray(parsed.chatGroups) ? parsed.chatGroups : SEED_CHAT_GROUPS,
+            Array.isArray(parsed.chatGroups) ? parsed.chatGroups : DEFAULT_CHAT_GROUPS,
             Array.isArray(parsed.projects) ? parsed.projects.filter((x: any) => !isEntityDeletedPermanent(x?.id)) : [],
             true
           ),
@@ -1123,7 +1120,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           todos: Array.isArray(parsed.todos) ? parsed.todos.filter((x: any) => !isEntityDeletedPermanent(x?.id)) : [],
           calendarEvents: Array.isArray(parsed.calendarEvents) ? parsed.calendarEvents.filter((x: any) => !isEntityDeletedPermanent(x?.id)) : [],
           leads: Array.isArray(parsed.leads) ? parsed.leads.filter((x: any) => !isEntityDeletedPermanent(x?.id)) : [],
-          employees: (Array.isArray(parsed.employees) ? parsed.employees : buildInitialEmployeesFromUsers(mergedUsers)).filter(
+          employees: (Array.isArray(parsed.employees) ? parsed.employees : []).filter(
             (x: any) => !isEntityDeletedPermanent(x?.id, x?.email) && !isEntityDeletedPermanent(x?.userId)
           ),
           novelties: Array.isArray(parsed.novelties) ? parsed.novelties.filter((x: any) => !isEntityDeletedPermanent(x?.id)) : [],
@@ -1397,20 +1394,20 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             );
             if (validCloudEmployees.length > 0) {
               next.employees = mergeEntitiesNonDestructive(validCloudEmployees, prev.employees);
-            } else if (!next.employees || next.employees.length === 0) {
-              const autoSeeded = buildInitialEmployeesFromUsers(
-                (next.users && next.users.length > 0 ? next.users : SEED_USERS).filter(
-                  (u) => !isEntityDeletedPermanent(u.id, u.email)
-                )
+            } else if ((!next.employees || next.employees.length === 0) && next.users && next.users.length > 0) {
+              const autoFromCloudUsers = buildInitialEmployeesFromUsers(
+                next.users.filter((u) => !isEntityDeletedPermanent(u.id, u.email))
               );
-              next.employees = autoSeeded;
-              syncModuleToCloud('hr', {
-                employees: autoSeeded,
-                novelties: cloudData.hr.novelties || [],
-                sstInspections: cloudData.hr.sstInspections || [],
-                jobPositions: cloudData.hr.jobPositions || [],
-                candidates: cloudData.hr.candidates || [],
-              }, prev.currentUser?.id || 'USR-01').catch(console.warn);
+              next.employees = autoFromCloudUsers;
+              if (autoFromCloudUsers.length > 0) {
+                syncModuleToCloud('hr', {
+                  employees: autoFromCloudUsers,
+                  novelties: cloudData.hr.novelties || [],
+                  sstInspections: cloudData.hr.sstInspections || [],
+                  jobPositions: cloudData.hr.jobPositions || [],
+                  candidates: cloudData.hr.candidates || [],
+                }, prev.currentUser?.id || 'USR-01').catch(console.warn);
+              }
             }
             hasChanges = true;
           }
@@ -6240,14 +6237,14 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const targetGroup = state.chatGroups.find((g) => g.id === targetChannel);
       const channelName = targetGroup ? targetGroup.name : 'Chat General';
 
-      let sender = SEED_USERS.find((u) => u.id !== state.currentUser.id);
+      let sender = state.users.find((u) => u.id !== state.currentUser.id);
       if (targetGroup?.isDirect) {
         const otherId = targetGroup.members.find((m) => m !== state.currentUser.id);
-        const partner = SEED_USERS.find((u) => u.id === otherId);
+        const partner = state.users.find((u) => u.id === otherId);
         if (partner) sender = partner;
       }
 
-      if (!sender) sender = SEED_USERS[1];
+      if (!sender) sender = state.users[0] || state.currentUser;
 
       const sampleReplies = [
         'Copiado. Recibido el reporte, procedo con la validación de campo.',
@@ -7465,7 +7462,10 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const seedEmployeesFromUsers = useCallback(() => {
     setState((prev) => {
-      const initialFromUsers = buildInitialEmployeesFromUsers(prev.users && prev.users.length > 0 ? prev.users : SEED_USERS);
+      if (!prev.users || prev.users.length === 0) {
+        return prev;
+      }
+      const initialFromUsers = buildInitialEmployeesFromUsers(prev.users);
       syncModuleToCloud('hr', {
         employees: initialFromUsers,
         novelties: prev.novelties || [],
@@ -7478,8 +7478,57 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         employees: initialFromUsers,
       };
     });
-    notify('success', 'Directorio de Personal Inicializado', 'Se han importado los colaboradores base desde el equipo corporativo.');
+    notify('success', 'Directorio de Personal Sincronizado', 'Se actualizaron fichas técnicas desde usuarios reales registrados.');
   }, [notify]);
+
+  const upsertEquipment = useCallback((eq: EquipmentTool) => {
+    setState((prev) => {
+      const exists = prev.equipment.some((item) => item.id === eq.id);
+      const nextEq = exists
+        ? prev.equipment.map((item) => (item.id === eq.id ? eq : item))
+        : [eq, ...prev.equipment];
+      return { ...prev, equipment: nextEq };
+    });
+    upsertGranularDoc(GRANULAR_COLLECTIONS.equipment, eq, state.currentUser?.id).catch(console.warn);
+  }, [state.currentUser?.id]);
+
+  const upsertPurchaseOrderRecord = useCallback((po: PurchaseOrder) => {
+    setState((prev) => {
+      const exists = prev.purchaseOrders.some((p) => p.id === po.id);
+      const nextPOs = exists
+        ? prev.purchaseOrders.map((p) => (p.id === po.id ? po : p))
+        : [po, ...prev.purchaseOrders];
+      return { ...prev, purchaseOrders: nextPOs };
+    });
+    upsertGranularDoc(GRANULAR_COLLECTIONS.purchaseOrders, po, state.currentUser?.id).catch(console.warn);
+  }, [state.currentUser?.id]);
+
+  const upsertMilestoneRecord = useCallback((m: BillingMilestone) => {
+    setState((prev) => {
+      const exists = prev.milestones.some((ms) => ms.id === m.id);
+      const nextMilestones = exists
+        ? prev.milestones.map((ms) => (ms.id === m.id ? m : ms))
+        : [m, ...prev.milestones];
+      return { ...prev, milestones: nextMilestones };
+    });
+    upsertGranularDoc(GRANULAR_COLLECTIONS.milestones, m, state.currentUser?.id).catch(console.warn);
+  }, [state.currentUser?.id]);
+
+  const loadDemoSandboxSeeds = useCallback(async (): Promise<{ loaded: boolean; message: string }> => {
+    if (state.currentUser?.role !== 'admin_sistemas') {
+      return { loaded: false, message: 'Solo Administrador de Sistemas puede cargar datos de prueba Sandbox.' };
+    }
+    const seedMod = await import('../../seed/intecknoData');
+    setState((prev) => ({
+      ...prev,
+      partners: mergeEntitiesNonDestructive(prev.partners, seedMod.SEED_PARTNERS),
+      equipment: mergeEntitiesNonDestructive(prev.equipment, seedMod.SEED_EQUIPMENT),
+      contacts: mergeEntitiesNonDestructive(prev.contacts, seedMod.SEED_CONTACTS),
+      chatGroups: mergeEntitiesNonDestructive(prev.chatGroups, seedMod.SEED_CHAT_GROUPS),
+    }));
+    notify('info', 'Semillas Sandbox Cargadas', 'Catálogos de demostración cargados explícitamente bajo demanda.');
+    return { loaded: true, message: 'Semillas de demostración cargadas bajo demanda (entorno Sandbox).' };
+  }, [state.currentUser?.role, notify]);
 
   const requestPayrollNovelty = useCallback(
     (noveltyData: Omit<PayrollNovelty, 'id' | 'status' | 'requestedAt'>): { success: boolean; id?: string } => {
@@ -8335,6 +8384,10 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         createEmployee,
         updateEmployee,
         seedEmployeesFromUsers,
+        upsertEquipment,
+        upsertPurchaseOrderRecord,
+        upsertMilestoneRecord,
+        loadDemoSandboxSeeds,
         requestPayrollNovelty,
         approvePayrollNovelty,
         rejectPayrollNovelty,

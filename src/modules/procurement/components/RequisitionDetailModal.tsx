@@ -23,7 +23,6 @@ import { InternalRequisition, InternalRequisitionItem } from '../../../types';
 import { useErp } from '../../../core/storage/erpStore';
 import { useModuleCatalog } from '../../../core/services/moduleConfigService';
 import { CreatableSelect } from '../../../components/common/CreatableSelect';
-import { SEED_USERS } from '../../../seed/intecknoData';
 
 interface RequisitionDetailModalProps {
   isOpen: boolean;
@@ -58,8 +57,8 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
     const keyApprovers: { id: string; name: string; shortName: string; role: string }[] = [];
     const seenIds = new Set<string>();
 
-    // 1. Usuarios del sistema
-    const pool = (users && users.length > 0) ? users : SEED_USERS;
+    // 1. Usuarios reales registrados en el ERP
+    const pool = Array.isArray(users) ? users : [];
     pool.forEach((u) => {
       if (u.id === 'USR-99' || u.name?.toLowerCase().includes('sistemas') || u.role === 'admin_sistemas') return;
       if (!seenIds.has(u.id)) {

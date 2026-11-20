@@ -264,7 +264,7 @@ export interface User {
 export interface AuditLogEntry {
   id: string;
   timestamp: string;
-  module?: 'usuarios' | 'gastos' | 'inventario' | 'compras' | 'facturacion' | 'proyectos';
+  module?: 'usuarios' | 'gastos' | 'inventario' | 'compras' | 'facturacion' | 'proyectos' | 'saldos-iniciales';
   action:
     | 'user_login'
     | 'user_logout'
@@ -287,7 +287,14 @@ export interface AuditLogEntry {
     | 'po_approved'
     | 'act_signed'
     | 'invoice_issued'
-    | 'milestone_paid';
+    | 'milestone_paid'
+    | 'consecutives_opening_balance'
+    | 'inventory_opening_balance'
+    | 'project_historical_cost_opening'
+    | 'employee_opening_balance'
+    | 'opening_cxc_created'
+    | 'opening_cxp_created'
+    | 'equipment_calibration_opening';
   performedByUserId: string;
   performedByName: string;
   targetUserId?: string;
@@ -1735,6 +1742,8 @@ export interface EmployeeRecord {
   vacationDaysAvailable: number;
   vacationDaysTaken?: number;
   vacationCutoffDate?: string;
+  lastDotationDeliveryDate?: string;
+  lastEppDeliveryDate?: string;
   vacationAdjustmentHistory?: {
     id: string;
     date: string;

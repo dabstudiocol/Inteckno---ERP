@@ -43,6 +43,7 @@ import {
   FileText,
   BadgeCheck,
   SlidersHorizontal,
+  Database,
 } from 'lucide-react';
 import { useErp } from '../../core/storage/erpStore';
 import { User, UserRole, JobPosition, AuditLogEntry } from '../../types';
@@ -114,6 +115,7 @@ export const UserManagementModule: React.FC = () => {
     todos,
     projects,
     addTodo,
+    navigateWithContext,
     notify,
   } = useErp();
 
@@ -970,6 +972,16 @@ export const UserManagementModule: React.FC = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => navigateWithContext('saldos-iniciales', 'open', {})}
+              className="px-3 py-2 bg-[#EBF2FA] hover:bg-sky-100 text-[#0B1E38] text-xs font-bold rounded-xl transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs border border-sky-200"
+              title="Abrir Asistente de Arranque y Saldos Iniciales (Consecutivos, Inventario, Proyectos, RRHH, CxC/CxP)"
+            >
+              <Database size={13} className="text-[#00668F]" />
+              <span>Saldos Iniciales</span>
+            </button>
+
             <button
               type="button"
               onClick={handleExportDirectory}
