@@ -1,13 +1,57 @@
 /**
  * PASARELA DE FACTURACIÓN ELECTRÓNICA DIAN (FEV UBL 2.1) Y SISTEMA RADIAN
  * Implementa la Resolución DIAN 000042/2020 y 000085/2022 (Registro de Facturas como Título Valor).
- * Garantiza que las facturas a crédito de proveedores cumplan los 3 eventos obligatorios para ser
- * deducibles en el impuesto sobre la renta y complementarios.
+ * Persistencia Cloud-First en colección granular `dian_invoices` de Google Cloud Firestore.
  */
 
+import { Unsubscribe } from 'firebase/firestore';
 import { DianElectronicInvoice } from '../../../types';
+import {
+  GRANULAR_COLLECTIONS,
+  loadGranularCollection,
+  subscribeToGranularCollection,
+  upsertGranularDoc,
+  deleteGranularDoc,
+  syncGranularCollection,
+} from '../../../core/services/granularRepositories';
 
-const RADIAN_INVOICES_STORAGE_KEY = 'inteckno_dian_radian_invoices_v1';
+const LEGACY_RADIAN_INVOICES_STORAGE_KEY = 'inteckno_dian_radian_invoices_v1';
+
+let inMemoryRadianInvoices: DianElectronicInvoice[] = [];
+let legacyMigrated = false;
+
+function normalizeInvoiceForCloud(inv: DianElectronicInvoice): DianElectronicInvoice {
+  return {
+    ...inv,
+    id: inv.id,
+    customerNit: (inv as any).customerNit || inv.issuerNit || 'N/A',
+    customerName: inv.customerName || 'Tercero',
+    dianStatus: inv.dianStatus || 'en_proceso',
+    total: Number(inv.total) || 0,
+    subtotal: Number(inv.subtotal) || 0,
+    taxAmount: Number(inv.taxAmount) || 0,
+  };
+}
+
+function importLegacyStorageOnce(): void {
+  if (legacyMigrated) return;
+  legacyMigrated = true;
+  if (typeof localStorage === 'undefined') return;
+  try {
+    const raw = localStorage.getItem(LEGACY_RADIAN_INVOICES_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        const normalized = parsed.map(normalizeInvoiceForCloud);
+        inMemoryRadianInvoices = normalized;
+        syncGranularCollection(GRANULAR_COLLECTIONS.dianInvoices, normalized, 'migration_dian_radian').catch(() => {});
+      }
+      localStorage.removeItem(LEGACY_RADIAN_INVOICES_STORAGE_KEY);
+    }
+  } catch {
+    // Ignorar errores de parseo en almacenamiento heredado
+  }
+}
 
 // Función para calcular CUFE (Código Único de Factura Electrónica)
 export function generateCufe(
@@ -38,30 +82,50 @@ export function generateCufe(
 
 export class DianElectronicBillingGateway {
   public static getRadianInvoices(): DianElectronicInvoice[] {
-    try {
-      const stored = localStorage.getItem(RADIAN_INVOICES_STORAGE_KEY);
-      if (stored) {
-        return JSON.parse(stored);
-      }
-    } catch {
-      // Fallback
-    }
-
-    return [];
+    importLegacyStorageOnce();
+    return [...inMemoryRadianInvoices];
   }
 
-  public static saveRadianInvoices(invoices: DianElectronicInvoice[]) {
-    try {
-      localStorage.setItem(RADIAN_INVOICES_STORAGE_KEY, JSON.stringify(invoices));
-    } catch (e) {
-      console.error('Error saving radian invoices', e);
+  public static async loadRadianInvoicesAsync(): Promise<DianElectronicInvoice[]> {
+    importLegacyStorageOnce();
+    const cloud = await loadGranularCollection<DianElectronicInvoice>(
+      GRANULAR_COLLECTIONS.dianInvoices,
+      1000
+    );
+    if (cloud && cloud.length > 0) {
+      inMemoryRadianInvoices = cloud;
     }
+    return [...inMemoryRadianInvoices];
   }
 
-  public static registerRadianEvent(
+  public static subscribeRadianInvoices(
+    onUpdate: (invoices: DianElectronicInvoice[]) => void
+  ): Unsubscribe | null {
+    importLegacyStorageOnce();
+    this.loadRadianInvoicesAsync().then(onUpdate).catch(() => {});
+    return subscribeToGranularCollection<DianElectronicInvoice>(
+      GRANULAR_COLLECTIONS.dianInvoices,
+      (items) => {
+        inMemoryRadianInvoices = items;
+        onUpdate(items);
+      },
+      { maxDocs: 1000 }
+    );
+  }
+
+  public static async saveRadianInvoices(invoices: DianElectronicInvoice[]): Promise<void> {
+    const normalized = invoices.map(normalizeInvoiceForCloud);
+    inMemoryRadianInvoices = normalized;
+    await syncGranularCollection(GRANULAR_COLLECTIONS.dianInvoices, normalized, 'dian_gateway');
+  }
+
+  public static async registerRadianEvent(
     invoiceId: string,
     eventCode: '030' | '032' | '034'
-  ): DianElectronicInvoice {
+  ): Promise<DianElectronicInvoice> {
+    if (inMemoryRadianInvoices.length === 0) {
+      await this.loadRadianInvoicesAsync();
+    }
     const invoices = this.getRadianInvoices();
     const invoiceIndex = invoices.findIndex((i) => i.id === invoiceId);
 
@@ -85,13 +149,14 @@ export class DianElectronicBillingGateway {
         : { aceptacionExpresa: { registered: true, date: formattedDate, cude: generatedCude } }),
     };
 
-    const updatedInvoice: DianElectronicInvoice = {
+    const updatedInvoice = normalizeInvoiceForCloud({
       ...invoice,
       radianEvents: updatedRadian,
-    };
+    });
 
     invoices[invoiceIndex] = updatedInvoice;
-    this.saveRadianInvoices(invoices);
+    inMemoryRadianInvoices = invoices;
+    await upsertGranularDoc(GRANULAR_COLLECTIONS.dianInvoices, updatedInvoice, 'dian_radian');
     return updatedInvoice;
   }
 
@@ -125,15 +190,10 @@ export class DianElectronicBillingGateway {
     };
   }
 
-  public static deleteRadianInvoice(invoiceId: string) {
-    try {
-      const current = this.getRadianInvoices();
-      const filtered = current.filter((inv) => inv.id !== invoiceId);
-      this.saveRadianInvoices(filtered);
-      return filtered;
-    } catch (e) {
-      console.error('Error deleting radian invoice', e);
-      return [];
-    }
+  public static async deleteRadianInvoice(invoiceId: string): Promise<DianElectronicInvoice[]> {
+    const filtered = inMemoryRadianInvoices.filter((inv) => inv.id !== invoiceId);
+    inMemoryRadianInvoices = filtered;
+    await deleteGranularDoc(GRANULAR_COLLECTIONS.dianInvoices, invoiceId);
+    return filtered;
   }
 }

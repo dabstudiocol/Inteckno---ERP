@@ -1,4 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { doc, onSnapshot, setDoc } from 'firebase/firestore';
+import { getFirebaseDb } from '../../../core/services/firebaseClient';
 import {
   Radar,
   Search,
@@ -86,14 +88,32 @@ export const GlobalOpportunityRadar: React.FC<GlobalOpportunityRadarProps> = ({
   const [verifyingOpportunity, setVerifyingOpportunity] = useState<GlobalOpportunity | null>(null);
   const [isConfigModalOpen, setIsConfigModalOpen] = useState(false);
   const [radarOppToDelete, setRadarOppToDelete] = useState<GlobalOpportunity | null>(null);
-  const [deletedRadarIds, setDeletedRadarIds] = useState<string[]>(() => {
+  const [deletedRadarIds, setDeletedRadarIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    const db = getFirebaseDb();
+    if (!db) return;
     try {
-      const raw = localStorage.getItem('ITK_DELETED_RADAR_OPPS');
-      return raw ? JSON.parse(raw) : [];
-    } catch {
-      return [];
-    }
-  });
+      const legacy = localStorage.getItem('ITK_DELETED_RADAR_OPPS');
+      if (legacy) {
+        const parsed = JSON.parse(legacy);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setDeletedRadarIds(parsed);
+          setDoc(
+            doc(db, 'erp_system', 'deleted_radar_opps'),
+            { id: 'deleted_radar_opps', ids: parsed, updatedAt: new Date().toISOString() },
+            { merge: true }
+          ).catch(() => {});
+        }
+        localStorage.removeItem('ITK_DELETED_RADAR_OPPS');
+      }
+    } catch {}
+    return onSnapshot(doc(db, 'erp_system', 'deleted_radar_opps'), (snap) => {
+      if (snap.exists() && Array.isArray(snap.data()?.ids)) {
+        setDeletedRadarIds(snap.data().ids);
+      }
+    });
+  }, []);
 
   const hasGeminiApiKey = Boolean(getGeminiApiKey());
 
@@ -1071,9 +1091,14 @@ export const GlobalOpportunityRadar: React.FC<GlobalOpportunityRadarProps> = ({
           if (radarOppToDelete) {
             const nextDel = Array.from(new Set([...deletedRadarIds, radarOppToDelete.id]));
             setDeletedRadarIds(nextDel);
-            try {
-              localStorage.setItem('ITK_DELETED_RADAR_OPPS', JSON.stringify(nextDel));
-            } catch {}
+            const db = getFirebaseDb();
+            if (db) {
+              setDoc(
+                doc(db, 'erp_system', 'deleted_radar_opps'),
+                { id: 'deleted_radar_opps', ids: nextDel, updatedAt: new Date().toISOString() },
+                { merge: true }
+              ).catch(() => {});
+            }
             setOpportunities((prev) => prev.filter((o) => o.id !== radarOppToDelete.id));
             notify('info', 'Oportunidad Retirada', `Se eliminó "${radarOppToDelete.title}" del Radar.`);
             setRadarOppToDelete(null);

@@ -52,7 +52,11 @@ import {
   generatePerformanceEvaluationPreDiagnosticWithLuciana,
   generateJobPositionDraftWithLuciana,
 } from '../../core/services/lucianaService';
-import { syncUserToCloud } from '../../core/services/firestoreSyncService';
+import {
+  syncUserToCloud,
+  isEntityDeletedPermanent,
+  markEntityAsDeletedPermanent,
+} from '../../core/services/firestoreSyncService';
 
 // Icono vectorial estándar para LinkedIn
 const LinkedInIcon: React.FC<{ size?: number; className?: string }> = ({ size = 16, className = '' }) => (
@@ -1124,56 +1128,26 @@ export const INITIAL_JOB_POSITIONS: JobPosition[] = [
   },
 ];
 
-// Obtiene el catálogo de cargos oficiales almacenado o el inicial fusionado
-export function getStoredJobPositions(): JobPosition[] {
-  try {
-    let deletedSet = new Set<string>();
-    try {
-      const rawDel = localStorage.getItem('ITK_DELETED_ENTITY_IDS_V1');
-      if (rawDel) {
-        const parsedDel = JSON.parse(rawDel);
-        if (Array.isArray(parsedDel)) {
-          deletedSet = new Set(parsedDel.map((x) => String(x).toUpperCase()));
-        }
-      }
-    } catch {}
-
-    const savedRaw = localStorage.getItem('itk_job_positions');
-    if (!savedRaw) {
-      return INITIAL_JOB_POSITIONS.filter(
-        (p) => !deletedSet.has(String(p.id || '').toUpperCase()) && !deletedSet.has(String(p.code || '').toUpperCase())
-      );
+// Obtiene el catálogo de cargos oficiales fusionado filtrando los eliminados permanentemente en Firestore
+export function getStoredJobPositions(cloudPositions: JobPosition[] = []): JobPosition[] {
+  const filteredCloud = (cloudPositions || []).filter(
+    (p) => !isEntityDeletedPermanent(p.id) && !isEntityDeletedPermanent(p.code)
+  );
+  const existingKeys = new Set(
+    filteredCloud.map((p) => (p.code || p.id || '').toUpperCase())
+  );
+  const merged = [...filteredCloud];
+  for (const initPos of INITIAL_JOB_POSITIONS) {
+    if (isEntityDeletedPermanent(initPos.id) || isEntityDeletedPermanent(initPos.code)) continue;
+    const codeKey = (initPos.code || '').toUpperCase();
+    const idKey = (initPos.id || '').toUpperCase();
+    if (!existingKeys.has(codeKey) && !existingKeys.has(idKey)) {
+      merged.push(initPos);
+      existingKeys.add(codeKey);
+      existingKeys.add(idKey);
     }
-    const saved: JobPosition[] = JSON.parse(savedRaw);
-    if (!Array.isArray(saved) || saved.length === 0) {
-      return INITIAL_JOB_POSITIONS.filter(
-        (p) => !deletedSet.has(String(p.id || '').toUpperCase()) && !deletedSet.has(String(p.code || '').toUpperCase())
-      );
-    }
-
-    // Merge inteligente: asegurar que todos los cargos del organigrama oficial estén presentes (salvo los eliminados permanentemente)
-
-    const filteredSaved = saved.filter(
-      (p) => !deletedSet.has(String(p.id || '').toUpperCase()) && !deletedSet.has(String(p.code || '').toUpperCase())
-    );
-    const existingKeys = new Set(
-      filteredSaved.map((p) => (p.code || p.id || '').toUpperCase())
-    );
-    const merged = [...filteredSaved];
-    for (const initPos of INITIAL_JOB_POSITIONS) {
-      const codeKey = (initPos.code || '').toUpperCase();
-      const idKey = (initPos.id || '').toUpperCase();
-      if (deletedSet.has(codeKey) || deletedSet.has(idKey)) continue;
-      if (!existingKeys.has(codeKey) && !existingKeys.has(idKey)) {
-        merged.push(initPos);
-        existingKeys.add(codeKey);
-        existingKeys.add(idKey);
-      }
-    }
-    return merged;
-  } catch {
-    return INITIAL_JOB_POSITIONS;
   }
+  return merged;
 }
 
 // Postulantes Iniciales para el ATS (Sin datos de prueba)
@@ -1240,6 +1214,7 @@ export const CargosModule: React.FC = () => {
     users,
     employees = [],
     jobPositions: storeJobPositions = [],
+    candidates: storeCandidates = [],
     notify,
     updateUserProfile,
     saveJobPosition,
@@ -1247,6 +1222,7 @@ export const CargosModule: React.FC = () => {
     assignJobPosition,
     unassignJobPosition,
     saveCandidate,
+    deleteCandidate,
   } = useErp();
   const [positionToDelete, setPositionToDelete] = useState<JobPosition | null>(null);
   const [candidateToDelete, setCandidateToDelete] = useState<JobApplicationCandidate | null>(null);
@@ -1263,39 +1239,55 @@ export const CargosModule: React.FC = () => {
   // Pestañas del módulo
   const [activeTab, setActiveTab] = useState<'cargos' | 'vacantes' | 'postulantes' | 'evaluaciones'>('cargos');
 
-  // Estado de Cargos fusionado y reactivo con storeJobPositions
-  const [jobPositions, setJobPositions] = useState<JobPosition[]>(() => {
-    const stored = getStoredJobPositions();
-    if (storeJobPositions && storeJobPositions.length > 0) {
-      const mergedMap = new Map(stored.map((p) => [p.id, p]));
-      storeJobPositions.forEach((sp) => mergedMap.set(sp.id, { ...(mergedMap.get(sp.id) || {}), ...sp }));
-      return Array.from(mergedMap.values());
-    }
-    return stored;
-  });
+  // Estado de Cargos sincronizado con Firestore a través del store global
+  const [jobPositions, setJobPositions] = useState<JobPosition[]>(() =>
+    getStoredJobPositions(storeJobPositions)
+  );
 
   // Reaccionar cuando cambien los cargos globales en el store
   useEffect(() => {
-    if (storeJobPositions && storeJobPositions.length > 0) {
-      setJobPositions((prev) => {
-        const map = new Map(prev.map((p) => [p.id, p]));
-        storeJobPositions.forEach((sp) => {
-          map.set(sp.id, { ...(map.get(sp.id) || {}), ...sp });
-        });
-        return Array.from(map.values());
-      });
-    }
+    setJobPositions(getStoredJobPositions(storeJobPositions));
   }, [storeJobPositions]);
 
-  // Estado de Postulantes (ATS)
-  const [candidates, setCandidates] = useState<JobApplicationCandidate[]>(() => {
-    try {
-      const saved = localStorage.getItem('itk_candidates');
-      return saved ? JSON.parse(saved) : INITIAL_CANDIDATES;
-    } catch {
-      return INITIAL_CANDIDATES;
+  // Estado de Postulantes (ATS) sincronizado con Cloud Firestore vía store global
+  const [candidates, setCandidates] = useState<JobApplicationCandidate[]>(() =>
+    storeCandidates.length > 0 ? storeCandidates : INITIAL_CANDIDATES
+  );
+
+  useEffect(() => {
+    if (storeCandidates && storeCandidates.length >= 0) {
+      setCandidates(storeCandidates);
     }
-  });
+  }, [storeCandidates]);
+
+  // Migración única silenciosa desde localStorage heredado si existía información previa
+  useEffect(() => {
+    if (typeof localStorage === 'undefined') return;
+    try {
+      const legacyPositions = localStorage.getItem('itk_job_positions');
+      if (legacyPositions) {
+        const parsed: JobPosition[] = JSON.parse(legacyPositions);
+        if (Array.isArray(parsed)) {
+          parsed.forEach((p) => {
+            if (!isEntityDeletedPermanent(p.id) && !isEntityDeletedPermanent(p.code)) {
+              saveJobPosition(p);
+            }
+          });
+        }
+        localStorage.removeItem('itk_job_positions');
+      }
+      const legacyCandidates = localStorage.getItem('itk_candidates');
+      if (legacyCandidates) {
+        const parsedC: JobApplicationCandidate[] = JSON.parse(legacyCandidates);
+        if (Array.isArray(parsedC)) {
+          parsedC.forEach((c) => saveCandidate(c));
+        }
+        localStorage.removeItem('itk_candidates');
+      }
+    } catch {
+      // Ignorar datos heredados inválidos
+    }
+  }, [saveJobPosition, saveCandidate]);
 
   // Filtros
   const [searchQuery, setSearchQuery] = useState('');
@@ -1484,21 +1476,12 @@ export const CargosModule: React.FC = () => {
     }
   };
 
-  // Persistir en almacenamiento local para acceso inmediato
+  // Sincronizar cambios locales hacia Cloud Firestore vía store global
   useEffect(() => {
-    try {
-      localStorage.setItem('itk_job_positions', JSON.stringify(jobPositions));
-    } catch {}
-  }, [jobPositions]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('itk_candidates', JSON.stringify(candidates));
-      if (candidates.length > 0) {
-        candidates.forEach((c) => saveCandidate(c));
-      }
-    } catch {}
-  }, [candidates, saveCandidate]);
+    if (candidates.length > 0 && storeCandidates.length === 0) {
+      candidates.forEach((c) => saveCandidate(c));
+    }
+  }, [candidates, storeCandidates.length, saveCandidate]);
 
   // Generar Oferta Laboral con LUC-IA-NA
   const handleOpenOfferModal = async (job: JobPosition) => {
@@ -1684,18 +1667,10 @@ export const CargosModule: React.FC = () => {
   const handleDeletePosition = (posId: string) => {
     if (!canManage) return;
     const target = jobPositions.find((p) => p.id === posId);
-    try {
-      const rawDel = localStorage.getItem('ITK_DELETED_ENTITY_IDS_V1');
-      const arr: string[] = rawDel ? JSON.parse(rawDel) : [];
-      const nextDel = Array.from(new Set([...arr, posId.toLowerCase(), (target?.code || '').toLowerCase()].filter(Boolean)));
-      localStorage.setItem('ITK_DELETED_ENTITY_IDS_V1', JSON.stringify(nextDel));
-    } catch {}
+    markEntityAsDeletedPermanent([posId, target?.code]);
     deleteJobPosition(posId);
     const nextList = jobPositions.filter((p) => p.id !== posId);
     setJobPositions(nextList);
-    try {
-      localStorage.setItem('itk_job_positions', JSON.stringify(nextList));
-    } catch {}
     notify('success', 'Cargo Eliminado', 'La posición ha sido retirada permanentemente de la estructura organizacional.');
   };
 
@@ -3159,11 +3134,8 @@ export const CargosModule: React.FC = () => {
         confirmWord="BORRAR"
         onConfirm={() => {
           if (candidateToDelete) {
-            setCandidates((prev) => {
-              const updated = prev.filter((c) => c.id !== candidateToDelete.id);
-              localStorage.setItem('itk_candidates', JSON.stringify(updated));
-              return updated;
-            });
+            deleteCandidate(candidateToDelete.id);
+            setCandidates((prev) => prev.filter((c) => c.id !== candidateToDelete.id));
             setCandidateToDelete(null);
           }
         }}

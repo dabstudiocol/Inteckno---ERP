@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   FileText,
   Plus,
@@ -114,11 +114,20 @@ export const DianSupportDocumentManager: React.FC = () => {
   const [conceptType, setConceptType] = useState<'servicio_tecnico' | 'mano_de_obra_obra' | 'repuestos_menores' | 'honorarios'>('servicio_tecnico');
   const [subtotal, setSubtotal] = useState<number>(0);
 
-  const handleCreateDocument = (e: React.FormEvent) => {
+  useEffect(() => {
+    const unsub = DianSupportDocumentService.subscribeDocuments((docs) => {
+      setDocuments(docs);
+    });
+    return () => {
+      if (unsub) unsub();
+    };
+  }, []);
+
+  const handleCreateDocument = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedRut || subtotal <= 0) return;
 
-    DianSupportDocumentService.createDocument({
+    await DianSupportDocumentService.createDocument({
       vendorRut: selectedRut,
       description: description || 'Servicios técnicos y suministros mecánicos en sitio',
       conceptType,
@@ -489,9 +498,9 @@ export const DianSupportDocumentManager: React.FC = () => {
         requireConfirmWord={true}
         confirmWord="BORRAR"
         onCancel={() => setDeleteTarget(null)}
-        onConfirm={() => {
+        onConfirm={async () => {
           if (deleteTarget) {
-            const updated = DianSupportDocumentService.deleteDocument(deleteTarget.id);
+            const updated = await DianSupportDocumentService.deleteDocument(deleteTarget.id);
             setDocuments(updated);
             setDeleteTarget(null);
           }

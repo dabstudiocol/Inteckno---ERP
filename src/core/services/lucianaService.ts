@@ -1,3 +1,5 @@
+import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { getFirebaseDb } from './firebaseClient';
 import { proxyGeminiFetch, isAiProxyAuthenticated, AiTaskType } from './aiProxyClient';
 
 function callLucianaProxy(
@@ -3362,37 +3364,61 @@ export const DEFAULT_DEAL_SCORE_SETTINGS: DealScoreSettings = {
   ],
 };
 
-const DEAL_SCORE_STORAGE_KEY = 'ITK_DEAL_SCORE_SETTINGS_V1';
+const LEGACY_DEAL_SCORE_STORAGE_KEY = 'ITK_DEAL_SCORE_SETTINGS_V1';
+let inMemoryDealScoreSettings: DealScoreSettings | null = null;
+let dealScoreCloudLoaded = false;
 
 export function getDealScoreSettings(): DealScoreSettings {
-  try {
-    const raw = localStorage.getItem(DEAL_SCORE_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed.baseScore === 'number' && Array.isArray(parsed.rules)) {
-        return parsed;
+  if (!inMemoryDealScoreSettings && typeof localStorage !== 'undefined') {
+    try {
+      const raw = localStorage.getItem(LEGACY_DEAL_SCORE_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed.baseScore === 'number' && Array.isArray(parsed.rules)) {
+          inMemoryDealScoreSettings = parsed;
+          saveDealScoreSettings(parsed);
+        }
+        localStorage.removeItem(LEGACY_DEAL_SCORE_STORAGE_KEY);
       }
-    }
-  } catch (err) {
-    console.warn('Error reading deal score settings:', err);
+    } catch {}
   }
-  return DEFAULT_DEAL_SCORE_SETTINGS;
+
+  if (!dealScoreCloudLoaded) {
+    dealScoreCloudLoaded = true;
+    const db = getFirebaseDb();
+    if (db) {
+      getDoc(doc(db, 'erp_config', 'deal_score_settings'))
+        .then((snap) => {
+          if (snap.exists()) {
+            const d = snap.data() as DealScoreSettings;
+            if (d && typeof d.baseScore === 'number' && Array.isArray(d.rules)) {
+              inMemoryDealScoreSettings = d;
+            }
+          }
+        })
+        .catch(() => {});
+    }
+  }
+
+  return inMemoryDealScoreSettings || DEFAULT_DEAL_SCORE_SETTINGS;
 }
 
 export function saveDealScoreSettings(settings: DealScoreSettings): void {
-  try {
-    localStorage.setItem(DEAL_SCORE_STORAGE_KEY, JSON.stringify(settings));
-  } catch (err) {
-    console.error('Error saving deal score settings:', err);
-  }
+  inMemoryDealScoreSettings = settings;
+  const db = getFirebaseDb();
+  if (!db) return;
+  setDoc(
+    doc(db, 'erp_config', 'deal_score_settings'),
+    JSON.parse(JSON.stringify({ id: 'deal_score_settings', ...settings, updatedAt: new Date().toISOString() })),
+    { merge: true }
+  ).catch((err) => {
+    console.warn('Error saving deal score settings to Cloud Firestore:', err);
+  });
 }
 
 export function resetDealScoreSettings(): DealScoreSettings {
-  try {
-    localStorage.removeItem(DEAL_SCORE_STORAGE_KEY);
-  } catch (err) {
-    console.error('Error resetting deal score settings:', err);
-  }
+  inMemoryDealScoreSettings = DEFAULT_DEAL_SCORE_SETTINGS;
+  saveDealScoreSettings(DEFAULT_DEAL_SCORE_SETTINGS);
   return DEFAULT_DEAL_SCORE_SETTINGS;
 }
 

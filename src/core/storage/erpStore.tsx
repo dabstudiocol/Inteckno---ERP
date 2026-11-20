@@ -168,6 +168,13 @@ import {
   appendReturnToExcelEntradas,
 } from '../services/m365Sync';
 import { saveStateToIdb, loadStateFromIdb, clearIdb } from './idbStorage';
+import { persistErpStateOfflineSafe, purgeLegacyLocalStorageSnapshot } from './slices/persistenceCache';
+import {
+  GRANULAR_COLLECTIONS,
+  deleteGranularDoc,
+  getNextAtomicConsecutive,
+  upsertGranularDoc,
+} from '../services/granularRepositories';
 import {
   syncUserToCloud,
   loadUsersFromCloud,
@@ -529,6 +536,7 @@ export interface ErpContextType extends ErpState {
   unassignJobPosition: (employeeOrUserId: string) => void;
   deleteJobPosition: (id: string) => void;
   saveCandidate: (cand: JobApplicationCandidate) => void;
+  deleteCandidate: (id: string) => void;
   updateCandidateStage: (id: string, stage: JobApplicationCandidate['stage']) => void;
 
   // CRM & COMERCIAL
@@ -838,31 +846,17 @@ export function ensureJobPositionForRole(
     updatedAt: new Date().toISOString().split('T')[0],
   };
 
-  // Si este ID o código estuvo antes en la lista de eliminados, rehabilitarlo porque se acaba de asignar o crear
-  try {
-    const rawDel = localStorage.getItem('ITK_DELETED_ENTITY_IDS_V1');
-    if (rawDel) {
-      const parsedDel: string[] = JSON.parse(rawDel);
-      if (Array.isArray(parsedDel)) {
-        const filteredDel = parsedDel.filter(
-          (x) =>
-            String(x).toLowerCase() !== generatedId.toLowerCase() &&
-            String(x).toLowerCase() !== generatedCode.toLowerCase()
-        );
-        if (filteredDel.length !== parsedDel.length) {
-          localStorage.setItem('ITK_DELETED_ENTITY_IDS_V1', JSON.stringify(filteredDel));
-        }
-      }
-    }
-  } catch {}
+  unmarkEntityAsDeletedPermanent([generatedId, generatedCode]);
 
   const updatedPositions = [...currentPositions, newPos];
-  try {
-    localStorage.setItem('itk_job_positions', JSON.stringify(updatedPositions));
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new Event('inteckno:job-positions-updated'));
-    }
-  } catch {}
+  upsertGranularDoc(
+    GRANULAR_COLLECTIONS.jobPositions,
+    { ...newPos, id: newPos.id || generatedId },
+    'erp_hr'
+  ).catch(() => {});
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('inteckno:job-positions-updated'));
+  }
 
   return { jobPosition: newPos, updatedPositions, wasCreated: true };
 }
@@ -1012,8 +1006,6 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
 
     try {
-      const MOCK_CLEAN_KEY = 'ITK_ERP_PURGED_MOCKS_FINAL_V2';
-      const hasPurged = typeof localStorage !== 'undefined' ? localStorage.getItem(MOCK_CLEAN_KEY) : null;
       const saved = typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEY) : null;
       const sessionSaved = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(SESSION_KEY) : null;
       let activeUser = defaultState.currentUser;
@@ -1030,14 +1022,8 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         } catch (e) {}
       }
 
-      // Si es la primera vez que se ejecuta con la versión limpia, purgar cualquier dato de prueba previo
-      if (!hasPurged && typeof localStorage !== 'undefined') {
-        localStorage.setItem(MOCK_CLEAN_KEY, 'true');
-        // Limpiar también storages de servicios de facturas y nóminas de prueba
-        localStorage.removeItem('inteckno_radian_electronic_invoices_v1');
-        localStorage.removeItem('inteckno_dian_support_documents_v1');
-        localStorage.removeItem('inteckno_dian_payroll_records_v1');
-        localStorage.removeItem('itk_candidates');
+      if (typeof localStorage !== 'undefined') {
+        purgeLegacyLocalStorageSnapshot();
       }
 
       if (saved) {
@@ -1103,17 +1089,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           mergedUsers[0] ||
           defaultState.currentUser;
 
-        // Si aún no se había purgado en este navegador, retornar estado limpio sin mocks
-        if (!hasPurged) {
-          return {
-            ...defaultState,
-            users: mergedUsers,
-            currentUser: resolvedActiveUser,
-            isAuthenticated: activeAuth,
-          };
-        }
-
-        // Si ya estaba purgado, cargar los registros ingresados por el usuario (filtrando eliminados permanentemente)
+        // Cargar registros saneados filtrando eliminados permanentemente
         return {
           ...defaultState,
           ...parsed,
@@ -1176,33 +1152,10 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } catch (e) {}
   }, [state.currentUser, state.isAuthenticated]);
 
-  // Persistir concurrentemente en IndexedDB (sin límite de 5MB) y localStorage (con debounce de 400ms para no bloquear el hilo principal)
+  // Persistir caché offline exclusivamente en IndexedDB (cero escritura de estado corporativo en localStorage)
   useEffect(() => {
     const timer = setTimeout(() => {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      } catch (e) {
-        console.warn('Alerta de cuota en localStorage, guardando versión compacta y persistiendo en IndexedDB:', e);
-        try {
-          const lightChat = state.chatMessages.map((m) => {
-            if (m.audioData?.base64 && m.audioData.base64.length > 30000) {
-              return {
-                ...m,
-                audioData: { ...m.audioData, base64: '' },
-                attachment: m.attachment?.base64Data ? { ...m.attachment, base64Data: '' } : m.attachment,
-              };
-            }
-            return m;
-          });
-          localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, chatMessages: lightChat }));
-        } catch (e2) {
-          console.warn('LocalStorage saturado totalmente, confiando en IndexedDB:', e2);
-        }
-      }
-      // Guardar copia durable completa en IndexedDB (sin límite de tamaño)
-      saveStateToIdb(state).catch((err) => {
-        console.warn('Error guardando en IndexedDB:', err);
-      });
+      persistErpStateOfflineSafe(state);
     }, 400);
     return () => clearTimeout(timer);
   }, [state]);
@@ -1247,39 +1200,15 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const remoteModuleFlagsRef = useRef<Record<string, boolean>>({});
   const isCloudLoadedRef = useRef(false);
 
-  // Registro persistente en memoria y almacenamiento local de IDs de mensajes eliminados
-  const deletedChatIdsRef = useRef<Set<string>>((() => {
-    try {
-      const stored = localStorage.getItem('ITK_DELETED_CHAT_IDS');
-      if (stored) {
-        return new Set<string>(JSON.parse(stored));
-      }
-    } catch {}
-    return new Set<string>();
-  })());
+  // Registro en memoria de IDs de mensajes eliminados (la nube guarda el estado definitivo)
+  const deletedChatIdsRef = useRef<Set<string>>(new Set<string>());
 
   // Cargar datos durables desde IndexedDB y suscribirse a Cloud Firestore en tiempo real
   useEffect(() => {
     let isMounted = true;
 
     // Desbloquear y limpiar tombstone accidental de la cuenta de Sistemas Inteckno
-    try {
-      if (typeof localStorage !== 'undefined') {
-        const rawDel = localStorage.getItem('ITK_DELETED_ENTITY_IDS_V1');
-        if (rawDel) {
-          const arr = JSON.parse(rawDel);
-          if (Array.isArray(arr)) {
-            const cleaned = arr.filter((x) => {
-              const s = String(x).toLowerCase().trim();
-              return s !== 'sistemas@inteckno.com' && s !== 'usr-99' && s !== 'emp-usr-99' && s !== 'sistemas';
-            });
-            if (cleaned.length !== arr.length) {
-              localStorage.setItem('ITK_DELETED_ENTITY_IDS_V1', JSON.stringify(cleaned));
-            }
-          }
-        }
-      }
-    } catch {}
+    unmarkEntityAsDeletedPermanent(['sistemas@inteckno.com', 'usr-99', 'emp-usr-99', 'sistemas']);
 
     // Zero-Trust Auth Gate: Solo inicia carga y listeners de Firestore tras sesión válida en Firebase Auth
     const auth = getFirebaseAuth();
@@ -2743,13 +2672,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         employees: nextEmployees,
       };
 
-      try {
-        if (typeof localStorage !== 'undefined') {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
-        }
-      } catch (err) {
-        console.warn('[ErpStore] Error guardando usuario en localStorage:', err);
-      }
+      saveStateToIdb(nextState).catch(() => {});
 
       return nextState;
     });
@@ -3040,6 +2963,10 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const nextChatMessages = prev.chatMessages.filter((m) => !linkedGroupIds.includes(m.channel));
 
         if (isCloudLoadedRef.current) {
+          deleteGranularDoc(GRANULAR_COLLECTIONS.projects, id).catch(console.warn);
+          prev.tasks
+            .filter((t) => t.projectId === id)
+            .forEach((t) => deleteGranularDoc(GRANULAR_COLLECTIONS.tasks, t.id).catch(console.warn));
           syncModuleToCloud(
             'productivity',
             {
@@ -3080,14 +3007,20 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           previousData: target,
         });
       }
+      deleteGranularDoc(GRANULAR_COLLECTIONS.opportunities, id).catch(console.warn);
       setState((prev) => ({
         ...prev,
         opportunities: prev.opportunities.filter((o) => o.id !== id),
         // Eliminación en cascada de contactos creados exclusivamente por esta oportunidad para evitar contactos huérfanos
         contacts: prev.contacts.filter((c) => {
-          if (c.opportunityId === id) return false;
-          if (target?.code && c.opportunityCode === target.code) return false;
-          if (target?.code && c.notes?.includes(`desde la oportunidad ${target.code}`)) return false;
+          const shouldRemove =
+            c.opportunityId === id ||
+            Boolean(target?.code && c.opportunityCode === target.code) ||
+            Boolean(target?.code && c.notes?.includes(`desde la oportunidad ${target.code}`));
+          if (shouldRemove) {
+            deleteGranularDoc(GRANULAR_COLLECTIONS.contacts, c.id).catch(console.warn);
+            return false;
+          }
           return true;
         }),
       }));
@@ -3111,6 +3044,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           previousData: target,
         });
       }
+      deleteGranularDoc(GRANULAR_COLLECTIONS.contacts, id).catch(console.warn);
       setState((prev) => ({
         ...prev,
         contacts: prev.contacts.filter((c) => c.id !== id),
@@ -3123,6 +3057,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const deletePurchaseOrder = useCallback(
     (id: string) => {
       markEntityAsDeletedPermanent([id]);
+      deleteGranularDoc(GRANULAR_COLLECTIONS.purchaseOrders, id).catch(console.warn);
       const target = state.purchaseOrders.find((po) => po.id === id);
       if (target && state.currentUser) {
         undoRedoService.recordAction({
@@ -3265,14 +3200,6 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           po.id === id ? { ...po, ...data } : po
         );
 
-        // Blindaje Síncrono Inmediato (Regla 14 - inteckno_data_guardian):
-        try {
-          if (typeof localStorage !== 'undefined') {
-            const currentState = { ...prev, purchaseOrders: nextPOs, projects: updatedProjects };
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(currentState));
-          }
-        } catch (err) {}
-
         saveStateToIdb({ ...prev, purchaseOrders: nextPOs, projects: updatedProjects }).catch(console.warn);
 
         syncModuleToCloud('procurement', {
@@ -3310,6 +3237,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           previousData: target,
         });
       }
+      deleteGranularDoc(GRANULAR_COLLECTIONS.requisitions, id).catch(console.warn);
       setState((prev) => ({
         ...prev,
         requisitions: prev.requisitions.filter((r) => r.id !== id),
@@ -3347,6 +3275,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const deletePartner = useCallback(
     (id: string) => {
       markEntityAsDeletedPermanent([id]);
+      deleteGranularDoc(GRANULAR_COLLECTIONS.partners, id).catch(console.warn);
       setState((prev) => ({
         ...prev,
         partners: prev.partners.filter((p) => p.id !== id),
@@ -3359,6 +3288,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const deleteExpense = useCallback(
     (id: string) => {
       markEntityAsDeletedPermanent([id]);
+      deleteGranularDoc(GRANULAR_COLLECTIONS.expenses, id).catch(console.warn);
       const target = state.expenses.find((e) => e.id === id);
       if (target && state.currentUser) {
         undoRedoService.recordAction({
@@ -3521,6 +3451,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const deleteDDR = useCallback(
     (id: string) => {
       markEntityAsDeletedPermanent([id]);
+      deleteGranularDoc(GRANULAR_COLLECTIONS.ddrs, id).catch(console.warn);
       setState((prev) => ({
         ...prev,
         ddrs: prev.ddrs.filter((d) => d.id !== id),
@@ -3533,6 +3464,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const deleteMilestone = useCallback(
     (id: string) => {
       markEntityAsDeletedPermanent([id]);
+      deleteGranularDoc(GRANULAR_COLLECTIONS.milestones, id).catch(console.warn);
       const target = state.milestones.find((m) => m.id === id);
       setState((prev) => {
         const updatedProjects = target?.projectId
@@ -3599,6 +3531,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (targetUser) {
           deleteUserFromCloud(targetUser.id, targetUser.email).catch(console.warn);
         }
+        deleteGranularDoc(GRANULAR_COLLECTIONS.employees, id).catch(console.warn);
 
         syncModuleToCloud('hr', {
           employees: nextEmployees,
@@ -3941,14 +3874,6 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setState((prev) => {
         const nextProjects = [newProject, ...prev.projects];
 
-        // Persistencia inmediata local síncrona
-        try {
-          if (typeof localStorage !== 'undefined') {
-            const currentState = { ...prev, projects: nextProjects };
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(currentState));
-          }
-        } catch (err) {}
-
         // Persistencia inmediata durable en IndexedDB
         saveStateToIdb({ ...prev, projects: nextProjects }).catch(console.warn);
 
@@ -4074,6 +3999,25 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ...prev,
         ddrs: [newDdr, ...prev.ddrs],
       }));
+
+      // Asignación atómica transaccional en servidor (`counters/DDR`) para evitar colisiones simultáneas
+      getNextAtomicConsecutive({
+        counterKey: 'DDR',
+        prefix: 'DDR',
+        minSeedValue: count - 1,
+        padLength: 3,
+        includeYear: true,
+        actorId: ddrData.reporterId || 'system',
+      })
+        .then(({ formattedCode }) => {
+          const finalDdr = { ...newDdr, reportNumber: formattedCode };
+          setState((prev) => ({
+            ...prev,
+            ddrs: prev.ddrs.map((d) => (d.id === ddrId ? { ...d, reportNumber: formattedCode } : d)),
+          }));
+          upsertGranularDoc(GRANULAR_COLLECTIONS.ddrs, finalDdr, ddrData.reporterId || 'system').catch(() => {});
+        })
+        .catch(() => {});
     },
     [state.ddrs.length, notify]
   );
@@ -4276,7 +4220,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const createPurchaseOrder = useCallback(
     (poData: Omit<PurchaseOrder, 'id' | 'orderNumber' | 'status' | 'gmApproved'>) => {
       const count = state.purchaseOrders.length + 1;
-      const orderNumber = `PO-2026-${String(count).padStart(3, '0')}`;
+      const orderNumber = `PO-${new Date().getFullYear()}-${String(count).padStart(3, '0')}`;
 
       const currentTrm = getStoredTRM();
       const totalUSD = poData.currency === 'USD'
@@ -4291,6 +4235,37 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         status: 'ordered',
         gmApproved: true,
       };
+
+      getNextAtomicConsecutive({
+        counterKey: 'OC',
+        prefix: 'PO',
+        minSeedValue: count - 1,
+        padLength: 3,
+        includeYear: true,
+        actorId: state.currentUser?.id || 'system',
+      })
+        .then(({ formattedCode }) => {
+          setState((prev) => {
+            const targetPo = prev.purchaseOrders.find((p) => p.id === newPo.id);
+            const nextPOs = prev.purchaseOrders.map((p) =>
+              p.id === newPo.id ? { ...p, orderNumber: formattedCode } : p
+            );
+            const nextReqs = poData.originRequisitionId
+              ? prev.requisitions.map((r) =>
+                  r.id === poData.originRequisitionId ? { ...r, generatedPoNumber: formattedCode } : r
+                )
+              : prev.requisitions;
+            if (targetPo) {
+              upsertGranularDoc(
+                GRANULAR_COLLECTIONS.purchaseOrders,
+                { ...targetPo, orderNumber: formattedCode },
+                prev.currentUser?.id
+              ).catch(() => {});
+            }
+            return { ...prev, purchaseOrders: nextPOs, requisitions: nextReqs };
+          });
+        })
+        .catch(() => {});
 
       setState((prev) => {
         // 1. Vincular Requisición de Origen (SOLPED) si aplica
@@ -4361,14 +4336,6 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         });
 
         const nextPOs = [newPo, ...prev.purchaseOrders];
-
-        // Blindaje Inmediato Síncrono (Regla 14 - inteckno_data_guardian):
-        try {
-          if (typeof localStorage !== 'undefined') {
-            const currentState = { ...prev, purchaseOrders: nextPOs, requisitions: updatedReqs, projects: updatedProjects };
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(currentState));
-          }
-        } catch (err) {}
 
         // Persistencia inmediata durable en IndexedDB
         saveStateToIdb({ ...prev, purchaseOrders: nextPOs, requisitions: updatedReqs, projects: updatedProjects }).catch(console.warn);
@@ -4882,7 +4849,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const createRequisition = useCallback(
     (reqData: Omit<InternalRequisition, 'id' | 'reqNumber' | 'createdAt'> & { status?: InternalRequisition['status'] }) => {
       const count = state.requisitions.length + 1;
-      const reqNumber = `REQ-2026-${String(count).padStart(3, '0')}`;
+      const reqNumber = `REQ-${new Date().getFullYear()}-${String(count).padStart(3, '0')}`;
       const newReq: InternalRequisition = {
         ...reqData,
         id: `REQ-${Date.now()}`,
@@ -4890,16 +4857,31 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         status: reqData.status || 'draft',
         createdAt: new Date().toISOString().split('T')[0],
       };
+
+      getNextAtomicConsecutive({
+        counterKey: 'SOLPED',
+        prefix: 'REQ',
+        minSeedValue: count - 1,
+        padLength: 3,
+        includeYear: true,
+        actorId: state.currentUser?.id || 'system',
+      })
+        .then(({ formattedCode }) => {
+          setState((prev) => ({
+            ...prev,
+            requisitions: prev.requisitions.map((r) =>
+              r.id === newReq.id ? { ...r, reqNumber: formattedCode } : r
+            ),
+          }));
+          upsertGranularDoc(
+            GRANULAR_COLLECTIONS.requisitions,
+            { ...newReq, reqNumber: formattedCode },
+            state.currentUser?.id
+          ).catch(() => {});
+        })
+        .catch(() => {});
       setState((prev) => {
         const nextReqs = [newReq, ...prev.requisitions];
-
-        // Blindaje Inmediato Síncrono (Regla 14 - inteckno_data_guardian):
-        try {
-          if (typeof localStorage !== 'undefined') {
-            const currentState = { ...prev, requisitions: nextReqs };
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(currentState));
-          }
-        } catch (err) {}
 
         // Persistencia inmediata durable en IndexedDB
         saveStateToIdb({ ...prev, requisitions: nextReqs }).catch(console.warn);
@@ -4940,14 +4922,6 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     (id: string, data: Partial<InternalRequisition>) => {
       setState((prev) => {
         const nextReqs = prev.requisitions.map((r) => (r.id === id ? { ...r, ...data } : r));
-
-        // Blindaje Síncrono Inmediato (Regla 14 - inteckno_data_guardian):
-        try {
-          if (typeof localStorage !== 'undefined') {
-            const currentState = { ...prev, requisitions: nextReqs };
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(currentState));
-          }
-        } catch (err) {}
 
         saveStateToIdb({ ...prev, requisitions: nextReqs }).catch(console.warn);
 
@@ -5229,7 +5203,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
 
       const count = state.remissions.length + 1;
-      const remissionNumber = `REM-OUT-2026-${String(count).padStart(3, '0')}`;
+      const remissionNumber = `REM-OUT-${new Date().getFullYear()}-${String(count).padStart(3, '0')}`;
       const totalDispatched = remData.items.reduce((acc, it) => acc + (Number(it.qtyDispatched) || 0), 0);
 
       const newRemission: DispatchRemission = {
@@ -5257,6 +5231,29 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           };
         }),
       };
+
+      getNextAtomicConsecutive({
+        counterKey: 'REM',
+        prefix: 'REM-OUT',
+        minSeedValue: count - 1,
+        padLength: 3,
+        includeYear: true,
+        actorId: remData.responsibleTechnicianId || 'system',
+      })
+        .then(({ formattedCode }) => {
+          setState((prev) => ({
+            ...prev,
+            remissions: prev.remissions.map((r) =>
+              r.id === newRemission.id ? { ...r, remissionNumber: formattedCode } : r
+            ),
+          }));
+          upsertGranularDoc(
+            GRANULAR_COLLECTIONS.remissions,
+            { ...newRemission, remissionNumber: formattedCode },
+            remData.responsibleTechnicianId
+          ).catch(() => {});
+        })
+        .catch(() => {});
 
       // Descontar inventario de cada producto despachado y registrar auditoría forense con IDs relacionales
       setState((prev) => {
@@ -6524,36 +6521,10 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       };
     }
 
-    // Fallback con storage event
-    const handleStorage = (e: StorageEvent) => {
-      if (e.key === STORAGE_KEY && e.newValue) {
-        try {
-          const parsed = JSON.parse(e.newValue);
-          if (parsed.chatMessages) {
-            setState((prev) => {
-              const existingIds = new Set(prev.chatMessages.map((m) => m.id));
-              const newMsgs = parsed.chatMessages.filter(
-                (m: ChatMessage) => !existingIds.has(m.id)
-              );
-              if (newMsgs.length === 0) return prev;
-              return {
-                ...prev,
-                chatMessages: [...prev.chatMessages, ...newMsgs],
-                chatGroups: parsed.chatGroups || prev.chatGroups,
-              };
-            });
-          }
-        } catch (err) {}
-      }
-    };
-
-    window.addEventListener('storage', handleStorage);
-
     return () => {
       if (bc) {
         bc.close();
       }
-      window.removeEventListener('storage', handleStorage);
     };
   }, [
     state.currentUser.id,
@@ -6619,12 +6590,8 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         deletedChatIdsRef.current.add(m.id);
         deleteChatMessageFromCloud(m.id).catch(() => {});
       });
-      try {
-        localStorage.setItem(
-          'ITK_DELETED_CHAT_IDS',
-          JSON.stringify(Array.from(deletedChatIdsRef.current).slice(-300))
-        );
-      } catch {}
+
+      deleteGranularDoc(GRANULAR_COLLECTIONS.chatGroups, groupId).catch(console.warn);
 
       setState((prev) => {
         const nextGroups = prev.chatGroups.filter((g) => g.id !== groupId);
@@ -6766,14 +6733,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const deleteChatMessage = useCallback(
     (id: string) => {
-      // Registrar ID en conjunto de eliminados persistente
       deletedChatIdsRef.current.add(id);
-      try {
-        localStorage.setItem(
-          'ITK_DELETED_CHAT_IDS',
-          JSON.stringify(Array.from(deletedChatIdsRef.current).slice(-200))
-        );
-      } catch {}
 
       setState((prev) => ({
         ...prev,
@@ -6805,14 +6765,6 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const deleteChatMessageForMe = useCallback(
     (id: string, userId?: string) => {
       const targetUserId = userId || state.currentUser.id;
-
-      try {
-        const storageKey = `ITK_DELETED_FOR_ME_${targetUserId}`;
-        const raw = localStorage.getItem(storageKey);
-        const set = new Set<string>(raw ? JSON.parse(raw) : []);
-        set.add(id);
-        localStorage.setItem(storageKey, JSON.stringify(Array.from(set).slice(-500)));
-      } catch {}
 
       let targetMsg: ChatMessage | null = null;
       setState((prev) => {
@@ -6887,13 +6839,15 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               previousData: docToDelete,
             });
           }
-          try {
-            const raw = localStorage.getItem('inteckno_deleted_documents_history');
-            const history = raw ? JSON.parse(raw) : [];
-            const updated = [docToDelete, ...history.filter((h: any) => h.id !== id)].slice(0, 50);
-            localStorage.setItem('inteckno_deleted_documents_history', JSON.stringify(updated));
-          } catch (e) {}
+          createSystemBackup(
+            'documents',
+            `Eliminación de documento ${docToDelete.title}`,
+            docToDelete,
+            state.currentUser?.id || 'system',
+            state.currentUser?.name || 'Sistema'
+          ).catch(() => {});
         }
+        deleteGranularDoc(GRANULAR_COLLECTIONS.documents, id).catch(console.warn);
         return {
           ...prev,
           documents: prev.documents.filter((d) => d.id !== id),
@@ -6944,9 +6898,6 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       };
       setState((prev) => {
         const nextTodos = [newTodo, ...prev.todos];
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...prev, todos: nextTodos }));
-        } catch (e) {}
         saveStateToIdb({ ...prev, todos: nextTodos }).catch(console.warn);
         syncModuleToCloud('productivity', {
           todos: nextTodos,
@@ -7004,10 +6955,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return t;
       });
 
-      // Sincronización inmediata síncrona/durable a local y a la nube
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...prev, todos: updatedTodos }));
-      } catch (e) {}
+      // Sincronización durable a IndexedDB y la nube
       saveStateToIdb({ ...prev, todos: updatedTodos }).catch(console.warn);
       syncModuleToCloud('productivity', {
         todos: updatedTodos,
@@ -7041,10 +6989,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return t;
       });
 
-      // Sincronización inmediata síncrona/durable a local y a la nube
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...prev, todos: updatedTodos }));
-      } catch (e) {}
+      // Sincronización durable a IndexedDB y la nube
       saveStateToIdb({ ...prev, todos: updatedTodos }).catch(console.warn);
       syncModuleToCloud('productivity', {
         todos: updatedTodos,
@@ -7075,11 +7020,9 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           previousData: target,
         });
       }
+      deleteGranularDoc(GRANULAR_COLLECTIONS.todos, id).catch(console.warn);
       setState((prev) => {
         const remainingTodos = prev.todos.filter((t) => t.id !== id);
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...prev, todos: remainingTodos }));
-        } catch (e) {}
         saveStateToIdb({ ...prev, todos: remainingTodos }).catch(console.warn);
         syncModuleToCloud('productivity', {
           todos: remainingTodos,
@@ -7126,6 +7069,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const deleteCalendarEvent = useCallback(
     (id: string) => {
       markEntityAsDeletedPermanent([id]);
+      deleteGranularDoc(GRANULAR_COLLECTIONS.calendarEvents, id).catch(console.warn);
       setState((prev) => ({
         ...prev,
         calendarEvents: prev.calendarEvents.filter((e) => e.id !== id),
@@ -7297,13 +7241,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       const targetUpdated = updatedProjects.find((p) => p.id === id);
 
-      // Persistencia inmediata ultra-rápida en local storage e IndexedDB sin depender del debounce
-      try {
-        if (typeof localStorage !== 'undefined') {
-          const currentState = { ...prev, projects: updatedProjects, milestones: updatedMilestones };
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(currentState));
-        }
-      } catch (err) {}
+      saveStateToIdb({ ...prev, projects: updatedProjects, milestones: updatedMilestones }).catch(console.warn);
 
       // Sincronización proactiva hacia Cloud Firestore inmediata incondicional para cambios en finanzas/presupuesto/items
       syncModuleToCloud('projects', {
@@ -7342,6 +7280,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const deleteTask = useCallback((id: string) => {
     markEntityAsDeletedPermanent([id]);
+    deleteGranularDoc(GRANULAR_COLLECTIONS.tasks, id).catch(console.warn);
     setState((prev) => ({
       ...prev,
       tasks: prev.tasks.filter((t) => t.id !== id),
@@ -7651,6 +7590,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const deletePayrollNovelty = useCallback(
     (id: string) => {
       markEntityAsDeletedPermanent([id]);
+      deleteGranularDoc(GRANULAR_COLLECTIONS.novelties, id).catch(console.warn);
       setState((prev) => {
         const updatedNovelties = (prev.novelties || []).filter((n) => n.id !== id);
         syncModuleToCloud('hr', {
@@ -7748,6 +7688,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const deleteSstInspection = useCallback((id: string) => {
     markEntityAsDeletedPermanent([id]);
+    deleteGranularDoc(GRANULAR_COLLECTIONS.sstInspections, id).catch(console.warn);
     setState((prev) => ({
       ...prev,
       sstInspections: prev.sstInspections.filter((i) => i.id !== id),
@@ -7769,6 +7710,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const deleteJobPosition = useCallback((id: string) => {
     markEntityAsDeletedPermanent([id]);
+    deleteGranularDoc(GRANULAR_COLLECTIONS.jobPositions, id).catch(console.warn);
     setState((prev) => ({
       ...prev,
       jobPositions: prev.jobPositions.filter((p) => p.id !== id),
@@ -7786,6 +7728,14 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         candidates: updated,
       };
     });
+  }, []);
+
+  const deleteCandidate = useCallback((id: string) => {
+    deleteGranularDoc(GRANULAR_COLLECTIONS.candidates, id).catch(console.warn);
+    setState((prev) => ({
+      ...prev,
+      candidates: prev.candidates.filter((c) => c.id !== id),
+    }));
   }, []);
 
   const updateCandidateStage = useCallback((id: string, stage: JobApplicationCandidate['stage']) => {
@@ -8399,6 +8349,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         assignJobPosition,
         unassignJobPosition,
         saveCandidate,
+        deleteCandidate,
         updateCandidateStage,
 
         canUndo,

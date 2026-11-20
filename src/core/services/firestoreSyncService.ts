@@ -15,13 +15,25 @@ import {
   onSnapshot,
   query,
   limit,
-  orderBy, where,
+  orderBy,
+  where,
   Unsubscribe,
-  writeBatch,
   runTransaction,
 } from 'firebase/firestore';
 import { getFirebaseDb } from './firebaseClient';
+import {
+  syncDomainSliceGranular,
+  subscribeDomainSliceGranular,
+  ErpDomainSliceKey,
+} from '../storage/slices/cloudGranularSync';
 import { initModuleConfigsCloudSync } from './moduleConfigService';
+import {
+  GRANULAR_COLLECTIONS,
+  loadGranularCollection,
+  syncGranularCollection,
+  subscribeToGranularCollection,
+  migrateLegacyMegaDocsToGranular,
+} from './granularRepositories';
 import { User, ChatMessage, Product, InventoryAuditLog } from '../../types';
 
 // Sanitize string to prevent basic script injection (XSS defense)
@@ -41,7 +53,7 @@ export async function syncUserToCloud(user: User): Promise<boolean> {
 
   try {
     const userRef = doc(db, 'users', user.id);
-    
+
     // Construct clean, schema-compliant user payload
     const payload: Partial<User> = {
       id: user.id,
@@ -106,7 +118,7 @@ export async function syncUserRoleIndexToCloud(
   email: string,
   role: string,
   userId?: string,
-  isActive = true
+  _isActive = true
 ): Promise<boolean> {
   const db = getFirebaseDb();
   const cleanEmail = email?.toLowerCase().trim();
@@ -152,19 +164,40 @@ export async function loadUserByEmailFromCloud(email: string): Promise<User | nu
   }
 }
 
-const DELETED_ENTITIES_STORAGE_KEY = 'ITK_DELETED_ENTITY_IDS_V1';
+const LEGACY_DELETED_ENTITIES_STORAGE_KEY = 'ITK_DELETED_ENTITY_IDS_V1';
+
+let inMemoryDeletedEntityIds = new Set<string>();
+let legacyDeletedImported = false;
+
+function persistDeletedIdsToCloud(list: string[]): void {
+  const db = getFirebaseDb();
+  if (!db) return;
+  const regRef = doc(db, GRANULAR_COLLECTIONS.erpSystem, 'deleted_registry');
+  setDoc(
+    regRef,
+    { id: 'deleted_registry', deletedIds: list, updatedAt: new Date().toISOString() },
+    { merge: true }
+  ).catch(() => {});
+}
 
 export function getDeletedEntityIds(): Set<string> {
-  try {
-    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(DELETED_ENTITIES_STORAGE_KEY) : null;
-    if (raw) {
-      const arr = JSON.parse(raw);
-      if (Array.isArray(arr)) return new Set(arr.map((x) => String(x)));
+  if (!legacyDeletedImported && typeof localStorage !== 'undefined') {
+    legacyDeletedImported = true;
+    try {
+      const raw = localStorage.getItem(LEGACY_DELETED_ENTITIES_STORAGE_KEY);
+      if (raw) {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr) && arr.length > 0) {
+          arr.forEach((x) => inMemoryDeletedEntityIds.add(String(x)));
+          persistDeletedIdsToCloud(Array.from(inMemoryDeletedEntityIds));
+        }
+        localStorage.removeItem(LEGACY_DELETED_ENTITIES_STORAGE_KEY);
+      }
+    } catch {
+      // Sin acceso a localStorage
     }
-  } catch (e) {
-    console.warn('[FirestoreSync] Error leyendo registro de eliminados:', e);
   }
-  return new Set<string>();
+  return new Set(inMemoryDeletedEntityIds);
 }
 
 export function markEntityAsDeletedPermanent(idsOrEmails: (string | undefined)[]): void {
@@ -184,14 +217,9 @@ export function markEntityAsDeletedPermanent(idsOrEmails: (string | undefined)[]
         changed = true;
       }
     });
-    if (changed && typeof localStorage !== 'undefined') {
-      const list = Array.from(set);
-      localStorage.setItem(DELETED_ENTITIES_STORAGE_KEY, JSON.stringify(list));
-      const db = getFirebaseDb();
-      if (db) {
-        const regRef = doc(db, 'erp_modules', 'deleted_registry');
-        setDoc(regRef, { deletedIds: list, updatedAt: new Date().toISOString() }, { merge: true }).catch(() => {});
-      }
+    if (changed) {
+      inMemoryDeletedEntityIds = new Set(set);
+      persistDeletedIdsToCloud(Array.from(set));
     }
   } catch (e) {
     console.warn('[FirestoreSync] Error guardando registro de eliminados:', e);
@@ -215,14 +243,9 @@ export function unmarkEntityAsDeletedPermanent(idsOrEmails: (string | undefined)
         changed = true;
       }
     });
-    if (changed && typeof localStorage !== 'undefined') {
-      const list = Array.from(set);
-      localStorage.setItem(DELETED_ENTITIES_STORAGE_KEY, JSON.stringify(list));
-      const db = getFirebaseDb();
-      if (db) {
-        const regRef = doc(db, 'erp_modules', 'deleted_registry');
-        setDoc(regRef, { deletedIds: list, updatedAt: new Date().toISOString() }, { merge: true }).catch(() => {});
-      }
+    if (changed) {
+      inMemoryDeletedEntityIds = new Set(set);
+      persistDeletedIdsToCloud(Array.from(set));
     }
   } catch (e) {
     console.warn('[FirestoreSync] Error desmarcando registro de eliminados:', e);
@@ -291,15 +314,14 @@ export async function loadUsersFromCloud(): Promise<User[]> {
   try {
     // Sincronizar primero el registro global de eliminados si existe en la nube
     try {
-      const regSnap = await getDoc(doc(db, 'erp_modules', 'deleted_registry'));
+      let regSnap = await getDoc(doc(db, GRANULAR_COLLECTIONS.erpSystem, 'deleted_registry'));
+      if (!regSnap.exists()) {
+        regSnap = await getDoc(doc(db, 'erp_modules', 'deleted_registry'));
+      }
       if (regSnap.exists()) {
         const cloudDeleted = regSnap.data()?.deletedIds;
         if (Array.isArray(cloudDeleted) && cloudDeleted.length > 0) {
-          const localSet = getDeletedEntityIds();
-          cloudDeleted.forEach((id: string) => localSet.add(String(id)));
-          if (typeof localStorage !== 'undefined') {
-            localStorage.setItem(DELETED_ENTITIES_STORAGE_KEY, JSON.stringify(Array.from(localSet)));
-          }
+          cloudDeleted.forEach((id: string) => inMemoryDeletedEntityIds.add(String(id)));
         }
       }
     } catch {}
@@ -328,8 +350,6 @@ export async function loadUsersFromCloud(): Promise<User[]> {
 
 /**
  * Detecta y sincroniza automáticamente usuarios locales personalizados hacia Cloud Firestore.
- * Esto garantiza que si el usuario guardó datos en su PC, se suban de inmediato a Google Cloud
- * para que aparezcan en su celular y otros dispositivos sin demora.
  */
 export async function syncLocalCustomUsersToCloud(localUsers: User[]): Promise<number> {
   const db = getFirebaseDb();
@@ -345,7 +365,6 @@ export async function syncLocalCustomUsersToCloud(localUsers: User[]): Promise<n
       if (!u?.id || isEntityDeletedPermanent(u.id, u.email)) continue;
       const c = cloudMap.get(u.id);
 
-      // Si el usuario local tiene foto o datos modificados que la nube aún no tiene
       const hasPhoto = Boolean(u.photoUrl && (!c || !c.photoUrl || c.photoUrl.length < 50));
       const hasPhone = Boolean(u.phone && (!c || u.phone !== c.phone));
       const hasBlood = Boolean(u.bloodType && (!c || u.bloodType !== c.bloodType));
@@ -399,8 +418,8 @@ export function subscribeToCloudUsers(
 
         snap.forEach((d) => {
           const rawData = { ...(d.data() as Record<string, unknown>) };
-      delete rawData.password;
-      const data = rawData as unknown as User & { isDeleted?: boolean };
+          delete rawData.password;
+          const data = rawData as unknown as User & { isDeleted?: boolean };
           if (data?.isDeleted || isEntityDeletedPermanent(data?.id || d.id, data?.email)) {
             markEntityAsDeletedPermanent([d.id, data?.id, data?.email]);
             removedIds.push(d.id);
@@ -484,9 +503,7 @@ export async function deleteChatMessageFromCloud(messageId: string): Promise<boo
 
   try {
     const msgRef = doc(db, 'chat_messages', messageId);
-    // Marcamos primero con bandera isDeleted para que cualquier cliente lo descarte inmediatamente
     await setDoc(msgRef, { isDeleted: true, text: '' }, { merge: true }).catch(() => {});
-    // Luego borramos el documento físicamente
     await deleteDoc(msgRef);
     return true;
   } catch (err) {
@@ -542,8 +559,7 @@ export function subscribeToCloudChatMessages(
 }
 
 // =============================================================================
-// MODULAR ERP SYNCHRONIZATION (Projects, Procurement, Operations, Commercial, Productivity)
-// Transmite en vivo cualquier cambio o eliminación entre todos los usuarios y dispositivos sin recargar.
+// MODULAR ERP SYNCHRONIZATION -> REPOSITORIOS GRANULARES POR COLECCIÓN
 // =============================================================================
 
 export type ErpModuleKey =
@@ -559,7 +575,7 @@ const lastLocalWriteTimestamps: Record<string, string> = {};
 const lastSyncedModuleHashes: Record<string, string> = {};
 
 /**
- * Sincroniza un módulo completo de datos en Cloud Firestore
+ * Sincroniza un dominio del ERP usando colecciones granulares en Cloud Firestore.
  */
 export async function syncModuleToCloud(
   moduleKey: ErpModuleKey,
@@ -570,15 +586,17 @@ export async function syncModuleToCloud(
   if (!db) return false;
 
   try {
-    // PROTECCION DE COSTO BLAZE (Google Cloud Firestore):
-    // Verificamos si la carga util ha cambiado antes de enviar setDoc a la nube.
-    // Si la data es identica, cancelamos la llamada evitando una operacion de escritura innecesaria ($0 USD).
+    const domainKeys: ErpDomainSliceKey[] = ['projects', 'procurement', 'operations', 'hr', 'commercial', 'productivity'];
+    if (domainKeys.includes(moduleKey as ErpDomainSliceKey)) {
+      return await syncDomainSliceGranular(moduleKey as ErpDomainSliceKey, payload, userId);
+    }
+
     const serialized = JSON.stringify(payload);
     if (lastSyncedModuleHashes[moduleKey] === serialized) {
       return true;
     }
 
-    const modRef = doc(db, 'erp_modules', moduleKey);
+    const modRef = doc(db, GRANULAR_COLLECTIONS.erpSystem, moduleKey);
     const now = new Date().toISOString();
     lastLocalWriteTimestamps[moduleKey] = now;
     lastSyncedModuleHashes[moduleKey] = serialized;
@@ -586,6 +604,7 @@ export async function syncModuleToCloud(
     await setDoc(
       modRef,
       {
+        id: moduleKey,
         ...payload,
         lastUpdated: now,
         updatedBy: userId || 'system',
@@ -600,24 +619,27 @@ export async function syncModuleToCloud(
 }
 
 /**
- * Escucha cambios en tiempo real en un modulo del ERP
+ * Escucha cambios en tiempo real en un dominio del ERP (vía colecciones granulares).
  */
 export function subscribeToCloudModule(
   moduleKey: ErpModuleKey,
   onUpdate: (data: Record<string, any>) => void
 ): Unsubscribe | null {
+  const domainKeys: ErpDomainSliceKey[] = ['projects', 'procurement', 'operations', 'hr', 'commercial', 'productivity'];
+  if (domainKeys.includes(moduleKey as ErpDomainSliceKey)) {
+    return subscribeDomainSliceGranular(moduleKey as ErpDomainSliceKey, onUpdate);
+  }
   const db = getFirebaseDb();
   if (!db) return null;
 
   try {
-    const modRef = doc(db, 'erp_modules', moduleKey);
+    const modRef = doc(db, GRANULAR_COLLECTIONS.erpSystem, moduleKey);
     return onSnapshot(
       modRef,
       (snap) => {
         if (snap.exists()) {
           const data = snap.data();
           if (data) {
-            // Ignora el eco si fue emitido por este mismo cliente
             if (data.lastUpdated && data.lastUpdated === lastLocalWriteTimestamps[moduleKey]) {
               return;
             }
@@ -636,17 +658,22 @@ export function subscribeToCloudModule(
 }
 
 /**
- * Carga directa de un módulo desde Cloud Firestore
+ * Carga directa de un documento auxiliar desde Cloud Firestore
  */
 export async function loadModuleFromCloud(moduleKey: ErpModuleKey): Promise<Record<string, any> | null> {
   const db = getFirebaseDb();
   if (!db) return null;
 
   try {
-    const modRef = doc(db, 'erp_modules', moduleKey);
-    const snap = await getDoc(modRef);
-    if (snap.exists()) {
-      return snap.data() || null;
+    const sysRef = doc(db, GRANULAR_COLLECTIONS.erpSystem, moduleKey);
+    const sysSnap = await getDoc(sysRef);
+    if (sysSnap.exists()) {
+      return sysSnap.data() || null;
+    }
+    const legacyRef = doc(db, 'erp_modules', moduleKey);
+    const legacySnap = await getDoc(legacyRef);
+    if (legacySnap.exists()) {
+      return legacySnap.data() || null;
     }
     return null;
   } catch (err) {
@@ -656,14 +683,19 @@ export async function loadModuleFromCloud(moduleKey: ErpModuleKey): Promise<Reco
 }
 
 /**
- * Carga directa del inventario particionado completo desde Cloud Firestore
+ * Carga unificada del inventario desde Cloud Firestore (`erp_products` como Única Fuente de Verdad).
+ * Si `erp_products` está vacío y existen chunks heredados en `erp_inventory`, los promueve automáticamente una sola vez.
  */
 export async function loadInventoryFromCloud(): Promise<Product[] | null> {
   const db = getFirebaseDb();
   if (!db) return null;
 
   try {
-    // 1. Consultar metadatos de chunks consolidados en erp_inventory (~1 sola lectura inicial)
+    const granularProducts = await loadGranularCollection<Product>(GRANULAR_COLLECTIONS.products, 2000);
+    if (granularProducts && granularProducts.length > 0) {
+      return granularProducts.filter((p) => Boolean(p?.sku || p?.id));
+    }
+
     const metaRef = doc(db, 'erp_inventory', 'meta');
     const metaSnap = await getDoc(metaRef);
     if (metaSnap.exists()) {
@@ -671,16 +703,12 @@ export async function loadInventoryFromCloud(): Promise<Product[] | null> {
       const chunkCount = Number(meta?.chunkCount) || 0;
       if (chunkCount === 0) return [];
 
-      // Descargar únicamente los N chunks (ej. 4 o 5 chunks = ~4-5 lecturas en vez de 1.500)
       const chunkReads = [];
       for (let i = 0; i < chunkCount; i++) {
-        const cRef = doc(db, 'erp_inventory', 'chunk_' + i);
-        chunkReads.push(getDoc(cRef));
+        chunkReads.push(getDoc(doc(db, 'erp_inventory', 'chunk_' + i)));
       }
-
       const chunkSnaps = await Promise.all(chunkReads);
       const reconstructed: Product[] = [];
-
       chunkSnaps.forEach((cs) => {
         if (cs.exists()) {
           const cData = cs.data();
@@ -691,33 +719,18 @@ export async function loadInventoryFromCloud(): Promise<Product[] | null> {
       });
 
       if (reconstructed.length > 0) {
+        await syncGranularCollection(GRANULAR_COLLECTIONS.products, reconstructed, 'migration').catch(() => {});
         return reconstructed;
       }
     }
 
-    // 2. Fallback de contingencia: si no existen chunks, leer erp_products de forma acotada
-    const prodSnap = await getDocs(query(collection(db, 'erp_products'), limit(500)));
-    if (!prodSnap.empty && prodSnap.size > 0) {
-      const items: Product[] = [];
-      prodSnap.forEach((docSnap) => {
-        const data = docSnap.data();
-        if (data && data.sku) {
-          items.push(data as Product);
-        }
-      });
-      return items;
-    }
-
     return null;
   } catch (err) {
-    console.warn('[FirestoreSync] Error cargando inventario desde Cloud:', err);
+    console.warn('[FirestoreSync] Error cargando inventario unificado desde Cloud:', err);
     return null;
   }
 }
 
-/**
- * Migra los productos de chunks hacia documentos individuales en erp_products (No-op para evitar picos de escritura).
- */
 export async function migrateProductsToIndividualDocs(_products: Product[]): Promise<void> {
   return;
 }
@@ -737,8 +750,8 @@ export async function loadKardexFromCloud(limitCount: number = 300): Promise<Inv
 }
 
 /**
- * Descarga inicial completa de todos los módulos del ERP desde Cloud Firestore
- * Garantiza que cualquier navegador o dispositivo arranque con la información central de la empresa.
+ * Descarga inicial completa de todos los dominios granulares del ERP desde Cloud Firestore.
+ * Ejecuta automáticamente la migración idempotente desde `erp_modules/*` si aún existen datos heredados.
  */
 export async function loadAllModulesFromCloud(): Promise<{
   projects?: Record<string, any> | null;
@@ -752,95 +765,118 @@ export async function loadAllModulesFromCloud(): Promise<{
 }> {
   initModuleConfigsCloudSync();
 
-  const [projects, procurement, operations, commercial, productivity, hr, products, kardex] = await Promise.all([
-    loadModuleFromCloud('projects'),
-    loadModuleFromCloud('procurement'),
-    loadModuleFromCloud('operations'),
-    loadModuleFromCloud('commercial'),
-    loadModuleFromCloud('productivity'),
-    loadModuleFromCloud('hr'),
+  await migrateLegacyMegaDocsToGranular('auto_boot').catch((err) => {
+    console.warn('[CloudSync] Aviso en migración granular inicial:', err);
+  });
+
+  const [
+    projectsList,
+    tasksList,
+    milestonesList,
+    poList,
+    reqList,
+    eqList,
+    partnersList,
+    writeOffList,
+    timesheetsList,
+    expensesList,
+    ddrsList,
+    remissionsList,
+    employeesList,
+    noveltiesList,
+    sstList,
+    jobPositionsList,
+    candidatesList,
+    oppsList,
+    contactsList,
+    leadsList,
+    todosList,
+    calendarList,
+    documentsList,
+    chatGroupsList,
+    products,
+    kardex,
+  ] = await Promise.all([
+    loadGranularCollection(GRANULAR_COLLECTIONS.projects, 1000),
+    loadGranularCollection(GRANULAR_COLLECTIONS.tasks, 2000),
+    loadGranularCollection(GRANULAR_COLLECTIONS.milestones, 1500),
+    loadGranularCollection(GRANULAR_COLLECTIONS.purchaseOrders, 1500),
+    loadGranularCollection(GRANULAR_COLLECTIONS.requisitions, 1500),
+    loadGranularCollection(GRANULAR_COLLECTIONS.equipment, 1000),
+    loadGranularCollection(GRANULAR_COLLECTIONS.partners, 1000),
+    loadGranularCollection(GRANULAR_COLLECTIONS.inventoryWriteOffs, 1000),
+    loadGranularCollection(GRANULAR_COLLECTIONS.timesheets, 2000),
+    loadGranularCollection(GRANULAR_COLLECTIONS.expenses, 1500),
+    loadGranularCollection(GRANULAR_COLLECTIONS.ddrs, 1000),
+    loadGranularCollection(GRANULAR_COLLECTIONS.remissions, 1500),
+    loadGranularCollection(GRANULAR_COLLECTIONS.employees, 1000),
+    loadGranularCollection(GRANULAR_COLLECTIONS.novelties, 1000),
+    loadGranularCollection(GRANULAR_COLLECTIONS.sstInspections, 1000),
+    loadGranularCollection(GRANULAR_COLLECTIONS.jobPositions, 500),
+    loadGranularCollection(GRANULAR_COLLECTIONS.candidates, 1000),
+    loadGranularCollection(GRANULAR_COLLECTIONS.opportunities, 1000),
+    loadGranularCollection(GRANULAR_COLLECTIONS.contacts, 1500),
+    loadGranularCollection(GRANULAR_COLLECTIONS.leads, 1000),
+    loadGranularCollection(GRANULAR_COLLECTIONS.todos, 1500),
+    loadGranularCollection(GRANULAR_COLLECTIONS.calendarEvents, 1500),
+    loadGranularCollection(GRANULAR_COLLECTIONS.documents, 1500),
+    loadGranularCollection(GRANULAR_COLLECTIONS.chatGroups, 500),
     loadInventoryFromCloud(),
     loadKardexFromCloud(300),
   ]);
 
   return {
-    projects,
-    procurement,
-    operations,
-    commercial,
-    productivity,
-    hr,
+    projects: {
+      projects: projectsList || [],
+      tasks: tasksList || [],
+      milestones: milestonesList || [],
+    },
+    procurement: {
+      purchaseOrders: poList || [],
+      requisitions: reqList || [],
+      equipment: eqList || [],
+      partners: partnersList || [],
+      inventoryWriteOffs: writeOffList || [],
+    },
+    operations: {
+      timesheets: timesheetsList || [],
+      expenses: expensesList || [],
+      ddrs: ddrsList || [],
+      remissions: remissionsList || [],
+    },
+    hr: {
+      employees: employeesList || [],
+      novelties: noveltiesList || [],
+      sstInspections: sstList || [],
+      jobPositions: jobPositionsList || [],
+      candidates: candidatesList || [],
+    },
+    commercial: {
+      opportunities: oppsList || [],
+      contacts: contactsList || [],
+      leads: leadsList || [],
+    },
+    productivity: {
+      todos: todosList || [],
+      calendarEvents: calendarList || [],
+      documents: documentsList || [],
+      chatGroups: chatGroupsList || [],
+    },
     products,
     kardex,
   };
 }
 
-// =============================================================================
-// INVENTARIO GRANULAR & KARDEX INMUTABLE
-// =============================================================================
-
-const INVENTORY_CHUNK_SIZE = 300;
-let lastLocalInventoryTimestamp = '';
-
 /**
- * Sincroniza el inventario completo tanto en documentos individuales (erp_products)
- * como en bloques compactos de aceleración de lectura (erp_inventory).
+ * Sincroniza el inventario directamente hacia el modelo unificado `erp_products`
+ * (sin doble almacenamiento en `erp_inventory/chunk_*`).
  */
 export async function syncInventoryToCloud(
   products: Product[],
   userId?: string
 ): Promise<boolean> {
-  const db = getFirebaseDb();
-  if (!db) return false;
-
-  try {
-    const now = new Date().toISOString();
-    lastLocalInventoryTimestamp = now;
-
-    if (!products || products.length === 0) {
-      const metaRef = doc(db, 'erp_inventory', 'meta');
-      await setDoc(metaRef, {
-        totalProducts: 0,
-        chunkCount: 0,
-        lastUpdated: now,
-        updatedBy: userId || 'system',
-      });
-      return true;
-    }
-
-    // Mantener chunks en erp_inventory para snapshot ultraligero y económico (~4 a 5 escrituras totales)
-    const chunks: Product[][] = [];
-    for (let i = 0; i < products.length; i += INVENTORY_CHUNK_SIZE) {
-      chunks.push(products.slice(i, i + INVENTORY_CHUNK_SIZE));
-    }
-
-    const chunkPromises = chunks.map((chunk, idx) => {
-      const chunkRef = doc(db, 'erp_inventory', 'chunk_' + idx);
-      const cleanItems = JSON.parse(JSON.stringify(chunk));
-      return setDoc(chunkRef, {
-        chunkIndex: idx,
-        itemCount: cleanItems.length,
-        items: cleanItems,
-        lastUpdated: now,
-      });
-    });
-
-    await Promise.all(chunkPromises);
-
-    const metaRef = doc(db, 'erp_inventory', 'meta');
-    await setDoc(metaRef, {
-      totalProducts: products.length,
-      chunkCount: chunks.length,
-      lastUpdated: now,
-      updatedBy: userId || 'system',
-    });
-
-    console.log('[FirestoreSync] Sincronización de inventario particionado completada con éxito (~5 escrituras).');
-    return true;
-  } catch (err) {
-    console.error('[FirestoreSync] Error crítico sincronizando inventario:', err);
-    return false;
-  }
+  if (!Array.isArray(products)) return false;
+  return syncGranularCollection(GRANULAR_COLLECTIONS.products, products, userId);
 }
 
 export async function syncSingleProductToCloud(product: Product): Promise<boolean> {
@@ -851,6 +887,7 @@ export async function syncSingleProductToCloud(product: Product): Promise<boolea
     const cleanProd = JSON.parse(JSON.stringify(product));
     await setDoc(prodRef, {
       ...cleanProd,
+      id: product.id,
       _lastUpdated: new Date().toISOString(),
     }, { merge: true });
     return true;
@@ -949,8 +986,8 @@ export async function atomicStockTransaction(
 
       const calculatedStock = Math.max(0, currentStock + delta);
       const calculatedAvailable = Math.max(0, calculatedStock - reservedStock);
+      const nextVersion = Number(existingData._version || 0) + 1;
 
-      // 1. Actualizar el SKU individual
       tx.set(prodRef, {
         ...existingData,
         id: productId,
@@ -958,10 +995,10 @@ export async function atomicStockTransaction(
         name: logData.productName,
         realStock: calculatedStock,
         availableStock: calculatedAvailable,
+        _version: nextVersion,
         lastStockUpdate: timestamp,
       }, { merge: true });
 
-      // 2. Grabar el asiento inmutable en Kardex
       const kardexEntry: InventoryAuditLog = {
         ...logData,
         id: kardexId,
@@ -987,62 +1024,13 @@ export async function atomicStockTransaction(
 export function subscribeToCloudInventory(
   onUpdate: (products: Product[]) => void
 ): Unsubscribe | null {
-  const db = getFirebaseDb();
-  if (!db) return null;
-
-  try {
-    const metaRef = doc(db, 'erp_inventory', 'meta');
-    return onSnapshot(
-      metaRef,
-      async (snap) => {
-        if (!snap.exists()) return;
-        const meta = snap.data();
-        if (!meta) return;
-
-        // Ignora el eco si fue emitido por este mismo cliente
-        if (meta.lastUpdated && meta.lastUpdated === lastLocalInventoryTimestamp) {
-          return;
-        }
-
-        const chunkCount = Number(meta.chunkCount) || 0;
-        if (chunkCount === 0) {
-          onUpdate([]);
-          return;
-        }
-
-        // Descargar los chunks en paralelo
-        try {
-          const chunkReads = [];
-          for (let i = 0; i < chunkCount; i++) {
-            const cRef = doc(db, 'erp_inventory', `chunk_${i}`);
-            chunkReads.push(getDoc(cRef));
-          }
-
-          const chunkSnaps = await Promise.all(chunkReads);
-          const reconstructed: Product[] = [];
-
-          chunkSnaps.forEach((cs) => {
-            if (cs.exists()) {
-              const cData = cs.data();
-              if (Array.isArray(cData?.items)) {
-                reconstructed.push(...cData.items);
-              }
-            }
-          });
-
-          if (reconstructed.length > 0 || meta.totalProducts === 0) {
-            onUpdate(reconstructed);
-          }
-        } catch (readErr) {
-          console.warn('[FirestoreSync] Error leyendo chunks de inventario:', readErr);
-        }
-      },
-      (error) => {
-        console.warn('[FirestoreSync] Error en listener de inventario:', error);
+  return subscribeToGranularCollection<Product>(
+    GRANULAR_COLLECTIONS.products,
+    (items) => {
+      if (items.length > 0) {
+        onUpdate(items.filter((p) => Boolean(p?.sku || p?.id)));
       }
-    );
-  } catch (err) {
-    console.warn('[FirestoreSync] No se pudo suscribir al inventario:', err);
-    return null;
-  }
+    },
+    { maxDocs: 2000 }
+  );
 }

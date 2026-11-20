@@ -1,9 +1,12 @@
+import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { getFirebaseDb } from '../../../core/services/firebaseClient';
 import { GlobalOpportunity } from '../types';
 import { proxyGeminiFetch, isAiProxyAuthenticated } from '../../../core/services/aiProxyClient';
 import { getStoredTRM } from '../../../core/services/trmService';
 
-// Clave única v12 para purgar automáticamente cualquier registro anterior en caché
-const STORAGE_KEY = 'inteckno_global_opportunities_v12';
+const LEGACY_RADAR_STORAGE_KEY = 'inteckno_global_opportunities_v12';
+let inMemoryRadarOpportunities: GlobalOpportunity[] | null = null;
+let radarCloudHydrated = false;
 
 /**
  * Catálogo Oficial de Licitaciones, Concursos y Compras Globales (Público y Privado)
@@ -540,42 +543,74 @@ export const INITIAL_GLOBAL_OPPORTUNITIES: GlobalOpportunity[] = [
 ];
 
 export function getStoredOpportunities(): GlobalOpportunity[] {
-  try {
-    // Limpieza de versiones anteriores en local
-    const legacyKeys = [
-      'inteckno_global_opportunities_v1',
-      'inteckno_global_opportunities_v2',
-      'inteckno_global_opportunities_v3',
-      'inteckno_global_opportunities_v4',
-      'inteckno_global_opportunities_v5',
-      'inteckno_global_opportunities_v6',
-      'inteckno_global_opportunities_v7',
-      'inteckno_global_opportunities_v8',
-      'inteckno_global_opportunities_v9',
-      'inteckno_global_opportunities_v10',
-      'inteckno_global_opportunities_v11',
-    ];
-    legacyKeys.forEach((k) => localStorage.removeItem(k));
+  if (!inMemoryRadarOpportunities && typeof localStorage !== 'undefined') {
+    try {
+      const legacyKeys = [
+        'inteckno_global_opportunities_v1',
+        'inteckno_global_opportunities_v2',
+        'inteckno_global_opportunities_v3',
+        'inteckno_global_opportunities_v4',
+        'inteckno_global_opportunities_v5',
+        'inteckno_global_opportunities_v6',
+        'inteckno_global_opportunities_v7',
+        'inteckno_global_opportunities_v8',
+        'inteckno_global_opportunities_v9',
+        'inteckno_global_opportunities_v10',
+        'inteckno_global_opportunities_v11',
+      ];
+      legacyKeys.forEach((k) => localStorage.removeItem(k));
 
-    const data = localStorage.getItem(STORAGE_KEY);
-    if (data) {
-      const parsed = JSON.parse(data);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed;
+      const data = localStorage.getItem(LEGACY_RADAR_STORAGE_KEY);
+      if (data) {
+        const parsed = JSON.parse(data);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          inMemoryRadarOpportunities = parsed;
+          saveOpportunities(parsed);
+        }
+        localStorage.removeItem(LEGACY_RADAR_STORAGE_KEY);
       }
+    } catch (e) {
+      console.warn('Error leyendo oportunidades heredadas:', e);
     }
-  } catch (e) {
-    console.warn('Error leyendo oportunidades almacenadas:', e);
   }
-  return INITIAL_GLOBAL_OPPORTUNITIES;
+
+  if (!radarCloudHydrated) {
+    radarCloudHydrated = true;
+    const db = getFirebaseDb();
+    if (db) {
+      getDoc(doc(db, 'erp_system', 'radar_opportunities'))
+        .then((snap) => {
+          if (snap.exists()) {
+            const items = snap.data()?.items;
+            if (Array.isArray(items) && items.length > 0) {
+              inMemoryRadarOpportunities = items;
+            }
+          }
+        })
+        .catch(() => {});
+    }
+  }
+
+  return inMemoryRadarOpportunities || INITIAL_GLOBAL_OPPORTUNITIES;
 }
 
 export function saveOpportunities(opportunities: GlobalOpportunity[]) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(opportunities));
-  } catch (e) {
-    console.error('Error guardando oportunidades:', e);
-  }
+  inMemoryRadarOpportunities = opportunities;
+  const db = getFirebaseDb();
+  if (!db) return;
+  setDoc(
+    doc(db, 'erp_system', 'radar_opportunities'),
+    JSON.parse(
+      JSON.stringify({
+        id: 'radar_opportunities',
+        items: opportunities.slice(0, 150),
+        updatedAt: new Date().toISOString(),
+      })
+    ),
+    { merge: true }
+  ).catch((e) => {
+    console.warn('Error guardando oportunidades en Firestore:', e);
+  });
 }
 
 /**

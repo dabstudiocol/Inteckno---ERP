@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { 
   FileText, 
   Plus, 
@@ -16,6 +16,13 @@ import { ConfirmDeleteModal } from '../../../../components/common/ConfirmDeleteM
 import { DetailModal } from '../../../../components/common/DetailModal';
 import { CreatableSelect } from '../../../../components/common/CreatableSelect';
 import { useErp } from '../../../../core/storage/erpStore';
+import {
+  PROJECT_SUBCOLLECTIONS,
+  loadProjectSubcollection,
+  subscribeToProjectSubcollection,
+  saveProjectSubcollectionItem,
+  deleteProjectSubcollectionItem,
+} from '../../../../core/services/granularRepositories';
 
 export interface DeliverableDocument {
   id: string;
@@ -37,13 +44,49 @@ interface TabDocumentosEntregablesProps {
 
 export const TabDocumentosEntregables: React.FC<TabDocumentosEntregablesProps> = ({
   project,
-  onUpdateProject,
 }) => {
-  const { addDocument } = useErp();
+  const { addDocument, currentUser } = useErp();
 
   const [documents, setDocuments] = useState<DeliverableDocument[]>(() => {
     return (project.dynamicData?.deliverables as DeliverableDocument[]) || [];
   });
+
+  useEffect(() => {
+    if (!project?.id) return;
+    let mounted = true;
+
+    loadProjectSubcollection<DeliverableDocument>(project.id, PROJECT_SUBCOLLECTIONS.deliverables)
+      .then((cloudDocs) => {
+        if (!mounted) return;
+        if (cloudDocs.length > 0) {
+          setDocuments(cloudDocs);
+        } else {
+          const legacy = (project.dynamicData?.deliverables as DeliverableDocument[]) || [];
+          if (legacy.length > 0) {
+            setDocuments(legacy);
+            legacy.forEach((item) => {
+              saveProjectSubcollectionItem(project.id, PROJECT_SUBCOLLECTIONS.deliverables, item, currentUser?.id).catch(() => {});
+            });
+          }
+        }
+      })
+      .catch(() => {});
+
+    const unsub = subscribeToProjectSubcollection<DeliverableDocument>(
+      project.id,
+      PROJECT_SUBCOLLECTIONS.deliverables,
+      (items) => {
+        if (mounted && items.length > 0) {
+          setDocuments(items);
+        }
+      }
+    );
+
+    return () => {
+      mounted = false;
+      if (unsub) unsub();
+    };
+  }, [project?.id, currentUser?.id]);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [docToDelete, setDocToDelete] = useState<DeliverableDocument | null>(null);
@@ -80,6 +123,7 @@ export const TabDocumentosEntregables: React.FC<TabDocumentosEntregablesProps> =
 
     const updated = [newDoc, ...documents];
     setDocuments(updated);
+    saveProjectSubcollectionItem(project.id, PROJECT_SUBCOLLECTIONS.deliverables, newDoc, currentUser?.id).catch(() => {});
 
     // Sincronizar con el repositorio documental global del ERP para habilitar compuerta EN 1709 en Facturación
     addDocument({
@@ -92,15 +136,6 @@ export const TabDocumentosEntregables: React.FC<TabDocumentosEntregablesProps> =
       accessLevel: 'ingenieria',
       fileUrl: newDoc.fileUrl || undefined,
     } as any);
-
-    if (onUpdateProject) {
-      onUpdateProject({
-        dynamicData: {
-          ...(project.dynamicData || {}),
-          deliverables: updated,
-        },
-      });
-    }
 
     setIsModalOpen(false);
     setForm({
@@ -120,15 +155,7 @@ export const TabDocumentosEntregables: React.FC<TabDocumentosEntregablesProps> =
     if (!docToDelete) return;
     const updated = documents.filter(d => d.id !== docToDelete.id);
     setDocuments(updated);
-
-    if (onUpdateProject) {
-      onUpdateProject({
-        dynamicData: {
-          ...(project.dynamicData || {}),
-          deliverables: updated,
-        },
-      });
-    }
+    deleteProjectSubcollectionItem(project.id, PROJECT_SUBCOLLECTIONS.deliverables, docToDelete.id).catch(() => {});
     setDocToDelete(null);
   };
 

@@ -42,18 +42,18 @@ const https_1 = require("firebase-functions/v2/https");
 const express_1 = __importDefault(require("express"));
 const cors_1 = __importDefault(require("cors"));
 const aiRoutes_1 = require("./routes/aiRoutes");
+const geminiProxyRoutes_1 = require("./routes/geminiProxyRoutes");
 if (admin.apps.length === 0) {
     admin.initializeApp();
 }
 const app = (0, express_1.default)();
-// Strict payload size limit (256kb) to prevent DoS
-app.use(express_1.default.json({ limit: '256kb' }));
 // Restricted CORS for authorized origins & AI agent gateways
 const ALLOWED_ORIGINS = [
     'https://inteckno.web.app',
     'https://inteckno-erp.web.app',
     'https://inteckno-sandbox.web.app',
     'http://localhost:5173',
+    'http://localhost:3000',
     'http://localhost:5000',
 ];
 app.use((0, cors_1.default)({
@@ -67,20 +67,26 @@ app.use((0, cors_1.default)({
         }
     },
     methods: ['GET', 'POST', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'X-API-Key', 'Idempotency-Key'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-API-Key', 'Idempotency-Key'],
 }));
+// Proxy multimodal de Gemini (PDFs, fotografías de facturas, RUT, placas) con límite 15MB
+const geminiJsonParser = express_1.default.json({ limit: '15mb' });
+app.use('/api/v1/ai/gemini', geminiJsonParser, geminiProxyRoutes_1.geminiProxyRouter);
+app.use('/gemini', geminiJsonParser, geminiProxyRoutes_1.geminiProxyRouter);
+// Strict payload size limit (256kb) for standard machine AI gateway routes
+app.use(express_1.default.json({ limit: '256kb' }));
 // Mount AI Gateway under both `/api/v1/ai` (via Hosting rewrite) and `/` (direct function invocation)
 app.use('/api/v1/ai', aiRoutes_1.aiRouter);
 app.use('/', aiRoutes_1.aiRouter);
 /**
  * Cloud Functions 2nd Gen HTTP Endpoint
- * Bound to Secret Manager secrets `INTECKNO_AI_MASTER_KEY` and `INTECKNO_AI_KEYS_JSON`
+ * Bound to Secret Manager secrets `INTECKNO_AI_MASTER_KEY`, `INTECKNO_AI_KEYS_JSON` and `GEMINI_API_KEY`
  */
 exports.aiApi = (0, https_1.onRequest)({
     region: 'us-central1',
     memory: '512MiB',
     timeoutSeconds: 60,
     maxInstances: 10,
-    secrets: ['INTECKNO_AI_MASTER_KEY', 'INTECKNO_AI_KEYS_JSON'],
+    secrets: ['INTECKNO_AI_MASTER_KEY', 'INTECKNO_AI_KEYS_JSON', 'GEMINI_API_KEY'],
 }, app);
 //# sourceMappingURL=index.js.map

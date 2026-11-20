@@ -48,6 +48,9 @@ import {
   FolderOpen,
 } from 'lucide-react';
 import { useErp } from '../../core/storage/erpStore';
+import { doc, onSnapshot, setDoc } from 'firebase/firestore';
+import { getFirebaseDb } from '../../core/services/firebaseClient';
+import { GRANULAR_COLLECTIONS } from '../../core/services/granularRepositories';
 import { DocumentItem } from '../../types';
 import { ConfirmDeleteModal } from '../../components/common/ConfirmDeleteModal';
 import {
@@ -261,34 +264,84 @@ export const DocumentosModule: React.FC = () => {
   const [newVersionTag, setNewVersionTag] = useState('');
   const [newVersionNotes, setNewVersionNotes] = useState('');
 
-  // Modificaciones / Eliminaciones de carpetas (incluidas las DEFAULT_FOLDERS)
-  const [folderOverrides, setFolderOverrides] = useState<Record<string, Partial<DocFolder>>>(() => {
-    try {
-      const saved = localStorage.getItem('inteckno_folder_overrides');
-      return saved ? JSON.parse(saved) : {};
-    } catch {
-      return {};
-    }
-  });
+  // Modificaciones / Eliminaciones de carpetas persistidas en Firestore (`document_folders/tree_config`)
+  const [folderOverrides, setFolderOverrides] = useState<Record<string, Partial<DocFolder>>>({});
+  const [deletedFolderIds, setDeletedFolderIds] = useState<string[]>([]);
+  const [customFolders, setCustomFolders] = useState<DocFolder[]>([]);
 
-  const [deletedFolderIds, setDeletedFolderIds] = useState<string[]>(() => {
-    try {
-      const saved = localStorage.getItem('inteckno_deleted_folders');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  const persistFolderTreeConfig = (
+    nextOverrides: Record<string, Partial<DocFolder>>,
+    nextDeleted: string[],
+    nextCustom: DocFolder[]
+  ) => {
+    const db = getFirebaseDb();
+    if (!db) return;
+    setDoc(
+      doc(db, GRANULAR_COLLECTIONS.documentFolders, 'tree_config'),
+      JSON.parse(
+        JSON.stringify({
+          id: 'tree_config',
+          folderOverrides: nextOverrides,
+          deletedFolderIds: nextDeleted,
+          customFolders: nextCustom,
+          updatedAt: new Date().toISOString(),
+        })
+      ),
+      { merge: true }
+    ).catch((e) => console.warn('[Documentos] Error sincronizando árbol de carpetas:', e));
+  };
 
-  // Carpetas personalizadas creadas por el usuario
-  const [customFolders, setCustomFolders] = useState<DocFolder[]>(() => {
+  useEffect(() => {
+    const db = getFirebaseDb();
+    if (!db) return;
+
+    // Migración única silenciosa desde localStorage heredado si existe
     try {
-      const saved = localStorage.getItem('inteckno_custom_folders');
-      return saved ? JSON.parse(saved) : [];
+      const legacyOverrides = localStorage.getItem('inteckno_folder_overrides');
+      const legacyDeleted = localStorage.getItem('inteckno_deleted_folders');
+      const legacyCustom = localStorage.getItem('inteckno_custom_folders');
+      if (legacyOverrides || legacyDeleted || legacyCustom) {
+        const ov = legacyOverrides ? JSON.parse(legacyOverrides) : {};
+        const del = legacyDeleted ? JSON.parse(legacyDeleted) : [];
+        const cus = legacyCustom ? JSON.parse(legacyCustom) : [];
+        if (Object.keys(ov).length > 0 || del.length > 0 || cus.length > 0) {
+          setFolderOverrides(ov);
+          setDeletedFolderIds(del);
+          setCustomFolders(cus);
+          persistFolderTreeConfig(ov, del, cus);
+        }
+        localStorage.removeItem('inteckno_folder_overrides');
+        localStorage.removeItem('inteckno_deleted_folders');
+        localStorage.removeItem('inteckno_custom_folders');
+      }
     } catch {
-      return [];
+      // Ignorar errores de almacenamiento heredado
     }
-  });
+
+    const unsubFolders = onSnapshot(
+      doc(db, GRANULAR_COLLECTIONS.documentFolders, 'tree_config'),
+      (snap) => {
+        if (!snap.exists()) return;
+        const data = snap.data() as {
+          folderOverrides?: Record<string, Partial<DocFolder>>;
+          deletedFolderIds?: string[];
+          customFolders?: DocFolder[];
+        };
+        if (data.folderOverrides && typeof data.folderOverrides === 'object') {
+          setFolderOverrides(data.folderOverrides);
+        }
+        if (Array.isArray(data.deletedFolderIds)) {
+          setDeletedFolderIds(data.deletedFolderIds);
+        }
+        if (Array.isArray(data.customFolders)) {
+          setCustomFolders(data.customFolders);
+        }
+      },
+      (err) => console.warn('[Documentos] Error escuchando carpetas en Cloud:', err)
+    );
+
+    return () => unsubFolders();
+  }, []);
 
   const allFolders = useMemo(() => {
     const dynamicProjectFolders: DocFolder[] = projects.map((p) => ({
@@ -476,18 +529,55 @@ export const DocumentosModule: React.FC = () => {
   // Estado para enlaces múltiples pegados
   const [batchLinksText, setBatchLinksText] = useState('');
 
-  // URL base de SharePoint de la empresa
-  const [sharePointOrgUrl, setSharePointOrgUrl] = useState(() => {
-    return localStorage.getItem('inteckno_sp_url') || 'https://intecknosas.sharepoint.com';
-  });
+  // URL base de SharePoint y credenciales Azure persistidas en Firestore (`erp_config/sharepoint_m365`)
+  const [sharePointOrgUrl, setSharePointOrgUrl] = useState('https://intecknosas.sharepoint.com');
+  const [azureClientId, setAzureClientId] = useState('6410d26a-faf8-4a55-8767-080c822e3b7f');
+  const [azureTenantId, setAzureTenantId] = useState('d9161e60-3df0-4633-b466-30d2d1db3bdd');
 
-  // Client ID y Tenant ID de Azure para Microsoft Graph
-  const [azureClientId, setAzureClientId] = useState(() => {
-    return localStorage.getItem('inteckno_azure_client_id') || '6410d26a-faf8-4a55-8767-080c822e3b7f';
-  });
-  const [azureTenantId, setAzureTenantId] = useState(() => {
-    return localStorage.getItem('inteckno_azure_tenant_id') || 'd9161e60-3df0-4633-b466-30d2d1db3bdd';
-  });
+  const persistSharePointConfigCloud = (spUrl: string, clientId: string, tenantId: string) => {
+    const db = getFirebaseDb();
+    if (!db) return;
+    setDoc(
+      doc(db, GRANULAR_COLLECTIONS.erpConfig, 'sharepoint_m365'),
+      {
+        id: 'sharepoint_m365',
+        sharePointOrgUrl: spUrl,
+        azureClientId: clientId,
+        azureTenantId: tenantId,
+        updatedAt: new Date().toISOString(),
+      },
+      { merge: true }
+    ).catch((e) => console.warn('[Documentos] Error guardando config SharePoint en Cloud:', e));
+  };
+
+  useEffect(() => {
+    const db = getFirebaseDb();
+    if (!db) return;
+    try {
+      const spUrl = localStorage.getItem('inteckno_sp_url');
+      const cid = localStorage.getItem('inteckno_azure_client_id');
+      const tid = localStorage.getItem('inteckno_azure_tenant_id');
+      if (spUrl || cid || tid) {
+        const nextSp = spUrl || 'https://intecknosas.sharepoint.com';
+        const nextCid = cid || '6410d26a-faf8-4a55-8767-080c822e3b7f';
+        const nextTid = tid || 'd9161e60-3df0-4633-b466-30d2d1db3bdd';
+        setSharePointOrgUrl(nextSp);
+        setAzureClientId(nextCid);
+        setAzureTenantId(nextTid);
+        persistSharePointConfigCloud(nextSp, nextCid, nextTid);
+        localStorage.removeItem('inteckno_sp_url');
+        localStorage.removeItem('inteckno_azure_client_id');
+        localStorage.removeItem('inteckno_azure_tenant_id');
+      }
+    } catch {}
+    return onSnapshot(doc(db, GRANULAR_COLLECTIONS.erpConfig, 'sharepoint_m365'), (snap) => {
+      if (!snap.exists()) return;
+      const d = snap.data() as { sharePointOrgUrl?: string; azureClientId?: string; azureTenantId?: string };
+      if (d.sharePointOrgUrl) setSharePointOrgUrl(d.sharePointOrgUrl);
+      if (d.azureClientId) setAzureClientId(d.azureClientId);
+      if (d.azureTenantId) setAzureTenantId(d.azureTenantId);
+    });
+  }, []);
 
   // Estado de token Microsoft 365
   const [isAuthenticatingM365, setIsAuthenticatingM365] = useState(false);
@@ -1042,11 +1132,7 @@ export const DocumentosModule: React.FC = () => {
 
     const updated = [...customFolders, newFolder];
     setCustomFolders(updated);
-    try {
-      localStorage.setItem('inteckno_custom_folders', JSON.stringify(updated));
-    } catch (e) {
-      console.error(e);
-    }
+    persistFolderTreeConfig(folderOverrides, deletedFolderIds, updated);
 
     setNewFolderForm({
       name: '',
@@ -1069,25 +1155,14 @@ export const DocumentosModule: React.FC = () => {
   };
 
   const executeDeleteFolder = (folderId: string) => {
-    // Si es una carpeta custom, la quitamos de customFolders
     const updatedCustom = customFolders.filter((f) => f.id !== folderId);
     if (updatedCustom.length !== customFolders.length) {
       setCustomFolders(updatedCustom);
-      try {
-        localStorage.setItem('inteckno_custom_folders', JSON.stringify(updatedCustom));
-      } catch (e) {
-        console.error(e);
-      }
     }
 
-    // Registrar en deletedFolderIds para ocultarla permanentemente
     const updatedDeleted = Array.from(new Set([...deletedFolderIds, folderId]));
     setDeletedFolderIds(updatedDeleted);
-    try {
-      localStorage.setItem('inteckno_deleted_folders', JSON.stringify(updatedDeleted));
-    } catch (e) {
-      console.error(e);
-    }
+    persistFolderTreeConfig(folderOverrides, updatedDeleted, updatedCustom);
 
     if (selectedFolderId === folderId) {
       setSelectedFolderId(null);
@@ -1102,11 +1177,7 @@ export const DocumentosModule: React.FC = () => {
       [folder.id]: { ...(folderOverrides[folder.id] || {}), isFavorite: newFav },
     };
     setFolderOverrides(updatedOverrides);
-    try {
-      localStorage.setItem('inteckno_folder_overrides', JSON.stringify(updatedOverrides));
-    } catch (e) {
-      console.error(e);
-    }
+    persistFolderTreeConfig(updatedOverrides, deletedFolderIds, customFolders);
     setActiveMenuFolderId(null);
   };
 
@@ -1116,11 +1187,7 @@ export const DocumentosModule: React.FC = () => {
       [folderId]: { ...(folderOverrides[folderId] || {}), ...updatedData },
     };
     setFolderOverrides(updatedOverrides);
-    try {
-      localStorage.setItem('inteckno_folder_overrides', JSON.stringify(updatedOverrides));
-    } catch (e) {
-      console.error(e);
-    }
+    persistFolderTreeConfig(updatedOverrides, deletedFolderIds, customFolders);
     setEditingFolder(null);
   };
 
@@ -1130,11 +1197,7 @@ export const DocumentosModule: React.FC = () => {
       [folderId]: { ...(folderOverrides[folderId] || {}), projectCode },
     };
     setFolderOverrides(updatedOverrides);
-    try {
-      localStorage.setItem('inteckno_folder_overrides', JSON.stringify(updatedOverrides));
-    } catch (e) {
-      console.error(e);
-    }
+    persistFolderTreeConfig(updatedOverrides, deletedFolderIds, customFolders);
     setAssignProjectFolder(null);
   };
 
@@ -2822,9 +2885,7 @@ export const DocumentosModule: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => {
-                    localStorage.setItem('inteckno_sp_url', sharePointOrgUrl);
-                    localStorage.setItem('inteckno_azure_client_id', azureClientId);
-                    localStorage.setItem('inteckno_azure_tenant_id', azureTenantId);
+                    persistSharePointConfigCloud(sharePointOrgUrl, azureClientId, azureTenantId);
                     saveM365Config({ clientId: azureClientId, tenantId: azureTenantId });
                     setSyncToastMessage('¡Configuración de SharePoint guardada con éxito!');
                     setIsSharePointInfoModalOpen(false);
@@ -2837,9 +2898,7 @@ export const DocumentosModule: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => {
-                    localStorage.setItem('inteckno_sp_url', sharePointOrgUrl);
-                    localStorage.setItem('inteckno_azure_client_id', azureClientId);
-                    localStorage.setItem('inteckno_azure_tenant_id', azureTenantId);
+                    persistSharePointConfigCloud(sharePointOrgUrl, azureClientId, azureTenantId);
                     saveM365Config({ clientId: azureClientId, tenantId: azureTenantId });
                     setIsSharePointInfoModalOpen(false);
                     handleSyncSharePoint();

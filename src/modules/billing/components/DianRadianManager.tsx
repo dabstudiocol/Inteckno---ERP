@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   FileCheck2,
   CheckCircle2,
@@ -27,11 +27,20 @@ export const DianRadianManager: React.FC = () => {
   const [actionEventCode, setActionEventCode] = useState<'030' | '032' | '034' | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<DianElectronicInvoice | null>(null);
 
-  const handleRegisterEvent = (e: React.FormEvent) => {
+  useEffect(() => {
+    const unsub = DianElectronicBillingGateway.subscribeRadianInvoices((items) => {
+      setInvoices(items);
+    });
+    return () => {
+      if (unsub) unsub();
+    };
+  }, []);
+
+  const handleRegisterEvent = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedInvoice || !actionEventCode) return;
 
-    DianElectronicBillingGateway.registerRadianEvent(
+    await DianElectronicBillingGateway.registerRadianEvent(
       selectedInvoice.id,
       actionEventCode
     );
@@ -327,9 +336,9 @@ export const DianRadianManager: React.FC = () => {
         requireConfirmWord={true}
         confirmWord="BORRAR"
         onCancel={() => setDeleteTarget(null)}
-        onConfirm={() => {
+        onConfirm={async () => {
           if (deleteTarget) {
-            const updated = DianElectronicBillingGateway.deleteRadianInvoice(deleteTarget.id);
+            const updated = await DianElectronicBillingGateway.deleteRadianInvoice(deleteTarget.id);
             setInvoices(updated);
             setDeleteTarget(null);
           }

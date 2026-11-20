@@ -540,19 +540,10 @@ export const ConversacionesModule: React.FC = () => {
     ? users.find((u) => u.id === otherParticipantId)
     : null;
 
-  // Mensajes visibles para el colaborador activo (excluye aquellos que eliminó 'para mí')
+  // Mensajes visibles para el colaborador activo (excluye aquellos que eliminó 'para mí' sincronizados en Firestore)
   const visibleChatMessages = useMemo(() => {
-    let localDeletedSet = new Set<string>();
-    try {
-      const raw = localStorage.getItem(`ITK_DELETED_FOR_ME_${currentUser.id}`);
-      if (raw) {
-        localDeletedSet = new Set(JSON.parse(raw));
-      }
-    } catch {}
-
     return chatMessages.filter((m) => {
       if (m.deletedForUserIds && m.deletedForUserIds.includes(currentUser.id)) return false;
-      if (localDeletedSet.has(m.id)) return false;
       return true;
     });
   }, [chatMessages, currentUser.id]);

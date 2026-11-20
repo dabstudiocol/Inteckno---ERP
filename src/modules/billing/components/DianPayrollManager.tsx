@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Users,
   ShieldCheck,
@@ -58,6 +58,15 @@ export const DianPayrollManager: React.FC = () => {
   const [overtime, setOvertime] = useState(0);
   const [periodMonth, setPeriodMonth] = useState(() => new Date().toISOString().slice(0, 7));
 
+  useEffect(() => {
+    const unsub = DianPayrollService.subscribePayrollRecords((records) => {
+      setPayrollRecords(records);
+    });
+    return () => {
+      if (unsub) unsub();
+    };
+  }, []);
+
   // Cálculos dinámicos
   const appliesTransport = basicSalary <= 2 * 1423500;
   const transportAllowance = appliesTransport ? 162000 : 0;
@@ -67,11 +76,11 @@ export const DianPayrollManager: React.FC = () => {
   const totalDeducciones = healthDeduction + pensionDeduction;
   const netPay = totalDevengado - totalDeducciones;
 
-  const handleTransmit = (e: React.FormEvent) => {
+  const handleTransmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!employeeName || !employeeDocumentNumber) return;
 
-    DianPayrollService.transmitPayroll({
+    await DianPayrollService.transmitPayroll({
       periodMonth,
       employeeName,
       employeeDocumentNumber,
@@ -381,9 +390,9 @@ export const DianPayrollManager: React.FC = () => {
         requireConfirmWord={true}
         confirmWord="BORRAR"
         onCancel={() => setDeleteTarget(null)}
-        onConfirm={() => {
+        onConfirm={async () => {
           if (deleteTarget) {
-            const updated = DianPayrollService.deletePayrollRecord(deleteTarget.id);
+            const updated = await DianPayrollService.deletePayrollRecord(deleteTarget.id);
             setPayrollRecords(updated);
             setDeleteTarget(null);
           }

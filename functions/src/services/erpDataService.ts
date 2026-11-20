@@ -79,34 +79,63 @@ export async function loadProductsFromFirestore(): Promise<any[]> {
 }
 
 /**
- * Syncs product list to both `erp_products` and `erp_inventory/chunk_X` so frontend `onSnapshot` receives it immediately
+ * Syncs product list to unified `erp_products` collection (eliminating dual-write to `erp_inventory/chunk_X`).
  */
 export async function syncProductsToFirestore(products: any[], updatedBy: string): Promise<void> {
   const db = admin.firestore();
   const now = new Date().toISOString();
-  const CHUNK_SIZE = 300;
-  const chunks: any[][] = [];
-  for (let i = 0; i < products.length; i += CHUNK_SIZE) {
-    chunks.push(products.slice(i, i + CHUNK_SIZE));
+  const BATCH_LIMIT = 400;
+  for (let i = 0; i < products.length; i += BATCH_LIMIT) {
+    const slice = products.slice(i, i + BATCH_LIMIT);
+    const batch = db.batch();
+    for (const prod of slice) {
+      if (!prod?.id) continue;
+      const cleanProd = JSON.parse(JSON.stringify(prod));
+      batch.set(
+        db.collection('erp_products').doc(prod.id),
+        {
+          ...cleanProd,
+          id: prod.id,
+          _version: Number(cleanProd._version || 0) + 1,
+          _updatedAt: now,
+          _updatedBy: updatedBy || 'system',
+        },
+        { merge: true }
+      );
+    }
+    await batch.commit();
   }
-  for (let i = 0; i < chunks.length; i++) {
-    await db.collection('erp_inventory').doc(`chunk_${i}`).set({
-      chunkIndex: i,
-      itemCount: chunks[i].length,
-      items: JSON.parse(JSON.stringify(chunks[i])),
-      lastUpdated: now,
-    });
-  }
-  await db.collection('erp_inventory').doc('meta').set({
-    totalProducts: products.length,
-    chunkCount: chunks.length,
-    lastUpdated: now,
-    updatedBy,
-  });
 }
 
+const GRANULAR_ROOT_MAP: Record<string, string> = {
+  projects: 'projects',
+  tasks: 'tasks',
+  milestones: 'milestones',
+  purchaseOrders: 'purchase_orders',
+  requisitions: 'requisitions',
+  equipment: 'equipment',
+  partners: 'clients_suppliers',
+  timesheets: 'timesheets',
+  expenses: 'expenses',
+  ddrs: 'ddrs',
+  remissions: 'remissions',
+  workOrders: 'work_orders',
+  employees: 'employees',
+  novelties: 'novelties',
+  sstInspections: 'sst_inspections',
+  jobPositions: 'job_positions',
+  candidates: 'candidates',
+  opportunities: 'opportunities',
+  contacts: 'contacts',
+  leads: 'leads',
+  todos: 'todos',
+  calendarEvents: 'calendar_events',
+  documents: 'documents',
+  chatGroups: 'chat_groups',
+};
+
 /**
- * Reads any module or sub-entity with filter, field projection, cursor pagination, and PII masking
+ * Reads any module or sub-entity preferring granular Firestore collections (fallback to `erp_modules/*` if empty)
  */
 export async function readErpModuleData(params: {
   module: ModuleName;
@@ -144,17 +173,27 @@ export async function readErpModuleData(params: {
     const docData = docSnap.exists ? docSnap.data() || {} : {};
     rawItems = [docData];
   } else {
-    const mapped = MODULE_DOC_MAP[params.module];
-    if (mapped) {
-      const docSnap = await db.collection('erp_modules').doc(mapped.docId).get();
-      const docData = docSnap.exists ? docSnap.data() || {} : {};
-      const val = docData[mapped.arrayKey];
-      if (Array.isArray(val)) {
-        rawItems = val;
-      } else if (val && typeof val === 'object') {
-        rawItems = [val];
-      } else {
-        rawItems = [];
+    const granularCol = GRANULAR_ROOT_MAP[params.module];
+    if (granularCol) {
+      const granularSnap = await db.collection(granularCol).limit(1500).get();
+      if (!granularSnap.empty) {
+        rawItems = granularSnap.docs.map((d) => d.data());
+      }
+    }
+
+    if (rawItems.length === 0) {
+      const mapped = MODULE_DOC_MAP[params.module];
+      if (mapped) {
+        const docSnap = await db.collection('erp_modules').doc(mapped.docId).get();
+        const docData = docSnap.exists ? docSnap.data() || {} : {};
+        const val = docData[mapped.arrayKey];
+        if (Array.isArray(val)) {
+          rawItems = val;
+        } else if (val && typeof val === 'object') {
+          rawItems = [val];
+        } else {
+          rawItems = [];
+        }
       }
     }
   }
