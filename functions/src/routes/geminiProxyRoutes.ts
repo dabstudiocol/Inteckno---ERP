@@ -158,6 +158,90 @@ geminiProxyRouter.get('/health', async (req: Request, res: Response): Promise<vo
 });
 
 /**
+ * POST /api/v1/ai/gemini/sync-role
+ * Sincroniza Custom Claims y el índice `user_roles_by_email/{email}` usando Firebase Admin SDK
+ * para cuentas autenticadas cuyo ID corporativo (`USR-xx`) difiere del Firebase Auth UID.
+ */
+geminiProxyRouter.post('/sync-role', async (req: Request, res: Response): Promise<void> => {
+  const user = req.firebaseUser!;
+  const cleanEmail = (user.email || '').toLowerCase().trim();
+  if (!cleanEmail) {
+    res.status(400).json({ error: 'EMAIL_REQUIRED', message: 'La sesión no tiene correo electrónico.' });
+    return;
+  }
+
+  try {
+    const db = admin.firestore();
+    const now = new Date().toISOString();
+    let resolvedRole = user.role || 'tecnico_stc';
+    let erpUserId = user.userId || user.uid;
+
+    const q = await db.collection('users').where('email', '==', cleanEmail).limit(1).get();
+    if (!q.empty) {
+      const uData = q.docs[0].data() || {};
+      if (typeof uData.role === 'string' && uData.role) {
+        resolvedRole = uData.role;
+      }
+      erpUserId = String(uData.id || q.docs[0].id);
+    } else if (cleanEmail === 'sistemas@inteckno.com') {
+      resolvedRole = 'admin_sistemas';
+      erpUserId = 'USR-99';
+      await db.collection('users').doc('USR-99').set(
+        {
+          id: 'USR-99',
+          name: 'Administrador Sistemas Inteckno',
+          email: 'sistemas@inteckno.com',
+          role: 'admin_sistemas',
+          roleLabel: 'Administrador de Sistemas & TI',
+          department: 'Sistemas y Tecnología',
+          isActive: true,
+          accountStatus: 'activa',
+          updatedAt: now,
+        },
+        { merge: true }
+      );
+    }
+
+    if (cleanEmail === 'sistemas@inteckno.com' && resolvedRole !== 'admin_sistemas') {
+      resolvedRole = 'admin_sistemas';
+    }
+
+    await db.collection('user_roles_by_email').doc(cleanEmail).set(
+      {
+        email: cleanEmail,
+        role: resolvedRole,
+        userId: erpUserId,
+        updatedAt: now,
+      },
+      { merge: true }
+    );
+
+    const isAdminRole = ['admin_sistemas', 'gerente_general', 'gerente_administrativa'].includes(resolvedRole);
+    await admin.auth().setCustomUserClaims(user.uid, {
+      role: resolvedRole,
+      admin: isAdminRole,
+      erpUserId,
+    });
+
+    res.status(200).json({
+      synced: true,
+      uid: user.uid,
+      email: cleanEmail,
+      role: resolvedRole,
+      admin: isAdminRole,
+      erpUserId,
+    });
+  } catch (err: any) {
+    console.error('[AuthSync] Error sincronizando rol/claims:', err);
+    res.status(500).json({
+      synced: false,
+      error: 'SYNC_ROLE_FAILED',
+      message: err?.message || 'Error sincronizando permisos en servidor.',
+    });
+  }
+});
+
+/**
  * POST /api/v1/ai/gemini/generate
  * Proxy autenticado hacia Google Gemini con Secret Manager, enmascaramiento PII, cuota diaria y auditoría.
  */

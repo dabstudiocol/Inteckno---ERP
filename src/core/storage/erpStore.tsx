@@ -191,7 +191,12 @@ import {
   appendDispatchToExcelSalidas,
   appendReturnToExcelEntradas,
 } from '../services/m365Sync';
-import { saveStateToIdb, loadStateFromIdb, clearIdb } from './idbStorage';
+import {
+  saveStateToIdb,
+  loadStateFromIdb,
+  clearIdb,
+} from './idbStorage';
+import { syncFirebaseAuthRoleClaims } from '../services/aiProxyClient';
 import { persistErpStateOfflineSafe, purgeLegacyLocalStorageSnapshot } from './slices/persistenceCache';
 import {
   GRANULAR_COLLECTIONS,
@@ -1990,7 +1995,11 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
           if (lastSyncedEmail !== cleanEmail || !cleanupActiveSync) {
             lastSyncedEmail = cleanEmail;
-            startAuthenticatedCloudSync(cleanEmail);
+            syncFirebaseAuthRoleClaims()
+              .catch(() => {})
+              .finally(() => {
+                if (isMounted) startAuthenticatedCloudSync(cleanEmail);
+              });
           }
         })
       : () => {};
@@ -2346,6 +2355,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const cred = await signInWithEmailAndPassword(auth, loginEmail, cleanPass);
         const fbEmail = (cred.user?.email || loginEmail).toLowerCase().trim();
 
+        await syncFirebaseAuthRoleClaims().catch(() => {});
         const cloudUser = await loadUserByEmailFromCloud(fbEmail);
         const matchedUser =
           cloudUser ||

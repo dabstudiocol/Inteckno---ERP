@@ -50,6 +50,37 @@ async function getAuthBearerToken(): Promise<string> {
  * Ejecuta una petición multimodal o de texto a través del Proxy Seguro en Cloud Functions.
  * Retorna un `Response` estándar compatible con el formato REST de Gemini (`candidates`, `usageMetadata`).
  */
+export async function syncFirebaseAuthRoleClaims(): Promise<{
+  synced: boolean;
+  role?: string;
+  admin?: boolean;
+}> {
+  const auth = getFirebaseAuth();
+  const user = auth?.currentUser;
+  if (!user) return { synced: false };
+
+  try {
+    const token = await user.getIdToken();
+    const res = await fetch(`${resolveProxyBaseUrl()}/sync-role`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+    });
+    if (!res.ok) return { synced: false };
+    const data = await res.json();
+    await user.getIdToken(true);
+    return {
+      synced: Boolean(data?.synced),
+      role: data?.role,
+      admin: Boolean(data?.admin),
+    };
+  } catch {
+    return { synced: false };
+  }
+}
+
 export async function proxyGeminiFetch(params: {
   taskType: AiTaskType;
   model?: string;
