@@ -13,7 +13,16 @@ import {
   persistentMultipleTabManager,
   Firestore,
 } from 'firebase/firestore';
-import { getAuth, Auth } from 'firebase/auth';
+import {
+  getAuth,
+  Auth,
+  createUserWithEmailAndPassword,
+  sendPasswordResetEmail,
+  EmailAuthProvider,
+  reauthenticateWithCredential,
+  updatePassword,
+  signOut,
+} from 'firebase/auth';
 
 // Configuración oficial de Firebase para el proyecto 'inteckno-erp'
 const firebaseConfig = {
@@ -84,3 +93,71 @@ export function getFirebaseAuth(): Auth | null {
 export const isFirebaseConfigured = (): boolean => {
   return Boolean(firebaseConfig.apiKey && firebaseConfig.projectId);
 };
+
+/**
+ * Provisiona un nuevo usuario en Firebase Auth usando una app secundaria aislada
+ * para no cerrar la sesión del Administrador actual.
+ */
+export async function provisionFirebaseAuthUser(
+  email: string,
+  tempPassword: string
+): Promise<{ success: boolean; uid?: string; error?: string }> {
+  const cleanEmail = (email || '').trim().toLowerCase();
+  if (!cleanEmail || !tempPassword || tempPassword.length < 6) {
+    return { success: false, error: 'Correo inválido o contraseña temporal menor a 6 caracteres.' };
+  }
+  try {
+    const existingSecondary = getApps().find((a) => a.name === 'itk-provisioning');
+    const secondaryApp = existingSecondary || initializeApp(firebaseConfig, 'itk-provisioning');
+    const secondaryAuth = getAuth(secondaryApp);
+    const cred = await createUserWithEmailAndPassword(secondaryAuth, cleanEmail, tempPassword);
+    const uid = cred.user.uid;
+    await signOut(secondaryAuth).catch(() => {});
+    return { success: true, uid };
+  } catch (err: any) {
+    const code = err?.code || '';
+    if (code === 'auth/email-already-in-use') {
+      return { success: true, error: 'La cuenta ya existe en Firebase Auth.' };
+    }
+    return { success: false, error: err?.message || 'Error aprovisionando en Firebase Auth.' };
+  }
+}
+
+export async function sendFirebasePasswordReset(
+  email: string
+): Promise<{ success: boolean; error?: string }> {
+  const authInstance = getFirebaseAuth();
+  const cleanEmail = (email || '').trim().toLowerCase();
+  if (!authInstance || !cleanEmail) {
+    return { success: false, error: 'Servicio de autenticación no disponible o correo inválido.' };
+  }
+  try {
+    await sendPasswordResetEmail(authInstance, cleanEmail);
+    return { success: true };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'No se pudo enviar el enlace de restablecimiento.' };
+  }
+}
+
+export async function changeCurrentFirebasePassword(
+  currentPassword: string,
+  newPassword: string
+): Promise<{ success: boolean; error?: string }> {
+  const authInstance = getFirebaseAuth();
+  const fbUser = authInstance?.currentUser;
+  if (!fbUser || !fbUser.email) {
+    return { success: false, error: 'No hay una sesión de Firebase Auth activa.' };
+  }
+  try {
+    const credential = EmailAuthProvider.credential(fbUser.email, currentPassword);
+    await reauthenticateWithCredential(fbUser, credential);
+    await updatePassword(fbUser, newPassword);
+    return { success: true };
+  } catch (err: any) {
+    const code = err?.code || '';
+    if (code === 'auth/wrong-password' || code === 'auth/invalid-credential') {
+      return { success: false, error: 'La contraseña actual ingresada es incorrecta.' };
+    }
+    return { success: false, error: err?.message || 'No se pudo actualizar la contraseña.' };
+  }
+}

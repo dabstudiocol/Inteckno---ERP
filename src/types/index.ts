@@ -217,7 +217,6 @@ export interface User {
   id: string;
   name: string;
   email: string;
-  password?: string;
   role: UserRole;
   roleLabel: string;
   position?: string;
@@ -267,6 +266,8 @@ export interface AuditLogEntry {
   timestamp: string;
   module?: 'usuarios' | 'gastos' | 'inventario' | 'compras' | 'facturacion' | 'proyectos';
   action:
+    | 'user_login'
+    | 'user_logout'
     | 'user_created'
     | 'user_updated'
     | 'role_changed'

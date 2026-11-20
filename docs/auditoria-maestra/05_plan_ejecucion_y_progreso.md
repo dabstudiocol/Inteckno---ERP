@@ -18,7 +18,7 @@
 
 | Fase | Sprints | Estado | Progreso |
 | :--- | :--- | :--- | :---: |
-| **FASE 0: Cimientos, Seguridad Zero-Trust y Datos Granulares** | `0.0` – `0.5` | EN PROGRESO (`0.1` completado) | 2 / 6 Sprints |
+| **FASE 0: Cimientos, Seguridad Zero-Trust y Datos Granulares** | `0.0` – `0.5` | EN PROGRESO (`0.2` completado) | 3 / 6 Sprints |
 | **FASE 1: Core Operativo y Financiero Conectado** | `1.1` – `1.6` | PENDIENTE | 0 / 6 Sprints |
 | **FASE 2: Dotación/EPP, HSEQ, EAM/CMMS, Metrología y EDMS/ETO** | `2.1` – `2.6` | PENDIENTE | 0 / 6 Sprints |
 | **FASE 3: Campo Offline PWA, Fiscal Real DIAN y BI Gerencial** | `3.1` – `3.4` | PENDIENTE | 0 / 4 Sprints |
@@ -49,14 +49,16 @@
 * **Despliegue:** `firebase deploy --only hosting:inteckno`.
 
 ### SPRINT 0.2 — Seguridad Zero-Trust: Firebase Auth Real, RBAC Centralizado y `firestore.rules`
-* [ ] Implementar autenticación real con Firebase Auth (`signInWithEmailAndPassword`, persistencia de sesión, `signOut`, cambio y recuperación de contraseña) en `LoginView.tsx`, `firebaseClient.ts` y `erpStore.tsx`.
-* [ ] Eliminar contraseñas quemadas en `erpStore.tsx` (`Bruno0129$`, `Inteckno2026*`), eliminar `switchUser()` sin autenticación y eliminar el campo `password` de `users/` en Firestore y de `syncUserToCloud()`.
-* [ ] Alinear la lista completa de 24 roles entre `src/core/auth/rbac.ts` y `firestore.rules` (`isValidUser`).
-* [ ] Migrar matriz RBAC personalizable (`rbac_policies/{roleId}`) y lectura/escritura de `audit_logs` desde `localStorage` hacia Cloud Firestore; registrar `audit_logs` en mutaciones críticas transversales.
-* [ ] Aplicar permisos granulares RBAC reales (`none` | `read` | `write` | `admin` + alcance) en `App.tsx`, `AppShell.tsx` y acciones críticas de módulos.
-* [ ] Endurecer `firestore.rules` bajo modelo Zero-Trust (`request.auth != null`, eliminación de `allow read/write: if true`, eliminación de `|| true` en `timesheets`, regla válida para `stc_projects/{projectId}/hseq_permits/{permitId}`, inmutabilidad estricta en `audit_logs` y `erp_kardex`).
-* [ ] Documentar guía operativa de bootstrap de usuarios iniciales en Firebase Auth (sin bloqueo del administrador).
-* **Despliegue tras aprobar:** NO auto-desplegar; entregar comandos exactos (`hosting:inteckno` + `firestore:rules`) y pasos de consola Firebase para ejecución sincronizada.
+* [x] Implementar autenticación real con Firebase Auth (`signInWithEmailAndPassword`, persistencia de sesión vía `onAuthStateChanged`, `signOut`, cambio de contraseña vía reautenticación, envío de correo de recuperación `sendPasswordResetEmail` y aprovisionamiento por instancia secundaria sin cerrar sesión admin) en `firebaseClient.ts`, `LoginView.tsx`, `UserProfileModule.tsx`, `UserManagementModule.tsx` y `erpStore.tsx`.
+* [x] Eliminar contraseñas quemadas (`Bruno0129$`, `Inteckno2026*`) en `src/seed/intecknoData.ts`, `erpStore.tsx`, `UserProfileModule.tsx` y `UserManagementModule.tsx`; eliminar `switchUser()` y `login()` sin autenticación; eliminar el campo `password` de `User`, `users/` en Firestore y `syncUserToCloud()`.
+* [x] Alinear la lista completa de 24 roles entre `src/core/auth/rbac.ts` y `firestore.rules` (`isValidRole`, `isValidUser`, `isValidUserRoleByEmail`, `isValidRbacPolicy`), agregando índice `user_roles_by_email/{email}` para usuarios con ID corporativo `USR-xx`.
+* [x] Migrar matriz RBAC personalizable (`rbac_policies/{roleId}`) y lectura/escritura de `audit_logs` desde `localStorage` hacia Cloud Firestore con listeners en tiempo real; registrar `audit_logs` en `user_login`, `user_logout`, `password_reset`, `user_created` y cambios RBAC.
+* [x] Aplicar permisos granulares RBAC reales (`none` | `read` | `write` | `admin` + principio de menor privilegio) de forma reactiva (`useRbacSync`) en `src/App.tsx`, `src/components/layout/AppShell.tsx` (filtrado dinámico de menú/hubs e indicador Solo Lectura) y acciones administrativas de `UserManagementModule.tsx`.
+* [x] Endurecer `firestore.rules` bajo modelo Zero-Trust (`isAuthenticated()`, eliminación de `allow read/write: if true`, eliminación de `|| true` en `timesheets`, regla válida para `stc_projects/{projectId}/hseq_permits/{permitId}`, inmutabilidad estricta en `audit_logs` y `erp_kardex`, prohibición explícita de campo `password` en `users/*`), validado con `firebase deploy --only firestore:rules --dry-run` (`EXIT=0`).
+* [x] Documentar guía operativa de bootstrap de usuarios iniciales en Firebase Auth ([GUIA_BOOTSTRAP_FIREBASE_AUTH.md](file:///C:/Users/david/OneDrive/Documents/inteckno-erp/docs/auditoria-maestra/GUIA_BOOTSTRAP_FIREBASE_AUTH.md)).
+* **Archivos creados/modificados:** `firestore.rules`, `src/types/index.ts`, `src/core/services/firebaseClient.ts`, `src/core/services/auditService.ts`, `src/core/services/firestoreSyncService.ts`, `src/core/auth/rbac.ts`, `src/seed/intecknoData.ts`, `src/core/storage/erpStore.tsx`, `src/components/auth/LoginView.tsx`, `src/modules/inteckno/UserProfileModule.tsx`, `src/modules/inteckno/UserManagementModule.tsx`, `src/App.tsx`, `src/components/layout/AppShell.tsx`, `docs/auditoria-maestra/GUIA_BOOTSTRAP_FIREBASE_AUTH.md`, `docs/auditoria-maestra/05_plan_ejecucion_y_progreso.md`.
+* **Build:** `npx tsc -p tsconfig.app.json --noEmit` (`0` errores) | `npm run build` (`OK`, 1.82s) | `firebase deploy --only firestore:rules --dry-run` (`OK`).
+* **Despliegue tras aprobar:** NO auto-desplegado (requiere bootstrap previo de Email/Password + usuario `sistemas@inteckno.com` en Firebase Console y ejecución sincronizada de `firebase deploy --only hosting:inteckno,firestore:rules`).
 
 ### SPRINT 0.3 — Proxy Seguro de IA en Cloud Functions
 * [ ] Crear/ampliar endpoints autenticados con Firebase Auth JWT en `functions/src/` para proxy seguro hacia Gemini (chat LUC-IA-NA, extracción de documentos/RUT/pliegos, visión de comprobantes de gastos y análisis internacional).

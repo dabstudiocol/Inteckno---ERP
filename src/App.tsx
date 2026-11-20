@@ -25,10 +25,11 @@ const CargosModule = React.lazy(() => import('./modules/inteckno/CargosModule').
 const RequisitionsModule = React.lazy(() => import('./modules/requisitions/RequisitionsModule').then((m) => ({ default: m.RequisitionsModule })));
 
 import { Forbidden403View } from './components/common/Forbidden403View';
-import { canUserAccessModule } from './core/auth/rbac';
+import { canUserAccessModule, getUserAccessibleAreas, useRbacSync } from './core/auth/rbac';
 
 const MainContent: React.FC = () => {
   const { activeModuleId, isAuthenticated, currentUser, setActiveModule } = useErp();
+  useRbacSync();
 
   if (!isAuthenticated) {
     return <LoginView />;
@@ -40,12 +41,14 @@ const MainContent: React.FC = () => {
   const isAuthorized = canUserAccessModule(role, activeModuleId);
 
   if (!isAuthorized) {
+    const accessibleAreas = getUserAccessibleAreas(role);
+    const fallbackModuleId = accessibleAreas[0]?.modules[0]?.id || 'perfil';
     return (
       <AppShell activeTitle="403 Acceso Denegado" activeSubtitle="Violación de Control de Acceso RBAC">
         <Forbidden403View
           moduleName={activeModuleId.toUpperCase()}
           userRole={currentUser?.roleLabel || role}
-          onGoBack={() => setActiveModule('proyectos')}
+          onGoBack={() => setActiveModule(fallbackModuleId)}
         />
       </AppShell>
     );

@@ -12,22 +12,22 @@ import { useErp } from '../../core/storage/erpStore';
 import { getUserAccessibleAreas } from '../../core/auth/rbac';
 
 export const LoginView: React.FC = () => {
-  const { authenticate, setActiveModule } = useErp();
+  const { authenticate, sendPasswordReset, setActiveModule } = useErp();
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [resetMessage, setResetMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage('');
+    setResetMessage('');
     setIsLoading(true);
 
-    setTimeout(() => {
-      const res = authenticate(identifier, password);
-      setIsLoading(false);
-
+    try {
+      const res = await authenticate(identifier, password);
       if (!res.success) {
         setErrorMessage(res.error || 'Credenciales incorrectas');
         return;
@@ -39,7 +39,29 @@ export const LoginView: React.FC = () => {
           setActiveModule(allowedAreas[0].modules[0].id);
         }
       }
-    }, 250);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleForgotPassword = async () => {
+    setErrorMessage('');
+    setResetMessage('');
+    if (!identifier.trim()) {
+      setErrorMessage('Escriba primero su usuario o correo corporativo para enviar el enlace de recuperación.');
+      return;
+    }
+    setIsLoading(true);
+    try {
+      const res = await sendPasswordReset(identifier);
+      if (res.success) {
+        setResetMessage('Se envió un enlace seguro de restablecimiento de contraseña a su correo corporativo.');
+      } else {
+        setErrorMessage(res.error || 'No fue posible enviar el correo de recuperación.');
+      }
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -91,11 +113,17 @@ export const LoginView: React.FC = () => {
               </p>
             </div>
 
-            {/* Mensaje de Error */}
+            {/* Mensaje de Error o Confirmación de Restablecimiento */}
             {errorMessage && (
               <div className="mb-5 p-3.5 rounded-2xl bg-rose-950/70 text-rose-200 text-xs flex items-start gap-2.5 animate-in fade-in duration-200">
                 <AlertCircle size={16} className="text-rose-400 shrink-0 mt-0.5" />
                 <div className="leading-snug">{errorMessage}</div>
+              </div>
+            )}
+            {resetMessage && (
+              <div className="mb-5 p-3.5 rounded-2xl bg-emerald-950/70 text-emerald-200 text-xs flex items-start gap-2.5 animate-in fade-in duration-200">
+                <ShieldCheck size={16} className="text-emerald-400 shrink-0 mt-0.5" />
+                <div className="leading-snug">{resetMessage}</div>
               </div>
             )}
 
@@ -125,9 +153,14 @@ export const LoginView: React.FC = () => {
                   <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider">
                     Contraseña
                   </label>
-                  <span className="text-[11px] text-slate-400 font-medium">
-                    Mínimo 6 caracteres
-                  </span>
+                  <button
+                    type="button"
+                    onClick={handleForgotPassword}
+                    disabled={isLoading}
+                    className="text-[11px] text-sky-400 hover:text-sky-300 font-semibold cursor-pointer transition-colors disabled:opacity-50"
+                  >
+                    ¿Olvidaste tu contraseña?
+                  </button>
                 </div>
                 <div className="relative flex items-stretch rounded-xl overflow-hidden bg-white focus-within:ring-2 focus-within:ring-[#00668F]">
                   <div className="pl-3.5 flex items-center pointer-events-none text-slate-500 z-10 shrink-0">

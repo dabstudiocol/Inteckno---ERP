@@ -15,7 +15,7 @@ import {
   onSnapshot,
   query,
   limit,
-  orderBy,
+  orderBy, where,
   Unsubscribe,
   writeBatch,
   runTransaction,
@@ -80,17 +80,75 @@ export async function syncUserToCloud(user: User): Promise<boolean> {
     if (user.accountStatus) payload.accountStatus = user.accountStatus;
     if (user.m365AccountSynced !== undefined) payload.m365AccountSynced = user.m365AccountSynced;
     if (user.forcePasswordChange !== undefined) payload.forcePasswordChange = user.forcePasswordChange;
-    if (user.password) payload.password = user.password;
+    // password nunca se persiste en Firestore (Firebase Auth gestiona credenciales)
     if (user.performanceEvaluations) payload.performanceEvaluations = user.performanceEvaluations;
     if (user.dataPrivacyConsent) payload.dataPrivacyConsent = user.dataPrivacyConsent;
     if (user.inductionPath) payload.inductionPath = user.inductionPath;
     if (user.onboardingCompleted !== undefined) payload.onboardingCompleted = user.onboardingCompleted;
 
     await setDoc(userRef, payload, { merge: true });
+    // Sincronizar índice de rol por email para validación Zero-Trust en Firestore Rules
+    if (payload.email && payload.role) {
+      await syncUserRoleIndexToCloud(payload.email, payload.role, user.id, user.isActive !== false);
+    }
     return true;
   } catch (err) {
     console.warn('[FirestoreSync] Error sincronizando usuario:', err);
     return false;
+  }
+}
+
+/**
+ * Sincroniza el documento de autorización Zero-Trust en `user_roles_by_email/{email}`
+ * utilizado por `firestore.rules` para verificar el rol del usuario autenticado.
+ */
+export async function syncUserRoleIndexToCloud(
+  email: string,
+  role: string,
+  userId?: string,
+  isActive = true
+): Promise<boolean> {
+  const db = getFirebaseDb();
+  const cleanEmail = email?.toLowerCase().trim();
+  if (!db || !cleanEmail || !role) return false;
+  try {
+    await setDoc(
+      doc(db, 'user_roles_by_email', cleanEmail),
+      {
+        email: cleanEmail,
+        role,
+        userId: userId || '',
+        updatedAt: new Date().toISOString(),
+      },
+      { merge: true }
+    );
+    return true;
+  } catch (err) {
+    console.warn('[FirestoreSync] Error sincronizando user_roles_by_email:', err);
+    return false;
+  }
+}
+
+/**
+ * Busca un usuario en Cloud Firestore por su correo electrónico (limpiando cualquier campo legacy).
+ */
+export async function loadUserByEmailFromCloud(email: string): Promise<User | null> {
+  const db = getFirebaseDb();
+  const cleanEmail = email?.toLowerCase().trim();
+  if (!db || !cleanEmail) return null;
+  try {
+    const q = query(collection(db, 'users'), where('email', '==', cleanEmail), limit(1));
+    const snap = await getDocs(q);
+    if (!snap.empty) {
+      const raw = { ...(snap.docs[0].data() as Record<string, unknown>) };
+      delete raw.password;
+      const u = raw as unknown as User & { isDeleted?: boolean };
+      if (!u.isDeleted && u.id) return u;
+    }
+    return null;
+  } catch (err) {
+    console.warn('[FirestoreSync] Error consultando usuario por email:', err);
+    return null;
   }
 }
 
@@ -203,6 +261,7 @@ export async function deleteUserFromCloud(userId: string, email?: string): Promi
 
     if (email) {
       const cleanEmail = email.toLowerCase().trim();
+      await deleteDoc(doc(db, 'user_roles_by_email', cleanEmail)).catch(() => {});
       const usersCol = collection(db, 'users');
       const snap = await getDocs(usersCol);
       const deletions: Promise<any>[] = [];
@@ -249,7 +308,9 @@ export async function loadUsersFromCloud(): Promise<User[]> {
     const snap = await getDocs(usersCol);
     const users: User[] = [];
     snap.forEach((d) => {
-      const data = d.data() as User & { isDeleted?: boolean };
+      const rawData = { ...(d.data() as Record<string, unknown>) };
+      delete rawData.password;
+      const data = rawData as unknown as User & { isDeleted?: boolean };
       if (data?.isDeleted || isEntityDeletedPermanent(data?.id || d.id, data?.email)) {
         markEntityAsDeletedPermanent([d.id, data?.id, data?.email]);
         return;
@@ -337,7 +398,9 @@ export function subscribeToCloudUsers(
         });
 
         snap.forEach((d) => {
-          const data = d.data() as User & { isDeleted?: boolean };
+          const rawData = { ...(d.data() as Record<string, unknown>) };
+      delete rawData.password;
+      const data = rawData as unknown as User & { isDeleted?: boolean };
           if (data?.isDeleted || isEntityDeletedPermanent(data?.id || d.id, data?.email)) {
             markEntityAsDeletedPermanent([d.id, data?.id, data?.email]);
             removedIds.push(d.id);

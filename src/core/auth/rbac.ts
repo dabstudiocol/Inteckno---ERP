@@ -1,3 +1,6 @@
+import { useState, useEffect } from 'react';
+import { collection, doc, getDocs, onSnapshot, writeBatch, Unsubscribe } from 'firebase/firestore';
+import { getFirebaseDb } from '../services/firebaseClient';
 import { UserRole, AreaId, AreaInfo } from '../../types';
 import {
   MessageSquare,
@@ -215,39 +218,69 @@ export const ROLE_PERMISSIONS: { [key in UserRole]: AreaId[] } = {
   contador_externo: ['empresa', 'financiera'],
 };
 
+const MODULE_ID_ALIASES: Record<string, string> = {
+  'tablero-actividades': 'actividades',
+  'base-conocimiento': 'conocimiento',
+  'chat': 'conversaciones',
+  'planificacion': 'planeacion',
+  'ingenieria': 'proyectos',
+  'mantenimiento': 'proyectos',
+  'hseq': 'encuestas',
+  'reclutamiento': 'cargos',
+  'evaluacion-desempeno': 'empleados',
+  'capacitacion': 'empleados',
+  'qr-herramientas': 'inventario',
+  'codigo-barras': 'inventario',
+  'activos': 'inventario',
+  'leads-internacionales': 'radar-oportunidades',
+};
+
+export function resolveCanonicalModuleId(moduleId: string): string {
+  return MODULE_ID_ALIASES[moduleId] || moduleId;
+}
+
 export function getUserAccessibleAreas(role: UserRole): AreaInfo[] {
   const allowedAreaIds = ROLE_PERMISSIONS[role] || ['empresa'];
-  const canAccessUserManagement = [
-    'admin_sistemas',
-    'gerente_general',
-    'gerente_administrativa',
-    'coord_talento_humano',
-  ].includes(role);
+  const areasToInspect = new Set<AreaId>(allowedAreaIds);
+  // Incluir áreas donde el administrador haya otorgado permisos personalizados en Firestore
+  const custom = getCustomRbacMatrix()[role];
+  if (custom) {
+    Object.entries(custom).forEach(([modId, level]) => {
+      if (level !== 'none') {
+        areasToInspect.add(findAreaOfModule(modId));
+      }
+    });
+  }
 
-  return allowedAreaIds.map((id) => {
+  const result: AreaInfo[] = [];
+  (Object.keys(ALL_AREAS) as AreaId[]).forEach((id) => {
+    if (!areasToInspect.has(id)) return;
     const area = ALL_AREAS[id];
-    if (id === 'empresa' && !canAccessUserManagement) {
-      return {
+    const visibleModules = area.modules.filter((m) => canUserAccessModule(role, m.id));
+    if (visibleModules.length > 0) {
+      result.push({
         ...area,
-        modules: area.modules.filter((m) => m.id !== 'usuarios-ti'),
-      };
+        modules: visibleModules,
+      });
     }
-    return area;
   });
+  return result;
 }
 
 export function canUserAccessModule(role: UserRole, moduleId: string): boolean {
-  if (moduleId === 'perfil') return true;
-  if (moduleId === 'usuarios-ti') {
-    return [
-      'admin_sistemas',
-      'gerente_general',
-      'gerente_administrativa',
-      'coord_talento_humano',
-    ].includes(role);
-  }
-  const allowedAreas = getUserAccessibleAreas(role);
-  return allowedAreas.some((area) => area.modules.some((m) => m.id === moduleId));
+  const canonicalId = resolveCanonicalModuleId(moduleId);
+  if (canonicalId === 'perfil') return true;
+  if (canonicalId === 'usuarios-ti' && role === 'admin_sistemas') return true;
+  return getEffectiveModulePermission(role, canonicalId) !== 'none';
+}
+
+export function canUserWriteModule(role: UserRole, moduleId: string): boolean {
+  const level = getEffectiveModulePermission(role, resolveCanonicalModuleId(moduleId));
+  return level === 'write' || level === 'admin';
+}
+
+export function canUserAdminModule(role: UserRole, moduleId: string): boolean {
+  return getEffectiveModulePermission(role, resolveCanonicalModuleId(moduleId)) === 'admin';
 }
 
 export function findAreaOfModule(moduleId: string): AreaId {
@@ -286,70 +319,223 @@ export function getAllSystemModules(): ModulePermissionInfo[] {
   return list;
 }
 
-// Calcula nivel por defecto segun el rol y el modulo
+export function hasBaseRoleAreaAccess(role: UserRole, moduleId: string): boolean {
+  const canonicalId = resolveCanonicalModuleId(moduleId);
+  if (canonicalId === 'perfil') return true;
+  if (canonicalId === 'usuarios-ti') {
+    return [
+      'admin_sistemas',
+      'gerente_general',
+      'gerente_administrativa',
+      'coord_talento_humano',
+    ].includes(role);
+  }
+  const allowedAreaIds = ROLE_PERMISSIONS[role] || ['empresa'];
+  return allowedAreaIds.some((areaId) =>
+    Boolean(ALL_AREAS[areaId]?.modules.some((m) => m.id === canonicalId))
+  );
+}
+
+// Calcula nivel por defecto segun el rol y el modulo (Principio de Menor Privilegio)
 export function getDefaultPermissionLevel(role: UserRole, moduleId: string): PermissionLevel {
-  if (moduleId === 'perfil') return 'write';
+  const canonicalId = resolveCanonicalModuleId(moduleId);
+  if (canonicalId === 'perfil') return 'write';
   if (['admin_sistemas', 'gerente_general', 'gerente_administrativa'].includes(role)) {
     return 'admin';
   }
-  if (moduleId === 'usuarios-ti') {
+  if (canonicalId === 'usuarios-ti') {
     if (role === 'coord_talento_humano') return 'write';
     return 'none';
   }
 
-  const hasAccess = canUserAccessModule(role, moduleId);
+  const hasAccess = hasBaseRoleAreaAccess(role, canonicalId);
   if (!hasAccess) return 'none';
 
-  // Si tiene acceso, discernir nivel por rol
-  if (['lider_proyectos', 'gerente_proyectos', 'lider_ingenieria', 'coord_talento_humano', 'coord_compras', 'coord_comercial', 'hseq', 'coord_administrativo'].includes(role)) {
+  // Principio de Menor Privilegio por rol operativo/auxiliar
+  if (role === 'tecnico_stc') {
+    if (['conversaciones', 'calendario', 'actividades', 'requisiciones', 'registro-horas'].includes(canonicalId)) {
+      return 'write';
+    }
+    return 'read';
+  }
+  if (role === 'auxiliar_tecnico' || role === 'practicante_ingenieria') {
+    if (['conversaciones', 'calendario', 'actividades', 'registro-horas'].includes(canonicalId)) {
+      return 'write';
+    }
+    return 'read';
+  }
+  if (role === 'conductor') {
+    if (canonicalId === 'compras') return 'none';
+    if (['conversaciones', 'calendario', 'actividades', 'registro-horas'].includes(canonicalId)) {
+      return 'write';
+    }
+    return 'read';
+  }
+  if (role === 'auxiliar_talento_humano') {
+    if (['conversaciones', 'documentos', 'calendario', 'actividades', 'empleados', 'vacaciones', 'encuestas', 'cargos'].includes(canonicalId)) {
+      return 'write';
+    }
+    return 'read';
+  }
+  if (role === 'auxiliar_administrativo') {
+    if (['conversaciones', 'documentos', 'calendario', 'actividades', 'gastos', 'firma-electronica', 'requisiciones', 'vacaciones'].includes(canonicalId)) {
+      return 'write';
+    }
+    return 'read';
+  }
+  if (role === 'hseq' || role === 'auxiliar_sst' || role === 'gestor_ambiental') {
+    if (canonicalId === 'nomina') return 'none';
+    if (canonicalId === 'cargos') return 'read';
+    if (role === 'hseq') {
+      if (['encuestas', 'empleados', 'proyectos', 'planeacion', 'documentos'].includes(canonicalId)) {
+        return 'admin';
+      }
+      return 'write';
+    }
+    if (['proyectos', 'planeacion', 'vacaciones'].includes(canonicalId)) return 'read';
+    return 'write';
+  }
+  if (role === 'contador_externo') {
+    if (canonicalId === 'requisiciones') return 'none';
+    return 'read';
+  }
+
+  // Coordinadores y líderes con autoridad sobre sus pilares
+  if (['lider_proyectos', 'gerente_proyectos', 'lider_ingenieria', 'coord_talento_humano', 'coord_compras', 'coord_comercial', 'coord_administrativo'].includes(role)) {
     return 'admin';
   }
-  if ([
-    'ingeniero_proyectos',
-    'supervisor_tecnico',
-    'almacenista',
-    'asistente_negocios_internacionales',
-    'auxiliar_administrativo',
-    'auxiliar_talento_humano',
-    'auxiliar_sst',
-    'gestor_ambiental',
-    'auxiliar_tecnico',
-    'practicante_ingenieria',
-    'conductor',
-  ].includes(role)) {
+  if (['ingeniero_proyectos', 'supervisor_tecnico', 'almacenista', 'asistente_negocios_internacionales'].includes(role)) {
     return 'write';
   }
   return 'read';
 }
 
-const RBAC_MATRIX_STORAGE_KEY = 'itk_custom_rbac_permissions';
+// Matriz personalizada de permisos RBAC sincronizada con Cloud Firestore (rbac_policies/{roleId})
+let cloudRbacMatrix: Record<string, Record<string, PermissionLevel>> = {};
+let rbacVersion = 0;
+const rbacListeners = new Set<(v: number) => void>();
 
-// Carga la matriz personalizada de permisos guardada en almacenamiento
+function notifyRbacListeners() {
+  rbacVersion += 1;
+  rbacListeners.forEach((cb) => {
+    try {
+      cb(rbacVersion);
+    } catch {}
+  });
+}
+
 export function getCustomRbacMatrix(): Record<string, Record<string, PermissionLevel>> {
+  return cloudRbacMatrix;
+}
+
+export async function loadRbacPoliciesFromCloud(): Promise<Record<string, Record<string, PermissionLevel>>> {
+  const db = getFirebaseDb();
+  if (!db) return cloudRbacMatrix;
   try {
-    const raw = localStorage.getItem(RBAC_MATRIX_STORAGE_KEY);
-    return raw ? JSON.parse(raw) : {};
-  } catch {
-    return {};
+    const snap = await getDocs(collection(db, 'rbac_policies'));
+    const nextMatrix: Record<string, Record<string, PermissionLevel>> = {};
+    snap.forEach((d) => {
+      const data = d.data() as { role?: string; permissions?: Record<string, PermissionLevel> };
+      const roleKey = data?.role || d.id;
+      if (roleKey && data?.permissions && typeof data.permissions === 'object') {
+        nextMatrix[roleKey] = { ...data.permissions };
+      }
+    });
+    cloudRbacMatrix = nextMatrix;
+    if (typeof localStorage !== 'undefined') {
+      try {
+        localStorage.removeItem('itk_custom_rbac_permissions');
+      } catch {}
+    }
+    notifyRbacListeners();
+    return cloudRbacMatrix;
+  } catch (err) {
+    console.warn('[RBAC] Error cargando políticas RBAC desde Firestore:', err);
+    return cloudRbacMatrix;
   }
 }
 
-// Guarda ajustes en la matriz de permisos
-export function saveCustomRbacMatrix(matrix: Record<string, Record<string, PermissionLevel>>): void {
+export function subscribeToRbacPolicies(): Unsubscribe | null {
+  const db = getFirebaseDb();
+  if (!db) return null;
   try {
-    localStorage.setItem(RBAC_MATRIX_STORAGE_KEY, JSON.stringify(matrix));
+    return onSnapshot(
+      collection(db, 'rbac_policies'),
+      (snap) => {
+        const nextMatrix: Record<string, Record<string, PermissionLevel>> = {};
+        snap.forEach((d) => {
+          const data = d.data() as { role?: string; permissions?: Record<string, PermissionLevel> };
+          const roleKey = data?.role || d.id;
+          if (roleKey && data?.permissions && typeof data.permissions === 'object') {
+            nextMatrix[roleKey] = { ...data.permissions };
+          }
+        });
+        cloudRbacMatrix = nextMatrix;
+        notifyRbacListeners();
+      },
+      (err) => {
+        console.warn('[RBAC] Error en listener de rbac_policies:', err);
+      }
+    );
+  } catch {
+    return null;
+  }
+}
+
+export function useRbacSync(): number {
+  const [ver, setVer] = useState(rbacVersion);
+  useEffect(() => {
+    const cb = (v: number) => setVer(v);
+    rbacListeners.add(cb);
+    return () => {
+      rbacListeners.delete(cb);
+    };
+  }, []);
+  return ver;
+}
+
+// Guarda ajustes en la matriz de permisos directamente en Cloud Firestore (rbac_policies/{roleId})
+export async function saveCustomRbacMatrix(
+  matrix: Record<string, Record<string, PermissionLevel>>,
+  updatedBy = ''
+): Promise<boolean> {
+  cloudRbacMatrix = JSON.parse(JSON.stringify(matrix));
+  notifyRbacListeners();
+
+  const db = getFirebaseDb();
+  if (!db) return false;
+  try {
+    const batch = writeBatch(db);
+    const now = new Date().toISOString();
+    (Object.keys(ROLE_PERMISSIONS) as UserRole[]).forEach((roleId) => {
+      const rolePerms = matrix[roleId] || {};
+      const ref = doc(db, 'rbac_policies', roleId);
+      const payload: Record<string, unknown> = {
+        role: roleId,
+        permissions: rolePerms,
+        updatedAt: now,
+      };
+      if (updatedBy) {
+        payload.updatedBy = updatedBy;
+      }
+      batch.set(ref, payload, { merge: true });
+    });
+    await batch.commit();
+    return true;
   } catch (err) {
-    console.error('Error guardando matriz de permisos RBAC:', err);
+    console.error('[RBAC] Error guardando políticas RBAC en Firestore:', err);
+    return false;
   }
 }
 
 // Obtiene el permiso efectivo para un rol y modulo especifico
 export function getEffectiveModulePermission(role: UserRole, moduleId: string): PermissionLevel {
+  const canonicalId = resolveCanonicalModuleId(moduleId);
   const custom = getCustomRbacMatrix();
-  if (custom[role] && custom[role][moduleId]) {
-    return custom[role][moduleId];
+  if (custom[role] && custom[role][canonicalId]) {
+    return custom[role][canonicalId];
   }
-  return getDefaultPermissionLevel(role, moduleId);
+  return getDefaultPermissionLevel(role, canonicalId);
 }
 
 
@@ -486,6 +672,16 @@ export function getHubForModule(moduleId: string): SystemHub | undefined {
 }
 
 export function getUserAccessibleHubs(role: UserRole): SystemHub[] {
-  const allowedAreaIds = ROLE_PERMISSIONS[role] || ['empresa'];
-  return SYSTEM_HUBS.filter((hub) => allowedAreaIds.includes(hub.areaId));
+  return SYSTEM_HUBS.map((hub) => {
+    const visibleSubs = hub.subModules.filter((sub) => canUserAccessModule(role, sub.id));
+    if (visibleSubs.length === 0) return null;
+    const defaultMod = canUserAccessModule(role, hub.defaultModuleId)
+      ? hub.defaultModuleId
+      : visibleSubs[0].id;
+    return {
+      ...hub,
+      defaultModuleId: defaultMod,
+      subModules: visibleSubs,
+    };
+  }).filter((h): h is SystemHub => h !== null);
 }

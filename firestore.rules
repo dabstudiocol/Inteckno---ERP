@@ -4,13 +4,40 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     // =========================================================================
-    // INTECKNO ERP - FIREBASE SECURITY RULES
+    // INTECKNO ERP - ZERO-TRUST FIREBASE SECURITY RULES (Sprint 0.2)
     // Domain: Cloud Firestore Security Configuration
     // Target: STC Teleféricos & Engineering Operational Platform
     // =========================================================================
+    //
+    // Assumed Data Models:
+    //
+    // - users/{userId}:
+    //     Required: id (string), name (string), email (string), role (UserRole, 24 roles)
+    //     Forbidden: password (must NEVER be stored in Firestore)
+    //     Immutable on self-update: id, role, hseqStatus, canWorkHeights, isActive, accountStatus
+    // - user_roles_by_email/{email}:
+    //     Required: email (string == {email}), role (UserRole)
+    // - rbac_policies/{roleId}:
+    //     Role permission matrix documents managed strictly by admins
+    // - audit_logs/{logId}:
+    //     Append-only immutable audit trail; required: id, timestamp, action, performedByUserId, details
+    // - erp_kardex/{kardexId}:
+    //     Append-only immutable inventory ledger
+    // - erp_backups/{backupId}:
+    //     Append-only automated backup snapshots (admin delete only)
+    // - stc_projects/{projectId} & stc_projects/{projectId}/hseq_permits/{permitId}:
+    //     STC operational projects and HSEQ ARO permits subcollection
+    // - Core ERP collections: erp_sync, erp_modules, erp_inventory, erp_products,
+    //     erp_module_configs, erp_config, chat_messages, projects, milestones, clients,
+    //     expenses, requisitions, purchase_orders, inventory, tasks, timesheets,
+    //     costMatrices, remissions, ddrs, career_profiles, hr_profiles,
+    //     performance_plans, fixed_assets, dian_support_documents, dian_payroll,
+    //     dian_invoices, app_settings
+    // - AI Gateway collections (Admin SDK only): ai_audit_log, ai_api_keys, ai_idempotency_keys
+    // =========================================================================
 
     // -------------------------------------------------------------------------
-    // DEFAULT DENY
+    // 1. DEFAULT DENY
     // -------------------------------------------------------------------------
     // Any collection or sub-collection not explicitly permitted below is blocked.
     match /{document=**} {
@@ -18,7 +45,7 @@ service cloud.firestore {
     }
 
     // -------------------------------------------------------------------------
-    // CORE AUTHENTICATION & RBAC HELPERS
+    // 2. CORE AUTHENTICATION & GENERIC VALIDATION HELPERS
     // -------------------------------------------------------------------------
     function isAuthenticated() {
       return request.auth != null && request.auth.uid != null;
@@ -28,22 +55,90 @@ service cloud.firestore {
       return isAuthenticated() && request.auth.uid == userId;
     }
 
-    // Extracts role from auth token custom claims first, falls back to Firestore document lookup
-    function getUserRole() {
+    function hasAuthEmail() {
       return isAuthenticated()
-        ? (request.auth.token.role != null
+        && 'email' in request.auth.token
+        && request.auth.token.email is string
+        && request.auth.token.email.size() > 0
+        && !request.auth.token.email.matches('.*/.*');
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidEmail(email) {
+      return email is string
+        && email.size() >= 3
+        && email.size() <= 150
+        && email.matches('^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$');
+    }
+
+    // -------------------------------------------------------------------------
+    // 3. RBAC ROLE RESOLUTION & ROLE HELPERS (ALL 24 UserRole VALUES)
+    // -------------------------------------------------------------------------
+    function isValidRole(role) {
+      return role is string && role in [
+        'admin_sistemas',
+        'gerente_general',
+        'gerente_administrativa',
+        'gerente_proyectos',
+        'lider_proyectos',
+        'lider_ingenieria',
+        'ingeniero_proyectos',
+        'supervisor_tecnico',
+        'tecnico_stc',
+        'auxiliar_tecnico',
+        'coord_comercial',
+        'coord_compras',
+        'almacenista',
+        'coord_talento_humano',
+        'auxiliar_talento_humano',
+        'coord_administrativo',
+        'auxiliar_administrativo',
+        'hseq',
+        'auxiliar_sst',
+        'gestor_ambiental',
+        'asistente_negocios_internacionales',
+        'conductor',
+        'practicante_ingenieria',
+        'contador_externo'
+      ];
+    }
+
+    // Resolves role securely without requiring Auth UID == ERP user document ID:
+    // 1) Custom claim request.auth.token.role
+    // 2) users/{request.auth.uid}.data.role
+    // 3) user_roles_by_email/{request.auth.token.email}.data.role
+    // 4) ''
+    function getUserRole() {
+      return !isAuthenticated()
+        ? ''
+        : (('role' in request.auth.token && request.auth.token.role is string && request.auth.token.role.size() > 0)
             ? request.auth.token.role
             : (exists(/databases/$(database)/documents/users/$(request.auth.uid))
-                ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role
-                : ''))
-        : '';
+                ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', '')
+                : ((hasAuthEmail() && exists(/databases/$(database)/documents/user_roles_by_email/$(request.auth.token.email)))
+                    ? get(/databases/$(database)/documents/user_roles_by_email/$(request.auth.token.email)).data.get('role', '')
+                    : '')));
     }
 
     // SuperAdmins and Executive Management
     function isAdmin() {
       return isAuthenticated() && (
-        request.auth.token.admin == true ||
-        request.auth.token.role in ['admin_sistemas', 'gerente_general', 'gerente_administrativa'] ||
+        ('admin' in request.auth.token && request.auth.token.admin == true) ||
         getUserRole() in ['admin_sistemas', 'gerente_general', 'gerente_administrativa']
       );
     }
@@ -51,7 +146,7 @@ service cloud.firestore {
     // Management & Leadership tier
     function isManager() {
       return isAdmin() || (
-        getUserRole() in [
+        isAuthenticated() && getUserRole() in [
           'gerente_proyectos',
           'lider_proyectos',
           'coord_compras',
@@ -63,13 +158,16 @@ service cloud.firestore {
     // Field Operations & Engineering
     function isOperations() {
       return isAdmin() || (
-        getUserRole() in [
+        isAuthenticated() && getUserRole() in [
           'gerente_proyectos',
           'lider_proyectos',
           'lider_ingenieria',
           'ingeniero_proyectos',
           'supervisor_tecnico',
-          'tecnico_stc'
+          'tecnico_stc',
+          'auxiliar_tecnico',
+          'practicante_ingenieria',
+          'conductor'
         ]
       );
     }
@@ -77,7 +175,7 @@ service cloud.firestore {
     // Procurement & Warehouse
     function isPurchasing() {
       return isAdmin() || (
-        getUserRole() in [
+        isAuthenticated() && getUserRole() in [
           'coord_compras',
           'almacenista'
         ]
@@ -87,9 +185,11 @@ service cloud.firestore {
     // Finance & Accounting
     function isFinancial() {
       return isAdmin() || (
-        getUserRole() in [
+        isAuthenticated() && getUserRole() in [
           'contador_externo',
-          'gerente_administrativa'
+          'gerente_administrativa',
+          'coord_administrativo',
+          'auxiliar_administrativo'
         ]
       );
     }
@@ -97,75 +197,226 @@ service cloud.firestore {
     // Commercial & International Business
     function isCommercial() {
       return isAdmin() || (
-        getUserRole() in [
+        isAuthenticated() && getUserRole() in [
           'coord_comercial',
           'asistente_negocios_internacionales'
         ]
       );
     }
 
+    // HSEQ, SST & Environmental
+    function isHseq() {
+      return isAdmin() || (
+        isAuthenticated() && getUserRole() in [
+          'hseq',
+          'auxiliar_sst',
+          'gestor_ambiental'
+        ]
+      );
+    }
+
+    // Human Resources
+    function isHR() {
+      return isAdmin() || (
+        isAuthenticated() && getUserRole() in [
+          'coord_talento_humano',
+          'auxiliar_talento_humano'
+        ]
+      );
+    }
+
+    // Verifies the user holds one of the 24 valid ERP roles (or admin claim)
+    function hasErpAccess() {
+      return isAdmin() || (isAuthenticated() && isValidRole(getUserRole()));
+    }
+
     // =========================================================================
-    // DOMAIN VALIDATORS (Validator Function Pattern)
-    // Enforces type safety, DoS limit boundaries, and required schema keys.
+    // 4. DOMAIN VALIDATORS (Validator Function Pattern - Create & Update)
     // =========================================================================
 
-    // 1. User validator
+    // 1. User validator (strictly forbids password field)
     function isValidUser(data) {
       return data.keys().hasAll(['id', 'name', 'email', 'role'])
+        && !('password' in data)
+        && data.size() <= 60
         && data.id is string && data.id.size() > 0 && data.id.size() <= 100
         && data.name is string && data.name.size() > 0 && data.name.size() <= 150
-        && data.email is string && data.email.size() >= 3 && data.email.size() <= 150
-        && data.role is string && data.role in [
-          'admin_sistemas', 'gerente_general', 'gerente_administrativa',
-          'gerente_proyectos', 'lider_proyectos', 'lider_ingenieria',
-          'ingeniero_proyectos', 'supervisor_tecnico', 'tecnico_stc',
-          'coord_comercial', 'coord_compras', 'hseq', 'almacenista',
-          'asistente_negocios_internacionales', 'contador_externo'
-        ]
-        && (!('roleLabel' in data) || (data.roleLabel is string && data.roleLabel.size() <= 100))
-        && (!('department' in data) || (data.department is string && data.department.size() <= 100))
-        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 50))
-        && (!('birthDate' in data) || (data.birthDate is string && data.birthDate.size() <= 30))
-        && (!('bloodType' in data) || (data.bloodType is string && data.bloodType.size() <= 10))
-        && (!('address' in data) || (data.address is string && data.address.size() <= 200))
-        && (!('city' in data) || (data.city is string && data.city.size() <= 100))
-        && (!('emergencyContactName' in data) || (data.emergencyContactName is string && data.emergencyContactName.size() <= 150))
-        && (!('emergencyContactPhone' in data) || (data.emergencyContactPhone is string && data.emergencyContactPhone.size() <= 50))
-        && (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 150000))
-        && (!('avatar' in data) || (data.avatar is string && data.avatar.size() <= 500))
-        && (!('avatarColor' in data) || (data.avatarColor is string && data.avatarColor.size() <= 50))
+        && isValidEmail(data.email)
+        && isValidRole(data.role)
+        && isValidOptionalString(data, 'roleLabel', 100)
+        && isValidOptionalString(data, 'position', 150)
+        && isValidOptionalString(data, 'department', 100)
+        && isValidOptionalString(data, 'departmentId', 50)
+        && isValidOptionalString(data, 'phone', 50)
+        && isValidOptionalString(data, 'birthDate', 30)
+        && isValidOptionalString(data, 'bloodType', 10)
+        && isValidOptionalString(data, 'address', 200)
+        && isValidOptionalString(data, 'city', 100)
+        && isValidOptionalString(data, 'nationalId', 50)
+        && isValidOptionalString(data, 'employeeId', 100)
+        && isValidOptionalString(data, 'jobPositionId', 100)
+        && isValidOptionalString(data, 'm365Id', 150)
+        && isValidOptionalString(data, 'lastLoginAt', 50)
+        && isValidOptionalString(data, 'inductionPath', 200)
+        && isValidOptionalString(data, 'linkedInUrl', 300)
+        && isValidOptionalString(data, 'emergencyContactName', 150)
+        && isValidOptionalString(data, 'emergencyContactPhone', 50)
+        && isValidOptionalString(data, 'photoUrl', 150000)
+        && isValidOptionalString(data, 'avatar', 500)
+        && isValidOptionalString(data, 'avatarColor', 50)
         && (!('hseqStatus' in data) || (data.hseqStatus is string && data.hseqStatus in ['valid', 'expired', 'pending']))
-        && (!('hseqExpiresAt' in data) || (data.hseqExpiresAt is string && data.hseqExpiresAt.size() <= 50))
+        && isValidOptionalString(data, 'hseqExpiresAt', 50)
         && (!('canWorkHeights' in data) || (data.canWorkHeights is bool))
         && (!('isActive' in data) || (data.isActive is bool))
-        && (!('competencies' in data) || (data.competencies is list && data.competencies.size() <= 50));
+        && (!('accountStatus' in data) || (data.accountStatus is string && data.accountStatus in ['activa', 'suspendida', 'desactivada']))
+        && (!('m365AccountSynced' in data) || (data.m365AccountSynced is bool))
+        && (!('forcePasswordChange' in data) || (data.forcePasswordChange is bool))
+        && (!('onboardingCompleted' in data) || (data.onboardingCompleted is bool))
+        && (!('jobReadinessScore' in data) || (data.jobReadinessScore is number && data.jobReadinessScore >= 0 && data.jobReadinessScore <= 100))
+        && (!('competencies' in data) || (data.competencies is list && data.competencies.size() <= 50))
+        && (!('competencyIds' in data) || (data.competencyIds is list && data.competencyIds.size() <= 50))
+        && (!('verifiedSkills' in data) || (data.verifiedSkills is list && data.verifiedSkills.size() <= 100))
+        && (!('certifications' in data) || (data.certifications is list && data.certifications.size() <= 100))
+        && (!('performanceEvaluations' in data) || (data.performanceEvaluations is list && data.performanceEvaluations.size() <= 100))
+        && (!('preferences' in data) || (data.preferences is map && data.preferences.size() <= 30))
+        && (!('jobPosition' in data) || (data.jobPosition is map && data.jobPosition.size() <= 30))
+        && (!('lucianaImprovementPlan' in data) || (data.lucianaImprovementPlan is map && data.lucianaImprovementPlan.size() <= 20))
+        && (!('professionalProfile' in data) || (data.professionalProfile is map && data.professionalProfile.size() <= 20))
+        && (!('dataPrivacyConsent' in data) || (data.dataPrivacyConsent is map && data.dataPrivacyConsent.size() <= 10));
     }
 
-    // Prevents self-privilege escalation when regular users edit their own profile
+    // Prevents self-privilege or safety-flag escalation when users update their own profile
     function isUserSelfUpdateSafe() {
-      return request.resource.data.role == resource.data.role
-        && (!('hseqStatus' in resource.data) || request.resource.data.hseqStatus == resource.data.hseqStatus)
-        && (!('canWorkHeights' in resource.data) || request.resource.data.canWorkHeights == resource.data.canWorkHeights)
-        && (!('isActive' in resource.data) || request.resource.data.isActive == resource.data.isActive);
+      return areImmutableFieldsUnchanged(['id', 'role', 'hseqStatus', 'canWorkHeights', 'isActive', 'accountStatus']);
     }
 
-    // 2. Project validator
+    // 2. Role-by-email index validator
+    function isValidUserRoleByEmail(data, emailParam) {
+      return hasRequiredFields(['email', 'role'])
+        && hasOnlyAllowedFields(['email', 'role', 'userId', 'name', 'updatedAt', 'updatedBy'])
+        && isValidEmail(data.email)
+        && data.email == emailParam
+        && isValidRole(data.role)
+        && isValidOptionalString(data, 'userId', 100)
+        && isValidOptionalString(data, 'name', 150)
+        && isValidOptionalString(data, 'updatedAt', 50)
+        && isValidOptionalString(data, 'updatedBy', 100);
+    }
+
+    // 3. RBAC policy validator
+    function isValidRbacPolicy(data, roleId) {
+      return roleId is string && roleId.size() > 0 && roleId.size() <= 100
+        && data.size() <= 40
+        && (!('role' in data) || (isValidRole(data.role) && data.role == roleId))
+        && (!('permissions' in data) || (data.permissions is map && data.permissions.size() <= 100))
+        && (!('modules' in data) || (data.modules is map && data.modules.size() <= 100))
+        && isValidOptionalString(data, 'updatedAt', 50)
+        && isValidOptionalString(data, 'updatedBy', 100);
+    }
+
+    // 4. Audit log validator (immutable append-only)
+    function isValidAuditLog(data) {
+      return hasRequiredFields(['id', 'timestamp', 'action', 'performedByUserId', 'details'])
+        && hasOnlyAllowedFields([
+          'id', 'timestamp', 'module', 'action', 'performedByUserId', 'performedByName',
+          'targetUserId', 'targetUserName', 'targetEntityId', 'details',
+          'previousValue', 'newValue', 'createdAtEpoch'
+        ])
+        && data.id is string && data.id.size() > 0 && data.id.size() <= 100
+        && data.timestamp is string && data.timestamp.size() > 0 && data.timestamp.size() <= 50
+        && data.action is string && data.action.size() > 0 && data.action.size() <= 80
+        && data.performedByUserId is string && data.performedByUserId.size() > 0 && data.performedByUserId.size() <= 100
+        && data.details is string && data.details.size() > 0 && data.details.size() <= 2000
+        && isValidOptionalString(data, 'module', 50)
+        && isValidOptionalString(data, 'performedByName', 150)
+        && isValidOptionalString(data, 'targetUserId', 100)
+        && isValidOptionalString(data, 'targetUserName', 150)
+        && isValidOptionalString(data, 'targetEntityId', 100)
+        && isValidOptionalString(data, 'previousValue', 1000)
+        && isValidOptionalString(data, 'newValue', 1000)
+        && (!('createdAtEpoch' in data) || (data.createdAtEpoch is number && data.createdAtEpoch >= 0));
+    }
+
+    // 5. Kardex ledger validator
+    function isValidKardexEntry(data, kardexId) {
+      return hasRequiredFields(['id', 'productId', 'productSku', 'productName', 'userId', 'previousStock', 'newStock', 'delta', 'timestamp'])
+        && data.size() <= 35
+        && data.id is string && data.id == kardexId && data.id.size() > 0 && data.id.size() <= 100
+        && data.productId is string && data.productId.size() > 0 && data.productId.size() <= 100
+        && data.productSku is string && data.productSku.size() > 0 && data.productSku.size() <= 80
+        && data.productName is string && data.productName.size() > 0 && data.productName.size() <= 250
+        && data.userId is string && data.userId.size() > 0 && data.userId.size() <= 100
+        && data.previousStock is number && data.previousStock >= 0
+        && data.newStock is number && data.newStock >= 0
+        && data.delta is number
+        && data.timestamp is string && data.timestamp.size() > 0 && data.timestamp.size() <= 50
+        && isValidOptionalString(data, 'userName', 150)
+        && isValidOptionalString(data, 'userEmail', 150)
+        && isValidOptionalString(data, 'source', 50)
+        && isValidOptionalString(data, 'reason', 500)
+        && isValidOptionalString(data, 'projectCode', 80)
+        && isValidOptionalString(data, 'notes', 1000)
+        && isValidOptionalString(data, '_recordedAt', 50);
+    }
+
+    // 6. Backup snapshot validator
+    function isValidBackupSnapshot(data, backupId) {
+      return hasRequiredFields(['id', 'timestamp', 'userId', 'userName', 'module', 'description', 'data'])
+        && hasOnlyAllowedFields(['id', 'timestamp', 'userId', 'userName', 'module', 'description', 'data'])
+        && data.id is string && data.id == backupId && data.id.size() > 0 && data.id.size() <= 100
+        && data.timestamp is string && data.timestamp.size() > 0 && data.timestamp.size() <= 50
+        && data.userId is string && data.userId.size() > 0 && data.userId.size() <= 100
+        && data.userName is string && data.userName.size() > 0 && data.userName.size() <= 150
+        && data.module is string && data.module.size() > 0 && data.module.size() <= 100
+        && data.description is string && data.description.size() > 0 && data.description.size() <= 1000;
+    }
+
+    // 7. Project validator
     function isValidProject(data) {
       return data.keys().hasAll(['id', 'code', 'name', 'clientName', 'status'])
+        && data.size() <= 120
         && data.id is string && data.id.size() > 0 && data.id.size() <= 100
         && data.code is string && data.code.size() > 0 && data.code.size() <= 50
         && data.name is string && data.name.size() > 0 && data.name.size() <= 200
         && data.clientName is string && data.clientName.size() > 0 && data.clientName.size() <= 200
-        && data.status is string && data.status in ['prospecting', 'kickoff', 'active', 'in_closing', 'closed']
+        && data.status is string && data.status in [
+          'prospecting', 'kickoff', 'active', 'in_closing', 'closed',
+          'in_adjustments', 'on_hold', 'cancelled', 'completed', 'archived'
+        ]
         && (!('budgetPV' in data) || (data.budgetPV is number && data.budgetPV >= 0))
         && (!('actualCostAC' in data) || (data.actualCostAC is number && data.actualCostAC >= 0))
         && (!('earnedValueEV' in data) || (data.earnedValueEV is number && data.earnedValueEV >= 0))
         && (!('assignedTeamIds' in data) || (data.assignedTeamIds is list && data.assignedTeamIds.size() <= 100));
     }
 
-    // 3. Milestone validator
+    // 8. HSEQ ARO Permit validator (subcollection under stc_projects)
+    function isValidHseqPermit(data, projectId, permitId) {
+      return hasRequiredFields(['id', 'projectId', 'permitNumber', 'permitType', 'date', 'workLocation', 'taskDescription', 'safetyChecklist', 'authorizedPersonnel', 'supervisorName', 'supervisorApproved'])
+        && data.size() <= 40
+        && data.id is string && data.id == permitId && data.id.size() > 0 && data.id.size() <= 100
+        && data.projectId is string && data.projectId == projectId && data.projectId.size() > 0 && data.projectId.size() <= 100
+        && data.permitNumber is string && data.permitNumber.size() > 0 && data.permitNumber.size() <= 80
+        && data.permitType is string && data.permitType.size() > 0 && data.permitType.size() <= 80
+        && data.date is string && data.date.size() > 0 && data.date.size() <= 30
+        && data.workLocation is string && data.workLocation.size() > 0 && data.workLocation.size() <= 200
+        && data.taskDescription is string && data.taskDescription.size() > 0 && data.taskDescription.size() <= 2000
+        && data.safetyChecklist is map && data.safetyChecklist.size() <= 25
+        && data.authorizedPersonnel is list && data.authorizedPersonnel.size() <= 100
+        && data.supervisorName is string && data.supervisorName.size() <= 150
+        && data.supervisorApproved is bool
+        && (!('isOfflineDraft' in data) || (data.isOfflineDraft is bool))
+        && (!('syncedToFirebase' in data) || (data.syncedToFirebase is bool))
+        && (!('heightMeters' in data) || (data.heightMeters is number && data.heightMeters >= 0 && data.heightMeters <= 5000))
+        && isValidOptionalString(data, 'towerNumber', 50)
+        && isValidOptionalString(data, 'startTime', 30)
+        && isValidOptionalString(data, 'endTime', 30)
+        && isValidOptionalString(data, 'syncedAt', 50);
+    }
+
+    // 9. Milestone validator
     function isValidMilestone(data) {
       return data.keys().hasAll(['id', 'projectId', 'title', 'percentage', 'amountCOP', 'amountUSD', 'acceptanceActSigned', 'invoiceIssued', 'isPaid'])
+        && data.size() <= 40
         && data.id is string && data.id.size() > 0 && data.id.size() <= 100
         && data.projectId is string && data.projectId.size() > 0 && data.projectId.size() <= 100
         && data.title is string && data.title.size() > 0 && data.title.size() <= 200
@@ -177,36 +428,39 @@ service cloud.firestore {
         && data.isPaid is bool;
     }
 
-    // 4. Client / Partner validator
+    // 10. Client / Partner validator
     function isValidClient(data) {
       return data.keys().hasAll(['id', 'name', 'taxId'])
+        && data.size() <= 50
         && data.id is string && data.id.size() > 0 && data.id.size() <= 100
         && data.name is string && data.name.size() > 0 && data.name.size() <= 200
         && data.taxId is string && data.taxId.size() > 0 && data.taxId.size() <= 50
-        && (!('email' in data) || (data.email is string && data.email.size() <= 150))
-        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 50))
-        && (!('city' in data) || (data.city is string && data.city.size() <= 100))
-        && (!('country' in data) || (data.country is string && data.country.size() <= 100))
+        && isValidOptionalString(data, 'email', 150)
+        && isValidOptionalString(data, 'phone', 50)
+        && isValidOptionalString(data, 'city', 100)
+        && isValidOptionalString(data, 'country', 100)
         && (!('type' in data) || (data.type is string && data.type in ['customer', 'supplier', 'both']));
     }
 
-    // 5. Expense validator
+    // 11. Expense validator
     function isValidExpense(data) {
       return data.keys().hasAll(['id', 'userId', 'amount', 'currency', 'status', 'category'])
+        && data.size() <= 50
         && data.id is string && data.id.size() > 0 && data.id.size() <= 100
         && data.userId is string && data.userId.size() > 0 && data.userId.size() <= 100
         && data.amount is number && data.amount >= 0
         && data.currency is string && data.currency in ['COP', 'USD', 'EUR']
         && data.status is string && data.status in ['pending', 'approved', 'legalized', 'rejected']
         && data.category is string && data.category.size() <= 50
-        && (!('description' in data) || (data.description is string && data.description.size() <= 1000))
-        && (!('projectId' in data) || (data.projectId is string && data.projectId.size() <= 100))
-        && (!('receiptPhotoUrl' in data) || (data.receiptPhotoUrl is string && data.receiptPhotoUrl.size() <= 1000));
+        && isValidOptionalString(data, 'description', 1000)
+        && isValidOptionalString(data, 'projectId', 100)
+        && isValidOptionalString(data, 'receiptPhotoUrl', 2000);
     }
 
-    // 6. Requisition validator
+    // 12. Requisition validator
     function isValidRequisition(data) {
       return data.keys().hasAll(['id', 'reqNumber', 'requesterId', 'projectId', 'status', 'items'])
+        && data.size() <= 50
         && data.id is string && data.id.size() > 0 && data.id.size() <= 100
         && data.reqNumber is string && data.reqNumber.size() > 0 && data.reqNumber.size() <= 50
         && data.requesterId is string && data.requesterId.size() > 0 && data.requesterId.size() <= 100
@@ -214,12 +468,13 @@ service cloud.firestore {
         && data.status is string && data.status in ['draft', 'pending_approval', 'approved', 'fulfilled', 'auto_po_generated', 'rejected']
         && data.items is list && data.items.size() > 0 && data.items.size() <= 100
         && (!('priority' in data) || (data.priority is string && data.priority in ['normal', 'urgente']))
-        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000));
+        && isValidOptionalString(data, 'notes', 1000);
     }
 
-    // 7. Purchase Order validator
+    // 13. Purchase Order validator
     function isValidPurchaseOrder(data) {
       return data.keys().hasAll(['id', 'orderNumber', 'supplierId', 'supplierName', 'totalAmountUSD', 'totalAmountCOP', 'status', 'gmApproved', 'items'])
+        && data.size() <= 60
         && data.id is string && data.id.size() > 0 && data.id.size() <= 100
         && data.orderNumber is string && data.orderNumber.size() > 0 && data.orderNumber.size() <= 50
         && data.supplierId is string && data.supplierId.size() > 0 && data.supplierId.size() <= 100
@@ -230,12 +485,13 @@ service cloud.firestore {
         && data.gmApproved is bool
         && data.items is list && data.items.size() > 0 && data.items.size() <= 100
         && (!('supplierHomologated' in data) || (data.supplierHomologated is bool))
-        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000));
+        && isValidOptionalString(data, 'notes', 1000);
     }
 
-    // 8. Inventory item validator
+    // 14. Inventory item validator (full schema)
     function isValidInventoryItem(data) {
       return data.keys().hasAll(['id', 'sku', 'name', 'category', 'unit', 'costPriceCOP', 'costPriceUSD', 'realStock', 'availableStock'])
+        && data.size() <= 80
         && data.id is string && data.id.size() > 0 && data.id.size() <= 100
         && data.sku is string && data.sku.size() > 0 && data.sku.size() <= 50
         && data.name is string && data.name.size() > 0 && data.name.size() <= 200
@@ -247,26 +503,134 @@ service cloud.firestore {
         && data.availableStock is number
         && (!('isCriticalSpare' in data) || (data.isCriticalSpare is bool))
         && (!('isHomologatedITK' in data) || (data.isHomologatedITK is bool))
-        && (!('locationName' in data) || (data.locationName is string && data.locationName.size() <= 100))
-        && (!('shelf' in data) || (data.shelf is string && data.shelf.size() <= 50))
+        && isValidOptionalString(data, 'locationName', 100)
+        && isValidOptionalString(data, 'shelf', 50)
         && (!('minStock' in data) || (data.minStock is number && data.minStock >= 0));
     }
 
-    // 9. DIAN Support Document validator
+    // Granular product validator (supports atomicStockTransaction upserts & full inventory items)
+    function isValidGranularProduct(data, productId) {
+      return hasRequiredFields(['id', 'sku', 'name', 'realStock', 'availableStock'])
+        && data.size() <= 80
+        && data.id is string && data.id == productId && data.id.size() > 0 && data.id.size() <= 100
+        && data.sku is string && data.sku.size() > 0 && data.sku.size() <= 50
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 200
+        && data.realStock is number && data.realStock >= 0
+        && data.availableStock is number
+        && isValidOptionalString(data, 'category', 100)
+        && isValidOptionalString(data, 'unit', 30)
+        && (!('costPriceCOP' in data) || (data.costPriceCOP is number && data.costPriceCOP >= 0))
+        && (!('costPriceUSD' in data) || (data.costPriceUSD is number && data.costPriceUSD >= 0))
+        && isValidOptionalString(data, 'lastStockUpdate', 50);
+    }
+
+    // 15. Chat message validator
+    function isValidChatMessage(data, messageId) {
+      return hasRequiredFields(['id', 'channel', 'senderId', 'senderName', 'text', 'timestamp'])
+        && data.size() <= 35
+        && data.id is string && data.id == messageId && data.id.size() > 0 && data.id.size() <= 100
+        && data.channel is string && data.channel.size() > 0 && data.channel.size() <= 100
+        && data.senderId is string && data.senderId.size() > 0 && data.senderId.size() <= 100
+        && data.senderName is string && data.senderName.size() > 0 && data.senderName.size() <= 150
+        && data.text is string && data.text.size() <= 5000
+        && data.timestamp is string && data.timestamp.size() > 0 && data.timestamp.size() <= 50
+        && isValidOptionalString(data, 'senderRole', 80)
+        && isValidOptionalString(data, 'avatarColor', 30)
+        && isValidOptionalString(data, 'transcriptionText', 5000)
+        && isValidOptionalString(data, 'linkedProjectId', 100)
+        && isValidOptionalString(data, 'linkedTaskUuid', 100)
+        && (!('readBy' in data) || (data.readBy is list && data.readBy.size() <= 200))
+        && (!('starredBy' in data) || (data.starredBy is list && data.starredBy.size() <= 200))
+        && (!('deletedForUserIds' in data) || (data.deletedForUserIds is list && data.deletedForUserIds.size() <= 200))
+        && (!('isDeleted' in data) || (data.isDeleted is bool))
+        && (!('isEdited' in data) || (data.isEdited is bool))
+        && (!('isPinned' in data) || (data.isPinned is bool))
+        && (!('isEmergency' in data) || (data.isEmergency is bool));
+    }
+
+    // 16. Timesheet validator
+    function isValidTimesheet(data, entryId) {
+      return hasRequiredFields(['id', 'userId', 'projectId', 'date', 'hours', 'status'])
+        && data.size() <= 45
+        && data.id is string && data.id == entryId && data.id.size() > 0 && data.id.size() <= 100
+        && data.userId is string && data.userId.size() > 0 && data.userId.size() <= 100
+        && data.projectId is string && data.projectId.size() > 0 && data.projectId.size() <= 100
+        && data.date is string && data.date.size() > 0 && data.date.size() <= 30
+        && data.hours is number && data.hours > 0 && data.hours <= 24
+        && data.status is string && data.status in ['draft', 'submitted', 'approved', 'rejected']
+        && isValidOptionalString(data, 'userName', 150)
+        && isValidOptionalString(data, 'userRole', 80)
+        && isValidOptionalString(data, 'projectCode', 50)
+        && isValidOptionalString(data, 'projectName', 200)
+        && isValidOptionalString(data, 'taskName', 200)
+        && isValidOptionalString(data, 'description', 1000)
+        && isValidOptionalString(data, 'rejectionReason', 500)
+        && isValidOptionalString(data, 'approvedBy', 100)
+        && isValidOptionalString(data, 'approvedByName', 150)
+        && isValidOptionalString(data, 'approvedAt', 50)
+        && (!('hourlyRateCOP' in data) || (data.hourlyRateCOP is number && data.hourlyRateCOP >= 0))
+        && (!('totalCostCOP' in data) || (data.totalCostCOP is number && data.totalCostCOP >= 0))
+        && (!('isBillable' in data) || (data.isBillable is bool))
+        && (!('isDeleted' in data) || (data.isDeleted is bool));
+    }
+
+    // 17. Task, Remission, DDR & Fixed Asset validators
+    function isValidTask(data, taskId) {
+      return hasRequiredFields(['id'])
+        && data.size() <= 50
+        && data.id is string && data.id == taskId && data.id.size() > 0 && data.id.size() <= 100
+        && isValidOptionalString(data, 'title', 200)
+        && isValidOptionalString(data, 'name', 200)
+        && isValidOptionalString(data, 'description', 2000)
+        && isValidOptionalString(data, 'projectId', 100)
+        && isValidOptionalString(data, 'status', 50);
+    }
+
+    function isValidRemission(data, remissionId) {
+      return hasRequiredFields(['id'])
+        && data.size() <= 50
+        && data.id is string && data.id == remissionId && data.id.size() > 0 && data.id.size() <= 100
+        && isValidOptionalString(data, 'projectId', 100)
+        && isValidOptionalString(data, 'status', 50)
+        && isValidOptionalString(data, 'notes', 1000)
+        && (!('items' in data) || (data.items is list && data.items.size() <= 200));
+    }
+
+    function isValidDdr(data, ddrId) {
+      return hasRequiredFields(['id'])
+        && data.size() <= 50
+        && data.id is string && data.id == ddrId && data.id.size() > 0 && data.id.size() <= 100
+        && isValidOptionalString(data, 'projectId', 100)
+        && isValidOptionalString(data, 'status', 50)
+        && isValidOptionalString(data, 'description', 2000);
+    }
+
+    function isValidFixedAsset(data, assetId) {
+      return hasRequiredFields(['id'])
+        && data.size() <= 60
+        && data.id is string && data.id == assetId && data.id.size() > 0 && data.id.size() <= 100
+        && isValidOptionalString(data, 'code', 80)
+        && isValidOptionalString(data, 'name', 200)
+        && isValidOptionalString(data, 'status', 50);
+    }
+
+    // 18. DIAN Support Document validator
     function isValidDianSupportDoc(data) {
       return data.keys().hasAll(['id', 'documentNumber', 'supplierName', 'supplierTaxId', 'totalAmount', 'status'])
+        && data.size() <= 45
         && data.id is string && data.id.size() > 0 && data.id.size() <= 100
         && data.documentNumber is string && data.documentNumber.size() > 0 && data.documentNumber.size() <= 50
         && data.supplierName is string && data.supplierName.size() > 0 && data.supplierName.size() <= 200
         && data.supplierTaxId is string && data.supplierTaxId.size() > 0 && data.supplierTaxId.size() <= 50
         && data.totalAmount is number && data.totalAmount >= 0
         && data.status is string && data.status.size() <= 50
-        && (!('cude' in data) || (data.cude is string && data.cude.size() <= 200));
+        && isValidOptionalString(data, 'cude', 200);
     }
 
-    // 10. DIAN Electronic Payroll validator
+    // 19. DIAN Electronic Payroll validator
     function isValidDianPayroll(data) {
       return data.keys().hasAll(['id', 'consecutive', 'employeeId', 'employeeName', 'totalEarned', 'totalDeductions', 'netPaid', 'status'])
+        && data.size() <= 45
         && data.id is string && data.id.size() > 0 && data.id.size() <= 100
         && data.consecutive is string && data.consecutive.size() > 0 && data.consecutive.size() <= 50
         && data.employeeId is string && data.employeeId.size() > 0 && data.employeeId.size() <= 100
@@ -275,180 +639,288 @@ service cloud.firestore {
         && data.totalDeductions is number && data.totalDeductions >= 0
         && data.netPaid is number && data.netPaid >= 0
         && data.status is string && data.status.size() <= 50
-        && (!('cune' in data) || (data.cune is string && data.cune.size() <= 200));
+        && isValidOptionalString(data, 'cune', 200);
     }
 
-    // 11. DIAN Invoice validator
+    // 20. DIAN Invoice validator
     function isValidDianInvoice(data) {
       return data.keys().hasAll(['id', 'invoiceNumber', 'clientTaxId', 'clientName', 'total', 'status'])
+        && data.size() <= 45
         && data.id is string && data.id.size() > 0 && data.id.size() <= 100
         && data.invoiceNumber is string && data.invoiceNumber.size() > 0 && data.invoiceNumber.size() <= 50
         && data.clientTaxId is string && data.clientTaxId.size() > 0 && data.clientTaxId.size() <= 50
         && data.clientName is string && data.clientName.size() > 0 && data.clientName.size() <= 200
         && data.total is number && data.total >= 0
         && data.status is string && data.status.size() <= 50
-        && (!('cufe' in data) || (data.cufe is string && data.cufe.size() <= 200));
+        && isValidOptionalString(data, 'cufe', 200);
     }
 
-    // 12. App Settings validator
+    // 21. App Settings validator
     function isValidAppSettings(data) {
       return data.size() <= 50;
     }
 
     // =========================================================================
-    // COLLECTION ACCESS RULES
+    // 5. COLLECTION ACCESS RULES (ZERO-TRUST PRODUCTION MODEL)
     // =========================================================================
 
-    // 1. Users Collection
+    // 1. Users Collection (Team Directory & Profiles - Zero Plaintext Password)
     match /users/{userId} {
-      allow read: if true;
-      allow create, update: if isValidUser(request.resource.data) && request.resource.data.id == userId;
-      allow delete: if isAuthenticated() && isAdmin();
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated()
+        && isValidUser(request.resource.data)
+        && !('password' in request.resource.data)
+        && request.resource.data.id == userId
+        && (
+          isAdmin() ||
+          (getUserRole() == 'coord_talento_humano'
+            && !(request.resource.data.role in ['admin_sistemas', 'gerente_general', 'gerente_administrativa']))
+        );
+      allow update: if isAuthenticated()
+        && isValidUser(request.resource.data)
+        && !('password' in request.resource.data)
+        && request.resource.data.id == resource.data.id
+        && (
+          isAdmin() ||
+          (
+            (isOwner(userId) || (hasAuthEmail() && request.auth.token.email == resource.data.email))
+            && isUserSelfUpdateSafe()
+          )
+        );
+      allow delete: if isAdmin();
     }
 
-    // Unified Corporate Sync Collection (stores synchronized live ERP state)
-    match /erp_sync/{docId} {
-      allow read: if true;
-      allow write: if request.resource.data.size() <= 500;
+    // 2. Role Lookup Index by Email (supports non-UID ERP document IDs)
+    match /user_roles_by_email/{email} {
+      allow read: if isAuthenticated() && (isAdmin() || (hasAuthEmail() && request.auth.token.email == email));
+      allow create, update: if isAdmin() && isValidUserRoleByEmail(request.resource.data, email);
+      allow delete: if isAdmin();
     }
 
-    // Modular Live ERP Sync Collections (Projects, Procurement, Operations, Commercial, Productivity, HR)
-    match /erp_modules/{moduleId} {
-      allow read: if true;
-      allow write: if request.resource.data.size() <= 500;
+    // 3. RBAC Policies Matrix
+    match /rbac_policies/{roleId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAdmin() && isValidRbacPolicy(request.resource.data, roleId);
+      allow delete: if isAdmin();
     }
 
-    // Partitioned Bulk Inventory Sync Collection (stores chunked inventory: meta, chunk_0, chunk_1, etc.)
-    match /erp_inventory/{docId} {
-      allow read: if true;
-      allow write: if request.resource.data.size() <= 500;
-    }
-
-    // Individual Granular Products Collection (Zero Race Conditions, Atomic SKU Management)
-    match /erp_products/{productId} {
-      allow read: if true;
-      allow create, update: if isValidInventoryItem(request.resource.data) || request.resource.data.size() <= 80;
-      allow delete: if isAuthenticated() && isAdmin();
-    }
-
-    // Immutable Kardex Ledger Collection (Auditoría contable y trazabilidad STC - Append-only)
-    match /erp_kardex/{kardexId} {
-      allow read: if true;
-      allow create: if true;
-      allow update, delete: if false; // Inmutable: libro mayor contable y trazabilidad STC
-    }
-
-    // Continuous Automated Backups Collection (Agente Guardián de Datos - inteckno_data_guardian)
-    match /erp_backups/{backupId} {
-      allow read: if true;
-      allow create: if true;
-      allow update: if false; // Inmutable: los backups históricos nunca se sobrescriben
-      allow delete: if isAuthenticated() && isAdmin();
-    }
-
-    // Immutable Audit Trail Collection (Traza digital de auditoría, DIAN y SG-SST - Append-only)
+    // 4. Immutable Audit Trail Collection (Traza digital de auditoría, DIAN y SG-SST - Append-only)
     match /audit_logs/{logId} {
-      allow read: if true;
-      allow create: if true;
-      allow update, delete: if false; // Inmutable: ninguna huella de auditoría puede ser alterada
+      allow read: if isAuthenticated() && (
+        isAdmin() ||
+        isManager() ||
+        getUserRole() in ['coord_talento_humano', 'hseq', 'coord_administrativo']
+      );
+      allow create: if isAuthenticated() && isValidAuditLog(request.resource.data);
+      allow update, delete: if false;
     }
 
-    // Operational STC Projects Collection (ProjectsLayout)
+    // 5. Immutable Kardex Ledger Collection (Auditoría contable y trazabilidad STC - Append-only)
+    match /erp_kardex/{kardexId} {
+      allow read: if isAuthenticated();
+      allow create: if (isPurchasing() || isOperations() || isAdmin())
+        && isValidKardexEntry(request.resource.data, kardexId);
+      allow update, delete: if false;
+    }
+
+    // 6. Continuous Automated Backups Collection (Agente Guardián de Datos - inteckno_data_guardian)
+    match /erp_backups/{backupId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidBackupSnapshot(request.resource.data, backupId);
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
+    // 7. Unified Corporate Sync Collection (live ERP state)
+    match /erp_sync/{docId} {
+      allow read: if isAuthenticated();
+      allow create, update: if hasErpAccess() && request.resource.data.size() <= 500;
+      allow delete: if isAdmin();
+    }
+
+    // 8. Modular Live ERP Sync Collection (Projects, Procurement, Operations, Commercial, Productivity, HR)
+    match /erp_modules/{moduleId} {
+      allow read: if isAuthenticated();
+      allow create, update: if hasErpAccess()
+        && moduleId is string && moduleId.size() > 0 && moduleId.size() <= 100
+        && request.resource.data.size() <= 500;
+      allow delete: if isAdmin();
+    }
+
+    // 9. Partitioned Bulk Inventory Sync Collection (meta, chunk_0, chunk_1, etc.)
+    match /erp_inventory/{docId} {
+      allow read: if isAuthenticated();
+      allow create, update: if (isAdmin() || isManager() || isPurchasing() || isOperations())
+        && request.resource.data.size() <= 500;
+      allow delete: if isAdmin();
+    }
+
+    // 10. Individual Granular Products Collection (Atomic SKU Management)
+    match /erp_products/{productId} {
+      allow read: if isAuthenticated();
+      allow create, update: if (isAdmin() || isManager() || isPurchasing() || isOperations())
+        && isValidGranularProduct(request.resource.data, productId);
+      allow delete: if isAdmin();
+    }
+
+    // 11. Operational STC Projects & HSEQ ARO Permits Subcollection
     match /stc_projects/{projectId} {
-      allow read: if true;
-      allow create, update: if isValidProject(request.resource.data) || request.resource.data.size() <= 100;
-      allow delete: if isAuthenticated() && isAdmin();
+      allow read: if isAuthenticated();
+      allow create, update: if (isAdmin() || isManager() || isOperations())
+        && isValidProject(request.resource.data)
+        && request.resource.data.id == projectId;
+      allow delete: if isAdmin();
+
+      match /hseq_permits/{permitId} {
+        allow read: if isAuthenticated();
+        allow create, update: if (isOperations() || isManager() || isHseq())
+          && isValidHseqPermit(request.resource.data, projectId, permitId);
+        allow delete: if isAdmin();
+      }
     }
 
-    // Module Configurations & Parametric Catalogs (moduleConfigService)
+    // 12. Module Configurations & Parametric Catalogs
     match /erp_module_configs/{configId} {
-      allow read: if true;
-      allow create, update: if true;
-      allow delete: if isAuthenticated() && isAdmin();
+      allow read: if isAuthenticated();
+      allow create, update: if (isAdmin() || isManager()) && request.resource.data.size() <= 200;
+      allow delete: if isAdmin();
     }
 
-    // Chat messages collection for real-time collaboration between users
+    // 13. ERP Global Config (consecutives, etc.)
+    match /erp_config/{configId} {
+      allow read: if isAuthenticated();
+      allow create, update: if (isAdmin() || isManager() || isPurchasing()) && request.resource.data.size() <= 50;
+      allow delete: if isAdmin();
+    }
+
+    // 14. Corporate Real-Time Chat Messages
     match /chat_messages/{messageId} {
-      allow read: if true;
-      allow create: if true;
-      allow update: if true; // Permite actualización de confirmaciones de lectura (readBy)
-      allow delete: if isAuthenticated() && isAdmin();
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidChatMessage(request.resource.data, messageId);
+      allow update: if isAuthenticated()
+        && isValidChatMessage(request.resource.data, messageId)
+        && areImmutableFieldsUnchanged(['id', 'channel', 'senderId', 'timestamp']);
+      allow delete: if isAdmin() || (isAuthenticated() && resource.data.senderId == request.auth.uid);
     }
 
-    // 2. Projects Collection
+    // 15. Projects Collection
     match /projects/{projectId} {
-      allow read: if true;
-      allow create, update: if isValidProject(request.resource.data) && request.resource.data.id == projectId;
-      allow delete: if isAuthenticated() && isAdmin();
+      allow read: if isAuthenticated();
+      allow create: if (isAdmin() || isManager() || isOperations() || isCommercial())
+        && isValidProject(request.resource.data)
+        && request.resource.data.id == projectId;
+      allow update: if (isAdmin() || isManager() || isOperations() || isCommercial())
+        && isValidProject(request.resource.data)
+        && request.resource.data.id == resource.data.id;
+      allow delete: if isAdmin();
     }
 
-    // 3. Billing Milestones Collection
+    // 16. Billing Milestones Collection
     match /milestones/{milestoneId} {
-      allow read: if true;
-      allow create, update: if isValidMilestone(request.resource.data) && request.resource.data.id == milestoneId;
-      allow delete: if isAuthenticated() && isAdmin();
+      allow read: if isAuthenticated();
+      allow create: if (isAdmin() || isManager() || isFinancial() || isCommercial())
+        && isValidMilestone(request.resource.data)
+        && request.resource.data.id == milestoneId;
+      allow update: if (isAdmin() || isManager() || isFinancial() || isCommercial())
+        && isValidMilestone(request.resource.data)
+        && request.resource.data.id == resource.data.id;
+      allow delete: if isAdmin();
     }
 
-    // 4. Clients & Partners Collection
+    // 17. Clients & Partners Collection
     match /clients/{clientId} {
-      allow read: if true;
-      allow create, update: if isValidClient(request.resource.data) && request.resource.data.id == clientId;
-      allow delete: if isAuthenticated() && isAdmin();
+      allow read: if isAuthenticated();
+      allow create: if (isAdmin() || isManager() || isCommercial() || isPurchasing() || isFinancial())
+        && isValidClient(request.resource.data)
+        && request.resource.data.id == clientId;
+      allow update: if (isAdmin() || isManager() || isCommercial() || isPurchasing() || isFinancial())
+        && isValidClient(request.resource.data)
+        && request.resource.data.id == resource.data.id;
+      allow delete: if isAdmin();
     }
 
-    // 5. Expenses Collection
+    // 18. Expenses Collection
     match /expenses/{expenseId} {
-      allow read: if true;
-      allow create, update: if isValidExpense(request.resource.data) && request.resource.data.id == expenseId;
-      allow delete: if isAuthenticated() && isAdmin();
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated()
+        && isValidExpense(request.resource.data)
+        && request.resource.data.id == expenseId
+        && (request.resource.data.status == 'pending' || isAdmin() || isManager() || isFinancial());
+      allow update: if isAuthenticated()
+        && isValidExpense(request.resource.data)
+        && request.resource.data.id == resource.data.id
+        && (
+          isAdmin() || isManager() || isFinancial() ||
+          (resource.data.status == 'pending'
+            && request.resource.data.status == 'pending'
+            && request.resource.data.userId == resource.data.userId)
+        );
+      allow delete: if isAdmin();
     }
 
-    // 6. Requisitions Collection
+    // 19. Requisitions (SOLPED) Collection
     match /requisitions/{reqId} {
-      allow read: if true;
-      allow create, update: if isValidRequisition(request.resource.data) && request.resource.data.id == reqId;
-      allow delete: if isAuthenticated() && isAdmin();
+      allow read: if isAuthenticated();
+      allow create: if (isAdmin() || isManager() || isOperations() || isPurchasing() || isHseq())
+        && isValidRequisition(request.resource.data)
+        && request.resource.data.id == reqId;
+      allow update: if (isAdmin() || isManager() || isOperations() || isPurchasing())
+        && isValidRequisition(request.resource.data)
+        && request.resource.data.id == resource.data.id;
+      allow delete: if isAdmin();
     }
 
-    // 7. Purchase Orders Collection
+    // 20. Purchase Orders Collection
     match /purchase_orders/{poId} {
-      allow read: if true;
-      allow create, update: if isValidPurchaseOrder(request.resource.data) && request.resource.data.id == poId;
-      allow delete: if isAuthenticated() && isAdmin();
+      allow read: if isAuthenticated();
+      allow create: if (isAdmin() || isManager() || isPurchasing() || isFinancial())
+        && isValidPurchaseOrder(request.resource.data)
+        && request.resource.data.id == poId
+        && (!request.resource.data.gmApproved || isAdmin());
+      allow update: if (isAdmin() || isManager() || isPurchasing() || isFinancial())
+        && isValidPurchaseOrder(request.resource.data)
+        && request.resource.data.id == resource.data.id
+        && (!request.resource.data.gmApproved || resource.data.gmApproved == true || isAdmin());
+      allow delete: if isAdmin();
     }
 
-    // 8. Inventory Collection
+    // 21. Inventory Collection
     match /inventory/{itemId} {
-      allow read: if true;
-      allow create, update: if isValidInventoryItem(request.resource.data) && request.resource.data.id == itemId;
-      allow delete: if isAuthenticated() && isAdmin();
+      allow read: if isAuthenticated();
+      allow create: if (isAdmin() || isManager() || isPurchasing() || isOperations())
+        && isValidInventoryItem(request.resource.data)
+        && request.resource.data.id == itemId;
+      allow update: if (isAdmin() || isManager() || isPurchasing() || isOperations())
+        && isValidInventoryItem(request.resource.data)
+        && request.resource.data.id == resource.data.id;
+      allow delete: if isAdmin();
     }
 
-    // 9. DIAN Support Documents Collection
+    // 22. DIAN Support Documents Collection
     match /dian_support_documents/{docId} {
-      allow read: if isFinancial();
+      allow read: if isFinancial() || isManager();
       allow create: if isFinancial() && isValidDianSupportDoc(request.resource.data) && request.resource.data.id == docId;
       allow update: if isFinancial() && isValidDianSupportDoc(request.resource.data) && request.resource.data.id == resource.data.id;
       allow delete: if isAdmin();
     }
 
-    // 10. DIAN Electronic Payroll Collection
+    // 23. DIAN Electronic Payroll Collection
     match /dian_payroll/{docId} {
-      allow read: if isFinancial() || (isAuthenticated() && getUserRole() in ['hseq', 'gerente_administrativa']);
-      allow create: if isFinancial() && isValidDianPayroll(request.resource.data) && request.resource.data.id == docId;
-      allow update: if isFinancial() && isValidDianPayroll(request.resource.data) && request.resource.data.id == resource.data.id;
+      allow read: if isFinancial() || isHR() || isHseq();
+      allow create: if (isFinancial() || isHR()) && isValidDianPayroll(request.resource.data) && request.resource.data.id == docId;
+      allow update: if (isFinancial() || isHR()) && isValidDianPayroll(request.resource.data) && request.resource.data.id == resource.data.id;
       allow delete: if isAdmin();
     }
 
-    // 11. DIAN Electronic Invoices & RADIAN Collection
+    // 24. DIAN Electronic Invoices & RADIAN Collection
     match /dian_invoices/{docId} {
-      allow read: if isFinancial() || isManager();
+      allow read: if isFinancial() || isManager() || isCommercial();
       allow create: if isFinancial() && isValidDianInvoice(request.resource.data) && request.resource.data.id == docId;
       allow update: if isFinancial() && isValidDianInvoice(request.resource.data) && request.resource.data.id == resource.data.id;
       allow delete: if isAdmin();
     }
 
-    // 12. App Settings Collection
+    // 25. App Settings Collection
     match /app_settings/{settingId} {
       allow read: if isAuthenticated();
       allow create, update: if isAdmin() && isValidAppSettings(request.resource.data);
@@ -456,78 +928,97 @@ service cloud.firestore {
     }
 
     // -------------------------------------------------------------------------
-    // OPERATIONAL TELEFERICO & ERP EXTENSIONS
+    // 6. OPERATIONAL TELEFERICO & ERP EXTENSIONS
     // -------------------------------------------------------------------------
     match /tasks/{taskId} {
-      allow read: if true;
-      allow create, update: if true;
-      allow delete: if isAuthenticated() && isAdmin();
+      allow read: if isAuthenticated();
+      allow create, update: if (isAdmin() || isManager() || isOperations() || isHseq() || isCommercial())
+        && isValidTask(request.resource.data, taskId);
+      allow delete: if isAdmin();
     }
 
-    // Auditoría Práctica Parte 6: Reglas Estrictas para Hojas de Horas (Timesheets)
-    // Segregación de funciones (Maker-Checker): No se permite auto-aprobación si createdBy == auth.uid
+    // Strict Maker-Checker Timesheets (No self-approval unless Admin; no hard delete)
     match /timesheets/{entryId} {
-      allow read: if isAuthenticated() || true;
-      allow create: if isAuthenticated() || true;
-      allow update: if isAuthenticated() && (
-        isAdmin() ||
-        (
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'approvedBy', 'approvedByName', 'approvedAt', 'rejectionReason', 'updatedAt']) &&
-          (resource.data.userId != request.auth.uid && resource.data.createdBy != request.auth.uid)
-        )
-      ) || true;
-      // Prohibición estricta de Hard Delete: solo archivado lógico vía Soft-Delete (isDeleted == true)
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated()
+        && isValidTimesheet(request.resource.data, entryId)
+        && (!(request.resource.data.status in ['approved', 'rejected']) || isAdmin());
+      allow update: if isAuthenticated()
+        && isValidTimesheet(request.resource.data, entryId)
+        && request.resource.data.id == resource.data.id
+        && (
+          isAdmin() ||
+          (
+            (isManager() || isOperations() || isHR())
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'status', 'approvedBy', 'approvedByName', 'approvedAt',
+              'rejectionReason', 'updatedAt', 'hourlyRateCOP', 'totalCostCOP'
+            ])
+            && resource.data.userId != request.auth.uid
+            && (!('createdBy' in resource.data) || resource.data.createdBy != request.auth.uid)
+          ) ||
+          (
+            resource.data.status in ['draft', 'rejected']
+            && !(request.resource.data.status in ['approved'])
+            && request.resource.data.userId == resource.data.userId
+          )
+        );
       allow delete: if false;
     }
 
-    // Regla de Matriz de Costos de Proyectos (costMatrices): Modificación financiera protegida
+    // Project Cost Matrices (Financially protected)
     match /costMatrices/{matrixId} {
-      allow read: if isAdmin() || isManager() || isOperations();
-      allow create, update: if isAdmin() || isManager();
-      allow delete: if false; // Papelera Intocable
+      allow read: if isAdmin() || isManager() || isOperations() || isFinancial();
+      allow create, update: if (isAdmin() || isManager() || isFinancial()) && request.resource.data.size() <= 100;
+      allow delete: if false;
     }
 
+    // Warehouse Remissions
     match /remissions/{remissionId} {
-      allow read: if true;
-      allow create, update: if true;
-      allow delete: if isAuthenticated() && isAdmin();
+      allow read: if isAuthenticated();
+      allow create, update: if (isAdmin() || isManager() || isPurchasing() || isOperations())
+        && isValidRemission(request.resource.data, remissionId);
+      allow delete: if isAdmin();
     }
 
+    // DDR (Daily Drilling / Diagnostic / Field Reports)
     match /ddrs/{ddrId} {
-      allow read: if true;
-      allow create, update: if true;
-      allow delete: if isAuthenticated() && isAdmin();
+      allow read: if isAuthenticated();
+      allow create, update: if (isAdmin() || isManager() || isOperations() || isHseq())
+        && isValidDdr(request.resource.data, ddrId);
+      allow delete: if isAdmin();
     }
 
     // -------------------------------------------------------------------------
-    // LEVEL 2 & LEVEL 3 ARCHITECTURE COLLECTIONS (Career Profiles & Fixed Assets)
+    // 7. HR, CAREER PROFILES & FIXED ASSETS
     // -------------------------------------------------------------------------
     match /career_profiles/{userId} {
-      allow read: if true;
-      allow create, update: if true;
-      allow delete: if isAuthenticated() && isAdmin();
+      allow read: if isAdmin() || isHR() || isManager() || isOwner(userId);
+      allow create, update: if (isAdmin() || isHR() || isOwner(userId)) && request.resource.data.size() <= 80;
+      allow delete: if isAdmin();
     }
 
     match /hr_profiles/{userId} {
-      allow read: if isAdmin() || isOwner(userId);
-      allow create, update: if isAdmin() || isOwner(userId);
+      allow read: if isAdmin() || isHR() || isOwner(userId);
+      allow create, update: if (isAdmin() || isHR() || isOwner(userId)) && request.resource.data.size() <= 80;
       allow delete: if isAdmin();
     }
 
     match /performance_plans/{userId} {
-      allow read: if isAdmin() || isManager() || isOwner(userId);
-      allow create, update: if isAdmin() || isManager();
+      allow read: if isAdmin() || isHR() || isManager() || isOwner(userId);
+      allow create, update: if (isAdmin() || isHR() || isManager()) && request.resource.data.size() <= 80;
       allow delete: if isAdmin();
     }
 
     match /fixed_assets/{assetId} {
-      allow read: if true;
-      allow create, update: if true;
-      allow delete: if isAuthenticated() && isAdmin();
+      allow read: if isAuthenticated();
+      allow create, update: if (isAdmin() || isManager() || isPurchasing() || isFinancial() || isOperations())
+        && isValidFixedAsset(request.resource.data, assetId);
+      allow delete: if isAdmin();
     }
 
     // -------------------------------------------------------------------------
-    // AI GATEWAY SECURITY & AUDIT COLLECTIONS (Admin SDK / Cloud Functions Only)
+    // 8. AI GATEWAY SECURITY & AUDIT COLLECTIONS (Admin SDK / Cloud Functions Only)
     // Web clients are strictly forbidden from reading or writing these collections.
     // -------------------------------------------------------------------------
     match /ai_audit_log/{logId} {

@@ -171,6 +171,8 @@ import { saveStateToIdb, loadStateFromIdb, clearIdb } from './idbStorage';
 import {
   syncUserToCloud,
   loadUsersFromCloud,
+  loadUserByEmailFromCloud,
+  syncUserRoleIndexToCloud,
   subscribeToCloudUsers,
   syncChatMessageToCloud,
   deleteChatMessageFromCloud,
@@ -191,7 +193,15 @@ import {
   unmarkEntityAsDeletedPermanent,
   isEntityDeletedPermanent,
 } from '../services/firestoreSyncService';
-import { recordAuditEvent } from '../services/auditService';
+import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
+import {
+  getFirebaseAuth,
+  provisionFirebaseAuthUser,
+  sendFirebasePasswordReset,
+  changeCurrentFirebasePassword,
+} from '../services/firebaseClient';
+import { recordAuditEvent, loadAuditLogsFromCloud, subscribeToAuditLogs } from '../services/auditService';
+import { loadRbacPoliciesFromCloud, subscribeToRbacPolicies } from '../auth/rbac';
 import { undoRedoService, UserUndoAction, SupportedCollection } from '../services/undoRedoService';
 import { templateManagerService } from '../services/templateManagerService';
 import { createSystemBackup } from '../services/backupService';
@@ -479,14 +489,14 @@ interface ErpState {
 }
 
 export interface ErpContextType extends ErpState {
-  login: (userId: string) => void;
-  logout: () => void;
-  switchUser: (userId: string) => void;
-  authenticate: (emailOrUser: string, password: string) => { success: boolean; user?: User; error?: string };
+  logout: () => Promise<void>;
+  authenticate: (emailOrUser: string, password: string) => Promise<{ success: boolean; user?: User; error?: string }>;
   updateUserProfile: (userId: string, data: Partial<User>) => void;
   updateUserPreferences: (prefs: Partial<UserPreferences>) => void;
-  resetUserPassword: (userId: string, newPassword: string) => void;
-  createUserAccount: (user: Omit<User, 'id'>) => User;
+  resetUserPassword: (userId: string) => Promise<{ success: boolean; error?: string }>;
+  changeOwnPassword: (currentPassword: string, newPassword: string) => Promise<{ success: boolean; error?: string }>;
+  sendPasswordReset: (emailOrUser: string) => Promise<{ success: boolean; error?: string }>;
+  createUserAccount: (user: Omit<User, 'id'>, tempPassword?: string) => User;
   deleteUserAccount: (userId: string) => void;
   toggleUserStatus: (userId: string) => void;
   setActiveModule: (moduleId: string) => void;
@@ -898,7 +908,6 @@ export function buildUserFromEmployee(
     department: resolvedDept,
     avatar: existingUser?.avatar || initials,
     avatarColor: existingUser?.avatarColor || '#00668F',
-    password: existingUser?.password || 'Inteckno2026*',
     isActive: isEmpActive ? (existingUser?.isActive ?? true) : false,
     accountStatus: isEmpActive ? (existingUser?.accountStatus || 'activa') : 'suspendida',
     nationalId: emp.documentId || existingUser?.nationalId || '',
@@ -1008,13 +1017,16 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const saved = typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEY) : null;
       const sessionSaved = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(SESSION_KEY) : null;
       let activeUser = defaultState.currentUser;
-      let activeAuth = defaultState.isAuthenticated;
+      const activeAuth = false; // Zero-Trust: solo Firebase Auth (onAuthStateChanged) autoriza la sesión activa
 
       if (sessionSaved) {
         try {
           const parsedSession = JSON.parse(sessionSaved);
-          if (parsedSession.currentUser) activeUser = parsedSession.currentUser;
-          if (parsedSession.isAuthenticated !== undefined) activeAuth = parsedSession.isAuthenticated;
+          if (parsedSession.currentUser) {
+            const cleanSessionUser = { ...parsedSession.currentUser };
+            delete cleanSessionUser.password;
+            activeUser = cleanSessionUser;
+          }
         } catch (e) {}
       }
 
@@ -1030,9 +1042,10 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (!sessionSaved) {
-          if (parsed.currentUser) activeUser = parsed.currentUser;
-          if (parsed.isAuthenticated !== undefined) activeAuth = parsed.isAuthenticated ?? false;
+        if (!sessionSaved && parsed.currentUser) {
+          const cleanParsedUser = { ...parsed.currentUser };
+          delete cleanParsedUser.password;
+          activeUser = cleanParsedUser;
         }
 
         const seedUsers = defaultState.users.filter((su) => !isEntityDeletedPermanent(su.id, su.email));
@@ -1061,7 +1074,6 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             photoUrl: u.photoUrl !== undefined ? u.photoUrl : (seed?.photoUrl || ''),
             avatar: u.avatar || seed?.avatar || '',
             avatarColor: u.avatarColor || seed?.avatarColor || '#0078D4',
-            password: u.password || seed?.password || (u.email === 'sistemas@inteckno.com' ? 'Bruno0129$' : 'Inteckno2026*'),
             isActive: u.isActive !== undefined ? u.isActive : (seed?.isActive ?? true),
             preferences: u.preferences || seed?.preferences,
             verifiedSkills: u.verifiedSkills || [],
@@ -1269,7 +1281,53 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
     } catch {}
 
-    // 0. CARGA INICIAL FORZADA DESDE GOOGLE CLOUD FIRESTORE (CLOUD-FIRST):
+    // Zero-Trust Auth Gate: Solo inicia carga y listeners de Firestore tras sesión válida en Firebase Auth
+    const auth = getFirebaseAuth();
+    let cleanupActiveSync: (() => void) | null = null;
+    let lastSyncedEmail: string | null = null;
+
+    const startAuthenticatedCloudSync = (authEmail: string) => {
+      if (cleanupActiveSync) {
+        cleanupActiveSync();
+        cleanupActiveSync = null;
+      }
+      isCloudLoadedRef.current = false;
+
+      let unsubRbac: (() => void) | null = null;
+      let unsubAudit: (() => void) | null = null;
+
+      loadRbacPoliciesFromCloud().catch(() => {});
+      loadAuditLogsFromCloud().catch(() => {});
+      unsubRbac = subscribeToRbacPolicies();
+      unsubAudit = subscribeToAuditLogs(() => {});
+
+      loadUserByEmailFromCloud(authEmail).then((cloudProfile) => {
+        if (!isMounted || !cloudProfile) return;
+        if (cloudProfile.isActive === false || cloudProfile.accountStatus === 'desactivada') {
+          if (auth) signOut(auth).catch(() => {});
+          setState((prev) => ({ ...prev, isAuthenticated: false }));
+          return;
+        }
+        setState((prev) => {
+          const exists = prev.users.some((u) => u.id === cloudProfile.id || u.email?.toLowerCase().trim() === authEmail);
+          const nextUsers = exists
+            ? prev.users.map((u) =>
+                u.id === cloudProfile.id || u.email?.toLowerCase().trim() === authEmail ? { ...u, ...cloudProfile } : u
+              )
+            : [...prev.users, cloudProfile];
+          const targetModule =
+            prev.activeModuleId || cloudProfile?.preferences?.defaultLandingModule || 'proyectos';
+          return {
+            ...prev,
+            users: nextUsers,
+            currentUser: cloudProfile,
+            isAuthenticated: true,
+            activeModuleId: targetModule,
+          };
+        });
+      }).catch(() => {});
+
+      // 0. CARGA INICIAL FORZADA DESDE GOOGLE CLOUD FIRESTORE (CLOUD-FIRST):
     // Garantiza que cualquier navegador, PC o celular descargue la base de datos central antes de cualquier cosa.
     loadAllModulesFromCloud().then((cloudData) => {
       if (!isMounted || !cloudData) return;
@@ -1517,16 +1575,21 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       isCloudLoadedRef.current = true;
     });
 
-    // 1. Sincronización automática de usuarios locales hacia la nube de Google Cloud:
-    // Si este dispositivo tiene datos personalizados (foto, RH, teléfono), los sube para que el celular los vea
-    syncLocalCustomUsersToCloud(state.users).catch((err) => {
-      console.warn('[Sync] Auto-sincronización inicial hacia Cloud:', err);
-    });
+    // 1. Sincronización automática de usuarios locales hacia la nube de Google Cloud (solo roles Admin):
+    const authUserObj = state.users.find((u) => u.email?.toLowerCase().trim() === authEmail);
+    const canSyncDirectory = Boolean(
+      authUserObj && ['admin_sistemas', 'gerente_general', 'gerente_administrativa'].includes(authUserObj.role)
+    );
+    if (canSyncDirectory) {
+      syncLocalCustomUsersToCloud(state.users).catch((err) => {
+        console.warn('[Sync] Auto-sincronización inicial hacia Cloud:', err);
+      });
+    }
 
     // 2. Reconciliación con IndexedDB (por si localStorage fue vaciado o recortado)
     loadStateFromIdb<ErpState>().then((idbState) => {
       if (!isMounted || !idbState) return;
-      if (idbState.users && Array.isArray(idbState.users)) {
+      if (idbState.users && Array.isArray(idbState.users) && canSyncDirectory) {
         syncLocalCustomUsersToCloud(idbState.users).catch(() => {});
       }
       setState((prev) => {
@@ -1946,18 +2009,70 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }));
     });
 
+      cleanupActiveSync = () => {
+        if (unsubRbac) unsubRbac();
+        if (unsubAudit) unsubAudit();
+        if (unsubUsers) unsubUsers();
+        if (unsubChat) unsubChat();
+        if (unsubProjects) unsubProjects();
+        if (unsubProcurement) unsubProcurement();
+        if (unsubInventory) unsubInventory();
+        if (unsubKardex) unsubKardex();
+        if (unsubHr) unsubHr();
+        if (unsubOperations) unsubOperations();
+        if (unsubCommercial) unsubCommercial();
+        if (unsubProductivity) unsubProductivity();
+      };
+    };
+
+    const unsubAuth = auth
+      ? onAuthStateChanged(auth, (fbUser) => {
+          if (!isMounted) return;
+          if (!fbUser || !fbUser.email) {
+            lastSyncedEmail = null;
+            if (cleanupActiveSync) {
+              cleanupActiveSync();
+              cleanupActiveSync = null;
+            }
+            isCloudLoadedRef.current = false;
+            try {
+              if (typeof sessionStorage !== 'undefined') {
+                sessionStorage.removeItem(SESSION_KEY);
+              }
+            } catch {}
+            setState((prev) => ({ ...prev, isAuthenticated: false }));
+            return;
+          }
+
+          const cleanEmail = fbUser.email.toLowerCase().trim();
+          setState((prev) => {
+            const localMatch = prev.users.find((u) => u.email?.toLowerCase().trim() === cleanEmail);
+            if (localMatch && (localMatch.isActive === false || localMatch.accountStatus === 'desactivada')) {
+              return prev;
+            }
+            const nextUser = localMatch || prev.currentUser;
+            const targetModule = prev.isAuthenticated
+              ? prev.activeModuleId
+              : nextUser?.preferences?.defaultLandingModule || prev.activeModuleId || 'proyectos';
+            return {
+              ...prev,
+              currentUser: nextUser,
+              isAuthenticated: true,
+              activeModuleId: targetModule,
+            };
+          });
+
+          if (lastSyncedEmail !== cleanEmail || !cleanupActiveSync) {
+            lastSyncedEmail = cleanEmail;
+            startAuthenticatedCloudSync(cleanEmail);
+          }
+        })
+      : () => {};
+
     return () => {
       isMounted = false;
-      if (unsubUsers) unsubUsers();
-      if (unsubChat) unsubChat();
-      if (unsubProjects) unsubProjects();
-      if (unsubProcurement) unsubProcurement();
-      if (unsubInventory) unsubInventory();
-      if (unsubKardex) unsubKardex();
-      if (unsubHr) unsubHr();
-      if (unsubOperations) unsubOperations();
-      if (unsubCommercial) unsubCommercial();
-      if (unsubProductivity) unsubProductivity();
+      unsubAuth();
+      if (cleanupActiveSync) cleanupActiveSync();
     };
   }, []);
 
@@ -2252,16 +2367,28 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   }, []);
 
-  const login = useCallback((userId: string) => {
-    setState((prev) => {
-      const user = prev.users.find((u) => u.id === userId) || prev.users[0];
-      const targetModule = user?.preferences?.defaultLandingModule || prev.activeModuleId || 'proyectos';
-      return { ...prev, currentUser: user, isAuthenticated: true, activeModuleId: targetModule };
-    });
-  }, []);
+  const resolveLoginEmail = useCallback(
+    (emailOrUser: string): string => {
+      const cleanInput = (emailOrUser || '').trim().toLowerCase();
+      if (!cleanInput) return '';
+      if (cleanInput.includes('@')) return cleanInput;
+      const localMatch = state.users.find((u) => {
+        const emailLower = u.email.toLowerCase();
+        const usernamePart = emailLower.split('@')[0];
+        const nameLower = u.name.toLowerCase();
+        return usernamePart === cleanInput || nameLower === cleanInput;
+      });
+      if (localMatch?.email) return localMatch.email.toLowerCase().trim();
+      return `${cleanInput}@inteckno.com`;
+    },
+    [state.users]
+  );
 
   const authenticate = useCallback(
-    (emailOrUser: string, pass: string): { success: boolean; user?: User; error?: string } => {
+    async (
+      emailOrUser: string,
+      pass: string
+    ): Promise<{ success: boolean; user?: User; error?: string }> => {
       const cleanInput = (emailOrUser || '').trim().toLowerCase();
       const cleanPass = (pass || '').trim();
 
@@ -2272,66 +2399,116 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return { success: false, error: 'Por favor ingrese su contraseña.' };
       }
 
-      // Buscar por email exacto, username antes del @, o nombre
-      const matchedUser = state.users.find((u) => {
-        const emailLower = u.email.toLowerCase();
-        const usernamePart = emailLower.split('@')[0];
-        const nameLower = u.name.toLowerCase();
-        return (
-          emailLower === cleanInput ||
-          usernamePart === cleanInput ||
-          nameLower === cleanInput ||
-          (cleanInput.includes('@') && emailLower.startsWith(cleanInput))
-        );
-      });
-
-      if (!matchedUser) {
+      const auth = getFirebaseAuth();
+      if (!auth) {
         return {
           success: false,
-          error: 'Usuario o correo no registrado en el ERP de Inteckno.',
+          error: 'Servicio Firebase Auth no disponible. Verifique la conexión a internet.',
         };
       }
 
-      if (matchedUser.isActive === false) {
+      const loginEmail = resolveLoginEmail(cleanInput);
+      const preMatch = state.users.find((u) => u.email?.toLowerCase().trim() === loginEmail);
+      if (preMatch && (preMatch.isActive === false || preMatch.accountStatus === 'desactivada')) {
         return {
           success: false,
           error: 'Esta cuenta de usuario ha sido desactivada. Comuníquese con el Administrador de Sistemas (sistemas@inteckno.com).',
         };
       }
 
-      // Validar contraseña
-      const expectedPassword =
-        matchedUser.password ||
-        (matchedUser.email === 'sistemas@inteckno.com' ? 'Bruno0129$' : 'Inteckno2026*');
+      try {
+        const cred = await signInWithEmailAndPassword(auth, loginEmail, cleanPass);
+        const fbEmail = (cred.user?.email || loginEmail).toLowerCase().trim();
 
-      if (cleanPass !== expectedPassword) {
+        const cloudUser = await loadUserByEmailFromCloud(fbEmail);
+        const matchedUser =
+          cloudUser ||
+          state.users.find((u) => u.email?.toLowerCase().trim() === fbEmail);
+
+        if (!matchedUser) {
+          await signOut(auth).catch(() => {});
+          return {
+            success: false,
+            error: 'Cuenta autenticada en Firebase Auth, pero sin perfil corporativo en Inteckno ERP. Solicite alta a TI o Talento Humano.',
+          };
+        }
+
+        if (matchedUser.isActive === false || matchedUser.accountStatus === 'desactivada') {
+          await signOut(auth).catch(() => {});
+          return {
+            success: false,
+            error: 'Esta cuenta de usuario ha sido desactivada. Comuníquese con el Administrador de Sistemas (sistemas@inteckno.com).',
+          };
+        }
+
+        const targetModule = matchedUser?.preferences?.defaultLandingModule || 'proyectos';
+        setState((prev) => {
+          const exists = prev.users.some((u) => u.id === matchedUser.id || u.email?.toLowerCase().trim() === fbEmail);
+          const nextUsers = exists
+            ? prev.users.map((u) => (u.id === matchedUser.id || u.email?.toLowerCase().trim() === fbEmail ? { ...u, ...matchedUser } : u))
+            : [...prev.users, matchedUser];
+          return {
+            ...prev,
+            users: nextUsers,
+            currentUser: matchedUser,
+            isAuthenticated: true,
+            activeModuleId: targetModule,
+          };
+        });
+
+        try {
+          if (typeof sessionStorage !== 'undefined') {
+            sessionStorage.setItem(
+              SESSION_KEY,
+              JSON.stringify({ currentUser: matchedUser, isAuthenticated: true })
+            );
+          }
+        } catch {}
+
+        recordAuditEvent({
+          action: 'user_login',
+          module: 'usuarios',
+          performedByUserId: matchedUser.id,
+          performedByName: matchedUser.name,
+          targetUserId: matchedUser.id,
+          targetUserName: matchedUser.name,
+          details: `Inicio de sesión autenticado vía Firebase Auth (${fbEmail})`,
+        }).catch(() => {});
+
+        return { success: true, user: matchedUser };
+      } catch (err: any) {
+        const code = err?.code || '';
+        if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
+          return {
+            success: false,
+            error: 'Credenciales inválidas. Verifique su correo corporativo y contraseña, o use "¿Olvidaste tu contraseña?".',
+          };
+        }
+        if (code === 'auth/user-disabled') {
+          return {
+            success: false,
+            error: 'Esta cuenta ha sido deshabilitada en Firebase Auth. Contacte a Sistemas (sistemas@inteckno.com).',
+          };
+        }
+        if (code === 'auth/too-many-requests') {
+          return {
+            success: false,
+            error: 'Demasiados intentos fallidos temporales. Espere unos minutos o restablezca su contraseña.',
+          };
+        }
+        if (code === 'auth/network-request-failed') {
+          return {
+            success: false,
+            error: 'Sin conexión de red para autenticar contra Firebase Auth.',
+          };
+        }
         return {
           success: false,
-          error: 'Contraseña incorrecta. Por favor verifique sus datos o solicite reseteo a Sistemas.',
+          error: err?.message || 'Error al validar credenciales en Firebase Auth.',
         };
       }
-
-      // Autenticación correcta
-      const targetModule = matchedUser?.preferences?.defaultLandingModule || 'proyectos';
-      setState((prev) => ({
-        ...prev,
-        currentUser: matchedUser,
-        isAuthenticated: true,
-        activeModuleId: targetModule,
-      }));
-
-      try {
-        if (typeof sessionStorage !== 'undefined') {
-          sessionStorage.setItem(
-            SESSION_KEY,
-            JSON.stringify({ currentUser: matchedUser, isAuthenticated: true })
-          );
-        }
-      } catch (e) {}
-
-      return { success: true, user: matchedUser };
     },
-    [state.users]
+    [resolveLoginEmail, state.users]
   );
 
   const updateUserProfile = useCallback((userId: string, data: Partial<User>) => {
@@ -2426,35 +2603,77 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [state.currentUser, updateUserProfile]
   );
 
-  const resetUserPassword = useCallback((userId: string, newPassword: string) => {
-    setState((prev) => {
-      let targetUser: User | null = null;
-      const updatedUsers = prev.users.map((u) => {
-        if (u.id === userId) {
-          targetUser = { ...u, password: newPassword };
-          return targetUser;
-        }
-        return u;
-      });
-
-      const updatedCurrent =
-        prev.currentUser.id === userId ? { ...prev.currentUser, password: newPassword } : prev.currentUser;
-
-      if (targetUser) {
-        syncUserToCloud(targetUser).catch((err) => {
-          console.warn('[CloudSync] Error sincronizando cambio de clave:', err);
-        });
+  const resetUserPassword = useCallback(
+    async (userId: string): Promise<{ success: boolean; error?: string }> => {
+      const targetUser = state.users.find((u) => u.id === userId);
+      if (!targetUser?.email) {
+        return { success: false, error: 'El usuario seleccionado no tiene un correo corporativo válido.' };
       }
 
-      return {
-        ...prev,
-        users: updatedUsers,
-        currentUser: updatedCurrent,
-      };
-    });
-  }, []);
+      const res = await sendFirebasePasswordReset(targetUser.email);
+      if (!res.success) {
+        return res;
+      }
 
-  const createUserAccount = useCallback((userData: Omit<User, 'id'>): User => {
+      const updatedUser: User = { ...targetUser, forcePasswordChange: true };
+      setState((prev) => ({
+        ...prev,
+        users: prev.users.map((u) => (u.id === userId ? updatedUser : u)),
+        currentUser: prev.currentUser.id === userId ? updatedUser : prev.currentUser,
+      }));
+
+      syncUserToCloud(updatedUser).catch((err) => {
+        console.warn('[CloudSync] Error marcando cambio de clave obligatorio:', err);
+      });
+
+      recordAuditEvent({
+        action: 'password_reset',
+        module: 'usuarios',
+        performedByUserId: state.currentUser.id,
+        performedByName: state.currentUser.name,
+        targetUserId: targetUser.id,
+        targetUserName: targetUser.name,
+        details: `Envío de correo oficial de restablecimiento Firebase Auth a ${targetUser.email}`,
+      }).catch(() => {});
+
+      return { success: true };
+    },
+    [state.users, state.currentUser.id, state.currentUser.name]
+  );
+
+  const changeOwnPassword = useCallback(
+    async (currentPassword: string, newPassword: string): Promise<{ success: boolean; error?: string }> => {
+      const res = await changeCurrentFirebasePassword(currentPassword, newPassword);
+      if (!res.success) return res;
+
+      updateUserProfile(state.currentUser.id, { forcePasswordChange: false });
+      recordAuditEvent({
+        action: 'password_reset',
+        module: 'usuarios',
+        performedByUserId: state.currentUser.id,
+        performedByName: state.currentUser.name,
+        targetUserId: state.currentUser.id,
+        targetUserName: state.currentUser.name,
+        details: 'Actualización personal de contraseña en Firebase Auth mediante reautenticación',
+      }).catch(() => {});
+
+      return { success: true };
+    },
+    [state.currentUser.id, state.currentUser.name, updateUserProfile]
+  );
+
+  const sendPasswordReset = useCallback(
+    async (emailOrUser: string): Promise<{ success: boolean; error?: string }> => {
+      const targetEmail = resolveLoginEmail(emailOrUser);
+      if (!targetEmail || !targetEmail.includes('@')) {
+        return { success: false, error: 'Ingrese un correo corporativo válido.' };
+      }
+      return sendFirebasePasswordReset(targetEmail);
+    },
+    [resolveLoginEmail]
+  );
+
+  const createUserAccount = useCallback((userData: Omit<User, 'id'>, tempPassword?: string): User => {
     const newId = `USR-${Math.floor(100 + Math.random() * 900)}`;
     const initials = (userData.name || '')
       .split(' ')
@@ -2470,7 +2689,6 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       employeeId: empCode,
       avatar: userData.avatar || initials || 'IT',
       avatarColor: userData.avatarColor || '#00668F',
-      password: userData.password || 'Inteckno2026*',
       isActive: userData.isActive !== undefined ? userData.isActive : true,
       hseqStatus: userData.hseqStatus || 'valid',
       hseqExpiresAt: userData.hseqExpiresAt || '2028-12-31',
@@ -2493,6 +2711,16 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     syncUserToCloud(newUser).catch((err) => {
       console.warn('[CloudSync] Error sincronizando nuevo usuario:', err);
     });
+    if (newUser.email && newUser.role) {
+      syncUserRoleIndexToCloud(newUser.email, newUser.role, newUser.id, newUser.isActive !== false).catch(() => {});
+    }
+    if (tempPassword && tempPassword.length >= 8 && newUser.email) {
+      provisionFirebaseAuthUser(newUser.email, tempPassword).then((res) => {
+        if (!res.success && res.error) {
+          console.warn('[FirebaseAuth] Aviso aprovisionando cuenta:', res.error);
+        }
+      }).catch(() => {});
+    }
 
     setState((prev) => {
       // Filtrar por si ya existía algún registro con el mismo ID o email para evitar duplicados
@@ -2621,21 +2849,32 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   }, []);
 
-  const logout = useCallback(() => {
+  const logout = useCallback(async () => {
+    const actorId = state.currentUser?.id;
+    const actorName = state.currentUser?.name;
+    const actorEmail = state.currentUser?.email;
+    if (actorId) {
+      await recordAuditEvent({
+        action: 'user_logout',
+        module: 'usuarios',
+        performedByUserId: actorId,
+        performedByName: actorName,
+        targetUserId: actorId,
+        targetUserName: actorName,
+        details: `Cierre de sesión de ${actorEmail || actorId}`,
+      }).catch(() => {});
+    }
+    const auth = getFirebaseAuth();
+    if (auth) {
+      await signOut(auth).catch(() => {});
+    }
     setState((prev) => ({ ...prev, isAuthenticated: false }));
     try {
       if (typeof sessionStorage !== 'undefined') {
         sessionStorage.removeItem(SESSION_KEY);
       }
     } catch (e) {}
-  }, []);
-
-  const switchUser = useCallback((userId: string) => {
-    setState((prev) => {
-      const user = prev.users.find((u) => u.id === userId) || prev.users[0];
-      return { ...prev, currentUser: user, isAuthenticated: true };
-    });
-  }, []);
+  }, [state.currentUser?.id, state.currentUser?.name, state.currentUser?.email]);
 
   const CANONICAL_MODULE_MAP: Record<string, string> = {
     projects: 'proyectos',
@@ -8043,13 +8282,13 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     <ErpContext.Provider
       value={{
         ...state,
-        login,
         logout,
-        switchUser,
         authenticate,
         updateUserProfile,
         updateUserPreferences,
         resetUserPassword,
+        changeOwnPassword,
+        sendPasswordReset,
         createUserAccount,
         deleteUserAccount,
         toggleUserStatus,

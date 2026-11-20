@@ -322,7 +322,7 @@ export function getOfficialJobPositionForRole(role: UserRole, user?: ErpUser): J
 }
 
 export const UserProfileModule: React.FC = () => {
-  const { currentUser, updateUserProfile, updateUserPreferences, resetUserPassword, notify } = useErp();
+  const { currentUser, updateUserProfile, updateUserPreferences, changeOwnPassword, notify } = useErp();
 
   // Cinco Pestañas Oficiales
   const [activeTab, setActiveTab] = useState<'personal' | 'cargo' | 'competencias' | 'evaluaciones' | 'seguridad'>('personal');
@@ -1010,18 +1010,14 @@ export const UserProfileModule: React.FC = () => {
     }
   };
 
-  // Cambio de contraseña
-  const handleChangePassword = (e: React.FormEvent) => {
+  // Cambio de contraseña vía reautenticación real Firebase Auth
+  const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
     setPassError('');
     setPassSuccess('');
 
-    const expectedCurrent =
-      currentUser.password ||
-      (currentUser.email === 'sistemas@inteckno.com' ? 'Bruno0129$' : 'Inteckno2026!');
-
-    if (currentPass !== expectedCurrent) {
-      setPassError('La contraseña actual ingresada es incorrecta.');
+    if (!currentPass.trim()) {
+      setPassError('Ingrese su contraseña actual para confirmar su identidad.');
       return;
     }
 
@@ -1040,12 +1036,17 @@ export const UserProfileModule: React.FC = () => {
       return;
     }
 
-    resetUserPassword(currentUser.id, newPass);
-    setPassSuccess('¡Su contraseña ha sido actualizada con éxito y cifrada bajo estándares bancarios!');
+    const res = await changeOwnPassword(currentPass, newPass);
+    if (!res.success) {
+      setPassError(res.error || 'No fue posible actualizar su contraseña.');
+      return;
+    }
+
+    setPassSuccess('¡Su contraseña ha sido actualizada con éxito en Firebase Auth!');
     setCurrentPass('');
     setNewPass('');
     setConfirmPass('');
-    notify('success', 'Contraseña Actualizada', 'Su clave de acceso al ERP ha sido cambiada.');
+    notify('success', 'Contraseña Actualizada', 'Su clave de acceso al ERP ha sido cambiada de forma segura.');
   };
 
   // Cerrar sesiones activas en otros dispositivos

@@ -37,7 +37,7 @@ import { UniversalModuleConfigModal } from '../common/UniversalModuleConfigModal
 import { UserLoginAlertsModal } from '../common/UserLoginAlertsModal';
 import { UndoRedoConfirmModal } from '../common/UndoRedoConfirmModal';
 import { UserUndoAction } from '../../core/services/undoRedoService';
-import { getUserAccessibleAreas, ALL_AREAS, MODULE_ICONS, getUserAccessibleHubs, getHubForModule, SYSTEM_HUBS, SystemHub } from '../../core/auth/rbac';
+import { getUserAccessibleAreas, ALL_AREAS, MODULE_ICONS, getUserAccessibleHubs, getHubForModule, getEffectiveModulePermission, useRbacSync, SYSTEM_HUBS, SystemHub } from '../../core/auth/rbac';
 import { AreaId } from '../../types';
 import { LucianaFloatingWidget } from '../ai/LucianaFloatingWidget';
 import { getStoredTRM, isUsingFallbackTRM, formatTRM, fetchLiveTRM, fetchTRMWithLucianaWeb, setCustomTRM, getTRMDetails } from '../../core/services/trmService';
@@ -311,10 +311,15 @@ export const AppShell: React.FC<AppShellProps> = ({
     }
   }, [activeCalendarToast, dismissCalendarReminderToast]);
 
-  // Áreas y módulos autorizados para el usuario activo
-  const accessibleAreas = getUserAccessibleAreas(currentUser.role);
-  const accessibleHubs = useMemo(() => getUserAccessibleHubs(currentUser.role), [currentUser.role]);
+  // Áreas y módulos autorizados para el usuario activo (reactivo a rbac_policies en Firestore)
+  const rbacVersion = useRbacSync();
+  const accessibleAreas = useMemo(() => getUserAccessibleAreas(currentUser.role), [currentUser.role, rbacVersion]);
+  const accessibleHubs = useMemo(() => getUserAccessibleHubs(currentUser.role), [currentUser.role, rbacVersion]);
   const activeHub = useMemo(() => getHubForModule(activeModuleId) || accessibleHubs[0], [activeModuleId, accessibleHubs]);
+  const activeModulePerm = useMemo(
+    () => getEffectiveModulePermission(currentUser.role, activeModuleId),
+    [currentUser.role, activeModuleId, rbacVersion]
+  );
   const canAccessUserMgmt = useMemo(() => {
     return ['admin_sistemas', 'gerente_general', 'gerente_administrativa', 'coord_talento_humano'].includes(currentUser.role);
   }, [currentUser.role]);
@@ -903,10 +908,15 @@ export const AppShell: React.FC<AppShellProps> = ({
               {isSidebarCollapsed ? <ChevronRight size={19} /> : <ChevronLeft size={19} />}
             </button>
 
-            <div className="min-w-0 flex items-center">
+            <div className="min-w-0 flex items-center gap-2.5">
               <h1 className="text-sm sm:text-xl font-black text-[#050C1A] tracking-tight truncate">
                 {activeTitle}
               </h1>
+              {activeModulePerm === 'read' && (
+                <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300 shrink-0">
+                  <Shield size={11} /> Solo Lectura (RBAC)
+                </span>
+              )}
             </div>
           </div>
 

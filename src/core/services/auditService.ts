@@ -1,112 +1,115 @@
-import { collection, addDoc, getDocs, query, orderBy, limit } from 'firebase/firestore';
+import { collection, addDoc, getDocs, query, orderBy, limit, onSnapshot, Unsubscribe } from 'firebase/firestore';
 import { getFirebaseDb } from './firebaseClient';
 import { AuditLogEntry } from '../../types';
 
-const AUDIT_STORAGE_KEY = 'itk_audit_logs';
+// Caché reactiva en memoria sincronizada con Cloud Firestore (Cero localStorage primario ni semillas mock)
+let cloudAuditLogsCache: AuditLogEntry[] = [];
+const auditListeners = new Set<(logs: AuditLogEntry[]) => void>();
 
-// Eventos semilla para trazabilidad inicial
-const SEED_AUDIT_LOGS: AuditLogEntry[] = [
-  {
-    id: 'AUD-2026-001',
-    timestamp: '2026-09-15T08:30:00.000Z',
-    action: 'user_created',
-    performedByUserId: 'USR-001',
-    performedByName: 'David Hurtado',
-    targetUserId: 'USR-002',
-    targetUserName: 'Gustavo Adolfo Álvarez Restrepo',
-    details: 'Alta y aprovisionamiento oficial de Gerente de Proyectos STC con vinculación a Ficha de Cargo ITK-CAR-01.',
-    previousValue: undefined,
-    newValue: 'Rol: gerente_proyectos | Depto: Ingeniería y Proyectos',
-  },
-  {
-    id: 'AUD-2026-002',
-    timestamp: '2026-09-20T14:15:22.000Z',
-    action: 'role_changed',
-    performedByUserId: 'USR-001',
-    performedByName: 'David Hurtado',
-    targetUserId: 'USR-003',
-    targetUserName: 'Alejandro Hurtado',
-    details: 'Actualización de permisos RBAC para Dirección de Operaciones Técnicas.',
-    previousValue: 'supervisor_tecnico',
-    newValue: 'lider_proyectos',
-  },
-  {
-    id: 'AUD-2026-003',
-    timestamp: '2026-09-28T10:05:11.000Z',
-    action: 'password_reset',
-    performedByUserId: 'USR-001',
-    performedByName: 'David Hurtado',
-    targetUserId: 'USR-005',
-    targetUserName: 'Técnico Especialista STC',
-    details: 'Restablecimiento de credenciales con cambio obligatorio de contraseña en próximo inicio.',
-    previousValue: 'Hash anterior',
-    newValue: 'Contraseña temporal asignada',
-  },
-  {
-    id: 'AUD-2026-004',
-    timestamp: '2026-10-01T09:45:00.000Z',
-    action: 'permission_changed',
-    performedByUserId: 'USR-001',
-    performedByName: 'David Hurtado',
-    targetUserId: 'ROLE-HSEQ',
-    targetUserName: 'Coordinación HSEQ',
-    details: 'Gobierno de Accesos: Asignación de permisos de Escritura en módulo de Artículos y Documentos.',
-    previousValue: 'read',
-    newValue: 'write',
-  },
-];
+function notifyAuditListeners() {
+  const snapshot = [...cloudAuditLogsCache];
+  auditListeners.forEach((cb) => {
+    try {
+      cb(snapshot);
+    } catch {}
+  });
+}
 
-// Obtiene los logs locales asegurando que existan los eventos base
 export function getAuditLogs(): AuditLogEntry[] {
+  return [...cloudAuditLogsCache].sort(
+    (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+  );
+}
+
+export async function loadAuditLogsFromCloud(limitCount = 200): Promise<AuditLogEntry[]> {
+  const db = getFirebaseDb();
+  if (!db) return getAuditLogs();
   try {
-    const raw = localStorage.getItem(AUDIT_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+    const q = query(collection(db, 'audit_logs'), orderBy('timestamp', 'desc'), limit(limitCount));
+    const snap = await getDocs(q);
+    const loaded: AuditLogEntry[] = [];
+    snap.forEach((d) => {
+      const data = d.data() as AuditLogEntry;
+      if (data && data.id && data.timestamp) {
+        loaded.push(data);
       }
-    }
+    });
+    cloudAuditLogsCache = loaded;
+    notifyAuditListeners();
+    return getAuditLogs();
   } catch (err) {
-    console.warn('Error leyendo audit logs de localStorage:', err);
+    console.warn('[AuditService] Error consultando audit_logs en Firestore:', err);
+    return getAuditLogs();
   }
-  return SEED_AUDIT_LOGS;
 }
 
-// Guarda los logs en localStorage
-function persistLocalAuditLogs(logs: AuditLogEntry[]): void {
+export function subscribeToAuditLogs(
+  onUpdate: (logs: AuditLogEntry[]) => void,
+  limitCount = 200
+): Unsubscribe | null {
+  auditListeners.add(onUpdate);
+  const db = getFirebaseDb();
+  if (!db) {
+    onUpdate(getAuditLogs());
+    return () => {
+      auditListeners.delete(onUpdate);
+    };
+  }
   try {
-    localStorage.setItem(AUDIT_STORAGE_KEY, JSON.stringify(logs));
-  } catch (err) {
-    console.warn('Error guardando audit logs en localStorage:', err);
+    const q = query(collection(db, 'audit_logs'), orderBy('timestamp', 'desc'), limit(limitCount));
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        const loaded: AuditLogEntry[] = [];
+        snap.forEach((d) => {
+          const data = d.data() as AuditLogEntry;
+          if (data && data.id && data.timestamp) {
+            loaded.push(data);
+          }
+        });
+        cloudAuditLogsCache = loaded;
+        onUpdate(getAuditLogs());
+      },
+      (err) => {
+        console.warn('[AuditService] Error en listener de audit_logs:', err);
+      }
+    );
+    return () => {
+      auditListeners.delete(onUpdate);
+      unsub();
+    };
+  } catch {
+    return () => {
+      auditListeners.delete(onUpdate);
+    };
   }
 }
 
-// Registra un evento de auditoría tanto en localStorage como en Firestore
+// Registra un evento de auditoría inmutable en Cloud Firestore
 export async function recordAuditEvent(
   entryData: Omit<AuditLogEntry, 'id' | 'timestamp'>
 ): Promise<AuditLogEntry> {
-  const currentLogs = getAuditLogs();
   const newEntry: AuditLogEntry = {
     ...entryData,
     id: `AUD-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`,
     timestamp: new Date().toISOString(),
   };
 
-  const updatedLogs = [newEntry, ...currentLogs];
-  persistLocalAuditLogs(updatedLogs);
+  cloudAuditLogsCache = [newEntry, ...cloudAuditLogsCache].slice(0, 300);
+  notifyAuditListeners();
 
-  // Sincronización transparente con Cloud Firestore
   try {
     const db = getFirebaseDb();
     if (db) {
       const colRef = collection(db, 'audit_logs');
+      const cleanEntry = JSON.parse(JSON.stringify(newEntry));
       await addDoc(colRef, {
-        ...newEntry,
+        ...cleanEntry,
         createdAtEpoch: Date.now(),
       });
     }
   } catch (err) {
-    console.warn('Advertencia: No se pudo enviar el audit log a Firestore (quedará en persistencia local):', err);
+    console.warn('[AuditService] Error enviando audit log a Firestore:', err);
   }
 
   return newEntry;
