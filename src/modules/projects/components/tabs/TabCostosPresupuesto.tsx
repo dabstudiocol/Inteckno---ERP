@@ -4715,8 +4715,8 @@ export const TabCostosPresupuesto: React.FC<TabCostosPresupuestoProps> = ({
           <div
             className={`bg-slate-900 border border-slate-700/60 shadow-2xl flex flex-col overflow-hidden transition-all duration-200 ${
               isPhotoFullscreen
-                ? 'w-screen h-screen rounded-none'
-                : 'rounded-2xl max-w-6xl w-full h-[92vh]'
+                ? 'w-screen h-dvh rounded-none'
+                : 'rounded-2xl max-w-6xl w-full h-[92dvh]'
             }`}
           >
             {/* Header del Visor */}

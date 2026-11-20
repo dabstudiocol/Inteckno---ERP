@@ -752,7 +752,7 @@ export const LucianaFloatingWidget: React.FC<LucianaFloatingWidgetProps> = ({
       {isOpen && (
         <div
           onPaste={handlePaste}
-          className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] right-3 left-3 sm:left-auto sm:right-6 md:bottom-24 z-50 w-auto sm:w-[410px] h-[550px] max-h-[calc(100vh-6.5rem)] bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200/90 dark:border-slate-800 flex flex-col overflow-hidden animate-in zoom-in-95 duration-200"
+          className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] right-3 left-3 sm:left-auto sm:right-6 md:bottom-24 z-50 w-auto sm:w-[410px] h-[550px] max-h-[calc(100dvh-6.5rem)] bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200/90 dark:border-slate-800 flex flex-col overflow-hidden animate-in zoom-in-95 duration-200"
         >
           {/* HEADER DEL CHAT */}
           <div className="p-3.5 bg-[#00668F] text-white flex items-center justify-between shrink-0 shadow-xs">

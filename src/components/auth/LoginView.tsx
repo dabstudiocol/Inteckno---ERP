@@ -43,7 +43,7 @@ export const LoginView: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen w-full bg-[#070D11] text-white flex flex-col font-sans antialiased selection:bg-[#00668F]/30 selection:text-sky-300">
+    <div className="min-h-dvh w-full bg-[#070D11] text-white flex flex-col font-sans antialiased selection:bg-[#00668F]/30 selection:text-sky-300">
       {/* Fondo con brillo sutil y cuadrícula tecnológica */}
       <div className="fixed inset-0 bg-[radial-gradient(circle_at_top,_var(--tw-gradient-stops))] from-[#00668F]/20 via-[#070D11] to-[#070D11] pointer-events-none" />
 
