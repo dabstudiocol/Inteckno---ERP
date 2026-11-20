@@ -3746,10 +3746,18 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         id: `TASK-${Date.now()}`,
         actualHours: 0,
       };
-      setState((prev) => ({
-        ...prev,
-        tasks: [...prev.tasks, newTask],
-      }));
+      setState((prev) => {
+        const updatedTasks = [...prev.tasks, newTask];
+        syncModuleToCloud('projects', {
+          projects: prev.projects,
+          tasks: updatedTasks,
+          milestones: prev.milestones,
+        }, prev.currentUser?.id || 'USR-01');
+        return {
+          ...prev,
+          tasks: updatedTasks,
+        };
+      });
       notify('success', 'Tarea WBS Añadida', `Fase ${newTask.code}: ${newTask.name} asignada a ${newTask.assignedToName || 'personal'}.`);
     },
     [notify]
@@ -4033,14 +4041,14 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const totalUSD = poData.currency === 'USD'
         ? (poData.totalAmountUSD || 0)
         : Math.round((poData.totalAmountCOP || 0) / (currentTrm || 4150));
-      const requiresGM = totalUSD > 2000;
+      const requiresGM = false;
 
       const newPo: PurchaseOrder = {
         ...poData,
         id: `PO-${Date.now()}`,
         orderNumber,
-        status: requiresGM ? 'pending_gm_approval' : 'ordered',
-        gmApproved: !requiresGM,
+        status: 'ordered',
+        gmApproved: true,
       };
 
       setState((prev) => {
