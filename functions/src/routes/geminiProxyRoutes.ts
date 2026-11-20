@@ -254,95 +254,111 @@ geminiProxyRouter.post('/generate', async (req: Request, res: Response): Promise
   let lastStatus = 502;
   let lastErrorPayload: any = { error: { message: 'No se pudo conectar con Gemini upstream.' } };
 
+  const endpointsForModel = (candidateModel: string): string[] => {
+    const aiStudioUrl = `https://generativelanguage.googleapis.com/v1beta/models/${candidateModel}:generateContent`;
+    const vertexExpressUrl = `https://aiplatform.googleapis.com/v1/publishers/google/models/${candidateModel}:generateContent`;
+    return isVertexExpressKey ? [aiStudioUrl, vertexExpressUrl] : [aiStudioUrl];
+  };
+
   for (const candidateModel of candidates) {
-    const endpoint = isVertexExpressKey
-      ? `https://aiplatform.googleapis.com/v1/publishers/google/models/${candidateModel}:generateContent`
-      : `https://generativelanguage.googleapis.com/v1beta/models/${candidateModel}:generateContent`;
+    let shouldTryNextModel = false;
 
-    try {
-      const upstreamRes = await fetch(endpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': geminiKey,
-        },
-        body: JSON.stringify(upstreamBody),
-        signal: AbortSignal.timeout(55_000),
-      });
-
-      if (upstreamRes.ok) {
-        const resultJson: any = await upstreamRes.json();
-
-        // Restaurar referencias legítimas en la respuesta del usuario manteniendo el LLM y los logs sin PII
-        if (maskRes.replacements.size > 0 && Array.isArray(resultJson?.candidates)) {
-          resultJson.candidates = resultJson.candidates.map((cand: any) => {
-            if (!cand?.content?.parts) return cand;
-            return {
-              ...cand,
-              content: {
-                ...cand.content,
-                parts: cand.content.parts.map((part: any) =>
-                  typeof part?.text === 'string'
-                    ? { ...part, text: unmaskPiiText(part.text, maskRes.replacements) }
-                    : part
-                ),
-              },
-            };
-          });
-        }
-
-        const usage = resultJson?.usageMetadata || {};
-        await recordProxyAiAuditLog({
-          uid: user.uid,
-          email: user.email,
-          role: user.role,
-          clientIp: user.clientIp,
-          taskType,
-          modelUsed: candidateModel,
-          piiMaskedCount: maskRes.totalMaskedCount,
-          quotaUsed: quotaResult.used,
-          quotaLimit: quotaResult.limit,
-          promptTokens: Number(usage.promptTokenCount || 0),
-          candidatesTokens: Number(usage.candidatesTokenCount || 0),
-          totalTokens: Number(usage.totalTokenCount || 0),
-          statusCode: 200,
-          latencyMs: Date.now() - startedAt,
-          summary: safeSummary,
+    for (const endpoint of endpointsForModel(candidateModel)) {
+      try {
+        const upstreamRes = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': geminiKey,
+          },
+          body: JSON.stringify(upstreamBody),
+          signal: AbortSignal.timeout(55_000),
         });
 
-        res.status(200).json({
-          ...resultJson,
-          _proxyMeta: {
+        if (upstreamRes.ok) {
+          const resultJson: any = await upstreamRes.json();
+
+          // Restaurar referencias legítimas en la respuesta del usuario manteniendo el LLM y los logs sin PII
+          if (maskRes.replacements.size > 0 && Array.isArray(resultJson?.candidates)) {
+            resultJson.candidates = resultJson.candidates.map((cand: any) => {
+              if (!cand?.content?.parts) return cand;
+              return {
+                ...cand,
+                content: {
+                  ...cand.content,
+                  parts: cand.content.parts.map((part: any) =>
+                    typeof part?.text === 'string'
+                      ? { ...part, text: unmaskPiiText(part.text, maskRes.replacements) }
+                      : part
+                  ),
+                },
+              };
+            });
+          }
+
+          const usage = resultJson?.usageMetadata || {};
+          await recordProxyAiAuditLog({
+            uid: user.uid,
+            email: user.email,
+            role: user.role,
+            clientIp: user.clientIp,
+            taskType,
             modelUsed: candidateModel,
             piiMaskedCount: maskRes.totalMaskedCount,
             quotaUsed: quotaResult.used,
             quotaLimit: quotaResult.limit,
-          },
-        });
-        return;
-      }
+            promptTokens: Number(usage.promptTokenCount || 0),
+            candidatesTokens: Number(usage.candidatesTokenCount || 0),
+            totalTokens: Number(usage.totalTokenCount || 0),
+            statusCode: 200,
+            latencyMs: Date.now() - startedAt,
+            summary: safeSummary,
+          });
 
-      lastStatus = upstreamRes.status;
-      const errJson = await upstreamRes.json().catch(async () => ({
-        error: { message: await upstreamRes.text().catch(() => `HTTP ${upstreamRes.status}`) },
-      }));
-      lastErrorPayload = errJson;
-      const errMsg = String(errJson?.error?.message || '').toLowerCase();
+          res.status(200).json({
+            ...resultJson,
+            _proxyMeta: {
+              modelUsed: candidateModel,
+              piiMaskedCount: maskRes.totalMaskedCount,
+              quotaUsed: quotaResult.used,
+              quotaLimit: quotaResult.limit,
+            },
+          });
+          return;
+        }
 
-      // Reintentar con siguiente modelo si el candidato no existe o excede temporalmente
-      if (
-        upstreamRes.status === 404 ||
-        errMsg.includes('not found') ||
-        errMsg.includes('no longer available') ||
-        errMsg.includes('not supported')
-      ) {
-        continue;
+        lastStatus = upstreamRes.status;
+        const errJson = await upstreamRes.json().catch(async () => ({
+          error: { message: await upstreamRes.text().catch(() => `HTTP ${upstreamRes.status}`) },
+        }));
+        lastErrorPayload = errJson;
+        const errMsg = String(errJson?.error?.message || '').toLowerCase();
+
+        // Si es clave AQ.* y el primer endpoint rechaza formato/permiso, probar endpoint alternativo
+        if (isVertexExpressKey && (upstreamRes.status === 400 || upstreamRes.status === 401 || upstreamRes.status === 403 || upstreamRes.status === 404)) {
+          shouldTryNextModel = true;
+          continue;
+        }
+
+        // Reintentar con siguiente modelo si el candidato no existe o no está soportado
+        if (
+          upstreamRes.status === 404 ||
+          errMsg.includes('not found') ||
+          errMsg.includes('no longer available') ||
+          errMsg.includes('not supported')
+        ) {
+          shouldTryNextModel = true;
+          break;
+        }
+        shouldTryNextModel = false;
+        break;
+      } catch (err: any) {
+        lastStatus = 504;
+        lastErrorPayload = { error: { message: err?.message || 'Timeout llamando a Gemini.' } };
       }
-      break;
-    } catch (err: any) {
-      lastStatus = 504;
-      lastErrorPayload = { error: { message: err?.message || 'Timeout llamando a Gemini.' } };
     }
+
+    if (!shouldTryNextModel) break;
   }
 
   await recordProxyAiAuditLog({
