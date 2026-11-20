@@ -1973,7 +1973,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         tasks: state.tasks,
         milestones: state.milestones,
       }, state.currentUser?.id || 'USR-01');
-    }, 600);
+    }, 50);
     return () => clearTimeout(timer);
   }, [state.projects, state.tasks, state.milestones, state.currentUser?.id]);
 
@@ -1992,7 +1992,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         inventoryAuditLogs: state.inventoryAuditLogs,
         inventoryWriteOffs: state.inventoryWriteOffs,
       }, state.currentUser?.id || 'USR-01');
-    }, 600);
+    }, 50);
     return () => clearTimeout(timer);
   }, [state.purchaseOrders, state.requisitions, state.equipment, state.partners, state.inventoryAuditLogs, state.inventoryWriteOffs, state.currentUser?.id]);
 
@@ -2009,7 +2009,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ddrs: state.ddrs,
         remissions: state.remissions,
       }, state.currentUser?.id || 'USR-01');
-    }, 600);
+    }, 50);
     return () => clearTimeout(timer);
   }, [state.timesheets, state.expenses, state.ddrs, state.remissions, state.currentUser?.id]);
 
@@ -2027,7 +2027,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         jobPositions: state.jobPositions || [],
         candidates: state.candidates || [],
       }, state.currentUser?.id || 'USR-01');
-    }, 600);
+    }, 50);
     return () => clearTimeout(timer);
   }, [state.employees, state.novelties, state.sstInspections, state.jobPositions, state.candidates, state.currentUser?.id]);
 
@@ -2043,7 +2043,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         contacts: state.contacts,
         leads: state.leads,
       }, state.currentUser?.id || 'USR-01');
-    }, 600);
+    }, 50);
     return () => clearTimeout(timer);
   }, [state.opportunities, state.contacts, state.leads, state.currentUser?.id]);
 
@@ -2060,7 +2060,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         documents: state.documents,
         chatGroups: state.chatGroups,
       }, state.currentUser?.id || 'USR-01');
-    }, 600);
+    }, 50);
     return () => clearTimeout(timer);
   }, [state.todos, state.calendarEvents, state.documents, state.chatGroups, state.currentUser?.id]);
 
