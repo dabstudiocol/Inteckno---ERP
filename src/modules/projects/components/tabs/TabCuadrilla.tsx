@@ -99,13 +99,25 @@ export const TabCuadrilla: React.FC<TabCuadrillaProps> = ({ project, onUpdatePro
   const [weekEnd, setWeekEnd] = useState('S12');
   const [allocPct, setAllocPct] = useState(100);
 
-  // Semanas correspondientes al trimestre seleccionado
+  // Semanas dinámicas según duración real del proyecto (startDate -> endDate)
+  const totalProjectWeeks = useMemo(() => {
+    if (project.startDate && project.endDate) {
+      const diffMs = new Date(project.endDate).getTime() - new Date(project.startDate).getTime();
+      if (diffMs > 0) {
+        return Math.max(1, Math.min(52, Math.ceil(diffMs / (7 * 86400000))));
+      }
+    }
+    return 13;
+  }, [project.startDate, project.endDate]);
+
   const weekList = useMemo(() => {
-    if (selectedWeekRange === 'Q1') return ['S01', 'S02', 'S03', 'S04', 'S05', 'S06', 'S07', 'S08', 'S09', 'S10', 'S11', 'S12', 'S13'];
-    if (selectedWeekRange === 'Q2') return ['S14', 'S15', 'S16', 'S17', 'S18', 'S19', 'S20', 'S21', 'S22', 'S23', 'S24', 'S25', 'S26'];
-    if (selectedWeekRange === 'Q3') return ['S27', 'S28', 'S29', 'S30', 'S31', 'S32', 'S33', 'S34', 'S35', 'S36', 'S37', 'S38', 'S39'];
-    return ['S40', 'S41', 'S42', 'S43', 'S44', 'S45', 'S46', 'S47', 'S48', 'S49', 'S50', 'S51', 'S52'];
-  }, [selectedWeekRange]);
+    const allWeeks = Array.from({ length: totalProjectWeeks }, (_, i) => `S${String(i + 1).padStart(2, '0')}`);
+    if (totalProjectWeeks <= 13) return allWeeks;
+    if (selectedWeekRange === 'Q1') return allWeeks.slice(0, 13);
+    if (selectedWeekRange === 'Q2') return allWeeks.slice(13, 26);
+    if (selectedWeekRange === 'Q3') return allWeeks.slice(26, 39);
+    return allWeeks.slice(39, 52);
+  }, [selectedWeekRange, totalProjectWeeks]);
 
   const filtered = useMemo(() => {
     return assignments.filter((a) => {

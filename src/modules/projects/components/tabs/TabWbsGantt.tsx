@@ -1805,7 +1805,7 @@ export const TabWbsGantt: React.FC<TabWbsGanttProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
                     <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
-                      Competencia Requerida (Eje 6 • Filtro Luciana)
+                      Competencia Técnica Requerida
                     </label>
                     <select
                       value={taskForm.competencyId}
@@ -1884,8 +1884,8 @@ export const TabWbsGantt: React.FC<TabWbsGanttProps> = ({
                   </div>
                 </div>
 
-                {/* Control Dinámico de Avance */}
-                {taskForm.progressMethod === 'percent' ? (
+                {/* Control Dinámico de Avance (Solo visible al editar/reportar progreso de una tarea existente) */}
+                {editingTask && (taskForm.progressMethod === 'percent' ? (
                   <div className="p-3 bg-white dark:bg-slate-800/80 rounded-xl border border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
                       <label className="font-bold text-slate-800 dark:text-slate-200 block text-xs">
@@ -1935,7 +1935,7 @@ export const TabWbsGantt: React.FC<TabWbsGanttProps> = ({
                       <span className="text-[10px] text-slate-400 block">Avance Automático</span>
                     </div>
                   </div>
-                )}
+                ))}
 
                 <div>
                   <CreatableSelect
