@@ -226,8 +226,13 @@ geminiProxyRouter.post('/generate', async (req: Request, res: Response): Promise
         replacements: new Map<string, string>(),
       };
 
+  const isVertexExpressKey = geminiKey.startsWith('AQ.');
+  const normalizedContents = (maskRes.maskedContents || []).map((item: any) =>
+    item && typeof item === 'object' && !item.role ? { role: 'user', ...item } : item
+  );
+
   const upstreamBody: Record<string, unknown> = {
-    contents: maskRes.maskedContents,
+    contents: normalizedContents,
   };
   if (maskRes.maskedSystemInstruction) {
     upstreamBody.systemInstruction =
@@ -250,14 +255,17 @@ geminiProxyRouter.post('/generate', async (req: Request, res: Response): Promise
   let lastErrorPayload: any = { error: { message: 'No se pudo conectar con Gemini upstream.' } };
 
   for (const candidateModel of candidates) {
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${candidateModel}:generateContent?key=${encodeURIComponent(
-      geminiKey
-    )}`;
+    const endpoint = isVertexExpressKey
+      ? `https://aiplatform.googleapis.com/v1/publishers/google/models/${candidateModel}:generateContent`
+      : `https://generativelanguage.googleapis.com/v1beta/models/${candidateModel}:generateContent`;
 
     try {
       const upstreamRes = await fetch(endpoint, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': geminiKey,
+        },
         body: JSON.stringify(upstreamBody),
         signal: AbortSignal.timeout(55_000),
       });
