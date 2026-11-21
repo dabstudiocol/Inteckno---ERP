@@ -113,11 +113,11 @@
 * [x] Implementar **Stage Gates** obligatorios y scoring Go/No-Go parametrizable en `CrmModule`.
 
 ### SPRINT 1.3 — Control Presupuestal en 3 Vías, Bitácora Digital de Obra, Actas y Subcontratistas
-* [ ] Implementar **Control Presupuestal en 3 Vías** (`Presupuestado vs. Comprometido vs. Ejecutado`) con bloqueo de emisión de OC/Subcontrato por exceso de rubro sin Otrosí o traslado aprobado.
-* [ ] Evolucionar DDR en `TabDashboard` hacia **Bitácora Digital de Obra** con fotos georreferenciadas, registro probatorio de *standby* climático/viento >40 km/h y visado/firma de interventoría.
-* [ ] Implementar **Actas de Corte/Avance (`ProgressCertificate`)** por cantidades ejecutadas conectadas automáticamente a Facturación (contador 48h).
-* [ ] Construir gestión de **Subcontratistas**: minutas, cortes de obra, amortización de anticipos, retegarantía y **bloqueo de pago sin planilla PILA vigente**.
-* [ ] Ampliar `TabWbsGantt`: múltiples Líneas Base congeladas e histograma de carga/capacidad de recursos críticos + checklist obligatorio de cierre de proyecto.
+* [x] Implementar **Control Presupuestal en 3 Vías** (`Presupuestado vs. Comprometido vs. Ejecutado`) con bloqueo de emisión de OC/Subcontrato por exceso de rubro sin Otrosí o traslado aprobado.
+* [x] Evolucionar DDR en `TabDashboard` hacia **Bitácora Digital de Obra** con fotos georreferenciadas, registro probatorio de *standby* climático/viento >40 km/h y visado/firma de interventoría.
+* [x] Implementar **Actas de Corte/Avance (`ProgressCertificate`)** por cantidades ejecutadas conectadas automáticamente a Facturación (contador 48h).
+* [x] Construir gestión de **Subcontratistas**: minutas, cortes de obra, amortización de anticipos, retegarantía y **bloqueo de pago sin planilla PILA vigente**.
+* [x] Ampliar `TabWbsGantt`: múltiples Líneas Base congeladas e histograma de carga/capacidad de recursos críticos + checklist obligatorio de cierre de proyecto.
 
 ### SPRINT 1.4 — Multi-Bodega Transaccional, Traslados, Importaciones *Landed Cost* y Compuerta QC
 * [ ] Implementar entidades `Warehouse` y `StockBalance` por bodega (`Central`, `Taller`, `Proyecto/Obra`, `Móvil/Camioneta`, `Cuarentena`, `RESPEL`) y documentos formales de **Traslado entre Bodegas** (`solicitado` → `en_transito` → `recibido`).

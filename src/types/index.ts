@@ -371,6 +371,11 @@ export interface Project {
   costBudgetBaseline?: number;
   contractPrice?: number;
   frozenQuotationVersion?: FrozenQuotationVersion;
+  siteLogs?: SiteLogEntry[];
+  progressCertificates?: ProgressCertificate[];
+  subcontractors?: SubcontractorRecord[];
+  wbsBaselines?: WbsBaseline[];
+  closureChecklist?: { id: string; label: string; completed: boolean }[];
   commercialContact?: {
     name: string;
     email: string;
@@ -2176,4 +2181,68 @@ export interface GoNoGoAssessment {
   decision: 'GO' | 'NO_GO' | 'PENDIENTE';
   evaluatedAt: string;
   evaluatedBy: string;
+}
+
+// --- SPRINT 1.3: CONTROL 3 VÍAS, BITÁCORA DIGITAL, ACTAS, SUBCONTRATISTAS & WBS BASELINES ---
+
+export interface SiteLogEntry {
+  id: string;
+  projectId: string;
+  date: string;
+  author: string;
+  weatherCondition: 'Despejado' | 'Lluvia' | 'Viento Fuerte' | 'Tormenta Eléctrica';
+  windSpeedKmh: number;
+  isStandbyClaim: boolean; // Automático si windSpeedKmh > 40
+  gpsCoords?: string;
+  photoUrl?: string;
+  interventoriaSigned: boolean;
+  interventoriaName?: string;
+  notes: string;
+}
+
+export interface ProgressCertificate {
+  id: string;
+  projectId: string;
+  number: string; // ACTA-001
+  periodStart: string;
+  periodEnd: string;
+  grossAmount: number;
+  advanceAmortization: number;
+  retentionAmount: number;
+  netToBill: number;
+  status: 'borrador' | 'aprobada' | 'facturada';
+  createdAt: string;
+  billingDeadline48h: string;
+}
+
+export interface SubcontractorCut {
+  id: string;
+  cutNumber: string;
+  date: string;
+  grossAmount: number;
+  advanceAmortized: number;
+  retentionAmount: number;
+  netPayable: number;
+  status: 'pendiente' | 'pagado' | 'bloqueado_pila';
+}
+
+export interface SubcontractorRecord {
+  id: string;
+  projectId: string;
+  name: string;
+  nit: string;
+  contractAmount: number;
+  advancePaid: number;
+  retentionPct: number;
+  pilaValidUntil: string; // YYYY-MM-DD
+  cuts: SubcontractorCut[];
+}
+
+export interface WbsBaseline {
+  id: string;
+  name: string;
+  frozenAt: string;
+  frozenBy: string;
+  tasksCount: number;
+  totalPlannedHours: number;
 }

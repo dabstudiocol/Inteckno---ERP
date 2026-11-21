@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { Sprint13ProjectControls } from '../Sprint13ProjectControls';
 import {
   TrendingUp,
   DollarSign,
@@ -589,6 +590,7 @@ export const TabDashboard: React.FC<TabDashboardProps> = ({
           </div>
         )}
       </div>
+      <Sprint13ProjectControls project={project} />
     </div>
   );
 };
