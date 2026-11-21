@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { ContractsAndRupSection } from './ContractsAndRupSection';
 import {
   Briefcase,
   Plus,
@@ -362,7 +363,7 @@ function printQuotationPdf(opp: Opportunity, quote: OpportunityQuotation) {
 }
 
 interface CrmModuleProps {
-  activeTab?: 'pipeline' | 'contactos';
+  activeTab?: 'pipeline' | 'contactos' | 'contratos';
 }
 
 export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }) => {
@@ -391,7 +392,7 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
 
   // Si se pasa activeTab por prop o se deduce del activeModuleId del ERP
   const derivedTab = propActiveTab || (activeModuleId === 'contactos' ? 'contactos' : 'pipeline');
-  const [internalTab, setInternalTab] = useState<'pipeline' | 'contactos'>(derivedTab);
+  const [internalTab, setInternalTab] = useState<'pipeline' | 'contactos' | 'contratos'>(derivedTab);
 
   // Mantener sincronizado cuando cambie activeModuleId o propActiveTab
   React.useEffect(() => {
@@ -1224,8 +1225,23 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
               <span>Nuevo Contacto</span>
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={() => setInternalTab(activeTab === 'contratos' ? 'pipeline' : 'contratos')}
+            className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              activeTab === 'contratos'
+                ? 'bg-[#0B1E38] text-white'
+                : 'bg-[#EBF2FA] hover:bg-sky-100 text-[#0B1E38] border border-sky-200'
+            }`}
+          >
+            <FileText size={14} />
+            <span>{activeTab === 'contratos' ? 'Volver a Pipeline' : 'Contratos, Pólizas & RUP'}</span>
+          </button>
         </div>
       </div>
+
+      {activeTab === 'contratos' && <ContractsAndRupSection />}
 
       {/* PESTAÑA 1: PIPELINE KANBAN (RESPONSIVO Y ADAPTABLE) */}
       {activeTab === 'pipeline' && (

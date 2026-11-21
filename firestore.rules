@@ -794,6 +794,19 @@ service cloud.firestore {
     }
 
     // 18. Commercial & Productivity validators
+    function isValidContract(data, contractId) {
+      return isBaseGranularEntity(data, contractId)
+        && hasRequiredFields(['id', 'contractNumber', 'title', 'modality', 'clientName'])
+        && data.contractNumber is string && data.contractNumber.size() > 0 && data.contractNumber.size() <= 80
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 300
+        && data.modality is string && data.modality in ['global', 'precios_unitarios', 'administracion_delegada', 'bolsa_horas', 'sla_mantenimiento']
+        && data.clientName is string && data.clientName.size() > 0 && data.clientName.size() <= 250
+        && (!('contractValueCOP' in data) || (data.contractValueCOP is number && data.contractValueCOP >= 0))
+        && (!('status' in data) || (data.status is string && data.status in ['borrador', 'activo', 'suspendido', 'liquidado']))
+        && (!('policies' in data) || (data.policies is list && data.policies.size() <= 100))
+        && (!('addendums' in data) || (data.addendums is list && data.addendums.size() <= 100));
+    }
+
     function isValidOpportunity(data, oppId) {
       return isBaseGranularEntity(data, oppId)
         && hasRequiredFields(['id', 'title', 'clientName', 'stage'])
@@ -1481,6 +1494,16 @@ service cloud.firestore {
     }
 
     // 21. Commercial, CRM & International Leads
+    match /contracts/{contractId} {
+      allow read: if isAuthenticated();
+      allow create: if (isAdmin() || isManager() || isCommercial() || isFinancial())
+        && isValidContract(request.resource.data, contractId);
+      allow update: if (isAdmin() || isManager() || isCommercial() || isFinancial())
+        && isValidContract(request.resource.data, contractId)
+        && request.resource.data.id == resource.data.id;
+      allow delete: if isAdmin();
+    }
+
     match /opportunities/{oppId} {
       allow read: if isAuthenticated();
       allow create: if (isAdmin() || isManager() || isCommercial())

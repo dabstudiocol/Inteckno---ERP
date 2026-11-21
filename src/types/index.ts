@@ -1970,4 +1970,112 @@ export interface SstInspectionRecord {
   createdAt: string;
 }
 
+// ============================================================================
+// SPRINT 1.1: CONTRATOS FORMALES, PÓLIZAS, OTROSÍES, CONSORCIOS Y CUPO RUP
+// ============================================================================
+export type ContractModality =
+  | 'global'
+  | 'precios_unitarios'
+  | 'administracion_delegada'
+  | 'bolsa_horas'
+  | 'sla_mantenimiento';
+
+export type ContractPolicyType =
+  | 'seriedad'
+  | 'buen_manejo_anticipo'
+  | 'cumplimiento'
+  | 'salarios_prestaciones'
+  | 'estabilidad_obra'
+  | 'calidad_servicio'
+  | 'rce';
+
+export interface ContractPolicy {
+  id: string;
+  contractId: string;
+  projectId?: string;
+  policyType: ContractPolicyType;
+  policyNumber: string;
+  insurerName: string;
+  insuredAmountCOP: number;
+  startDate: string;
+  expiryDate: string;
+  status: 'vigente' | 'por_vencer' | 'vencida' | 'requiere_ampliacion';
+  requiresExpansionReason?: string;
+  calendarEventId?: string;
+  notes?: string;
+}
+
+export interface ContractAddendum {
+  id: string;
+  contractId: string;
+  code: string;
+  title: string;
+  type: 'valor' | 'plazo' | 'ambos' | 'alcance';
+  valueDeltaCOP: number;
+  newEndDate?: string;
+  approvedAt: string;
+  approvedBy: string;
+  notes?: string;
+}
+
+export interface ConsortiumMember {
+  partnerName: string;
+  nit: string;
+  participationPct: number;
+  role: 'lider' | 'miembro';
+}
+
+export interface Contract {
+  id: string;
+  contractNumber: string;
+  title: string;
+  modality: ContractModality;
+  clientId?: string;
+  clientName: string;
+  clientNit?: string;
+  projectId?: string;
+  projectCode?: string;
+  opportunityId?: string;
+  currency: 'COP' | 'USD';
+  contractValueCOP: number;
+  advancePercentage: number;
+  retentionPercentage: number;
+  penaltyClausePct?: number;
+  startDate: string;
+  endDate: string;
+  status: 'borrador' | 'activo' | 'suspendido' | 'liquidado';
+  isConsortium: boolean;
+  consortiumName?: string;
+  consortiumMembers?: ConsortiumMember[];
+  intecknoParticipationPct?: number;
+  policies: ContractPolicy[];
+  addendums: ContractAddendum[];
+  notes?: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface RupProfile {
+  id: 'rup_profile';
+  rupNumber: string;
+  rupRenewalDate: string;
+  kMaxContractingCOP: number;
+  unspscCodes: string[];
+  updatedAt?: string;
+  updatedBy?: string;
+}
+
+export interface TenderAddendumLog {
+  id: string;
+  opportunityId: string;
+  type: 'adenda' | 'qa_aclaracion';
+  code: string;
+  date: string;
+  title: string;
+  summary: string;
+  impactOnPriceOrDeadline?: string;
+  createdBy: string;
+}
+
+
 

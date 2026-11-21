@@ -19,7 +19,7 @@
 | Fase | Sprints | Estado | Progreso |
 | :--- | :--- | :--- | :---: |
 | **FASE 0: Cimientos, Seguridad Zero-Trust y Datos Granulares** | `0.0` – `0.5` | COMPLETADA | 6 / 6 Sprints |
-| **FASE 1: Core Operativo y Financiero Conectado** | `1.1` – `1.6` | PENDIENTE | 0 / 6 Sprints |
+| **FASE 1: Core Operativo y Financiero Conectado** | `1.1` – `1.6` | EN PROGRESO (`1.1` completado) | 1 / 6 Sprints |
 | **FASE 2: Dotación/EPP, HSEQ, EAM/CMMS, Metrología y EDMS/ETO** | `2.1` – `2.6` | PENDIENTE | 0 / 6 Sprints |
 | **FASE 3: Campo Offline PWA, Fiscal Real DIAN y BI Gerencial** | `3.1` – `3.4` | PENDIENTE | 0 / 4 Sprints |
 
@@ -98,10 +98,13 @@
 ## FASE 1: Core Operativo y Financiero Conectado (Cero Módulos Isla)
 
 ### SPRINT 1.1 — Gestión Formal de Contratos, Pólizas/Garantías y RUP/Consorcios
-* [ ] Implementar entidad maestra `Contract` (modalidad: global, precios unitarios, administración delegada, bolsa de horas, SLA mantenimiento; anticipos, retegarantías, multas).
-* [ ] Implementar gestión de `ContractPolicy` (seriedad, buen manejo de anticipo, cumplimiento, salarios y prestaciones, estabilidad de obra, calidad del servicio, RCE) con alertas 60/30/15 días y enlace a Calendario.
-* [ ] Disparar alerta automática `requiere_ampliacion` sobre pólizas vigentes cada vez que se apruebe un Otrosí/Orden de Cambio en plazo o valor.
-* [ ] Añadir control de **Cupo RUP / K Residual de Contratación**, Consorcios/Uniones Temporales (% participación) y bitácora de adendas/Q&A en licitaciones.
+* [x] Implementar entidad maestra `Contract` (`src/types/index.ts`, `contractService.ts`, `ContractsAndRupSection.tsx` en `CrmModule.tsx`; modalidad: global, precios unitarios, administración delegada, bolsa de horas, SLA mantenimiento; anticipos, retegarantías, multas) persistida en `contracts/{contractId}` con reglas Zero-Trust en `firestore.rules`.
+* [x] Implementar gestión de `ContractPolicy` (seriedad, buen manejo de anticipo, cumplimiento, salarios y prestaciones, estabilidad de obra, calidad del servicio, RCE) con alertas 60/30/15 días y enlace directo a Calendario (`calendar_events`).
+* [x] Disparar alerta automática `requiere_ampliacion` sobre pólizas vigentes cada vez que se apruebe un Otrosí/Orden de Cambio en plazo o valor (`applyContractAddendumWithPolicyAlert`).
+* [x] Añadir control de **Cupo RUP / K Residual de Contratación** (`erp_config/rup_profile`), Consorcios/Uniones Temporales (% participación) y bitácora de adendas/Q&A en licitaciones (`erp_config/tender_addendums_log`).
+* **Archivos creados/modificados:** `src/types/index.ts`, `src/core/services/contractService.ts`, `src/modules/commercial/ContractsAndRupSection.tsx`, `src/modules/commercial/CrmModule.tsx`, `firestore.rules`, `docs/auditoria-maestra/05_plan_ejecucion_y_progreso.md`.
+* **Build:** `npx tsc --noEmit` (`0` errores) | `npm run build` (`OK`, 2.92s) | `firebase deploy --only firestore:rules --dry-run` (`OK`).
+* **Despliegue tras aprobar:** NO auto-desplegado (incluye nueva regla `contracts/{contractId}` en `firestore.rules`). Ejecutar `firebase deploy --only firestore:rules,hosting:inteckno`.
 
 ### SPRINT 1.2 — Motor de Presupuestación APU/AIU, Stage Gates CRM y Conexión Exportación
 * [ ] Construir **Motor de APU (Análisis de Precios Unitarios)**: Capítulos → Ítems → Rendimientos de mano de obra (con factor prestacional real) + materiales + equipos/herramientas + subcontratos + desperdicio + AIU.
@@ -203,3 +206,4 @@
 * **2026-11-20 — Sprint 0.3 completado:** Implementado Proxy Seguro de IA en Cloud Functions (`aiApi`) con verificación JWT Firebase Auth, enmascaramiento PII, cuotas diarias `ai_quotas`, `ai_audit_log` y secreto `GEMINI_API_KEY` en Secret Manager; desplegado en vivo (`functions` y `hosting:inteckno`).
 * **2026-11-20 — Sprint 0.4 completado:** Desmantelamiento de mega-documentos `erp_modules/*` hacia repositorios granulares (`granularRepositories.ts`) y slices (`cloudGranularSync.ts`, `persistenceCache.ts`), concurrencia optimista `_version`, consecutivos atómicos `runTransaction` (`counters/{key}`), unificación de inventario a `erp_products`, migración de DIAN/Documentos/Cargos/Tabs dinámicos/Radar fuera de `localStorage`, reglas Zero-Trust para colecciones granulares e índices actualizados; `tsc` (`0`), `vite build` (2.29s), `functions` (`0`) y `firestore:rules --dry-run` aprobados.
 * **2026-11-20 — Sprint 0.5 completado (Cierre de Fase 0):** Desacoplo completo de `src/seed/*` del bundle de arranque (chunk diferido bajo demanda `loadDemoSandboxSeeds`) y construcción del Asistente de Arranque & Saldos Iniciales (`OpeningBalancesWizardModule.tsx` + `openingBalancesService.ts`) para consecutivos, inventario inicial/Kardex, costos históricos en proyectos, vacaciones y última dotación/EPP, cartera CxC/CxP y calibraciones metrológicas; `tsc` (`0`) y `vite build` (1.55s) aprobados.
+* **2026-11-20 — Sprint 1.1 completado:** Implementada gestión formal de Contratos, Pólizas (alertas 60/30/15d y Calendario), Otrosíes con disparo automático `requiere_ampliacion`, Consorcios/UT, Cupo RUP / K Residual y bitácora de Adendas/Q&A en `CrmModule` + reglas `contracts/{contractId}` en `firestore.rules`; `tsc` (`0`), `vite build` (2.92s) y `firestore:rules --dry-run` aprobados.
