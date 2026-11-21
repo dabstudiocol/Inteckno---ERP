@@ -155,10 +155,10 @@
 * [x] Implementar registro de **Consumos Ambientales** (combustible, agua, energía, huella de carbono) e **Incidentes/Derrames Ambientales**.
 
 ### SPRINT 2.3 — SG-SST Integral (Res. 4272/2021, GTC 45, Res. 1401, Res. 0312) y Calidad ISO 9001
-* [ ] Evolucionar permisos ARO a **Permisos de Trabajo de Alto Riesgo** completos (Alturas >2m, Rescate en Línea, LOTO energía cero, Espacios Confinados, Caliente, Izaje crítico) con ATS/ART digital e inspección preoperacional serializada de equipos contra caídas y anemómetro (<40 km/h).
-* [ ] Activar **Hard Gate HSEQ**: bloqueo automático al asignar personal o abrir permiso si alturas, examen médico o PILA están vencidos, o si falta Coordinador de Alturas distinto al ejecutor.
-* [ ] Implementar **Matriz de Peligros GTC 45**, **Investigación de Incidentes/Accidentes (Res. 1401)** con causas raíz e índices IF/IS, y tablero de cumplimiento **Estándares Mínimos Res. 0312/2019**.
-* [ ] Implementar módulo de **Calidad ISO 9001**: **No Conformidades (NC)**, flujo **CAPA** con verificación de eficacia, auditorías internas y **Punch List** de comisionamiento (`A_bloquea_entrega` vs `B`).
+* [x] Evolucionar permisos ARO a **Permisos de Trabajo de Alto Riesgo** completos (Alturas >2m, Rescate en Línea, LOTO energía cero, Espacios Confinados, Caliente, Izaje crítico) con ATS/ART digital e inspección preoperacional serializada de equipos contra caídas y anemómetro (<40 km/h).
+* [x] Activar **Hard Gate HSEQ**: bloqueo automático al asignar personal o abrir permiso si alturas, examen médico o PILA están vencidos, o si falta Coordinador de Alturas distinto al ejecutor.
+* [x] Implementar **Matriz de Peligros GTC 45**, **Investigación de Incidentes/Accidentes (Res. 1401)** con causas raíz e índices IF/IS, y tablero de cumplimiento **Estándares Mínimos Res. 0312/2019**.
+* [x] Implementar módulo de **Calidad ISO 9001**: **No Conformidades (NC)**, flujo **CAPA** con verificación de eficacia, auditorías internas y **Punch List** de comisionamiento (`A_bloquea_entrega` vs `B`).
 
 ### SPRINT 2.4 — EAM / CMMS Especializado STC (Árbol de Activos, Cables Lineales y OTs)
 * [ ] Implementar **Taxonomía Jerárquica de Activos STC** (Cliente → Sistema/Línea → Estaciones Motriz/Retorno → Accionamiento/Volante/Reductor/Frenos → Pilonas/Balancines → Vehículos/Pinzas serializadas).
