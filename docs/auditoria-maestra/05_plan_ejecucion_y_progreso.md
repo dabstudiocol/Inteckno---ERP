@@ -186,8 +186,8 @@
 * [x] Extender cola Outbox en IndexedDB a: **Órdenes de Trabajo (OT)**, **Permisos ARO/ATS**, **Bitácora Diaria de Obra**, **Remisiones QR** y fotos comprimidas, con sincronización ordenada y resolución de conflictos al reconectar.
 
 ### SPRINT 3.2 — Integración Fiscal Real en Backend (DIAN UBL 2.1 / RADIAN / SIN / DGII)
-* [ ] Reemplazar simulación `localStorage` y hashing simple por adaptadores backend en `functions/` hacia Proveedor Tecnológico autorizado DIAN (Factura Electrónica UBL 2.1 con CUFE SHA-384, eventos RADIAN 030/032/034, Documento Soporte y Nómina Electrónica).
-* [ ] Habilitar validaciones tributarias estructuradas para sucursales en **Bolivia (SIN)** y **República Dominicana (DGII)** con trazabilidad XML/PDF en Cloud Storage.
+* [x] Reemplazar simulación `localStorage` y hashing simple por adaptadores backend en `functions/` hacia Proveedor Tecnológico autorizado DIAN (Factura Electrónica UBL 2.1 con CUFE SHA-384, eventos RADIAN 030/032/034, Documento Soporte y Nómina Electrónica).
+* [x] Habilitar validaciones tributarias estructuradas para sucursales en **Bolivia (SIN)** y **República Dominicana (DGII)** con trazabilidad XML/PDF en Cloud Storage.
 
 ### SPRINT 3.3 — Tableros BI Gerenciales Multidimensionales y Alertas Predictivas
 * [ ] Construir cuadros de mando ejecutivos segmentados por dirección: **Finanzas/EBITDA/Cashflow**, **Operaciones/EVM/Capacidad**, **EAM/Confiabilidad STC (MTBF/MTTR/Disponibilidad)** y **HSEQ/Ambiental/Talento (IF/IS, Res. 0312, RESPEL, EPP)**.
