@@ -126,10 +126,10 @@
 * [x] Implementar **Compuerta QC / Cuarentena** en recepción (`WarehouseReceiptModal`) exigiendo certificado 3.1 / calibración antes de liberar stock, más **Evaluación Periódica de Proveedores (OTIF / Calidad)**.
 
 ### SPRINT 1.5 — Anticipos de Viaje, Cajas Menores con Arqueo, Cartera EPC y Flujo de Caja 30/60/90d
-* [ ] Implementar flujo completo **Solicitud de Anticipo de Viaje → Desembolso → Legalización (OCR/foto) → Reintegro/Reembolso**, con topes por país/ciudad y bloqueo configurable por legalizaciones en mora.
-* [ ] Evolucionar `TabPettyCash` hacia **Fondos de Caja Menor** con custodio, tope, consecutivos de recibos, arqueos periódicos firmados y solicitud automática de reposición.
-* [ ] Ampliar `BillingModule`: amortización de anticipos recibidos, **control de Retegarantías** por contrato, Notas Crédito/Débito, retenciones fiscales por país y gestión de cobro por edades.
-* [ ] Construir tablero de **Tesorería y Flujo de Caja Proyectado 30/60/90 días** (CxC + hitos por facturar vs. CxP 3-way match + OC comprometidas + nómina).
+* [x] Implementar flujo completo **Solicitud de Anticipo de Viaje → Desembolso → Legalización (OCR/foto) → Reintegro/Reembolso**, con topes por país/ciudad y bloqueo configurable por legalizaciones en mora.
+* [x] Evolucionar `TabPettyCash` hacia **Fondos de Caja Menor** con custodio, tope, consecutivos de recibos, arqueos periódicos firmados y solicitud automática de reposición.
+* [x] Ampliar `BillingModule`: amortización de anticipos recibidos, **control de Retegarantías** por contrato, Notas Crédito/Débito, retenciones fiscales por país y gestión de cobro por edades.
+* [x] Construir tablero de **Tesorería y Flujo de Caja Proyectado 30/60/90 días** (CxC + hitos por facturar vs. CxP 3-way match + OC comprometidas + nómina).
 
 ### SPRINT 1.6 — Talento Humano Operativo, Multi-Certificaciones, Cuadrillas y Nómina PILA
 * [ ] Implementar **Gestor Multi-Certificación STC** por trabajador (`WorkerCertification`: Alturas Autorizado/Coordinador, Rescate, ASNT I/II/III, AWS, LOTO, Exámenes con énfasis alturas, Conducción) con PDF y alertas 60/30/15/0 días.
