@@ -43,6 +43,7 @@ import {
   FileText,
   BadgeCheck,
   SlidersHorizontal,
+  Database,
 } from 'lucide-react';
 import { useErp } from '../../core/storage/erpStore';
 import { User, UserRole, JobPosition, AuditLogEntry } from '../../types';
@@ -51,7 +52,7 @@ import { ConfirmDeleteModal } from '../../components/common/ConfirmDeleteModal';
 import { useModuleCatalog } from '../../core/services/moduleConfigService';
 import { CreatableSelect } from '../../components/common/CreatableSelect';
 import { getStoredJobPositions } from './CargosModule';
-import { recordAuditEvent, getAuditLogs, filterAuditLogs } from '../../core/services/auditService';
+import { recordAuditEvent, getAuditLogs, filterAuditLogs, loadAuditLogsFromCloud, subscribeToAuditLogs } from '../../core/services/auditService';
 import {
   fetchM365TenantUsers,
   sendWelcomeEmailViaGraph,
@@ -69,6 +70,7 @@ import {
   getEffectiveModulePermission,
   saveCustomRbacMatrix,
   getCustomRbacMatrix,
+  useRbacSync,
   PermissionLevel,
   ModulePermissionInfo,
 } from '../../core/auth/rbac';
@@ -113,6 +115,7 @@ export const UserManagementModule: React.FC = () => {
     todos,
     projects,
     addTodo,
+    navigateWithContext,
     notify,
   } = useErp();
 
@@ -246,11 +249,19 @@ export const UserManagementModule: React.FC = () => {
   const [auditSearch, setAuditSearch] = useState('');
 
   const refreshAuditLogs = () => {
-    setAuditLogs(getAuditLogs());
+    loadAuditLogsFromCloud().then((logs) => setAuditLogs(logs)).catch(() => {
+      setAuditLogs(getAuditLogs());
+    });
   };
 
   useEffect(() => {
-    refreshAuditLogs();
+    const unsub = subscribeToAuditLogs((logs) => {
+      setAuditLogs(logs);
+    });
+    loadAuditLogsFromCloud().then((logs) => setAuditLogs(logs)).catch(() => {});
+    return () => {
+      if (unsub) unsub();
+    };
   }, []);
 
   const filteredAuditLogs = useMemo(() => {
@@ -263,11 +274,16 @@ export const UserManagementModule: React.FC = () => {
     });
   }, [auditLogs, auditFilterAction, auditFilterUser, auditDateFrom, auditDateTo, auditSearch]);
 
-  // Matriz de permisos RBAC
+  // Matriz de permisos RBAC (sincronizada en tiempo real con Cloud Firestore)
+  const rbacVersion = useRbacSync();
   const systemModules = useMemo(() => getAllSystemModules(), []);
   const [customRbacMatrix, setCustomRbacMatrixState] = useState(getCustomRbacMatrix());
 
-  const handleUpdatePermissionLevel = (role: UserRole, moduleId: string, nextLevel: PermissionLevel) => {
+  useEffect(() => {
+    setCustomRbacMatrixState(getCustomRbacMatrix());
+  }, [rbacVersion]);
+
+  const handleUpdatePermissionLevel = async (role: UserRole, moduleId: string, nextLevel: PermissionLevel) => {
     if (!isFullAdmin) {
       notify('urgent', 'Acceso Denegado', 'Solo el Administrador de Sistemas o Gerencia General pueden editar la matriz de permisos.');
       return;
@@ -282,20 +298,24 @@ export const UserManagementModule: React.FC = () => {
       },
     };
     setCustomRbacMatrixState(updated);
-    saveCustomRbacMatrix(updated);
+    const ok = await saveCustomRbacMatrix(updated, currentUser?.email || currentUser?.id || '');
 
-    recordAuditEvent({
+    await recordAuditEvent({
       action: 'permission_changed',
       performedByUserId: currentUser?.id || 'USR-001',
       performedByName: currentUser?.name || 'Administrador TI',
       targetUserId: `ROLE-${role}`,
       targetUserName: `Rol: ${role}`,
-      details: `Modificación de gobierno de accesos en módulo "${moduleId}".`,
+      details: `Modificación de gobierno de accesos en módulo "${moduleId}"${ok ? ' (Firestore)' : ' (pendiente nube)'}.`,
       previousValue: prevLevel,
       newValue: nextLevel,
     });
 
-    notify('success', 'Permiso Actualizado', `Rol ${role} en módulo ${moduleId}: ${nextLevel.toUpperCase()}`);
+    notify(
+      ok ? 'success' : 'warning',
+      ok ? 'Permiso Actualizado en la Nube' : 'Permiso Actualizado Localmente',
+      `Rol ${role} en módulo ${moduleId}: ${nextLevel.toUpperCase()}`
+    );
   };
 
   // Estados para vista amigable de Gobierno de Accesos (RBAC)
@@ -416,11 +436,10 @@ export const UserManagementModule: React.FC = () => {
     });
   }, [users, isAiSearchActive, aiSearchResults, searchTerm, filterDepartment, filterStatus]);
 
-  // Modal de Restablecer Contraseña
+  // Modal de Restablecer Contraseña (Envío seguro vía Firebase Auth)
   const [selectedUserForPass, setSelectedUserForPass] = useState<User | null>(null);
-  const [newPassword, setNewPassword] = useState('');
-  const [showNewPassword, setShowNewPassword] = useState(false);
   const [forcePassChangeCheck, setForcePassChangeCheck] = useState(true);
+  const [isSendingPassReset, setIsSendingPassReset] = useState(false);
 
   const handleOpenResetPass = (user: User) => {
     // Si es talento humano y el usuario es directivo, denegar
@@ -430,8 +449,6 @@ export const UserManagementModule: React.FC = () => {
     }
 
     setSelectedUserForPass(user);
-    setNewPassword('ITK-2026-Secure#');
-    setShowNewPassword(false);
     setForcePassChangeCheck(true);
   };
 
@@ -439,34 +456,35 @@ export const UserManagementModule: React.FC = () => {
     e.preventDefault();
     if (!selectedUserForPass) return;
 
-    if (newPassword.length < 6) {
-      notify('warning', 'Contraseña Corta', 'La contraseña debe tener mínimo 6 caracteres.');
-      return;
+    setIsSendingPassReset(true);
+    try {
+      const res = await resetUserPassword(selectedUserForPass.id);
+      if (!res.success) {
+        notify('urgent', 'Error Restableciendo Clave', res.error || 'No se pudo enviar el enlace por Firebase Auth.');
+        return;
+      }
+
+      if (!forcePassChangeCheck) {
+        updateUserProfile(selectedUserForPass.id, {
+          forcePasswordChange: false,
+        });
+      }
+
+      refreshAuditLogs();
+      notify(
+        'success',
+        'Correo de Restablecimiento Enviado',
+        `Firebase Auth envió un enlace seguro de cambio de clave a ${selectedUserForPass.email}.`
+      );
+      setSelectedUserForPass(null);
+    } finally {
+      setIsSendingPassReset(false);
     }
-
-    resetUserPassword(selectedUserForPass.id, newPassword);
-    updateUserProfile(selectedUserForPass.id, {
-      forcePasswordChange: forcePassChangeCheck,
-    });
-
-    await recordAuditEvent({
-      action: 'password_reset',
-      performedByUserId: currentUser?.id || 'USR-001',
-      performedByName: currentUser?.name || 'Administrador TI',
-      targetUserId: selectedUserForPass.id,
-      targetUserName: selectedUserForPass.name,
-      details: `Restablecimiento de credenciales con forzado de cambio en próximo login: ${forcePassChangeCheck ? 'Sí' : 'No'}.`,
-    });
-
-    refreshAuditLogs();
-    notify('success', 'Contraseña Restablecida', `Se ha actualizado la contraseña para ${selectedUserForPass.name}.`);
-    setSelectedUserForPass(null);
   };
 
   // Modal de Edición Completa de Usuario
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [editActiveTab, setEditActiveTab] = useState<'personal' | 'cargo' | 'hseq' | 'seguridad'>('personal');
-  const [showEditPassword, setShowEditPassword] = useState(false);
   const [newCompetencyInput, setNewCompetencyInput] = useState('');
   const editPhotoInputRef = useRef<HTMLInputElement>(null);
 
@@ -476,11 +494,9 @@ export const UserManagementModule: React.FC = () => {
       ...user,
       jobPositionId: user.jobPositionId || resolvedJob?.id,
       jobPosition: user.jobPosition || resolvedJob,
-      password: user.password || 'Inteckno2026*',
       competencies: [...(user.competencies || [])],
     });
     setEditActiveTab('personal');
-    setShowEditPassword(false);
   };
 
   const handleSaveEditUser = async (e: React.FormEvent) => {
@@ -588,7 +604,17 @@ export const UserManagementModule: React.FC = () => {
     summary: string;
   } | null>(null);
 
-  // Formulario del Wizard
+  // Generador efímero de clave inicial para aprovisionamiento en Firebase Auth
+  const generateEphemeralPassword = () => {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!#$';
+    let pass = 'ITK-';
+    for (let i = 0; i < 8; i++) {
+      pass += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    return `${pass}#9`;
+  };
+
+  // Estado inicial limpio (Cero valores preescritos y sin contraseña guardada en BD)
   const [newUserData, setNewUserData] = useState({
     name: '',
     nationalId: '',
@@ -596,18 +622,18 @@ export const UserManagementModule: React.FC = () => {
     phone: '',
     photoUrl: '',
     jobPositionId: '',
-    role: 'tecnico_stc' as UserRole,
-    roleLabel: 'Técnico Especialista STC',
-    department: 'Operaciones de Campo',
+    role: '' as UserRole,
+    roleLabel: '',
+    department: '',
     canWorkHeights: false,
-    hseqExpiresAt: '2028-12-31',
-    bloodType: 'O+',
-    birthDate: '1995-01-01',
-    address: 'Medellín, Antioquia',
-    city: 'Medellín',
+    hseqExpiresAt: '',
+    bloodType: '',
+    birthDate: '',
+    address: '',
+    city: '',
     emergencyContactName: '',
     emergencyContactPhone: '',
-    password: 'ITK-2026-Secure#',
+    tempAuthPassword: '',
     forcePasswordChange: true,
     sendM365WelcomeEmail: true,
   });
@@ -635,7 +661,7 @@ export const UserManagementModule: React.FC = () => {
       city: '',
       emergencyContactName: '',
       emergencyContactPhone: '',
-      password: `ITK-2026-${Math.floor(100 + Math.random() * 900)}#`,
+      tempAuthPassword: generateEphemeralPassword(),
       forcePasswordChange: true,
       sendM365WelcomeEmail: true,
     });
@@ -681,7 +707,7 @@ export const UserManagementModule: React.FC = () => {
       pass += chars.charAt(Math.floor(Math.random() * chars.length));
     }
     pass += '#';
-    setNewUserData({ ...newUserData, password: pass });
+    setNewUserData({ ...newUserData, tempAuthPassword: pass });
   };
 
   // Previsualizar aprovisionamiento antes de confirmación en Paso 4
@@ -721,37 +747,39 @@ export const UserManagementModule: React.FC = () => {
         .join('')
         .toUpperCase();
 
-      // 1. Crear el usuario en el ERP y persistirlo en tiempo real
-      const created = createUserAccount({
-        name: cleanName,
-        email: cleanEmail,
-        nationalId: (newUserData.nationalId || '').trim(),
-        phone: (newUserData.phone || '').trim(),
-        photoUrl: newUserData.photoUrl || undefined,
-        role: newUserData.role || 'tecnico_stc',
-        roleLabel: newUserData.roleLabel || selectedJob?.title || 'Especialista ITK',
-        department: newUserData.department || selectedJob?.department || 'Operaciones de Campo',
-        avatar: initials || 'IT',
-        avatarColor: '#00668F',
-        password: newUserData.password || 'Inteckno2026*',
-        forcePasswordChange: newUserData.forcePasswordChange ?? true,
-        accountStatus: 'activa',
-        isActive: true,
-        canWorkHeights: newUserData.canWorkHeights ?? false,
-        hseqStatus: newUserData.canWorkHeights ? 'valid' : 'pending',
-        hseqExpiresAt: newUserData.hseqExpiresAt || '2027-12-31',
-        bloodType: newUserData.bloodType || 'O+',
-        birthDate: newUserData.birthDate || '1995-01-01',
-        address: newUserData.address || '',
-        city: newUserData.city || 'Medellín',
-        emergencyContactName: newUserData.emergencyContactName || '',
-        emergencyContactPhone: newUserData.emergencyContactPhone || '',
-        jobPositionId: selectedJob?.id || undefined,
-        jobPosition: selectedJob,
-        inductionPath: provisioningDraft?.inductionPath || 'Inducción Oficial Inteckno STC',
-        onboardingCompleted: false,
-        competencies: selectedJob?.technicalSkills || ['Inducción General STC'],
-      });
+      // 1. Crear el usuario en el ERP y aprovisionarlo en Firebase Auth (sin guardar contraseña en Firestore)
+      const created = createUserAccount(
+        {
+          name: cleanName,
+          email: cleanEmail,
+          nationalId: (newUserData.nationalId || '').trim(),
+          phone: (newUserData.phone || '').trim(),
+          photoUrl: newUserData.photoUrl || undefined,
+          role: newUserData.role || 'tecnico_stc',
+          roleLabel: newUserData.roleLabel || selectedJob?.title || 'Especialista ITK',
+          department: newUserData.department || selectedJob?.department || 'Operaciones de Campo',
+          avatar: initials || 'IT',
+          avatarColor: '#00668F',
+          forcePasswordChange: newUserData.forcePasswordChange ?? true,
+          accountStatus: 'activa',
+          isActive: true,
+          canWorkHeights: newUserData.canWorkHeights ?? false,
+          hseqStatus: newUserData.canWorkHeights ? 'valid' : 'pending',
+          hseqExpiresAt: newUserData.hseqExpiresAt || '2027-12-31',
+          bloodType: newUserData.bloodType || 'O+',
+          birthDate: newUserData.birthDate || '1995-01-01',
+          address: newUserData.address || '',
+          city: newUserData.city || 'Medellín',
+          emergencyContactName: newUserData.emergencyContactName || '',
+          emergencyContactPhone: newUserData.emergencyContactPhone || '',
+          jobPositionId: selectedJob?.id || undefined,
+          jobPosition: selectedJob,
+          inductionPath: provisioningDraft?.inductionPath || 'Inducción Oficial Inteckno STC',
+          onboardingCompleted: false,
+          competencies: selectedJob?.technicalSkills || ['Inducción General STC'],
+        },
+        newUserData.tempAuthPassword
+      );
 
       // 2. Asignar actividades de bienvenida (con blindaje contra fallos)
       try {
@@ -798,7 +826,7 @@ export const UserManagementModule: React.FC = () => {
           await sendWelcomeEmailViaGraph(
             cleanEmail,
             cleanName,
-            newUserData.password || 'Inteckno2026*',
+            newUserData.tempAuthPassword,
             newUserData.roleLabel,
             activities
           );
@@ -944,6 +972,16 @@ export const UserManagementModule: React.FC = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => navigateWithContext('saldos-iniciales', 'open', {})}
+              className="px-3 py-2 bg-[#EBF2FA] hover:bg-sky-100 text-[#0B1E38] text-xs font-bold rounded-xl transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs border border-sky-200"
+              title="Abrir Asistente de Arranque y Saldos Iniciales (Consecutivos, Inventario, Proyectos, RRHH, CxC/CxP)"
+            >
+              <Database size={13} className="text-[#00668F]" />
+              <span>Saldos Iniciales</span>
+            </button>
+
             <button
               type="button"
               onClick={handleExportDirectory}
@@ -1883,6 +1921,8 @@ export const UserManagementModule: React.FC = () => {
                     { id: 'user_updated', name: 'Usuario Modificado' },
                     { id: 'role_changed', name: 'Cambio de Rol' },
                     { id: 'password_reset', name: 'Reset Contraseña' },
+                    { id: 'user_login', name: 'Inicio de Sesión' },
+                    { id: 'user_logout', name: 'Cierre de Sesión' },
                     { id: 'account_deactivated', name: 'Desactivación' },
                     { id: 'account_reactivated', name: 'Reactivación' },
                     { id: 'permission_changed', name: 'Permiso Cambiado' },
@@ -2337,7 +2377,7 @@ export const UserManagementModule: React.FC = () => {
               <div className="space-y-3">
                 <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
                   <div className="flex items-center justify-between">
-                    <label className="block text-xs font-bold text-gray-700">Contraseña Temporal Segura:</label>
+                    <label className="block text-xs font-bold text-gray-700">Contraseña Temporal (solo Firebase Auth):</label>
                     <button
                       type="button"
                       onClick={handleGenerateRandomPass}
@@ -2349,8 +2389,10 @@ export const UserManagementModule: React.FC = () => {
                   <input
                     type="text"
                     required
-                    value={newUserData.password}
-                    onChange={(e) => setNewUserData({ ...newUserData, password: e.target.value })}
+                    minLength={8}
+                    value={newUserData.tempAuthPassword}
+                    onChange={(e) => setNewUserData({ ...newUserData, tempAuthPassword: e.target.value })}
+                    placeholder="Mínimo 8 caracteres"
                     className="w-full px-3 py-2 bg-white rounded-xl text-xs font-mono font-bold text-gray-900 border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#00668F]/30"
                   />
                 </div>
@@ -2655,27 +2697,12 @@ export const UserManagementModule: React.FC = () => {
             </div>
 
             <p className="text-xs text-gray-500">
-              Para <strong>{selectedUserForPass.name}</strong> ({selectedUserForPass.email})
+              Se enviará un correo oficial de restablecimiento de contraseña vía <strong>Firebase Authentication</strong> para{' '}
+              <strong>{selectedUserForPass.name}</strong> (<span className="font-mono">{selectedUserForPass.email}</span>).
             </p>
 
-            <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">Nueva Contraseña Temporal:</label>
-              <div className="relative">
-                <input
-                  type={showNewPassword ? 'text' : 'password'}
-                  required
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-100 rounded-xl text-xs font-mono text-gray-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#00668F]/30"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowNewPassword(!showNewPassword)}
-                  className="absolute right-2.5 top-2.5 text-gray-400 hover:text-gray-600 cursor-pointer"
-                >
-                  {showNewPassword ? <EyeOff size={14} /> : <Eye size={14} />}
-                </button>
-              </div>
+            <div className="p-3 bg-sky-50 border border-sky-200 rounded-xl text-[11px] text-sky-900 leading-relaxed">
+              Las credenciales nunca se almacenan ni visualizan en texto plano en el ERP. El colaborador definirá su nueva clave directamente desde el enlace seguro enviado a su buzón corporativo.
             </div>
 
             <label className="flex items-center gap-2 cursor-pointer text-xs text-gray-700 pt-1">
@@ -2685,7 +2712,7 @@ export const UserManagementModule: React.FC = () => {
                 onChange={(e) => setForcePassChangeCheck(e.target.checked)}
                 className="rounded text-[#00668F] focus:ring-[#00668F]"
               />
-              <span>Forzar cambio en próximo inicio de sesión</span>
+              <span>Marcar cambio obligatorio de clave pendiente</span>
             </label>
 
             <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
@@ -2698,9 +2725,10 @@ export const UserManagementModule: React.FC = () => {
               </button>
               <button
                 type="submit"
-                className="px-4 py-1.5 bg-[#00668F] hover:bg-[#005273] text-white text-xs font-bold rounded-xl cursor-pointer shadow-xs"
+                disabled={isSendingPassReset}
+                className="px-4 py-1.5 bg-[#00668F] hover:bg-[#005273] text-white text-xs font-bold rounded-xl cursor-pointer shadow-xs disabled:opacity-60"
               >
-                Actualizar Clave
+                {isSendingPassReset ? 'Enviando...' : 'Enviar Enlace Firebase'}
               </button>
             </div>
           </form>
@@ -3012,24 +3040,26 @@ export const UserManagementModule: React.FC = () => {
                 </div>
 
                 <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <label className="block text-xs font-bold text-gray-700">Contraseña:</label>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-gray-700">Credenciales (Firebase Auth):</span>
                     <button
                       type="button"
-                      onClick={() => setShowEditPassword(!showEditPassword)}
+                      onClick={async () => {
+                        const res = await resetUserPassword(editingUser.id);
+                        if (res.success) {
+                          notify('success', 'Enlace Enviado', `Firebase Auth envió correo de restablecimiento a ${editingUser.email}.`);
+                        } else {
+                          notify('urgent', 'Error', res.error || 'No se pudo enviar el enlace.');
+                        }
+                      }}
                       className="text-[11px] font-bold text-[#00668F] hover:underline cursor-pointer"
                     >
-                      {showEditPassword ? 'Ocultar' : 'Ver / Modificar'}
+                      Enviar correo de restablecimiento
                     </button>
                   </div>
-                  {showEditPassword && (
-                    <input
-                      type="text"
-                      value={editingUser.password || ''}
-                      onChange={(e) => setEditingUser({ ...editingUser, password: e.target.value })}
-                      className="w-full px-3 py-2 bg-white rounded-xl text-xs font-mono font-bold text-gray-900 border border-slate-300 focus:outline-none"
-                    />
-                  )}
+                  <p className="text-[11px] text-gray-500">
+                    Por seguridad Zero-Trust, las contraseñas están cifradas exclusivamente en Firebase Authentication.
+                  </p>
                 </div>
 
                 <label className="flex items-center gap-2 cursor-pointer text-xs text-gray-800">

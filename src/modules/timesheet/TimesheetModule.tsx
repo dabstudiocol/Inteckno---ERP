@@ -53,13 +53,14 @@ export const TimesheetModule: React.FC<TimesheetModuleProps> = ({
     approveTimesheet,
     rejectTimesheet,
     deleteTimesheet,
+    notify,
     navigationContext,
     clearNavigationContext,
     navigateWithContext,
   } = useErp();
 
-  // Estado del formulario rápido móvil
-  const [selectedProjectId, setSelectedProjectId] = useState(() => initialProjectId || projects[0]?.id || '');
+  // Estado del formulario rápido móvil (Cero preselecciones automáticas)
+  const [selectedProjectId, setSelectedProjectId] = useState(() => initialProjectId || '');
 
   useEffect(() => {
     if (initialProjectId) {
@@ -67,8 +68,8 @@ export const TimesheetModule: React.FC<TimesheetModuleProps> = ({
     }
   }, [initialProjectId]);
   const [selectedItemCode, setSelectedItemCode] = useState<string>('');
-  const [selectedUserId, setSelectedUserId] = useState(currentUser.id);
-  const [hours, setHours] = useState(8);
+  const [selectedUserId, setSelectedUserId] = useState('');
+  const [hours, setHours] = useState<number>(0);
   const [description, setDescription] = useState('');
   const [taskName, setTaskName] = useState('');
   const [isConfigModalOpen, setIsConfigModalOpen] = useState(false);
@@ -76,20 +77,13 @@ export const TimesheetModule: React.FC<TimesheetModuleProps> = ({
 
   // Desglose de Recargos Laborales (Ley 2101 / Colombia)
   const [isDetailedLaborMode, setIsDetailedLaborMode] = useState(false);
-  const [hodHours, setHodHours] = useState<number>(8); // Ordinarias Diurnas (1.00)
+  const [hodHours, setHodHours] = useState<number>(0); // Ordinarias Diurnas (1.00)
   const [hedHours, setHedHours] = useState<number>(0); // Extras Diurnas (1.25)
   const [rnHours, setRnHours] = useState<number>(0);   // Recargo Nocturno (0.35)
   const [henHours, setHenHours] = useState<number>(0);  // Extras Nocturnas (1.75)
   const [domHours, setDomHours] = useState<number>(0);  // Dominicales / Festivos (1.75)
   const [heddHours, setHeddHours] = useState<number>(0); // Extras Dom. Diurnas (2.00)
   const [hendHours, setHendHours] = useState<number>(0); // Extras Dom. Nocturnas (2.50)
-
-  // Mantener actualizado el usuario seleccionado si cambia currentUser
-  useEffect(() => {
-    if (!selectedUserId) {
-      setSelectedUserId(currentUser.id);
-    }
-  }, [currentUser.id, selectedUserId]);
 
   useEffect(() => {
     if (navigationContext && navigationContext.targetModule === 'registro-horas') {
@@ -139,7 +133,9 @@ export const TimesheetModule: React.FC<TimesheetModuleProps> = ({
     'PRJ-INTERNAL-SEDE': { id: 'PRJ-INTERNAL-SEDE', code: 'ITK-ADMIN', name: 'Soporte Operativo y Logística de Sede' },
   };
 
-  const selectedProject = projects.find((p) => p.id === selectedProjectId) || internalProjectsMap[selectedProjectId] || projects[0];
+  const selectedProject = selectedProjectId
+    ? projects.find((p) => p.id === selectedProjectId) || internalProjectsMap[selectedProjectId]
+    : undefined;
 
   // Adjudicación Granular: Opciones de Ítems Contractuales del Proyecto
   const availableProjectItems = useMemo(() => {
@@ -191,12 +187,10 @@ export const TimesheetModule: React.FC<TimesheetModuleProps> = ({
     return [...wbsOpts, ...catOpts];
   }, [projectWbsTasks, catalogLaborTypes]);
 
-  // Identificar el colaborador seleccionado
-  const selectedCollaborator = collaboratorsList.find((c) => c.id === selectedUserId) || {
-    id: currentUser.id,
-    name: currentUser.name,
-    role: currentUser.roleLabel || 'Colaborador ITK',
-  };
+  // Identificar el colaborador seleccionado (sin preselección automática)
+  const selectedCollaborator = selectedUserId
+    ? collaboratorsList.find((c) => c.id === selectedUserId)
+    : undefined;
 
   // Factores Laborales Dinámicos Personalizables
   const [laborRates, updateLaborRates] = useLaborRates();
@@ -205,14 +199,15 @@ export const TimesheetModule: React.FC<TimesheetModuleProps> = ({
 
   // Encontrar el salario del colaborador para calcular la tarifa hora
   const collaboratorEmployee = useMemo(() => {
+    if (!selectedUserId) return undefined;
     return employees.find(
       (e) =>
         e.id === selectedUserId ||
         e.userId === selectedUserId ||
         e.employeeId === selectedUserId ||
-        e.name.toLowerCase() === selectedCollaborator.name.toLowerCase()
+        (selectedCollaborator && e.name.toLowerCase() === selectedCollaborator.name.toLowerCase())
     );
-  }, [employees, selectedUserId, selectedCollaborator.name]);
+  }, [employees, selectedUserId, selectedCollaborator]);
 
   const baseSalaryCOP = collaboratorEmployee?.baseSalaryCOP || 0;
   const formulaHourlyRateCOP = calculateCustomizableHourlyRate(collaboratorEmployee, laborRates);
@@ -242,7 +237,18 @@ export const TimesheetModule: React.FC<TimesheetModuleProps> = ({
 
   const handleQuickSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedProject) return;
+    if (!selectedCollaborator) {
+      notify('warning', 'Colaborador Requerido', 'Debes seleccionar el colaborador o técnico antes de registrar horas.');
+      return;
+    }
+    if (!selectedProject) {
+      notify('warning', 'Proyecto Requerido', 'Debes seleccionar el proyecto al cual imputar las horas.');
+      return;
+    }
+    if (!effectiveHours || effectiveHours <= 0) {
+      notify('warning', 'Horas Requeridas', 'Debes ingresar una cantidad de horas mayor a 0.');
+      return;
+    }
 
     const matchedTask = projectWbsTasks.find(
       (t) => t.id === taskName || t.name === taskName || `[WBS ${t.code}] ${t.name}` === taskName || t.code === taskName
@@ -280,6 +286,14 @@ export const TimesheetModule: React.FC<TimesheetModuleProps> = ({
     });
 
     setDescription('');
+    setHours(0);
+    setHodHours(0);
+    setHedHours(0);
+    setRnHours(0);
+    setHenHours(0);
+    setDomHours(0);
+    setHeddHours(0);
+    setHendHours(0);
   };
 
   const isLeader =

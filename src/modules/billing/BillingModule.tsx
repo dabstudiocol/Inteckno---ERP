@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Sprint15TreasuryPanel } from './Sprint15TreasuryPanel';
 import {
   FileText,
   Clock,
@@ -1478,6 +1479,9 @@ export const BillingModule: React.FC<BillingModuleProps> = ({ initialView }) => 
           </div>
         </div>
       )}
+      <div className="mt-6">
+        <Sprint15TreasuryPanel />
+      </div>
     </div>
   );
 };

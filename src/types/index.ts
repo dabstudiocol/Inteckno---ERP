@@ -217,7 +217,6 @@ export interface User {
   id: string;
   name: string;
   email: string;
-  password?: string;
   role: UserRole;
   roleLabel: string;
   position?: string;
@@ -265,8 +264,10 @@ export interface User {
 export interface AuditLogEntry {
   id: string;
   timestamp: string;
-  module?: 'usuarios' | 'gastos' | 'inventario' | 'compras' | 'facturacion' | 'proyectos';
+  module?: 'usuarios' | 'gastos' | 'inventario' | 'compras' | 'facturacion' | 'proyectos' | 'saldos-iniciales';
   action:
+    | 'user_login'
+    | 'user_logout'
     | 'user_created'
     | 'user_updated'
     | 'role_changed'
@@ -286,7 +287,14 @@ export interface AuditLogEntry {
     | 'po_approved'
     | 'act_signed'
     | 'invoice_issued'
-    | 'milestone_paid';
+    | 'milestone_paid'
+    | 'consecutives_opening_balance'
+    | 'inventory_opening_balance'
+    | 'project_historical_cost_opening'
+    | 'employee_opening_balance'
+    | 'opening_cxc_created'
+    | 'opening_cxp_created'
+    | 'equipment_calibration_opening';
   performedByUserId: string;
   performedByName: string;
   targetUserId?: string;
@@ -360,6 +368,14 @@ export interface Project {
   kickoffDate?: string;
   opportunityFicheUrl?: string;
   clientNit?: string;
+  costBudgetBaseline?: number;
+  contractPrice?: number;
+  frozenQuotationVersion?: FrozenQuotationVersion;
+  siteLogs?: SiteLogEntry[];
+  progressCertificates?: ProgressCertificate[];
+  subcontractors?: SubcontractorRecord[];
+  wbsBaselines?: WbsBaseline[];
+  closureChecklist?: { id: string; label: string; completed: boolean }[];
   commercialContact?: {
     name: string;
     email: string;
@@ -790,7 +806,7 @@ export interface EquipmentTool {
   calibrationExpiry: string;
   isCalibrated: boolean;
   calibrationCertNumber: string;
-  status: 'available' | 'assigned_in_field' | 'maintenance' | 'damaged_pending_compensation';
+  status: 'available' | 'assigned_in_field' | 'maintenance' | 'damaged_pending_compensation' | 'pendiente_verificacion_metrologica';
   assignedProjectId?: string;
   assignedProjectCode?: string;
   assignedUserId?: string;
@@ -1342,6 +1358,9 @@ export interface Opportunity {
   pliegoAnalysis?: OpportunityPliegoAnalysis;
   stakeholders?: OpportunityStakeholder[];
   lastActivityAt?: string;
+  apuBudget?: ApuBudget;
+  stageGates?: StageGateCheck[];
+  goNoGo?: GoNoGoAssessment;
 }
 
 export interface ContactBankAccount {
@@ -1734,6 +1753,8 @@ export interface EmployeeRecord {
   vacationDaysAvailable: number;
   vacationDaysTaken?: number;
   vacationCutoffDate?: string;
+  lastDotationDeliveryDate?: string;
+  lastEppDeliveryDate?: string;
   vacationAdjustmentHistory?: {
     id: string;
     date: string;
@@ -1960,4 +1981,340 @@ export interface SstInspectionRecord {
   createdAt: string;
 }
 
+// ============================================================================
+// SPRINT 1.1: CONTRATOS FORMALES, PÓLIZAS, OTROSÍES, CONSORCIOS Y CUPO RUP
+// ============================================================================
+export type ContractModality =
+  | 'global'
+  | 'precios_unitarios'
+  | 'administracion_delegada'
+  | 'bolsa_horas'
+  | 'sla_mantenimiento';
 
+export type ContractPolicyType =
+  | 'seriedad'
+  | 'buen_manejo_anticipo'
+  | 'cumplimiento'
+  | 'salarios_prestaciones'
+  | 'estabilidad_obra'
+  | 'calidad_servicio'
+  | 'rce';
+
+export interface ContractPolicy {
+  id: string;
+  contractId: string;
+  projectId?: string;
+  policyType: ContractPolicyType;
+  policyNumber: string;
+  insurerName: string;
+  insuredAmountCOP: number;
+  startDate: string;
+  expiryDate: string;
+  status: 'vigente' | 'por_vencer' | 'vencida' | 'requiere_ampliacion';
+  requiresExpansionReason?: string;
+  calendarEventId?: string;
+  notes?: string;
+}
+
+export interface ContractAddendum {
+  id: string;
+  contractId: string;
+  code: string;
+  title: string;
+  type: 'valor' | 'plazo' | 'ambos' | 'alcance';
+  valueDeltaCOP: number;
+  newEndDate?: string;
+  approvedAt: string;
+  approvedBy: string;
+  notes?: string;
+}
+
+export interface ConsortiumMember {
+  partnerName: string;
+  nit: string;
+  participationPct: number;
+  role: 'lider' | 'miembro';
+}
+
+export interface Contract {
+  id: string;
+  contractNumber: string;
+  title: string;
+  modality: ContractModality;
+  clientId?: string;
+  clientName: string;
+  clientNit?: string;
+  projectId?: string;
+  projectCode?: string;
+  opportunityId?: string;
+  currency: 'COP' | 'USD';
+  contractValueCOP: number;
+  advancePercentage: number;
+  retentionPercentage: number;
+  penaltyClausePct?: number;
+  startDate: string;
+  endDate: string;
+  status: 'borrador' | 'activo' | 'suspendido' | 'liquidado';
+  isConsortium: boolean;
+  consortiumName?: string;
+  consortiumMembers?: ConsortiumMember[];
+  intecknoParticipationPct?: number;
+  policies: ContractPolicy[];
+  addendums: ContractAddendum[];
+  notes?: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface RupProfile {
+  id: 'rup_profile';
+  rupNumber: string;
+  rupRenewalDate: string;
+  kMaxContractingCOP: number;
+  unspscCodes: string[];
+  updatedAt?: string;
+  updatedBy?: string;
+}
+
+export interface TenderAddendumLog {
+  id: string;
+  opportunityId: string;
+  type: 'adenda' | 'qa_aclaracion';
+  code: string;
+  date: string;
+  title: string;
+  summary: string;
+  impactOnPriceOrDeadline?: string;
+  createdBy: string;
+}
+
+
+
+
+// --- SPRINT 1.2: MOTOR APU/AIU, VERSIONES CONGELADAS, STAGE GATES & GO/NO-GO ---
+
+export type ApuResourceType = 'mano_obra' | 'material' | 'equipo' | 'subcontrato';
+
+export interface ApuResourceLine {
+  id: string;
+  type: ApuResourceType;
+  description: string;
+  unit: string;
+  performance: number; // Rendimiento por unidad de ítem (ej. h/m, und/m)
+  unitRate: number; // Tarifa o costo unitario base
+  prestacionalFactor?: number; // Factor prestacional real (ej. 1.52 para Colombia)
+  wastePct?: number; // % desperdicio (materiales)
+  subtotal: number;
+}
+
+export interface ApuItem {
+  id: string;
+  code: string;
+  description: string;
+  unit: string;
+  quantity: number;
+  resources: ApuResourceLine[];
+  unitDirectCost: number;
+  totalDirectCost: number;
+}
+
+export interface ApuChapter {
+  id: string;
+  code: string;
+  name: string;
+  items: ApuItem[];
+  chapterDirectCost: number;
+}
+
+export interface AiuConfig {
+  adminPct: number; // % Administración
+  unforeseenPct: number; // % Imprevistos
+  profitPct: number; // % Utilidad
+}
+
+export interface FrozenQuotationVersion {
+  id: string;
+  versionNumber: number;
+  frozenAt: string;
+  frozenBy: string;
+  costBudgetBaseline: number;
+  contractPrice: number;
+  aiu: AiuConfig;
+  chaptersSnapshot: ApuChapter[];
+  notes?: string;
+}
+
+export interface ApuBudget {
+  id: string;
+  opportunityId: string;
+  currency: 'COP' | 'USD' | 'EUR';
+  chapters: ApuChapter[];
+  aiu: AiuConfig;
+  directCostTotal: number;
+  indirectCostTotal: number;
+  costBudgetBaseline: number; // Costo Base Meta (sin utilidad)
+  contractPrice: number; // Precio de Venta Contractual (con AIU)
+  frozenVersions: FrozenQuotationVersion[];
+  updatedAt: string;
+}
+
+export interface StageGateCheck {
+  stage: string;
+  gateName: string;
+  passed: boolean;
+  checkedBy?: string;
+  checkedAt?: string;
+  notes?: string;
+}
+
+export interface GoNoGoCriterion {
+  id: string;
+  label: string;
+  weight: number; // 0..100
+  score: number; // 1..5
+}
+
+export interface GoNoGoAssessment {
+  criteria: GoNoGoCriterion[];
+  totalScore: number; // 0..100
+  threshold: number; // ej. 70
+  decision: 'GO' | 'NO_GO' | 'PENDIENTE';
+  evaluatedAt: string;
+  evaluatedBy: string;
+}
+
+// --- SPRINT 1.3: CONTROL 3 VÍAS, BITÁCORA DIGITAL, ACTAS, SUBCONTRATISTAS & WBS BASELINES ---
+
+export interface SiteLogEntry {
+  id: string;
+  projectId: string;
+  date: string;
+  author: string;
+  weatherCondition: 'Despejado' | 'Lluvia' | 'Viento Fuerte' | 'Tormenta Eléctrica';
+  windSpeedKmh: number;
+  isStandbyClaim: boolean; // Automático si windSpeedKmh > 40
+  gpsCoords?: string;
+  photoUrl?: string;
+  interventoriaSigned: boolean;
+  interventoriaName?: string;
+  notes: string;
+}
+
+export interface ProgressCertificate {
+  id: string;
+  projectId: string;
+  number: string; // ACTA-001
+  periodStart: string;
+  periodEnd: string;
+  grossAmount: number;
+  advanceAmortization: number;
+  retentionAmount: number;
+  netToBill: number;
+  status: 'borrador' | 'aprobada' | 'facturada';
+  createdAt: string;
+  billingDeadline48h: string;
+}
+
+export interface SubcontractorCut {
+  id: string;
+  cutNumber: string;
+  date: string;
+  grossAmount: number;
+  advanceAmortized: number;
+  retentionAmount: number;
+  netPayable: number;
+  status: 'pendiente' | 'pagado' | 'bloqueado_pila';
+}
+
+export interface SubcontractorRecord {
+  id: string;
+  projectId: string;
+  name: string;
+  nit: string;
+  contractAmount: number;
+  advancePaid: number;
+  retentionPct: number;
+  pilaValidUntil: string; // YYYY-MM-DD
+  cuts: SubcontractorCut[];
+}
+
+export interface WbsBaseline {
+  id: string;
+  name: string;
+  frozenAt: string;
+  frozenBy: string;
+  tasksCount: number;
+  totalPlannedHours: number;
+}
+
+// --- SPRINT 1.4: MULTI-BODEGA, TRASLADOS, IMPORTACIONES LANDED COST & COMPUERTA QC ---
+
+export type WarehouseType = 'Central' | 'Taller' | 'Proyecto/Obra' | 'Móvil/Camioneta' | 'Cuarentena' | 'RESPEL';
+
+export interface Warehouse {
+  id: string;
+  code: string;
+  name: string;
+  type: WarehouseType;
+  location: string;
+  active: boolean;
+}
+
+export interface StockBalance {
+  id: string;
+  warehouseId: string;
+  sku: string;
+  productName: string;
+  quantity: number;
+  reservedQty: number;
+  unitCost: number;
+}
+
+export type WarehouseTransferStatus = 'solicitado' | 'en_transito' | 'recibido';
+
+export interface WarehouseTransfer {
+  id: string;
+  transferNumber: string;
+  fromWarehouseId: string;
+  toWarehouseId: string;
+  sku: string;
+  productName: string;
+  quantity: number;
+  status: WarehouseTransferStatus;
+  requestedBy: string;
+  createdAt: string;
+}
+
+export interface OemImportShipment {
+  id: string;
+  blOrAwb: string;
+  supplierName: string;
+  sku: string;
+  quantity: number;
+  fobTotalUSD: number;
+  intlFreightUSD: number;
+  customsTariffCOP: number;
+  localFreightCOP: number;
+  trm: number;
+  totalLandedCostCOP: number;
+  unitLandedCostCOP: number;
+  createdAt: string;
+}
+
+export interface QcQuarantineRecord {
+  id: string;
+  sku: string;
+  productName: string;
+  quantity: number;
+  cert31OrCalibrationRef: string;
+  released: boolean;
+  releasedAt?: string;
+}
+
+export interface SupplierEvaluation {
+  id: string;
+  supplierName: string;
+  otifPct: number; // On-Time In-Full %
+  qualityScore: number; // 1..5
+  evaluatedAt: string;
+}

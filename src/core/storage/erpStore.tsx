@@ -98,7 +98,9 @@ export function recalculateProjectEvm(p: Project): Project {
 
   const contractVal = syncedContractAmount;
   const effectivePlanned = matrixPlanned > 0 ? matrixPlanned : syncedBudgetPV;
-  const eac = Math.max(actualCostAC, effectivePlanned);
+  const matrixCommitted = matrix.reduce((sum: number, row: any) => sum + (Number(row?.committedAmount) || 0), 0);
+  const committedCost = Math.max(matrixCommitted, Number((p as any).committedCostPO || 0));
+  const eac = Math.max(actualCostAC + committedCost, effectivePlanned);
   const computedMarginPct =
     eac > 0 && contractVal > 0 ? Number((((contractVal - eac) / contractVal) * 100).toFixed(2)) : 'N/D';
 
@@ -150,13 +152,37 @@ import {
   UserPreferences,
   InventoryAuditLog,  SstInspectionRecord,  InventoryWriteOffRequest,  JobPosition,  JobApplicationCandidate,} from '../../types';
 import { INITIAL_JOB_POSITIONS } from '../../modules/inteckno/CargosModule';
-import {
-  SEED_USERS,
-  SEED_PARTNERS,
-  SEED_EQUIPMENT,
-  SEED_CONTACTS,
-  SEED_CHAT_GROUPS,
-} from '../../seed/intecknoData';
+
+const DEFAULT_UNAUTHENTICATED_USER: User = {
+  id: 'guest',
+  name: 'Cargando perfil...',
+  email: '',
+  role: 'tecnico_stc',
+  roleLabel: 'Verificando sesión...',
+  department: '',
+  avatar: 'IT',
+  avatarColor: '#00668F',
+  competencies: [],
+  hseqStatus: 'pending',
+  hseqExpiresAt: '',
+  canWorkHeights: false,
+  isActive: true,
+  phone: '',
+  bloodType: 'O+',
+};
+
+const DEFAULT_CHAT_GROUPS: ChatGroup[] = [
+  {
+    id: 'general',
+    name: 'Chat General Inteckno',
+    description: 'Canal institucional para comunicación operativa de toda la empresa',
+    createdBy: 'system',
+    category: 'general',
+    isDirect: false,
+    members: [],
+    createdAt: new Date().toISOString(),
+  },
+];
 import { BusinessRulesEngine } from '../rules/businessRules';
 import { domainEventBus } from '../events/eventBus';
 import { playNotificationSound } from '../../utils/sound';
@@ -165,10 +191,24 @@ import {
   appendDispatchToExcelSalidas,
   appendReturnToExcelEntradas,
 } from '../services/m365Sync';
-import { saveStateToIdb, loadStateFromIdb, clearIdb } from './idbStorage';
+import {
+  saveStateToIdb,
+  loadStateFromIdb,
+  clearIdb,
+} from './idbStorage';
+import { syncFirebaseAuthRoleClaims } from '../services/aiProxyClient';
+import { persistErpStateOfflineSafe, purgeLegacyLocalStorageSnapshot } from './slices/persistenceCache';
+import {
+  GRANULAR_COLLECTIONS,
+  deleteGranularDoc,
+  getNextAtomicConsecutive,
+  upsertGranularDoc,
+} from '../services/granularRepositories';
 import {
   syncUserToCloud,
   loadUsersFromCloud,
+  loadUserByEmailFromCloud,
+  syncUserRoleIndexToCloud,
   subscribeToCloudUsers,
   syncChatMessageToCloud,
   deleteChatMessageFromCloud,
@@ -189,7 +229,15 @@ import {
   unmarkEntityAsDeletedPermanent,
   isEntityDeletedPermanent,
 } from '../services/firestoreSyncService';
-import { recordAuditEvent } from '../services/auditService';
+import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
+import {
+  getFirebaseAuth,
+  provisionFirebaseAuthUser,
+  sendFirebasePasswordReset,
+  changeCurrentFirebasePassword,
+} from '../services/firebaseClient';
+import { recordAuditEvent, loadAuditLogsFromCloud, subscribeToAuditLogs } from '../services/auditService';
+import { loadRbacPoliciesFromCloud, subscribeToRbacPolicies } from '../auth/rbac';
 import { undoRedoService, UserUndoAction, SupportedCollection } from '../services/undoRedoService';
 import { templateManagerService } from '../services/templateManagerService';
 import { createSystemBackup } from '../services/backupService';
@@ -477,14 +525,14 @@ interface ErpState {
 }
 
 export interface ErpContextType extends ErpState {
-  login: (userId: string) => void;
-  logout: () => void;
-  switchUser: (userId: string) => void;
-  authenticate: (emailOrUser: string, password: string) => { success: boolean; user?: User; error?: string };
+  logout: () => Promise<void>;
+  authenticate: (emailOrUser: string, password: string) => Promise<{ success: boolean; user?: User; error?: string }>;
   updateUserProfile: (userId: string, data: Partial<User>) => void;
   updateUserPreferences: (prefs: Partial<UserPreferences>) => void;
-  resetUserPassword: (userId: string, newPassword: string) => void;
-  createUserAccount: (user: Omit<User, 'id'>) => User;
+  resetUserPassword: (userId: string) => Promise<{ success: boolean; error?: string }>;
+  changeOwnPassword: (currentPassword: string, newPassword: string) => Promise<{ success: boolean; error?: string }>;
+  sendPasswordReset: (emailOrUser: string) => Promise<{ success: boolean; error?: string }>;
+  createUserAccount: (user: Omit<User, 'id'>, tempPassword?: string) => User;
   deleteUserAccount: (userId: string) => void;
   toggleUserStatus: (userId: string) => void;
   setActiveModule: (moduleId: string) => void;
@@ -517,6 +565,7 @@ export interface ErpContextType extends ErpState {
   unassignJobPosition: (employeeOrUserId: string) => void;
   deleteJobPosition: (id: string) => void;
   saveCandidate: (cand: JobApplicationCandidate) => void;
+  deleteCandidate: (id: string) => void;
   updateCandidateStage: (id: string, stage: JobApplicationCandidate['stage']) => void;
 
   // CRM & COMERCIAL
@@ -682,6 +731,10 @@ export interface ErpContextType extends ErpState {
   updateEmployee: (id: string, data: Partial<EmployeeRecord>) => void;
   deleteEmployee: (id: string) => void;
   seedEmployeesFromUsers: () => void;
+  upsertEquipment: (eq: EquipmentTool) => void;
+  upsertPurchaseOrderRecord: (po: PurchaseOrder) => void;
+  upsertMilestoneRecord: (m: BillingMilestone) => void;
+  loadDemoSandboxSeeds: () => Promise<{ loaded: boolean; message: string }>;
   requestPayrollNovelty: (novelty: Omit<PayrollNovelty, 'id' | 'status' | 'requestedAt'>) => { success: boolean; id?: string };
   approvePayrollNovelty: (id: string, approverName: string) => void;
   rejectPayrollNovelty: (id: string, approverName: string, reason?: string) => void;
@@ -826,31 +879,17 @@ export function ensureJobPositionForRole(
     updatedAt: new Date().toISOString().split('T')[0],
   };
 
-  // Si este ID o código estuvo antes en la lista de eliminados, rehabilitarlo porque se acaba de asignar o crear
-  try {
-    const rawDel = localStorage.getItem('ITK_DELETED_ENTITY_IDS_V1');
-    if (rawDel) {
-      const parsedDel: string[] = JSON.parse(rawDel);
-      if (Array.isArray(parsedDel)) {
-        const filteredDel = parsedDel.filter(
-          (x) =>
-            String(x).toLowerCase() !== generatedId.toLowerCase() &&
-            String(x).toLowerCase() !== generatedCode.toLowerCase()
-        );
-        if (filteredDel.length !== parsedDel.length) {
-          localStorage.setItem('ITK_DELETED_ENTITY_IDS_V1', JSON.stringify(filteredDel));
-        }
-      }
-    }
-  } catch {}
+  unmarkEntityAsDeletedPermanent([generatedId, generatedCode]);
 
   const updatedPositions = [...currentPositions, newPos];
-  try {
-    localStorage.setItem('itk_job_positions', JSON.stringify(updatedPositions));
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new Event('inteckno:job-positions-updated'));
-    }
-  } catch {}
+  upsertGranularDoc(
+    GRANULAR_COLLECTIONS.jobPositions,
+    { ...newPos, id: newPos.id || generatedId },
+    'erp_hr'
+  ).catch(() => {});
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('inteckno:job-positions-updated'));
+  }
 
   return { jobPosition: newPos, updatedPositions, wasCreated: true };
 }
@@ -896,7 +935,6 @@ export function buildUserFromEmployee(
     department: resolvedDept,
     avatar: existingUser?.avatar || initials,
     avatarColor: existingUser?.avatarColor || '#00668F',
-    password: existingUser?.password || 'Inteckno2026*',
     isActive: isEmpActive ? (existingUser?.isActive ?? true) : false,
     accountStatus: isEmpActive ? (existingUser?.accountStatus || 'activa') : 'suspendida',
     nationalId: emp.documentId || existingUser?.nationalId || '',
@@ -963,14 +1001,14 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [state, setState] = useState<ErpState>(() => {
     const defaultState: ErpState = {
       isAuthenticated: false,
-      currentUser: SEED_USERS[0], // Gustavo Mejía
+      currentUser: DEFAULT_UNAUTHENTICATED_USER,
       activeModuleId: 'proyectos',
-      users: SEED_USERS,
+      users: [],
       projects: [],
       tasks: [],
-      partners: SEED_PARTNERS,
+      partners: [],
       products: [],
-      equipment: SEED_EQUIPMENT,
+      equipment: [],
       purchaseOrders: [],
       requisitions: [],
       milestones: [],
@@ -979,9 +1017,9 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ddrs: [],
       notifications: [],
       opportunities: [],
-      contacts: SEED_CONTACTS,
+      contacts: [],
       chatMessages: [],
-      chatGroups: SEED_CHAT_GROUPS,
+      chatGroups: DEFAULT_CHAT_GROUPS,
       activeChatChannelId: 'general',
       activeChatToast: null,
       activeCalendarToast: null,
@@ -990,116 +1028,70 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       todos: [],
       calendarEvents: [],
       leads: [],
-      employees: buildInitialEmployeesFromUsers(SEED_USERS),
+      employees: [],
       novelties: [],
       remissions: [],
       inventoryAuditLogs: [],
       inventoryWriteOffs: [],
       sstInspections: [],
-      jobPositions: INITIAL_JOB_POSITIONS,
+      jobPositions: [],
       candidates: [],
     };
 
     try {
-      const MOCK_CLEAN_KEY = 'ITK_ERP_PURGED_MOCKS_FINAL_V2';
-      const hasPurged = typeof localStorage !== 'undefined' ? localStorage.getItem(MOCK_CLEAN_KEY) : null;
       const saved = typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEY) : null;
       const sessionSaved = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(SESSION_KEY) : null;
       let activeUser = defaultState.currentUser;
-      let activeAuth = defaultState.isAuthenticated;
+      const activeAuth = false; // Zero-Trust: solo Firebase Auth (onAuthStateChanged) autoriza la sesión activa
 
       if (sessionSaved) {
         try {
           const parsedSession = JSON.parse(sessionSaved);
-          if (parsedSession.currentUser) activeUser = parsedSession.currentUser;
-          if (parsedSession.isAuthenticated !== undefined) activeAuth = parsedSession.isAuthenticated;
+          if (parsedSession.currentUser) {
+            const cleanSessionUser = { ...parsedSession.currentUser };
+            delete cleanSessionUser.password;
+            activeUser = cleanSessionUser;
+          }
         } catch (e) {}
       }
 
-      // Si es la primera vez que se ejecuta con la versión limpia, purgar cualquier dato de prueba previo
-      if (!hasPurged && typeof localStorage !== 'undefined') {
-        localStorage.setItem(MOCK_CLEAN_KEY, 'true');
-        // Limpiar también storages de servicios de facturas y nóminas de prueba
-        localStorage.removeItem('inteckno_radian_electronic_invoices_v1');
-        localStorage.removeItem('inteckno_dian_support_documents_v1');
-        localStorage.removeItem('inteckno_dian_payroll_records_v1');
-        localStorage.removeItem('itk_candidates');
+      if (typeof localStorage !== 'undefined') {
+        purgeLegacyLocalStorageSnapshot();
       }
 
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (!sessionSaved) {
-          if (parsed.currentUser) activeUser = parsed.currentUser;
-          if (parsed.isAuthenticated !== undefined) activeAuth = parsed.isAuthenticated ?? false;
+        if (!sessionSaved && parsed.currentUser) {
+          const cleanParsedUser = { ...parsed.currentUser };
+          delete cleanParsedUser.password;
+          activeUser = cleanParsedUser;
         }
 
-        const seedUsers = defaultState.users.filter((su) => !isEntityDeletedPermanent(su.id, su.email));
-        const mergedUsers: User[] = (parsed.users && Array.isArray(parsed.users) ? parsed.users : seedUsers)
+        const mergedUsers: User[] = (Array.isArray(parsed.users) ? parsed.users : [])
           .filter((u: User) => !isEntityDeletedPermanent(u?.id, u?.email))
-          .map((u: User) => {
-          const seed = seedUsers.find((su) => su.id === u.id || su.email?.toLowerCase() === u.email?.toLowerCase());
-          return {
-            ...seed,
+          .map((u: User) => ({
             ...u,
-            name: u.name || seed?.name || '',
-            nationalId: u.nationalId || (u as any)?.cedula || seed?.nationalId || '',
-            email: u.email || seed?.email || '',
-            jobPositionId: u.jobPositionId || seed?.jobPositionId,
-            jobPosition: u.jobPosition || seed?.jobPosition,
-            role: (u.email === 'sistemas@inteckno.com' ? 'admin_sistemas' : (u.role || seed?.role || 'tecnico_stc')) as User['role'],
-            roleLabel: u.email === 'sistemas@inteckno.com' ? 'Administrador de Sistemas & TI' : (u.roleLabel || seed?.roleLabel || ''),
-            department: u.department || seed?.department || 'Ingeniería y Proyectos',
-            birthDate: u.birthDate || seed?.birthDate,
-            bloodType: u.bloodType || seed?.bloodType || 'O+',
-            phone: u.phone !== undefined ? u.phone : seed?.phone,
-            address: u.address !== undefined ? u.address : seed?.address,
-            city: u.city !== undefined ? u.city : seed?.city,
-            emergencyContactName: u.emergencyContactName !== undefined ? u.emergencyContactName : seed?.emergencyContactName,
-            emergencyContactPhone: u.emergencyContactPhone !== undefined ? u.emergencyContactPhone : seed?.emergencyContactPhone,
-            photoUrl: u.photoUrl !== undefined ? u.photoUrl : (seed?.photoUrl || ''),
-            avatar: u.avatar || seed?.avatar || '',
-            avatarColor: u.avatarColor || seed?.avatarColor || '#0078D4',
-            password: u.password || seed?.password || (u.email === 'sistemas@inteckno.com' ? 'Bruno0129$' : 'Inteckno2026*'),
-            isActive: u.isActive !== undefined ? u.isActive : (seed?.isActive ?? true),
-            preferences: u.preferences || seed?.preferences,
+            name: u.name || '',
+            nationalId: u.nationalId || (u as any)?.cedula || '',
+            email: u.email || '',
+            role: (u.email === 'sistemas@inteckno.com' ? 'admin_sistemas' : (u.role || 'tecnico_stc')) as User['role'],
+            roleLabel: u.email === 'sistemas@inteckno.com' ? 'Administrador de Sistemas & TI' : (u.roleLabel || ''),
+            department: u.department || 'Ingeniería y Proyectos',
+            bloodType: u.bloodType || 'O+',
+            photoUrl: u.photoUrl || '',
+            avatar: u.avatar || '',
+            avatarColor: u.avatarColor || '#0078D4',
+            isActive: u.isActive !== undefined ? u.isActive : true,
             verifiedSkills: u.verifiedSkills || [],
             certifications: u.certifications || [],
-            professionalProfile: u.professionalProfile || seed?.professionalProfile,
-            lucianaImprovementPlan: u.lucianaImprovementPlan || seed?.lucianaImprovementPlan,
-          };
-        });
-
-        seedUsers.forEach((su) => {
-          if (
-            (!isEntityDeletedPermanent(su.id, su.email) || su.email.toLowerCase() === 'sistemas@inteckno.com') &&
-            !mergedUsers.some((mu) => mu.id === su.id || mu.email.toLowerCase() === su.email.toLowerCase())
-          ) {
-            mergedUsers.push(su);
-          }
-        });
-
-        // Garantía absoluta: el usuario Sistemas Inteckno siempre debe estar presente
-        const sistemasSeed = SEED_USERS.find((su) => su.email === 'sistemas@inteckno.com');
-        if (sistemasSeed && !mergedUsers.some((u) => u.email.toLowerCase() === 'sistemas@inteckno.com')) {
-          mergedUsers.unshift(sistemasSeed);
-        }
+          }));
 
         const resolvedActiveUser =
           (activeUser?.id && mergedUsers.find((u) => u.id === activeUser.id)) ||
           mergedUsers[0] ||
           defaultState.currentUser;
 
-        // Si aún no se había purgado en este navegador, retornar estado limpio sin mocks
-        if (!hasPurged) {
-          return {
-            ...defaultState,
-            users: mergedUsers,
-            currentUser: resolvedActiveUser,
-            isAuthenticated: activeAuth,
-          };
-        }
-
-        // Si ya estaba purgado, cargar los registros ingresados por el usuario (filtrando eliminados permanentemente)
+        // Cargar registros saneados sin reinyectar datos ficticios de SEED_*
         return {
           ...defaultState,
           ...parsed,
@@ -1111,9 +1103,9 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           activeCalendarToast: null,
           projects: Array.isArray(parsed.projects) ? parsed.projects.filter((x: any) => !isEntityDeletedPermanent(x?.id)) : [],
           tasks: Array.isArray(parsed.tasks) ? parsed.tasks.filter((x: any) => !isEntityDeletedPermanent(x?.id)) : [],
-          partners: (Array.isArray(parsed.partners) ? parsed.partners : SEED_PARTNERS).filter((x: any) => !isEntityDeletedPermanent(x?.id)),
+          partners: Array.isArray(parsed.partners) ? parsed.partners.filter((x: any) => !isEntityDeletedPermanent(x?.id)) : [],
           products: Array.isArray(parsed.products) ? parsed.products.filter((x: any) => !isEntityDeletedPermanent(x?.id)) : [],
-          equipment: (Array.isArray(parsed.equipment) ? parsed.equipment : SEED_EQUIPMENT).filter((x: any) => !isEntityDeletedPermanent(x?.id)),
+          equipment: Array.isArray(parsed.equipment) ? parsed.equipment.filter((x: any) => !isEntityDeletedPermanent(x?.id)) : [],
           purchaseOrders: Array.isArray(parsed.purchaseOrders) ? parsed.purchaseOrders.filter((x: any) => !isEntityDeletedPermanent(x?.id)) : [],
           requisitions: Array.isArray(parsed.requisitions) ? parsed.requisitions.filter((x: any) => !isEntityDeletedPermanent(x?.id)) : [],
           milestones: Array.isArray(parsed.milestones) ? parsed.milestones.filter((x: any) => !isEntityDeletedPermanent(x?.id)) : [],
@@ -1122,10 +1114,10 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           ddrs: Array.isArray(parsed.ddrs) ? parsed.ddrs.filter((x: any) => !isEntityDeletedPermanent(x?.id)) : [],
           notifications: Array.isArray(parsed.notifications) ? parsed.notifications : [],
           opportunities: Array.isArray(parsed.opportunities) ? parsed.opportunities.filter((x: any) => !isEntityDeletedPermanent(x?.id)) : [],
-          contacts: (Array.isArray(parsed.contacts) ? parsed.contacts : SEED_CONTACTS).filter((x: any) => !isEntityDeletedPermanent(x?.id)),
+          contacts: Array.isArray(parsed.contacts) ? parsed.contacts.filter((x: any) => !isEntityDeletedPermanent(x?.id)) : [],
           chatMessages: Array.isArray(parsed.chatMessages) ? parsed.chatMessages : [],
           chatGroups: sanitizeAndFilterChatGroups(
-            Array.isArray(parsed.chatGroups) ? parsed.chatGroups : SEED_CHAT_GROUPS,
+            Array.isArray(parsed.chatGroups) ? parsed.chatGroups : DEFAULT_CHAT_GROUPS,
             Array.isArray(parsed.projects) ? parsed.projects.filter((x: any) => !isEntityDeletedPermanent(x?.id)) : [],
             true
           ),
@@ -1133,7 +1125,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           todos: Array.isArray(parsed.todos) ? parsed.todos.filter((x: any) => !isEntityDeletedPermanent(x?.id)) : [],
           calendarEvents: Array.isArray(parsed.calendarEvents) ? parsed.calendarEvents.filter((x: any) => !isEntityDeletedPermanent(x?.id)) : [],
           leads: Array.isArray(parsed.leads) ? parsed.leads.filter((x: any) => !isEntityDeletedPermanent(x?.id)) : [],
-          employees: (Array.isArray(parsed.employees) ? parsed.employees : buildInitialEmployeesFromUsers(mergedUsers)).filter(
+          employees: (Array.isArray(parsed.employees) ? parsed.employees : []).filter(
             (x: any) => !isEntityDeletedPermanent(x?.id, x?.email) && !isEntityDeletedPermanent(x?.userId)
           ),
           novelties: Array.isArray(parsed.novelties) ? parsed.novelties.filter((x: any) => !isEntityDeletedPermanent(x?.id)) : [],
@@ -1162,33 +1154,10 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } catch (e) {}
   }, [state.currentUser, state.isAuthenticated]);
 
-  // Persistir concurrentemente en IndexedDB (sin límite de 5MB) y localStorage (con debounce de 400ms para no bloquear el hilo principal)
+  // Persistir caché offline exclusivamente en IndexedDB (cero escritura de estado corporativo en localStorage)
   useEffect(() => {
     const timer = setTimeout(() => {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      } catch (e) {
-        console.warn('Alerta de cuota en localStorage, guardando versión compacta y persistiendo en IndexedDB:', e);
-        try {
-          const lightChat = state.chatMessages.map((m) => {
-            if (m.audioData?.base64 && m.audioData.base64.length > 30000) {
-              return {
-                ...m,
-                audioData: { ...m.audioData, base64: '' },
-                attachment: m.attachment?.base64Data ? { ...m.attachment, base64Data: '' } : m.attachment,
-              };
-            }
-            return m;
-          });
-          localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, chatMessages: lightChat }));
-        } catch (e2) {
-          console.warn('LocalStorage saturado totalmente, confiando en IndexedDB:', e2);
-        }
-      }
-      // Guardar copia durable completa en IndexedDB (sin límite de tamaño)
-      saveStateToIdb(state).catch((err) => {
-        console.warn('Error guardando en IndexedDB:', err);
-      });
+      persistErpStateOfflineSafe(state);
     }, 400);
     return () => clearTimeout(timer);
   }, [state]);
@@ -1233,41 +1202,63 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const remoteModuleFlagsRef = useRef<Record<string, boolean>>({});
   const isCloudLoadedRef = useRef(false);
 
-  // Registro persistente en memoria y almacenamiento local de IDs de mensajes eliminados
-  const deletedChatIdsRef = useRef<Set<string>>((() => {
-    try {
-      const stored = localStorage.getItem('ITK_DELETED_CHAT_IDS');
-      if (stored) {
-        return new Set<string>(JSON.parse(stored));
-      }
-    } catch {}
-    return new Set<string>();
-  })());
+  // Registro en memoria de IDs de mensajes eliminados (la nube guarda el estado definitivo)
+  const deletedChatIdsRef = useRef<Set<string>>(new Set<string>());
 
   // Cargar datos durables desde IndexedDB y suscribirse a Cloud Firestore en tiempo real
   useEffect(() => {
     let isMounted = true;
 
     // Desbloquear y limpiar tombstone accidental de la cuenta de Sistemas Inteckno
-    try {
-      if (typeof localStorage !== 'undefined') {
-        const rawDel = localStorage.getItem('ITK_DELETED_ENTITY_IDS_V1');
-        if (rawDel) {
-          const arr = JSON.parse(rawDel);
-          if (Array.isArray(arr)) {
-            const cleaned = arr.filter((x) => {
-              const s = String(x).toLowerCase().trim();
-              return s !== 'sistemas@inteckno.com' && s !== 'usr-99' && s !== 'emp-usr-99' && s !== 'sistemas';
-            });
-            if (cleaned.length !== arr.length) {
-              localStorage.setItem('ITK_DELETED_ENTITY_IDS_V1', JSON.stringify(cleaned));
-            }
-          }
-        }
-      }
-    } catch {}
+    unmarkEntityAsDeletedPermanent(['sistemas@inteckno.com', 'usr-99', 'emp-usr-99', 'sistemas']);
 
-    // 0. CARGA INICIAL FORZADA DESDE GOOGLE CLOUD FIRESTORE (CLOUD-FIRST):
+    // Zero-Trust Auth Gate: Solo inicia carga y listeners de Firestore tras sesión válida en Firebase Auth
+    const auth = getFirebaseAuth();
+    let cleanupActiveSync: (() => void) | null = null;
+    let lastSyncedEmail: string | null = null;
+
+    const startAuthenticatedCloudSync = (authEmail: string) => {
+      if (cleanupActiveSync) {
+        cleanupActiveSync();
+        cleanupActiveSync = null;
+      }
+      isCloudLoadedRef.current = false;
+
+      let unsubRbac: (() => void) | null = null;
+      let unsubAudit: (() => void) | null = null;
+
+      loadRbacPoliciesFromCloud().catch(() => {});
+      loadAuditLogsFromCloud().catch(() => {});
+      unsubRbac = subscribeToRbacPolicies();
+      unsubAudit = subscribeToAuditLogs(() => {});
+
+      loadUserByEmailFromCloud(authEmail).then((cloudProfile) => {
+        if (!isMounted || !cloudProfile) return;
+        if (cloudProfile.isActive === false || cloudProfile.accountStatus === 'desactivada') {
+          if (auth) signOut(auth).catch(() => {});
+          setState((prev) => ({ ...prev, isAuthenticated: false }));
+          return;
+        }
+        setState((prev) => {
+          const exists = prev.users.some((u) => u.id === cloudProfile.id || u.email?.toLowerCase().trim() === authEmail);
+          const nextUsers = exists
+            ? prev.users.map((u) =>
+                u.id === cloudProfile.id || u.email?.toLowerCase().trim() === authEmail ? { ...u, ...cloudProfile } : u
+              )
+            : [...prev.users, cloudProfile];
+          const targetModule =
+            prev.activeModuleId || cloudProfile?.preferences?.defaultLandingModule || 'proyectos';
+          return {
+            ...prev,
+            users: nextUsers,
+            currentUser: cloudProfile,
+            isAuthenticated: true,
+            activeModuleId: targetModule,
+          };
+        });
+      }).catch(() => {});
+
+      // 0. CARGA INICIAL FORZADA DESDE GOOGLE CLOUD FIRESTORE (CLOUD-FIRST):
     // Garantiza que cualquier navegador, PC o celular descargue la base de datos central antes de cualquier cosa.
     loadAllModulesFromCloud().then((cloudData) => {
       if (!isMounted || !cloudData) return;
@@ -1408,20 +1399,20 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             );
             if (validCloudEmployees.length > 0) {
               next.employees = mergeEntitiesNonDestructive(validCloudEmployees, prev.employees);
-            } else if (!next.employees || next.employees.length === 0) {
-              const autoSeeded = buildInitialEmployeesFromUsers(
-                (next.users && next.users.length > 0 ? next.users : SEED_USERS).filter(
-                  (u) => !isEntityDeletedPermanent(u.id, u.email)
-                )
+            } else if ((!next.employees || next.employees.length === 0) && next.users && next.users.length > 0) {
+              const autoFromCloudUsers = buildInitialEmployeesFromUsers(
+                next.users.filter((u) => !isEntityDeletedPermanent(u.id, u.email))
               );
-              next.employees = autoSeeded;
-              syncModuleToCloud('hr', {
-                employees: autoSeeded,
-                novelties: cloudData.hr.novelties || [],
-                sstInspections: cloudData.hr.sstInspections || [],
-                jobPositions: cloudData.hr.jobPositions || [],
-                candidates: cloudData.hr.candidates || [],
-              }, prev.currentUser?.id || 'USR-01').catch(console.warn);
+              next.employees = autoFromCloudUsers;
+              if (autoFromCloudUsers.length > 0) {
+                syncModuleToCloud('hr', {
+                  employees: autoFromCloudUsers,
+                  novelties: cloudData.hr.novelties || [],
+                  sstInspections: cloudData.hr.sstInspections || [],
+                  jobPositions: cloudData.hr.jobPositions || [],
+                  candidates: cloudData.hr.candidates || [],
+                }, prev.currentUser?.id || 'USR-01').catch(console.warn);
+              }
             }
             hasChanges = true;
           }
@@ -1482,7 +1473,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
         // Reconciliación Analítica Transversal al cargar desde Cloud (SAP/Odoo Single Source of Truth)
         if (Array.isArray(next.projects) && next.projects.length > 0) {
-          const activeTrm = getStoredTRM() || 4150;
+          const activeTrm = getStoredTRM();
           next.projects = next.projects.map((p) =>
             recalculateProjectEvm(
               reconcileProjectAnalyticalCosts(p, {
@@ -1515,16 +1506,21 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       isCloudLoadedRef.current = true;
     });
 
-    // 1. Sincronización automática de usuarios locales hacia la nube de Google Cloud:
-    // Si este dispositivo tiene datos personalizados (foto, RH, teléfono), los sube para que el celular los vea
-    syncLocalCustomUsersToCloud(state.users).catch((err) => {
-      console.warn('[Sync] Auto-sincronización inicial hacia Cloud:', err);
-    });
+    // 1. Sincronización automática de usuarios locales hacia la nube de Google Cloud (solo roles Admin):
+    const authUserObj = state.users.find((u) => u.email?.toLowerCase().trim() === authEmail);
+    const canSyncDirectory = Boolean(
+      authUserObj && ['admin_sistemas', 'gerente_general', 'gerente_administrativa'].includes(authUserObj.role)
+    );
+    if (canSyncDirectory) {
+      syncLocalCustomUsersToCloud(state.users).catch((err) => {
+        console.warn('[Sync] Auto-sincronización inicial hacia Cloud:', err);
+      });
+    }
 
     // 2. Reconciliación con IndexedDB (por si localStorage fue vaciado o recortado)
     loadStateFromIdb<ErpState>().then((idbState) => {
       if (!isMounted || !idbState) return;
-      if (idbState.users && Array.isArray(idbState.users)) {
+      if (idbState.users && Array.isArray(idbState.users) && canSyncDirectory) {
         syncLocalCustomUsersToCloud(idbState.users).catch(() => {});
       }
       setState((prev) => {
@@ -1790,7 +1786,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           });
         }
 
-        const currentTrm = getStoredTRM() || 4200;
+        const currentTrm = getStoredTRM();
         const nextProjects = mergedProjects.map((p: Project) =>
           recalculateProjectEvm(
             reconcileProjectAnalyticalCosts(p, {
@@ -1823,7 +1819,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const nextReqs = Array.isArray(data.requisitions)
           ? mergeEntitiesNonDestructive(data.requisitions, prev.requisitions)
           : prev.requisitions;
-        const currentTrm = getStoredTRM() || 4200;
+        const currentTrm = getStoredTRM();
         const reconciledProjects = prev.projects.map((p) =>
           recalculateProjectEvm(
             reconcileProjectAnalyticalCosts(p, {
@@ -1894,7 +1890,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const nextTimesheets = Array.isArray(data.timesheets) ? mergeEntitiesNonDestructive(data.timesheets, prev.timesheets) : prev.timesheets;
         const nextExpenses = Array.isArray(data.expenses) ? mergeEntitiesNonDestructive(data.expenses, prev.expenses) : prev.expenses;
         const nextRemissions = Array.isArray(data.remissions) ? mergeEntitiesNonDestructive(data.remissions, prev.remissions) : prev.remissions;
-        const currentTrm = getStoredTRM() || 4200;
+        const currentTrm = getStoredTRM();
         const reconciledProjects = prev.projects.map((p) =>
           recalculateProjectEvm(
             reconcileProjectAnalyticalCosts(p, {
@@ -1944,18 +1940,83 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }));
     });
 
+      cleanupActiveSync = () => {
+        if (unsubRbac) unsubRbac();
+        if (unsubAudit) unsubAudit();
+        if (unsubUsers) unsubUsers();
+        if (unsubChat) unsubChat();
+        if (unsubProjects) unsubProjects();
+        if (unsubProcurement) unsubProcurement();
+        if (unsubInventory) unsubInventory();
+        if (unsubKardex) unsubKardex();
+        if (unsubHr) unsubHr();
+        if (unsubOperations) unsubOperations();
+        if (unsubCommercial) unsubCommercial();
+        if (unsubProductivity) unsubProductivity();
+      };
+    };
+
+    const unsubAuth = auth
+      ? onAuthStateChanged(auth, (fbUser) => {
+          if (!isMounted) return;
+          if (!fbUser || !fbUser.email) {
+            lastSyncedEmail = null;
+            if (cleanupActiveSync) {
+              cleanupActiveSync();
+              cleanupActiveSync = null;
+            }
+            isCloudLoadedRef.current = false;
+            try {
+              if (typeof sessionStorage !== 'undefined') {
+                sessionStorage.removeItem(SESSION_KEY);
+              }
+            } catch {}
+            setState((prev) => ({ ...prev, isAuthenticated: false }));
+            return;
+          }
+
+          const cleanEmail = fbUser.email.toLowerCase().trim();
+          setState((prev) => {
+            const localMatch = prev.users.find((u) => u.email?.toLowerCase().trim() === cleanEmail);
+            if (localMatch && (localMatch.isActive === false || localMatch.accountStatus === 'desactivada')) {
+              return prev;
+            }
+            const nextUser =
+              localMatch ||
+              (prev.currentUser?.id !== 'guest'
+                ? prev.currentUser
+                : {
+                    ...prev.currentUser,
+                    name: fbUser.displayName || cleanEmail.split('@')[0] || 'Cargando perfil...',
+                    email: cleanEmail,
+                    roleLabel: 'Sincronizando perfil...',
+                  });
+            const targetModule = prev.isAuthenticated
+              ? prev.activeModuleId
+              : nextUser?.preferences?.defaultLandingModule || prev.activeModuleId || 'proyectos';
+            return {
+              ...prev,
+              currentUser: nextUser,
+              isAuthenticated: true,
+              activeModuleId: targetModule,
+            };
+          });
+
+          if (lastSyncedEmail !== cleanEmail || !cleanupActiveSync) {
+            lastSyncedEmail = cleanEmail;
+            syncFirebaseAuthRoleClaims()
+              .catch(() => {})
+              .finally(() => {
+                if (isMounted) startAuthenticatedCloudSync(cleanEmail);
+              });
+          }
+        })
+      : () => {};
+
     return () => {
       isMounted = false;
-      if (unsubUsers) unsubUsers();
-      if (unsubChat) unsubChat();
-      if (unsubProjects) unsubProjects();
-      if (unsubProcurement) unsubProcurement();
-      if (unsubInventory) unsubInventory();
-      if (unsubKardex) unsubKardex();
-      if (unsubHr) unsubHr();
-      if (unsubOperations) unsubOperations();
-      if (unsubCommercial) unsubCommercial();
-      if (unsubProductivity) unsubProductivity();
+      unsubAuth();
+      if (cleanupActiveSync) cleanupActiveSync();
     };
   }, []);
 
@@ -2250,16 +2311,28 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   }, []);
 
-  const login = useCallback((userId: string) => {
-    setState((prev) => {
-      const user = prev.users.find((u) => u.id === userId) || prev.users[0];
-      const targetModule = user?.preferences?.defaultLandingModule || prev.activeModuleId || 'proyectos';
-      return { ...prev, currentUser: user, isAuthenticated: true, activeModuleId: targetModule };
-    });
-  }, []);
+  const resolveLoginEmail = useCallback(
+    (emailOrUser: string): string => {
+      const cleanInput = (emailOrUser || '').trim().toLowerCase();
+      if (!cleanInput) return '';
+      if (cleanInput.includes('@')) return cleanInput;
+      const localMatch = state.users.find((u) => {
+        const emailLower = u.email.toLowerCase();
+        const usernamePart = emailLower.split('@')[0];
+        const nameLower = u.name.toLowerCase();
+        return usernamePart === cleanInput || nameLower === cleanInput;
+      });
+      if (localMatch?.email) return localMatch.email.toLowerCase().trim();
+      return `${cleanInput}@inteckno.com`;
+    },
+    [state.users]
+  );
 
   const authenticate = useCallback(
-    (emailOrUser: string, pass: string): { success: boolean; user?: User; error?: string } => {
+    async (
+      emailOrUser: string,
+      pass: string
+    ): Promise<{ success: boolean; user?: User; error?: string }> => {
       const cleanInput = (emailOrUser || '').trim().toLowerCase();
       const cleanPass = (pass || '').trim();
 
@@ -2270,66 +2343,117 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return { success: false, error: 'Por favor ingrese su contraseña.' };
       }
 
-      // Buscar por email exacto, username antes del @, o nombre
-      const matchedUser = state.users.find((u) => {
-        const emailLower = u.email.toLowerCase();
-        const usernamePart = emailLower.split('@')[0];
-        const nameLower = u.name.toLowerCase();
-        return (
-          emailLower === cleanInput ||
-          usernamePart === cleanInput ||
-          nameLower === cleanInput ||
-          (cleanInput.includes('@') && emailLower.startsWith(cleanInput))
-        );
-      });
-
-      if (!matchedUser) {
+      const auth = getFirebaseAuth();
+      if (!auth) {
         return {
           success: false,
-          error: 'Usuario o correo no registrado en el ERP de Inteckno.',
+          error: 'Servicio Firebase Auth no disponible. Verifique la conexión a internet.',
         };
       }
 
-      if (matchedUser.isActive === false) {
+      const loginEmail = resolveLoginEmail(cleanInput);
+      const preMatch = state.users.find((u) => u.email?.toLowerCase().trim() === loginEmail);
+      if (preMatch && (preMatch.isActive === false || preMatch.accountStatus === 'desactivada')) {
         return {
           success: false,
           error: 'Esta cuenta de usuario ha sido desactivada. Comuníquese con el Administrador de Sistemas (sistemas@inteckno.com).',
         };
       }
 
-      // Validar contraseña
-      const expectedPassword =
-        matchedUser.password ||
-        (matchedUser.email === 'sistemas@inteckno.com' ? 'Bruno0129$' : 'Inteckno2026*');
+      try {
+        const cred = await signInWithEmailAndPassword(auth, loginEmail, cleanPass);
+        const fbEmail = (cred.user?.email || loginEmail).toLowerCase().trim();
 
-      if (cleanPass !== expectedPassword) {
+        await syncFirebaseAuthRoleClaims().catch(() => {});
+        const cloudUser = await loadUserByEmailFromCloud(fbEmail);
+        const matchedUser =
+          cloudUser ||
+          state.users.find((u) => u.email?.toLowerCase().trim() === fbEmail);
+
+        if (!matchedUser) {
+          await signOut(auth).catch(() => {});
+          return {
+            success: false,
+            error: 'Cuenta autenticada en Firebase Auth, pero sin perfil corporativo en Inteckno ERP. Solicite alta a TI o Talento Humano.',
+          };
+        }
+
+        if (matchedUser.isActive === false || matchedUser.accountStatus === 'desactivada') {
+          await signOut(auth).catch(() => {});
+          return {
+            success: false,
+            error: 'Esta cuenta de usuario ha sido desactivada. Comuníquese con el Administrador de Sistemas (sistemas@inteckno.com).',
+          };
+        }
+
+        const targetModule = matchedUser?.preferences?.defaultLandingModule || 'proyectos';
+        setState((prev) => {
+          const exists = prev.users.some((u) => u.id === matchedUser.id || u.email?.toLowerCase().trim() === fbEmail);
+          const nextUsers = exists
+            ? prev.users.map((u) => (u.id === matchedUser.id || u.email?.toLowerCase().trim() === fbEmail ? { ...u, ...matchedUser } : u))
+            : [...prev.users, matchedUser];
+          return {
+            ...prev,
+            users: nextUsers,
+            currentUser: matchedUser,
+            isAuthenticated: true,
+            activeModuleId: targetModule,
+          };
+        });
+
+        try {
+          if (typeof sessionStorage !== 'undefined') {
+            sessionStorage.setItem(
+              SESSION_KEY,
+              JSON.stringify({ currentUser: matchedUser, isAuthenticated: true })
+            );
+          }
+        } catch {}
+
+        recordAuditEvent({
+          action: 'user_login',
+          module: 'usuarios',
+          performedByUserId: matchedUser.id,
+          performedByName: matchedUser.name,
+          targetUserId: matchedUser.id,
+          targetUserName: matchedUser.name,
+          details: `Inicio de sesión autenticado vía Firebase Auth (${fbEmail})`,
+        }).catch(() => {});
+
+        return { success: true, user: matchedUser };
+      } catch (err: any) {
+        const code = err?.code || '';
+        if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
+          return {
+            success: false,
+            error: 'Credenciales inválidas. Verifique su correo corporativo y contraseña, o use "¿Olvidaste tu contraseña?".',
+          };
+        }
+        if (code === 'auth/user-disabled') {
+          return {
+            success: false,
+            error: 'Esta cuenta ha sido deshabilitada en Firebase Auth. Contacte a Sistemas (sistemas@inteckno.com).',
+          };
+        }
+        if (code === 'auth/too-many-requests') {
+          return {
+            success: false,
+            error: 'Demasiados intentos fallidos temporales. Espere unos minutos o restablezca su contraseña.',
+          };
+        }
+        if (code === 'auth/network-request-failed') {
+          return {
+            success: false,
+            error: 'Sin conexión de red para autenticar contra Firebase Auth.',
+          };
+        }
         return {
           success: false,
-          error: 'Contraseña incorrecta. Por favor verifique sus datos o solicite reseteo a Sistemas.',
+          error: err?.message || 'Error al validar credenciales en Firebase Auth.',
         };
       }
-
-      // Autenticación correcta
-      const targetModule = matchedUser?.preferences?.defaultLandingModule || 'proyectos';
-      setState((prev) => ({
-        ...prev,
-        currentUser: matchedUser,
-        isAuthenticated: true,
-        activeModuleId: targetModule,
-      }));
-
-      try {
-        if (typeof sessionStorage !== 'undefined') {
-          sessionStorage.setItem(
-            SESSION_KEY,
-            JSON.stringify({ currentUser: matchedUser, isAuthenticated: true })
-          );
-        }
-      } catch (e) {}
-
-      return { success: true, user: matchedUser };
     },
-    [state.users]
+    [resolveLoginEmail, state.users]
   );
 
   const updateUserProfile = useCallback((userId: string, data: Partial<User>) => {
@@ -2424,35 +2548,77 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [state.currentUser, updateUserProfile]
   );
 
-  const resetUserPassword = useCallback((userId: string, newPassword: string) => {
-    setState((prev) => {
-      let targetUser: User | null = null;
-      const updatedUsers = prev.users.map((u) => {
-        if (u.id === userId) {
-          targetUser = { ...u, password: newPassword };
-          return targetUser;
-        }
-        return u;
-      });
-
-      const updatedCurrent =
-        prev.currentUser.id === userId ? { ...prev.currentUser, password: newPassword } : prev.currentUser;
-
-      if (targetUser) {
-        syncUserToCloud(targetUser).catch((err) => {
-          console.warn('[CloudSync] Error sincronizando cambio de clave:', err);
-        });
+  const resetUserPassword = useCallback(
+    async (userId: string): Promise<{ success: boolean; error?: string }> => {
+      const targetUser = state.users.find((u) => u.id === userId);
+      if (!targetUser?.email) {
+        return { success: false, error: 'El usuario seleccionado no tiene un correo corporativo válido.' };
       }
 
-      return {
-        ...prev,
-        users: updatedUsers,
-        currentUser: updatedCurrent,
-      };
-    });
-  }, []);
+      const res = await sendFirebasePasswordReset(targetUser.email);
+      if (!res.success) {
+        return res;
+      }
 
-  const createUserAccount = useCallback((userData: Omit<User, 'id'>): User => {
+      const updatedUser: User = { ...targetUser, forcePasswordChange: true };
+      setState((prev) => ({
+        ...prev,
+        users: prev.users.map((u) => (u.id === userId ? updatedUser : u)),
+        currentUser: prev.currentUser.id === userId ? updatedUser : prev.currentUser,
+      }));
+
+      syncUserToCloud(updatedUser).catch((err) => {
+        console.warn('[CloudSync] Error marcando cambio de clave obligatorio:', err);
+      });
+
+      recordAuditEvent({
+        action: 'password_reset',
+        module: 'usuarios',
+        performedByUserId: state.currentUser.id,
+        performedByName: state.currentUser.name,
+        targetUserId: targetUser.id,
+        targetUserName: targetUser.name,
+        details: `Envío de correo oficial de restablecimiento Firebase Auth a ${targetUser.email}`,
+      }).catch(() => {});
+
+      return { success: true };
+    },
+    [state.users, state.currentUser.id, state.currentUser.name]
+  );
+
+  const changeOwnPassword = useCallback(
+    async (currentPassword: string, newPassword: string): Promise<{ success: boolean; error?: string }> => {
+      const res = await changeCurrentFirebasePassword(currentPassword, newPassword);
+      if (!res.success) return res;
+
+      updateUserProfile(state.currentUser.id, { forcePasswordChange: false });
+      recordAuditEvent({
+        action: 'password_reset',
+        module: 'usuarios',
+        performedByUserId: state.currentUser.id,
+        performedByName: state.currentUser.name,
+        targetUserId: state.currentUser.id,
+        targetUserName: state.currentUser.name,
+        details: 'Actualización personal de contraseña en Firebase Auth mediante reautenticación',
+      }).catch(() => {});
+
+      return { success: true };
+    },
+    [state.currentUser.id, state.currentUser.name, updateUserProfile]
+  );
+
+  const sendPasswordReset = useCallback(
+    async (emailOrUser: string): Promise<{ success: boolean; error?: string }> => {
+      const targetEmail = resolveLoginEmail(emailOrUser);
+      if (!targetEmail || !targetEmail.includes('@')) {
+        return { success: false, error: 'Ingrese un correo corporativo válido.' };
+      }
+      return sendFirebasePasswordReset(targetEmail);
+    },
+    [resolveLoginEmail]
+  );
+
+  const createUserAccount = useCallback((userData: Omit<User, 'id'>, tempPassword?: string): User => {
     const newId = `USR-${Math.floor(100 + Math.random() * 900)}`;
     const initials = (userData.name || '')
       .split(' ')
@@ -2468,7 +2634,6 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       employeeId: empCode,
       avatar: userData.avatar || initials || 'IT',
       avatarColor: userData.avatarColor || '#00668F',
-      password: userData.password || 'Inteckno2026*',
       isActive: userData.isActive !== undefined ? userData.isActive : true,
       hseqStatus: userData.hseqStatus || 'valid',
       hseqExpiresAt: userData.hseqExpiresAt || '2028-12-31',
@@ -2491,6 +2656,16 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     syncUserToCloud(newUser).catch((err) => {
       console.warn('[CloudSync] Error sincronizando nuevo usuario:', err);
     });
+    if (newUser.email && newUser.role) {
+      syncUserRoleIndexToCloud(newUser.email, newUser.role, newUser.id, newUser.isActive !== false).catch(() => {});
+    }
+    if (tempPassword && tempPassword.length >= 8 && newUser.email) {
+      provisionFirebaseAuthUser(newUser.email, tempPassword).then((res) => {
+        if (!res.success && res.error) {
+          console.warn('[FirebaseAuth] Aviso aprovisionando cuenta:', res.error);
+        }
+      }).catch(() => {});
+    }
 
     setState((prev) => {
       // Filtrar por si ya existía algún registro con el mismo ID o email para evitar duplicados
@@ -2513,13 +2688,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         employees: nextEmployees,
       };
 
-      try {
-        if (typeof localStorage !== 'undefined') {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
-        }
-      } catch (err) {
-        console.warn('[ErpStore] Error guardando usuario en localStorage:', err);
-      }
+      saveStateToIdb(nextState).catch(() => {});
 
       return nextState;
     });
@@ -2619,21 +2788,32 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   }, []);
 
-  const logout = useCallback(() => {
+  const logout = useCallback(async () => {
+    const actorId = state.currentUser?.id;
+    const actorName = state.currentUser?.name;
+    const actorEmail = state.currentUser?.email;
+    if (actorId) {
+      await recordAuditEvent({
+        action: 'user_logout',
+        module: 'usuarios',
+        performedByUserId: actorId,
+        performedByName: actorName,
+        targetUserId: actorId,
+        targetUserName: actorName,
+        details: `Cierre de sesión de ${actorEmail || actorId}`,
+      }).catch(() => {});
+    }
+    const auth = getFirebaseAuth();
+    if (auth) {
+      await signOut(auth).catch(() => {});
+    }
     setState((prev) => ({ ...prev, isAuthenticated: false }));
     try {
       if (typeof sessionStorage !== 'undefined') {
         sessionStorage.removeItem(SESSION_KEY);
       }
     } catch (e) {}
-  }, []);
-
-  const switchUser = useCallback((userId: string) => {
-    setState((prev) => {
-      const user = prev.users.find((u) => u.id === userId) || prev.users[0];
-      return { ...prev, currentUser: user, isAuthenticated: true };
-    });
-  }, []);
+  }, [state.currentUser?.id, state.currentUser?.name, state.currentUser?.email]);
 
   const CANONICAL_MODULE_MAP: Record<string, string> = {
     projects: 'proyectos',
@@ -2662,8 +2842,8 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     almacen: 'inventario',
     bodega: 'inventario',
     stock: 'inventario',
-    'codigo-barras': 'codigo-barras',
-    barcode: 'codigo-barras',
+    'codigo-barras': 'inventario',
+    barcode: 'inventario',
     requisitions: 'requisiciones',
     requisiciones: 'requisiciones',
     solped: 'requisiciones',
@@ -2799,6 +2979,10 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const nextChatMessages = prev.chatMessages.filter((m) => !linkedGroupIds.includes(m.channel));
 
         if (isCloudLoadedRef.current) {
+          deleteGranularDoc(GRANULAR_COLLECTIONS.projects, id).catch(console.warn);
+          prev.tasks
+            .filter((t) => t.projectId === id)
+            .forEach((t) => deleteGranularDoc(GRANULAR_COLLECTIONS.tasks, t.id).catch(console.warn));
           syncModuleToCloud(
             'productivity',
             {
@@ -2839,14 +3023,20 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           previousData: target,
         });
       }
+      deleteGranularDoc(GRANULAR_COLLECTIONS.opportunities, id).catch(console.warn);
       setState((prev) => ({
         ...prev,
         opportunities: prev.opportunities.filter((o) => o.id !== id),
         // Eliminación en cascada de contactos creados exclusivamente por esta oportunidad para evitar contactos huérfanos
         contacts: prev.contacts.filter((c) => {
-          if (c.opportunityId === id) return false;
-          if (target?.code && c.opportunityCode === target.code) return false;
-          if (target?.code && c.notes?.includes(`desde la oportunidad ${target.code}`)) return false;
+          const shouldRemove =
+            c.opportunityId === id ||
+            Boolean(target?.code && c.opportunityCode === target.code) ||
+            Boolean(target?.code && c.notes?.includes(`desde la oportunidad ${target.code}`));
+          if (shouldRemove) {
+            deleteGranularDoc(GRANULAR_COLLECTIONS.contacts, c.id).catch(console.warn);
+            return false;
+          }
           return true;
         }),
       }));
@@ -2870,6 +3060,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           previousData: target,
         });
       }
+      deleteGranularDoc(GRANULAR_COLLECTIONS.contacts, id).catch(console.warn);
       setState((prev) => ({
         ...prev,
         contacts: prev.contacts.filter((c) => c.id !== id),
@@ -2882,6 +3073,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const deletePurchaseOrder = useCallback(
     (id: string) => {
       markEntityAsDeletedPermanent([id]);
+      deleteGranularDoc(GRANULAR_COLLECTIONS.purchaseOrders, id).catch(console.warn);
       const target = state.purchaseOrders.find((po) => po.id === id);
       if (target && state.currentUser) {
         undoRedoService.recordAction({
@@ -3024,14 +3216,6 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           po.id === id ? { ...po, ...data } : po
         );
 
-        // Blindaje Síncrono Inmediato (Regla 14 - inteckno_data_guardian):
-        try {
-          if (typeof localStorage !== 'undefined') {
-            const currentState = { ...prev, purchaseOrders: nextPOs, projects: updatedProjects };
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(currentState));
-          }
-        } catch (err) {}
-
         saveStateToIdb({ ...prev, purchaseOrders: nextPOs, projects: updatedProjects }).catch(console.warn);
 
         syncModuleToCloud('procurement', {
@@ -3069,6 +3253,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           previousData: target,
         });
       }
+      deleteGranularDoc(GRANULAR_COLLECTIONS.requisitions, id).catch(console.warn);
       setState((prev) => ({
         ...prev,
         requisitions: prev.requisitions.filter((r) => r.id !== id),
@@ -3106,6 +3291,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const deletePartner = useCallback(
     (id: string) => {
       markEntityAsDeletedPermanent([id]);
+      deleteGranularDoc(GRANULAR_COLLECTIONS.partners, id).catch(console.warn);
       setState((prev) => ({
         ...prev,
         partners: prev.partners.filter((p) => p.id !== id),
@@ -3118,6 +3304,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const deleteExpense = useCallback(
     (id: string) => {
       markEntityAsDeletedPermanent([id]);
+      deleteGranularDoc(GRANULAR_COLLECTIONS.expenses, id).catch(console.warn);
       const target = state.expenses.find((e) => e.id === id);
       if (target && state.currentUser) {
         undoRedoService.recordAction({
@@ -3142,7 +3329,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setState((prev) => {
         let updatedProjects = prev.projects;
         if (target && (target.projectId || target.projectCode) && (target.status === 'approved' || target.status === 'legalized')) {
-          const expTrm = getStoredTRM() || 4150.00;
+          const expTrm = getStoredTRM();
           const costCOP = target.currency === 'USD'
             ? Math.round((target.amount || 0) * expTrm)
             : target.currency === 'EUR'
@@ -3280,6 +3467,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const deleteDDR = useCallback(
     (id: string) => {
       markEntityAsDeletedPermanent([id]);
+      deleteGranularDoc(GRANULAR_COLLECTIONS.ddrs, id).catch(console.warn);
       setState((prev) => ({
         ...prev,
         ddrs: prev.ddrs.filter((d) => d.id !== id),
@@ -3292,6 +3480,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const deleteMilestone = useCallback(
     (id: string) => {
       markEntityAsDeletedPermanent([id]);
+      deleteGranularDoc(GRANULAR_COLLECTIONS.milestones, id).catch(console.warn);
       const target = state.milestones.find((m) => m.id === id);
       setState((prev) => {
         const updatedProjects = target?.projectId
@@ -3358,6 +3547,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (targetUser) {
           deleteUserFromCloud(targetUser.id, targetUser.email).catch(console.warn);
         }
+        deleteGranularDoc(GRANULAR_COLLECTIONS.employees, id).catch(console.warn);
 
         syncModuleToCloud('hr', {
           employees: nextEmployees,
@@ -3462,7 +3652,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         endDate: customData?.endDate || opp.expectedCloseDate,
         location: customData?.location || `${opp.country} (En sitio)`,
         costCenter: customData?.costCenter || `CC-${projectCode}`,
-        budgetPV: customData?.budgetPV || (customData?.contractAmount ? customData.contractAmount : opp.estimatedValueUSD * (getStoredTRM() || 4150.00)),
+        budgetPV: customData?.budgetPV || (customData?.contractAmount ? customData.contractAmount : opp.estimatedValueUSD * (getStoredTRM())),
         actualCostAC: 0,
         committedCostPO: 0,
         earnedValueEV: 0,
@@ -3526,7 +3716,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           title: m.name || `Hito ${idx + 1}: Facturación contractual`,
           percentage: m.percentage,
           amountCOP: m.amount,
-          amountUSD: Math.round(m.amount / (getStoredTRM() || 4150.00)),
+          amountUSD: Math.round(m.amount / (getStoredTRM())),
           dueDate: newProject.endDate,
           acceptanceActSigned: false,
           invoiceIssued: m.status === 'invoiced' || m.status === 'paid',
@@ -3546,7 +3736,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             title: `Hito 1: Facturación contractual - ${newProject.name}`,
             percentage: 100,
             amountCOP: initialContractCOP,
-            amountUSD: Math.round(initialContractCOP / (getStoredTRM() || 4150.00)),
+            amountUSD: Math.round(initialContractCOP / (getStoredTRM())),
             dueDate: newProject.endDate,
             acceptanceActSigned: false,
             invoiceIssued: false,
@@ -3700,14 +3890,6 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setState((prev) => {
         const nextProjects = [newProject, ...prev.projects];
 
-        // Persistencia inmediata local síncrona
-        try {
-          if (typeof localStorage !== 'undefined') {
-            const currentState = { ...prev, projects: nextProjects };
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(currentState));
-          }
-        } catch (err) {}
-
         // Persistencia inmediata durable en IndexedDB
         saveStateToIdb({ ...prev, projects: nextProjects }).catch(console.warn);
 
@@ -3833,6 +4015,25 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ...prev,
         ddrs: [newDdr, ...prev.ddrs],
       }));
+
+      // Asignación atómica transaccional en servidor (`counters/DDR`) para evitar colisiones simultáneas
+      getNextAtomicConsecutive({
+        counterKey: 'DDR',
+        prefix: 'DDR',
+        minSeedValue: count - 1,
+        padLength: 3,
+        includeYear: true,
+        actorId: ddrData.reporterId || 'system',
+      })
+        .then(({ formattedCode }) => {
+          const finalDdr = { ...newDdr, reportNumber: formattedCode };
+          setState((prev) => ({
+            ...prev,
+            ddrs: prev.ddrs.map((d) => (d.id === ddrId ? { ...d, reportNumber: formattedCode } : d)),
+          }));
+          upsertGranularDoc(GRANULAR_COLLECTIONS.ddrs, finalDdr, ddrData.reporterId || 'system').catch(() => {});
+        })
+        .catch(() => {});
     },
     [state.ddrs.length, notify]
   );
@@ -3898,7 +4099,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const laborRates = getLaborRates();
         const LABOR_BURDEN_FACTOR = laborRates.factorPrestacional;
         const MONTHLY_LEGAL_HOURS = laborRates.divisorMensual;
-        const projectTrmForCost = getStoredTRM() || 4150.00;
+        const projectTrmForCost = getStoredTRM();
         let hourlyRateCOP = targetTs.hourlyRateCOP || 0;
         if (!hourlyRateCOP) {
           if (employeeRecord?.baseSalaryCOP && employeeRecord.baseSalaryCOP > 0) {
@@ -4035,12 +4236,12 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const createPurchaseOrder = useCallback(
     (poData: Omit<PurchaseOrder, 'id' | 'orderNumber' | 'status' | 'gmApproved'>) => {
       const count = state.purchaseOrders.length + 1;
-      const orderNumber = `PO-2026-${String(count).padStart(3, '0')}`;
+      const orderNumber = `PO-${new Date().getFullYear()}-${String(count).padStart(3, '0')}`;
 
       const currentTrm = getStoredTRM();
       const totalUSD = poData.currency === 'USD'
         ? (poData.totalAmountUSD || 0)
-        : Math.round((poData.totalAmountCOP || 0) / (currentTrm || 4150));
+        : Math.round((poData.totalAmountCOP || 0) / (currentTrm || getStoredTRM()));
       const requiresGM = false;
 
       const newPo: PurchaseOrder = {
@@ -4050,6 +4251,37 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         status: 'ordered',
         gmApproved: true,
       };
+
+      getNextAtomicConsecutive({
+        counterKey: 'OC',
+        prefix: 'PO',
+        minSeedValue: count - 1,
+        padLength: 3,
+        includeYear: true,
+        actorId: state.currentUser?.id || 'system',
+      })
+        .then(({ formattedCode }) => {
+          setState((prev) => {
+            const targetPo = prev.purchaseOrders.find((p) => p.id === newPo.id);
+            const nextPOs = prev.purchaseOrders.map((p) =>
+              p.id === newPo.id ? { ...p, orderNumber: formattedCode } : p
+            );
+            const nextReqs = poData.originRequisitionId
+              ? prev.requisitions.map((r) =>
+                  r.id === poData.originRequisitionId ? { ...r, generatedPoNumber: formattedCode } : r
+                )
+              : prev.requisitions;
+            if (targetPo) {
+              upsertGranularDoc(
+                GRANULAR_COLLECTIONS.purchaseOrders,
+                { ...targetPo, orderNumber: formattedCode },
+                prev.currentUser?.id
+              ).catch(() => {});
+            }
+            return { ...prev, purchaseOrders: nextPOs, requisitions: nextReqs };
+          });
+        })
+        .catch(() => {});
 
       setState((prev) => {
         // 1. Vincular Requisición de Origen (SOLPED) si aplica
@@ -4120,14 +4352,6 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         });
 
         const nextPOs = [newPo, ...prev.purchaseOrders];
-
-        // Blindaje Inmediato Síncrono (Regla 14 - inteckno_data_guardian):
-        try {
-          if (typeof localStorage !== 'undefined') {
-            const currentState = { ...prev, purchaseOrders: nextPOs, requisitions: updatedReqs, projects: updatedProjects };
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(currentState));
-          }
-        } catch (err) {}
 
         // Persistencia inmediata durable en IndexedDB
         saveStateToIdb({ ...prev, purchaseOrders: nextPOs, requisitions: updatedReqs, projects: updatedProjects }).catch(console.warn);
@@ -4641,7 +4865,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const createRequisition = useCallback(
     (reqData: Omit<InternalRequisition, 'id' | 'reqNumber' | 'createdAt'> & { status?: InternalRequisition['status'] }) => {
       const count = state.requisitions.length + 1;
-      const reqNumber = `REQ-2026-${String(count).padStart(3, '0')}`;
+      const reqNumber = `REQ-${new Date().getFullYear()}-${String(count).padStart(3, '0')}`;
       const newReq: InternalRequisition = {
         ...reqData,
         id: `REQ-${Date.now()}`,
@@ -4649,16 +4873,31 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         status: reqData.status || 'draft',
         createdAt: new Date().toISOString().split('T')[0],
       };
+
+      getNextAtomicConsecutive({
+        counterKey: 'SOLPED',
+        prefix: 'REQ',
+        minSeedValue: count - 1,
+        padLength: 3,
+        includeYear: true,
+        actorId: state.currentUser?.id || 'system',
+      })
+        .then(({ formattedCode }) => {
+          setState((prev) => ({
+            ...prev,
+            requisitions: prev.requisitions.map((r) =>
+              r.id === newReq.id ? { ...r, reqNumber: formattedCode } : r
+            ),
+          }));
+          upsertGranularDoc(
+            GRANULAR_COLLECTIONS.requisitions,
+            { ...newReq, reqNumber: formattedCode },
+            state.currentUser?.id
+          ).catch(() => {});
+        })
+        .catch(() => {});
       setState((prev) => {
         const nextReqs = [newReq, ...prev.requisitions];
-
-        // Blindaje Inmediato Síncrono (Regla 14 - inteckno_data_guardian):
-        try {
-          if (typeof localStorage !== 'undefined') {
-            const currentState = { ...prev, requisitions: nextReqs };
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(currentState));
-          }
-        } catch (err) {}
 
         // Persistencia inmediata durable en IndexedDB
         saveStateToIdb({ ...prev, requisitions: nextReqs }).catch(console.warn);
@@ -4699,14 +4938,6 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     (id: string, data: Partial<InternalRequisition>) => {
       setState((prev) => {
         const nextReqs = prev.requisitions.map((r) => (r.id === id ? { ...r, ...data } : r));
-
-        // Blindaje Síncrono Inmediato (Regla 14 - inteckno_data_guardian):
-        try {
-          if (typeof localStorage !== 'undefined') {
-            const currentState = { ...prev, requisitions: nextReqs };
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(currentState));
-          }
-        } catch (err) {}
 
         saveStateToIdb({ ...prev, requisitions: nextReqs }).catch(console.warn);
 
@@ -4855,6 +5086,20 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const prj = state.projects.find((p) => p.id === projectId);
       const targetUsr = state.users.find((u) => u.id === userId);
 
+      if (
+        tool &&
+        (tool.status === 'pendiente_verificacion_metrologica' ||
+          !tool.isCalibrated ||
+          (tool.calibrationExpiry && new Date(tool.calibrationExpiry).getTime() < Date.now()))
+      ) {
+        notify(
+          'urgent',
+          'Bloqueo Metrológico (ISO/IEC 17025)',
+          `El equipo ${tool.name} (${tool.code}) está en cuarentena metrológica o con certificado vencido. No puede asignarse hasta registrar calibración vigente.`
+        );
+        return { success: false };
+      }
+
       setState((prev) => ({
         ...prev,
         equipment: prev.equipment.map((t) =>
@@ -4974,7 +5219,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
 
       const count = state.remissions.length + 1;
-      const remissionNumber = `REM-OUT-2026-${String(count).padStart(3, '0')}`;
+      const remissionNumber = `REM-OUT-${new Date().getFullYear()}-${String(count).padStart(3, '0')}`;
       const totalDispatched = remData.items.reduce((acc, it) => acc + (Number(it.qtyDispatched) || 0), 0);
 
       const newRemission: DispatchRemission = {
@@ -5002,6 +5247,29 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           };
         }),
       };
+
+      getNextAtomicConsecutive({
+        counterKey: 'REM',
+        prefix: 'REM-OUT',
+        minSeedValue: count - 1,
+        padLength: 3,
+        includeYear: true,
+        actorId: remData.responsibleTechnicianId || 'system',
+      })
+        .then(({ formattedCode }) => {
+          setState((prev) => ({
+            ...prev,
+            remissions: prev.remissions.map((r) =>
+              r.id === newRemission.id ? { ...r, remissionNumber: formattedCode } : r
+            ),
+          }));
+          upsertGranularDoc(
+            GRANULAR_COLLECTIONS.remissions,
+            { ...newRemission, remissionNumber: formattedCode },
+            remData.responsibleTechnicianId
+          ).catch(() => {});
+        })
+        .catch(() => {});
 
       // Descontar inventario de cada producto despachado y registrar auditoría forense con IDs relacionales
       setState((prev) => {
@@ -5048,7 +5316,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         // Calcular valor de materiales consumibles / repuestos despachados directamente al proyecto
         let dispatchTotalCOP = 0;
         let dispatchTotalUSD = 0;
-        const currentTrmVal = getStoredTRM() || 4150.00;
+        const currentTrmVal = getStoredTRM();
         const consumedItemsDesc: string[] = [];
 
         remData.items.forEach((it) => {
@@ -5449,7 +5717,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
         // Si el gasto está imputado a un Proyecto y no es una recarga/depósito de caja, inyectar en la Matriz de Costos del Proyecto
         if (targetExp && (targetExp.projectId || targetExp.projectCode) && targetExp.movementType !== 'deposito') {
-          const expTrm = getStoredTRM() || 4150.00;
+          const expTrm = getStoredTRM();
           const amountCOP = targetExp.currency === 'USD'
             ? Math.round((targetExp.amount || 0) * expTrm)
             : targetExp.currency === 'EUR'
@@ -5988,14 +6256,14 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const targetGroup = state.chatGroups.find((g) => g.id === targetChannel);
       const channelName = targetGroup ? targetGroup.name : 'Chat General';
 
-      let sender = SEED_USERS.find((u) => u.id !== state.currentUser.id);
+      let sender = state.users.find((u) => u.id !== state.currentUser.id);
       if (targetGroup?.isDirect) {
         const otherId = targetGroup.members.find((m) => m !== state.currentUser.id);
-        const partner = SEED_USERS.find((u) => u.id === otherId);
+        const partner = state.users.find((u) => u.id === otherId);
         if (partner) sender = partner;
       }
 
-      if (!sender) sender = SEED_USERS[1];
+      if (!sender) sender = state.users[0] || state.currentUser;
 
       const sampleReplies = [
         'Copiado. Recibido el reporte, procedo con la validación de campo.',
@@ -6269,36 +6537,10 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       };
     }
 
-    // Fallback con storage event
-    const handleStorage = (e: StorageEvent) => {
-      if (e.key === STORAGE_KEY && e.newValue) {
-        try {
-          const parsed = JSON.parse(e.newValue);
-          if (parsed.chatMessages) {
-            setState((prev) => {
-              const existingIds = new Set(prev.chatMessages.map((m) => m.id));
-              const newMsgs = parsed.chatMessages.filter(
-                (m: ChatMessage) => !existingIds.has(m.id)
-              );
-              if (newMsgs.length === 0) return prev;
-              return {
-                ...prev,
-                chatMessages: [...prev.chatMessages, ...newMsgs],
-                chatGroups: parsed.chatGroups || prev.chatGroups,
-              };
-            });
-          }
-        } catch (err) {}
-      }
-    };
-
-    window.addEventListener('storage', handleStorage);
-
     return () => {
       if (bc) {
         bc.close();
       }
-      window.removeEventListener('storage', handleStorage);
     };
   }, [
     state.currentUser.id,
@@ -6364,12 +6606,8 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         deletedChatIdsRef.current.add(m.id);
         deleteChatMessageFromCloud(m.id).catch(() => {});
       });
-      try {
-        localStorage.setItem(
-          'ITK_DELETED_CHAT_IDS',
-          JSON.stringify(Array.from(deletedChatIdsRef.current).slice(-300))
-        );
-      } catch {}
+
+      deleteGranularDoc(GRANULAR_COLLECTIONS.chatGroups, groupId).catch(console.warn);
 
       setState((prev) => {
         const nextGroups = prev.chatGroups.filter((g) => g.id !== groupId);
@@ -6511,14 +6749,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const deleteChatMessage = useCallback(
     (id: string) => {
-      // Registrar ID en conjunto de eliminados persistente
       deletedChatIdsRef.current.add(id);
-      try {
-        localStorage.setItem(
-          'ITK_DELETED_CHAT_IDS',
-          JSON.stringify(Array.from(deletedChatIdsRef.current).slice(-200))
-        );
-      } catch {}
 
       setState((prev) => ({
         ...prev,
@@ -6550,14 +6781,6 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const deleteChatMessageForMe = useCallback(
     (id: string, userId?: string) => {
       const targetUserId = userId || state.currentUser.id;
-
-      try {
-        const storageKey = `ITK_DELETED_FOR_ME_${targetUserId}`;
-        const raw = localStorage.getItem(storageKey);
-        const set = new Set<string>(raw ? JSON.parse(raw) : []);
-        set.add(id);
-        localStorage.setItem(storageKey, JSON.stringify(Array.from(set).slice(-500)));
-      } catch {}
 
       let targetMsg: ChatMessage | null = null;
       setState((prev) => {
@@ -6632,13 +6855,15 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               previousData: docToDelete,
             });
           }
-          try {
-            const raw = localStorage.getItem('inteckno_deleted_documents_history');
-            const history = raw ? JSON.parse(raw) : [];
-            const updated = [docToDelete, ...history.filter((h: any) => h.id !== id)].slice(0, 50);
-            localStorage.setItem('inteckno_deleted_documents_history', JSON.stringify(updated));
-          } catch (e) {}
+          createSystemBackup(
+            'documents',
+            `Eliminación de documento ${docToDelete.title}`,
+            docToDelete,
+            state.currentUser?.id || 'system',
+            state.currentUser?.name || 'Sistema'
+          ).catch(() => {});
         }
+        deleteGranularDoc(GRANULAR_COLLECTIONS.documents, id).catch(console.warn);
         return {
           ...prev,
           documents: prev.documents.filter((d) => d.id !== id),
@@ -6689,9 +6914,6 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       };
       setState((prev) => {
         const nextTodos = [newTodo, ...prev.todos];
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...prev, todos: nextTodos }));
-        } catch (e) {}
         saveStateToIdb({ ...prev, todos: nextTodos }).catch(console.warn);
         syncModuleToCloud('productivity', {
           todos: nextTodos,
@@ -6749,10 +6971,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return t;
       });
 
-      // Sincronización inmediata síncrona/durable a local y a la nube
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...prev, todos: updatedTodos }));
-      } catch (e) {}
+      // Sincronización durable a IndexedDB y la nube
       saveStateToIdb({ ...prev, todos: updatedTodos }).catch(console.warn);
       syncModuleToCloud('productivity', {
         todos: updatedTodos,
@@ -6786,10 +7005,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return t;
       });
 
-      // Sincronización inmediata síncrona/durable a local y a la nube
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...prev, todos: updatedTodos }));
-      } catch (e) {}
+      // Sincronización durable a IndexedDB y la nube
       saveStateToIdb({ ...prev, todos: updatedTodos }).catch(console.warn);
       syncModuleToCloud('productivity', {
         todos: updatedTodos,
@@ -6820,11 +7036,9 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           previousData: target,
         });
       }
+      deleteGranularDoc(GRANULAR_COLLECTIONS.todos, id).catch(console.warn);
       setState((prev) => {
         const remainingTodos = prev.todos.filter((t) => t.id !== id);
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...prev, todos: remainingTodos }));
-        } catch (e) {}
         saveStateToIdb({ ...prev, todos: remainingTodos }).catch(console.warn);
         syncModuleToCloud('productivity', {
           todos: remainingTodos,
@@ -6871,6 +7085,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const deleteCalendarEvent = useCallback(
     (id: string) => {
       markEntityAsDeletedPermanent([id]);
+      deleteGranularDoc(GRANULAR_COLLECTIONS.calendarEvents, id).catch(console.warn);
       setState((prev) => ({
         ...prev,
         calendarEvents: prev.calendarEvents.filter((e) => e.id !== id),
@@ -6919,7 +7134,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const updateProject = useCallback((id: string, data: Partial<Project>) => {
     setState((prev) => {
       const nowStr = new Date().toISOString();
-      const activeTrm = getStoredTRM() || 4150;
+      const activeTrm = getStoredTRM();
       let updatedMilestones = [...(prev.milestones || [])];
 
       const updatedProjects = prev.projects.map((p) => {
@@ -7042,13 +7257,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       const targetUpdated = updatedProjects.find((p) => p.id === id);
 
-      // Persistencia inmediata ultra-rápida en local storage e IndexedDB sin depender del debounce
-      try {
-        if (typeof localStorage !== 'undefined') {
-          const currentState = { ...prev, projects: updatedProjects, milestones: updatedMilestones };
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(currentState));
-        }
-      } catch (err) {}
+      saveStateToIdb({ ...prev, projects: updatedProjects, milestones: updatedMilestones }).catch(console.warn);
 
       // Sincronización proactiva hacia Cloud Firestore inmediata incondicional para cambios en finanzas/presupuesto/items
       syncModuleToCloud('projects', {
@@ -7087,6 +7296,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const deleteTask = useCallback((id: string) => {
     markEntityAsDeletedPermanent([id]);
+    deleteGranularDoc(GRANULAR_COLLECTIONS.tasks, id).catch(console.warn);
     setState((prev) => ({
       ...prev,
       tasks: prev.tasks.filter((t) => t.id !== id),
@@ -7271,7 +7481,10 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const seedEmployeesFromUsers = useCallback(() => {
     setState((prev) => {
-      const initialFromUsers = buildInitialEmployeesFromUsers(prev.users && prev.users.length > 0 ? prev.users : SEED_USERS);
+      if (!prev.users || prev.users.length === 0) {
+        return prev;
+      }
+      const initialFromUsers = buildInitialEmployeesFromUsers(prev.users);
       syncModuleToCloud('hr', {
         employees: initialFromUsers,
         novelties: prev.novelties || [],
@@ -7284,8 +7497,57 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         employees: initialFromUsers,
       };
     });
-    notify('success', 'Directorio de Personal Inicializado', 'Se han importado los colaboradores base desde el equipo corporativo.');
+    notify('success', 'Directorio de Personal Sincronizado', 'Se actualizaron fichas técnicas desde usuarios reales registrados.');
   }, [notify]);
+
+  const upsertEquipment = useCallback((eq: EquipmentTool) => {
+    setState((prev) => {
+      const exists = prev.equipment.some((item) => item.id === eq.id);
+      const nextEq = exists
+        ? prev.equipment.map((item) => (item.id === eq.id ? eq : item))
+        : [eq, ...prev.equipment];
+      return { ...prev, equipment: nextEq };
+    });
+    upsertGranularDoc(GRANULAR_COLLECTIONS.equipment, eq, state.currentUser?.id).catch(console.warn);
+  }, [state.currentUser?.id]);
+
+  const upsertPurchaseOrderRecord = useCallback((po: PurchaseOrder) => {
+    setState((prev) => {
+      const exists = prev.purchaseOrders.some((p) => p.id === po.id);
+      const nextPOs = exists
+        ? prev.purchaseOrders.map((p) => (p.id === po.id ? po : p))
+        : [po, ...prev.purchaseOrders];
+      return { ...prev, purchaseOrders: nextPOs };
+    });
+    upsertGranularDoc(GRANULAR_COLLECTIONS.purchaseOrders, po, state.currentUser?.id).catch(console.warn);
+  }, [state.currentUser?.id]);
+
+  const upsertMilestoneRecord = useCallback((m: BillingMilestone) => {
+    setState((prev) => {
+      const exists = prev.milestones.some((ms) => ms.id === m.id);
+      const nextMilestones = exists
+        ? prev.milestones.map((ms) => (ms.id === m.id ? m : ms))
+        : [m, ...prev.milestones];
+      return { ...prev, milestones: nextMilestones };
+    });
+    upsertGranularDoc(GRANULAR_COLLECTIONS.milestones, m, state.currentUser?.id).catch(console.warn);
+  }, [state.currentUser?.id]);
+
+  const loadDemoSandboxSeeds = useCallback(async (): Promise<{ loaded: boolean; message: string }> => {
+    if (state.currentUser?.role !== 'admin_sistemas') {
+      return { loaded: false, message: 'Solo Administrador de Sistemas puede cargar datos de prueba Sandbox.' };
+    }
+    const seedMod = await import('../../seed/intecknoData');
+    setState((prev) => ({
+      ...prev,
+      partners: mergeEntitiesNonDestructive(prev.partners, seedMod.SEED_PARTNERS),
+      equipment: mergeEntitiesNonDestructive(prev.equipment, seedMod.SEED_EQUIPMENT),
+      contacts: mergeEntitiesNonDestructive(prev.contacts, seedMod.SEED_CONTACTS),
+      chatGroups: mergeEntitiesNonDestructive(prev.chatGroups, seedMod.SEED_CHAT_GROUPS),
+    }));
+    notify('info', 'Semillas Sandbox Cargadas', 'Catálogos de demostración cargados explícitamente bajo demanda.');
+    return { loaded: true, message: 'Semillas de demostración cargadas bajo demanda (entorno Sandbox).' };
+  }, [state.currentUser?.role, notify]);
 
   const requestPayrollNovelty = useCallback(
     (noveltyData: Omit<PayrollNovelty, 'id' | 'status' | 'requestedAt'>): { success: boolean; id?: string } => {
@@ -7396,6 +7658,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const deletePayrollNovelty = useCallback(
     (id: string) => {
       markEntityAsDeletedPermanent([id]);
+      deleteGranularDoc(GRANULAR_COLLECTIONS.novelties, id).catch(console.warn);
       setState((prev) => {
         const updatedNovelties = (prev.novelties || []).filter((n) => n.id !== id);
         syncModuleToCloud('hr', {
@@ -7493,6 +7756,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const deleteSstInspection = useCallback((id: string) => {
     markEntityAsDeletedPermanent([id]);
+    deleteGranularDoc(GRANULAR_COLLECTIONS.sstInspections, id).catch(console.warn);
     setState((prev) => ({
       ...prev,
       sstInspections: prev.sstInspections.filter((i) => i.id !== id),
@@ -7514,6 +7778,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const deleteJobPosition = useCallback((id: string) => {
     markEntityAsDeletedPermanent([id]);
+    deleteGranularDoc(GRANULAR_COLLECTIONS.jobPositions, id).catch(console.warn);
     setState((prev) => ({
       ...prev,
       jobPositions: prev.jobPositions.filter((p) => p.id !== id),
@@ -7531,6 +7796,14 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         candidates: updated,
       };
     });
+  }, []);
+
+  const deleteCandidate = useCallback((id: string) => {
+    deleteGranularDoc(GRANULAR_COLLECTIONS.candidates, id).catch(console.warn);
+    setState((prev) => ({
+      ...prev,
+      candidates: prev.candidates.filter((c) => c.id !== id),
+    }));
   }, []);
 
   const updateCandidateStage = useCallback((id: string, stage: JobApplicationCandidate['stage']) => {
@@ -8027,13 +8300,13 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     <ErpContext.Provider
       value={{
         ...state,
-        login,
         logout,
-        switchUser,
         authenticate,
         updateUserProfile,
         updateUserPreferences,
         resetUserPassword,
+        changeOwnPassword,
+        sendPasswordReset,
         createUserAccount,
         deleteUserAccount,
         toggleUserStatus,
@@ -8130,6 +8403,10 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         createEmployee,
         updateEmployee,
         seedEmployeesFromUsers,
+        upsertEquipment,
+        upsertPurchaseOrderRecord,
+        upsertMilestoneRecord,
+        loadDemoSandboxSeeds,
         requestPayrollNovelty,
         approvePayrollNovelty,
         rejectPayrollNovelty,
@@ -8144,6 +8421,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         assignJobPosition,
         unassignJobPosition,
         saveCandidate,
+        deleteCandidate,
         updateCandidateStage,
 
         canUndo,

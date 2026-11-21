@@ -40,7 +40,7 @@ export const TabCuadrilla: React.FC<TabCuadrillaProps> = ({ project, onUpdatePro
     const pEnd = project.endDate || '2099-12-31';
 
     return novelties.find((n) => {
-      if (n.status !== 'aprobada') return false;
+      if (n.status !== 'aprobada' && (n.status as string) !== 'aprobado') return false;
       if (!n.impactsAvailability) return false;
       const matchName =
         n.employeeName.toLowerCase() === employeeName.toLowerCase() ||
@@ -329,10 +329,11 @@ export const TabCuadrilla: React.FC<TabCuadrillaProps> = ({ project, onUpdatePro
         </div>
 
         {(() => {
-          const staffList = (project as any).staffing || [];
+          const staffList = (project as any).staffAssignments || (project as any).staffing || [];
           const approvedAbsences = (novelties || []).filter(
             (n: any) =>
-              n.status === 'aprobado' &&
+              (n.status === 'aprobada' || n.status === 'aprobado') &&
+              n.impactsAvailability !== false &&
               staffList.some((r: any) => r.employeeId === n.employeeId || (r.employeeName && n.employeeName && r.employeeName.toLowerCase() === n.employeeName.toLowerCase()))
           );
           if (approvedAbsences.length === 0) return null;

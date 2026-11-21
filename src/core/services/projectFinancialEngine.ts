@@ -9,6 +9,7 @@
 import { Project, WBSTask, PurchaseOrder, ExpenseEntry, TimesheetEntry, DispatchRemission, CostMatrixItem } from '../../types';
 import { CostOriginType, CostEntryNature } from '../../types/ProjectSchema';
 import { getProjectTaxRate } from './taxService';
+import { getStoredTRM } from './trmService';
 
 export interface ProjectFinancialMetrics {
   // Avance
@@ -126,8 +127,8 @@ export function calculateProjectFinancials(
     }
   }
 
-  // 5. Valor Ganado (EV)
-  const evBase = contractValue > 0 ? contractValue : plannedCostPV;
+  // 5. Valor Ganado (EV) en base de costo (BAC/PV) para consistencia PMI con AC y CPI
+  const evBase = plannedCostPV > 0 ? plannedCostPV : contractValue;
   const earnedValueEV = Math.round((evBase * physicalProgressPct) / 100);
 
   // 6. Índices SPI y CPI
@@ -142,11 +143,11 @@ export function calculateProjectFinancials(
   const costVarianceCV = earnedValueEV - actualCostAC;
   const scheduleVariancePct = physicalProgressPct - expectedProgressPct;
 
-  // 7. EAC y Margen Proyectado Real
-  const eac = Math.max(actualCostAC, plannedCostPV);
+  // 7. EAC y Margen Proyectado Real (EAC incluye costo real ejecutado + costo comprometido)
+  const eac = Math.max(actualCostAC + committedCostCOP, plannedCostPV);
   const projectedProfitCOP = contractValue > 0 ? contractValue - eac : 0;
   
-  const hasRegisteredCosts = actualCostAC > 0;
+  const hasRegisteredCosts = actualCostAC > 0 || committedCostCOP > 0;
   
   let projectedMarginPct: number | null = null;
   if (contractValue > 0 && hasRegisteredCosts) {
@@ -187,7 +188,7 @@ export function reconcileProjectAnalyticalCosts(
     trm?: number;
   }
 ): Project {
-  const trm = sources.trm || 4150;
+  const trm = sources.trm || getStoredTRM();
   const existingMatrix: any[] = Array.isArray(project.costMatrix) ? [...project.costMatrix] : [];
   const items = Array.isArray(project.projectItems) ? project.projectItems : [];
   const defaultItemCode = items[0]?.code || 'ITEM 01';

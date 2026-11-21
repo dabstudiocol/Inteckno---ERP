@@ -1,12 +1,44 @@
 /**
  * SERVICIO DE NÓMINA ELECTRÓNICA DIAN (DNE - Documento Soporte de Pago de Nómina Electrónica)
  * Conforme a la Resolución DIAN 000013 de 2021.
- * Soporta la deducción fiscal de costos y gastos laborales en la declaración de renta de Inteckno.
+ * Persistencia Cloud-First en colección granular `dian_payroll` + consecutivo atómico `NIE`.
  */
 
+import { Unsubscribe } from 'firebase/firestore';
 import { DianPayrollDocument } from '../../../types';
+import {
+  GRANULAR_COLLECTIONS,
+  loadGranularCollection,
+  subscribeToGranularCollection,
+  upsertGranularDoc,
+  deleteGranularDoc,
+  syncGranularCollection,
+  getNextAtomicConsecutive,
+} from '../../../core/services/granularRepositories';
 
-const PAYROLL_STORAGE_KEY = 'inteckno_dian_electronic_payroll_v1';
+const LEGACY_PAYROLL_STORAGE_KEY = 'inteckno_dian_electronic_payroll_v1';
+
+let inMemoryPayrollRecords: DianPayrollDocument[] = [];
+let legacyPayrollMigrated = false;
+
+function importLegacyPayrollStorageOnce(): void {
+  if (legacyPayrollMigrated) return;
+  legacyPayrollMigrated = true;
+  if (typeof localStorage === 'undefined') return;
+  try {
+    const raw = localStorage.getItem(LEGACY_PAYROLL_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        inMemoryPayrollRecords = parsed;
+        syncGranularCollection(GRANULAR_COLLECTIONS.dianPayroll, parsed, 'migration_dian_payroll').catch(() => {});
+      }
+      localStorage.removeItem(LEGACY_PAYROLL_STORAGE_KEY);
+    }
+  } catch {
+    // Ignorar error de parseo heredado
+  }
+}
 
 // Algoritmo de generación de CUNE (Código Único de Nómina Electrónica - SHA-384)
 export function generateCune(
@@ -40,39 +72,51 @@ export class DianPayrollService {
   private static prefix = 'NIE';
 
   public static getPayrollRecords(): DianPayrollDocument[] {
-    try {
-      const stored = localStorage.getItem(PAYROLL_STORAGE_KEY);
-      if (stored) {
-        return JSON.parse(stored);
-      }
-    } catch {
-      // Fallback
-    }
-
-    return [];
+    importLegacyPayrollStorageOnce();
+    return [...inMemoryPayrollRecords];
   }
 
-  public static savePayrollRecords(records: DianPayrollDocument[]) {
-    try {
-      localStorage.setItem(PAYROLL_STORAGE_KEY, JSON.stringify(records));
-    } catch (e) {
-      console.error('Error saving payroll records to storage', e);
+  public static async loadPayrollRecordsAsync(): Promise<DianPayrollDocument[]> {
+    importLegacyPayrollStorageOnce();
+    const cloud = await loadGranularCollection<DianPayrollDocument>(
+      GRANULAR_COLLECTIONS.dianPayroll,
+      1000
+    );
+    if (cloud && cloud.length > 0) {
+      inMemoryPayrollRecords = cloud.sort((a, b) => (b.consecutive || 0) - (a.consecutive || 0));
     }
+    return [...inMemoryPayrollRecords];
   }
 
-  public static deletePayrollRecord(id: string): DianPayrollDocument[] {
-    try {
-      const current = this.getPayrollRecords();
-      const updated = current.filter((r) => r.id !== id);
-      this.savePayrollRecords(updated);
-      return updated;
-    } catch (e) {
-      console.error('Error deleting payroll record', e);
-      return [];
-    }
+  public static subscribePayrollRecords(
+    onUpdate: (records: DianPayrollDocument[]) => void
+  ): Unsubscribe | null {
+    importLegacyPayrollStorageOnce();
+    this.loadPayrollRecordsAsync().then(onUpdate).catch(() => {});
+    return subscribeToGranularCollection<DianPayrollDocument>(
+      GRANULAR_COLLECTIONS.dianPayroll,
+      (items) => {
+        const sorted = [...items].sort((a, b) => (b.consecutive || 0) - (a.consecutive || 0));
+        inMemoryPayrollRecords = sorted;
+        onUpdate(sorted);
+      },
+      { maxDocs: 1000 }
+    );
   }
 
-  public static transmitPayroll(params: {
+  public static async savePayrollRecords(records: DianPayrollDocument[]): Promise<void> {
+    inMemoryPayrollRecords = records;
+    await syncGranularCollection(GRANULAR_COLLECTIONS.dianPayroll, records, 'dian_payroll');
+  }
+
+  public static async deletePayrollRecord(id: string): Promise<DianPayrollDocument[]> {
+    const updated = inMemoryPayrollRecords.filter((r) => r.id !== id);
+    inMemoryPayrollRecords = updated;
+    await deleteGranularDoc(GRANULAR_COLLECTIONS.dianPayroll, id);
+    return updated;
+  }
+
+  public static async transmitPayroll(params: {
     periodMonth: string;
     employeeName: string;
     employeeDocumentNumber: string;
@@ -82,14 +126,22 @@ export class DianPayrollService {
     healthDeduction: number;
     pensionDeduction: number;
     otherDeductions: number;
-  }): DianPayrollDocument {
+  }): Promise<DianPayrollDocument> {
     const list = this.getPayrollRecords();
-    const nextNum = list.length + 145;
+    const localMax = list.length > 0 ? Math.max(...list.map((r) => r.consecutive || 0)) : 144;
+    const { seqNumber: nextNum } = await getNextAtomicConsecutive({
+      counterKey: 'NIE',
+      prefix: this.prefix,
+      minSeedValue: localMax,
+      padLength: 4,
+      includeYear: false,
+      actorId: 'dian_payroll',
+    });
     const fullNumber = `${this.prefix}-${nextNum}`;
 
     const totalDevengado = params.basicSalary + params.transportAllowance + params.overtimeAndBonuses;
     const totalDeducciones = params.healthDeduction + params.pensionDeduction + params.otherDeductions;
-    const netPaid = totalDevengado - totalDeducciones;
+    const netPaid = Math.max(0, totalDevengado - totalDeducciones);
 
     const cune = generateCune(
       fullNumber,
@@ -113,7 +165,7 @@ export class DianPayrollService {
       periodStart: `${params.periodMonth}-01`,
       periodEnd: `${params.periodMonth}-30`,
       settlementDate,
-      employeeId: `EMP-${params.employeeDocumentNumber.slice(-4)}`,
+      employeeId: `EMP-${params.employeeDocumentNumber.slice(-4) || '0000'}`,
       employeeName: params.employeeName,
       employeeDocument: params.employeeDocumentNumber,
       basicSalary: params.basicSalary,
@@ -130,7 +182,8 @@ export class DianPayrollService {
     };
 
     const updated = [newRecord, ...list];
-    this.savePayrollRecords(updated);
+    inMemoryPayrollRecords = updated;
+    await upsertGranularDoc(GRANULAR_COLLECTIONS.dianPayroll, newRecord, 'dian_payroll');
     return newRecord;
   }
 }

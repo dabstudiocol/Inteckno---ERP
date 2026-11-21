@@ -1,4 +1,5 @@
 import { CurrencyCode, CurrencyRates } from '../types';
+import { getStoredTRM } from '../../../core/services/trmService';
 
 export interface CurrencySourceDetail {
   currency: CurrencyCode;
@@ -231,7 +232,7 @@ export function formatBudgetCOP(
   rates?: CurrencyRates
 ): string {
   const currentRates = rates || getCachedRates();
-  const copRate = currentRates.COP && currentRates.COP > 3500 ? currentRates.COP : 4150;
+  const copRate = currentRates.COP && currentRates.COP > 3500 ? currentRates.COP : getStoredTRM();
   const val = Math.round(budgetUSD * copRate);
   return `$${val.toLocaleString('es-CO')} COP`;
 }

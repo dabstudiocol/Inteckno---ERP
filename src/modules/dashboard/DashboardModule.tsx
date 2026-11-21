@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { Sprint33ExecutiveBiPanel } from './Sprint33ExecutiveBiPanel';
 import {
   FolderKanban,
   Clock,
@@ -26,7 +27,7 @@ import { PastelMetricCard } from '../../components/ui/PastelMetricCard';
 import { DarkActionCard } from '../../components/ui/DarkActionCard';
 import { LightTable } from '../../components/ui/LightTable';
 import { BusinessRulesEngine } from '../../core/rules/businessRules';
-import { getStoredTRM, formatCOP, formatUSD } from '../../core/services/trmService';
+import { getStoredTRM, isUsingFallbackTRM, formatCOP, formatUSD } from '../../core/services/trmService';
 import { calculateProjectFinancials } from '../../core/services/projectFinancialEngine';
 import { DataGuardianBackupsModal } from '../../components/common/DataGuardianBackupsModal';
 
@@ -35,6 +36,7 @@ export const DashboardModule: React.FC = () => {
   const {
     currentUser,
     projects,
+    tasks = [],
     purchaseOrders,
     timesheets,
     milestones,
@@ -54,7 +56,8 @@ export const DashboardModule: React.FC = () => {
   // =========================================================================
   // MOTOR FINANCIERO: EBITDA CORPORATIVO Y CASCADA DE RENTABILIDAD OPERACIONAL
   // =========================================================================
-  const trm = getStoredTRM() || 4150.0;
+  const trm = getStoredTRM();
+  const isFallbackTrm = isUsingFallbackTRM();
 
   // 1. Ingresos Operacionales (Hitos con Factura Emitida + Contratos en Curso Devengados)
   const totalInvoicedRevenueCOP = useMemo(() => {
@@ -271,9 +274,13 @@ export const DashboardModule: React.FC = () => {
             </div>
           </div>
 
-          <div className="text-right bg-black/25 px-3.5 py-2 rounded-2xl self-start sm:self-auto">
-            <span className="text-[11px] text-sky-200 block font-bold">TRM Aplicada: {formatCOP(trm)}</span>
-            <span className="text-xs text-emerald-300 font-black">1 USD = ${trm.toLocaleString('es-CO')} COP</span>
+          <div className={`text-right px-3.5 py-2 rounded-2xl self-start sm:self-auto ${isFallbackTrm ? 'bg-amber-500/25 border border-amber-300/40' : 'bg-black/25'}`}>
+            <span className="text-[11px] text-sky-200 block font-bold">
+              {isFallbackTrm ? '⚠️ TRM Referencia (Sin sincronizar):' : 'TRM Aplicada:'} {formatCOP(trm)}
+            </span>
+            <span className={`text-xs font-black ${isFallbackTrm ? 'text-amber-200' : 'text-emerald-300'}`}>
+              1 USD = ${trm.toLocaleString('es-CO')} COP
+            </span>
           </div>
         </div>
 
@@ -457,7 +464,8 @@ export const DashboardModule: React.FC = () => {
                 header: 'SPI (Tiempo)',
                 align: 'center',
                 render: (p) => {
-                  const fin = calculateProjectFinancials(p, (p as any).wbsTasks || []);
+                  const projectTasks = (tasks || []).filter((t) => t.projectId === p.id);
+                  const fin = calculateProjectFinancials(p, projectTasks);
                   return (
                     <span
                       className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${
@@ -474,8 +482,9 @@ export const DashboardModule: React.FC = () => {
                 header: 'CPI (Costo)',
                 align: 'center',
                 render: (p) => {
-                  const fin = calculateProjectFinancials(p, (p as any).wbsTasks || []);
-                  if (fin.actualCostAC === 0) {
+                  const projectTasks = (tasks || []).filter((t) => t.projectId === p.id);
+                  const fin = calculateProjectFinancials(p, projectTasks);
+                  if (!fin.hasRegisteredCosts) {
                     return (
                       <span className="text-[11px] text-gray-400 font-medium" title="Sin costos reales ejecutados">
                         N/D
@@ -498,8 +507,9 @@ export const DashboardModule: React.FC = () => {
                 header: 'Margen Real',
                 align: 'center',
                 render: (p) => {
-                  const fin = calculateProjectFinancials(p, (p as any).wbsTasks || []);
-                  if (fin.projectedMarginPct === null || fin.contractValue <= 0 || fin.actualCostAC === 0) {
+                  const projectTasks = (tasks || []).filter((t) => t.projectId === p.id);
+                  const fin = calculateProjectFinancials(p, projectTasks);
+                  if (fin.projectedMarginPct === null || fin.contractValue <= 0 || !fin.hasRegisteredCosts) {
                     return (
                       <span className="text-[11px] text-gray-400 font-medium" title="Sin costos reales ejecutados">
                         N/D
@@ -593,6 +603,9 @@ export const DashboardModule: React.FC = () => {
         isOpen={isBackupsModalOpen}
         onClose={() => setIsBackupsModalOpen(false)}
       />
+      <div className="mt-6">
+        <Sprint33ExecutiveBiPanel />
+      </div>
     </div>
   );
 };

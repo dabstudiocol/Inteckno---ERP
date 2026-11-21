@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import { ContractsAndRupSection } from './ContractsAndRupSection';
+import { ApuAndGatesSection } from './ApuAndGatesSection';
 import {
   Briefcase,
   Plus,
@@ -362,7 +364,7 @@ function printQuotationPdf(opp: Opportunity, quote: OpportunityQuotation) {
 }
 
 interface CrmModuleProps {
-  activeTab?: 'pipeline' | 'contactos';
+  activeTab?: 'pipeline' | 'contactos' | 'contratos' | 'apu';
 }
 
 export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }) => {
@@ -391,7 +393,7 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
 
   // Si se pasa activeTab por prop o se deduce del activeModuleId del ERP
   const derivedTab = propActiveTab || (activeModuleId === 'contactos' ? 'contactos' : 'pipeline');
-  const [internalTab, setInternalTab] = useState<'pipeline' | 'contactos'>(derivedTab);
+  const [internalTab, setInternalTab] = useState<'pipeline' | 'contactos' | 'contratos' | 'apu'>(derivedTab);
 
   // Mantener sincronizado cuando cambie activeModuleId o propActiveTab
   React.useEffect(() => {
@@ -1224,8 +1226,35 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
               <span>Nuevo Contacto</span>
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={() => setInternalTab(activeTab === 'apu' ? 'pipeline' : 'apu')}
+            className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+              activeTab === 'apu'
+                ? 'bg-[#00668F] text-white shadow-sm'
+                : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            <span>{activeTab === 'apu' ? 'Volver a Pipeline' : 'APU / AIU & Stage Gates'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setInternalTab(activeTab === 'contratos' ? 'pipeline' : 'contratos')}
+            className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              activeTab === 'contratos'
+                ? 'bg-[#0B1E38] text-white'
+                : 'bg-[#EBF2FA] hover:bg-sky-100 text-[#0B1E38] border border-sky-200'
+            }`}
+          >
+            <FileText size={14} />
+            <span>{activeTab === 'contratos' ? 'Volver a Pipeline' : 'Contratos, Pólizas & RUP'}</span>
+          </button>
         </div>
       </div>
+
+      {activeTab === 'contratos' && <ContractsAndRupSection />}
+      {activeTab === 'apu' && <ApuAndGatesSection />}
 
       {/* PESTAÑA 1: PIPELINE KANBAN (RESPONSIVO Y ADAPTABLE) */}
       {activeTab === 'pipeline' && (
@@ -1915,7 +1944,7 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
                       value={oppForm.currency || 'COP'}
                       onChange={(val) => {
                         const newCurr = val as 'COP' | 'USD' | 'EUR';
-                        const trm = currentTrm > 0 ? currentTrm : 4150;
+                        const trm = currentTrm > 0 ? currentTrm : getStoredTRM();
                         let newVal = oppForm.estimatedValue;
                         if (oppForm.currency === 'COP' && newCurr !== 'COP') {
                           newVal = Math.round(oppForm.estimatedValue / trm);
@@ -1939,7 +1968,7 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
                       <span>Valor ({oppForm.currency})</span>
                       <span className="text-[10px] text-gray-400 font-normal">
                         {oppForm.currency === 'COP'
-                          ? `≈ ${formatUSD(Math.round((oppForm.estimatedValue || 0) / (currentTrm || 4150)))}`
+                          ? `≈ ${formatUSD(Math.round((oppForm.estimatedValue || 0) / (currentTrm || getStoredTRM())))}`
                           : `≈ ${formatCOP(convertUSDToCOP(oppForm.estimatedValue || 0, currentTrm))}`}
                       </span>
                     </label>
@@ -1950,7 +1979,7 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
                       value={oppForm.estimatedValue}
                       onChange={(e) => {
                         const val = Number(e.target.value);
-                        const trm = currentTrm > 0 ? currentTrm : 4150;
+                        const trm = currentTrm > 0 ? currentTrm : getStoredTRM();
                         const estUSD = oppForm.currency === 'COP' ? Math.round(val / trm) : val;
                         setOppForm({
                           ...oppForm,
@@ -2937,7 +2966,7 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
                           value={editingOpp.currency || 'USD'}
                           onChange={(val) => {
                             const newCurr = val as 'COP' | 'USD' | 'EUR';
-                            const trm = currentTrm > 0 ? currentTrm : 4150;
+                            const trm = currentTrm > 0 ? currentTrm : getStoredTRM();
                             const prevCurr = editingOpp.currency || 'USD';
                             let newVal = editingOpp.estimatedValue || editingOpp.estimatedValueUSD;
                             if (prevCurr === 'COP' && newCurr !== 'COP') {
@@ -2968,7 +2997,7 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
                           value={editingOpp.estimatedValue ?? editingOpp.estimatedValueUSD}
                           onChange={(e) => {
                             const val = Number(e.target.value);
-                            const trm = currentTrm > 0 ? currentTrm : 4150;
+                            const trm = currentTrm > 0 ? currentTrm : getStoredTRM();
                             const isCop = (editingOpp.currency || 'USD') === 'COP';
                             const estUSD = isCop ? Math.round(val / trm) : val;
                             setEditingOpp({
@@ -3332,7 +3361,7 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
                           createdAt: new Date().toISOString().split('T')[0],
                           incoterm: '',
                           currency: quoteCurrency,
-                          exchangeRateTRM: currentTrm > 0 ? currentTrm : 4150,
+                          exchangeRateTRM: currentTrm > 0 ? currentTrm : getStoredTRM(),
                         };
                         const updatedQuotes = [...(editingOpp.quotations || []), newQuote];
                         setEditingOpp({ ...editingOpp, quotations: updatedQuotes });
@@ -3663,7 +3692,7 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
                             type="button"
                             onClick={() => {
                               const isCop = currentQuote.currency === 'COP';
-                              const trm = currentQuote.exchangeRateTRM || currentTrm || 4150;
+                              const trm = currentQuote.exchangeRateTRM || currentTrm || getStoredTRM();
                               const item: OpportunityQuotationItem = {
                                 id: `ITEM-${Date.now()}`,
                                 category: 'Servicio STC',
@@ -3683,7 +3712,7 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
                             type="button"
                             onClick={() => {
                               const isCop = currentQuote.currency === 'COP';
-                              const trm = currentQuote.exchangeRateTRM || currentTrm || 4150;
+                              const trm = currentQuote.exchangeRateTRM || currentTrm || getStoredTRM();
                               const item: OpportunityQuotationItem = {
                                 id: `ITEM-${Date.now()}`,
                                 category: 'Ensayos NDT/MRT',
@@ -3703,7 +3732,7 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
                             type="button"
                             onClick={() => {
                               const isCop = currentQuote.currency === 'COP';
-                              const trm = currentQuote.exchangeRateTRM || currentTrm || 4150;
+                              const trm = currentQuote.exchangeRateTRM || currentTrm || getStoredTRM();
                               const item: OpportunityQuotationItem = {
                                 id: `ITEM-${Date.now()}`,
                                 category: 'Repuestos OEM',
@@ -3723,7 +3752,7 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
                             type="button"
                             onClick={() => {
                               const isCop = currentQuote.currency === 'COP';
-                              const trm = currentQuote.exchangeRateTRM || currentTrm || 4150;
+                              const trm = currentQuote.exchangeRateTRM || currentTrm || getStoredTRM();
                               const item: OpportunityQuotationItem = {
                                 id: `ITEM-${Date.now()}`,
                                 category: 'Viáticos & Logística',
@@ -3743,7 +3772,7 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
                             type="button"
                             onClick={() => {
                               const isCop = currentQuote.currency === 'COP';
-                              const trm = currentQuote.exchangeRateTRM || currentTrm || 4150;
+                              const trm = currentQuote.exchangeRateTRM || currentTrm || getStoredTRM();
                               const item: OpportunityQuotationItem = {
                                 id: `ITEM-${Date.now()}`,
                                 category: 'Servicio STC',
@@ -4353,7 +4382,7 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
                                     onClick={() => {
                                       const quoteTotal = Math.round(currentQuote.total || 0);
                                       const qCurr = currentQuote.currency || 'COP';
-                                      const trm = currentTrm || 4150;
+                                      const trm = currentTrm || getStoredTRM();
                                       const valUSD = qCurr === 'COP' ? Math.round(quoteTotal / trm) : quoteTotal;
                                       setEditingOpp((prev) => prev ? {
                                         ...prev,
@@ -5072,7 +5101,7 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
                       const qCurr = activeQuote.currency || finalOpp.currency || 'COP';
                       finalOpp.currency = qCurr;
                       finalOpp.estimatedValue = qTotal;
-                      const trm = currentTrm || 4150;
+                      const trm = currentTrm || getStoredTRM();
                       finalOpp.estimatedValueUSD = qCurr === 'COP' ? Math.round(qTotal / trm) : qTotal;
                     }
                     updateOpportunity(finalOpp.id, finalOpp);

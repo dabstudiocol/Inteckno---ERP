@@ -522,53 +522,17 @@ export const ExpensesConfigModal: React.FC<Props> = ({
             <div className="bg-sky-50/60 p-4 rounded-2xl text-xs text-gray-700 space-y-2">
               <h4 className="font-bold text-gray-900 flex items-center gap-1.5">
                 <Sparkles size={16} className="text-[#00668F]" />
-                Conexión Multimodal con Google Gemini (Google AI Pro)
+                Proxy Seguro de IA (Google Cloud Functions + Secret Manager)
               </h4>
               <p>
-                Tu cuenta de Google AI Pro permite escanear facturas en vivo con los modelos más recientes de visión artificial (Gemini 3.5 Flash Lite).
+                La lectura multimodal de facturas y comprobantes utiliza Google Gemini a través del gateway corporativo autenticado con Firebase Auth, con enmascaramiento PII y control de cuota diaria. No se requiere ingresar claves en el navegador.
               </p>
             </div>
 
-            <form onSubmit={handleSaveApiKey} className="space-y-3 text-xs">
-              <div>
-                <label className="block font-bold text-gray-700 mb-1">
-                  Gemini API Key
-                </label>
-                <input
-                  type="password"
-                  value={apiKeyInput}
-                  onChange={(e) => setApiKeyInput(e.target.value)}
-                  placeholder="AIzaSy..."
-                  className="w-full p-2.5 rounded-xl bg-slate-50 font-mono text-gray-900 shadow-2xs focus:ring-2 focus:ring-[#00668F] focus:outline-hidden"
-                />
-              </div>
-
-              {apiKeySavedSuccess && (
-                <div className="p-2.5 rounded-xl bg-emerald-50 text-emerald-800 text-[11px] font-bold flex items-center gap-1.5">
-                  <CheckCircle2 size={14} /> ¡Clave guardada con éxito!
-                </div>
-              )}
-
-              <div className="pt-2 flex justify-between items-center">
-                <a
-                  href="https://aistudio.google.com/app/apikey"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-[11px] font-bold text-[#00668F] hover:underline flex items-center gap-1"
-                >
-                  <span>Abrir Google AI Studio</span>
-                  <ExternalLink size={12} />
-                </a>
-
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-xl bg-[#00668F] hover:bg-[#005073] text-white text-xs font-bold shadow-2xs flex items-center gap-1.5"
-                >
-                  <Save size={14} />
-                  <span>Guardar Clave</span>
-                </button>
-              </div>
-            </form>
+            <div className="p-3 rounded-xl bg-emerald-50 text-emerald-800 text-xs font-semibold flex items-center gap-2">
+              <CheckCircle2 size={15} />
+              <span>Canal autenticado activo para el usuario en sesión.</span>
+            </div>
           </div>
         )}
 

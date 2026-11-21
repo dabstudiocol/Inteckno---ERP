@@ -1,5 +1,5 @@
 import { CalendarEvent, User, Project } from '../../types';
-import { getGeminiApiKey, getBestAvailableModel } from './geminiChatService';
+import { proxyGeminiFetch, isAiProxyAuthenticated } from './aiProxyClient';
 import { cleanSpecialChars } from './lucianaService';
 
 export interface ParsedAiCalendarEvent {
@@ -28,8 +28,6 @@ export async function parseCalendarEventWithAi(
   availableProjects: Project[],
   referenceDate: string = '2026-10-01'
 ): Promise<ParsedAiCalendarEvent> {
-  const apiKey = getGeminiApiKey();
-
   const userCatalog = availableUsers.map((u) => ({
     id: u.id,
     name: u.name,
@@ -45,12 +43,11 @@ export async function parseCalendarEventWithAi(
     serviceType: p.serviceType,
   }));
 
-  if (!apiKey) {
-    // Fallback heurístico inteligente si no hay API key de Gemini
+  if (!isAiProxyAuthenticated()) {
     return parseHeuristicCalendarEvent(userPrompt, availableUsers, availableProjects, referenceDate);
   }
 
-  const model = await getBestAvailableModel(apiKey);
+  const model = 'gemini-2.5-flash';
 
   const systemInstruction = `Eres el Asistente de Agendamiento Inteligente y Operaciones STC de INTECKNO S.A.S.
 Tu misión es interpretar la instrucción del usuario (escrita o dictada por voz) y transformarla en una estructura JSON exacta para la agenda del ERP y Microsoft 365.
@@ -104,12 +101,10 @@ DEBE DEVOLVER ÚNICAMENTE UN OBJETO JSON VÁLIDO (sin markdown ni comillas extra
 }`;
 
   try {
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-
-    const res = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+    const res = await proxyGeminiFetch({
+      taskType: 'calendar',
+      model,
+      body: {
         contents: [
           {
             role: 'user',
@@ -120,8 +115,8 @@ DEBE DEVOLVER ÚNICAMENTE UN OBJETO JSON VÁLIDO (sin markdown ni comillas extra
           temperature: 0.1,
           maxOutputTokens: 1024,
         },
-      }),
-      signal: AbortSignal.timeout(10000),
+      },
+      timeoutMs: 15000,
     });
 
     if (!res.ok) {

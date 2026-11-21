@@ -23,7 +23,7 @@ export const SEED_USERS: User[] = [
     id: 'USR-99',
     name: 'Sistemas Inteckno',
     email: 'sistemas@inteckno.com',
-    password: 'Bruno0129$',
+    // Credenciales gestionadas por Firebase Auth
     role: 'admin_sistemas',
     roleLabel: 'Administrador de Sistemas & TI',
     department: 'Sistemas y Tecnología',
@@ -48,7 +48,7 @@ export const SEED_USERS: User[] = [
     id: 'USR-07',
     name: 'Gustavo Alberto Mejía Tobón',
     email: 'gmejia@inteckno.com',
-    password: 'Inteckno2026*',
+    // Credenciales gestionadas por Firebase Auth
     role: 'gerente_general',
     roleLabel: 'Gerente General',
     department: 'Dirección General',
@@ -73,7 +73,7 @@ export const SEED_USERS: User[] = [
     id: 'USR-04',
     name: 'Clemencia García Moncada',
     email: 'cgarcia@inteckno.com',
-    password: 'Inteckno2026*',
+    // Credenciales gestionadas por Firebase Auth
     role: 'gerente_administrativa',
     roleLabel: 'Gerente Administrativa',
     department: 'Administración y Finanzas',
@@ -98,7 +98,7 @@ export const SEED_USERS: User[] = [
     id: 'USR-40',
     name: 'David Hurtado Yépez',
     email: 'dhurtado@inteckno.com',
-    password: 'Inteckno2026*',
+    // Credenciales gestionadas por Firebase Auth
     role: 'asistente_negocios_internacionales',
     roleLabel: 'Asistente Negocios Internacionales',
     department: 'Negocios Internacionales y ERP',
@@ -123,7 +123,7 @@ export const SEED_USERS: User[] = [
     id: 'USR-01',
     name: 'Katherine Rodríguez Morales',
     email: 'krodriguez@inteckno.com',
-    password: 'Inteckno2026*',
+    // Credenciales gestionadas por Firebase Auth
     role: 'auxiliar_administrativo',
     roleLabel: 'Auxiliar Administrativo',
     department: 'Administración y Finanzas',
@@ -148,7 +148,7 @@ export const SEED_USERS: User[] = [
     id: 'USR-12',
     name: 'Kelly Johana Rojas Torres',
     email: 'krojas@inteckno.com',
-    password: 'Inteckno2026*',
+    // Credenciales gestionadas por Firebase Auth
     role: 'hseq',
     roleLabel: 'Coordinadora HSEQ / SST',
     department: 'SST y Sostenibilidad',
@@ -173,7 +173,7 @@ export const SEED_USERS: User[] = [
     id: 'USR-03',
     name: 'Dayannifer Mosquera Rentería',
     email: 'dmosquera@inteckno.com',
-    password: 'Inteckno2026*',
+    // Credenciales gestionadas por Firebase Auth
     role: 'auxiliar_sst',
     roleLabel: 'Auxiliar Técnico SST',
     department: 'SST y Sostenibilidad',
@@ -198,7 +198,7 @@ export const SEED_USERS: User[] = [
     id: 'USR-06',
     name: 'Elizabeth Franco Cano',
     email: 'efranco@inteckno.com',
-    password: 'Inteckno2026*',
+    // Credenciales gestionadas por Firebase Auth
     role: 'auxiliar_sst',
     roleLabel: 'Auxiliar Técnico SST',
     department: 'SST y Sostenibilidad',
@@ -223,7 +223,7 @@ export const SEED_USERS: User[] = [
     id: 'USR-08',
     name: 'Jorge Luis Orozco Genez',
     email: 'jorozco@inteckno.com',
-    password: 'Inteckno2026*',
+    // Credenciales gestionadas por Firebase Auth
     role: 'auxiliar_tecnico',
     roleLabel: 'Auxiliar Técnico STC',
     department: 'Operaciones de Campo',
@@ -248,7 +248,7 @@ export const SEED_USERS: User[] = [
     id: 'USR-25',
     name: 'Yohan Daniel Franco Yépez',
     email: 'yfranco@inteckno.com',
-    password: 'Inteckno2026*',
+    // Credenciales gestionadas por Firebase Auth
     role: 'auxiliar_tecnico',
     roleLabel: 'Auxiliar Técnico STC',
     department: 'Operaciones de Campo',
@@ -273,7 +273,7 @@ export const SEED_USERS: User[] = [
     id: 'USR-09',
     name: 'Jorge Mario Marcelo Morales',
     email: 'jmarcelo@inteckno.com',
-    password: 'Inteckno2026*',
+    // Credenciales gestionadas por Firebase Auth
     role: 'auxiliar_tecnico',
     roleLabel: 'Auxiliar Técnico STC',
     department: 'Operaciones de Campo',
@@ -298,7 +298,7 @@ export const SEED_USERS: User[] = [
     id: 'USR-10',
     name: 'José Abraham Valdez Álvarez',
     email: 'jvaldez@inteckno.com',
-    password: 'Inteckno2026*',
+    // Credenciales gestionadas por Firebase Auth
     role: 'auxiliar_tecnico',
     roleLabel: 'Auxiliar Técnico STC',
     department: 'Operaciones de Campo',
@@ -323,7 +323,7 @@ export const SEED_USERS: User[] = [
     id: 'USR-11',
     name: 'Camilo César Correa Chavarría',
     email: 'ccorrea@inteckno.com',
-    password: 'Inteckno2026*',
+    // Credenciales gestionadas por Firebase Auth
     role: 'auxiliar_tecnico',
     roleLabel: 'Auxiliar Técnico STC',
     department: 'Operaciones de Campo',
@@ -348,7 +348,7 @@ export const SEED_USERS: User[] = [
     id: 'USR-13',
     name: 'Román Andrés Giraldo Rodríguez',
     email: 'rgiraldo@inteckno.com',
-    password: 'Inteckno2026*',
+    // Credenciales gestionadas por Firebase Auth
     role: 'auxiliar_tecnico',
     roleLabel: 'Auxiliar Técnico STC',
     department: 'Operaciones de Campo',
@@ -373,7 +373,7 @@ export const SEED_USERS: User[] = [
     id: 'USR-17',
     name: 'Sebastián Vélez Yépez',
     email: 'svelez@inteckno.com',
-    password: 'Inteckno2026*',
+    // Credenciales gestionadas por Firebase Auth
     role: 'coord_compras',
     roleLabel: 'Comprador Técnico',
     department: 'Cadena de Suministro',
@@ -398,7 +398,7 @@ export const SEED_USERS: User[] = [
     id: 'USR-14',
     name: 'Javier Ocampo Peláez',
     email: 'jocampo_p@inteckno.com',
-    password: 'Inteckno2026*',
+    // Credenciales gestionadas por Firebase Auth
     role: 'conductor',
     roleLabel: 'Conductor de Transporte & Logística',
     department: 'Operaciones de Campo',
@@ -423,7 +423,7 @@ export const SEED_USERS: User[] = [
     id: 'USR-02',
     name: 'Alejandro Hoyos Correa',
     email: 'ahoyos@inteckno.com',
-    password: 'Inteckno2026*',
+    // Credenciales gestionadas por Firebase Auth
     role: 'coord_comercial',
     roleLabel: 'Coordinador Comercial',
     department: 'Gestión Comercial',
@@ -448,7 +448,7 @@ export const SEED_USERS: User[] = [
     id: 'USR-18',
     name: 'Wilson Albeiro Alzate Correa',
     email: 'walzate@inteckno.com',
-    password: 'Inteckno2026*',
+    // Credenciales gestionadas por Firebase Auth
     role: 'lider_proyectos',
     roleLabel: 'Coordinador de Proyectos',
     department: 'Ingeniería y Proyectos',
@@ -473,7 +473,7 @@ export const SEED_USERS: User[] = [
     id: 'USR-15',
     name: 'Nicolás Mejía García',
     email: 'nmejia@inteckno.com',
-    password: 'Inteckno2026*',
+    // Credenciales gestionadas por Firebase Auth
     role: 'practicante_ingenieria',
     roleLabel: 'Estudiante de Ingeniería & Apoyo Técnico',
     department: 'Ingeniería y Proyectos',
@@ -498,7 +498,7 @@ export const SEED_USERS: User[] = [
     id: 'USR-19',
     name: 'Alejandro Díaz Cadamil',
     email: 'adiaz@inteckno.com',
-    password: 'Inteckno2026*',
+    // Credenciales gestionadas por Firebase Auth
     role: 'ingeniero_proyectos',
     roleLabel: 'Ingeniero de Proyectos',
     department: 'Ingeniería y Proyectos',
@@ -523,7 +523,7 @@ export const SEED_USERS: User[] = [
     id: 'USR-20',
     name: 'Carlos Eduardo Pérez',
     email: 'cperez@inteckno.com',
-    password: 'Inteckno2026*',
+    // Credenciales gestionadas por Firebase Auth
     role: 'ingeniero_proyectos',
     roleLabel: 'Ingeniero de Proyectos',
     department: 'Ingeniería y Proyectos',
@@ -548,7 +548,7 @@ export const SEED_USERS: User[] = [
     id: 'USR-21',
     name: 'Francisco Javier Giraldo Arcila',
     email: 'fgiraldo@inteckno.com',
-    password: 'Inteckno2026*',
+    // Credenciales gestionadas por Firebase Auth
     role: 'ingeniero_proyectos',
     roleLabel: 'Ingeniero de Proyectos',
     department: 'Ingeniería y Proyectos',
@@ -573,7 +573,7 @@ export const SEED_USERS: User[] = [
     id: 'USR-22',
     name: 'Jefferson Galeano Peña',
     email: 'jgaleano@inteckno.com',
-    password: 'Inteckno2026*',
+    // Credenciales gestionadas por Firebase Auth
     role: 'ingeniero_proyectos',
     roleLabel: 'Ingeniero de Proyectos',
     department: 'Ingeniería y Proyectos',
@@ -598,7 +598,7 @@ export const SEED_USERS: User[] = [
     id: 'USR-23',
     name: 'José Leonel Hernández Estrada',
     email: 'jhernandez@inteckno.com',
-    password: 'Inteckno2026*',
+    // Credenciales gestionadas por Firebase Auth
     role: 'ingeniero_proyectos',
     roleLabel: 'Ingeniero de Proyectos',
     department: 'Ingeniería y Proyectos',
@@ -623,7 +623,7 @@ export const SEED_USERS: User[] = [
     id: 'USR-26',
     name: 'Juan Pablo Castellanos Cadena',
     email: 'jcastellanos@inteckno.com',
-    password: 'Inteckno2026*',
+    // Credenciales gestionadas por Firebase Auth
     role: 'ingeniero_proyectos',
     roleLabel: 'Ingeniero de Proyectos',
     department: 'Ingeniería y Proyectos',
@@ -648,7 +648,7 @@ export const SEED_USERS: User[] = [
     id: 'USR-27',
     name: 'Rubén Darío Arcos Ordóñez',
     email: 'rdarcos@inteckno.com',
-    password: 'Inteckno2026*',
+    // Credenciales gestionadas por Firebase Auth
     role: 'ingeniero_proyectos',
     roleLabel: 'Ingeniero de Proyectos',
     department: 'Ingeniería y Proyectos',
@@ -673,7 +673,7 @@ export const SEED_USERS: User[] = [
     id: 'USR-28',
     name: 'Santiago Arbeláez',
     email: 'sarbelaez@inteckno.com',
-    password: 'Inteckno2026*',
+    // Credenciales gestionadas por Firebase Auth
     role: 'ingeniero_proyectos',
     roleLabel: 'Ingeniero de Proyectos',
     department: 'Ingeniería y Proyectos',
@@ -698,7 +698,7 @@ export const SEED_USERS: User[] = [
     id: 'USR-29',
     name: 'Nencer Camilo Solano Mora',
     email: 'nsolano@inteckno.com',
-    password: 'Inteckno2026*',
+    // Credenciales gestionadas por Firebase Auth
     role: 'ingeniero_proyectos',
     roleLabel: 'Ingeniero de Proyectos',
     department: 'Ingeniería y Proyectos',
@@ -723,7 +723,7 @@ export const SEED_USERS: User[] = [
     id: 'USR-30',
     name: 'Hernando Gelves',
     email: 'hgelves@inteckno.com',
-    password: 'Inteckno2026*',
+    // Credenciales gestionadas por Firebase Auth
     role: 'ingeniero_proyectos',
     roleLabel: 'Ingeniero de Proyectos',
     department: 'Ingeniería y Proyectos',
@@ -748,7 +748,7 @@ export const SEED_USERS: User[] = [
     id: 'USR-31',
     name: 'Javier Andrés Ocampo',
     email: 'jocampo@inteckno.com',
-    password: 'Inteckno2026*',
+    // Credenciales gestionadas por Firebase Auth
     role: 'ingeniero_proyectos',
     roleLabel: 'Ingeniero de Proyectos',
     department: 'Ingeniería y Proyectos',
@@ -773,7 +773,7 @@ export const SEED_USERS: User[] = [
     id: 'USR-32',
     name: 'Gabriel Jair Chatelain Naranjo',
     email: 'gchatelain@inteckno.com',
-    password: 'Inteckno2026*',
+    // Credenciales gestionadas por Firebase Auth
     role: 'ingeniero_proyectos',
     roleLabel: 'Ingeniero de Proyectos',
     department: 'Ingeniería y Proyectos',
@@ -798,7 +798,7 @@ export const SEED_USERS: User[] = [
     id: 'USR-33',
     name: 'Guendy Vanessa Mancego Villegas',
     email: 'gmancego@inteckno.com',
-    password: 'Inteckno2026*',
+    // Credenciales gestionadas por Firebase Auth
     role: 'ingeniero_proyectos',
     roleLabel: 'Ingeniero de Proyectos',
     department: 'Ingeniería y Proyectos',
@@ -823,7 +823,7 @@ export const SEED_USERS: User[] = [
     id: 'USR-34',
     name: 'Mauricio Llanos Loaiza',
     email: 'mllanos@inteckno.com',
-    password: 'Inteckno2026*',
+    // Credenciales gestionadas por Firebase Auth
     role: 'ingeniero_proyectos',
     roleLabel: 'Ingeniero de Proyectos',
     department: 'Ingeniería y Proyectos',
@@ -848,7 +848,7 @@ export const SEED_USERS: User[] = [
     id: 'USR-35',
     name: 'Glorymanelys Martínez Santos',
     email: 'gmartinez@inteckno.com',
-    password: 'Inteckno2026*',
+    // Credenciales gestionadas por Firebase Auth
     role: 'ingeniero_proyectos',
     roleLabel: 'Ingeniero de Proyectos',
     department: 'Ingeniería y Proyectos',
@@ -873,7 +873,7 @@ export const SEED_USERS: User[] = [
     id: 'USR-36',
     name: 'Sebastián Duque Sánchez',
     email: 'sduque@inteckno.com',
-    password: 'Inteckno2026*',
+    // Credenciales gestionadas por Firebase Auth
     role: 'lider_ingenieria',
     roleLabel: 'Ingeniero Mecánico Especialista',
     department: 'Ingeniería y Proyectos',
@@ -898,7 +898,7 @@ export const SEED_USERS: User[] = [
     id: 'USR-16',
     name: 'Sebastián Ruiz Agudelo',
     email: 'sruiz@inteckno.com',
-    password: 'Inteckno2026*',
+    // Credenciales gestionadas por Firebase Auth
     role: 'lider_proyectos',
     roleLabel: 'Líder de Proyectos',
     department: 'Ingeniería y Proyectos',
@@ -923,7 +923,7 @@ export const SEED_USERS: User[] = [
     id: 'USR-37',
     name: 'David Chávez Montoya',
     email: 'dchavez@inteckno.com',
-    password: 'Inteckno2026*',
+    // Credenciales gestionadas por Firebase Auth
     role: 'practicante_ingenieria',
     roleLabel: 'Practicante de Ingeniería',
     department: 'Ingeniería y Proyectos',
@@ -948,7 +948,7 @@ export const SEED_USERS: User[] = [
     id: 'USR-38',
     name: 'Luis Alfonso Giraldo Vega',
     email: 'lgiraldo@inteckno.com',
-    password: 'Inteckno2026*',
+    // Credenciales gestionadas por Firebase Auth
     role: 'practicante_ingenieria',
     roleLabel: 'Practicante de Ingeniería',
     department: 'Ingeniería y Proyectos',
@@ -973,7 +973,7 @@ export const SEED_USERS: User[] = [
     id: 'USR-05',
     name: 'Dairo Antonio Morales Fuenmayor',
     email: 'dmorales@inteckno.com',
-    password: 'Inteckno2026*',
+    // Credenciales gestionadas por Firebase Auth
     role: 'supervisor_tecnico',
     roleLabel: 'Supervisor Técnico de Campo',
     department: 'Operaciones de Campo',
@@ -998,7 +998,7 @@ export const SEED_USERS: User[] = [
     id: 'USR-24',
     name: 'Jonathan Estiven Guzmán',
     email: 'jguzman@inteckno.com',
-    password: 'Inteckno2026*',
+    // Credenciales gestionadas por Firebase Auth
     role: 'tecnico_stc',
     roleLabel: 'Técnico Especialista STC',
     department: 'Operaciones de Campo',
@@ -1023,7 +1023,7 @@ export const SEED_USERS: User[] = [
     id: 'USR-39',
     name: 'Herson Guerrero Rúa',
     email: 'hguerrero@inteckno.com',
-    password: 'Inteckno2026*',
+    // Credenciales gestionadas por Firebase Auth
     role: 'tecnico_stc',
     roleLabel: 'Técnico de Campo STC',
     department: 'Operaciones de Campo',
@@ -1048,7 +1048,7 @@ export const SEED_USERS: User[] = [
     id: 'USR-41',
     name: 'Martín Suescún',
     email: 'msuescun@inteckno.com',
-    password: 'Inteckno2026*',
+    // Credenciales gestionadas por Firebase Auth
     role: 'tecnico_stc',
     roleLabel: 'Técnico de Campo STC',
     department: 'Operaciones de Campo',

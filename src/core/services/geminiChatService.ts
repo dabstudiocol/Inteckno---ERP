@@ -1,144 +1,29 @@
 import { ChatMessage } from '../../types';
+import {
+  proxyGeminiFetch,
+  checkAiProxyHealth,
+  isAiProxyAuthenticated,
+} from './aiProxyClient';
 
-const STORAGE_API_KEY = 'inteckno_gemini_api_key';
-
-/**
- * Obtiene la API Key de Gemini desde VITE_GEMINI_API_KEY o localStorage
- */
 export function getGeminiApiKey(): string {
-  try {
-    const localKey = localStorage.getItem(STORAGE_API_KEY);
-    // Ignorar clave bloqueada antigua si quedó almacenada en cache local
-    if (localKey && typeof localKey === 'string' && localKey.trim() && !localKey.includes('AIzaSyBSqSwkmYwkG3L8I3vVTIse7qqiFKLyBF4')) {
-      return localKey.trim();
-    }
-    const envKey = (import.meta as any).env?.VITE_GEMINI_API_KEY;
-    if (envKey && typeof envKey === 'string' && envKey.trim()) {
-      return envKey.trim();
-    }
-    return '';
-  } catch {
-    return '';
-  }
+  return isAiProxyAuthenticated() ? 'cloud-proxy-session' : '';
 }
 
-/**
- * Guarda la API Key de Gemini en localStorage
- */
-export function saveGeminiApiKey(key: string): void {
-  try {
-    localStorage.setItem(STORAGE_API_KEY, key.trim());
-  } catch (e) {
-    console.error('Error guardando API key de Gemini:', e);
-  }
+export function saveGeminiApiKey(_key: string): void {
+  // Las claves Gemini viven exclusivamente en Cloud Secret Manager.
 }
 
-/**
- * Valida en vivo una API Key llamando al endpoint de Google Gemini
- */
-export async function testGeminiApiKey(key: string): Promise<{ ok: boolean; message: string; model?: string }> {
-  if (!key || !key.trim()) {
-    return { ok: false, message: 'La clave no puede estar vacía.' };
-  }
-
-  const cleanKey = key.trim();
-  const testModels = [
-    'gemini-3.1-flash-lite-preview',
-    'gemini-3.1-flash-lite',
-    'gemini-flash-latest',
-    'gemini-3.8-flash',
-  ];
-
-  let lastErrMsg = '';
-
-  for (const m of testModels) {
-    try {
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${cleanKey}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: 'Responde OK' }] }],
-          }),
-          signal: AbortSignal.timeout(8000),
-        }
-      );
-
-      if (res.ok) {
-        return { ok: true, message: `¡Conexión exitosa con Google Gemini (${m})!`, model: m };
-      }
-
-      const errJson = await res.json().catch(() => ({}));
-      const errMsg = errJson?.error?.message || `Error HTTP ${res.status}`;
-      lastErrMsg = errMsg;
-
-      if (res.status === 403 || errMsg.includes('blocked') || errMsg.includes('PERMISSION_DENIED')) {
-        return {
-          ok: false,
-          message: `Acceso restringido por Google (403): ${errMsg}. Crea la clave directamente en Google AI Studio (aistudio.google.com/app/apikey) sin restricciones.`,
-        };
-      }
-      if (res.status === 400 && !errMsg.includes('model')) {
-        return { ok: false, message: `Clave o solicitud no válida (400): ${errMsg}` };
-      }
-    } catch (e: any) {
-      lastErrMsg = e.message;
-    }
-  }
-
-  return { ok: false, message: `No se pudo conectar con los modelos de Google Gemini. (${lastErrMsg || 'Tiempo de espera agotado'})` };
+export async function testGeminiApiKey(_key?: string): Promise<{ ok: boolean; message: string; model?: string }> {
+  const health = await checkAiProxyHealth(true);
+  return {
+    ok: health.ok,
+    message: health.message,
+    model: health.availableModels[0] || 'gemini-2.5-flash',
+  };
 }
 
-/**
- * Detecta y selecciona el mejor modelo disponible en la cuenta de Google AI Studio
- */
-export async function getBestAvailableModel(apiKey: string): Promise<string> {
-  if (!apiKey) return 'gemini-3.1-flash-lite-preview';
-
-  try {
-    const listRes = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`,
-      { signal: AbortSignal.timeout(8000) }
-    );
-    if (listRes.ok) {
-      const listData = await listRes.json();
-      const models = listData.models || [];
-      const usable = models.filter(
-        (m: any) =>
-          Array.isArray(m.supportedGenerationMethods) &&
-          m.supportedGenerationMethods.includes('generateContent')
-      );
-
-      if (usable.length > 0) {
-        // Orden de preferencia: modelos 2026 vigentes y rápidos
-        const preferences = [
-          'gemini-3.1-flash-lite-preview',
-          'gemini-3.1-flash-lite',
-          'gemini-flash-latest',
-          'gemini-3.8-flash',
-          'gemini-3.5-flash',
-          'gemini-3.7-flash',
-          'gemini-pro-latest',
-        ];
-
-        for (const pref of preferences) {
-          const found = usable.find(
-            (m: any) => m.name.endsWith(pref) || m.name === `models/${pref}`
-          );
-          if (found) {
-            return found.name.replace('models/', '');
-          }
-        }
-
-        return usable[0].name.replace('models/', '');
-      }
-    }
-  } catch (e) {
-    console.warn('No se pudo listar modelos Gemini dinámicamente, usando gemini-3.1-flash-lite-preview:', e);
-  }
-
-  return 'gemini-3.1-flash-lite-preview';
+export async function getBestAvailableModel(_apiKey?: string): Promise<string> {
+  return 'gemini-2.5-flash';
 }
 
 /**
@@ -169,10 +54,8 @@ export async function transcribeAndExtractVoiceNote(
   transcription: string;
   extraction?: NonNullable<ChatMessage['aiExtraction']>;
 }> {
-  const apiKey = getGeminiApiKey();
-
-  // Si no hay API Key, retornar fallback simple
-  if (!apiKey) {
+  // Si no hay sesión Firebase Auth, retornar fallback simple
+  if (!isAiProxyAuthenticated()) {
     return {
       transcription: 'Nota de voz registrada (Configura la clave API de Gemini para activar la transcripción automática).',
     };
@@ -198,23 +81,16 @@ Devuelve ÚNICAMENTE un JSON válido (sin markdown ni texto adicional) con esta 
 }`;
 
   const cleanMime = mimeType.split(';')[0].trim() || 'audio/webm';
-  const model = await getBestAvailableModel(apiKey);
-  const candidateModels = Array.from(new Set([
-    model,
-    'gemini-3.1-flash-lite-preview',
-    'gemini-3.1-flash-lite',
-    'gemini-flash-latest',
-    'gemini-3.8-flash',
-  ]));
+  const model = 'gemini-2.5-flash';
+  const candidateModels = [model, 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
 
   for (const m of candidateModels) {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${apiKey}`;
-
     try {
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const res = await proxyGeminiFetch({
+        taskType: 'chat',
+        model: m,
+        preferredModels: candidateModels,
+        body: {
           contents: [
             {
               parts: [
@@ -232,8 +108,8 @@ Devuelve ÚNICAMENTE un JSON válido (sin markdown ni texto adicional) con esta 
             temperature: 0.1,
             response_mime_type: 'application/json',
           },
-        }),
-        signal: AbortSignal.timeout(15000),
+        },
+        timeoutMs: 30000,
       });
 
       if (res.ok) {
@@ -288,11 +164,9 @@ export async function analyzeInspectionImage(
   mimeType: string,
   userNotes?: string
 ): Promise<NonNullable<ChatMessage['aiAnalysis']>> {
-  const apiKey = getGeminiApiKey();
-
-  if (!apiKey) {
+  if (!isAiProxyAuthenticated()) {
     return {
-      diagnosis: 'Inspección fotográfica registrada. Para habilitar el diagnóstico inteligente con Gemini Vision, configure su clave de API.',
+      diagnosis: 'Inspección fotográfica registrada. Inicie sesión con Firebase Auth para habilitar diagnóstico con Cloud AI.',
       rootCauses: ['Falta clave de API de Google AI Studio'],
       recommendations: ['Registrar clave en Configuración del Módulo o variable de entorno.'],
       severity: 'informativo',
@@ -322,26 +196,18 @@ Devuelve ÚNICAMENTE un JSON válido con esta estructura:
 }`;
 
   const cleanMime = mimeType.split(';')[0].trim() || 'image/jpeg';
-  const model = await getBestAvailableModel(apiKey);
-  const candidateModels = Array.from(new Set([
-    model,
-    'gemini-3.1-flash-lite-preview',
-    'gemini-3.1-flash-lite',
-    'gemini-flash-latest',
-    'gemini-3.8-flash',
-  ]));
+  const candidateModels = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
 
   let lastStatus = 0;
   let lastErrorDetail = '';
 
   for (const m of candidateModels) {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${apiKey}`;
-
     try {
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const res = await proxyGeminiFetch({
+        taskType: 'chat',
+        model: m,
+        preferredModels: candidateModels,
+        body: {
           contents: [
             {
               parts: [
@@ -359,8 +225,8 @@ Devuelve ÚNICAMENTE un JSON válido con esta estructura:
             temperature: 0.1,
             response_mime_type: 'application/json',
           },
-        }),
-        signal: AbortSignal.timeout(15000),
+        },
+        timeoutMs: 25000,
       });
 
       if (res.ok) {
@@ -442,9 +308,7 @@ export async function summarizeConversationThread(
   totalAnalyzed: number;
   hasMediaIncluded: boolean;
 }> {
-  const apiKey = getGeminiApiKey();
-
-  // Mapeo exhaustivo y detallado de cada mensaje incorporando texto, transcripciones de audio y análisis de fotos
+  // Mapeo integral de cada mensaje
   let hasAudios = false;
   let hasPhotos = false;
 
@@ -453,12 +317,10 @@ export async function summarizeConversationThread(
     const timeStr = m.timestamp || (m.createdAt ? new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '');
     const header = `#${idx + 1} [${timeStr}] ${m.senderName} (${m.senderRole || 'Colaborador'})`;
 
-    // 1. Mensaje de texto principal
     if (m.text && m.text.trim() && !m.text.includes('Nota de voz')) {
       parts.push(`Texto: "${m.text.trim()}"`);
     }
 
-    // 2. Nota de voz / Audio transcrito y sus metadatos
     if (m.transcriptionText) {
       hasAudios = true;
       parts.push(`🎤 Nota de voz transcrita: "${m.transcriptionText}"`);
@@ -475,7 +337,6 @@ export async function summarizeConversationThread(
       parts.push(`🎤 Nota de voz de campo adjunta (Duración: ${m.attachment?.duration || m.audioData?.durationSeconds || 0}s).`);
     }
 
-    // 3. Fotografía de inspección y análisis Gemini Vision
     if (m.aiAnalysis) {
       hasPhotos = true;
       parts.push(
@@ -495,7 +356,7 @@ export async function summarizeConversationThread(
     return `${header}:\n${parts.join('\n')}`;
   }).join('\n\n---\n\n');
 
-  if (!apiKey || !formattedMessages.trim()) {
+  if (!isAiProxyAuthenticated() || !formattedMessages.trim()) {
     return {
       statusSummary: `Canal "${channelTitle}" (${periodLabel}): ${messages.length} mensaje(s) analizado(s). Operaciones en desarrollo normal sin incidencias críticas registradas en este período.`,
       commitments: messages.length > 0 ? [
@@ -538,29 +399,22 @@ Devuelve ÚNICAMENTE un JSON válido (sin markdown) con esta estructura:
   "blockers": ["Punto de bloqueo 1", "Punto de bloqueo 2"]
 }`;
 
-  const model = await getBestAvailableModel(apiKey);
-  const candidateModels = Array.from(new Set([
-    model,
-    'gemini-3.1-flash-lite-preview',
-    'gemini-3.1-flash-lite',
-    'gemini-flash-latest',
-    'gemini-3.8-flash',
-  ]));
+  const candidateModels = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
 
   for (const m of candidateModels) {
     try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${apiKey}`;
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const res = await proxyGeminiFetch({
+        taskType: 'chat',
+        model: m,
+        preferredModels: candidateModels,
+        body: {
           contents: [{ parts: [{ text: promptText }] }],
           generationConfig: {
             temperature: 0.1,
             response_mime_type: 'application/json',
           },
-        }),
-        signal: AbortSignal.timeout(18000),
+        },
+        timeoutMs: 18000,
       });
 
       if (res.ok) {
@@ -627,8 +481,7 @@ export async function analyzeMessageForOperationalAction(
     urgencyReason: string;
   };
 }> {
-  const apiKey = getGeminiApiKey();
-
+  // Validar sesión activa para Proxy IA
   // Contexto integral unificado del mensaje
   const fullTextBody = [
     msg.text && !msg.text.includes('Nota de voz') ? `Mensaje: ${msg.text}` : '',
@@ -685,7 +538,7 @@ export async function analyzeMessageForOperationalAction(
     },
   };
 
-  if (!apiKey || !fullTextBody.trim()) {
+  if (!isAiProxyAuthenticated() || !fullTextBody.trim()) {
     return defaultResult;
   }
 
@@ -740,28 +593,22 @@ Devuelve ÚNICAMENTE un JSON válido (sin markdown) con esta estructura exacta:
   }
 }`;
 
-  const model = await getBestAvailableModel(apiKey);
-  const candidateModels = Array.from(new Set([
-    model,
-    'gemini-3.1-flash-lite-preview',
-    'gemini-3.1-flash-lite',
-    'gemini-flash-latest',
-  ]));
+  const candidateModels = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
 
   for (const m of candidateModels) {
     try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${apiKey}`;
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const res = await proxyGeminiFetch({
+        taskType: 'chat',
+        model: m,
+        preferredModels: candidateModels,
+        body: {
           contents: [{ parts: [{ text: promptText }] }],
           generationConfig: {
             temperature: 0.1,
             response_mime_type: 'application/json',
           },
-        }),
-        signal: AbortSignal.timeout(12000),
+        },
+        timeoutMs: 18000,
       });
 
       if (res.ok) {
@@ -868,8 +715,6 @@ export async function analyzeCustomsAndLogisticsWithLuciana(
   paymentTermSurchargePercent: number;
   lucianaExplanation: string;
 }> {
-  const apiKey = getGeminiApiKey();
-
   // Calcular subtotal de referencia
   const itemsSubtotal = items.reduce((acc, it) => acc + (Number(it.qty) || 1) * (Number(it.unitPrice) || 0), 0);
   const itemsText = items.map((it, idx) => `${idx + 1}. [${it.category || 'Ítem'}] ${it.description} (Cant: ${it.qty}, Unit: $${it.unitPrice})`).join('\n');
@@ -909,7 +754,7 @@ export async function analyzeCustomsAndLogisticsWithLuciana(
     lucianaExplanation: defaultExplanation,
   };
 
-  if (!apiKey || !items.length) {
+  if (!isAiProxyAuthenticated() || !items.length) {
     return defaultResult;
   }
 
@@ -950,28 +795,22 @@ Devuelve ÚNICAMENTE un JSON válido (sin formato markdown):
   "lucianaExplanation": "Texto conciso explicando la subpartida y cómo se liquidan aranceles y flete."
 }`;
 
-  const model = await getBestAvailableModel(apiKey);
-  const candidateModels = Array.from(new Set([
-    model,
-    'gemini-3.1-flash-lite-preview',
-    'gemini-3.1-flash-lite',
-    'gemini-flash-latest',
-  ]));
+  const candidateModels = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
 
   for (const m of candidateModels) {
     try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${apiKey}`;
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const res = await proxyGeminiFetch({
+        taskType: 'chat',
+        model: m,
+        preferredModels: candidateModels,
+        body: {
           contents: [{ parts: [{ text: promptText }] }],
           generationConfig: {
             temperature: 0.1,
             response_mime_type: 'application/json',
           },
-        }),
-        signal: AbortSignal.timeout(12000),
+        },
+        timeoutMs: 18000,
       });
 
       if (res.ok) {

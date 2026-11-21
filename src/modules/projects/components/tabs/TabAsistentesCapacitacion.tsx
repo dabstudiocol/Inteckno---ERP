@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { 
   Users, 
   Plus, 
@@ -14,6 +14,14 @@ import {
 import { Project } from '../../../../types';
 import { ConfirmDeleteModal } from '../../../../components/common/ConfirmDeleteModal';
 import { DetailModal } from '../../../../components/common/DetailModal';
+import { useErp } from '../../../../core/storage/erpStore';
+import {
+  PROJECT_SUBCOLLECTIONS,
+  loadProjectSubcollection,
+  subscribeToProjectSubcollection,
+  saveProjectSubcollectionItem,
+  deleteProjectSubcollectionItem,
+} from '../../../../core/services/granularRepositories';
 
 export interface TraineeAttendee {
   id: string;
@@ -36,11 +44,48 @@ interface TabAsistentesCapacitacionProps {
 
 export const TabAsistentesCapacitacion: React.FC<TabAsistentesCapacitacionProps> = ({
   project,
-  onUpdateProject,
 }) => {
+  const { currentUser } = useErp();
   const [attendees, setAttendees] = useState<TraineeAttendee[]>(() => {
     return (project.dynamicData?.attendees as TraineeAttendee[]) || [];
   });
+
+  useEffect(() => {
+    if (!project?.id) return;
+    let mounted = true;
+
+    loadProjectSubcollection<TraineeAttendee>(project.id, PROJECT_SUBCOLLECTIONS.trainingAttendees)
+      .then((cloudList) => {
+        if (!mounted) return;
+        if (cloudList.length > 0) {
+          setAttendees(cloudList);
+        } else {
+          const legacy = (project.dynamicData?.attendees as TraineeAttendee[]) || [];
+          if (legacy.length > 0) {
+            setAttendees(legacy);
+            legacy.forEach((item) => {
+              saveProjectSubcollectionItem(project.id, PROJECT_SUBCOLLECTIONS.trainingAttendees, item, currentUser?.id).catch(() => {});
+            });
+          }
+        }
+      })
+      .catch(() => {});
+
+    const unsub = subscribeToProjectSubcollection<TraineeAttendee>(
+      project.id,
+      PROJECT_SUBCOLLECTIONS.trainingAttendees,
+      (items) => {
+        if (mounted && items.length > 0) {
+          setAttendees(items);
+        }
+      }
+    );
+
+    return () => {
+      mounted = false;
+      if (unsub) unsub();
+    };
+  }, [project?.id, currentUser?.id]);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [attendeeToDelete, setAttendeeToDelete] = useState<TraineeAttendee | null>(null);
@@ -79,15 +124,7 @@ export const TabAsistentesCapacitacion: React.FC<TabAsistentesCapacitacionProps>
 
     const updated = [newAttendee, ...attendees];
     setAttendees(updated);
-
-    if (onUpdateProject) {
-      onUpdateProject({
-        dynamicData: {
-          ...(project.dynamicData || {}),
-          attendees: updated,
-        },
-      });
-    }
+    saveProjectSubcollectionItem(project.id, PROJECT_SUBCOLLECTIONS.trainingAttendees, newAttendee, currentUser?.id).catch(() => {});
 
     setIsModalOpen(false);
     setForm({
@@ -108,15 +145,7 @@ export const TabAsistentesCapacitacion: React.FC<TabAsistentesCapacitacionProps>
     if (!attendeeToDelete) return;
     const updated = attendees.filter(a => a.id !== attendeeToDelete.id);
     setAttendees(updated);
-
-    if (onUpdateProject) {
-      onUpdateProject({
-        dynamicData: {
-          ...(project.dynamicData || {}),
-          attendees: updated,
-        },
-      });
-    }
+    deleteProjectSubcollectionItem(project.id, PROJECT_SUBCOLLECTIONS.trainingAttendees, attendeeToDelete.id).catch(() => {});
     setAttendeeToDelete(null);
   };
 

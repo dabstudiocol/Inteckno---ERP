@@ -23,12 +23,14 @@ const UserProfileModule = React.lazy(() => import('./modules/inteckno/UserProfil
 const UserManagementModule = React.lazy(() => import('./modules/inteckno/UserManagementModule').then((m) => ({ default: m.UserManagementModule })));
 const CargosModule = React.lazy(() => import('./modules/inteckno/CargosModule').then((m) => ({ default: m.CargosModule })));
 const RequisitionsModule = React.lazy(() => import('./modules/requisitions/RequisitionsModule').then((m) => ({ default: m.RequisitionsModule })));
+const OpeningBalancesWizardModule = React.lazy(() => import('./modules/inteckno/OpeningBalancesWizardModule').then((m) => ({ default: m.OpeningBalancesWizardModule })));
 
 import { Forbidden403View } from './components/common/Forbidden403View';
-import { canUserAccessModule } from './core/auth/rbac';
+import { canUserAccessModule, getUserAccessibleAreas, useRbacSync } from './core/auth/rbac';
 
 const MainContent: React.FC = () => {
   const { activeModuleId, isAuthenticated, currentUser, setActiveModule } = useErp();
+  useRbacSync();
 
   if (!isAuthenticated) {
     return <LoginView />;
@@ -40,12 +42,14 @@ const MainContent: React.FC = () => {
   const isAuthorized = canUserAccessModule(role, activeModuleId);
 
   if (!isAuthorized) {
+    const accessibleAreas = getUserAccessibleAreas(role);
+    const fallbackModuleId = accessibleAreas[0]?.modules[0]?.id || 'perfil';
     return (
       <AppShell activeTitle="403 Acceso Denegado" activeSubtitle="Violación de Control de Acceso RBAC">
         <Forbidden403View
           moduleName={activeModuleId.toUpperCase()}
           userRole={currentUser?.roleLabel || role}
-          onGoBack={() => setActiveModule('proyectos')}
+          onGoBack={() => setActiveModule(fallbackModuleId)}
         />
       </AppShell>
     );
@@ -115,6 +119,13 @@ const MainContent: React.FC = () => {
           subtitle: 'Control de accesos, creación de cuentas y reseteo de contraseñas de personal',
           component: <UserManagementModule />,
         };
+      case 'saldos-iniciales':
+      case 'onboarding-saldos':
+        return {
+          title: 'Asistente de Arranque & Saldos Iniciales',
+          subtitle: 'Migración operativa y financiera desde Excel/papel hacia Firestore sin datos de ejemplo',
+          component: <OpeningBalancesWizardModule />,
+        };
 
       // 2. LA GESTIÓN COMERCIAL
       case 'crm':
@@ -179,13 +190,6 @@ const MainContent: React.FC = () => {
           title: 'Inventario Técnico & Repuestos STC',
           subtitle: 'Stock en bodega, control de mínimos y trazabilidad de piezas',
           component: <InventoryModule initialTab="unified" />,
-        };
-      case 'codigo-barras':
-      case 'barcode':
-        return {
-          title: 'Lector & Escáner de Códigos de Barras',
-          subtitle: 'Escaneo óptico de SKU, seriales y números de lote STC',
-          component: <InventoryModule initialTab="barcode" />,
         };
 
       // 5. SOPORTE TRANSVERSAL: TALENTO HUMANO Y SST

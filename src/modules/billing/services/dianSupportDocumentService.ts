@@ -1,11 +1,21 @@
 /**
  * SERVICIO DE DOCUMENTO SOPORTE EN ADQUISICIONES EFECTUADAS A SUJETOS NO OBLIGADOS A FACTURAR
  * Regulado por la Resolución DIAN 000167 de 2021 y Estatuto Tributario Art. 771-2.
- * Permite a Inteckno soportar costos y deducciones en compras a personas naturales sin IVA (R-99-PN).
+ * Persistencia Cloud-First en colección granular `dian_support_documents` + consecutivo atómico `DSE`.
  */
 
+import { Unsubscribe } from 'firebase/firestore';
 import { DianSupportDocument, DianRutData } from '../../../types';
 import { calculateColombianTaxesAndWithholdings, ConceptType, TaxCalculationResult } from './dianTaxRulesEngine';
+import {
+  GRANULAR_COLLECTIONS,
+  loadGranularCollection,
+  subscribeToGranularCollection,
+  upsertGranularDoc,
+  deleteGranularDoc,
+  syncGranularCollection,
+  getNextAtomicConsecutive,
+} from '../../../core/services/granularRepositories';
 
 export interface CreateSupportDocumentParams {
   vendorRut: DianRutData;
@@ -14,7 +24,29 @@ export interface CreateSupportDocumentParams {
   subtotal: number;
 }
 
-const SUPPORT_DOCUMENTS_STORAGE_KEY = 'inteckno_dian_support_documents_v1';
+const LEGACY_SUPPORT_DOCUMENTS_STORAGE_KEY = 'inteckno_dian_support_documents_v1';
+
+let inMemorySupportDocs: DianSupportDocument[] = [];
+let legacySupportMigrated = false;
+
+function importLegacySupportStorageOnce(): void {
+  if (legacySupportMigrated) return;
+  legacySupportMigrated = true;
+  if (typeof localStorage === 'undefined') return;
+  try {
+    const raw = localStorage.getItem(LEGACY_SUPPORT_DOCUMENTS_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        inMemorySupportDocs = parsed;
+        syncGranularCollection(GRANULAR_COLLECTIONS.dianSupportDocuments, parsed, 'migration_dian_support').catch(() => {});
+      }
+      localStorage.removeItem(LEGACY_SUPPORT_DOCUMENTS_STORAGE_KEY);
+    }
+  } catch {
+    // Ignorar error de parseo heredado
+  }
+}
 
 // Función para simular cálculo de CUDS (Código Único de Documento Soporte)
 export function generateCuds(
@@ -46,41 +78,61 @@ export class DianSupportDocumentService {
   private static intecknoDv = '7';
 
   public static getStoredDocuments(): DianSupportDocument[] {
-    try {
-      const stored = localStorage.getItem(SUPPORT_DOCUMENTS_STORAGE_KEY);
-      if (stored) {
-        return JSON.parse(stored);
-      }
-    } catch {
-      // Fallback
-    }
-
-    return [];
+    importLegacySupportStorageOnce();
+    return [...inMemorySupportDocs];
   }
 
-  public static saveDocuments(docs: DianSupportDocument[]) {
-    try {
-      localStorage.setItem(SUPPORT_DOCUMENTS_STORAGE_KEY, JSON.stringify(docs));
-    } catch (e) {
-      console.error('Error saving support documents to storage', e);
+  public static async loadStoredDocumentsAsync(): Promise<DianSupportDocument[]> {
+    importLegacySupportStorageOnce();
+    const cloud = await loadGranularCollection<DianSupportDocument>(
+      GRANULAR_COLLECTIONS.dianSupportDocuments,
+      1000
+    );
+    if (cloud && cloud.length > 0) {
+      inMemorySupportDocs = cloud.sort((a, b) => (b.consecutive || 0) - (a.consecutive || 0));
     }
+    return [...inMemorySupportDocs];
   }
 
-  public static deleteDocument(id: string): DianSupportDocument[] {
-    try {
-      const current = this.getStoredDocuments();
-      const updated = current.filter((d) => d.id !== id);
-      this.saveDocuments(updated);
-      return updated;
-    } catch (e) {
-      console.error('Error deleting support document', e);
-      return [];
-    }
+  public static subscribeDocuments(
+    onUpdate: (docs: DianSupportDocument[]) => void
+  ): Unsubscribe | null {
+    importLegacySupportStorageOnce();
+    this.loadStoredDocumentsAsync().then(onUpdate).catch(() => {});
+    return subscribeToGranularCollection<DianSupportDocument>(
+      GRANULAR_COLLECTIONS.dianSupportDocuments,
+      (items) => {
+        const sorted = [...items].sort((a, b) => (b.consecutive || 0) - (a.consecutive || 0));
+        inMemorySupportDocs = sorted;
+        onUpdate(sorted);
+      },
+      { maxDocs: 1000 }
+    );
   }
 
-  public static createDocument(params: CreateSupportDocumentParams): DianSupportDocument {
+  public static async saveDocuments(docs: DianSupportDocument[]): Promise<void> {
+    inMemorySupportDocs = docs;
+    await syncGranularCollection(GRANULAR_COLLECTIONS.dianSupportDocuments, docs, 'dian_support');
+  }
+
+  public static async deleteDocument(id: string): Promise<DianSupportDocument[]> {
+    const updated = inMemorySupportDocs.filter((d) => d.id !== id);
+    inMemorySupportDocs = updated;
+    await deleteGranularDoc(GRANULAR_COLLECTIONS.dianSupportDocuments, id);
+    return updated;
+  }
+
+  public static async createDocument(params: CreateSupportDocumentParams): Promise<DianSupportDocument> {
     const docs = this.getStoredDocuments();
-    const nextConsecutive = docs.length > 0 ? Math.max(...docs.map((d) => d.consecutive)) + 1 : 101;
+    const localMax = docs.length > 0 ? Math.max(...docs.map((d) => d.consecutive || 0)) : 100;
+    const { seqNumber: nextConsecutive } = await getNextAtomicConsecutive({
+      counterKey: 'DSE',
+      prefix: this.prefix,
+      minSeedValue: localMax,
+      padLength: 5,
+      includeYear: false,
+      actorId: 'dian_support',
+    });
     const fullNumber = `${this.prefix}-${nextConsecutive}`;
 
     const now = new Date();
@@ -116,7 +168,7 @@ export class DianSupportDocumentService {
       issueDate,
       vendorNit: params.vendorRut.nit,
       vendorDV: params.vendorRut.dv,
-      vendorName: params.vendorRut.razonSocial || `${params.vendorRut.primerNombre || ''} ${params.vendorRut.primerApellido || ''}`.trim(),
+      vendorName: params.vendorRut.razonSocial || `${params.vendorRut.primerNombre || ''} ${params.vendorRut.primerApellido || ''}`.trim() || 'Proveedor',
       vendorCity: params.vendorRut.municipio || 'Medellín',
       vendorDaneCode: params.vendorRut.municipioCodeDANE || '05001',
       description: params.description,
@@ -132,7 +184,8 @@ export class DianSupportDocumentService {
     };
 
     const updated = [newDoc, ...docs];
-    this.saveDocuments(updated);
+    inMemorySupportDocs = updated;
+    await upsertGranularDoc(GRANULAR_COLLECTIONS.dianSupportDocuments, newDoc, 'dian_support');
     return newDoc;
   }
 

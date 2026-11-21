@@ -1,5 +1,5 @@
 import { DianRutData, DianTaxResponsibility, DianEconomicActivity } from '../../../types';
-import { getGeminiApiKey } from '../../../core/services/aiVisionExpenseService';
+import { proxyGeminiFetch, isAiProxyAuthenticated } from '../../../core/services/aiProxyClient';
 
 // Catálogo de Responsabilidades Tributarias Oficiales de la DIAN (Casilla 53 del RUT)
 export const DIAN_RESPONSIBILITIES_CATALOG: DianTaxResponsibility[] = [
@@ -154,9 +154,7 @@ export async function parseRutFileWithAi(
   fileBase64: string,
   mimeType: string = 'application/pdf'
 ): Promise<DianRutData> {
-  const apiKey = getGeminiApiKey();
-
-  if (apiKey) {
+  if (isAiProxyAuthenticated()) {
     try {
       const prompt = `Actúa como especialista tributario colombiano experto en lectura de Certificados de Registro Único Tributario (RUT) de la DIAN (Formulario 001).
 Analiza este documento y extrae con máxima precisión las siguientes casillas oficiales:
@@ -207,29 +205,27 @@ Responde ÚNICAMENTE en JSON con esta estructura exacta:
   "verificadoDian": true
 }`;
 
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [
-              {
-                parts: [
-                  { text: prompt },
-                  {
-                    inlineData: {
-                      mimeType: mimeType,
-                      data: fileBase64,
-                    },
+      const res = await proxyGeminiFetch({
+        taskType: 'rut_dian',
+        model: 'gemini-2.5-flash',
+        body: {
+          contents: [
+            {
+              parts: [
+                { text: prompt },
+                {
+                  inlineData: {
+                    mimeType: mimeType,
+                    data: fileBase64,
                   },
-                ],
-              },
-            ],
-            generationConfig: { responseMimeType: 'application/json', temperature: 0.1 },
-          }),
-        }
-      );
+                },
+              ],
+            },
+          ],
+          generationConfig: { responseMimeType: 'application/json', temperature: 0.1 },
+        },
+        timeoutMs: 45000,
+      });
 
       if (res.ok) {
         const json = await res.json();

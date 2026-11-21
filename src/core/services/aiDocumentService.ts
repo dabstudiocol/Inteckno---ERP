@@ -1,5 +1,5 @@
 import { DocumentItem } from '../../types';
-import { getGeminiApiKey, getBestAvailableModel } from './geminiChatService';
+import { proxyGeminiFetch, isAiProxyAuthenticated } from './aiProxyClient';
 
 export interface ExtractedDocumentAnalysis {
   title: string;
@@ -89,14 +89,11 @@ export async function analyzeDocumentWithGemini(
     contextFolderName?: string;
   }
 ): Promise<ExtractedDocumentAnalysis> {
-  const apiKey = getGeminiApiKey();
-  if (!apiKey) {
-    throw new Error(
-      'No se encontró la API Key de Gemini. Configúrala en la Consola TI o en variables de entorno.'
-    );
+  if (!isAiProxyAuthenticated()) {
+    throw new Error('Sesión Firebase Auth requerida para analizar documentos con el Proxy IA.');
   }
 
-  const model = await getBestAvailableModel(apiKey);
+  const model = 'gemini-2.5-flash';
   const fileName = file.name;
   const fileExt = fileName.includes('.') ? fileName.split('.').pop()?.toLowerCase() || '' : '';
   const isImage = ['png', 'jpg', 'jpeg', 'webp', 'bmp'].includes(fileExt);
@@ -198,18 +195,17 @@ Devuelve ÚNICAMENTE un objeto JSON válido (sin markdown ni comillas invertidas
     parts.unshift(inlinePart);
   }
 
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-
-  const res = await fetch(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
+  const res = await proxyGeminiFetch({
+    taskType: 'document',
+    model,
+    body: {
       contents: [{ parts }],
       generationConfig: {
         temperature: 0.1,
         maxOutputTokens: 2048,
       },
-    }),
+    },
+    timeoutMs: 45000,
   });
 
   if (!res.ok) {
@@ -281,12 +277,11 @@ export async function askDocumentQuestion(params: {
   documentMetadata?: Record<string, any>;
   question: string;
 }): Promise<string> {
-  const apiKey = getGeminiApiKey();
-  if (!apiKey) {
-    throw new Error('Configura tu clave de Gemini para usar el Asistente Técnico.');
+  if (!isAiProxyAuthenticated()) {
+    throw new Error('Sesión Firebase Auth requerida para usar el Asistente Técnico IA.');
   }
 
-  const model = await getBestAvailableModel(apiKey);
+  const model = 'gemini-2.5-flash';
 
   const prompt = `Eres LUC-IA-NA 🌼, la asistente inteligente y compañera de equipo de INTECKNO S.A.S.
 Tu misión es ayudar a cualquier persona de la empresa (técnicos, administrativos, personal de compras, HSEQ, directivos o ingenieros) a entender de forma clara, humana, sencilla y útil el siguiente documento.
@@ -310,18 +305,17 @@ INSTRUCCIONES CLAVE DE COMUNICACIÓN (MUY IMPORTANTE):
 4. DATOS TÉCNICOS CONTEXTUALIZADOS: Si la persona pregunta por un número, torque, fecha, norma o pieza específica, dale el dato exacto de forma clara y directa, pero siempre explicando brevemente qué significa para la operación.
 5. PROHIBIDO USAR ASTERISCOS (*) O FORMATO MARKDOWN INNECESARIO: No uses asteriscos (*) ni dobles asteriscos (**) en ninguna parte de tu texto. No encierres palabras en asteriscos para simular negritas. Escribe en texto limpio, fluido y profesional. Si usas listas, usa números o guiones simples (-), pero NUNCA asteriscos (*).`;
 
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-
-  const res = await fetch(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
+  const res = await proxyGeminiFetch({
+    taskType: 'document',
+    model,
+    body: {
       contents: [{ parts: [{ text: prompt }] }],
       generationConfig: {
         temperature: 0.2,
         maxOutputTokens: 1024,
       },
-    }),
+    },
+    timeoutMs: 30000,
   });
 
   if (!res.ok) {
