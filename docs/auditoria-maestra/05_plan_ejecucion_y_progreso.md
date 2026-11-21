@@ -194,8 +194,8 @@
 * [x] Implementar alertas gerenciales inteligentes vía proxy Cloud Functions IA (riesgo de sobrecosto temprano, cuellos de botella de personal certificado, riesgo de liquidez).
 
 ### SPRINT 3.4 — Expansión Futura (Telemetría IoT/PLC & Conector Contable Externo)
-* [ ] Evaluar e implementar conectores de ingesta de horómetros/ciclos desde SCADA/PLC hacia EAM en contratos de operación/mantenimiento SLA.
-* [ ] Evaluar e implementar exportación/API estructurada de pólizas y comprobantes contables NIIF hacia software contable externo si la revisoría fiscal lo requiere.
+* [x] Evaluar e implementar conectores de ingesta de horómetros/ciclos desde SCADA/PLC hacia EAM en contratos de operación/mantenimiento SLA.
+* [x] Evaluar e implementar exportación/API estructurada de pólizas y comprobantes contables NIIF hacia software contable externo si la revisoría fiscal lo requiere.
 
 ---
 
