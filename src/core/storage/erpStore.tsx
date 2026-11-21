@@ -155,10 +155,10 @@ import { INITIAL_JOB_POSITIONS } from '../../modules/inteckno/CargosModule';
 
 const DEFAULT_UNAUTHENTICATED_USER: User = {
   id: 'guest',
-  name: 'Sesión No Autenticada',
+  name: 'Cargando perfil...',
   email: '',
   role: 'tecnico_stc',
-  roleLabel: 'Sin Sesión',
+  roleLabel: 'Verificando sesión...',
   department: '',
   avatar: 'IT',
   avatarColor: '#00668F',
@@ -1981,7 +1981,16 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             if (localMatch && (localMatch.isActive === false || localMatch.accountStatus === 'desactivada')) {
               return prev;
             }
-            const nextUser = localMatch || prev.currentUser;
+            const nextUser =
+              localMatch ||
+              (prev.currentUser?.id !== 'guest'
+                ? prev.currentUser
+                : {
+                    ...prev.currentUser,
+                    name: fbUser.displayName || cleanEmail.split('@')[0] || 'Cargando perfil...',
+                    email: cleanEmail,
+                    roleLabel: 'Sincronizando perfil...',
+                  });
             const targetModule = prev.isAuthenticated
               ? prev.activeModuleId
               : nextUser?.preferences?.defaultLandingModule || prev.activeModuleId || 'proyectos';
