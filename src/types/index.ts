@@ -2246,3 +2246,75 @@ export interface WbsBaseline {
   tasksCount: number;
   totalPlannedHours: number;
 }
+
+// --- SPRINT 1.4: MULTI-BODEGA, TRASLADOS, IMPORTACIONES LANDED COST & COMPUERTA QC ---
+
+export type WarehouseType = 'Central' | 'Taller' | 'Proyecto/Obra' | 'Móvil/Camioneta' | 'Cuarentena' | 'RESPEL';
+
+export interface Warehouse {
+  id: string;
+  code: string;
+  name: string;
+  type: WarehouseType;
+  location: string;
+  active: boolean;
+}
+
+export interface StockBalance {
+  id: string;
+  warehouseId: string;
+  sku: string;
+  productName: string;
+  quantity: number;
+  reservedQty: number;
+  unitCost: number;
+}
+
+export type WarehouseTransferStatus = 'solicitado' | 'en_transito' | 'recibido';
+
+export interface WarehouseTransfer {
+  id: string;
+  transferNumber: string;
+  fromWarehouseId: string;
+  toWarehouseId: string;
+  sku: string;
+  productName: string;
+  quantity: number;
+  status: WarehouseTransferStatus;
+  requestedBy: string;
+  createdAt: string;
+}
+
+export interface OemImportShipment {
+  id: string;
+  blOrAwb: string;
+  supplierName: string;
+  sku: string;
+  quantity: number;
+  fobTotalUSD: number;
+  intlFreightUSD: number;
+  customsTariffCOP: number;
+  localFreightCOP: number;
+  trm: number;
+  totalLandedCostCOP: number;
+  unitLandedCostCOP: number;
+  createdAt: string;
+}
+
+export interface QcQuarantineRecord {
+  id: string;
+  sku: string;
+  productName: string;
+  quantity: number;
+  cert31OrCalibrationRef: string;
+  released: boolean;
+  releasedAt?: string;
+}
+
+export interface SupplierEvaluation {
+  id: string;
+  supplierName: string;
+  otifPct: number; // On-Time In-Full %
+  qualityScore: number; // 1..5
+  evaluatedAt: string;
+}

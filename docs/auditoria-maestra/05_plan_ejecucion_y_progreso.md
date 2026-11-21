@@ -120,10 +120,10 @@
 * [x] Ampliar `TabWbsGantt`: múltiples Líneas Base congeladas e histograma de carga/capacidad de recursos críticos + checklist obligatorio de cierre de proyecto.
 
 ### SPRINT 1.4 — Multi-Bodega Transaccional, Traslados, Importaciones *Landed Cost* y Compuerta QC
-* [ ] Implementar entidades `Warehouse` y `StockBalance` por bodega (`Central`, `Taller`, `Proyecto/Obra`, `Móvil/Camioneta`, `Cuarentena`, `RESPEL`) y documentos formales de **Traslado entre Bodegas** (`solicitado` → `en_transito` → `recibido`).
-* [ ] Implementar flujo **Check-Stock-First** en `RequisitionsModule` (reservar/trasladar stock libre antes de comprar) y mínimo de cotizaciones parametrizable en `QuoteComparisonModal`.
-* [ ] Implementar seguimiento de **Importaciones OEM** (BL/AWB, aduana, aranceles, flete local) con cálculo y prorrateo automático de **Landed Cost** al costo unitario de entrada del SKU.
-* [ ] Implementar **Compuerta QC / Cuarentena** en recepción (`WarehouseReceiptModal`) exigiendo certificado 3.1 / calibración antes de liberar stock, más **Evaluación Periódica de Proveedores (OTIF / Calidad)**.
+* [x] Implementar entidades `Warehouse` y `StockBalance` por bodega (`Central`, `Taller`, `Proyecto/Obra`, `Móvil/Camioneta`, `Cuarentena`, `RESPEL`) y documentos formales de **Traslado entre Bodegas** (`solicitado` → `en_transito` → `recibido`).
+* [x] Implementar flujo **Check-Stock-First** en `RequisitionsModule` (reservar/trasladar stock libre antes de comprar) y mínimo de cotizaciones parametrizable en `QuoteComparisonModal`.
+* [x] Implementar seguimiento de **Importaciones OEM** (BL/AWB, aduana, aranceles, flete local) con cálculo y prorrateo automático de **Landed Cost** al costo unitario de entrada del SKU.
+* [x] Implementar **Compuerta QC / Cuarentena** en recepción (`WarehouseReceiptModal`) exigiendo certificado 3.1 / calibración antes de liberar stock, más **Evaluación Periódica de Proveedores (OTIF / Calidad)**.
 
 ### SPRINT 1.5 — Anticipos de Viaje, Cajas Menores con Arqueo, Cartera EPC y Flujo de Caja 30/60/90d
 * [ ] Implementar flujo completo **Solicitud de Anticipo de Viaje → Desembolso → Legalización (OCR/foto) → Reintegro/Reembolso**, con topes por país/ciudad y bloqueo configurable por legalizaciones en mora.
