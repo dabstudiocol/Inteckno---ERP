@@ -161,10 +161,10 @@
 * [x] Implementar módulo de **Calidad ISO 9001**: **No Conformidades (NC)**, flujo **CAPA** con verificación de eficacia, auditorías internas y **Punch List** de comisionamiento (`A_bloquea_entrega` vs `B`).
 
 ### SPRINT 2.4 — EAM / CMMS Especializado STC (Árbol de Activos, Cables Lineales y OTs)
-* [ ] Implementar **Taxonomía Jerárquica de Activos STC** (Cliente → Sistema/Línea → Estaciones Motriz/Retorno → Accionamiento/Volante/Reductor/Frenos → Pilonas/Balancines → Vehículos/Pinzas serializadas).
-* [ ] Implementar **Motor de Activos Lineales (LAM) para Cables (EN 12927)**: ficha técnica de bobina/instalación, progresivas/tramos entre pilonas, historial de recortes y empalmes, hilos rotos y hallazgos LMA/LF de ensayos MRT.
-* [ ] Implementar **Planes de Mantenimiento Preventivo/Predictivo (EN 1709)** disparados por calendario, **horómetros/contadores** o condición NDT.
-* [ ] Implementar ciclo completo de **Órdenes de Trabajo (OT)** (preventiva, correctiva, modificativa, NDT, emergencia STC <12h) con consumo de repuestos, horas hombre, herramientas usadas, fallas ISO 14224 y cálculo automático de **MTBF, MTTR y Disponibilidad %**.
+* [x] Implementar **Taxonomía Jerárquica de Activos STC** (Cliente → Sistema/Línea → Estaciones Motriz/Retorno → Accionamiento/Volante/Reductor/Frenos → Pilonas/Balancines → Vehículos/Pinzas serializadas).
+* [x] Implementar **Motor de Activos Lineales (LAM) para Cables (EN 12927)**: ficha técnica de bobina/instalación, progresivas/tramos entre pilonas, historial de recortes y empalmes, hilos rotos y hallazgos LMA/LF de ensayos MRT.
+* [x] Implementar **Planes de Mantenimiento Preventivo/Predictivo (EN 1709)** disparados por calendario, **horómetros/contadores** o condición NDT.
+* [x] Implementar ciclo completo de **Órdenes de Trabajo (OT)** (preventiva, correctiva, modificativa, NDT, emergencia STC <12h) con consumo de repuestos, horas hombre, herramientas usadas, fallas ISO 14224 y cálculo automático de **MTBF, MTTR y Disponibilidad %**.
 
 ### SPRINT 2.5 — Metrología y Calibración ISO 9001 (7.1.5) & ISO/IEC 17025
 * [ ] Construir maestro unificado de **Instrumentos Metrológicos** (`MetrologicalInstrument`) con rango, tolerancia, laboratorio acreditado (ONAC/ILAC), certificado PDF y registros **As-Found / As-Left** + incertidumbre.
