@@ -172,10 +172,10 @@
 * [x] Implementar **Análisis Retrospectivo de Impacto (Cláusula 7.1.5.2)**: cuando un instrumento regrese `fuera_tolerancia`, listar automáticamente todas las OTs e informes firmados con ese serial desde la calibración previa y abrir NC automática.
 
 ### SPRINT 2.6 — EDMS de Ingeniería, Manufactura ETO/Homologación y Formación Técnica
-* [ ] Evolucionar `DocumentosModule` a **EDMS de Ingeniería**: control estricto de revisiones (`Rev A` → `AFC` → `As-Built` → `Obsoleto`), **bloqueo y marca de agua roja de planos obsoletos en campo**.
-* [ ] Implementar flujos de **RFIs (Solicitudes de Información)**, **Submittals / Transmittals** con acuse de recibo y maestro de **Certificados de Calidad/Colada (EN 10204 3.1/3.2)**.
-* [ ] Implementar **Compilador Automático de Dossier de Calidad** por proyecto/OT (índice + paquete de entregables, certificados 3.1, reportes NDT, protocolos de torque y calibraciones).
-* [ ] Implementar submódulo **Manufactura ETO & Homologación de Repuestos** (BOM de herramienta especial, órdenes de fabricación/maquila, pruebas FAT, dossier de equivalencia OEM) y ampliar **Formación Técnica** con certificados PDF y QR verificable.
+* [x] Evolucionar `DocumentosModule` a **EDMS de Ingeniería**: control estricto de revisiones (`Rev A` → `AFC` → `As-Built` → `Obsoleto`), **bloqueo y marca de agua roja de planos obsoletos en campo**.
+* [x] Implementar flujos de **RFIs (Solicitudes de Información)**, **Submittals / Transmittals** con acuse de recibo y maestro de **Certificados de Calidad/Colada (EN 10204 3.1/3.2)**.
+* [x] Implementar **Compilador Automático de Dossier de Calidad** por proyecto/OT (índice + paquete de entregables, certificados 3.1, reportes NDT, protocolos de torque y calibraciones).
+* [x] Implementar submódulo **Manufactura ETO & Homologación de Repuestos** (BOM de herramienta especial, órdenes de fabricación/maquila, pruebas FAT, dossier de equivalencia OEM) y ampliar **Formación Técnica** con certificados PDF y QR verificable.
 
 ---
 
