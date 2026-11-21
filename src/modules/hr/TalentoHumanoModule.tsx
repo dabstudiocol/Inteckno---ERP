@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { Sprint16HrOperationsPanel } from './Sprint16HrOperationsPanel';
 import {
   UserCheck,
   Palmtree,
@@ -2988,6 +2989,9 @@ export const TalentoHumanoModule: React.FC<TalentoHumanoProps> = ({ initialTab =
         moduleId="empleados"
         moduleTitle="Talento Humano & Personal Técnico"
       />
+      <div className="mt-6">
+        <Sprint16HrOperationsPanel />
+      </div>
     </div>
   );
 };
