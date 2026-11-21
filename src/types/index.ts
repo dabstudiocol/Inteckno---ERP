@@ -368,6 +368,9 @@ export interface Project {
   kickoffDate?: string;
   opportunityFicheUrl?: string;
   clientNit?: string;
+  costBudgetBaseline?: number;
+  contractPrice?: number;
+  frozenQuotationVersion?: FrozenQuotationVersion;
   commercialContact?: {
     name: string;
     email: string;
@@ -1350,6 +1353,9 @@ export interface Opportunity {
   pliegoAnalysis?: OpportunityPliegoAnalysis;
   stakeholders?: OpportunityStakeholder[];
   lastActivityAt?: string;
+  apuBudget?: ApuBudget;
+  stageGates?: StageGateCheck[];
+  goNoGo?: GoNoGoAssessment;
 }
 
 export interface ContactBankAccount {
@@ -2079,3 +2085,95 @@ export interface TenderAddendumLog {
 
 
 
+
+// --- SPRINT 1.2: MOTOR APU/AIU, VERSIONES CONGELADAS, STAGE GATES & GO/NO-GO ---
+
+export type ApuResourceType = 'mano_obra' | 'material' | 'equipo' | 'subcontrato';
+
+export interface ApuResourceLine {
+  id: string;
+  type: ApuResourceType;
+  description: string;
+  unit: string;
+  performance: number; // Rendimiento por unidad de ítem (ej. h/m, und/m)
+  unitRate: number; // Tarifa o costo unitario base
+  prestacionalFactor?: number; // Factor prestacional real (ej. 1.52 para Colombia)
+  wastePct?: number; // % desperdicio (materiales)
+  subtotal: number;
+}
+
+export interface ApuItem {
+  id: string;
+  code: string;
+  description: string;
+  unit: string;
+  quantity: number;
+  resources: ApuResourceLine[];
+  unitDirectCost: number;
+  totalDirectCost: number;
+}
+
+export interface ApuChapter {
+  id: string;
+  code: string;
+  name: string;
+  items: ApuItem[];
+  chapterDirectCost: number;
+}
+
+export interface AiuConfig {
+  adminPct: number; // % Administración
+  unforeseenPct: number; // % Imprevistos
+  profitPct: number; // % Utilidad
+}
+
+export interface FrozenQuotationVersion {
+  id: string;
+  versionNumber: number;
+  frozenAt: string;
+  frozenBy: string;
+  costBudgetBaseline: number;
+  contractPrice: number;
+  aiu: AiuConfig;
+  chaptersSnapshot: ApuChapter[];
+  notes?: string;
+}
+
+export interface ApuBudget {
+  id: string;
+  opportunityId: string;
+  currency: 'COP' | 'USD' | 'EUR';
+  chapters: ApuChapter[];
+  aiu: AiuConfig;
+  directCostTotal: number;
+  indirectCostTotal: number;
+  costBudgetBaseline: number; // Costo Base Meta (sin utilidad)
+  contractPrice: number; // Precio de Venta Contractual (con AIU)
+  frozenVersions: FrozenQuotationVersion[];
+  updatedAt: string;
+}
+
+export interface StageGateCheck {
+  stage: string;
+  gateName: string;
+  passed: boolean;
+  checkedBy?: string;
+  checkedAt?: string;
+  notes?: string;
+}
+
+export interface GoNoGoCriterion {
+  id: string;
+  label: string;
+  weight: number; // 0..100
+  score: number; // 1..5
+}
+
+export interface GoNoGoAssessment {
+  criteria: GoNoGoCriterion[];
+  totalScore: number; // 0..100
+  threshold: number; // ej. 70
+  decision: 'GO' | 'NO_GO' | 'PENDIENTE';
+  evaluatedAt: string;
+  evaluatedBy: string;
+}

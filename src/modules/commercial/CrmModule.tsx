@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { ContractsAndRupSection } from './ContractsAndRupSection';
+import { ApuAndGatesSection } from './ApuAndGatesSection';
 import {
   Briefcase,
   Plus,
@@ -363,7 +364,7 @@ function printQuotationPdf(opp: Opportunity, quote: OpportunityQuotation) {
 }
 
 interface CrmModuleProps {
-  activeTab?: 'pipeline' | 'contactos' | 'contratos';
+  activeTab?: 'pipeline' | 'contactos' | 'contratos' | 'apu';
 }
 
 export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }) => {
@@ -392,7 +393,7 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
 
   // Si se pasa activeTab por prop o se deduce del activeModuleId del ERP
   const derivedTab = propActiveTab || (activeModuleId === 'contactos' ? 'contactos' : 'pipeline');
-  const [internalTab, setInternalTab] = useState<'pipeline' | 'contactos' | 'contratos'>(derivedTab);
+  const [internalTab, setInternalTab] = useState<'pipeline' | 'contactos' | 'contratos' | 'apu'>(derivedTab);
 
   // Mantener sincronizado cuando cambie activeModuleId o propActiveTab
   React.useEffect(() => {
@@ -1228,6 +1229,17 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
 
           <button
             type="button"
+            onClick={() => setInternalTab(activeTab === 'apu' ? 'pipeline' : 'apu')}
+            className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+              activeTab === 'apu'
+                ? 'bg-[#00668F] text-white shadow-sm'
+                : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            <span>{activeTab === 'apu' ? 'Volver a Pipeline' : 'APU / AIU & Stage Gates'}</span>
+          </button>
+          <button
+            type="button"
             onClick={() => setInternalTab(activeTab === 'contratos' ? 'pipeline' : 'contratos')}
             className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
               activeTab === 'contratos'
@@ -1242,6 +1254,7 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
       </div>
 
       {activeTab === 'contratos' && <ContractsAndRupSection />}
+      {activeTab === 'apu' && <ApuAndGatesSection />}
 
       {/* PESTAÑA 1: PIPELINE KANBAN (RESPONSIVO Y ADAPTABLE) */}
       {activeTab === 'pipeline' && (

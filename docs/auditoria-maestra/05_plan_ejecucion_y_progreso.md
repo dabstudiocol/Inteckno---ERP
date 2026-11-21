@@ -107,10 +107,10 @@
 * **Despliegue tras aprobar:** NO auto-desplegado (incluye nueva regla `contracts/{contractId}` en `firestore.rules`). Ejecutar `firebase deploy --only firestore:rules,hosting:inteckno`.
 
 ### SPRINT 1.2 — Motor de Presupuestación APU/AIU, Stage Gates CRM y Conexión Exportación
-* [ ] Construir **Motor de APU (Análisis de Precios Unitarios)**: Capítulos → Ítems → Rendimientos de mano de obra (con factor prestacional real) + materiales + equipos/herramientas + subcontratos + desperdicio + AIU.
-* [ ] Separar estrictamente **Costo Base Meta (`costBudgetBaseline`)** de **Precio de Venta Contractual (`contractPrice`)** al adjudicar oportunidad (`AwardOpportunityModal`), congelando versiones inmutables de cotización.
-* [ ] Conectar directamente `InternationalCalculator` (Incoterms 2020 + HS Code) → `OpportunityQuotation` / Solicitud de Compra OEM.
-* [ ] Implementar **Stage Gates** obligatorios y scoring Go/No-Go parametrizable en `CrmModule`.
+* [x] Construir **Motor de APU (Análisis de Precios Unitarios)**: Capítulos → Ítems → Rendimientos de mano de obra (con factor prestacional real) + materiales + equipos/herramientas + subcontratos + desperdicio + AIU.
+* [x] Separar estrictamente **Costo Base Meta (`costBudgetBaseline`)** de **Precio de Venta Contractual (`contractPrice`)** al adjudicar oportunidad (`AwardOpportunityModal`), congelando versiones inmutables de cotización.
+* [x] Conectar directamente `InternationalCalculator` (Incoterms 2020 + HS Code) → `OpportunityQuotation` / Solicitud de Compra OEM.
+* [x] Implementar **Stage Gates** obligatorios y scoring Go/No-Go parametrizable en `CrmModule`.
 
 ### SPRINT 1.3 — Control Presupuestal en 3 Vías, Bitácora Digital de Obra, Actas y Subcontratistas
 * [ ] Implementar **Control Presupuestal en 3 Vías** (`Presupuestado vs. Comprometido vs. Ejecutado`) con bloqueo de emisión de OC/Subcontrato por exceso de rubro sin Otrosí o traslado aprobado.

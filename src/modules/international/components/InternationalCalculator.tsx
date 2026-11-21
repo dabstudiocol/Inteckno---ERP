@@ -616,6 +616,24 @@ export const InternationalCalculator: React.FC<InternationalCalculatorProps> = (
             <span>Enviar al CRM</span>
           </button>
 
+          {/* Enviar a Solicitud de Compra OEM */}
+          <button
+            type="button"
+            onClick={() => {
+              navigateWithContext('compras', 'create_oem_requisition', {
+                source: 'international_calculator',
+                hsCode: aiCustomsResult?.hsCode || '',
+                currency: 'USD',
+              });
+              notify('info', 'Solicitud OEM', 'Redirigiendo a Compras con datos de importación OEM (Incoterm + HS Code)...');
+            }}
+            className="flex items-center gap-1.5 px-3 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-xl text-xs font-bold transition-transform active:scale-95 cursor-pointer"
+            title="Crear Solicitud de Compra OEM en Compras con Incoterm 2020 y HS Code"
+          >
+            <ArrowRight size={14} />
+            <span>Solicitud OEM</span>
+          </button>
+
           {/* Botón de Exportar a PDF */}
           <button
             onClick={() => setIsPdfModalOpen(true)}
