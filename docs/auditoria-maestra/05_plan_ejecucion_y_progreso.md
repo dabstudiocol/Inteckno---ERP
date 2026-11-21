@@ -149,10 +149,10 @@
 * [x] Activar alertas automáticas 30 días antes del **30 de abril, 31 de agosto y 20 de diciembre** (Dotación), alertas de vencimiento de vida útil EPP, **baja/destrucción obligatoria de arnés tras detención de caída** y **Paz y Salvo de almacén** al retiro del empleado.
 
 ### SPRINT 2.2 — Gestión Ambiental SGI (ISO 14001 / Decreto 1076 de 2015 — RESPEL)
-* [ ] Implementar **Matriz de Aspectos e Impactos Ambientales** por proyecto/frente de obra.
-* [ ] Implementar módulo completo **RESPEL** (grasas sintéticas/grafitadas de cable, aceites de reductores, solventes, estopas y EPP contaminados): corrientes Y/A, peso, acopio temporal rotulado, hojas FDS, alerta de tiempo máximo de almacenamiento.
-* [ ] Implementar maestro de **Gestores Ambientales Autorizados** con validación bloqueante de licencia ambiental vigente, carga de **manifiestos de transporte y certificados de disposición final**.
-* [ ] Implementar registro de **Consumos Ambientales** (combustible, agua, energía, huella de carbono) e **Incidentes/Derrames Ambientales**.
+* [x] Implementar **Matriz de Aspectos e Impactos Ambientales** por proyecto/frente de obra.
+* [x] Implementar módulo completo **RESPEL** (grasas sintéticas/grafitadas de cable, aceites de reductores, solventes, estopas y EPP contaminados): corrientes Y/A, peso, acopio temporal rotulado, hojas FDS, alerta de tiempo máximo de almacenamiento.
+* [x] Implementar maestro de **Gestores Ambientales Autorizados** con validación bloqueante de licencia ambiental vigente, carga de **manifiestos de transporte y certificados de disposición final**.
+* [x] Implementar registro de **Consumos Ambientales** (combustible, agua, energía, huella de carbono) e **Incidentes/Derrames Ambientales**.
 
 ### SPRINT 2.3 — SG-SST Integral (Res. 4272/2021, GTC 45, Res. 1401, Res. 0312) y Calidad ISO 9001
 * [ ] Evolucionar permisos ARO a **Permisos de Trabajo de Alto Riesgo** completos (Alturas >2m, Rescate en Línea, LOTO energía cero, Espacios Confinados, Caliente, Izaje crítico) con ATS/ART digital e inspección preoperacional serializada de equipos contra caídas y anemómetro (<40 km/h).
