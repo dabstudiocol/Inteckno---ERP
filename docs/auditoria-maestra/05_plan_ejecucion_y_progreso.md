@@ -143,10 +143,10 @@
 ## FASE 2: Dotación/EPP, HSEQ/SGI, EAM/CMMS, Metrología y EDMS/ETO
 
 ### SPRINT 2.1 — Módulo Dedicado de Inventario y Entrega de Dotación (CST Art. 230) y EPP
-* [ ] Crear perfiles de tallaje por trabajador (`WorkerSizingProfile`) y cálculo automático de elegibilidad para Dotación Legal ($\le 2\text{ SMMLV}$ y antigüedad $> 3$ meses).
-* [ ] Implementar catálogo separado **Dotación Legal vs. EPP** con matrices sugeridas por cargo/riesgo (`CargosModule`) y vida útil por elemento.
-* [ ] Implementar actas digitales firmadas de entrega, reposición y devolución (`PpeDeliveryAct`), con serial obligatorio en equipos contra caídas y control de stock en bodega.
-* [ ] Activar alertas automáticas 30 días antes del **30 de abril, 31 de agosto y 20 de diciembre** (Dotación), alertas de vencimiento de vida útil EPP, **baja/destrucción obligatoria de arnés tras detención de caída** y **Paz y Salvo de almacén** al retiro del empleado.
+* [x] Crear perfiles de tallaje por trabajador (`WorkerSizingProfile`) y cálculo automático de elegibilidad para Dotación Legal ($\le 2\text{ SMMLV}$ y antigüedad $> 3$ meses).
+* [x] Implementar catálogo separado **Dotación Legal vs. EPP** con matrices sugeridas por cargo/riesgo (`CargosModule`) y vida útil por elemento.
+* [x] Implementar actas digitales firmadas de entrega, reposición y devolución (`PpeDeliveryAct`), con serial obligatorio en equipos contra caídas y control de stock en bodega.
+* [x] Activar alertas automáticas 30 días antes del **30 de abril, 31 de agosto y 20 de diciembre** (Dotación), alertas de vencimiento de vida útil EPP, **baja/destrucción obligatoria de arnés tras detención de caída** y **Paz y Salvo de almacén** al retiro del empleado.
 
 ### SPRINT 2.2 — Gestión Ambiental SGI (ISO 14001 / Decreto 1076 de 2015 — RESPEL)
 * [ ] Implementar **Matriz de Aspectos e Impactos Ambientales** por proyecto/frente de obra.
