@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { Sprint33ExecutiveBiPanel } from './Sprint33ExecutiveBiPanel';
 import {
   FolderKanban,
   Clock,
@@ -602,6 +603,9 @@ export const DashboardModule: React.FC = () => {
         isOpen={isBackupsModalOpen}
         onClose={() => setIsBackupsModalOpen(false)}
       />
+      <div className="mt-6">
+        <Sprint33ExecutiveBiPanel />
+      </div>
     </div>
   );
 };

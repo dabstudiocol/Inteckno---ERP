@@ -190,8 +190,8 @@
 * [x] Habilitar validaciones tributarias estructuradas para sucursales en **Bolivia (SIN)** y **República Dominicana (DGII)** con trazabilidad XML/PDF en Cloud Storage.
 
 ### SPRINT 3.3 — Tableros BI Gerenciales Multidimensionales y Alertas Predictivas
-* [ ] Construir cuadros de mando ejecutivos segmentados por dirección: **Finanzas/EBITDA/Cashflow**, **Operaciones/EVM/Capacidad**, **EAM/Confiabilidad STC (MTBF/MTTR/Disponibilidad)** y **HSEQ/Ambiental/Talento (IF/IS, Res. 0312, RESPEL, EPP)**.
-* [ ] Implementar alertas gerenciales inteligentes vía proxy Cloud Functions IA (riesgo de sobrecosto temprano, cuellos de botella de personal certificado, riesgo de liquidez).
+* [x] Construir cuadros de mando ejecutivos segmentados por dirección: **Finanzas/EBITDA/Cashflow**, **Operaciones/EVM/Capacidad**, **EAM/Confiabilidad STC (MTBF/MTTR/Disponibilidad)** y **HSEQ/Ambiental/Talento (IF/IS, Res. 0312, RESPEL, EPP)**.
+* [x] Implementar alertas gerenciales inteligentes vía proxy Cloud Functions IA (riesgo de sobrecosto temprano, cuellos de botella de personal certificado, riesgo de liquidez).
 
 ### SPRINT 3.4 — Expansión Futura (Telemetría IoT/PLC & Conector Contable Externo)
 * [ ] Evaluar e implementar conectores de ingesta de horómetros/ciclos desde SCADA/PLC hacia EAM en contratos de operación/mantenimiento SLA.
