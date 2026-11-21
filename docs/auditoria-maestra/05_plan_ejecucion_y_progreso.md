@@ -182,8 +182,8 @@
 ## FASE 3: Campo Offline PWA, Integración Fiscal Real y BI Gerencial
 
 ### SPRINT 3.1 — PWA Offline-First Completa para Pilonas y Montaña
-* [ ] Configurar Service Worker PWA + caché inteligente de planos `AFC` y catálogos esenciales para trabajo sin señal en pilonas/zonas remotas.
-* [ ] Extender cola Outbox en IndexedDB a: **Órdenes de Trabajo (OT)**, **Permisos ARO/ATS**, **Bitácora Diaria de Obra**, **Remisiones QR** y fotos comprimidas, con sincronización ordenada y resolución de conflictos al reconectar.
+* [x] Configurar Service Worker PWA + caché inteligente de planos `AFC` y catálogos esenciales para trabajo sin señal en pilonas/zonas remotas.
+* [x] Extender cola Outbox en IndexedDB a: **Órdenes de Trabajo (OT)**, **Permisos ARO/ATS**, **Bitácora Diaria de Obra**, **Remisiones QR** y fotos comprimidas, con sincronización ordenada y resolución de conflictos al reconectar.
 
 ### SPRINT 3.2 — Integración Fiscal Real en Backend (DIAN UBL 2.1 / RADIAN / SIN / DGII)
 * [ ] Reemplazar simulación `localStorage` y hashing simple por adaptadores backend en `functions/` hacia Proveedor Tecnológico autorizado DIAN (Factura Electrónica UBL 2.1 con CUFE SHA-384, eventos RADIAN 030/032/034, Documento Soporte y Nómina Electrónica).
