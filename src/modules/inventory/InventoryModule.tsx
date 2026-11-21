@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Sprint14LogisticsPanel } from './Sprint14LogisticsPanel';
+import { Sprint25MetrologyPanel } from './Sprint25MetrologyPanel';
 import * as XLSX from 'xlsx';
 import {
   Package,
@@ -4354,8 +4355,9 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
         }}
         onCancel={() => setProductToDelete(null)}
       />
-      <div className="mt-6">
+      <div className="mt-6 space-y-6">
         <Sprint14LogisticsPanel />
+        <Sprint25MetrologyPanel />
       </div>
     </div>
   );

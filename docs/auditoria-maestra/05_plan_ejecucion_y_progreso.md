@@ -167,9 +167,9 @@
 * [x] Implementar ciclo completo de **Órdenes de Trabajo (OT)** (preventiva, correctiva, modificativa, NDT, emergencia STC <12h) con consumo de repuestos, horas hombre, herramientas usadas, fallas ISO 14224 y cálculo automático de **MTBF, MTTR y Disponibilidad %**.
 
 ### SPRINT 2.5 — Metrología y Calibración ISO 9001 (7.1.5) & ISO/IEC 17025
-* [ ] Construir maestro unificado de **Instrumentos Metrológicos** (`MetrologicalInstrument`) con rango, tolerancia, laboratorio acreditado (ONAC/ILAC), certificado PDF y registros **As-Found / As-Left** + incertidumbre.
-* [ ] Activar **Bloqueo Metrológico Automático**: impedir despacho en almacén y selección en checklists de OT si el instrumento está vencido, en calibración o fuera de tolerancia.
-* [ ] Implementar **Análisis Retrospectivo de Impacto (Cláusula 7.1.5.2)**: cuando un instrumento regrese `fuera_tolerancia`, listar automáticamente todas las OTs e informes firmados con ese serial desde la calibración previa y abrir NC automática.
+* [x] Construir maestro unificado de **Instrumentos Metrológicos** (`MetrologicalInstrument`) con rango, tolerancia, laboratorio acreditado (ONAC/ILAC), certificado PDF y registros **As-Found / As-Left** + incertidumbre.
+* [x] Activar **Bloqueo Metrológico Automático**: impedir despacho en almacén y selección en checklists de OT si el instrumento está vencido, en calibración o fuera de tolerancia.
+* [x] Implementar **Análisis Retrospectivo de Impacto (Cláusula 7.1.5.2)**: cuando un instrumento regrese `fuera_tolerancia`, listar automáticamente todas las OTs e informes firmados con ese serial desde la calibración previa y abrir NC automática.
 
 ### SPRINT 2.6 — EDMS de Ingeniería, Manufactura ETO/Homologación y Formación Técnica
 * [ ] Evolucionar `DocumentosModule` a **EDMS de Ingeniería**: control estricto de revisiones (`Rev A` → `AFC` → `As-Built` → `Obsoleto`), **bloqueo y marca de agua roja de planos obsoletos en campo**.
