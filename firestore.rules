@@ -1846,6 +1846,56 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    match /assets/{docId} {
+      allow read: if isAuthenticated();
+      allow create: if (isAdmin() || isManager() || isOperations() || isPurchasing() || isHseq())
+        && isBaseGranularEntity(request.resource.data, docId);
+      allow update: if (isAdmin() || isManager() || isOperations() || isPurchasing() || isHseq())
+        && isBaseGranularEntity(request.resource.data, docId)
+        && request.resource.data.id == resource.data.id;
+      allow delete: if isAdmin();
+    }
+
+    match /maintenance_plans/{docId} {
+      allow read: if isAuthenticated();
+      allow create: if (isAdmin() || isManager() || isOperations() || isHseq())
+        && isBaseGranularEntity(request.resource.data, docId);
+      allow update: if (isAdmin() || isManager() || isOperations() || isHseq())
+        && isBaseGranularEntity(request.resource.data, docId)
+        && request.resource.data.id == resource.data.id;
+      allow delete: if isAdmin();
+    }
+
+    match /metrology_calibrations/{docId} {
+      allow read: if isAuthenticated();
+      allow create: if (isAdmin() || isManager() || isOperations() || isHseq())
+        && isBaseGranularEntity(request.resource.data, docId);
+      allow update: if (isAdmin() || isManager() || isOperations() || isHseq())
+        && isBaseGranularEntity(request.resource.data, docId)
+        && request.resource.data.id == resource.data.id;
+      allow delete: if isAdmin();
+    }
+
+    match /engineering_rfis/{docId} {
+      allow read: if isAuthenticated();
+      allow create: if (isAdmin() || isManager() || isOperations())
+        && isBaseGranularEntity(request.resource.data, docId);
+      allow update: if (isAdmin() || isManager() || isOperations())
+        && isBaseGranularEntity(request.resource.data, docId)
+        && request.resource.data.id == resource.data.id;
+      allow delete: if isAdmin();
+    }
+
+    match /manufacturing_orders/{docId} {
+      allow read: if isAuthenticated();
+      allow create: if (isAdmin() || isManager() || isOperations() || isPurchasing())
+        && isBaseGranularEntity(request.resource.data, docId);
+      allow update: if (isAdmin() || isManager() || isOperations() || isPurchasing())
+        && isBaseGranularEntity(request.resource.data, docId)
+        && request.resource.data.id == resource.data.id;
+      allow delete: if isAdmin();
+    }
+
     // =========================================================================
     // 7. AI GATEWAY SECURITY & AUDIT COLLECTIONS (Admin SDK / Cloud Functions Only)
     // Web clients are strictly forbidden from reading or writing these collections.

@@ -1,4 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import {
+  subscribeGranularCollection,
+  saveGranularRecord,
+} from '../../core/services/bloqueB2Repositories';
 import { Gauge, AlertTriangle, CheckCircle2, Plus } from 'lucide-react';
 import { useErp } from '../../core/storage/erpStore';
 
@@ -22,13 +26,26 @@ export const Sprint25MetrologyPanel: React.FC = () => {
 
   const today = new Date().toISOString().slice(0, 10);
 
-  const handleAdd = () => {
+  useEffect(() => {
+    const u1 = subscribeGranularCollection<MetrologicalInstrument>('metrology_calibrations', setInstruments);
+    return () => { u1(); };
+  }, []);
+
+  const handleAdd = async () => {
     if (!name.trim() || !serial.trim() || !validUntil) return;
-    setInstruments([{ id: `met-${Date.now()}`, name: name.trim(), serial: serial.trim(), labName: lab, validUntil, asFoundStatus: asFound }, ...instruments]);
+    const rec: MetrologicalInstrument = { id: `met-${Date.now()}`, name: name.trim(), serial: serial.trim(), labName: lab, validUntil, asFoundStatus: asFound };
+    await saveGranularRecord('metrology_calibrations', rec, undefined, 'REGISTRAR_CALIBRACION');
     if (asFound === 'fuera_tolerancia') {
-      notify('urgent', 'Cláusula 7.1.5.2', `Instrumento ${serial} fuera de tolerancia: iniciar Análisis Retrospectivo de Impacto y NC.`);
+      await saveGranularRecord('non_conformities', {
+        id: `nc-7152-${Date.now()}`,
+        title: `Cláusula 7.1.5.2: Instrumento ${serial.trim()} fuera de tolerancia`,
+        severity: 'A_bloquea_entrega',
+        capaAction: 'Análisis retrospectivo de OTs e informes firmados',
+        closed: false,
+      }, undefined, 'NC_AUTOMATICA_7152');
+      notify('urgent', 'Cláusula 7.1.5.2', `Instrumento ${serial} fuera de tolerancia: NC automática creada.`);
     } else {
-      notify('success', 'Metrología', `Instrumento ${serial} registrado.`);
+      notify('success', 'Metrología', `Instrumento ${serial} guardado en la nube.`);
     }
     setName('');
     setSerial('');

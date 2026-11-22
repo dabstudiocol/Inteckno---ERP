@@ -1,4 +1,9 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import {
+  subscribeGranularCollection,
+  saveGranularRecord,
+} from '../../../core/services/bloqueB2Repositories';
+import { ingestScadaTelemetry } from '../../../core/services/erpIntegrationsService';
 import { Wrench, Cable, Activity, Plus } from 'lucide-react';
 import { useErp } from '../../../core/storage/erpStore';
 import { getPendingOutbox } from '../../../core/storage/offlineOutboxService';
@@ -46,6 +51,12 @@ export const Sprint24EamCmmsPanel: React.FC = () => {
   const [otType, setOtType] = useState<WorkOrder['type']>('Preventiva');
   const [otAsset, setOtAsset] = useState('');
   const [otDown, setOtDown] = useState<number>(0);
+
+  useEffect(() => {
+    const u1 = subscribeGranularCollection<StcAsset>('assets', setAssets);
+    const u2 = subscribeGranularCollection<WorkOrder>('work_orders', setOts);
+    return () => { u1(); u2(); };
+  }, []);
 
   const kpis = useMemo(() => {
     const failures = ots.filter((o) => o.type === 'Correctiva' || o.type === 'Emergencia STC <12h').length;
@@ -95,7 +106,12 @@ export const Sprint24EamCmmsPanel: React.FC = () => {
             <input value={aSerial} placeholder="Serial" onChange={(e) => setASerial(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
             <div className="flex gap-1">
               <input type="number" value={aHours || ''} placeholder="Horóm." onChange={(e) => setAHours(Number(e.target.value) || 0)} className="w-24 px-2 py-2 rounded-xl border border-slate-200 text-xs" />
-              <button type="button" onClick={() => { if (!aPath.trim()) return; setAssets([{ id: `as-${Date.now()}`, hierarchyPath: aPath.trim(), serial: aSerial, horometer: aHours }, ...assets]); setAPath(''); setASerial(''); setAHours(0); }} className="px-3 py-2 bg-[#00668F] text-white rounded-xl text-xs font-bold cursor-pointer"><Plus size={14} /></button>
+              <button type="button" onClick={async () => {
+                if (!aPath.trim()) return;
+                const tel = ingestScadaTelemetry({ assetId: aSerial || aPath.trim(), horometerHours: aHours, cyclesCount: 0, timestamp: new Date().toISOString() });
+                await saveGranularRecord('assets', { id: `as-${Date.now()}`, hierarchyPath: aPath.trim(), serial: aSerial, horometer: tel.horometerHours }, undefined, 'CREAR_ACTIVO_STC');
+                setAPath(''); setASerial(''); setAHours(0);
+              }} className="px-3 py-2 bg-[#00668F] text-white rounded-xl text-xs font-bold cursor-pointer"><Plus size={14} /></button>
             </div>
           </div>
           {assets.map((a) => (
@@ -141,7 +157,11 @@ export const Sprint24EamCmmsPanel: React.FC = () => {
             </select>
             <input value={otAsset} placeholder="Activo / Subsistema" onChange={(e) => setOtAsset(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
             <input type="number" value={otDown || ''} placeholder="Horas parada" onChange={(e) => setOtDown(Number(e.target.value) || 0)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
-            <button type="button" onClick={() => { if (!otAsset.trim()) return; setOts([{ id: `ot-${Date.now()}`, type: otType, assetName: otAsset.trim(), downtimeHours: otDown, status: 'abierta' }, ...ots]); setOtAsset(''); setOtDown(0); }} className="px-3 py-2 bg-[#0B1E38] text-white rounded-xl text-xs font-bold cursor-pointer">+ Crear OT</button>
+            <button type="button" onClick={async () => {
+              if (!otAsset.trim()) return;
+              await saveGranularRecord('work_orders', { id: `ot-${Date.now()}`, type: otType, assetName: otAsset.trim(), downtimeHours: otDown, status: 'abierta' }, undefined, 'CREAR_OT_EAM');
+              setOtAsset(''); setOtDown(0);
+            }} className="px-3 py-2 bg-[#0B1E38] text-white rounded-xl text-xs font-bold cursor-pointer">+ Crear OT</button>
           </div>
         </div>
       )}

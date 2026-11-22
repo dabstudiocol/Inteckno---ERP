@@ -1,4 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import {
+  subscribeGranularCollection,
+  saveGranularRecord,
+} from '../../../core/services/bloqueB2Repositories';
 import { FileText, Factory, PackageCheck, Plus, AlertTriangle } from 'lucide-react';
 import { useErp } from '../../../core/storage/erpStore';
 
@@ -29,6 +33,12 @@ export const Sprint26EdmsEtoPanel: React.FC = () => {
   const [ePart, setEPart] = useState('');
   const [eBom, setEBom] = useState('');
 
+  useEffect(() => {
+    const u1 = subscribeGranularCollection<EngineeringDoc>('documents', setDocs);
+    const u2 = subscribeGranularCollection<EtoOrder>('manufacturing_orders', setEtos);
+    return () => { u1(); u2(); };
+  }, []);
+
   return (
     <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
@@ -56,7 +66,12 @@ export const Sprint26EdmsEtoPanel: React.FC = () => {
               <option value="As-Built">As-Built</option>
               <option value="Obsoleto">Obsoleto</option>
             </select>
-            <button type="button" onClick={() => { if (!dCode.trim()) return; setDocs([{ id: `doc-${Date.now()}`, code: dCode.trim(), title: dTitle.trim() || dCode.trim(), revision: dRev }, ...docs]); setDCode(''); setDTitle(''); notify('success', 'EDMS', 'Documento registrado.'); }} className="px-3 py-2 bg-[#00668F] text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1 cursor-pointer">
+            <button type="button" onClick={async () => {
+              if (!dCode.trim()) return;
+              await saveGranularRecord('documents', { id: `doc-${Date.now()}`, code: dCode.trim(), title: dTitle.trim() || dCode.trim(), revision: dRev }, undefined, 'REGISTRAR_PLANO_EDMS');
+              setDCode(''); setDTitle('');
+              notify('success', 'EDMS', 'Documento guardado en la nube.');
+            }} className="px-3 py-2 bg-[#00668F] text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1 cursor-pointer">
               <Plus size={14} /> Registrar Plano
             </button>
           </div>
@@ -76,7 +91,11 @@ export const Sprint26EdmsEtoPanel: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
             <input value={ePart} placeholder="Repuesto / Herramienta ETO" onChange={(e) => setEPart(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
             <input value={eBom} placeholder="Ref. BOM / Maquila" onChange={(e) => setEBom(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
-            <button type="button" onClick={() => { if (!ePart.trim()) return; setEtos([{ id: `eto-${Date.now()}`, partName: ePart.trim(), bomRef: eBom.trim() || 'BOM-STD', fatPassed: false }, ...etos]); setEPart(''); setEBom(''); }} className="px-3 py-2 bg-[#0B1E38] text-white rounded-xl text-xs font-bold cursor-pointer">
+            <button type="button" onClick={async () => {
+              if (!ePart.trim()) return;
+              await saveGranularRecord('manufacturing_orders', { id: `eto-${Date.now()}`, partName: ePart.trim(), bomRef: eBom.trim() || 'BOM-STD', fatPassed: false }, undefined, 'CREAR_ORDEN_ETO');
+              setEPart(''); setEBom('');
+            }} className="px-3 py-2 bg-[#0B1E38] text-white rounded-xl text-xs font-bold cursor-pointer">
               + Orden Fabricación ETO
             </button>
           </div>
