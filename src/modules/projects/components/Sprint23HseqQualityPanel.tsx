@@ -62,7 +62,7 @@ export const Sprint23HseqQualityPanel: React.FC = () => {
     <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
         <h3 className="text-sm font-extrabold text-slate-800">
-          SG-SST Integral (Res. 4272 / GTC 45) & Calidad ISO 9001 (Sprint 2.3)
+          SG-SST Integral (Res. 4272 / GTC 45) & Calidad ISO 9001
         </h3>
         <div className="flex gap-1.5">
           <button type="button" onClick={() => setTab('permisos')} className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer ${tab === 'permisos' ? 'bg-[#0B1E38] text-white' : 'bg-slate-100 text-slate-600'}`}>

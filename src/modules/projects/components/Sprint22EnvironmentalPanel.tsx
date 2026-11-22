@@ -76,7 +76,7 @@ export const Sprint22EnvironmentalPanel: React.FC = () => {
     <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
         <h3 className="text-sm font-extrabold text-slate-800">
-          Gestión Ambiental SGI — ISO 14001 / RESPEL (Sprint 2.2)
+          Gestión Ambiental SGI — ISO 14001 / RESPEL
         </h3>
         <div className="flex flex-wrap gap-1.5">
           {[

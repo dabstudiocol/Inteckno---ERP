@@ -88,7 +88,7 @@ export const Sprint16HrOperationsPanel: React.FC = () => {
     <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
         <h3 className="text-sm font-extrabold text-slate-800">
-          Talento Humano Operativo, Multi-Certificaciones & Nómina PILA (Sprint 1.6)
+          Talento Humano Operativo, Multi-Certificaciones & Nómina PILA
         </h3>
         <div className="flex flex-wrap gap-1.5">
           {[

@@ -32,7 +32,7 @@ export const Sprint33ExecutiveBiPanel: React.FC = () => {
       <div className="flex items-center justify-between border-b border-slate-100 pb-3">
         <h3 className="text-sm font-extrabold text-slate-800 flex items-center gap-2">
           <BarChart3 size={16} className="text-[#00668F]" />
-          Tablero BI Gerencial Multidimensional & Alertas Predictivas (Sprint 3.3)
+          Tablero BI Gerencial Multidimensional & Alertas Predictivas
         </h3>
       </div>
 

@@ -10,6 +10,8 @@ import {
 } from 'lucide-react';
 import { useErp } from '../../core/storage/erpStore';
 import { formatCOP } from '../../core/services/trmService';
+import { validateAndPrepareFiscalDocument } from '../../core/services/fiscalAdapterService';
+import { exportNiifAccountingJournalCsv } from '../../core/services/erpIntegrationsService';
 
 interface TravelAdvance {
   id: string;
@@ -143,9 +145,48 @@ export const Sprint15TreasuryPanel: React.FC = () => {
     <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
         <h3 className="text-sm font-extrabold text-slate-800">
-          Tesorería EPC, Anticipos, Caja Menor & Flujo 30/60/90d (Sprint 1.5)
+          Tesorería EPC, Anticipos, Caja Menor & Flujo 30/60/90d
         </h3>
         <div className="flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={async () => {
+              const res = await validateAndPrepareFiscalDocument({
+                country: 'CO',
+                invoiceNumber: 'FE-TEST-001',
+                nitEmisor: '900000000',
+                nitReceptor: '800000000',
+                subtotal: 1000000,
+                taxAmount: 190000,
+                total: 1190000,
+                currency: 'COP',
+                issueDate: new Date().toISOString().slice(0, 10),
+              });
+              notify('success', 'DIAN UBL 2.1', `CUFE SHA-384 generado: ${res.cufeOrCuf.slice(0, 16)}...`);
+            }}
+            className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 cursor-pointer"
+          >
+            Validar CUFE DIAN
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const csv = exportNiifAccountingJournalCsv([
+                { date: new Date().toISOString().slice(0, 10), accountCode: '130505', accountName: 'Clientes Nacionales', debit: 1190000, credit: 0, reference: 'FE-001' },
+                { date: new Date().toISOString().slice(0, 10), accountCode: '413505', accountName: 'Ingresos Operacionales', debit: 0, credit: 1190000, reference: 'FE-001' },
+              ]);
+              const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = `poliza-niif-${new Date().toISOString().slice(0, 10)}.csv`;
+              a.click();
+              URL.revokeObjectURL(url);
+            }}
+            className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200 cursor-pointer"
+          >
+            Exportar NIIF CSV
+          </button>
           {[
             { id: 'anticipos', label: 'Anticipos de Viaje', icon: Plane },
             { id: 'caja_menor', label: 'Cajas Menores & Arqueo', icon: Wallet },

@@ -1,9 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Sprint13ProjectControls } from '../Sprint13ProjectControls';
-import { Sprint22EnvironmentalPanel } from '../Sprint22EnvironmentalPanel';
-import { Sprint23HseqQualityPanel } from '../Sprint23HseqQualityPanel';
-import { Sprint24EamCmmsPanel } from '../Sprint24EamCmmsPanel';
-import { Sprint26EdmsEtoPanel } from '../Sprint26EdmsEtoPanel';
+import { ProjectOperationsHub } from '../ProjectOperationsHub';
 import {
   TrendingUp,
   DollarSign,
@@ -594,11 +590,7 @@ export const TabDashboard: React.FC<TabDashboardProps> = ({
           </div>
         )}
       </div>
-      <Sprint13ProjectControls project={project} />
-      <Sprint22EnvironmentalPanel />
-      <Sprint23HseqQualityPanel />
-      <Sprint24EamCmmsPanel />
-      <Sprint26EdmsEtoPanel />
+      <ProjectOperationsHub project={project} />
     </div>
   );
 };

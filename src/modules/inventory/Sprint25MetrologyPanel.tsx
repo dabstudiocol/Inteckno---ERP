@@ -40,7 +40,7 @@ export const Sprint25MetrologyPanel: React.FC = () => {
       <div className="flex items-center justify-between border-b border-slate-100 pb-3">
         <h3 className="text-sm font-extrabold text-slate-800 flex items-center gap-2">
           <Gauge size={16} className="text-[#00668F]" />
-          Metrología y Calibración ISO 9001 (7.1.5) & ISO/IEC 17025 (Sprint 2.5)
+          Metrología y Calibración ISO 9001 (7.1.5) & ISO/IEC 17025
         </h3>
       </div>
 

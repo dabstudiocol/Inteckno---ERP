@@ -33,7 +33,7 @@ export const Sprint26EdmsEtoPanel: React.FC = () => {
     <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
         <h3 className="text-sm font-extrabold text-slate-800">
-          EDMS de Ingeniería, Dossier de Calidad & Manufactura ETO (Sprint 2.6)
+          EDMS de Ingeniería, Dossier de Calidad & Manufactura ETO
         </h3>
         <div className="flex gap-1.5">
           <button type="button" onClick={() => setTab('edms')} className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer ${tab === 'edms' ? 'bg-[#0B1E38] text-white' : 'bg-slate-100 text-slate-600'}`}>

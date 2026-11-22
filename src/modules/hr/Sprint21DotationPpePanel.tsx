@@ -109,7 +109,7 @@ export const Sprint21DotationPpePanel: React.FC = () => {
     <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
         <h3 className="text-sm font-extrabold text-slate-800">
-          Dotación Legal (CST Art. 230) & Gestión EPP (Sprint 2.1)
+          Dotación Legal (CST Art. 230) & Gestión EPP
         </h3>
         <div className="flex flex-wrap gap-1.5">
           {[

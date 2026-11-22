@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { Wrench, Cable, Activity, Plus } from 'lucide-react';
 import { useErp } from '../../../core/storage/erpStore';
+import { getPendingOutbox } from '../../../core/storage/offlineOutboxService';
 
 interface StcAsset {
   id: string;
@@ -59,9 +60,19 @@ export const Sprint24EamCmmsPanel: React.FC = () => {
     <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
         <h3 className="text-sm font-extrabold text-slate-800">
-          EAM / CMMS Especializado STC — EN 12927 & EN 1709 (Sprint 2.4)
+          EAM / CMMS Especializado STC — EN 12927 & EN 1709
         </h3>
         <div className="flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={async () => {
+              const pending = await getPendingOutbox();
+              notify('info', 'Cola Offline', `Registros pendientes por sincronizar: ${pending.length}`);
+            }}
+            className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200 cursor-pointer"
+          >
+            Cola Offline
+          </button>
           {[
             { id: 'activos', label: 'Árbol Activos STC', icon: Activity },
             { id: 'cables', label: 'Cables Lineales (EN 12927)', icon: Cable },
