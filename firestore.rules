@@ -1275,7 +1275,7 @@ service cloud.firestore {
       allow update: if (isAdmin() || isManager() || isFinancial() || isCommercial())
         && isValidMilestone(request.resource.data, milestoneId)
         && request.resource.data.id == resource.data.id;
-      allow delete: if isAdmin();
+      allow delete: if false;
     }
 
     // 17. Clients & Suppliers (Partners) + Legacy clients alias
@@ -1319,7 +1319,7 @@ service cloud.firestore {
         && isValidPurchaseOrder(request.resource.data, poId)
         && request.resource.data.id == resource.data.id
         && (!request.resource.data.gmApproved || resource.data.gmApproved == true || isAdmin());
-      allow delete: if isAdmin();
+      allow delete: if false;
     }
 
     match /equipment/{eqId} {
@@ -1404,7 +1404,7 @@ service cloud.firestore {
             && request.resource.data.status == 'pending'
             && request.resource.data.userId == resource.data.userId)
         );
-      allow delete: if isAdmin();
+      allow delete: if false;
     }
 
     match /ddrs/{ddrId} {
@@ -1414,7 +1414,7 @@ service cloud.firestore {
       allow update: if (isAdmin() || isManager() || isOperations() || isHseq())
         && isValidDdr(request.resource.data, ddrId)
         && request.resource.data.id == resource.data.id;
-      allow delete: if isAdmin();
+      allow delete: if false;
     }
 
     match /remissions/{remId} {
@@ -1424,7 +1424,7 @@ service cloud.firestore {
       allow update: if (isAdmin() || isManager() || isPurchasing() || isOperations())
         && isValidRemission(request.resource.data, remId)
         && request.resource.data.id == resource.data.id;
-      allow delete: if isAdmin();
+      allow delete: if false;
     }
 
     match /work_orders/{woId} {
@@ -1434,7 +1434,7 @@ service cloud.firestore {
       allow update: if (isAdmin() || isManager() || isOperations() || isHseq())
         && isValidWorkOrder(request.resource.data, woId)
         && request.resource.data.id == resource.data.id;
-      allow delete: if isAdmin();
+      allow delete: if false;
     }
 
     // 20. HR, HSEQ & Recruitment Granular Collections
@@ -1501,7 +1501,7 @@ service cloud.firestore {
       allow update: if (isAdmin() || isManager() || isCommercial() || isFinancial())
         && isValidContract(request.resource.data, contractId)
         && request.resource.data.id == resource.data.id;
-      allow delete: if isAdmin();
+      allow delete: if false;
     }
 
     match /opportunities/{oppId} {
@@ -1580,7 +1580,7 @@ service cloud.firestore {
       allow update: if (isFinancial() || isAdmin())
         && isValidDianInvoice(request.resource.data, invId)
         && request.resource.data.id == resource.data.id;
-      allow delete: if isAdmin();
+      allow delete: if false;
     }
 
     match /dian_support_documents/{docId} {
@@ -1590,7 +1590,7 @@ service cloud.firestore {
       allow update: if (isFinancial() || isAdmin())
         && isValidDianSupportDoc(request.resource.data, docId)
         && request.resource.data.id == resource.data.id;
-      allow delete: if isAdmin();
+      allow delete: if false;
     }
 
     match /dian_payroll/{recId} {
@@ -1600,7 +1600,7 @@ service cloud.firestore {
       allow update: if (isFinancial() || isHR() || isAdmin())
         && isValidDianPayroll(request.resource.data, recId)
         && request.resource.data.id == resource.data.id;
-      allow delete: if isAdmin();
+      allow delete: if false;
     }
 
     // 24. Legacy / Auxiliary Protected Collections (Sprint 0.2 compatibility)
@@ -1712,7 +1712,7 @@ service cloud.firestore {
       allow update: if (isAdmin() || isManager() || isFinancial() || isOperations() || isHR())
         && isBaseGranularEntity(request.resource.data, docId)
         && request.resource.data.id == resource.data.id;
-      allow delete: if isAdmin();
+      allow delete: if false;
     }
 
     match /petty_cash_funds/{docId} {
@@ -1722,7 +1722,7 @@ service cloud.firestore {
       allow update: if (isAdmin() || isManager() || isFinancial() || isOperations())
         && isBaseGranularEntity(request.resource.data, docId)
         && request.resource.data.id == resource.data.id;
-      allow delete: if isAdmin();
+      allow delete: if false;
     }
 
     match /credit_debit_notes/{docId} {
@@ -1732,7 +1732,7 @@ service cloud.firestore {
       allow update: if (isAdmin() || isManager() || isFinancial() || isPurchasing())
         && isBaseGranularEntity(request.resource.data, docId)
         && request.resource.data.id == resource.data.id;
-      allow delete: if isAdmin();
+      allow delete: if false;
     }
 
     match /worker_certifications/{docId} {
@@ -1763,7 +1763,7 @@ service cloud.firestore {
       allow update: if (isAdmin() || isManager() || isHseq() || isOperations())
         && isBaseGranularEntity(request.resource.data, docId)
         && request.resource.data.id == resource.data.id;
-      allow delete: if isAdmin();
+      allow delete: if false;
     }
 
     match /respel_records/{docId} {
@@ -1773,7 +1773,7 @@ service cloud.firestore {
       allow update: if (isAdmin() || isManager() || isHseq() || isOperations())
         && isBaseGranularEntity(request.resource.data, docId)
         && request.resource.data.id == resource.data.id;
-      allow delete: if isAdmin();
+      allow delete: if false;
     }
 
     match /environmental_managers/{docId} {
@@ -1813,7 +1813,7 @@ service cloud.firestore {
       allow update: if (isAdmin() || isManager() || isHseq() || isOperations())
         && isBaseGranularEntity(request.resource.data, docId)
         && request.resource.data.id == resource.data.id;
-      allow delete: if isAdmin();
+      allow delete: if false;
     }
 
     match /non_conformities/{docId} {
@@ -1823,7 +1823,7 @@ service cloud.firestore {
       allow update: if (isAdmin() || isManager() || isHseq() || isOperations())
         && isBaseGranularEntity(request.resource.data, docId)
         && request.resource.data.id == resource.data.id;
-      allow delete: if isAdmin();
+      allow delete: if false;
     }
 
     match /capa_actions/{docId} {
@@ -1833,7 +1833,7 @@ service cloud.firestore {
       allow update: if (isAdmin() || isManager() || isHseq() || isOperations())
         && isBaseGranularEntity(request.resource.data, docId)
         && request.resource.data.id == resource.data.id;
-      allow delete: if isAdmin();
+      allow delete: if false;
     }
 
     match /punch_lists/{docId} {
@@ -1873,7 +1873,7 @@ service cloud.firestore {
       allow update: if (isAdmin() || isManager() || isOperations() || isHseq())
         && isBaseGranularEntity(request.resource.data, docId)
         && request.resource.data.id == resource.data.id;
-      allow delete: if isAdmin();
+      allow delete: if false;
     }
 
     match /engineering_rfis/{docId} {
