@@ -1,4 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import {
+  subscribeGranularCollection,
+  saveGranularRecord,
+} from '../../../core/services/bloqueB2Repositories';
 import { Leaf, AlertTriangle, Truck, Flame, Plus, CheckCircle2 } from 'lucide-react';
 import { useErp } from '../../../core/storage/erpStore';
 
@@ -40,36 +44,44 @@ export const Sprint22EnvironmentalPanel: React.FC = () => {
 
   const today = new Date().toISOString().slice(0, 10);
 
-  const handleAddManager = () => {
+  useEffect(() => {
+    const u1 = subscribeGranularCollection<EnvManager>('environmental_managers', setManagers);
+    const u2 = subscribeGranularCollection<RespelRecord>('respel_records', setRespels);
+    return () => { u1(); u2(); };
+  }, []);
+
+  const handleAddManager = async () => {
     if (!mgrName.trim() || !mgrLic.trim() || !mgrExp) return;
-    setManagers([...managers, { id: `mgr-${Date.now()}`, name: mgrName.trim(), licenseNumber: mgrLic.trim(), validUntil: mgrExp }]);
+    await saveGranularRecord('environmental_managers', {
+      id: `mgr-${Date.now()}`,
+      name: mgrName.trim(),
+      licenseNumber: mgrLic.trim(),
+      validUntil: mgrExp,
+    }, undefined, 'CREAR_GESTOR_AMBIENTAL');
     setMgrName('');
     setMgrLic('');
     setMgrExp('');
-    notify('success', 'Gestor Ambiental', 'Gestor autorizado registrado.');
+    notify('success', 'Gestor Ambiental', 'Gestor autorizado guardado en la nube.');
   };
 
-  const handleAddRespel = () => {
+  const handleAddRespel = async () => {
     if (!desc.trim() || weight <= 0) return;
     const mgr = managers.find((m) => m.name === selectedMgr);
     if (mgr && mgr.validUntil < today) {
       notify('urgent', 'Licencia Vencida', 'Gestor bloqueado: licencia ambiental vencida.');
       return;
     }
-    setRespels([
-      {
-        id: `rsp-${Date.now()}`,
-        streamCode: stream,
-        description: desc.trim(),
-        weightKg: weight,
-        storedSince: today,
-        managerName: selectedMgr || 'Acopio Temporal',
-      },
-      ...respels,
-    ]);
+    await saveGranularRecord('respel_records', {
+      id: `rsp-${Date.now()}`,
+      streamCode: stream,
+      description: desc.trim(),
+      weightKg: weight,
+      storedSince: today,
+      managerName: selectedMgr || 'Acopio Temporal',
+    }, undefined, 'REGISTRAR_RESPEL');
     setDesc('');
     setWeight(0);
-    notify('success', 'RESPEL', 'Residuo peligroso registrado en acopio.');
+    notify('success', 'RESPEL', 'Residuo peligroso guardado en la nube.');
   };
 
   return (

@@ -1756,6 +1756,96 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    match /ppe_deliveries/{docId} {
+      allow read: if isAuthenticated();
+      allow create: if (isAdmin() || isManager() || isHseq() || isOperations())
+        && isBaseGranularEntity(request.resource.data, docId);
+      allow update: if (isAdmin() || isManager() || isHseq() || isOperations())
+        && isBaseGranularEntity(request.resource.data, docId)
+        && request.resource.data.id == resource.data.id;
+      allow delete: if isAdmin();
+    }
+
+    match /respel_records/{docId} {
+      allow read: if isAuthenticated();
+      allow create: if (isAdmin() || isManager() || isHseq() || isOperations())
+        && isBaseGranularEntity(request.resource.data, docId);
+      allow update: if (isAdmin() || isManager() || isHseq() || isOperations())
+        && isBaseGranularEntity(request.resource.data, docId)
+        && request.resource.data.id == resource.data.id;
+      allow delete: if isAdmin();
+    }
+
+    match /environmental_managers/{docId} {
+      allow read: if isAuthenticated();
+      allow create: if (isAdmin() || isManager() || isHseq() || isOperations())
+        && isBaseGranularEntity(request.resource.data, docId);
+      allow update: if (isAdmin() || isManager() || isHseq() || isOperations())
+        && isBaseGranularEntity(request.resource.data, docId)
+        && request.resource.data.id == resource.data.id;
+      allow delete: if isAdmin();
+    }
+
+    match /environmental_aspects/{docId} {
+      allow read: if isAuthenticated();
+      allow create: if (isAdmin() || isManager() || isHseq() || isOperations())
+        && isBaseGranularEntity(request.resource.data, docId);
+      allow update: if (isAdmin() || isManager() || isHseq() || isOperations())
+        && isBaseGranularEntity(request.resource.data, docId)
+        && request.resource.data.id == resource.data.id;
+      allow delete: if isAdmin();
+    }
+
+    match /environmental_consumptions/{docId} {
+      allow read: if isAuthenticated();
+      allow create: if (isAdmin() || isManager() || isHseq() || isOperations())
+        && isBaseGranularEntity(request.resource.data, docId);
+      allow update: if (isAdmin() || isManager() || isHseq() || isOperations())
+        && isBaseGranularEntity(request.resource.data, docId)
+        && request.resource.data.id == resource.data.id;
+      allow delete: if isAdmin();
+    }
+
+    match /work_permits/{docId} {
+      allow read: if isAuthenticated();
+      allow create: if (isAdmin() || isManager() || isHseq() || isOperations())
+        && isBaseGranularEntity(request.resource.data, docId);
+      allow update: if (isAdmin() || isManager() || isHseq() || isOperations())
+        && isBaseGranularEntity(request.resource.data, docId)
+        && request.resource.data.id == resource.data.id;
+      allow delete: if isAdmin();
+    }
+
+    match /non_conformities/{docId} {
+      allow read: if isAuthenticated();
+      allow create: if (isAdmin() || isManager() || isHseq() || isOperations())
+        && isBaseGranularEntity(request.resource.data, docId);
+      allow update: if (isAdmin() || isManager() || isHseq() || isOperations())
+        && isBaseGranularEntity(request.resource.data, docId)
+        && request.resource.data.id == resource.data.id;
+      allow delete: if isAdmin();
+    }
+
+    match /capa_actions/{docId} {
+      allow read: if isAuthenticated();
+      allow create: if (isAdmin() || isManager() || isHseq() || isOperations())
+        && isBaseGranularEntity(request.resource.data, docId);
+      allow update: if (isAdmin() || isManager() || isHseq() || isOperations())
+        && isBaseGranularEntity(request.resource.data, docId)
+        && request.resource.data.id == resource.data.id;
+      allow delete: if isAdmin();
+    }
+
+    match /punch_lists/{docId} {
+      allow read: if isAuthenticated();
+      allow create: if (isAdmin() || isManager() || isHseq() || isOperations())
+        && isBaseGranularEntity(request.resource.data, docId);
+      allow update: if (isAdmin() || isManager() || isHseq() || isOperations())
+        && isBaseGranularEntity(request.resource.data, docId)
+        && request.resource.data.id == resource.data.id;
+      allow delete: if isAdmin();
+    }
+
     // =========================================================================
     // 7. AI GATEWAY SECURITY & AUDIT COLLECTIONS (Admin SDK / Cloud Functions Only)
     // Web clients are strictly forbidden from reading or writing these collections.

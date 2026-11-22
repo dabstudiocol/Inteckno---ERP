@@ -127,3 +127,62 @@ export async function confirmWarehouseTransferAtomic(params: {
     createdAt: new Date().toISOString(),
   }).catch(() => {});
 }
+
+export async function recordKardexAndStockAtomic(params: {
+  warehouseId: string;
+  sku: string;
+  deltaQty: number;
+  unitCost?: number;
+  type: 'ENTRADA_LANDED_COST' | 'LIBERACION_QC' | 'ENTREGA_DOTACION_EPP';
+  referenceId: string;
+  actorName: string;
+}): Promise<void> {
+  const db = getFirebaseDb();
+  if (!db) return;
+  const { warehouseId, sku, deltaQty, unitCost, type, referenceId, actorName } = params;
+  const balRef = doc(db, 'stock_balances', `${warehouseId}_${sku}`);
+
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(balRef);
+    const prevQty = snap.exists() ? Number(snap.data().quantity || 0) : 0;
+    const nextQty = Math.max(0, prevQty + deltaQty);
+    tx.set(
+      balRef,
+      {
+        id: `${warehouseId}_${sku}`,
+        warehouseId,
+        sku,
+        quantity: nextQty,
+        ...(unitCost !== undefined ? { unitCost } : {}),
+        _version: (snap.exists() ? Number(snap.data()._version || 0) : 0) + 1,
+        updatedAt: new Date().toISOString(),
+      },
+      { merge: true }
+    );
+  });
+
+  await addDoc(collection(db, 'erp_kardex'), {
+    type,
+    sku,
+    quantity: deltaQty,
+    unitCost: unitCost || 0,
+    warehouseId,
+    referenceId,
+    actor: actorName,
+    createdAt: new Date().toISOString(),
+  }).catch(() => {});
+}
+
+export function checkThreeWayBudgetAvailability(params: {
+  projectBudgeted: number;
+  committedInPOs: number;
+  executedInMatrix: number;
+  newPoAmount: number;
+}): { available: number; exceeds: boolean } {
+  const { projectBudgeted, committedInPOs, executedInMatrix, newPoAmount } = params;
+  const available = projectBudgeted - Math.max(committedInPOs, executedInMatrix);
+  return {
+    available,
+    exceeds: projectBudgeted > 0 && newPoAmount > available,
+  };
+}

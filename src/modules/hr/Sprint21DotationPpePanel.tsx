@@ -1,4 +1,9 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import {
+  subscribeGranularCollection,
+  saveGranularRecord,
+  recordKardexAndStockAtomic,
+} from '../../core/services/bloqueB2Repositories';
 import { HardHat, Shirt, FileCheck2, AlertTriangle, CheckCircle2, Plus } from 'lucide-react';
 import { useErp } from '../../core/storage/erpStore';
 
@@ -66,34 +71,47 @@ export const Sprint21DotationPpePanel: React.FC = () => {
     notify('success', 'Tallaje', 'Perfil de tallaje guardado.');
   };
 
-  const handleAddAct = () => {
+  useEffect(() => {
+    const u1 = subscribeGranularCollection<PpeDeliveryAct>('ppe_deliveries', setActs);
+    return () => { u1(); };
+  }, []);
+
+  const handleAddAct = async () => {
     if (!actEmp.trim() || !actItem.trim()) return;
     const isFallArrest = /arn[eé]s|eslinga|l[ií]nea de vida/i.test(actItem);
     if (isFallArrest && !actSerial.trim()) {
       notify('urgent', 'Serial Obligatorio', 'Los equipos contra caídas requieren serial obligatorio.');
       return;
     }
-    setActs([
-      {
-        id: `act-${Date.now()}`,
-        employeeName: actEmp.trim(),
-        category: actCat,
-        itemName: actItem.trim(),
-        serial: actSerial.trim() || undefined,
-        lifeMonths: actLife || 12,
-        deliveredAt: new Date().toISOString().slice(0, 10),
-      },
-      ...acts,
-    ]);
+    const act: PpeDeliveryAct = {
+      id: `act-${Date.now()}`,
+      employeeName: actEmp.trim(),
+      category: actCat,
+      itemName: actItem.trim(),
+      serial: actSerial.trim() || undefined,
+      lifeMonths: actLife || 12,
+      deliveredAt: new Date().toISOString().slice(0, 10),
+    };
+    await saveGranularRecord('ppe_deliveries', act, undefined, 'ENTREGAR_DOTACION_EPP');
+    await recordKardexAndStockAtomic({
+      warehouseId: 'wh-central',
+      sku: act.itemName.toUpperCase().replace(/\s+/g, '-'),
+      deltaQty: -1,
+      type: 'ENTREGA_DOTACION_EPP',
+      referenceId: act.id,
+      actorName: act.employeeName,
+    });
     setActEmp('');
     setActItem('');
     setActSerial('');
-    notify('success', 'Acta Digital', 'Entrega de Dotación/EPP registrada.');
+    notify('success', 'Acta Digital', 'Entrega de Dotación/EPP guardada con asiento en Kardex.');
   };
 
-  const destroyFallArrest = (id: string) => {
-    setActs(acts.map((a) => (a.id === id ? { ...a, fallArrestDestroyed: true } : a)));
-    notify('warning', 'Baja Obligatoria', 'Arnés dado de baja por detención de caída.');
+  const destroyFallArrest = async (id: string) => {
+    const a = acts.find((x) => x.id === id);
+    if (!a) return;
+    await saveGranularRecord('ppe_deliveries', { ...a, fallArrestDestroyed: true }, undefined, 'BAJA_OBLIGATORIA_DESTRUCCION');
+    notify('warning', 'Baja Obligatoria', 'Arnés dado de baja definitiva por detención de caída.');
   };
 
   const legalDates = useMemo(

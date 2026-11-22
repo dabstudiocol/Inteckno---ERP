@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { checkThreeWayBudgetAvailability } from '../../core/services/bloqueB2Repositories';
 import {
   ShoppingCart,
   CheckCircle2,
@@ -347,6 +348,30 @@ export const ProcurementModule: React.FC = () => {
         subtotalUSD,
       };
     });
+
+    if (project) {
+      const budgeted = Number(project.costBudgetBaseline || project.budgetPV || 0);
+      const committed = purchaseOrders
+        .filter((po) => po.projectId === project.id)
+        .reduce((s, po) => s + Number(po.totalAmountCOP || po.totalAmountUSD || 0), 0);
+      const executed = (project.costMatrix || []).reduce(
+        (s, m) => s + Number((m as any).actualCost ?? (m as any).executedCost ?? 0),
+        0
+      );
+      const newPoTotal = poItems.reduce((s, it) => s + Number(it.unitPriceCOP || it.unitPriceUSD || 0) * Number(it.qty || 1), 0);
+      const check = checkThreeWayBudgetAvailability({
+        projectBudgeted: budgeted,
+        committedInPOs: committed,
+        executedInMatrix: executed,
+        newPoAmount: newPoTotal,
+      });
+      if (check.exceeds && currentUser?.role !== 'gerente_general') {
+        alert(
+          `Bloqueo Presupuestal 3 Vías: La OC excede el saldo disponible del proyecto (${check.available.toLocaleString('es-CO')} COP). Requiere Orden de Cambio o autorización de Gerencia General.`
+        );
+        return;
+      }
+    }
 
     const result = createPurchaseOrder({
       supplierId: finalSupplierId,

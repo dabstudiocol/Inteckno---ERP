@@ -3,6 +3,7 @@ import {
   subscribeGranularCollection,
   saveGranularRecord,
   confirmWarehouseTransferAtomic,
+  recordKardexAndStockAtomic,
 } from '../../core/services/bloqueB2Repositories';
 import {
   Warehouse as WarehouseIcon,
@@ -157,6 +158,15 @@ export const Sprint14LogisticsPanel: React.FC = () => {
       createdAt: new Date().toISOString(),
     };
     await saveGranularRecord('import_shipments', rec, currentUser?.name, 'REGISTRAR_LANDED_COST');
+    await recordKardexAndStockAtomic({
+      warehouseId: warehouses[0]?.id || 'wh-central',
+      sku: rec.sku,
+      deltaQty: rec.quantity,
+      unitCost: unitLandedCostCOP,
+      type: 'ENTRADA_LANDED_COST',
+      referenceId: rec.id,
+      actorName: currentUser?.name || 'Almacén',
+    });
     setBl('');
     setImpSku('');
     setImpQty(0);

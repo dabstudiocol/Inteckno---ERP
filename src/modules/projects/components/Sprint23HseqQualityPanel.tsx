@@ -1,4 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import {
+  subscribeGranularCollection,
+  saveGranularRecord,
+} from '../../../core/services/bloqueB2Repositories';
 import { ShieldAlert, ClipboardCheck, AlertOctagon, Plus, CheckCircle2 } from 'lucide-react';
 import { useErp } from '../../../core/storage/erpStore';
 
@@ -34,7 +38,16 @@ export const Sprint23HseqQualityPanel: React.FC = () => {
   const [ncSev, setNcSev] = useState<'A_bloquea_entrega' | 'B'>('A_bloquea_entrega');
   const [ncCapa, setNcCapa] = useState('');
 
-  const handleAddPermit = () => {
+  const [certs, setCerts] = useState<{ employeeName: string; expiresAt: string }[]>([]);
+
+  useEffect(() => {
+    const u1 = subscribeGranularCollection<HighRiskPermit>('work_permits', setPermits);
+    const u2 = subscribeGranularCollection<NonConformity>('non_conformities', setNcs);
+    const u3 = subscribeGranularCollection<{ employeeName: string; expiresAt: string }>('worker_certifications', setCerts);
+    return () => { u1(); u2(); u3(); };
+  }, []);
+
+  const handleAddPermit = async () => {
     if (!pExec.trim() || !pCoord.trim()) return;
     if (pExec.trim().toLowerCase() === pCoord.trim().toLowerCase()) {
       notify('urgent', 'Hard Gate HSEQ', 'El Coordinador de Alturas debe ser distinto al ejecutor.');
@@ -44,16 +57,40 @@ export const Sprint23HseqQualityPanel: React.FC = () => {
       notify('urgent', 'Hard Gate HSEQ', 'Bloqueado: velocidad del viento >= 40 km/h.');
       return;
     }
-    setPermits([{ id: `pt-${Date.now()}`, type: pType, executor: pExec.trim(), coordinator: pCoord.trim(), windKmh: pWind, approved: true }, ...permits]);
+    const today = new Date().toISOString().slice(0, 10);
+    const expiredCert = certs.find(
+      (c) =>
+        (c.employeeName.toLowerCase() === pExec.trim().toLowerCase() ||
+          c.employeeName.toLowerCase() === pCoord.trim().toLowerCase()) &&
+        c.expiresAt < today
+    );
+    if (expiredCert) {
+      notify('urgent', 'Hard Gate HSEQ', `Bloqueado: ${expiredCert.employeeName} tiene certificación vencida (${expiredCert.expiresAt}).`);
+      return;
+    }
+    await saveGranularRecord('work_permits', {
+      id: `pt-${Date.now()}`,
+      type: pType,
+      executor: pExec.trim(),
+      coordinator: pCoord.trim(),
+      windKmh: pWind,
+      approved: true,
+    }, undefined, 'ABRIR_PERMISO_ALTO_RIESGO');
     setPExec('');
     setPCoord('');
     setPWind(0);
-    notify('success', 'Permiso Alto Riesgo', 'Permiso aprobado cumpliendo Hard Gate HSEQ.');
+    notify('success', 'Permiso Alto Riesgo', 'Permiso aprobado y guardado en la nube.');
   };
 
-  const handleAddNc = () => {
+  const handleAddNc = async () => {
     if (!ncTitle.trim()) return;
-    setNcs([{ id: `nc-${Date.now()}`, title: ncTitle.trim(), severity: ncSev, capaAction: ncCapa.trim() || 'Pendiente CAPA', closed: false }, ...ncs]);
+    await saveGranularRecord('non_conformities', {
+      id: `nc-${Date.now()}`,
+      title: ncTitle.trim(),
+      severity: ncSev,
+      capaAction: ncCapa.trim() || 'Pendiente CAPA',
+      closed: false,
+    }, undefined, 'REGISTRAR_NC_CAPA');
     setNcTitle('');
     setNcCapa('');
   };
