@@ -1652,6 +1652,110 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // -------------------------------------------------------------------------
+    // 6B. LOGISTICS, IMPORTS, TREASURY, FISCAL NOTES & HR/HSEQ EXTENSIONS
+    // -------------------------------------------------------------------------
+    match /warehouses/{docId} {
+      allow read: if isAuthenticated();
+      allow create: if (isAdmin() || isManager() || isPurchasing() || isOperations())
+        && isBaseGranularEntity(request.resource.data, docId);
+      allow update: if (isAdmin() || isManager() || isPurchasing() || isOperations())
+        && isBaseGranularEntity(request.resource.data, docId)
+        && request.resource.data.id == resource.data.id;
+      allow delete: if isAdmin();
+    }
+
+    match /stock_balances/{docId} {
+      allow read: if isAuthenticated();
+      allow create: if (isAdmin() || isManager() || isPurchasing() || isOperations())
+        && isBaseGranularEntity(request.resource.data, docId);
+      allow update: if (isAdmin() || isManager() || isPurchasing() || isOperations())
+        && isBaseGranularEntity(request.resource.data, docId)
+        && request.resource.data.id == resource.data.id;
+      allow delete: if isAdmin();
+    }
+
+    match /warehouse_transfers/{docId} {
+      allow read: if isAuthenticated();
+      allow create: if (isAdmin() || isManager() || isPurchasing() || isOperations())
+        && isBaseGranularEntity(request.resource.data, docId);
+      allow update: if (isAdmin() || isManager() || isPurchasing() || isOperations())
+        && isBaseGranularEntity(request.resource.data, docId)
+        && request.resource.data.id == resource.data.id;
+      allow delete: if isAdmin();
+    }
+
+    match /import_shipments/{docId} {
+      allow read: if isAuthenticated();
+      allow create: if (isAdmin() || isManager() || isPurchasing() || isFinancial())
+        && isBaseGranularEntity(request.resource.data, docId);
+      allow update: if (isAdmin() || isManager() || isPurchasing() || isFinancial())
+        && isBaseGranularEntity(request.resource.data, docId)
+        && request.resource.data.id == resource.data.id;
+      allow delete: if isAdmin();
+    }
+
+    match /supplier_evaluations/{docId} {
+      allow read: if isAuthenticated();
+      allow create: if (isAdmin() || isManager() || isPurchasing() || isOperations())
+        && isBaseGranularEntity(request.resource.data, docId);
+      allow update: if (isAdmin() || isManager() || isPurchasing() || isOperations())
+        && isBaseGranularEntity(request.resource.data, docId)
+        && request.resource.data.id == resource.data.id;
+      allow delete: if isAdmin();
+    }
+
+    match /travel_advances/{docId} {
+      allow read: if isAuthenticated();
+      allow create: if (isAdmin() || isManager() || isFinancial() || isOperations() || isHR())
+        && isBaseGranularEntity(request.resource.data, docId);
+      allow update: if (isAdmin() || isManager() || isFinancial() || isOperations() || isHR())
+        && isBaseGranularEntity(request.resource.data, docId)
+        && request.resource.data.id == resource.data.id;
+      allow delete: if isAdmin();
+    }
+
+    match /petty_cash_funds/{docId} {
+      allow read: if isAuthenticated();
+      allow create: if (isAdmin() || isManager() || isFinancial() || isOperations())
+        && isBaseGranularEntity(request.resource.data, docId);
+      allow update: if (isAdmin() || isManager() || isFinancial() || isOperations())
+        && isBaseGranularEntity(request.resource.data, docId)
+        && request.resource.data.id == resource.data.id;
+      allow delete: if isAdmin();
+    }
+
+    match /credit_debit_notes/{docId} {
+      allow read: if isAuthenticated();
+      allow create: if (isAdmin() || isManager() || isFinancial() || isPurchasing())
+        && isBaseGranularEntity(request.resource.data, docId);
+      allow update: if (isAdmin() || isManager() || isFinancial() || isPurchasing())
+        && isBaseGranularEntity(request.resource.data, docId)
+        && request.resource.data.id == resource.data.id;
+      allow delete: if isAdmin();
+    }
+
+    match /worker_certifications/{docId} {
+      allow read: if isAuthenticated();
+      allow create: if (isAdmin() || isManager() || isHR() || isOperations())
+        && isBaseGranularEntity(request.resource.data, docId);
+      allow update: if (isAdmin() || isManager() || isHR() || isOperations())
+        && isBaseGranularEntity(request.resource.data, docId)
+        && request.resource.data.id == resource.data.id;
+      allow delete: if isAdmin();
+    }
+
+    match /vacation_requests/{docId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated()
+        && getUserRole() != ''
+        && isBaseGranularEntity(request.resource.data, docId);
+      allow update: if (isAdmin() || isManager() || isHR() || isOperations() || isPurchasing() || isFinancial())
+        && isBaseGranularEntity(request.resource.data, docId)
+        && request.resource.data.id == resource.data.id;
+      allow delete: if isAdmin();
+    }
+
     // =========================================================================
     // 7. AI GATEWAY SECURITY & AUDIT COLLECTIONS (Admin SDK / Cloud Functions Only)
     // Web clients are strictly forbidden from reading or writing these collections.

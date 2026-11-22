@@ -1,4 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import {
+  subscribeGranularCollection,
+  saveGranularRecord,
+  confirmWarehouseTransferAtomic,
+} from '../../core/services/bloqueB2Repositories';
 import {
   Warehouse as WarehouseIcon,
   ArrowLeftRight,
@@ -32,18 +37,15 @@ export const Sprint14LogisticsPanel: React.FC = () => {
   const { currentUser, notify } = useErp();
   const [tab, setTab] = useState<'bodegas' | 'importaciones' | 'qc_otif'>('bodegas');
 
-  // Bodegas y Traslados
-  const [warehouses, setWarehouses] = useState<Warehouse[]>([
-    { id: 'wh-central', code: 'BOD-CEN', name: 'Bodega Central Medellín', type: 'Central', location: 'Medellín', active: true },
-    { id: 'wh-quarantine', code: 'BOD-CUA', name: 'Zona Cuarentena QC', type: 'Cuarentena', location: 'Medellín', active: true },
-  ]);
+  // Bodegas y Traslados (Firestore en tiempo real)
+  const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   const [whName, setWhName] = useState('');
   const [whType, setWhType] = useState<WarehouseType>('Proyecto/Obra');
   const [whLoc, setWhLoc] = useState('');
 
   const [transfers, setTransfers] = useState<WarehouseTransfer[]>([]);
-  const [trFrom, setTrFrom] = useState('wh-central');
-  const [trTo, setTrTo] = useState('wh-quarantine');
+  const [trFrom, setTrFrom] = useState('');
+  const [trTo, setTrTo] = useState('');
   const [trSku, setTrSku] = useState('');
   const [trQty, setTrQty] = useState<number>(0);
 
@@ -68,7 +70,19 @@ export const Sprint14LogisticsPanel: React.FC = () => {
   const [evOtif, setEvOtif] = useState<number>(0);
   const [evQual, setEvQual] = useState<number>(5);
 
-  const handleAddWarehouse = () => {
+  useEffect(() => {
+    const u1 = subscribeGranularCollection<Warehouse>('warehouses', (list) => {
+      setWarehouses(list);
+      if (list.length > 0 && !trFrom) setTrFrom(list[0].id);
+      if (list.length > 1 && !trTo) setTrTo(list[1].id);
+    });
+    const u2 = subscribeGranularCollection<WarehouseTransfer>('warehouse_transfers', setTransfers);
+    const u3 = subscribeGranularCollection<OemImportShipment>('import_shipments', setShipments);
+    const u4 = subscribeGranularCollection<SupplierEvaluation>('supplier_evaluations', setEvals);
+    return () => { u1(); u2(); u3(); u4(); };
+  }, []);
+
+  const handleAddWarehouse = async () => {
     if (!whName.trim()) return;
     const next: Warehouse = {
       id: `wh-${Date.now()}`,
@@ -78,13 +92,13 @@ export const Sprint14LogisticsPanel: React.FC = () => {
       location: whLoc.trim() || 'Colombia',
       active: true,
     };
-    setWarehouses([...warehouses, next]);
+    await saveGranularRecord('warehouses', next, currentUser?.name, 'CREAR_BODEGA');
     setWhName('');
     setWhLoc('');
-    notify('success', 'Multi-Bodega', `Bodega ${next.name} (${next.type}) creada.`);
+    notify('success', 'Multi-Bodega', `Bodega ${next.name} (${next.type}) guardada en la nube.`);
   };
 
-  const handleAddTransfer = () => {
+  const handleAddTransfer = async () => {
     if (!trSku.trim() || trQty <= 0) return;
     const next: WarehouseTransfer = {
       id: `tr-${Date.now()}`,
@@ -98,23 +112,31 @@ export const Sprint14LogisticsPanel: React.FC = () => {
       requestedBy: currentUser?.name || 'Almacén',
       createdAt: new Date().toISOString(),
     };
-    setTransfers([next, ...transfers]);
+    await saveGranularRecord('warehouse_transfers', next, currentUser?.name, 'CREAR_TRASLADO');
     setTrSku('');
     setTrQty(0);
-    notify('success', 'Traslado', `${next.transferNumber} creado en estado solicitado.`);
+    notify('success', 'Traslado', `${next.transferNumber} guardado en estado solicitado.`);
   };
 
-  const advanceTransfer = (id: string) => {
-    setTransfers(
-      transfers.map((t) => {
-        if (t.id !== id) return t;
-        const nextStatus = t.status === 'solicitado' ? 'en_transito' : 'recibido';
-        return { ...t, status: nextStatus };
-      })
-    );
+  const advanceTransfer = async (id: string) => {
+    const tr = transfers.find((t) => t.id === id);
+    if (!tr) return;
+    if (tr.status === 'solicitado') {
+      await saveGranularRecord('warehouse_transfers', { ...tr, status: 'en_transito' }, currentUser?.name);
+    } else if (tr.status === 'en_transito') {
+      await confirmWarehouseTransferAtomic({
+        transferId: tr.id,
+        fromWarehouseId: tr.fromWarehouseId,
+        toWarehouseId: tr.toWarehouseId,
+        sku: tr.sku,
+        quantity: tr.quantity,
+        actorName: currentUser?.name || 'Almacén',
+      });
+      notify('success', 'Traslado Recibido', `${tr.transferNumber} recibido con asiento en Kardex.`);
+    }
   };
 
-  const handleAddShipment = () => {
+  const handleAddShipment = async () => {
     if (!bl.trim() || impQty <= 0) return;
     const trm = getStoredTRM();
     const totalLandedCostCOP = (fobUsd + freightUsd) * trm + tariffCop + localCop;
@@ -134,7 +156,7 @@ export const Sprint14LogisticsPanel: React.FC = () => {
       unitLandedCostCOP,
       createdAt: new Date().toISOString(),
     };
-    setShipments([rec, ...shipments]);
+    await saveGranularRecord('import_shipments', rec, currentUser?.name, 'REGISTRAR_LANDED_COST');
     setBl('');
     setImpSku('');
     setImpQty(0);
@@ -164,18 +186,15 @@ export const Sprint14LogisticsPanel: React.FC = () => {
     setQcCert('');
   };
 
-  const handleAddEval = () => {
+  const handleAddEval = async () => {
     if (!evSupplier.trim()) return;
-    setEvals([
-      {
-        id: `ev-${Date.now()}`,
-        supplierName: evSupplier.trim(),
-        otifPct: evOtif,
-        qualityScore: evQual,
-        evaluatedAt: new Date().toISOString(),
-      },
-      ...evals,
-    ]);
+    await saveGranularRecord('supplier_evaluations', {
+      id: `ev-${Date.now()}`,
+      supplierName: evSupplier.trim(),
+      otifPct: evOtif,
+      qualityScore: evQual,
+      evaluatedAt: new Date().toISOString(),
+    }, currentUser?.name, 'EVALUAR_PROVEEDOR');
     setEvSupplier('');
     setEvOtif(0);
   };

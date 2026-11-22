@@ -1,4 +1,8 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import {
+  subscribeGranularCollection,
+  saveGranularRecord,
+} from '../../core/services/bloqueB2Repositories';
 import {
   Plane,
   Wallet,
@@ -51,43 +55,44 @@ export const Sprint15TreasuryPanel: React.FC = () => {
   const [advDest, setAdvDest] = useState('Colombia - Nacional');
   const [advAmount, setAdvAmount] = useState<number>(0);
 
+  useEffect(() => {
+    const u1 = subscribeGranularCollection<TravelAdvance>('travel_advances', setAdvances);
+    const u2 = subscribeGranularCollection<PettyCashFund>('petty_cash_funds', setFunds);
+    const u3 = subscribeGranularCollection<CreditDebitNote>('credit_debit_notes', setNotes);
+    return () => { u1(); u2(); u3(); };
+  }, []);
+
   const hasOverdueAdvance = advances.some((a) => a.status === 'mora');
 
-  const handleAddAdvance = () => {
+  const handleAddAdvance = async () => {
     if (hasOverdueAdvance) {
       notify('urgent', 'Bloqueo de Anticipo', 'Existen legalizaciones en mora pendientes.');
       return;
     }
     if (!advEmp.trim() || advAmount <= 0) return;
-    setAdvances([
-      {
-        id: `adv-${Date.now()}`,
-        employeeName: advEmp.trim(),
-        destination: advDest,
-        amountRequested: advAmount,
-        amountLegalized: 0,
-        status: 'solicitado',
-        createdAt: new Date().toISOString().slice(0, 10),
-      },
-      ...advances,
-    ]);
+    await saveGranularRecord('travel_advances', {
+      id: `adv-${Date.now()}`,
+      employeeName: advEmp.trim(),
+      destination: advDest,
+      amountRequested: advAmount,
+      amountLegalized: 0,
+      status: 'solicitado',
+      createdAt: new Date().toISOString().slice(0, 10),
+    }, currentUser?.name, 'SOLICITAR_ANTICIPO');
     setAdvEmp('');
     setAdvAmount(0);
-    notify('success', 'Anticipo de Viaje', 'Solicitud registrada.');
+    notify('success', 'Anticipo de Viaje', 'Solicitud guardada en la nube.');
   };
 
-  const advanceStatus = (id: string) => {
-    setAdvances(
-      advances.map((a) => {
-        if (a.id !== id) return a;
-        const next = a.status === 'solicitado' ? 'desembolsado' : 'legalizado';
-        return {
-          ...a,
-          status: next,
-          amountLegalized: next === 'legalizado' ? a.amountRequested : a.amountLegalized,
-        };
-      })
-    );
+  const advanceStatus = async (id: string) => {
+    const a = advances.find((x) => x.id === id);
+    if (!a) return;
+    const next = a.status === 'solicitado' ? 'desembolsado' : 'legalizado';
+    await saveGranularRecord('travel_advances', {
+      ...a,
+      status: next,
+      amountLegalized: next === 'legalizado' ? a.amountRequested : a.amountLegalized,
+    }, currentUser?.name, 'ACTUALIZAR_ANTICIPO');
   };
 
   // 2. Fondos de Caja Menor
@@ -97,19 +102,24 @@ export const Sprint15TreasuryPanel: React.FC = () => {
   const [pcName, setPcName] = useState('');
   const [pcCap, setPcCap] = useState<number>(0);
 
-  const handleAddFund = () => {
+  const handleAddFund = async () => {
     if (!pcName.trim() || pcCap <= 0) return;
-    setFunds([
-      ...funds,
-      { id: `pc-${Date.now()}`, name: pcName.trim(), custodian: currentUser?.name || 'Custodio', capAmount: pcCap, spentAmount: 0 },
-    ]);
+    await saveGranularRecord('petty_cash_funds', {
+      id: `pc-${Date.now()}`,
+      name: pcName.trim(),
+      custodian: currentUser?.name || 'Custodio',
+      capAmount: pcCap,
+      spentAmount: 0,
+    }, currentUser?.name, 'CREAR_CAJA_MENOR');
     setPcName('');
     setPcCap(0);
   };
 
-  const signArqueo = (id: string) => {
-    setFunds(funds.map((f) => (f.id === id ? { ...f, lastArqueoAt: new Date().toLocaleString() } : f)));
-    notify('success', 'Arqueo de Caja', 'Arqueo periódico firmado.');
+  const signArqueo = async (id: string) => {
+    const f = funds.find((x) => x.id === id);
+    if (!f) return;
+    await saveGranularRecord('petty_cash_funds', { ...f, lastArqueoAt: new Date().toLocaleString() }, currentUser?.name, 'FIRMAR_ARQUEO');
+    notify('success', 'Arqueo de Caja', 'Arqueo periódico firmado y guardado.');
   };
 
   // 3. Notas Crédito/Débito & Cartera por Edades
@@ -118,12 +128,16 @@ export const Sprint15TreasuryPanel: React.FC = () => {
   const [noteInv, setNoteInv] = useState('');
   const [noteAmount, setNoteAmount] = useState<number>(0);
 
-  const handleAddNote = () => {
+  const handleAddNote = async () => {
     if (!noteInv.trim() || noteAmount <= 0) return;
-    setNotes([
-      { id: `cn-${Date.now()}`, type: noteType, invoiceRef: noteInv.trim(), reason: 'Ajuste contractual', amount: noteAmount, createdAt: new Date().toISOString().slice(0, 10) },
-      ...notes,
-    ]);
+    await saveGranularRecord('credit_debit_notes', {
+      id: `cn-${Date.now()}`,
+      type: noteType,
+      invoiceRef: noteInv.trim(),
+      reason: 'Ajuste contractual',
+      amount: noteAmount,
+      createdAt: new Date().toISOString().slice(0, 10),
+    }, currentUser?.name, 'EMITIR_NOTA_CD');
     setNoteInv('');
     setNoteAmount(0);
   };

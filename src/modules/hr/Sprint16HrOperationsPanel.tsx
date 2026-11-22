@@ -1,4 +1,8 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import {
+  subscribeGranularCollection,
+  saveGranularRecord,
+} from '../../core/services/bloqueB2Repositories';
 import { Award, CalendarCheck, Users, DollarSign, Plus, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { useErp } from '../../core/storage/erpStore';
 import { formatCOP } from '../../core/services/trmService';
@@ -39,12 +43,23 @@ export const Sprint16HrOperationsPanel: React.FC = () => {
   const [certType, setCertType] = useState(CERT_TYPES[0]);
   const [certExp, setCertExp] = useState('');
 
-  const handleAddCert = () => {
+  useEffect(() => {
+    const u1 = subscribeGranularCollection<WorkerCert>('worker_certifications', setCerts);
+    const u2 = subscribeGranularCollection<VacationRequest>('vacation_requests', setVacations);
+    return () => { u1(); u2(); };
+  }, []);
+
+  const handleAddCert = async () => {
     if (!certEmp.trim() || !certExp) return;
-    setCerts([{ id: `wc-${Date.now()}`, employeeName: certEmp.trim(), certType, expiresAt: certExp }, ...certs]);
+    await saveGranularRecord('worker_certifications', {
+      id: `wc-${Date.now()}`,
+      employeeName: certEmp.trim(),
+      certType,
+      expiresAt: certExp,
+    }, undefined, 'REGISTRAR_CERTIFICACION');
     setCertEmp('');
     setCertExp('');
-    notify('success', 'Certificación STC', 'Certificación registrada con alerta automática 60/30/15/0d.');
+    notify('success', 'Certificación STC', 'Certificación guardada en la nube con alerta 60/30/15/0d.');
   };
 
   // 2. Vacaciones (1.25 días/mes + bloqueo de traslapes)
@@ -53,7 +68,7 @@ export const Sprint16HrOperationsPanel: React.FC = () => {
   const [vacStart, setVacStart] = useState('');
   const [vacEnd, setVacEnd] = useState('');
 
-  const handleAddVacation = () => {
+  const handleAddVacation = async () => {
     if (!vacEmp.trim() || !vacStart || !vacEnd) return;
     const overlap = vacations.some(
       (v) => v.employeeName.toLowerCase() === vacEmp.trim().toLowerCase() && !(vacEnd < v.startDate || vacStart > v.endDate)
@@ -65,11 +80,18 @@ export const Sprint16HrOperationsPanel: React.FC = () => {
     const d1 = new Date(vacStart).getTime();
     const d2 = new Date(vacEnd).getTime();
     const days = Math.max(1, Math.round((d2 - d1) / (1000 * 3600 * 24)) + 1);
-    setVacations([{ id: `vac-${Date.now()}`, employeeName: vacEmp.trim(), startDate: vacStart, endDate: vacEnd, days, status: 'aprobada' }, ...vacations]);
+    await saveGranularRecord('vacation_requests', {
+      id: `vac-${Date.now()}`,
+      employeeName: vacEmp.trim(),
+      startDate: vacStart,
+      endDate: vacEnd,
+      days,
+      status: 'aprobada',
+    }, undefined, 'APROBAR_VACACIONES');
     setVacEmp('');
     setVacStart('');
     setVacEnd('');
-    notify('success', 'Vacaciones', `Solicitud aprobada (${days} días).`);
+    notify('success', 'Vacaciones', `Solicitud aprobada y guardada (${days} días).`);
   };
 
   // 3. Pre-Nómina PILA (Factor 1.52 / 210h)
