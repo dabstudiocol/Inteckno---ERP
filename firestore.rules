@@ -1075,7 +1075,7 @@ service cloud.firestore {
       allow read: if isAuthenticated();
       allow create: if isAuthenticated() && isValidBackupSnapshot(request.resource.data, backupId);
       allow update: if false;
-      allow delete: if isAdmin();
+      allow delete: if false;
     }
 
     // 7. Legacy Corporate & Modular Sync Collections (Sprint 0.2 compatibility / migration read)
@@ -1193,7 +1193,7 @@ service cloud.firestore {
       allow update: if (isAdmin() || isManager() || isOperations() || isCommercial())
         && isValidProject(request.resource.data, projectId)
         && request.resource.data.id == resource.data.id;
-      allow delete: if isAdmin();
+      allow delete: if false;
 
       match /deliverables/{docId} {
         allow read: if isAuthenticated();

@@ -186,3 +186,62 @@ export function checkThreeWayBudgetAvailability(params: {
     exceeds: projectBudgeted > 0 && newPoAmount > available,
   };
 }
+
+export async function softDeleteGranularDoc(
+  collectionName: string,
+  id: string,
+  actorName: string,
+  reason: string
+): Promise<void> {
+  const db = getFirebaseDb();
+  if (!db) return;
+  const ref = doc(db, collectionName, id);
+  await setDoc(
+    ref,
+    {
+      isDeleted: true,
+      status: 'archivado',
+      deletedAt: new Date().toISOString(),
+      deletedBy: actorName,
+      deleteReason: reason,
+    },
+    { merge: true }
+  );
+  await addDoc(collection(db, 'audit_logs'), {
+    action: 'SOFT_DELETE_ARCHIVADO',
+    collection: collectionName,
+    recordId: id,
+    actor: actorName,
+    reason,
+    timestamp: new Date().toISOString(),
+  }).catch(() => {});
+}
+
+export async function voidImmutableDoc(
+  collectionName: string,
+  id: string,
+  actorName: string,
+  voidReason: string
+): Promise<void> {
+  const db = getFirebaseDb();
+  if (!db) return;
+  const ref = doc(db, collectionName, id);
+  await setDoc(
+    ref,
+    {
+      status: 'anulado',
+      voidedAt: new Date().toISOString(),
+      voidedBy: actorName,
+      voidReason,
+    },
+    { merge: true }
+  );
+  await addDoc(collection(db, 'audit_logs'), {
+    action: 'ANULACION_INMUTABLE',
+    collection: collectionName,
+    recordId: id,
+    actor: actorName,
+    reason: voidReason,
+    timestamp: new Date().toISOString(),
+  }).catch(() => {});
+}
