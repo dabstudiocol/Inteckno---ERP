@@ -1258,9 +1258,11 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         });
       }).catch(() => {});
 
-      // 0. CARGA INICIAL FORZADA DESDE GOOGLE CLOUD FIRESTORE (CLOUD-FIRST):
-    // Garantiza que cualquier navegador, PC o celular descargue la base de datos central antes de cualquier cosa.
-    loadAllModulesFromCloud().then((cloudData) => {
+    // 0. CARGA INICIAL FORZADA DESDE GOOGLE CLOUD FIRESTORE (CLOUD-FIRST):
+    // Esperar 150ms para que loadUserByEmailFromCloud() resuelva primero el perfil (<1s) sin competir con 25 queries.
+    new Promise((r) => setTimeout(r, 150))
+      .then(() => loadAllModulesFromCloud())
+      .then((cloudData) => {
       if (!isMounted || !cloudData) return;
       isRemoteUpdateRef.current = true;
       setState((prev) => {
