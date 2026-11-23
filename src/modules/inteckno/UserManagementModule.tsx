@@ -120,6 +120,8 @@ export const UserManagementModule: React.FC = () => {
   } = useErp();
 
   const [userToDelete, setUserToDelete] = useState<User | null>(null);
+  const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
 
   // Control estricto de acceso RBAC al módulo
   const canAccessModule = [
@@ -1242,8 +1244,44 @@ export const UserManagementModule: React.FC = () => {
             <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs text-gray-600">
+                  {selectedUserIds.length > 0 && (
+                    <div className="mb-3 flex items-center justify-between bg-red-50 border border-red-200 rounded-xl px-4 py-2.5">
+                      <span className="text-xs font-bold text-red-800">
+                        {selectedUserIds.length} usuario(s) seleccionado(s)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setBulkDeleteOpen(true)}
+                        className="px-3.5 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-bold cursor-pointer"
+                      >
+                        Eliminar seleccionados ({selectedUserIds.length})
+                      </button>
+                    </div>
+                  )}
                   <thead className="bg-slate-50 text-[11px] font-bold text-gray-500 uppercase tracking-wider border-b border-slate-200">
                     <tr>
+                      <th className="py-3 px-3 w-10 text-center">
+                        <input
+                          type="checkbox"
+                          title="Seleccionar todos"
+                          checked={
+                            filteredUsers.filter((u) => u.id !== currentUser?.id).length > 0 &&
+                            filteredUsers
+                              .filter((u) => u.id !== currentUser?.id)
+                              .every((u) => selectedUserIds.includes(u.id))
+                          }
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setSelectedUserIds(
+                                filteredUsers.filter((u) => u.id !== currentUser?.id).map((u) => u.id)
+                              );
+                            } else {
+                              setSelectedUserIds([]);
+                            }
+                          }}
+                          className="rounded cursor-pointer"
+                        />
+                      </th>
                       <th className="py-3 px-4">Empleado</th>
                       <th className="py-3 px-4">Cargo & Ficha ITK</th>
                       <th className="py-3 px-4">Contacto & Ciudad</th>
@@ -1269,6 +1307,21 @@ export const UserManagementModule: React.FC = () => {
 
                         return (
                           <tr key={u.id} className="hover:bg-slate-50/80 transition-colors">
+                            <td className="py-3 px-3 text-center">
+                              <input
+                                type="checkbox"
+                                disabled={isCurrent}
+                                checked={selectedUserIds.includes(u.id)}
+                                onChange={(e) => {
+                                  if (e.target.checked) {
+                                    setSelectedUserIds((prev) => [...prev, u.id]);
+                                  } else {
+                                    setSelectedUserIds((prev) => prev.filter((id) => id !== u.id));
+                                  }
+                                }}
+                                className="rounded cursor-pointer disabled:opacity-30"
+                              />
+                            </td>
                             <td className="py-3 px-4">
                               <div className="flex items-center gap-2.5">
                                 {u.photoUrl ? (
@@ -3110,6 +3163,37 @@ export const UserManagementModule: React.FC = () => {
           </form>
         </div>
       )}
+
+      {/* Modal de Confirmación Escrita Obligatoria ('BORRAR') para Eliminación Masiva */}
+      <ConfirmDeleteModal
+        isOpen={bulkDeleteOpen && selectedUserIds.length > 0}
+        title="Eliminar Usuarios Seleccionados"
+        itemName={`${selectedUserIds.length} usuario(s) seleccionado(s)`}
+        description="Esta acción eliminará de forma definitiva e irreversible todas las cuentas seleccionadas, sus accesos y sus fichas en el ERP y en Google Cloud Firestore."
+        requireConfirmWord={true}
+        confirmWord="BORRAR"
+        onConfirm={() => {
+          const count = selectedUserIds.length;
+          selectedUserIds.forEach((uid) => {
+            if (uid !== currentUser?.id) {
+              deleteUserAccount(uid);
+            }
+          });
+          recordAuditEvent({
+            action: 'account_deactivated',
+            performedByUserId: currentUser?.id || 'USR-001',
+            performedByName: currentUser?.name || 'Administrador TI',
+            targetUserId: selectedUserIds.join(','),
+            targetUserName: `${count} usuarios`,
+            details: `Eliminación masiva definitiva de ${count} cuentas`,
+            module: 'usuarios',
+          });
+          setSelectedUserIds([]);
+          setBulkDeleteOpen(false);
+          notify('success', 'Eliminación Masiva', `Se eliminaron ${count} usuario(s) permanentemente.`);
+        }}
+        onCancel={() => setBulkDeleteOpen(false)}
+      />
 
       {/* Modal de Confirmación Escrita Obligatoria ('BORRAR') para Eliminar Usuario */}
       <ConfirmDeleteModal
