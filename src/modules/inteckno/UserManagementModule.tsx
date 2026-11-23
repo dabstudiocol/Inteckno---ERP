@@ -763,7 +763,7 @@ export const UserManagementModule: React.FC = () => {
             },
             body: JSON.stringify({
               email: cleanEmail,
-              password: newUserData.password || 'Inteckno2026*',
+              password: (newUserData as any).password || 'Inteckno2026*',
               displayName: cleanName,
             }),
           }).catch(() => {});
