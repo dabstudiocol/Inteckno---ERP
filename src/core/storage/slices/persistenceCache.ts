@@ -19,7 +19,7 @@ export function purgeLegacyLocalStorageSnapshot(): void {
   } catch {}
 }
 
-export function persistErpStateOfflineSafe<T>(state: T): void {
+export function persistErpStateOfflineSafe<T>(_state: T): void {
   purgeLegacyLocalStorageSnapshot();
-  saveStateToIdb(state).catch(() => {});
+  // Desactivado almacenamiento local en IndexedDB: 100% Cloud Firestore.
 }
