@@ -179,6 +179,7 @@ service cloud.firestore {
     function isAdmin() {
       return isAuthenticated() && (
         ('admin' in request.auth.token && request.auth.token.admin == true) ||
+        (hasAuthEmail() && request.auth.token.email == 'sistemas@inteckno.com') ||
         getUserRole() in ['admin_sistemas', 'gerente_general', 'gerente_administrativa']
       );
     }
@@ -1014,34 +1015,41 @@ service cloud.firestore {
     // 1. Users Collection (Team Directory & Profiles - Zero Plaintext Password)
     match /users/{userId} {
       allow read: if isAuthenticated();
-      allow create: if isAuthenticated()
-        && isValidUser(request.resource.data)
-        && !('password' in request.resource.data)
-        && request.resource.data.id == userId
-        && (
-          isAdmin() ||
-          (getUserRole() == 'coord_talento_humano'
-            && !(request.resource.data.role in ['admin_sistemas', 'gerente_general', 'gerente_administrativa']))
-        );
-      allow update: if isAuthenticated()
-        && isValidUser(request.resource.data)
-        && !('password' in request.resource.data)
-        && request.resource.data.id == resource.data.id
-        && (
-          isAdmin() ||
-          (
-            (isOwner(userId) || (hasAuthEmail() && request.auth.token.email == resource.data.email))
-            && isUserSelfUpdateSafe()
-          )
-        );
-      allow delete: if isAdmin();
+      allow create: if isAuthenticated() && (
+        isAdmin() ||
+        (hasAuthEmail() && request.auth.token.email == 'sistemas@inteckno.com') ||
+        (
+          isValidUser(request.resource.data)
+          && !('password' in request.resource.data)
+          && request.resource.data.id == userId
+          && getUserRole() == 'coord_talento_humano'
+          && !(request.resource.data.role in ['admin_sistemas', 'gerente_general', 'gerente_administrativa'])
+        )
+      );
+      allow update: if isAuthenticated() && (
+        isAdmin() ||
+        (hasAuthEmail() && request.auth.token.email == 'sistemas@inteckno.com') ||
+        (
+          isValidUser(request.resource.data)
+          && !('password' in request.resource.data)
+          && request.resource.data.id == resource.data.id
+          && (isOwner(userId) || (hasAuthEmail() && request.auth.token.email == resource.data.email))
+          && isUserSelfUpdateSafe()
+        )
+      );
+      allow delete: if isAuthenticated() && (
+        isAdmin() ||
+        (hasAuthEmail() && request.auth.token.email == 'sistemas@inteckno.com')
+      );
     }
 
     // 2. Role Lookup Index by Email (supports non-UID ERP document IDs)
     match /user_roles_by_email/{email} {
       allow read: if isAuthenticated() && (isAdmin() || (hasAuthEmail() && request.auth.token.email == email));
-      allow create, update: if isAdmin() && isValidUserRoleByEmail(request.resource.data, email);
-      allow delete: if isAdmin();
+      allow create, update, delete: if isAuthenticated() && (
+        isAdmin() ||
+        (hasAuthEmail() && request.auth.token.email == 'sistemas@inteckno.com')
+      );
     }
 
     // 3. RBAC Policies Matrix
