@@ -2194,7 +2194,6 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (needsUserUpdate || positionsChanged) {
       setState((prev) => ({
         ...prev,
-        users: needsUserUpdate ? nextUsers : prev.users,
         jobPositions: positionsChanged ? nextJobPositions : prev.jobPositions,
       }));
 
