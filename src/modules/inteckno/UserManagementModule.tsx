@@ -49,6 +49,7 @@ import { useErp } from '../../core/storage/erpStore';
 import { User, UserRole, JobPosition, AuditLogEntry } from '../../types';
 import { UniversalModuleConfigModal } from '../../components/common/UniversalModuleConfigModal';
 import { ConfirmDeleteModal } from '../../components/common/ConfirmDeleteModal';
+import { getFirebaseAuth } from '../../core/services/firebaseClient';
 import { useModuleCatalog } from '../../core/services/moduleConfigService';
 import { CreatableSelect } from '../../components/common/CreatableSelect';
 import { getStoredJobPositions } from './CargosModule';
@@ -750,6 +751,24 @@ export const UserManagementModule: React.FC = () => {
         .toUpperCase();
 
       // 1. Crear el usuario en el ERP y aprovisionarlo en Firebase Auth (sin guardar contraseña en Firestore)
+      try {
+        const auth = getFirebaseAuth();
+        const idToken = await auth?.currentUser?.getIdToken();
+        if (idToken) {
+          fetch('/api/v1/auth/provision-user', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${idToken}`,
+            },
+            body: JSON.stringify({
+              email: cleanEmail,
+              password: newUserData.password || 'Inteckno2026*',
+              displayName: cleanName,
+            }),
+          }).catch(() => {});
+        }
+      } catch {}
       const created = createUserAccount(
         {
           name: cleanName,

@@ -44,6 +44,41 @@ app.use('/gemini', geminiJsonParser, geminiProxyRouter);
 // Strict payload size limit (256kb) for standard machine AI gateway routes
 app.use(express.json({ limit: '256kb' }));
 
+// Endpoint autenticado para aprovisionar usuarios en Firebase Auth desde Administración TI
+app.post('/api/v1/auth/provision-user', async (req, res) => {
+  try {
+    const authHeader = req.headers.authorization || '';
+    const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : '';
+    if (!token) {
+      res.status(401).json({ ok: false, error: 'Token requerido' });
+      return;
+    }
+    await admin.auth().verifyIdToken(token);
+    const { email, password, displayName } = req.body || {};
+    if (!email || !password || String(password).length < 6) {
+      res.status(400).json({ ok: false, error: 'Correo y contraseña (>= 6 caracteres) requeridos' });
+      return;
+    }
+    try {
+      const created = await admin.auth().createUser({
+        email: String(email).trim().toLowerCase(),
+        password: String(password),
+        displayName: displayName ? String(displayName).trim() : undefined,
+      });
+      res.json({ ok: true, uid: created.uid, created: true });
+    } catch (err: any) {
+      if (err?.code === 'auth/email-already-exists') {
+        const existing = await admin.auth().getUserByEmail(String(email).trim().toLowerCase());
+        res.json({ ok: true, uid: existing.uid, created: false });
+      } else {
+        throw err;
+      }
+    }
+  } catch (err: any) {
+    res.status(500).json({ ok: false, error: err?.message || 'Error aprovisionando usuario' });
+  }
+});
+
 // Mount AI Gateway under both `/api/v1/ai` (via Hosting rewrite) and `/` (direct function invocation)
 app.use('/api/v1/ai', aiRouter);
 app.use('/', aiRouter);
