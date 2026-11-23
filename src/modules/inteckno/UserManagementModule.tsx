@@ -412,6 +412,7 @@ export const UserManagementModule: React.FC = () => {
   // Filtrado de usuarios del directorio
   const filteredUsers = useMemo(() => {
     return users.filter((u) => {
+      if ((u as any).isDeleted) return false;
       // Si la búsqueda IA está activa
       if (isAiSearchActive && aiSearchResults) {
         if (!aiSearchResults.includes(u.id)) return false;
