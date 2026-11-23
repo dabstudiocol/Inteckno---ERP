@@ -765,9 +765,8 @@ export async function loadAllModulesFromCloud(): Promise<{
 }> {
   initModuleConfigsCloudSync();
 
-  await migrateLegacyMegaDocsToGranular('auto_boot').catch((err) => {
-    console.warn('[CloudSync] Aviso en migración granular inicial:', err);
-  });
+  // Desactivado: la lectura automática de erp_modules/* resucitaba registros eliminados.
+  // La fuente única de verdad son las colecciones granulares oficiales.
 
   const [
     projectsList,
