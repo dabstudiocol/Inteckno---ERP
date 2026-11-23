@@ -41,9 +41,9 @@ export const Sprint23HseqQualityPanel: React.FC = () => {
   const [certs, setCerts] = useState<{ employeeName: string; expiresAt: string }[]>([]);
 
   useEffect(() => {
-    const u1 = subscribeGranularCollection<HighRiskPermit>('work_permits', setPermits);
-    const u2 = subscribeGranularCollection<NonConformity>('non_conformities', setNcs);
-    const u3 = subscribeGranularCollection<{ employeeName: string; expiresAt: string }>('worker_certifications', setCerts);
+    const u1 = subscribeGranularCollection<HighRiskPermit>('permisos_trabajo', setPermits);
+    const u2 = subscribeGranularCollection<NonConformity>('no_conformidades', setNcs);
+    const u3 = subscribeGranularCollection<{ employeeName: string; expiresAt: string }>('certificaciones_personal', setCerts);
     return () => { u1(); u2(); u3(); };
   }, []);
 
@@ -68,7 +68,7 @@ export const Sprint23HseqQualityPanel: React.FC = () => {
       notify('urgent', 'Hard Gate HSEQ', `Bloqueado: ${expiredCert.employeeName} tiene certificación vencida (${expiredCert.expiresAt}).`);
       return;
     }
-    await saveGranularRecord('work_permits', {
+    await saveGranularRecord('permisos_trabajo', {
       id: `pt-${Date.now()}`,
       type: pType,
       executor: pExec.trim(),
@@ -84,7 +84,7 @@ export const Sprint23HseqQualityPanel: React.FC = () => {
 
   const handleAddNc = async () => {
     if (!ncTitle.trim()) return;
-    await saveGranularRecord('non_conformities', {
+    await saveGranularRecord('no_conformidades', {
       id: `nc-${Date.now()}`,
       title: ncTitle.trim(),
       severity: ncSev,

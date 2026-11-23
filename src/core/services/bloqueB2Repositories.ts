@@ -69,9 +69,9 @@ export async function confirmWarehouseTransferAtomic(params: {
   const db = getFirebaseDb();
   if (!db) return;
   const { transferId, fromWarehouseId, toWarehouseId, sku, quantity, actorName } = params;
-  const transferRef = doc(db, 'warehouse_transfers', transferId);
-  const fromBalRef = doc(db, 'stock_balances', `${fromWarehouseId}_${sku}`);
-  const toBalRef = doc(db, 'stock_balances', `${toWarehouseId}_${sku}`);
+  const transferRef = doc(db, 'traslados_bodega', transferId);
+  const fromBalRef = doc(db, 'saldos_bodega', `${fromWarehouseId}_${sku}`);
+  const toBalRef = doc(db, 'saldos_bodega', `${toWarehouseId}_${sku}`);
 
   await runTransaction(db, async (tx) => {
     const fromSnap = await tx.get(fromBalRef);
@@ -140,7 +140,7 @@ export async function recordKardexAndStockAtomic(params: {
   const db = getFirebaseDb();
   if (!db) return;
   const { warehouseId, sku, deltaQty, unitCost, type, referenceId, actorName } = params;
-  const balRef = doc(db, 'stock_balances', `${warehouseId}_${sku}`);
+  const balRef = doc(db, 'saldos_bodega', `${warehouseId}_${sku}`);
 
   await runTransaction(db, async (tx) => {
     const snap = await tx.get(balRef);

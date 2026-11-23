@@ -44,14 +44,14 @@ export const Sprint16HrOperationsPanel: React.FC = () => {
   const [certExp, setCertExp] = useState('');
 
   useEffect(() => {
-    const u1 = subscribeGranularCollection<WorkerCert>('worker_certifications', setCerts);
-    const u2 = subscribeGranularCollection<VacationRequest>('vacation_requests', setVacations);
+    const u1 = subscribeGranularCollection<WorkerCert>('certificaciones_personal', setCerts);
+    const u2 = subscribeGranularCollection<VacationRequest>('solicitudes_vacaciones', setVacations);
     return () => { u1(); u2(); };
   }, []);
 
   const handleAddCert = async () => {
     if (!certEmp.trim() || !certExp) return;
-    await saveGranularRecord('worker_certifications', {
+    await saveGranularRecord('certificaciones_personal', {
       id: `wc-${Date.now()}`,
       employeeName: certEmp.trim(),
       certType,
@@ -80,7 +80,7 @@ export const Sprint16HrOperationsPanel: React.FC = () => {
     const d1 = new Date(vacStart).getTime();
     const d2 = new Date(vacEnd).getTime();
     const days = Math.max(1, Math.round((d2 - d1) / (1000 * 3600 * 24)) + 1);
-    await saveGranularRecord('vacation_requests', {
+    await saveGranularRecord('solicitudes_vacaciones', {
       id: `vac-${Date.now()}`,
       employeeName: vacEmp.trim(),
       startDate: vacStart,

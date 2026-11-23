@@ -35,7 +35,7 @@ export const Sprint26EdmsEtoPanel: React.FC = () => {
 
   useEffect(() => {
     const u1 = subscribeGranularCollection<EngineeringDoc>('documents', setDocs);
-    const u2 = subscribeGranularCollection<EtoOrder>('manufacturing_orders', setEtos);
+    const u2 = subscribeGranularCollection<EtoOrder>('ordenes_manufactura_eto', setEtos);
     return () => { u1(); u2(); };
   }, []);
 
@@ -93,7 +93,7 @@ export const Sprint26EdmsEtoPanel: React.FC = () => {
             <input value={eBom} placeholder="Ref. BOM / Maquila" onChange={(e) => setEBom(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
             <button type="button" onClick={async () => {
               if (!ePart.trim()) return;
-              await saveGranularRecord('manufacturing_orders', { id: `eto-${Date.now()}`, partName: ePart.trim(), bomRef: eBom.trim() || 'BOM-STD', fatPassed: false }, undefined, 'CREAR_ORDEN_ETO');
+              await saveGranularRecord('ordenes_manufactura_eto', { id: `eto-${Date.now()}`, partName: ePart.trim(), bomRef: eBom.trim() || 'BOM-STD', fatPassed: false }, undefined, 'CREAR_ORDEN_ETO');
               setEPart(''); setEBom('');
             }} className="px-3 py-2 bg-[#0B1E38] text-white rounded-xl text-xs font-bold cursor-pointer">
               + Orden Fabricación ETO

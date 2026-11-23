@@ -56,9 +56,9 @@ export const Sprint15TreasuryPanel: React.FC = () => {
   const [advAmount, setAdvAmount] = useState<number>(0);
 
   useEffect(() => {
-    const u1 = subscribeGranularCollection<TravelAdvance>('travel_advances', setAdvances);
-    const u2 = subscribeGranularCollection<PettyCashFund>('petty_cash_funds', setFunds);
-    const u3 = subscribeGranularCollection<CreditDebitNote>('credit_debit_notes', setNotes);
+    const u1 = subscribeGranularCollection<TravelAdvance>('anticipos_viaje', setAdvances);
+    const u2 = subscribeGranularCollection<PettyCashFund>('cajas_menores', setFunds);
+    const u3 = subscribeGranularCollection<CreditDebitNote>('notas_credito_debito', setNotes);
     return () => { u1(); u2(); u3(); };
   }, []);
 
@@ -70,7 +70,7 @@ export const Sprint15TreasuryPanel: React.FC = () => {
       return;
     }
     if (!advEmp.trim() || advAmount <= 0) return;
-    await saveGranularRecord('travel_advances', {
+    await saveGranularRecord('anticipos_viaje', {
       id: `adv-${Date.now()}`,
       employeeName: advEmp.trim(),
       destination: advDest,
@@ -88,7 +88,7 @@ export const Sprint15TreasuryPanel: React.FC = () => {
     const a = advances.find((x) => x.id === id);
     if (!a) return;
     const next = a.status === 'solicitado' ? 'desembolsado' : 'legalizado';
-    await saveGranularRecord('travel_advances', {
+    await saveGranularRecord('anticipos_viaje', {
       ...a,
       status: next,
       amountLegalized: next === 'legalizado' ? a.amountRequested : a.amountLegalized,
@@ -104,7 +104,7 @@ export const Sprint15TreasuryPanel: React.FC = () => {
 
   const handleAddFund = async () => {
     if (!pcName.trim() || pcCap <= 0) return;
-    await saveGranularRecord('petty_cash_funds', {
+    await saveGranularRecord('cajas_menores', {
       id: `pc-${Date.now()}`,
       name: pcName.trim(),
       custodian: currentUser?.name || 'Custodio',
@@ -118,7 +118,7 @@ export const Sprint15TreasuryPanel: React.FC = () => {
   const signArqueo = async (id: string) => {
     const f = funds.find((x) => x.id === id);
     if (!f) return;
-    await saveGranularRecord('petty_cash_funds', { ...f, lastArqueoAt: new Date().toLocaleString() }, currentUser?.name, 'FIRMAR_ARQUEO');
+    await saveGranularRecord('cajas_menores', { ...f, lastArqueoAt: new Date().toLocaleString() }, currentUser?.name, 'FIRMAR_ARQUEO');
     notify('success', 'Arqueo de Caja', 'Arqueo periódico firmado y guardado.');
   };
 
@@ -130,7 +130,7 @@ export const Sprint15TreasuryPanel: React.FC = () => {
 
   const handleAddNote = async () => {
     if (!noteInv.trim() || noteAmount <= 0) return;
-    await saveGranularRecord('credit_debit_notes', {
+    await saveGranularRecord('notas_credito_debito', {
       id: `cn-${Date.now()}`,
       type: noteType,
       invoiceRef: noteInv.trim(),

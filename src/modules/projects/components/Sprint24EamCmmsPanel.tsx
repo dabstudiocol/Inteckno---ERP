@@ -53,7 +53,7 @@ export const Sprint24EamCmmsPanel: React.FC = () => {
   const [otDown, setOtDown] = useState<number>(0);
 
   useEffect(() => {
-    const u1 = subscribeGranularCollection<StcAsset>('assets', setAssets);
+    const u1 = subscribeGranularCollection<StcAsset>('activos_stc', setAssets);
     const u2 = subscribeGranularCollection<WorkOrder>('work_orders', setOts);
     return () => { u1(); u2(); };
   }, []);
@@ -109,7 +109,7 @@ export const Sprint24EamCmmsPanel: React.FC = () => {
               <button type="button" onClick={async () => {
                 if (!aPath.trim()) return;
                 const tel = ingestScadaTelemetry({ assetId: aSerial || aPath.trim(), horometerHours: aHours, cyclesCount: 0, timestamp: new Date().toISOString() });
-                await saveGranularRecord('assets', { id: `as-${Date.now()}`, hierarchyPath: aPath.trim(), serial: aSerial, horometer: tel.horometerHours }, undefined, 'CREAR_ACTIVO_STC');
+                await saveGranularRecord('activos_stc', { id: `as-${Date.now()}`, hierarchyPath: aPath.trim(), serial: aSerial, horometer: tel.horometerHours }, undefined, 'CREAR_ACTIVO_STC');
                 setAPath(''); setASerial(''); setAHours(0);
               }} className="px-3 py-2 bg-[#00668F] text-white rounded-xl text-xs font-bold cursor-pointer"><Plus size={14} /></button>
             </div>

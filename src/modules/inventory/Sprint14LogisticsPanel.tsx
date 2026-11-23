@@ -72,14 +72,14 @@ export const Sprint14LogisticsPanel: React.FC = () => {
   const [evQual, setEvQual] = useState<number>(5);
 
   useEffect(() => {
-    const u1 = subscribeGranularCollection<Warehouse>('warehouses', (list) => {
+    const u1 = subscribeGranularCollection<Warehouse>('bodegas', (list) => {
       setWarehouses(list);
       if (list.length > 0 && !trFrom) setTrFrom(list[0].id);
       if (list.length > 1 && !trTo) setTrTo(list[1].id);
     });
-    const u2 = subscribeGranularCollection<WarehouseTransfer>('warehouse_transfers', setTransfers);
-    const u3 = subscribeGranularCollection<OemImportShipment>('import_shipments', setShipments);
-    const u4 = subscribeGranularCollection<SupplierEvaluation>('supplier_evaluations', setEvals);
+    const u2 = subscribeGranularCollection<WarehouseTransfer>('traslados_bodega', setTransfers);
+    const u3 = subscribeGranularCollection<OemImportShipment>('importaciones_oem', setShipments);
+    const u4 = subscribeGranularCollection<SupplierEvaluation>('evaluaciones_proveedores', setEvals);
     return () => { u1(); u2(); u3(); u4(); };
   }, []);
 
@@ -93,7 +93,7 @@ export const Sprint14LogisticsPanel: React.FC = () => {
       location: whLoc.trim() || 'Colombia',
       active: true,
     };
-    await saveGranularRecord('warehouses', next, currentUser?.name, 'CREAR_BODEGA');
+    await saveGranularRecord('bodegas', next, currentUser?.name, 'CREAR_BODEGA');
     setWhName('');
     setWhLoc('');
     notify('success', 'Multi-Bodega', `Bodega ${next.name} (${next.type}) guardada en la nube.`);
@@ -113,7 +113,7 @@ export const Sprint14LogisticsPanel: React.FC = () => {
       requestedBy: currentUser?.name || 'Almacén',
       createdAt: new Date().toISOString(),
     };
-    await saveGranularRecord('warehouse_transfers', next, currentUser?.name, 'CREAR_TRASLADO');
+    await saveGranularRecord('traslados_bodega', next, currentUser?.name, 'CREAR_TRASLADO');
     setTrSku('');
     setTrQty(0);
     notify('success', 'Traslado', `${next.transferNumber} guardado en estado solicitado.`);
@@ -123,7 +123,7 @@ export const Sprint14LogisticsPanel: React.FC = () => {
     const tr = transfers.find((t) => t.id === id);
     if (!tr) return;
     if (tr.status === 'solicitado') {
-      await saveGranularRecord('warehouse_transfers', { ...tr, status: 'en_transito' }, currentUser?.name);
+      await saveGranularRecord('traslados_bodega', { ...tr, status: 'en_transito' }, currentUser?.name);
     } else if (tr.status === 'en_transito') {
       await confirmWarehouseTransferAtomic({
         transferId: tr.id,
@@ -157,7 +157,7 @@ export const Sprint14LogisticsPanel: React.FC = () => {
       unitLandedCostCOP,
       createdAt: new Date().toISOString(),
     };
-    await saveGranularRecord('import_shipments', rec, currentUser?.name, 'REGISTRAR_LANDED_COST');
+    await saveGranularRecord('importaciones_oem', rec, currentUser?.name, 'REGISTRAR_LANDED_COST');
     await recordKardexAndStockAtomic({
       warehouseId: warehouses[0]?.id || 'wh-central',
       sku: rec.sku,
@@ -198,7 +198,7 @@ export const Sprint14LogisticsPanel: React.FC = () => {
 
   const handleAddEval = async () => {
     if (!evSupplier.trim()) return;
-    await saveGranularRecord('supplier_evaluations', {
+    await saveGranularRecord('evaluaciones_proveedores', {
       id: `ev-${Date.now()}`,
       supplierName: evSupplier.trim(),
       otifPct: evOtif,

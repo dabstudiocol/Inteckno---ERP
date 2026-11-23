@@ -27,16 +27,16 @@ export const Sprint25MetrologyPanel: React.FC = () => {
   const today = new Date().toISOString().slice(0, 10);
 
   useEffect(() => {
-    const u1 = subscribeGranularCollection<MetrologicalInstrument>('metrology_calibrations', setInstruments);
+    const u1 = subscribeGranularCollection<MetrologicalInstrument>('calibraciones_metrologia', setInstruments);
     return () => { u1(); };
   }, []);
 
   const handleAdd = async () => {
     if (!name.trim() || !serial.trim() || !validUntil) return;
     const rec: MetrologicalInstrument = { id: `met-${Date.now()}`, name: name.trim(), serial: serial.trim(), labName: lab, validUntil, asFoundStatus: asFound };
-    await saveGranularRecord('metrology_calibrations', rec, undefined, 'REGISTRAR_CALIBRACION');
+    await saveGranularRecord('calibraciones_metrologia', rec, undefined, 'REGISTRAR_CALIBRACION');
     if (asFound === 'fuera_tolerancia') {
-      await saveGranularRecord('non_conformities', {
+      await saveGranularRecord('no_conformidades', {
         id: `nc-7152-${Date.now()}`,
         title: `Cláusula 7.1.5.2: Instrumento ${serial.trim()} fuera de tolerancia`,
         severity: 'A_bloquea_entrega',

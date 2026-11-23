@@ -45,14 +45,14 @@ export const Sprint22EnvironmentalPanel: React.FC = () => {
   const today = new Date().toISOString().slice(0, 10);
 
   useEffect(() => {
-    const u1 = subscribeGranularCollection<EnvManager>('environmental_managers', setManagers);
-    const u2 = subscribeGranularCollection<RespelRecord>('respel_records', setRespels);
+    const u1 = subscribeGranularCollection<EnvManager>('gestores_ambientales', setManagers);
+    const u2 = subscribeGranularCollection<RespelRecord>('residuos_respel', setRespels);
     return () => { u1(); u2(); };
   }, []);
 
   const handleAddManager = async () => {
     if (!mgrName.trim() || !mgrLic.trim() || !mgrExp) return;
-    await saveGranularRecord('environmental_managers', {
+    await saveGranularRecord('gestores_ambientales', {
       id: `mgr-${Date.now()}`,
       name: mgrName.trim(),
       licenseNumber: mgrLic.trim(),
@@ -71,7 +71,7 @@ export const Sprint22EnvironmentalPanel: React.FC = () => {
       notify('urgent', 'Licencia Vencida', 'Gestor bloqueado: licencia ambiental vencida.');
       return;
     }
-    await saveGranularRecord('respel_records', {
+    await saveGranularRecord('residuos_respel', {
       id: `rsp-${Date.now()}`,
       streamCode: stream,
       description: desc.trim(),

@@ -72,7 +72,7 @@ export const Sprint21DotationPpePanel: React.FC = () => {
   };
 
   useEffect(() => {
-    const u1 = subscribeGranularCollection<PpeDeliveryAct>('ppe_deliveries', setActs);
+    const u1 = subscribeGranularCollection<PpeDeliveryAct>('entregas_dotacion_epp', setActs);
     return () => { u1(); };
   }, []);
 
@@ -92,7 +92,7 @@ export const Sprint21DotationPpePanel: React.FC = () => {
       lifeMonths: actLife || 12,
       deliveredAt: new Date().toISOString().slice(0, 10),
     };
-    await saveGranularRecord('ppe_deliveries', act, undefined, 'ENTREGAR_DOTACION_EPP');
+    await saveGranularRecord('entregas_dotacion_epp', act, undefined, 'ENTREGAR_DOTACION_EPP');
     await recordKardexAndStockAtomic({
       warehouseId: 'wh-central',
       sku: act.itemName.toUpperCase().replace(/\s+/g, '-'),
@@ -110,7 +110,7 @@ export const Sprint21DotationPpePanel: React.FC = () => {
   const destroyFallArrest = async (id: string) => {
     const a = acts.find((x) => x.id === id);
     if (!a) return;
-    await saveGranularRecord('ppe_deliveries', { ...a, fallArrestDestroyed: true }, undefined, 'BAJA_OBLIGATORIA_DESTRUCCION');
+    await saveGranularRecord('entregas_dotacion_epp', { ...a, fallArrestDestroyed: true }, undefined, 'BAJA_OBLIGATORIA_DESTRUCCION');
     notify('warning', 'Baja Obligatoria', 'Arnés dado de baja definitiva por detención de caída.');
   };
 
