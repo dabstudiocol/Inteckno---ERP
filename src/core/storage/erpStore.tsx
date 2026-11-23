@@ -2198,9 +2198,8 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         jobPositions: positionsChanged ? nextJobPositions : prev.jobPositions,
       }));
 
-      usersToSync.forEach((u) => {
-        syncUserToCloud(u).catch(console.warn);
-      });
+      // Desactivado: evitar re-subir usuarios automáticamente al arrancar (causaba resurrección de borrados)
+      // usersToSync.forEach((u) => { syncUserToCloud(u).catch(console.warn); });
 
       if (positionsChanged) {
         syncModuleToCloud('hr', {
