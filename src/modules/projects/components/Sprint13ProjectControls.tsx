@@ -20,7 +20,7 @@ import {
   WbsBaseline,
 } from '../../../types';
 import { useErp } from '../../../core/storage/erpStore';
-import { formatCOP } from '../../../core/services/trmService';
+import { formatCOP, getStoredTRM } from '../../../core/services/trmService';
 
 interface Props {
   project: Project;
@@ -41,14 +41,22 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
   // 1. Control Presupuestal en 3 Vías
   const threeWayRows = useMemo(() => {
     const items = project.projectItems || [];
-    const pos = purchaseOrders.filter((po) => po.projectId === project.id);
+    const trm = getStoredTRM();
+    const pos = purchaseOrders.filter(
+      (po) =>
+        po.projectId === project.id &&
+        !['borrador', 'anulada', 'cancelada', 'rechazada'].includes((po.status || '').toLowerCase())
+    );
     const matrix = project.costMatrix || [];
 
     return items.map((it) => {
       const budgeted = Number(it.budgetPlanned) || 0;
       const committed = pos
         .filter((po) => po.itemCode === it.code)
-        .reduce((s, po) => s + (Number(po.totalAmountCOP || po.totalAmountUSD) || 0), 0);
+        .reduce((s, po) => {
+          const poCOP = Number(po.totalAmountCOP) || (Number(po.totalAmountUSD) || 0) * trm;
+          return s + poCOP;
+        }, 0);
       const executed = matrix
         .filter((m) => m.itemCode === it.code)
         .reduce((s, m) => s + (Number((m as any).actualCost ?? (m as any).executedCost) || 0), 0);
@@ -76,6 +84,8 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
       notify('warning', 'Bitácora', 'Ingresa las observaciones de campo.');
       return;
     }
+    const isClimaticStandby =
+      logWind > 40 || logWeather === 'Lluvia' || logWeather === 'Tormenta Eléctrica';
     const entry: SiteLogEntry = {
       id: `log-${Date.now()}`,
       projectId: project.id,
@@ -83,7 +93,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
       author: currentUser?.name || 'Residente',
       weatherCondition: logWeather,
       windSpeedKmh: logWind,
-      isStandbyClaim: logWind > 40,
+      isStandbyClaim: isClimaticStandby,
       gpsCoords: logGps || 'Sin GPS',
       interventoriaSigned: false,
       notes: logNotes.trim(),
@@ -93,22 +103,41 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
     });
     setLogNotes('');
     setLogWind(0);
-    notify('success', 'Bitácora Digital', entry.isStandbyClaim ? 'Registro guardado con Standby Climático (>40 km/h)' : 'Registro de bitácora guardado');
+    notify(
+      'success',
+      'Bitácora Digital',
+      entry.isStandbyClaim
+        ? 'Registro guardado con Standby Climático (viento >40 km/h, lluvia o tormenta)'
+        : 'Registro de bitácora guardado'
+    );
   };
 
   const toggleInterventoriaSign = async (logId: string) => {
+    const target = (project.siteLogs || []).find((l) => l.id === logId);
+    if (target?.interventoriaSigned) {
+      notify('info', 'Bitácora Digital', 'El visado de interventoría es inmutable y no puede revertirse.');
+      return;
+    }
     const next = (project.siteLogs || []).map((l) =>
       l.id === logId
-        ? { ...l, interventoriaSigned: !l.interventoriaSigned, interventoriaName: currentUser?.name || 'Interventoría' }
+        ? {
+            ...l,
+            interventoriaSigned: true,
+            interventoriaName: currentUser?.name || 'Interventoría',
+            interventoriaSignedAt: new Date().toISOString(),
+          }
         : l
     );
     await updateProject(project.id, { siteLogs: next });
+    notify('success', 'Bitácora Digital', 'Registro visado por Interventoría (inmutable).');
   };
 
   // 3. Actas de Corte / Avance
   const [certGross, setCertGross] = useState<number>(0);
   const [certAmort, setCertAmort] = useState<number>(0);
   const [certRet, setCertRet] = useState<number>(0);
+  const [certPeriodStart, setCertPeriodStart] = useState<string>(() => new Date().toISOString().slice(0, 10));
+  const [certPeriodEnd, setCertPeriodEnd] = useState<string>(() => new Date().toISOString().slice(0, 10));
 
   const handleAddCertificate = async () => {
     if (certGross <= 0) return;
@@ -119,8 +148,8 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
       id: `cert-${Date.now()}`,
       projectId: project.id,
       number: `ACTA-${String(nextNum).padStart(3, '0')}`,
-      periodStart: now.toISOString().slice(0, 10),
-      periodEnd: now.toISOString().slice(0, 10),
+      periodStart: certPeriodStart || now.toISOString().slice(0, 10),
+      periodEnd: certPeriodEnd || now.toISOString().slice(0, 10),
       grossAmount: certGross,
       advanceAmortization: certAmort,
       retentionAmount: certRet,
@@ -142,6 +171,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
   const [subName, setSubName] = useState('');
   const [subNit, setSubNit] = useState('');
   const [subAmount, setSubAmount] = useState<number>(0);
+  const [subRetentionPct, setSubRetentionPct] = useState<number>(5);
   const [subPila, setSubPila] = useState('');
 
   const handleAddSubcontractor = async () => {
@@ -153,7 +183,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
       nit: subNit.trim(),
       contractAmount: subAmount,
       advancePaid: 0,
-      retentionPct: 5,
+      retentionPct: Math.max(0, Math.min(100, subRetentionPct)),
       pilaValidUntil: subPila,
       cuts: [],
     };
@@ -342,7 +372,21 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
 
       {subTab === 'actas' && (
         <div className="space-y-3">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
+          <div className="grid grid-cols-1 md:grid-cols-6 gap-2">
+            <input
+              type="date"
+              value={certPeriodStart}
+              title="Inicio Periodo"
+              onChange={(e) => setCertPeriodStart(e.target.value)}
+              className="px-3 py-2 rounded-xl border border-slate-200 text-xs"
+            />
+            <input
+              type="date"
+              value={certPeriodEnd}
+              title="Fin Periodo"
+              onChange={(e) => setCertPeriodEnd(e.target.value)}
+              className="px-3 py-2 rounded-xl border border-slate-200 text-xs"
+            />
             <input
               type="number"
               value={certGross || ''}
@@ -403,7 +447,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
 
       {subTab === 'subcontratistas' && (
         <div className="space-y-3">
-          <div className="grid grid-cols-1 md:grid-cols-5 gap-2">
+          <div className="grid grid-cols-1 md:grid-cols-6 gap-2">
             <input
               value={subName}
               placeholder="Razón Social Subcontratista"
@@ -421,6 +465,14 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
               value={subAmount || ''}
               placeholder="Valor Minuta (COP)"
               onChange={(e) => setSubAmount(Number(e.target.value) || 0)}
+              className="px-3 py-2 rounded-xl border border-slate-200 text-xs"
+            />
+            <input
+              type="number"
+              value={subRetentionPct || ''}
+              placeholder="% Retegarantía"
+              title="Porcentaje de Retegarantía (%)"
+              onChange={(e) => setSubRetentionPct(Number(e.target.value) || 0)}
               className="px-3 py-2 rounded-xl border border-slate-200 text-xs"
             />
             <input

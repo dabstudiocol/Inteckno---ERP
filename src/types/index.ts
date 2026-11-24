@@ -2192,11 +2192,13 @@ export interface SiteLogEntry {
   author: string;
   weatherCondition: 'Despejado' | 'Lluvia' | 'Viento Fuerte' | 'Tormenta Eléctrica';
   windSpeedKmh: number;
-  isStandbyClaim: boolean; // Automático si windSpeedKmh > 40
+  isStandbyClaim: boolean; // Automático si windSpeedKmh > 40 o Lluvia/Tormenta Eléctrica
+  standbyHours?: number;
   gpsCoords?: string;
   photoUrl?: string;
   interventoriaSigned: boolean;
   interventoriaName?: string;
+  interventoriaSignedAt?: string;
   notes: string;
 }
 
@@ -2210,9 +2212,11 @@ export interface ProgressCertificate {
   advanceAmortization: number;
   retentionAmount: number;
   netToBill: number;
-  status: 'borrador' | 'aprobada' | 'facturada';
+  status: 'borrador' | 'en_revision' | 'aprobada' | 'facturada' | 'rechazada';
   createdAt: string;
   billingDeadline48h: string;
+  invoiceNumber?: string;
+  attachmentUrl?: string;
 }
 
 export interface SubcontractorCut {
@@ -2229,12 +2233,15 @@ export interface SubcontractorCut {
 export interface SubcontractorRecord {
   id: string;
   projectId: string;
+  supplierId?: string;
   name: string;
   nit: string;
   contractAmount: number;
   advancePaid: number;
   retentionPct: number;
   pilaValidUntil: string; // YYYY-MM-DD
+  arlValidUntil?: string;
+  heightsCertValidUntil?: string;
   cuts: SubcontractorCut[];
 }
 
@@ -2245,6 +2252,14 @@ export interface WbsBaseline {
   frozenBy: string;
   tasksCount: number;
   totalPlannedHours: number;
+  totalBudgetCOP?: number;
+  tasksSnapshot?: Array<{
+    id: string;
+    name: string;
+    estimatedHours?: number;
+    startDate?: string;
+    endDate?: string;
+  }>;
 }
 
 // --- SPRINT 1.4: MULTI-BODEGA, TRASLADOS, IMPORTACIONES LANDED COST & COMPUERTA QC ---
