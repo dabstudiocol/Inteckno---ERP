@@ -1,3 +1,6 @@
+import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { getFirebaseDb } from './firebaseClient';
+
 /**
  * Servicio Centralizado de TRM (Tasa Representativa del Mercado - Colombia)
  * Provee la TRM oficial del día (con fallback y caché en localStorage)
@@ -43,7 +46,7 @@ export function getTRMDetails(): TRMCacheData {
       }
     }
   } catch (e) {
-    // ignore
+    console.warn('[TRM] Error leyendo detalles TRM:', e);
   }
   return {
     rate: DEFAULT_FALLBACK_TRM,
@@ -52,9 +55,6 @@ export function getTRMDetails(): TRMCacheData {
     lastUpdated: Date.now(),
   };
 }
-
-// Guardar TRM manual o sincronizada
-
 
 /**
  * Convierte un monto en cualquier divisa soportada por Inteckno a Pesos Colombianos (COP)
@@ -88,6 +88,47 @@ export function convertCurrencyToCOP(
   return Math.round(amountInUSD * copTrm);
 }
 
+export async function saveDailyExchangeRate(
+  date: string,
+  rate: number,
+  source: TRMCacheData['source']
+): Promise<void> {
+  try {
+    const db = getFirebaseDb();
+    if (!db || !date || !/^\d{4}-\d{2}-\d{2}$/.test(date) || rate < 2500) return;
+    await setDoc(
+      doc(db, 'exchange_rates', date),
+      {
+        id: date,
+        date,
+        currency: 'USD',
+        baseCurrency: 'COP',
+        rate: Math.round(rate * 100) / 100,
+        source,
+        updatedAt: new Date().toISOString(),
+      },
+      { merge: true }
+    );
+  } catch (err) {
+    console.warn('[TRM] No se pudo persistir historial en exchange_rates:', err);
+  }
+}
+
+export async function getDailyExchangeRate(date: string): Promise<number | null> {
+  try {
+    const db = getFirebaseDb();
+    if (!db || !date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+    const snap = await getDoc(doc(db, 'exchange_rates', date));
+    if (!snap.exists()) return null;
+    const rate = Number(snap.data()?.rate);
+    return rate >= 2500 && rate <= 7000 ? rate : null;
+  } catch (err) {
+    console.warn('[TRM] Error consultando historial exchange_rates:', err);
+    return null;
+  }
+}
+
+// Guardar TRM manual o sincronizada
 export function setCustomTRM(rate: number): void {
   const data: TRMCacheData = {
     rate: Math.round(rate * 100) / 100,
@@ -97,6 +138,7 @@ export function setCustomTRM(rate: number): void {
   };
   localStorage.setItem(TRM_CACHE_KEY, JSON.stringify(data));
   window.dispatchEvent(new CustomEvent('inteckno_trm_updated', { detail: data }));
+  void saveDailyExchangeRate(data.date, data.rate, 'manual');
 }
 
 // Consultar la TRM oficial del día
@@ -109,9 +151,12 @@ export async function fetchLiveTRM(forceRefresh: boolean = false): Promise<numbe
     return cached.rate;
   }
 
-  // Intento 1: API de tipos de cambio oficial en vivo
+  // Intento 1: API oficial datos.gov.co (Superfinanciera)
   try {
-    const response = await fetch('https://www.datos.gov.co/resource/32sa-8pi3.json?$limit=5&$order=vigenciahasta%20DESC', { headers: { Accept: 'application/json' }, cache: 'no-cache' });
+    const response = await fetch('https://www.datos.gov.co/resource/32sa-8pi3.json?$limit=5&$order=vigenciahasta%20DESC', {
+      headers: { Accept: 'application/json' },
+      cache: 'no-cache',
+    });
     if (response.ok) {
       const data = await response.json();
       if (Array.isArray(data) && data.length > 0 && data[0].valor) {
@@ -125,12 +170,13 @@ export async function fetchLiveTRM(forceRefresh: boolean = false): Promise<numbe
           };
           localStorage.setItem(TRM_CACHE_KEY, JSON.stringify(cachePayload));
           window.dispatchEvent(new CustomEvent('inteckno_trm_updated', { detail: cachePayload }));
+          void saveDailyExchangeRate(cachePayload.date, cachePayload.rate, 'superfinanciera_api');
           return cachePayload.rate;
         }
       }
     }
   } catch (err) {
-    // try fallback api
+    console.warn('[TRM] No se pudo consultar datos.gov.co, intentando fallback:', err);
   }
 
   // Intento 2 (Fallback): API de tipos de cambio internacional
@@ -148,39 +194,12 @@ export async function fetchLiveTRM(forceRefresh: boolean = false): Promise<numbe
         };
         localStorage.setItem(TRM_CACHE_KEY, JSON.stringify(cachePayload));
         window.dispatchEvent(new CustomEvent('inteckno_trm_updated', { detail: cachePayload }));
+        void saveDailyExchangeRate(cachePayload.date, cachePayload.rate, 'superfinanciera_api');
         return rate;
       }
     }
   } catch (err) {
-    // try fallback api
-  }
-
-  try {
-    // API Oficial datos.gov.co
-    const response = await fetch('https://www.datos.gov.co/resource/32sa-8pi3.json?$limit=5&$order=vigenciahasta%20DESC', {
-      headers: { Accept: 'application/json' },
-      cache: 'no-cache',
-    });
-
-    if (response.ok) {
-      const data = await response.json();
-      if (Array.isArray(data) && data.length > 0 && data[0].valor) {
-        const rate = parseFloat(data[0].valor);
-        if (!isNaN(rate) && rate >= 2500) {
-          const cachePayload: TRMCacheData = {
-            rate: Math.round(rate * 100) / 100,
-            date: data[0].vigenciahasta ? data[0].vigenciahasta.split('T')[0] : todayStr,
-            source: 'superfinanciera_api',
-            lastUpdated: Date.now(),
-          };
-          localStorage.setItem(TRM_CACHE_KEY, JSON.stringify(cachePayload));
-          window.dispatchEvent(new CustomEvent('inteckno_trm_updated', { detail: cachePayload }));
-          return cachePayload.rate;
-        }
-      }
-    }
-  } catch (error) {
-    console.warn('[TRM] No se pudo consultar la API oficial de TRM, usando fallback:', error);
+    console.warn('[TRM] No se pudo consultar open.er-api.com, usando caché/fallback:', err);
   }
 
   return cached.rate >= 2500 ? cached.rate : DEFAULT_FALLBACK_TRM;
@@ -204,6 +223,7 @@ export async function fetchTRMWithLucianaWeb(): Promise<{ success: boolean; rate
         };
         localStorage.setItem(TRM_CACHE_KEY, JSON.stringify(cachePayload));
         window.dispatchEvent(new CustomEvent('inteckno_trm_updated', { detail: cachePayload }));
+        void saveDailyExchangeRate(cachePayload.date, cachePayload.rate, 'manual');
         return {
           success: true,
           rate,

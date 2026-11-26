@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   X,
   Package,
@@ -22,9 +22,14 @@ import {
   ArrowRight,
 } from 'lucide-react';
 import { PurchaseOrder, Partner, Project } from '../../../types';
+import type { DueDiligenceRecord } from '../../../types/compliance';
+import { subscribeGranularCollection } from '../../../core/services/bloqueB2Repositories';
 import { useErp } from '../../../core/storage/erpStore';
 import { formatCOP, formatUSD } from '../../../core/services/trmService';
-import { CreatableSelect } from '../../../components/common/CreatableSelect';
+import { PoDetailFinancesTab } from './PoDetailFinancesTab';
+import { PoDetailLogisticsTab } from './PoDetailLogisticsTab';
+import { PoDetailReceiptsTab } from './PoDetailReceiptsTab';
+import { PoDetailReturnNoteModal } from './PoDetailReturnNoteModal';
 
 interface Props {
   po: PurchaseOrder;
@@ -43,8 +48,17 @@ export const PurchaseOrderDetailDrawer: React.FC<Props> = ({
   onClose,
   onUpdatePo,
 }) => {
-  const { notify, navigateWithContext, approvePurchaseOrderGM } = useErp();
+  const { notify, navigateWithContext, approvePurchaseOrderGM, currentUser } = useErp();
   const [activeTab, setActiveTab] = useState<'items' | 'receipts' | 'finances' | 'logistics'>('items');
+  const [dueDiligenceRecords, setDueDiligenceRecords] = useState<DueDiligenceRecord[]>([]);
+
+  useEffect(() => {
+    const unsub = subscribeGranularCollection<DueDiligenceRecord>(
+      'compliance_due_diligence',
+      setDueDiligenceRecords
+    );
+    return () => unsub();
+  }, []);
 
   // Estado local para enmienda
   const [isAddingAmendment, setIsAddingAmendment] = useState(false);
@@ -235,12 +249,19 @@ export const PurchaseOrderDetailDrawer: React.FC<Props> = ({
               <button
                 type="button"
                 onClick={() => {
-                  approvePurchaseOrderGM(po.id);
-                  onUpdatePo({ gmApproved: true, status: 'approved' });
-                  notify('success', 'Visto Bueno Concedido', `La orden ${po.orderNumber} fue autorizada por Gerencia.`);
+                  approvePurchaseOrderGM(po.id, { dueDiligenceRecords });
                 }}
-                className="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs shadow-xs transition-transform active:scale-95 cursor-pointer flex items-center gap-1.5"
-                title="Autorizar orden de compra con visto bueno de Gerencia General"
+                disabled={
+                  !currentUser ||
+                  (currentUser.role !== 'gerente_general' && currentUser.role !== 'admin_sistemas') ||
+                  Boolean(po.createdByUserId && currentUser.id === po.createdByUserId)
+                }
+                className="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 disabled:bg-slate-600 disabled:opacity-60 disabled:cursor-not-allowed text-white font-bold text-xs shadow-xs transition-transform active:scale-95 cursor-pointer flex items-center gap-1.5"
+                title={
+                  po.createdByUserId && currentUser?.id === po.createdByUserId
+                    ? 'Bloqueo SoD: El creador de la OC no puede auto-aprobarla'
+                    : 'Autorizar orden de compra con visto bueno de Gerencia General'
+                }
               >
                 <ShieldCheck size={14} />
                 <span>Visto Bueno GM</span>
@@ -470,456 +491,56 @@ export const PurchaseOrderDetailDrawer: React.FC<Props> = ({
 
           {/* PESTAÑA 2: ENTREGAS Y NO CONFORMIDADES */}
           {activeTab === 'receipts' && (
-            <div className="space-y-4">
-              <div>
-                <h3 className="text-sm font-bold text-slate-900">Control de Ingreso Físico a Bodega</h3>
-                <p className="text-xs text-slate-500">
-                  Diferenciación entre piezas conformes (listas para uso) y rechazadas por no conformidad
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-                  <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Cantidad Pedida</div>
-                  <div className="text-xl font-black text-slate-900 mt-1">{totalOrderedQty} unid</div>
-                  <div className="text-[10px] text-slate-400">Total en orden de compra</div>
-                </div>
-
-                <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200">
-                  <div className="text-[11px] font-bold text-emerald-700 uppercase tracking-wider">Conforme (En Existencias)</div>
-                  <div className="text-xl font-black text-emerald-800 mt-1">{totalConformingQty} unid</div>
-                  <div className="text-[10px] text-emerald-600">Aceptadas por calidad y almacén</div>
-                </div>
-
-                <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200">
-                  <div className="text-[11px] font-bold text-rose-700 uppercase tracking-wider">No Conforme (Rechazado)</div>
-                  <div className="text-xl font-black text-rose-800 mt-1">{nonConformingQty} unid</div>
-                  <div className="text-[10px] text-rose-600">Rechazadas por golpe o medida</div>
-                </div>
-              </div>
-
-              {/* Acción de Recepción en Almacén (Autopista Almacén) */}
-              <div className="p-4 rounded-xl border border-emerald-200 bg-emerald-50/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-                <div>
-                  <div className="font-bold text-emerald-900 flex items-center gap-1.5 text-sm">
-                    <Package size={16} className="text-emerald-700" />
-                    <span>Recepción de Mercancía en Almacén</span>
-                  </div>
-                  <p className="text-emerald-700 text-[11px] mt-0.5">
-                    {po.status === 'received'
-                      ? 'La totalidad de los ítems de esta orden fueron recibidos en bodega física.'
-                      : `Pendientes por ingresar: ${Math.max(0, totalOrderedQty - totalReceivedQty)} unid. Realiza el conteo y verificación de remisión.`}
-                  </p>
-                </div>
-                {po.status !== 'received' && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onClose();
-                      navigateWithContext('inventario', 'open_po_receipt', { poId: po.id, orderNumber: po.orderNumber });
-                    }}
-                    className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs transition-transform active:scale-95 cursor-pointer flex items-center gap-1.5 shrink-0 self-start sm:self-auto"
-                  >
-                    <Package size={14} />
-                    <span>Recibir en Almacén</span>
-                  </button>
-                )}
-              </div>
-
-              {/* Registro de No Conformidad */}
-              <div className="p-4 rounded-xl border border-rose-200 bg-rose-50/50 space-y-3 text-xs">
-                <div className="flex items-center gap-2 font-bold text-rose-900">
-                  <AlertTriangle size={16} /> Registro y Devolución por No Conformidad Técnica
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-slate-700 font-semibold mb-1">Cantidad de Piezas Rechazadas</label>
-                    <input
-                      type="number"
-                      min={0}
-                      value={nonConformingQty}
-                      onChange={(e) => setNonConformingQty(Number(e.target.value))}
-                      className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white font-mono font-bold"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-slate-700 font-semibold mb-1">Causa del Rechazo</label>
-                    <CreatableSelect
-                      options={[
-                        { id: 'Falta de Certificado Mill Test', name: 'Falta de Certificado Mill Test / Calidad' },
-                        { id: 'Golpe o daño en transporte', name: 'Golpe o daño severo en transporte' },
-                        { id: 'Medida o diámetro dimensional erróneo', name: 'Medida o diámetro dimensional erróneo' },
-                        { id: 'Referencia distinta a la especificada en plano', name: 'Referencia distinta a la especificada en plano' },
-                        { id: 'Oxidación o defecto superficial', name: 'Oxidación o defecto superficial' }
-                      ]}
-                      value={nonConformingReason}
-                      onChange={(val) => setNonConformingReason(val)}
-                      allowCustomText={true}
-                      placeholder="Seleccionar o escribir causa..."
-                    />
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between pt-2">
-                  <span className="text-[11px] text-slate-600">
-                    {po.returnNoteNumber ? `Nota de Devolución Emitida: ${po.returnNoteNumber}` : 'Al registrar, se genera el soporte para nota crédito o reposición.'}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleSaveNonConformity}
-                    className="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer transition-colors"
-                  >
-                    Generar Nota de Devolución
-                  </button>
-                </div>
-              </div>
-            </div>
+            <PoDetailReceiptsTab
+              po={po}
+              totalOrderedQty={totalOrderedQty}
+              totalReceivedQty={totalReceivedQty}
+              totalConformingQty={totalConformingQty}
+              nonConformingQty={nonConformingQty}
+              setNonConformingQty={setNonConformingQty}
+              nonConformingReason={nonConformingReason}
+              setNonConformingReason={setNonConformingReason}
+              onSaveNonConformity={handleSaveNonConformity}
+              onReceiveInWarehouse={() => {
+                onClose();
+                navigateWithContext('inventario', 'open_po_receipt', { poId: po.id, orderNumber: po.orderNumber });
+              }}
+            />
           )}
 
           {/* PESTAÑA 3: ANTICIPOS Y CRUCE DE 3 VÍAS */}
           {activeTab === 'finances' && (
-            <div className="space-y-4">
-              <div>
-                <h3 className="text-sm font-bold text-slate-900">Gestión de Anticipos, Cartera y Cruce de 3 Vías</h3>
-                <p className="text-xs text-slate-500">
-                  Condición indispensable para autorizar giros contables y pagos a proveedores
-                </p>
-              </div>
-
-              {/* Resumen de Cartera y Vencimiento (Matriz Corporativa) */}
-              <div className="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-3 text-xs">
-                <div className="flex items-center justify-between font-bold text-slate-900">
-                  <span className="flex items-center gap-1.5">
-                    <Building2 size={15} className="text-[#00668F]" /> Programación de Pagos & Vencimiento
-                  </span>
-                  <span className={`text-[11px] px-2.5 py-0.5 rounded-full font-bold ${
-                    po.paymentStatus === 'paid' 
-                      ? 'bg-emerald-100 text-emerald-800' 
-                      : po.paymentStatus === 'advance_paid'
-                      ? 'bg-purple-100 text-purple-800'
-                      : 'bg-amber-100 text-amber-800'
-                  }`}>
-                    {po.paymentStatus === 'paid' ? 'Pagado 100%' : po.paymentStatus === 'advance_paid' ? 'Anticipo Pagado' : 'Pendiente de Pago'}
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-                  <div>
-                    <label className="block text-slate-600 font-medium mb-1">Forma de Pago</label>
-                    <span className="font-bold text-slate-800 block capitalize">{po.paymentTermType || 'Crédito'} ({po.paymentTerms || '30 días'})</span>
-                  </div>
-                  <div>
-                    <label className="block text-slate-600 font-medium mb-1">Fecha Vencimiento</label>
-                    <span className="font-bold font-mono text-slate-800 block">{po.paymentDueDate || 'No definida'}</span>
-                  </div>
-                  <div>
-                    <label className="block text-slate-600 font-medium mb-1">Valor Total OC</label>
-                    <span className="font-black font-mono text-slate-900 block">{formatCOP(po.totalAmountCOP || 0)}</span>
-                  </div>
-                  <div>
-                    <label className="block text-slate-600 font-medium mb-1">Saldo por Pagar</label>
-                    <span className="font-black font-mono text-rose-600 block">
-                      {formatCOP(Math.max(0, (po.totalAmountCOP || 0) - (po.paidAmountCOP || (po.paymentStatus === 'paid' ? (po.totalAmountCOP || 0) : 0))))}
-                    </span>
-                  </div>
-                </div>
-
-                {po.paymentStatus !== 'paid' && (
-                  <div className="flex justify-end pt-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onUpdatePo({
-                          paymentStatus: 'paid',
-                          paidAmountCOP: po.totalAmountCOP || 0,
-                          notes: `${po.notes || ''} [Liquidado al 100% el ${new Date().toISOString().split('T')[0]}]`.trim(),
-                        });
-                      }}
-                      className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition-all shadow-xs cursor-pointer"
-                    >
-                      ✓ Marcar como Pagado al 100%
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              {/* Registro de Anticipos */}
-              <div className="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-3 text-xs">
-                <div className="flex items-center justify-between font-bold text-slate-900">
-                  <span className="flex items-center gap-1.5">
-                    <DollarSign size={15} className="text-emerald-600" /> Registro de Anticipo Financiero (30% / 50%)
-                  </span>
-                  <span className="text-[11px] px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold">
-                    {po.paymentStatus === 'advance_paid' ? 'Anticipo Girado' : 'Sin Anticipo Registrado'}
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label className="block text-slate-600 font-medium mb-1">Porcentaje de Anticipo</label>
-                    <CreatableSelect
-                      value={
-                        advancePercent === 0 ? '0% (Pago contra entrega)' :
-                        advancePercent === 30 ? '30% de Anticipo' :
-                        advancePercent === 50 ? '50% de Anticipo' :
-                        advancePercent === 100 ? '100% Pago Anticipado' :
-                        `${advancePercent}%`
-                      }
-                      onChange={(val) => {
-                        if (val.includes('0%')) setAdvancePercent(0);
-                        else if (val.includes('30%')) setAdvancePercent(30);
-                        else if (val.includes('50%')) setAdvancePercent(50);
-                        else if (val.includes('100%')) setAdvancePercent(100);
-                        else {
-                          const num = parseInt(val.replace(/\D/g, ''), 10);
-                          setAdvancePercent(isNaN(num) ? 0 : num);
-                        }
-                      }}
-                      options={[
-                        '0% (Pago contra entrega)',
-                        '30% de Anticipo',
-                        '50% de Anticipo',
-                        '100% Pago Anticipado',
-                      ]}
-                      placeholder="Anticipo..."
-                      
-                      allowCustomText={true}
-                      inputClassName="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white font-bold"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-slate-600 font-medium mb-1">Monto en COP del Anticipo</label>
-                    <input
-                      type="text"
-                      readOnly
-                      value={formatCOP(Math.round(((po.totalAmountCOP || 0) * advancePercent) / 100))}
-                      className="w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-100 font-mono font-bold text-slate-800"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-slate-600 font-medium mb-1">Saldo Pendiente contra Entrega</label>
-                    <input
-                      type="text"
-                      readOnly
-                      value={formatCOP(Math.max(0, (po.totalAmountCOP || 0) - Math.round(((po.totalAmountCOP || 0) * advancePercent) / 100)))}
-                      className="w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-100 font-mono font-bold text-emerald-700"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-slate-600 font-medium mb-1">Soporte / Comprobante de Egreso</label>
-                  <input
-                    type="text"
-                    value={advanceProofFile}
-                    onChange={(e) => setAdvanceProofFile(e.target.value)}
-                    placeholder="Número de comprobante bancario o enlace del soporte PDF"
-                    className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white"
-                  />
-                </div>
-
-                <div className="flex justify-end pt-1">
-                  <button
-                    type="button"
-                    onClick={handleSaveAdvancePayment}
-                    className="px-4 py-1.5 rounded-xl bg-[#003650] hover:bg-[#00283c] text-white font-bold cursor-pointer transition-colors"
-                  >
-                    Guardar Registro de Anticipo
-                  </button>
-                </div>
-              </div>
-
-              {/* CRUCE DE 3 VÍAS (THREE-WAY MATCH) */}
-              <div className="p-4 rounded-xl border-2 border-indigo-200 bg-indigo-50/50 space-y-3.5 text-xs">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 font-black text-indigo-950 text-sm">
-                    <Scale size={18} className="text-indigo-600" /> Cruce de Verificación de 3 Vías (Three-Way Match)
-                  </div>
-                  <span
-                    className={`px-2.5 py-0.5 rounded-full font-black text-[10px] uppercase tracking-wider ${
-                      po.threeWayMatchStatus === 'matched'
-                        ? 'bg-emerald-100 text-emerald-900 border border-emerald-300'
-                        : 'bg-amber-100 text-amber-900 border border-amber-300'
-                    }`}
-                  >
-                    {po.threeWayMatchStatus === 'matched' ? 'Cruce 100% Conforme' : 'Pendiente de Validación'}
-                  </span>
-                </div>
-
-                <p className="text-slate-600 text-xs">
-                  Por norma contable de Inteckno S.A.S., ninguna orden puede autorizarse para pago contable definitivo a menos que se cumpla la tríada:
-                  <strong className="block text-slate-900 mt-1">
-                    1. Cantidad Ordenada ({totalOrderedQty}) ≥ 2. Cantidad Recibida Conforme ({totalConformingQty}) == 3. Cantidad Facturada
-                  </strong>
-                </p>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                  <div>
-                    <label className="block text-slate-700 font-bold mb-1">N° de Factura Fiscal del Proveedor *</label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="Ej: FE-98402"
-                      value={fiscalInvoiceNum}
-                      onChange={(e) => setFiscalInvoiceNum(e.target.value)}
-                      className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white font-mono font-bold"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-slate-700 font-bold mb-1">NIT del Proveedor Emisor *</label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="900.123.456-7"
-                      value={fiscalInvoiceNit}
-                      onChange={(e) => setFiscalInvoiceNit(e.target.value)}
-                      className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white font-mono"
-                    />
-                  </div>
-                </div>
-
-                {/* Semáforo de Cruce */}
-                <div className="p-3 rounded-lg bg-white border border-indigo-100 space-y-2">
-                  <div className="flex items-center justify-between text-xs font-semibold">
-                    <span className="text-slate-700">1. Orden de Compra Válida</span>
-                    <span className="text-emerald-600 font-bold">✓ {po.orderNumber}</span>
-                  </div>
-                  <div className="flex items-center justify-between text-xs font-semibold">
-                    <span className="text-slate-700">2. Ingreso Físico en Bodega Conforme</span>
-                    <span className={totalConformingQty > 0 ? 'text-emerald-600 font-bold' : 'text-amber-600 font-bold'}>
-                      {totalConformingQty > 0 ? `✓ ${totalConformingQty} unid conformes` : '⚠ Pendiente de entrega'}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between text-xs font-semibold">
-                    <span className="text-slate-700">3. Factura Fiscal Registrada</span>
-                    <span className={fiscalInvoiceNum.trim() ? 'text-emerald-600 font-bold' : 'text-rose-600 font-bold'}>
-                      {fiscalInvoiceNum.trim() ? `✓ ${fiscalInvoiceNum}` : '✗ Falta N° de factura'}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between pt-1">
-                  <span className="text-[11px] text-slate-500 font-medium">
-                    {po.threeWayMatchApprovedBy ? `Autorizado por: ${po.threeWayMatchApprovedBy}` : 'Requiere cumplir las 3 condiciones'}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleAuthorizeThreeWayMatch}
-                    className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer transition-colors flex items-center gap-1.5 shadow-xs"
-                  >
-                    <CheckCircle2 size={15} /> Autorizar Giro Contable
-                  </button>
-                </div>
-              </div>
-            </div>
+            <PoDetailFinancesTab
+              po={po}
+              advancePercent={advancePercent}
+              setAdvancePercent={setAdvancePercent}
+              advanceProofFile={advanceProofFile}
+              setAdvanceProofFile={setAdvanceProofFile}
+              fiscalInvoiceNum={fiscalInvoiceNum}
+              setFiscalInvoiceNum={setFiscalInvoiceNum}
+              fiscalInvoiceNit={fiscalInvoiceNit}
+              setFiscalInvoiceNit={setFiscalInvoiceNit}
+              totalOrderedQty={totalOrderedQty}
+              totalConformingQty={totalConformingQty}
+              onUpdatePo={onUpdatePo}
+              onSaveAdvancePayment={handleSaveAdvancePayment}
+              onAuthorizeThreeWayMatch={handleAuthorizeThreeWayMatch}
+            />
           )}
 
           {/* PESTAÑA 4: CALIDAD Y LOGÍSTICA */}
           {activeTab === 'logistics' && (
-            <div className="space-y-4">
-              <div>
-                <h3 className="text-sm font-bold text-slate-900">Trazabilidad Logística y Certificados de Calidad</h3>
-                <p className="text-xs text-slate-500">
-                  Monitoreo de transportadora en ruta y certificados Mill Test de teleférico
-                </p>
-              </div>
-
-              {/* Logística de Transporte */}
-              <div className="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-3 text-xs">
-                <div className="font-bold text-slate-900 flex items-center gap-1.5">
-                  <Truck size={16} className="text-[#00668F]" /> Despacho y Transportadora de Carga
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-slate-700 font-semibold mb-1">Empresa Transportadora</label>
-                    <CreatableSelect
-                      options={[
-                        { id: 'Envía Colvanes', name: 'Envía Colvanes' },
-                        { id: 'Servientrega', name: 'Servientrega' },
-                        { id: 'Coordinadora Mercantil', name: 'Coordinadora Mercantil' },
-                        { id: 'TCC', name: 'TCC (Transportadora Comercial Colombia)' },
-                        { id: 'InterRapidísimo', name: 'InterRapidísimo' },
-                        { id: 'Camioneta Propia Inteckno', name: 'Camioneta Propia Inteckno (Cuadrilla STC)' },
-                        { id: 'Transporte Internacional / Agente de Carga', name: 'Transporte Internacional / Agente de Carga' },
-                      ]}
-                      value={carrier}
-                      onChange={(val) => setCarrier(val)}
-                      allowCustomText={true}
-                      placeholder="Seleccionar o escribir transportadora..."
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-slate-700 font-semibold mb-1">Número de Guía de Envío</label>
-                    <input
-                      type="text"
-                      placeholder="Ej: 0192837465"
-                      value={tracking}
-                      onChange={(e) => setTracking(e.target.value)}
-                      className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white font-mono"
-                    />
-                  </div>
-                </div>
-
-                {tracking && (
-                  <div className="flex items-center gap-2 pt-1 text-xs text-[#00668F]">
-                    <ExternalLink size={14} />
-                    <a
-                      href={`https://google.com/search?q=${carrier}+guia+${tracking}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="underline font-bold hover:text-[#004e6e]"
-                    >
-                      Consultar Rastreo en Línea de {carrier} (Guía: {tracking})
-                    </a>
-                  </div>
-                )}
-              </div>
-
-              {/* Certificados Mill Test y Ensayos No Destructivos */}
-              <div className="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-3 text-xs">
-                <div className="font-bold text-slate-900 flex items-center gap-1.5">
-                  <ShieldCheck size={16} className="text-emerald-700" /> Certificado de Calidad del Fabricante (Mill Test)
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-slate-700 font-semibold mb-1">N° de Certificado Técnico / Colada</label>
-                    <input
-                      type="text"
-                      placeholder="Ej: CERT-FATZER-2026-99"
-                      value={certNumber}
-                      onChange={(e) => setCertNumber(e.target.value)}
-                      className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white font-mono"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-slate-700 font-semibold mb-1">Enlace / Archivo del Certificado PDF</label>
-                    <input
-                      type="text"
-                      placeholder="URL del documento en la nube o Drive"
-                      value={certUrl}
-                      onChange={(e) => setCertUrl(e.target.value)}
-                      className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white"
-                    />
-                  </div>
-                </div>
-
-                <div className="flex justify-end pt-1">
-                  <button
-                    type="button"
-                    onClick={handleSaveLogistics}
-                    className="px-4 py-1.5 rounded-xl bg-[#003650] hover:bg-[#00283c] text-white font-bold cursor-pointer transition-colors"
-                  >
-                    Guardar Datos de Logística y Calidad
-                  </button>
-                </div>
-              </div>
-            </div>
+            <PoDetailLogisticsTab
+              carrier={carrier}
+              setCarrier={setCarrier}
+              tracking={tracking}
+              setTracking={setTracking}
+              certNumber={certNumber}
+              setCertNumber={setCertNumber}
+              certUrl={certUrl}
+              setCertUrl={setCertUrl}
+              onSaveLogistics={handleSaveLogistics}
+            />
           )}
 
         </div>
@@ -942,52 +563,12 @@ export const PurchaseOrderDetailDrawer: React.FC<Props> = ({
 
       {/* MODAL NOTA DE DEVOLUCIÓN AL PROVEEDOR */}
       {showReturnNoteModal && (
-        <div className="fixed inset-0 z-[99999] bg-black/70 flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
-          <div className="bg-white rounded-2xl p-6 max-w-lg w-full shadow-2xl border border-rose-200 space-y-4">
-            <div className="flex items-center gap-3 text-rose-600">
-              <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200">
-                <AlertTriangle size={24} />
-              </div>
-              <div>
-                <h4 className="font-bold text-base text-slate-900">Nota de Devolución Oficial Generada</h4>
-                <p className="text-xs text-slate-500 font-mono">Consecutivo: {po.returnNoteNumber || 'DEV-PROV-001'}</p>
-              </div>
-            </div>
-
-            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5 text-xs">
-              <div className="flex justify-between">
-                <span className="text-slate-500">Proveedor:</span>
-                <span className="font-bold text-slate-900">{po.supplierName}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">Orden de Compra:</span>
-                <span className="font-mono font-bold text-[#00668F]">{po.orderNumber}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">Cantidad Rechazada:</span>
-                <span className="font-bold text-rose-700">{nonConformingQty} unidades</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">Motivo:</span>
-                <span className="font-semibold text-slate-800">{nonConformingReason}</span>
-              </div>
-            </div>
-
-            <p className="text-xs text-slate-600">
-              Este documento oficial ha sido registrado en la base de datos de compras. El proveedor deberá reponer la pieza o emitir nota crédito antes del cierre del cruce de 3 vías.
-            </p>
-
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setShowReturnNoteModal(false)}
-                className="px-4 py-2 rounded-xl bg-[#003650] text-white font-bold text-xs cursor-pointer"
-              >
-                Entendido y Continuar
-              </button>
-            </div>
-          </div>
-        </div>
+        <PoDetailReturnNoteModal
+          po={po}
+          nonConformingQty={nonConformingQty}
+          nonConformingReason={nonConformingReason}
+          onClose={() => setShowReturnNoteModal(false)}
+        />
       )}
 
     </div>

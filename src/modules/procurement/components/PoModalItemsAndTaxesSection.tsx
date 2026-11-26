@@ -1,0 +1,245 @@
+import React from 'react';
+import { Plus, Trash2 } from 'lucide-react';
+import { CreatableSelect } from '../../../components/common/CreatableSelect';
+import { formatCOP } from '../../../core/services/trmService';
+import type { Product } from '../../../types';
+
+export interface PoModalItemRow {
+  id: string;
+  productId?: string;
+  sku: string;
+  name: string;
+  unit: string;
+  qty: number;
+  unitPriceCOP: number;
+  unitPriceUSD: number;
+  historicalPriceCOP?: number;
+  priceConfirmedByPrompt?: boolean;
+  itemCode?: string;
+  costMatrixItemId?: string;
+}
+
+interface Props {
+  items: PoModalItemRow[];
+  products: Product[];
+  currency: string;
+  onAddItem: () => void;
+  onUpdateItem: (id: string, field: keyof PoModalItemRow, value: any) => void;
+  onSelectProduct: (rowId: string, productId: string) => void;
+  onRequestDeleteItem: (rowId: string) => void;
+  hasIva: boolean;
+  setHasIva: (val: boolean) => void;
+  ivaRate: number;
+  setIvaRate: (val: number) => void;
+  discountAmount: number;
+  setDiscountAmount: (val: number) => void;
+  retentionAmount: number;
+  setRetentionAmount: (val: number) => void;
+  notes: string;
+  setNotes: (val: string) => void;
+}
+
+export const PoModalItemsAndTaxesSection: React.FC<Props> = ({
+  items,
+  products,
+  currency,
+  onAddItem,
+  onUpdateItem,
+  onSelectProduct,
+  onRequestDeleteItem,
+  hasIva,
+  setHasIva,
+  ivaRate,
+  setIvaRate,
+  discountAmount,
+  setDiscountAmount,
+  retentionAmount,
+  setRetentionAmount,
+  notes,
+  setNotes,
+}) => (
+  <>
+    <div className="space-y-3">
+      <div className="flex items-center justify-between">
+        <div>
+          <h4 className="font-bold text-slate-900 text-xs">Insumos y Repuestos de la Orden</h4>
+          <p className="text-[11px] text-slate-500">Detector de desvíos de precio &gt;25% activado</p>
+        </div>
+        <button
+          type="button"
+          onClick={onAddItem}
+          className="px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold flex items-center gap-1 transition-colors cursor-pointer"
+        >
+          <Plus size={13} /> Agregar Línea
+        </button>
+      </div>
+
+      <div className="w-full overflow-x-auto rounded-xl border border-slate-200">
+        <table className="w-full text-left">
+          <thead className="bg-slate-50 border-b border-slate-200 text-[10px] uppercase font-bold text-slate-700">
+            <tr>
+              <th className="p-2.5">Catálogo / Insumo</th>
+              <th className="p-2.5">Referencia</th>
+              <th className="p-2.5 text-center">Cant.</th>
+              <th className="p-2.5 text-right">Precio Unitario ({currency})</th>
+              <th className="p-2.5 text-right">Subtotal COP</th>
+              <th className="p-2.5 text-center">Acción</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {items.map((it) => {
+              const deviation =
+                it.historicalPriceCOP && it.historicalPriceCOP > 0
+                  ? Math.abs(it.unitPriceCOP - it.historicalPriceCOP) / it.historicalPriceCOP
+                  : 0;
+              const isPriceAnomaly = deviation > 0.25;
+
+              return (
+                <tr key={it.id} className={isPriceAnomaly ? 'bg-amber-50/70' : 'hover:bg-slate-50'}>
+                  <td className="p-2 min-w-[260px] space-y-1">
+                    <textarea
+                      rows={2}
+                      required
+                      placeholder="Descripción detallada / especificaciones a la medida del repuesto o servicio..."
+                      value={it.name}
+                      onChange={(e) => onUpdateItem(it.id, 'name', e.target.value)}
+                      className="w-full px-2 py-1 text-xs border border-slate-300 rounded bg-white font-semibold text-slate-800 resize-y"
+                    />
+                    <div className="pt-0.5">
+                      <CreatableSelect
+                        options={products.map((p) => ({
+                          id: p.id,
+                          name: `${p.name} (${p.sku})`,
+                          code: p.sku,
+                        }))}
+                        value={it.productId || ''}
+                        onChange={(val) => {
+                          if (val) onSelectProduct(it.id, val);
+                        }}
+                        placeholder="Buscar en catálogo existente..."
+                      />
+                    </div>
+                  </td>
+
+                  <td className="p-2 w-28">
+                    <input
+                      type="text"
+                      value={it.sku}
+                      onChange={(e) => onUpdateItem(it.id, 'sku', e.target.value)}
+                      className="w-full px-2 py-1 font-mono text-xs border rounded bg-white"
+                    />
+                  </td>
+
+                  <td className="p-2 w-20 text-center">
+                    <input
+                      type="number"
+                      min={1}
+                      value={it.qty}
+                      onChange={(e) => onUpdateItem(it.id, 'qty', Number(e.target.value))}
+                      className="w-16 px-2 py-1 text-center font-bold text-xs border rounded bg-white"
+                    />
+                  </td>
+
+                  <td className="p-2 w-36 text-right">
+                    <input
+                      type="number"
+                      min={0}
+                      value={currency === 'COP' ? it.unitPriceCOP : it.unitPriceUSD}
+                      onChange={(e) =>
+                        onUpdateItem(
+                          it.id,
+                          currency === 'COP' ? 'unitPriceCOP' : 'unitPriceUSD',
+                          Number(e.target.value)
+                        )
+                      }
+                      className={`w-full px-2 py-1 text-right font-mono font-bold text-xs border rounded ${
+                        isPriceAnomaly ? 'bg-amber-100 border-amber-400 text-amber-900' : 'bg-white'
+                      }`}
+                    />
+                    {isPriceAnomaly && (
+                      <span className="block text-[9px] text-amber-800 font-bold mt-0.5">
+                        ⚠️ Desvío del +{Math.round(deviation * 100)}%
+                      </span>
+                    )}
+                  </td>
+
+                  <td className="p-2 text-right font-mono font-bold text-slate-900">
+                    {formatCOP(it.unitPriceCOP * it.qty)}
+                  </td>
+
+                  <td className="p-2 text-center">
+                    <button
+                      type="button"
+                      onClick={() => onRequestDeleteItem(it.id)}
+                      className="p-1 rounded text-slate-400 hover:text-rose-600 cursor-pointer"
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
+      <div>
+        <label className="block text-slate-700 font-semibold mb-1">IVA</label>
+        <div className="flex items-center gap-2">
+          <select
+            value={hasIva ? 'con_iva' : 'sin_iva'}
+            onChange={(e) => setHasIva(e.target.value === 'con_iva')}
+            className="px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold"
+          >
+            <option value="con_iva">Con IVA</option>
+            <option value="sin_iva">Sin IVA (0%)</option>
+          </select>
+          {hasIva && (
+            <input
+              type="number"
+              min={0}
+              max={100}
+              value={ivaRate || ''}
+              onChange={(e) => setIvaRate(Number(e.target.value) || 0)}
+              placeholder="19"
+              className="w-14 px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-mono text-right"
+            />
+          )}
+        </div>
+      </div>
+      <div>
+        <label className="block text-slate-700 font-semibold mb-1">Descuento ({currency})</label>
+        <input
+          type="number"
+          min={0}
+          value={discountAmount || ''}
+          onChange={(e) => setDiscountAmount(Number(e.target.value) || 0)}
+          placeholder="0"
+          className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-mono text-right"
+        />
+      </div>
+      <div>
+        <label className="block text-slate-700 font-semibold mb-1">Retención ({currency})</label>
+        <input
+          type="number"
+          min={0}
+          value={retentionAmount || ''}
+          onChange={(e) => setRetentionAmount(Number(e.target.value) || 0)}
+          placeholder="0"
+          className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-mono text-right"
+        />
+      </div>
+      <div>
+        <label className="block text-slate-700 font-semibold mb-1">Observaciones (PDF Proveedor)</label>
+        <textarea
+          rows={2}
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
+        />
+      </div>
+    </div>
+  </>
+);

@@ -15,6 +15,8 @@ export type PackagingType =
 
 export type ContainerType = '20ft' | '40ft' | '40hc' | 'flat_rack' | 'open_top';
 
+export type ExportRegime = 'exportacion_definitiva' | 'exportacion_temporal_end';
+
 export interface CargoPackage {
   id: string;
   description: string;
@@ -141,6 +143,15 @@ export interface InternationalCalculationState {
 
   // 5. Compliance
   complianceStandards: ComplianceStandard[];
+
+  // 6. Régimen Aduanero (Exportación Definitiva vs Temporal END / Cuaderno ATA)
+  exportRegime?: ExportRegime;
+  customsGuaranteeBondUSD?: number;
+  returnFreightUSD?: number;
+  returnBrokerageUSD?: number;
+  ataCarnetNumber?: string;
+  reimportDeadlineDate?: string;
+  linkedEquipmentIds?: string[];
 }
 
 export interface QuoteCostBreakdown {
@@ -167,6 +178,9 @@ export interface QuoteCostBreakdown {
   importDutyUSD: number;
   importBrokerAndFormalitiesUSD: number;
   destinationTaxesUSD: number;
+  dutySuspendedUSD: number;
+  customsGuaranteeBondUSD: number;
+  returnLogisticsUSD: number;
   ddpPriceUSD: number;
 
   // Financieros & Riesgo

@@ -321,7 +321,7 @@ export const AppShell: React.FC<AppShellProps> = ({
     [currentUser.role, activeModuleId, rbacVersion]
   );
   const canAccessUserMgmt = useMemo(() => {
-    return ['admin_sistemas', 'gerente_general', 'gerente_administrativa', 'coord_talento_humano'].includes(currentUser.role);
+    return ['admin_sistemas', 'gerente_general', 'gerente_administrativa'].includes(currentUser.role);
   }, [currentUser.role]);
   const isSuperAdmin =
     currentUser.role === 'gerente_general' || currentUser.role === 'gerente_administrativa';
@@ -342,7 +342,8 @@ export const AppShell: React.FC<AppShellProps> = ({
     coord_comercial: ['dashboard', 'crm', 'contactos', 'conversaciones'],
     asistente_negocios_internacionales: ['dashboard', 'crm', 'radar-oportunidades', 'conversaciones'],
     hseq: ['dashboard', 'proyectos', 'actividades', 'conversaciones'],
-    contador_externo: ['dashboard', 'gastos', 'contabilidad', 'conversaciones'],
+    contador_externo: ['tableros', 'gastos', 'contabilidad', 'perfil'],
+    oficial_cumplimiento: ['cumplimiento', 'documentos', 'actividades', 'perfil'],
   };
 
   const [isCustomizeShortcutsOpen, setIsCustomizeShortcutsOpen] = useState(false);

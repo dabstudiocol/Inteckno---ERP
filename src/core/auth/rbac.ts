@@ -59,10 +59,18 @@ export const ALL_AREAS: { [key in AreaId]: AreaInfo } = {
       { id: 'documentos', label: 'Documentos', description: 'Repositorio documental, planos y certificados' },
       { id: 'calendario', label: 'Calendario', description: 'Cronograma de visitas e hitos de teleférico' },
       { id: 'actividades', label: 'Actividades pendientes', description: 'Mis tareas y compromisos prioritarios' },
-      { id: 'cargos', label: 'Cargos y Vacantes', description: 'Estructura organizacional, perfiles ITK y reclutamiento IA' },
       { id: 'perfil', label: 'Mi Perfil', description: 'Datos personales, foto, teléfono y credenciales' },
-      { id: 'requisiciones', label: 'Peticiones de Compra', description: 'Solicitar materiales, repuestos o servicios a Compras' },
+    ],
+  },
+  gobierno: {
+    id: 'gobierno',
+    name: 'Gobierno TI & Cumplimiento',
+    tagline: 'Control de accesos, SAGRILAFT/PTEE, auditoría y saldos iniciales',
+    accentColor: '#0F172A',
+    bgBadge: 'bg-slate-200/70 text-slate-900',
+    modules: [
       { id: 'usuarios-ti', label: 'Gestión Usuarios TI', description: 'Control de accesos y administración de cuentas' },
+      { id: 'cumplimiento', label: 'Cumplimiento & SAGRILAFT', description: 'Oficialía de cumplimiento, PTEE, debida diligencia y auditoría' },
       { id: 'saldos-iniciales', label: 'Arranque & Saldos Iniciales', description: 'Migración real: consecutivos, stock inicial, proyectos, vacaciones y cartera' },
     ],
   },
@@ -87,6 +95,7 @@ export const ALL_AREAS: { [key in AreaId]: AreaInfo } = {
       { id: 'proyectos', label: 'Proyectos', description: 'Maestro de proyectos STC y control de avance de obra' },
       { id: 'registro-horas', label: 'Registro de horas', description: 'Control de Horas-Hombre de campo' },
       { id: 'planeacion', label: 'Planeación', description: 'Cronograma de actividades, ruta crítica y curva de avance' },
+      { id: 'eam-operaciones', label: 'EAM, Metrología y Flota', description: 'Activos STC, órdenes de trabajo, cables EN 12927, calibración y flota' },
     ],
   },
   abastecimiento: {
@@ -98,6 +107,7 @@ export const ALL_AREAS: { [key in AreaId]: AreaInfo } = {
     modules: [
       { id: 'compras', label: 'Compras', description: 'Órdenes de compra y visto bueno de Gerencia General' },
       { id: 'inventario', label: 'Inventario', description: 'Existencias de repuestos críticos y herramientas' },
+      { id: 'requisiciones', label: 'Peticiones de Compra', description: 'Solicitar materiales, repuestos o servicios a Compras' },
     ],
   },
   talento: {
@@ -110,7 +120,7 @@ export const ALL_AREAS: { [key in AreaId]: AreaInfo } = {
       { id: 'empleados', label: 'Empleados', description: 'Fichas técnicas y certificaciones vigentes' },
       { id: 'cargos', label: 'Cargos y Vacantes', description: 'Estructura organizacional, perfiles ITK y reclutamiento IA' },
       { id: 'vacaciones', label: 'Vacaciones', description: 'Control de días y solicitudes' },
-      { id: 'encuestas', label: 'Encuestas', description: 'Inspecciones SST de campo y clima laboral' },
+      { id: 'hseq', label: 'HSEQ, Calidad & Ambiental', description: 'Permisos ARO, NC/CAPA, ISO 14001 y EPP' },
       { id: 'nomina', label: 'Nómina', description: 'Cálculo de horas y recargos técnicos' },
     ],
   },
@@ -123,7 +133,6 @@ export const ALL_AREAS: { [key in AreaId]: AreaInfo } = {
     modules: [
       { id: 'contabilidad', label: 'Contabilidad', description: 'Facturación oportuna tras hito, cartera y cuentas' },
       { id: 'gastos', label: 'Gastos', description: 'Legalización de viáticos en campo' },
-      { id: 'firma-electronica', label: 'Firma electrónica', description: 'Actas de entrega y liquidaciones digitales' },
       { id: 'tableros', label: 'Tableros de Control', description: 'Indicadores de gestión y rentabilidad' },
     ],
   },
@@ -150,6 +159,7 @@ export const MODULE_ICONS: { [moduleId: string]: any } = {
   perfil: UserCircle2,
   requisiciones: ShoppingCart,
   'usuarios-ti': ShieldCheck,
+  cumplimiento: ShieldCheck,
   'saldos-iniciales': Database,
 
   // Comercial
@@ -160,6 +170,7 @@ export const MODULE_ICONS: { [moduleId: string]: any } = {
   proyectos: FolderKanban,
   'registro-horas': Clock,
   planeacion: CalendarRange,
+  'eam-operaciones': Wrench,
 
   // Abastecimiento
   compras: ShoppingCart,
@@ -169,6 +180,7 @@ export const MODULE_ICONS: { [moduleId: string]: any } = {
   // Talento Humano
   empleados: UserCheck,
   vacaciones: Palmtree,
+  hseq: ShieldCheck,
   encuestas: ClipboardList,
   nomina: Coins,
 
@@ -189,9 +201,9 @@ void [BookOpen, TrendingUp, MessageCircle, Wrench, Hammer, Factory, Cog, FileCod
 
 // MATRIZ DE PERMISOS POR ROL
 export const ROLE_PERMISSIONS: { [key in UserRole]: AreaId[] } = {
-  admin_sistemas: ['empresa', 'comercial', 'operaciones', 'abastecimiento', 'talento', 'financiera', 'internacional'],
-  gerente_general: ['empresa', 'comercial', 'operaciones', 'abastecimiento', 'talento', 'financiera', 'internacional'],
-  gerente_administrativa: ['empresa', 'comercial', 'operaciones', 'abastecimiento', 'talento', 'financiera', 'internacional'],
+  admin_sistemas: ['empresa', 'gobierno', 'comercial', 'operaciones', 'abastecimiento', 'talento', 'financiera', 'internacional'],
+  gerente_general: ['empresa', 'gobierno', 'comercial', 'operaciones', 'abastecimiento', 'talento', 'financiera', 'internacional'],
+  gerente_administrativa: ['empresa', 'gobierno', 'comercial', 'operaciones', 'abastecimiento', 'talento', 'financiera', 'internacional'],
   coord_comercial: ['empresa', 'comercial', 'internacional'],
   asistente_negocios_internacionales: ['empresa', 'comercial', 'internacional'],
   gerente_proyectos: ['empresa', 'operaciones'],
@@ -210,27 +222,92 @@ export const ROLE_PERMISSIONS: { [key in UserRole]: AreaId[] } = {
   gestor_ambiental: ['empresa', 'talento', 'operaciones'],
   coord_talento_humano: ['empresa', 'talento'],
   auxiliar_talento_humano: ['empresa', 'talento'],
-  coord_administrativo: ['empresa', 'financiera', 'talento'],
+  coord_administrativo: ['empresa', 'gobierno', 'financiera', 'talento'],
   auxiliar_administrativo: ['empresa', 'talento', 'financiera'],
-  contador_externo: ['empresa', 'financiera'],
+  contador_externo: ['financiera'],
+  oficial_cumplimiento: ['empresa', 'gobierno'],
 };
 
 const MODULE_ID_ALIASES: Record<string, string> = {
+  'chat': 'conversaciones',
+  'mensajes': 'conversaciones',
+  'documents': 'documentos',
+  'archivos': 'documentos',
+  'calendar': 'calendario',
+  'tasks': 'actividades',
+  'todos': 'actividades',
   'tablero-actividades': 'actividades',
   'base-conocimiento': 'conocimiento',
-  'chat': 'conversaciones',
-  'planificacion': 'planeacion',
-  'ingenieria': 'proyectos',
-  'mantenimiento': 'proyectos',
-  'hseq': 'encuestas',
+  'positions': 'cargos',
   'reclutamiento': 'cargos',
-  'evaluacion-desempeno': 'empleados',
-  'capacitacion': 'empleados',
+  'profile': 'perfil',
+  'requisitions': 'requisiciones',
+  'solped': 'requisiciones',
+  'users': 'usuarios-ti',
+  'usuarios': 'usuarios-ti',
+  'onboarding-saldos': 'saldos-iniciales',
+  'compliance': 'cumplimiento',
+  'sagrilaft': 'cumplimiento',
+  'ptee': 'cumplimiento',
+  'habeas-data': 'cumplimiento',
+  'commercial': 'crm',
+  'comercial': 'crm',
+  'pipeline': 'crm',
+  'contacts': 'contactos',
+  'clientes': 'contactos',
+  'projects': 'proyectos',
+  'ingenieria': 'proyectos',
+  'mantenimiento': 'eam-operaciones',
+  'eam': 'eam-operaciones',
+  'flota': 'eam-operaciones',
+  'metrologia': 'eam-operaciones',
+  'planning': 'planeacion',
+  'planificacion': 'planeacion',
+  'gantt': 'planeacion',
+  'wbs': 'planeacion',
+  'timesheet': 'registro-horas',
+  'horas': 'registro-horas',
+  'timesheets': 'registro-horas',
+  'procurement': 'compras',
+  'orders': 'compras',
+  'purchase-orders': 'compras',
+  'inventory': 'inventario',
+  'almacen': 'inventario',
+  'stock': 'inventario',
+  'bodega': 'inventario',
   'qr-herramientas': 'inventario',
   'codigo-barras': 'inventario',
   'activos': 'inventario',
+  'employees': 'empleados',
+  'hr': 'empleados',
+  'talento-humano': 'empleados',
+  'evaluacion-desempeno': 'empleados',
+  'capacitacion': 'empleados',
+  'vacations': 'vacaciones',
+  'sst': 'hseq',
+  'hseq': 'hseq',
+  'hseq-gate': 'hseq',
+  'encuestas': 'hseq',
+  'payroll': 'nomina',
+  'billing': 'contabilidad',
+  'facturacion': 'contabilidad',
+  'invoices': 'contabilidad',
+  'firma-electronica': 'contabilidad',
+  'signatures': 'contabilidad',
+  'acts': 'contabilidad',
+  'actas': 'contabilidad',
+  'expenses': 'gastos',
+  'viaticos': 'gastos',
+  'caja-menor': 'gastos',
+  'dashboard': 'tableros',
+  'kpis': 'tableros',
+  'indicadores': 'tableros',
+  'international': 'calculadora-precios',
+  'calculator': 'calculadora-precios',
+  'calculadora': 'calculadora-precios',
   'leads-internacionales': 'radar-oportunidades',
-  'onboarding-saldos': 'saldos-iniciales',
+  'radar': 'radar-oportunidades',
+  'licitaciones': 'radar-oportunidades',
 };
 
 export function resolveCanonicalModuleId(moduleId: string): string {
@@ -323,7 +400,14 @@ export function hasBaseRoleAreaAccess(role: UserRole, moduleId: string): boolean
       'admin_sistemas',
       'gerente_general',
       'gerente_administrativa',
-      'coord_talento_humano',
+    ].includes(role);
+  }
+  if (canonicalId === 'cumplimiento') {
+    return [
+      'admin_sistemas',
+      'gerente_general',
+      'gerente_administrativa',
+      'oficial_cumplimiento',
     ].includes(role);
   }
   if (canonicalId === 'saldos-iniciales') {
@@ -334,6 +418,12 @@ export function hasBaseRoleAreaAccess(role: UserRole, moduleId: string): boolean
       'coord_administrativo',
       'contador_externo',
     ].includes(role);
+  }
+  if (canonicalId === 'requisiciones') {
+    return role !== 'contador_externo';
+  }
+  if (canonicalId === 'eam-operaciones' && role === 'almacenista') {
+    return true;
   }
   const allowedAreaIds = ROLE_PERMISSIONS[role] || ['empresa'];
   return allowedAreaIds.some((areaId) =>
@@ -348,8 +438,10 @@ export function getDefaultPermissionLevel(role: UserRole, moduleId: string): Per
     return 'admin';
   }
   if (canonicalId === 'usuarios-ti') {
-    if (role === 'coord_talento_humano') return 'write';
     return 'none';
+  }
+  if (canonicalId === 'cumplimiento') {
+    return role === 'oficial_cumplimiento' ? 'admin' : 'none';
   }
   if (canonicalId === 'saldos-iniciales') {
     if (role === 'coord_administrativo' || role === 'contador_externo') return 'write';
@@ -358,6 +450,10 @@ export function getDefaultPermissionLevel(role: UserRole, moduleId: string): Per
 
   const hasAccess = hasBaseRoleAreaAccess(role, canonicalId);
   if (!hasAccess) return 'none';
+
+  if (role === 'oficial_cumplimiento') {
+    return 'write';
+  }
 
   if (role === 'tecnico_stc') {
     if (['conversaciones', 'calendario', 'actividades', 'requisiciones', 'registro-horas'].includes(canonicalId)) {
@@ -394,7 +490,7 @@ export function getDefaultPermissionLevel(role: UserRole, moduleId: string): Per
     if (canonicalId === 'nomina') return 'none';
     if (canonicalId === 'cargos') return 'read';
     if (role === 'hseq') {
-      if (['encuestas', 'empleados', 'proyectos', 'planeacion', 'documentos'].includes(canonicalId)) {
+      if (['hseq', 'encuestas', 'empleados', 'proyectos', 'planeacion', 'documentos'].includes(canonicalId)) {
         return 'admin';
       }
       return 'write';
@@ -411,6 +507,7 @@ export function getDefaultPermissionLevel(role: UserRole, moduleId: string): Per
     return 'admin';
   }
   if (['ingeniero_proyectos', 'supervisor_tecnico', 'almacenista', 'asistente_negocios_internacionales'].includes(role)) {
+    if (role === 'almacenista' && canonicalId === 'eam-operaciones') return 'read';
     return 'write';
   }
   return 'read';
@@ -576,7 +673,20 @@ export const SYSTEM_HUBS: SystemHub[] = [
       { id: 'documentos', label: 'Gestión Documental', shortLabel: 'Documentos', description: 'Planos CAD, manuales y certificados STC', icon: FileText },
       { id: 'calendario', label: 'Calendario de Visitas', shortLabel: 'Calendario', description: 'Cronograma de visitas a campo e hitos', icon: Calendar },
       { id: 'actividades', label: 'Actividades & Tareas', shortLabel: 'Tareas', description: 'To-Dos y compromisos operativos', icon: CheckSquare },
-      { id: 'requisiciones', label: 'Pedir Materiales (SOLPED)', shortLabel: 'SOLPED', description: 'Solicitudes de materiales y repuestos', icon: ShoppingCart },
+    ],
+  },
+  {
+    id: 'gobierno',
+    label: 'Gobierno TI & Cumplimiento',
+    tagline: 'Control de accesos, SAGRILAFT/PTEE y saldos iniciales',
+    icon: ShieldCheck,
+    areaId: 'gobierno',
+    accentColor: '#0F172A',
+    bgBadge: 'bg-slate-200/70 text-slate-900',
+    defaultModuleId: 'usuarios-ti',
+    subModules: [
+      { id: 'usuarios-ti', label: 'Gestión Usuarios TI', shortLabel: 'Usuarios TI', description: 'Control de accesos y cuentas', icon: ShieldCheck },
+      { id: 'cumplimiento', label: 'Cumplimiento & SAGRILAFT', shortLabel: 'Cumplimiento', description: 'Oficialía de cumplimiento, PTEE y auditoría', icon: ShieldCheck },
       { id: 'saldos-iniciales', label: 'Arranque & Saldos Iniciales', shortLabel: 'Saldos Iniciales', description: 'Migración real de empresa y saldos iniciales', icon: Database },
     ],
   },
@@ -605,6 +715,9 @@ export const SYSTEM_HUBS: SystemHub[] = [
     defaultModuleId: 'proyectos',
     subModules: [
       { id: 'proyectos', label: 'Maestro de Proyectos', shortLabel: 'Proyectos', description: 'Control de proyectos STC y EVM', icon: FolderKanban },
+      { id: 'planeacion', label: 'Planeación & Gantt', shortLabel: 'Planeación', description: 'Cronograma de actividades, ruta crítica y WBS', icon: CalendarRange },
+      { id: 'registro-horas', label: 'Registro de Horas', shortLabel: 'Horas', description: 'Control de Horas-Hombre de campo', icon: Clock },
+      { id: 'eam-operaciones', label: 'EAM, Metrología y Flota', shortLabel: 'EAM & Flota', description: 'Activos STC, OTs, Cables EN 12927, Metrología y Flota', icon: Wrench },
     ],
   },
   {
@@ -619,6 +732,7 @@ export const SYSTEM_HUBS: SystemHub[] = [
     subModules: [
       { id: 'compras', label: 'Órdenes de Compra', shortLabel: 'Compras OC', description: 'Gestión de proveedores y aprobación GM', icon: ShoppingCart },
       { id: 'inventario', label: 'Inventario & Kardex', shortLabel: 'Inventario', description: 'Existencias de repuestos críticos STC', icon: Package },
+      { id: 'requisiciones', label: 'Pedir Materiales (SOLPED)', shortLabel: 'SOLPED', description: 'Solicitudes de materiales y repuestos', icon: ShoppingCart },
     ],
   },
   {
@@ -634,7 +748,7 @@ export const SYSTEM_HUBS: SystemHub[] = [
       { id: 'empleados', label: 'Personal Técnico & Licencias', shortLabel: 'Colaboradores', description: 'Fichas, licencias de alturas y exámenes', icon: UserCheck },
       { id: 'cargos', label: 'Cargos & Reclutamiento IA', shortLabel: 'Cargos / Vacantes', description: 'Estructura organizacional y perfiles', icon: Briefcase },
       { id: 'vacaciones', label: 'Control de Vacaciones', shortLabel: 'Vacaciones', description: 'Programación de descansos y solicitudes', icon: Palmtree },
-      { id: 'encuestas', label: 'Inspecciones SST & ARO', shortLabel: 'SST / ARO', description: 'Checklists de seguridad y trabajo en alturas', icon: ClipboardList },
+      { id: 'hseq', label: 'Centro HSEQ, Calidad & Ambiental', shortLabel: 'HSEQ / SGI', description: 'Permisos ARO, NC/CAPA, ISO 14001 y EPP', icon: ShieldCheck },
       { id: 'nomina', label: 'Nómina Técnica de Campo', shortLabel: 'Nómina', description: 'Cálculo de horas, recargos y asignaciones', icon: Coins },
     ],
   },
@@ -649,7 +763,6 @@ export const SYSTEM_HUBS: SystemHub[] = [
     defaultModuleId: 'contabilidad',
     subModules: [
       { id: 'contabilidad', label: 'Facturación & Cartera', shortLabel: 'Facturación', description: 'Facturación oportuna tras hito (Regla 48h)', icon: Calculator },
-      { id: 'firma-electronica', label: 'Firma Actas de Entrega', shortLabel: 'Firma Actas', description: 'Actas de hito con validez jurídica', icon: FileSignature },
       { id: 'gastos', label: 'Gastos & Viáticos de Campo', shortLabel: 'Gastos Viáticos', description: 'Legalización fotográfica y centros de costos', icon: Receipt },
       { id: 'tableros', label: 'Tableros de Control & EBITDA', shortLabel: 'Dashboard KPIs', description: 'Rentabilidad de proyectos y margen real EAC', icon: LayoutDashboard },
     ],

@@ -8,6 +8,9 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "test": "node scripts/test-e2e.cjs",
+    "test:unit": "vitest run tests/core.security.test.ts tests/fase2.governance.test.ts tests/fase3.commercial.test.ts tests/fase4.projects.test.ts tests/fase5.supply.test.ts tests/fase6.eam.test.ts tests/fase7.hseq.test.ts tests/fase8.finance.test.ts tests/fase9.hr.test.ts",
+    "test:rules": "vitest run tests/firestore.rules.test.ts",
+    "test:typecheck": "tsc -p tsconfig.test.json --noEmit",
     "test:e2e": "node scripts/test-e2e.cjs",
     "sandbox:seed": "node scripts/sandbox-seed.mjs",
     "sandbox:emulators": "npx firebase-tools emulators:start --only functions,firestore,hosting",
@@ -27,6 +30,7 @@
     "xlsx": "^0.18.5"
   },
   "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.0",
     "@tailwindcss/vite": "^4.3.3",
     "@types/node": "^24.13.3",
     "@types/react": "^19.2.18",
@@ -34,6 +38,7 @@
     "@vitejs/plugin-react": "^6.1.1",
     "tailwindcss": "^4.3.3",
     "typescript": "~6.0.2",
-    "vite": "^8.3.0"
+    "vite": "^8.3.0",
+    "vitest": "^5.1.2"
   }
 }

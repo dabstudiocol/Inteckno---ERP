@@ -1,27 +1,11 @@
 import React, { useState, useMemo } from 'react';
-import { 
-  Building2, 
-  Calendar, 
-  DollarSign, 
-  Compass, 
-  Check, 
-  ShieldCheck, 
-  Activity, 
-  Wrench, 
-  Cpu, 
-  Radio, 
-  BookOpen, 
-  GraduationCap,
-  Users,
-  Briefcase,
-  Settings,
-} from 'lucide-react';
+import { Building2, Compass, Check, Radio, Settings } from 'lucide-react';
 import { Project, Opportunity, User, Partner } from '../../../types';
 import { INTECKNO_PORTFOLIO } from '../../../core/config/portfolioCatalog';
 import { INTECKNO_CLIENTES_REALES } from '../../../core/config/intecknoDomainCatalog';
-import { formatUSD, formatCOP, convertCurrencyToCOP } from '../../../core/services/trmService';
 import { OFFICIAL_COUNTRIES } from '../../../core/services/taxService';
 import { CreatableSelect } from '../../../components/common/CreatableSelect';
+import { ProjectCategoryFields, ProjectContractualFields } from './ProjectCategoryFields';
 
 interface ProjectDynamicFormProps {
   opportunities: Opportunity[];
@@ -29,10 +13,10 @@ interface ProjectDynamicFormProps {
   partners?: Partner[];
   currentTrm: number;
   initialData?: Partial<Project>;
-  onSubmit: (projectData: Partial<Project> & { 
-    categoryId: string; 
-    serviceId: string; 
-    dynamicData: Record<string, any>; 
+  onSubmit: (projectData: Partial<Project> & {
+    categoryId: string;
+    serviceId: string;
+    dynamicData: Record<string, any>;
   }) => void;
   onCancel: () => void;
 }
@@ -46,17 +30,18 @@ export const ProjectDynamicForm: React.FC<ProjectDynamicFormProps> = ({
   onSubmit,
   onCancel,
 }) => {
-  // Conexión con CRM: Oportunidades
+  const isEditing = Boolean(initialData);
   const [selectedOppId, setSelectedOppId] = useState<string>('');
-  
+
   // 1. Código de Proyecto y Centro de Costos (1 Proyecto = 1 Centro de Costos)
   const defaultCode = initialData?.code || '';
   const [code, setCode] = useState(defaultCode);
-  const [costCenter, setCostCenter] = useState(initialData?.costCenter || defaultCode);
+  const [, setCostCenter] = useState(initialData?.costCenter || defaultCode);
 
   const handleCodeChange = (newCode: string) => {
+    if (isEditing) return; // Inmutable en edición: 1 Proyecto = 1 Centro de Costos
     setCode(newCode);
-    setCostCenter(newCode); // Cada proyecto es su propio centro de costos: el código es el mismo
+    setCostCenter(newCode);
   };
 
   const [name, setName] = useState(initialData?.name || '');
@@ -64,40 +49,21 @@ export const ProjectDynamicForm: React.FC<ProjectDynamicFormProps> = ({
   // 2. Clientes conectados con catálogo real de Inteckno + Terceros/CRM
   const knownClients = useMemo(() => {
     const map = new Map<string, { name: string; taxId?: string; city?: string }>();
-
-    // 2.1 Clientes oficiales de Inteckno S.A.S. (extraídos de los 195 proyectos reales)
     INTECKNO_CLIENTES_REALES.forEach(c => {
-      map.set(c.name.trim().toLowerCase(), {
-        name: c.name.trim(),
-        city: `${c.city}, ${c.country}`,
-      });
-      map.set(c.shortName.trim().toLowerCase(), {
-        name: c.shortName.trim(),
-        city: `${c.city}, ${c.country}`
-      });
+      const city = `${c.city}, ${c.country}`;
+      map.set(c.name.trim().toLowerCase(), { name: c.name.trim(), city });
+      map.set(c.shortName.trim().toLowerCase(), { name: c.shortName.trim(), city });
     });
-
-    // 2.2 Terceros registrados tipo cliente o ambos
     partners.forEach(p => {
       if (p.name && (p.type === 'customer' || p.type === 'both' || !p.type)) {
-        map.set(p.name.trim().toLowerCase(), {
-          name: p.name.trim(),
-          taxId: p.taxId,
-          city: p.city
-        });
+        map.set(p.name.trim().toLowerCase(), { name: p.name.trim(), taxId: p.taxId, city: p.city });
       }
     });
-
-    // 2.3 Clientes de oportunidades previas
     opportunities.forEach(opp => {
-      if (opp.clientName) {
-        const key = opp.clientName.trim().toLowerCase();
-        if (!map.has(key)) {
-          map.set(key, { name: opp.clientName.trim() });
-        }
+      if (opp.clientName && !map.has(opp.clientName.trim().toLowerCase())) {
+        map.set(opp.clientName.trim().toLowerCase(), { name: opp.clientName.trim() });
       }
     });
-
     return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
   }, [partners, opportunities]);
 
@@ -125,12 +91,15 @@ export const ProjectDynamicForm: React.FC<ProjectDynamicFormProps> = ({
   const handleCountryChange = (selectedCountryName: string) => {
     setCountry(selectedCountryName);
     const matched = OFFICIAL_COUNTRIES.find(
-      c => c.name.toLowerCase() === selectedCountryName.trim().toLowerCase() || c.code.toLowerCase() === selectedCountryName.trim().toLowerCase()
+      c =>
+        c.name.toLowerCase() === selectedCountryName.trim().toLowerCase() ||
+        c.code.toLowerCase() === selectedCountryName.trim().toLowerCase()
     );
     if (matched) {
       setCurrency(matched.currency);
     }
   };
+
   const [contractAmount, setContractAmount] = useState<number>(initialData?.contractAmount || 0);
   const [advancePaymentPercentage, setAdvancePaymentPercentage] = useState<number>(initialData?.advancePaymentPercentage || 0);
   const [retentionGuaranteePercentage, setRetentionGuaranteePercentage] = useState<number>(initialData?.retentionGuaranteePercentage || 0);
@@ -138,53 +107,29 @@ export const ProjectDynamicForm: React.FC<ProjectDynamicFormProps> = ({
     initialData?.paymentTermsDescription || ''
   );
 
-  // 4. Líder o Director de Proyecto: menú desplegable del personal de la empresa + escribir libremente
-  const defaultLeader = initialData?.supervisorName || '';
-  const [supervisorName, setSupervisorName] = useState(defaultLeader);
+  // 4. Líder o Director de Proyecto
+  const [supervisorName, setSupervisorName] = useState(initialData?.supervisorName || '');
 
   // 5. Selector en Cascada basado en el Portafolio Oficial Inteckno
   const [selectedCategory, setSelectedCategory] = useState<string>(
     initialData?.categoryId || (initialData as any)?.serviceCategory || ''
   );
-  
   const currentCategoryObj = INTECKNO_PORTFOLIO.find(p => p.category === selectedCategory) || INTECKNO_PORTFOLIO[0];
   const [selectedService, setSelectedService] = useState<string>(
     initialData?.serviceId || initialData?.serviceType || ''
   );
-  
+
   const [startDate, setStartDate] = useState(initialData?.startDate || '');
   const [endDate, setEndDate] = useState(initialData?.endDate || '');
   const [budgetCOP, setBudgetCOP] = useState<number>(initialData?.budgetPV || 0);
 
-  // -------------------------------------------------------------
   // Parámetros Técnicos Específicos según el Servicio Seleccionado
-  // -------------------------------------------------------------
-  
-  // Mantenimiento y Montaje Especializado / Implementación
-  const [cableInterventionLengthMeters, setCableInterventionLengthMeters] = useState<number>(
-    (initialData?.dynamicData as any)?.cableInterventionLengthMeters || 0
-  );
-  const [componentIntervened, setComponentIntervened] = useState<
-    'Balancines' | 'Volantes' | 'Reductores' | 'Mordazas' | 'Pilonas_Torres' | 'Cable_Tractor_Portador' | 'Cabinas_Vehiculos'
-  >((initialData?.dynamicData as any)?.componentIntervened || '');
-
-  // Inspecciones y Mantenimiento Predictivo
-  const [applicableStandard, setApplicableStandard] = useState<string>(
-    (initialData?.dynamicData as any)?.applicableStandard || ''
-  );
-  const [measurementEquipmentName, setMeasurementEquipmentName] = useState<string>(
-    (initialData?.dynamicData as any)?.measurementEquipmentName || ''
-  );
-
-  // Consultoría / Proyectos Especiales de Herramientas
-  const [studyPhase, setStudyPhase] = useState<
-    'Prefactibilidad' | 'Factibilidad' | 'Diseño' | 'Supervisión' | 'Interventoría' | 'Implementación'
-  >((initialData?.dynamicData as any)?.studyPhase || '');
-
-  // Formación Técnica Especializada
-  const [trainingTopic, setTrainingTopic] = useState<string>(
-    (initialData?.dynamicData as any)?.trainingTopic || ''
-  );
+  const [cableInterventionLengthMeters, setCableInterventionLengthMeters] = useState<number>((initialData?.dynamicData as any)?.cableInterventionLengthMeters || 0);
+  const [componentIntervened, setComponentIntervened] = useState<string>((initialData?.dynamicData as any)?.componentIntervened || '');
+  const [applicableStandard, setApplicableStandard] = useState<string>((initialData?.dynamicData as any)?.applicableStandard || '');
+  const [measurementEquipmentName, setMeasurementEquipmentName] = useState<string>((initialData?.dynamicData as any)?.measurementEquipmentName || '');
+  const [studyPhase, setStudyPhase] = useState<string>((initialData?.dynamicData as any)?.studyPhase || '');
+  const [trainingTopic, setTrainingTopic] = useState<string>((initialData?.dynamicData as any)?.trainingTopic || '');
 
   const handleCategoryChange = (newCat: string) => {
     setSelectedCategory(newCat);
@@ -227,69 +172,66 @@ export const ProjectDynamicForm: React.FC<ProjectDynamicFormProps> = ({
     };
 
     if (
-      selectedCategory === "MANTENIMIENTO Y MONTAJE ESPECIALIZADO" || 
-      selectedCategory === "IMPLEMENTACIÓN DE PROYECTOS EN SISTEMAS DE TRANSPORTE POR CABLE"
+      selectedCategory === 'MANTENIMIENTO Y MONTAJE ESPECIALIZADO' ||
+      selectedCategory === 'IMPLEMENTACIÓN DE PROYECTOS EN SISTEMAS DE TRANSPORTE POR CABLE'
     ) {
       dynamicData = {
         ...dynamicData,
         cableInterventionLengthMeters: Number(cableInterventionLengthMeters) || 0,
         componentIntervened,
       };
-    } else if (selectedCategory === "INSPECCIONES Y MANTENIMIENTO PREDICTIVO") {
+    } else if (selectedCategory === 'INSPECCIONES Y MANTENIMIENTO PREDICTIVO') {
       dynamicData = {
         ...dynamicData,
         applicableStandard: applicableStandard.trim(),
         measurementEquipmentName: measurementEquipmentName.trim(),
       };
     } else if (
-      selectedCategory === "CONSULTORIA" || 
-      selectedCategory === "PROYECTOS ESPECIALES DE HERRAMIENTAS Y EQUIPOS"
+      selectedCategory === 'CONSULTORIA' ||
+      selectedCategory === 'PROYECTOS ESPECIALES DE HERRAMIENTAS Y EQUIPOS'
     ) {
-      dynamicData = {
-        ...dynamicData,
-        studyPhase,
-      };
-    } else if (selectedCategory === "FORMACIÓN TÉCNICA ESPECIALIZADA") {
-      dynamicData = {
-        ...dynamicData,
-        trainingTopic: trainingTopic.trim(),
-      };
+      dynamicData = { ...dynamicData, studyPhase };
+    } else if (selectedCategory === 'FORMACIÓN TÉCNICA ESPECIALIZADA') {
+      dynamicData = { ...dynamicData, trainingTopic: trainingTopic.trim() };
     }
 
-    const finalCode = code.trim();
+    const finalCode = isEditing ? (initialData?.code || code.trim()) : code.trim();
+    const finalCostCenter = isEditing ? (initialData?.costCenter || finalCode) : finalCode;
     const linkedOpp = opportunities.find((o) => o.id === selectedOppId);
 
-    const projectPayload: Partial<Project> & { 
-      categoryId: string; 
-      serviceId: string; 
-      dynamicData: Record<string, any>; 
+    const projectPayload: Partial<Project> & {
+      categoryId: string;
+      serviceId: string;
+      dynamicData: Record<string, any>;
     } = {
       code: finalCode,
       name: name.trim(),
       clientName: clientName.trim(),
       clientNit: clientNit.trim(),
-      commercialContact: linkedOpp?.clientContactPerson ? {
-        name: linkedOpp.clientContactPerson,
-        email: linkedOpp.clientEmail || '',
-        phone: linkedOpp.clientPhone || '',
-      } : undefined,
+      commercialContact: linkedOpp?.clientContactPerson
+        ? {
+            name: linkedOpp.clientContactPerson,
+            email: linkedOpp.clientEmail || '',
+            phone: linkedOpp.clientPhone || '',
+          }
+        : initialData?.commercialContact,
       categoryId: selectedCategory,
       serviceId: selectedService,
       serviceCategory: selectedCategory,
       serviceType: selectedService,
       lineOfBusiness: (
-        selectedCategory.includes("CONSULTORIA") || selectedCategory.includes("HERRAMIENTAS") 
-          ? 'Consultoría' 
-          : selectedCategory.includes("INSPECCIONES") 
-          ? 'Diagnóstico' 
-          : selectedCategory.includes("IMPLEMENTACIÓN")
+        selectedCategory.includes('CONSULTORIA') || selectedCategory.includes('HERRAMIENTAS')
+          ? 'Consultoría'
+          : selectedCategory.includes('INSPECCIONES')
+          ? 'Diagnóstico'
+          : selectedCategory.includes('IMPLEMENTACIÓN')
           ? 'Montaje'
           : 'Mantenimiento'
       ) as any,
       location: location.trim(),
       country: country.trim() || 'Colombia',
       clientCountry: country.trim() || 'Colombia',
-      costCenter: finalCode, // Cada proyecto es su propio centro de costos con el mismo código
+      costCenter: finalCostCenter,
       startDate,
       endDate: endDate || startDate,
       budgetPV: Number(budgetCOP) || 0,
@@ -300,12 +242,23 @@ export const ProjectDynamicForm: React.FC<ProjectDynamicFormProps> = ({
       advancePaymentPercentage: Number(advancePaymentPercentage) || 0,
       retentionGuaranteePercentage: Number(retentionGuaranteePercentage) || 0,
       paymentTermsDescription: paymentTermsDescription.trim(),
-      actualCostAC: 0,
-      earnedValueEV: 0,
-      spi: 1.0,
-      cpi: 1.0,
-      cv: 0,
-      status: 'active',
+      ...(isEditing
+        ? {
+            actualCostAC: initialData?.actualCostAC ?? 0,
+            earnedValueEV: initialData?.earnedValueEV ?? 0,
+            spi: initialData?.spi ?? 1.0,
+            cpi: initialData?.cpi ?? null,
+            cv: initialData?.cv ?? 0,
+            status: initialData?.status ?? 'active',
+          }
+        : {
+            actualCostAC: 0,
+            earnedValueEV: 0,
+            spi: 1.0,
+            cpi: null,
+            cv: 0,
+            status: 'active' as const,
+          }),
       supervisorName: supervisorName.trim(),
       dynamicData,
     };
@@ -323,7 +276,7 @@ export const ProjectDynamicForm: React.FC<ProjectDynamicFormProps> = ({
           </div>
           <div>
             <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
-              Registrar Proyecto STC (Teleféricos)
+              {isEditing ? 'Editar Proyecto STC (Teleféricos)' : 'Registrar Proyecto STC (Teleféricos)'}
             </h2>
             <p className="text-xs text-slate-500">
               Configuración de proyecto, centro de costos y parámetros técnicos del portafolio Inteckno
@@ -344,7 +297,7 @@ export const ProjectDynamicForm: React.FC<ProjectDynamicFormProps> = ({
       </div>
 
       {/* Precarga desde Oportunidad CRM */}
-      {opportunities && opportunities.length > 0 && (
+      {!isEditing && opportunities && opportunities.length > 0 && (
         <div className="p-3.5 bg-blue-50/50 dark:bg-blue-950/20 rounded-xl border border-blue-200 dark:border-blue-900/50">
           <label className="block text-xs font-semibold text-[#00668F] mb-1.5">
             Precargar datos desde Oportunidad Adjudicada del CRM (Opcional):
@@ -353,7 +306,7 @@ export const ProjectDynamicForm: React.FC<ProjectDynamicFormProps> = ({
             options={opportunities.map(opp => ({
               id: opp.id,
               name: `${opp.title} (${opp.clientName}) - $${Math.round((opp.estimatedValueUSD || 0) * currentTrm).toLocaleString('es-CO')} COP`,
-              code: opp.id
+              code: opp.id,
             }))}
             value={selectedOppId}
             onChange={(val) => handleSelectOpportunity(val)}
@@ -377,7 +330,7 @@ export const ProjectDynamicForm: React.FC<ProjectDynamicFormProps> = ({
             <CreatableSelect
               options={INTECKNO_PORTFOLIO.map(item => ({
                 id: item.category,
-                name: item.category
+                name: item.category,
               }))}
               value={selectedCategory}
               onChange={(val) => handleCategoryChange(val)}
@@ -393,7 +346,7 @@ export const ProjectDynamicForm: React.FC<ProjectDynamicFormProps> = ({
             <CreatableSelect
               options={currentCategoryObj.services.map(srv => ({
                 id: srv,
-                name: srv
+                name: srv,
               }))}
               value={selectedService}
               onChange={(val) => setSelectedService(val)}
@@ -420,11 +373,21 @@ export const ProjectDynamicForm: React.FC<ProjectDynamicFormProps> = ({
             <input
               type="text"
               required
+              disabled={isEditing}
               value={code}
               onChange={(e) => handleCodeChange(e.target.value)}
               placeholder="Ej. PRJ-2026-STC-01"
-              className="w-full text-xs font-mono font-bold text-[#00668F] px-3 py-2 border rounded-lg border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-1 focus:ring-[#00668F]"
+              className={`w-full text-xs font-mono font-bold px-3 py-2 border rounded-lg focus:outline-none ${
+                isEditing
+                  ? 'border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/60 text-slate-500 cursor-not-allowed'
+                  : 'text-[#00668F] border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:ring-1 focus:ring-[#00668F]'
+              }`}
             />
+            {isEditing && (
+              <span className="text-[10px] text-amber-700 dark:text-amber-400 mt-0.5 block">
+                Código inmutable en edición (1 Proyecto = 1 Centro de Costos).
+              </span>
+            )}
           </div>
           <div className="sm:col-span-2">
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
@@ -441,7 +404,7 @@ export const ProjectDynamicForm: React.FC<ProjectDynamicFormProps> = ({
           </div>
         </div>
 
-        {/* Fila 2: Cliente con conexión a Base de Datos de Clientes y escritura libre */}
+        {/* Fila 2: Cliente y NIT */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="sm:col-span-2">
             <CreatableSelect
@@ -473,7 +436,7 @@ export const ProjectDynamicForm: React.FC<ProjectDynamicFormProps> = ({
           </div>
         </div>
 
-        {/* Fila 3: País de Ejecución (determina divisa nativa e impuestos) + Ubicación + Líder + Centro de Costos */}
+        {/* Fila 3: País + Ubicación + Líder + Centro de Costos */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <div>
             <CreatableSelect
@@ -527,7 +490,7 @@ export const ProjectDynamicForm: React.FC<ProjectDynamicFormProps> = ({
             <input
               type="text"
               readOnly
-              value={code}
+              value={isEditing ? (initialData?.costCenter || code) : code}
               className="w-full text-xs font-mono px-3 py-2 border rounded-lg border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 cursor-not-allowed"
               title="Cada proyecto es un centro de costos con su mismo código."
             />
@@ -537,7 +500,7 @@ export const ProjectDynamicForm: React.FC<ProjectDynamicFormProps> = ({
           </div>
         </div>
 
-        {/* Fila 4: Fechas (Inicio y Estimada de Entrega) */}
+        {/* Fila 4: Fechas */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
@@ -565,260 +528,39 @@ export const ProjectDynamicForm: React.FC<ProjectDynamicFormProps> = ({
           </div>
         </div>
 
-        {/* Bloque Contractual, Facturación y Multidivisa Oficial Inteckno */}
-        <div className="p-4 bg-sky-50/60 dark:bg-sky-950/20 border border-sky-200 dark:border-sky-900/60 rounded-xl space-y-3.5">
-          <h4 className="text-xs font-bold uppercase tracking-wider text-[#00668F] flex items-center gap-1.5">
-            <DollarSign className="w-4 h-4 text-[#00668F]" />
-            Control Contractual, Facturación y Moneda (ADN Inteckno)
-          </h4>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                Código de Cotización Comercial
-              </label>
-              <input
-                type="text"
-                value={quoteCode}
-                onChange={(e) => setQuoteCode(e.target.value)}
-                placeholder="Ej. ITK-202411-003"
-                className="w-full text-xs font-mono px-3 py-2 border rounded-lg border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-1 focus:ring-[#00668F]"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                N° Contrato / Orden de Compra Cliente
-              </label>
-              <input
-                type="text"
-                value={contractCode}
-                onChange={(e) => setContractCode(e.target.value)}
-                placeholder="Ej. ADM-TL-086-2022 / OC 6243"
-                className="w-full text-xs font-mono px-3 py-2 border rounded-lg border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-1 focus:ring-[#00668F]"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                Moneda Contractual (Autoseleccionada)
-              </label>
-              <input
-                type="text"
-                readOnly
-                value={`${currency} (${country})`}
-                className="w-full text-xs font-mono font-bold px-3 py-2 border rounded-lg border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-[#00668F] cursor-not-allowed"
-              />
-              <span className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 block truncate">
-                Toda la información financiera se proyecta en COP
-              </span>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                % Anticipo Pactado
-              </label>
-              <div className="relative">
-                <input
-                  type="number"
-                  min="0"
-                  max="100"
-                  value={advancePaymentPercentage}
-                  onChange={(e) => setAdvancePaymentPercentage(Number(e.target.value) || 0)}
-                  placeholder="Ej. 30"
-                  className="w-full text-xs font-mono px-3 py-2 border rounded-lg border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
-                />
-                <span className="absolute right-3 top-2 text-xs font-bold text-slate-400">%</span>
-              </div>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                % Retención de Garantía
-              </label>
-              <div className="relative">
-                <input
-                  type="number"
-                  min="0"
-                  max="20"
-                  value={retentionGuaranteePercentage}
-                  onChange={(e) => setRetentionGuaranteePercentage(Number(e.target.value) || 0)}
-                  placeholder="Ej. 5"
-                  className="w-full text-xs font-mono px-3 py-2 border rounded-lg border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
-                />
-                <span className="absolute right-3 top-2 text-xs font-bold text-slate-400">%</span>
-              </div>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                Condición / Forma de Pago
-              </label>
-              <input
-                type="text"
-                value={paymentTermsDescription}
-                onChange={(e) => setPaymentTermsDescription(e.target.value)}
-                placeholder="Ej. Anticipo 30% + 70% contra entrega de informe"
-                className="w-full text-xs px-3 py-2 border rounded-lg border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
-              />
-            </div>
-          </div>
-        </div>
+        {/* Bloque Contractual */}
+        <ProjectContractualFields
+          quoteCode={quoteCode}
+          setQuoteCode={setQuoteCode}
+          contractCode={contractCode}
+          setContractCode={setContractCode}
+          currency={currency}
+          country={country}
+          advancePaymentPercentage={advancePaymentPercentage}
+          setAdvancePaymentPercentage={setAdvancePaymentPercentage}
+          retentionGuaranteePercentage={retentionGuaranteePercentage}
+          setRetentionGuaranteePercentage={setRetentionGuaranteePercentage}
+          paymentTermsDescription={paymentTermsDescription}
+          setPaymentTermsDescription={setPaymentTermsDescription}
+        />
       </div>
 
-      {/* Parámetros Técnicos Específicos del Servicio (Amigable y Claro) */}
-      <div className="p-4 bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 rounded-xl space-y-4">
-        <div>
-          <h3 className="text-xs font-bold uppercase tracking-wider text-[#00668F] flex items-center gap-2">
-            <Briefcase className="w-4 h-4" />
-            Parámetros Técnicos Específicos del Servicio
-          </h3>
-          <p className="text-[11px] text-slate-500 mt-0.5">
-            Datos técnicos requeridos para la ejecución operativa de este servicio en Inteckno
-          </p>
-        </div>
-
-        {/* Caso 1: MANTENIMIENTO Y MONTAJE ESPECIALIZADO / IMPLEMENTACIÓN DE PROYECTOS */}
-        {(selectedCategory === "MANTENIMIENTO Y MONTAJE ESPECIALIZADO" || 
-          selectedCategory === "IMPLEMENTACIÓN DE PROYECTOS EN SISTEMAS DE TRANSPORTE POR CABLE") && (
-          <div className="space-y-3 pt-1">
-            <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
-              <Wrench className="w-4 h-4 text-[#00668F]" />
-              Detalles Técnicos: Mantenimiento y Montaje Electromecánico STC
-            </h4>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Longitud del Cable Intervenido (m) *
-                </label>
-                <input
-                  type="number"
-                  required
-                  value={cableInterventionLengthMeters}
-                  onChange={(e) => setCableInterventionLengthMeters(Number(e.target.value))}
-                  placeholder="3100"
-                  className="w-full text-xs px-3 py-2 border rounded-lg border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Componente Afectado / Intervenido *
-                </label>
-                <CreatableSelect
-                  options={[
-                    { id: 'Balancines', name: 'Balancines (Tren de Poleas y Rodillos)' },
-                    { id: 'Volantes', name: 'Volantes Motrices y de Retorno' },
-                    { id: 'Reductores', name: 'Reductores y Grupos Motrices' },
-                    { id: 'Mordazas', name: 'Mordazas de Cabinas' },
-                    { id: 'Pilonas_Torres', name: 'Pilonas / Torres' },
-                    { id: 'Cable_Tractor_Portador', name: 'Cable Tractor o Portador' },
-                    { id: 'Cabinas_Vehiculos', name: 'Cabinas y Suspensión' },
-                  ]}
-                  value={componentIntervened}
-                  onChange={(val) => setComponentIntervened(val as any)}
-                  allowCustomText={true}
-                  placeholder="Seleccionar o escribir componente..."
-                />
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Caso 2: INSPECCIONES Y MANTENIMIENTO PREDICTIVO */}
-        {selectedCategory === "INSPECCIONES Y MANTENIMIENTO PREDICTIVO" && (
-          <div className="space-y-3 pt-1">
-            <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
-              <Activity className="w-4 h-4 text-[#00668F]" />
-              Detalles Técnicos: Ensayos No Destructivos (END / MRT)
-            </h4>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Normativa Aplicable *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={applicableStandard}
-                  onChange={(e) => setApplicableStandard(e.target.value)}
-                  placeholder="Ej. UNE EN 12927 / UNE EN 1709 / ISO 4309"
-                  className="w-full text-xs px-3 py-2 border rounded-lg border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-medium"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Equipo de Medición a Utilizar *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={measurementEquipmentName}
-                  onChange={(e) => setMeasurementEquipmentName(e.target.value)}
-                  placeholder="Ej. Cabezal MRT MH-60 / Olympus EPOCH 650"
-                  className="w-full text-xs px-3 py-2 border rounded-lg border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-medium"
-                />
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Caso 3: CONSULTORIA / PROYECTOS ESPECIALES DE HERRAMIENTAS Y EQUIPOS */}
-        {(selectedCategory === "CONSULTORIA" || 
-          selectedCategory === "PROYECTOS ESPECIALES DE HERRAMIENTAS Y EQUIPOS") && (
-          <div className="space-y-3 pt-1">
-            <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
-              <BookOpen className="w-4 h-4 text-[#00668F]" />
-              Detalles Técnicos: Fase del Estudio
-            </h4>
-
-            <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                Fase del Estudio *
-              </label>
-              <CreatableSelect
-                options={[
-                  { id: 'Prefactibilidad', name: 'Prefactibilidad' },
-                  { id: 'Factibilidad', name: 'Factibilidad' },
-                  { id: 'Diseño', name: 'Diseño' },
-                  { id: 'Supervisión', name: 'Supervisión' },
-                  { id: 'Interventoría', name: 'Interventoría' },
-                  { id: 'Implementación', name: 'Implementación' },
-                ]}
-                value={studyPhase}
-                onChange={(val) => setStudyPhase(val as any)}
-                allowCustomText={true}
-                placeholder="Seleccionar o escribir fase..."
-              />
-            </div>
-          </div>
-        )}
-
-        {/* Caso 4: FORMACIÓN TÉCNICA ESPECIALIZADA */}
-        {selectedCategory === "FORMACIÓN TÉCNICA ESPECIALIZADA" && (
-          <div className="space-y-3 pt-1">
-            <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
-              <GraduationCap className="w-4 h-4 text-[#00668F]" />
-              Detalles Técnicos: Contenido de Formación
-            </h4>
-
-            <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                Tema de Capacitación *
-              </label>
-              <input
-                type="text"
-                required
-                value={trainingTopic}
-                onChange={(e) => setTrainingTopic(e.target.value)}
-                placeholder="Ej. Procesos de mantenimiento rutinarios o especiales en componentes electromecánicos"
-                className="w-full text-xs px-3 py-2 border rounded-lg border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-medium"
-              />
-            </div>
-          </div>
-        )}
-      </div>
+      {/* Parámetros Técnicos Específicos del Servicio */}
+      <ProjectCategoryFields
+        selectedCategory={selectedCategory}
+        cableInterventionLengthMeters={cableInterventionLengthMeters}
+        setCableInterventionLengthMeters={setCableInterventionLengthMeters}
+        componentIntervened={componentIntervened}
+        setComponentIntervened={setComponentIntervened}
+        applicableStandard={applicableStandard}
+        setApplicableStandard={setApplicableStandard}
+        measurementEquipmentName={measurementEquipmentName}
+        setMeasurementEquipmentName={setMeasurementEquipmentName}
+        studyPhase={studyPhase}
+        setStudyPhase={setStudyPhase}
+        trainingTopic={trainingTopic}
+        setTrainingTopic={setTrainingTopic}
+      />
 
       {/* Botones de Acción */}
       <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200 dark:border-slate-800">
@@ -834,7 +576,7 @@ export const ProjectDynamicForm: React.FC<ProjectDynamicFormProps> = ({
           className="px-5 py-2 text-xs font-semibold text-white bg-[#00668F] hover:bg-[#005273] rounded-lg transition-colors shadow-sm flex items-center gap-1.5"
         >
           <Check className="w-4 h-4" />
-          <span>Crear Proyecto STC</span>
+          <span>{isEditing ? 'Guardar Cambios' : 'Crear Proyecto STC'}</span>
         </button>
       </div>
     </form>

@@ -5,6 +5,10 @@ interface ClearInventoryModalProps {
   isOpen: boolean;
   onClose: () => void;
   productsCount: number;
+  isAuthorizedRole?: boolean;
+  hasActiveStockBalances?: boolean;
+  hasInTransitTransfers?: boolean;
+  hasOpenRemissions?: boolean;
   onConfirmClear: () => Promise<void> | void;
 }
 
@@ -12,6 +16,10 @@ export const ClearInventoryModal: React.FC<ClearInventoryModalProps> = ({
   isOpen,
   onClose,
   productsCount,
+  isAuthorizedRole = false,
+  hasActiveStockBalances = false,
+  hasInTransitTransfers = false,
+  hasOpenRemissions = false,
   onConfirmClear,
 }) => {
   const [confirmationPhrase, setConfirmationPhrase] = useState('');
@@ -20,9 +28,16 @@ export const ClearInventoryModal: React.FC<ClearInventoryModalProps> = ({
 
   if (!isOpen) return null;
 
-  const REQUIRED_PHRASE = 'BORRAR INVENTARIO';
+  const blockers: string[] = [];
+  if (!isAuthorizedRole) blockers.push('Solo el Administrador de Sistemas o Gerencia General puede vaciar el inventario.');
+  if (hasActiveStockBalances) blockers.push('Existen saldos de inventario activos (stock_balances > 0) en bodegas.');
+  if (hasInTransitTransfers) blockers.push('Existen traslados entre bodegas en tránsito (warehouse_transfers).');
+  if (hasOpenRemissions) blockers.push('Existen remisiones de despacho abiertas en campo o retorno parcial.');
+
+  const isBlocked = blockers.length > 0;
+  const REQUIRED_PHRASE = 'BORRAR';
   const isPhraseExact = confirmationPhrase.trim() === REQUIRED_PHRASE;
-  const canDelete = isPhraseExact && acknowledgedRisk && !isDeleting;
+  const canDelete = !isBlocked && isPhraseExact && acknowledgedRisk && !isDeleting;
 
   const handleConfirm = async () => {
     if (!canDelete) return;
@@ -108,6 +123,27 @@ export const ClearInventoryModal: React.FC<ClearInventoryModalProps> = ({
             </ul>
           </div>
 
+          <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 space-y-1">
+            <p className="font-bold">Aviso de Respaldo Previo Obligatorio</p>
+            <p className="text-[11px] leading-relaxed">
+              Antes de ejecutar el vaciado, asegúrate de contar con un respaldo exportado del catálogo vigente. El sistema registrará automáticamente un respaldo previo y la huella de auditoría.
+            </p>
+          </div>
+
+          {isBlocked && (
+            <div className="p-3.5 rounded-xl bg-rose-100 border border-rose-300 text-rose-950 space-y-1.5">
+              <p className="font-black text-xs flex items-center gap-1.5">
+                <Lock size={14} className="text-rose-700" />
+                Vaciado Bloqueado por Controles Operativos:
+              </p>
+              <ul className="list-disc pl-4 space-y-0.5 text-[11px] font-medium">
+                {blockers.map((msg) => (
+                  <li key={msg}>{msg}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           {/* Blindaje Poka-Yoke: Doble Verificación Obligatoria */}
           <div className="space-y-3 pt-2">
             
@@ -134,8 +170,8 @@ export const ClearInventoryModal: React.FC<ClearInventoryModalProps> = ({
                 type="text"
                 value={confirmationPhrase}
                 onChange={(e) => setConfirmationPhrase(e.target.value.toUpperCase())}
-                disabled={isDeleting}
-                placeholder="Escribe BORRAR INVENTARIO..."
+                disabled={isDeleting || isBlocked}
+                placeholder="Escribe BORRAR..."
                 className={`w-full h-10 px-3 rounded-xl border font-mono font-bold text-xs tracking-wider transition-all focus:outline-hidden ${
                   isPhraseExact
                     ? 'border-emerald-500 bg-emerald-50/40 text-emerald-900'

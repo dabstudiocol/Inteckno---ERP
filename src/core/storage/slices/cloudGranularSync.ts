@@ -1,3 +1,4 @@
+import { reportSyncError } from '../../services/syncErrorReporter';
 /**
  * SLICE DE SINCRONIZACIÓN GRANULAR EN TIEMPO REAL POR DOMINIO
  * - Desacopla de `erpStore.tsx` las suscripciones y sincronizaciones de Firestore por colección granular,
@@ -102,7 +103,7 @@ export function subscribeDomainSliceGranular(
     unsubs.forEach((u) => {
       try {
         u();
-      } catch {}
+      } catch (err) { reportSyncError('cloudGranularSync', err); }
     });
   };
 }

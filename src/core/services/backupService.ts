@@ -5,24 +5,29 @@
  * cada vez que se realizan modificaciones financieras, presupuestales o de ITEMS.
  */
 
-import { doc, setDoc, getDoc, collection, getDocs, query, orderBy, limit } from 'firebase/firestore';
+import { collection, getDocs, query, orderBy, limit } from 'firebase/firestore';
 import { getFirebaseDb } from './firebaseClient';
 import { saveStateToIdb, loadStateFromIdb } from '../storage/idbStorage';
 
 export interface DataBackupSnapshot {
   id: string;
   timestamp: string;
+  createdAt: string;
   userId: string;
   userName: string;
   module: string;
   description: string;
+  trigger: 'ai_api_pre_write' | 'client_idb_guardian';
+  environment?: 'prod' | 'sandbox';
+  action?: string;
+  keyId?: string;
   data: any;
 }
 
 const BACKUP_IDB_KEY_PREFIX = 'ITK_BACKUP_SNAPSHOT_';
 
 /**
- * Guarda una instantánea de respaldo automática en Google Cloud Firestore y en IndexedDB
+ * Guarda una instantánea de respaldo automática en IndexedDB (las escrituras en `erp_backups` en Firestore son exclusivas de Admin SDK).
  */
 export async function createSystemBackup(
   module: string,
@@ -37,42 +42,31 @@ export async function createSystemBackup(
   const snapshot: DataBackupSnapshot = {
     id: backupId,
     timestamp,
+    createdAt: timestamp,
     userId,
     userName,
     module,
     description,
+    trigger: 'client_idb_guardian',
     data,
   };
 
-  // 1. Persistencia local ultra-resistente en IndexedDB
   try {
     await saveStateToIdb(snapshot, `${BACKUP_IDB_KEY_PREFIX}${backupId}`);
-    // Mantener un índice de los últimos 20 backups locales
     const recentBackupsStr = localStorage.getItem('ITK_RECENT_BACKUP_KEYS');
     let recentKeys: string[] = [];
     if (recentBackupsStr) {
       try {
         recentKeys = JSON.parse(recentBackupsStr);
-      } catch {}
+      } catch {
+        recentKeys = [];
+      }
     }
     recentKeys = [backupId, ...recentKeys.filter((k) => k !== backupId)].slice(0, 20);
     localStorage.setItem('ITK_RECENT_BACKUP_KEYS', JSON.stringify(recentKeys));
+    return true;
   } catch (idbErr) {
     console.warn('[DataGuardian] Advertencia guardando snapshot local en IndexedDB:', idbErr);
-  }
-
-  // 2. Persistencia en la nube de Google Cloud Firestore (Colección erp_backups)
-  const db = getFirebaseDb();
-  if (!db) return true; // Si está offline o sin conexión directa, el respaldo local ya está a salvo
-
-  try {
-    const backupRef = doc(db, 'erp_backups', backupId);
-    // Sanear objetos para Firestore (eliminar posibles undefined)
-    const sanitizedPayload = JSON.parse(JSON.stringify(snapshot));
-    await setDoc(backupRef, sanitizedPayload);
-    return true;
-  } catch (cloudErr) {
-    console.warn('[DataGuardian] Advertencia guardando snapshot en Firestore:', cloudErr);
     return false;
   }
 }

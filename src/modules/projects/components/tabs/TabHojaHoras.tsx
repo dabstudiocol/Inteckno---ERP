@@ -17,11 +17,8 @@ import {
 import { Project, WBSTask, User } from '../../../../types';
 import { ProjectTimesheetEntry } from '../../../../types/ProjectSchema';
 import { useErp, ensureProjectItems } from '../../../../core/storage/erpStore';
-import { ConfirmDeleteModal } from '../../../../components/common/ConfirmDeleteModal';
-import { DetailModal } from '../../../../components/common/DetailModal';
-import { CreatableSelect } from '../../../../components/common/CreatableSelect';
-import { SmartEmployeeSelect } from '../../../../components/common/SmartEmployeeSelect';
-import { SmartProjectItemSelect } from '../../../../components/common/SmartProjectItemSelect';
+import { HojaHorasTable } from './HojaHorasTable';
+import { HojaHorasModals } from './HojaHorasModals';
 
 interface TabHojaHorasProps {
   project: Project;
@@ -517,401 +514,58 @@ export const TabHojaHoras: React.FC<TabHojaHorasProps> = ({
           </div>
         </div>
 
-        {entries.length === 0 ? (
-          <div className="p-8 text-center">
-            <Clock className="w-10 h-10 text-slate-300 dark:text-slate-700 mx-auto mb-2" />
-            <p className="text-xs font-medium text-slate-700 dark:text-slate-300">
-              No hay horas registradas aún para este proyecto
-            </p>
-            <p className="text-[11px] text-slate-400 mt-0.5">
-              Haz clic en "Registrar Horas de Campo" para cargar jornadas técnicas vinculadas a la EDT y certificar la competencia del inspector.
-            </p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 font-semibold uppercase tracking-wider">
-                <tr>
-                  <th className="py-3 px-4">Fecha / Técnico</th>
-                  <th className="py-3 px-4">Ítem / Actividad WBS</th>
-                  <th className="py-3 px-4">Horas</th>
-                  <th className="py-3 px-4">Acreditación END (HR)</th>
-                  <th className="py-3 px-4">GPS en Montaña</th>
-                  <th className="py-3 px-4">Descripción de Actividad</th>
-                  <th className="py-3 px-4 text-right">Acciones</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {entries.map((entry) => (
-                  <tr 
-                    key={entry.id} 
-                    onClick={() => setSelectedEntryDetail(entry)}
-                    className="hover:bg-slate-50/80 dark:hover:bg-slate-800/60 cursor-pointer group transition-colors"
-                  >
-                    <td className="py-3 px-4">
-                      <div className="font-semibold text-slate-900 dark:text-slate-100 group-hover:text-[#00668F] transition-colors">{entry.userName}</div>
-                      <div className="text-[11px] text-slate-400">{entry.date} • {entry.userRole}</div>
-                    </td>
-                    <td className="py-3 px-4 text-slate-700 dark:text-slate-300">
-                      {entry.itemCode && (
-                        <span className="inline-block px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300 font-bold text-[10px] mr-1.5 mb-0.5">
-                          {entry.itemCode}
-                        </span>
-                      )}
-                      <span className="font-medium">{entry.taskName}</span>
-                    </td>
-                    <td className="py-3 px-4 font-bold text-slate-900 dark:text-slate-100">
-                      {entry.hours} hrs
-                    </td>
-                    <td className="py-3 px-4">
-                      {entry.isEndTask ? (
-                        <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200">
-                          <Award className="w-3.5 h-3.5 text-[#00668F]" />
-                          <span>{entry.inspectorCertLevel} ({entry.endMethod})</span>
-                        </div>
-                      ) : (
-                        <span className="text-slate-400">Montaje general</span>
-                      )}
-                    </td>
-                    <td className="py-3 px-4">
-                      {entry.geolocation ? (
-                        <div className="flex items-center gap-1 text-[11px] text-emerald-700 dark:text-emerald-400 font-mono">
-                          <MapPin className="w-3.5 h-3.5" />
-                          <span>{entry.geolocation.latitude}, {entry.geolocation.longitude}</span>
-                        </div>
-                      ) : (
-                        <span className="text-slate-400 italic">Sin GPS</span>
-                      )}
-                    </td>
-                    <td className="py-3 px-4 max-w-xs text-slate-600 dark:text-slate-400 truncate">
-                      {entry.workDescription}
-                    </td>
-                    <td className="py-3 px-4 text-right" onClick={(e) => e.stopPropagation()}>
-                      <div className="flex items-center justify-end gap-1">
-                        {entry.status === 'borrador' && (
-                          <button
-                            type="button"
-                            onClick={() => approveTimesheet(entry.id)}
-                            className="px-2 py-1 text-[10px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-md transition-colors cursor-pointer mr-1"
-                            title="Aprobar horas e imputar costo laboral al proyecto"
-                          >
-                            Aprobar
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => setSelectedEntryDetail(entry)}
-                          className="p-1 text-slate-400 hover:text-[#00668F] hover:bg-slate-100 dark:hover:bg-slate-800 rounded transition-colors"
-                          title="Ver detalle del reporte"
-                        >
-                          <Info size={14} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setEntryToDelete(entry)}
-                          className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded transition-colors"
-                          title="Eliminar reporte de horas"
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        <HojaHorasTable
+          entries={entries}
+          onSelectDetail={setSelectedEntryDetail}
+          onApprove={approveTimesheet}
+          onDelete={setEntryToDelete}
+        />
       </div>
 
-      {/* MODAL REGISTRAR HORAS */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-6 bg-slate-900/60 backdrop-blur-xs overflow-y-auto">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 w-full max-w-lg max-h-[90vh] flex flex-col overflow-y-auto shadow-2xl p-6">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
-              <div className="flex items-center gap-2">
-                <Clock className="w-5 h-5 text-[#00668F]" />
-                <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100">
-                  Registrar Horas de Campo y Control END
-                </h3>
-              </div>
-              <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-slate-600 font-bold">×</button>
-            </div>
-
-            <form onSubmit={handleSaveEntry} className="mt-4 space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                    Ítem Contractual / Carpeta *
-                  </label>
-                  <SmartProjectItemSelect
-                    projectId={project.id}
-                    value={form.itemCode}
-                    onChange={(val) => setForm({ ...form, itemCode: val })}
-                    includeIndirectOption={false}
-                    placeholder="Seleccionar ítem contractual..."
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                    Actividad del Plan de Trabajo (WBS) *
-                  </label>
-                  <CreatableSelect
-                    options={tasks.map((t) => ({
-                      id: t.id,
-                      name: `${t.code} - ${t.name}`,
-                      code: t.code
-                    }))}
-                    value={form.taskId}
-                    onChange={(val) => handleTaskChange(val)}
-                    placeholder="Seleccionar actividad WBS..."
-                    isClearable={true}
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                    Técnico / Inspector *
-                  </label>
-                  <SmartEmployeeSelect
-                    value={form.userId}
-                    onChange={(empId) => setForm({ ...form, userId: empId })}
-                    showHourlyCostBadge={true}
-                    isHeightTask={(() => {
-                      const selTask = tasks.find((t) => t.id === form.taskId);
-                      const taskName = (selTask?.name || '').toLowerCase();
-                      return (
-                        taskName.includes('pilona') ||
-                        taskName.includes('altura') ||
-                        taskName.includes('torre') ||
-                        taskName.includes('polea') ||
-                        taskName.includes('cable') ||
-                        taskName.includes('balanc')
-                      );
-                    })()}
-                    placeholder="Seleccionar técnico..."
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                    Fecha de Jornada *
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={form.date}
-                    onChange={(e) => setForm({ ...form, date: e.target.value })}
-                    className="w-full text-xs px-3 py-2 border rounded-lg border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                    Horas Ejecutadas *
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="16"
-                    required
-                    value={form.hours || ''}
-                    placeholder="0"
-                    onChange={(e) => setForm({ ...form, hours: Number(e.target.value) })}
-                    className="w-full text-xs px-3 py-2 border rounded-lg border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
-                  />
-                </div>
-                <div className="flex flex-col justify-end">
-                  <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer pb-2">
-                    <input
-                      type="checkbox"
-                      checked={form.isEndTask}
-                      onChange={(e) => setForm({ ...form, isEndTask: e.target.checked })}
-                      className="rounded border-slate-300 text-[#00668F]"
-                    />
-                    <span>¿Es Inspección END / NDT?</span>
-                  </label>
-                </div>
-              </div>
-
-              {/* SECCIÓN CONDICIONAL: REGLA DE NEGOCIO CERTIFICACIÓN END NIVEL I / II */}
-              {form.isEndTask && (
-                <div className="p-3 bg-blue-50/70 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800/50 rounded-xl space-y-2">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1.5 text-xs font-bold text-[#00668F]">
-                      <Award className="w-4 h-4" />
-                      <span>Validación de Competencia END en HR (ASNT / ISO 9712)</span>
-                    </div>
-                    <div className="w-56 shrink-0">
-                      <CreatableSelect
-                        value={
-                          form.endMethod === 'MRT' ? 'MRT (Magneto-inductivo)' :
-                          form.endMethod === 'UT' ? 'UT (Ultrasonido)' :
-                          form.endMethod === 'PT' ? 'PT (Tintas Penetrantes)' :
-                          form.endMethod === 'MT' ? 'MT (Partículas Magnéticas)' :
-                          form.endMethod === 'VT' ? 'VT (Visual)' :
-                          form.endMethod
-                        }
-                        onChange={(val) => {
-                          const method = val.split(' ')[0] as any;
-                          setForm({ ...form, endMethod: method });
-                        }}
-                        options={[
-                          'MRT (Magneto-inductivo)',
-                          'UT (Ultrasonido)',
-                          'PT (Tintas Penetrantes)',
-                          'MT (Partículas Magnéticas)',
-                          'VT (Visual)',
-                        ]}
-                        placeholder="Método END..."
-                        
-                        allowCustomText={false}
-                        inputClassName="text-[11px] font-bold px-2 py-1 border rounded bg-white dark:bg-slate-800 border-blue-300"
-                      />
-                    </div>
-                  </div>
-
-                  {certValidation.valid ? (
-                    <div className="flex items-start gap-2 text-xs text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 p-2.5 rounded-lg border border-emerald-200">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                      <div>
-                        <span className="font-bold">{certValidation.level} VIGENTE</span>
-                        <p className="text-[11px] mt-0.5">{certValidation.reason}</p>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="flex items-start gap-2 text-xs text-red-800 dark:text-red-300 bg-red-50 dark:bg-red-950/40 p-2.5 rounded-lg border border-red-300">
-                      <AlertTriangle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
-                      <div>
-                        <span className="font-bold">BLOQUEO DE SEGURIDAD EN CALIDAD</span>
-                        <p className="text-[11px] mt-0.5">{certValidation.reason}</p>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* SECCIÓN GEOLOCALIZACIÓN NATIVA EN CAMPO / MONTAÑA */}
-              <div className="p-2.5 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700/60 flex items-center justify-between text-xs">
-                <div className="flex items-center gap-2">
-                  <MapPin className="w-4 h-4 text-emerald-600" />
-                  <div>
-                    <span className="font-semibold text-slate-800 dark:text-slate-200 block">GPS Nativo en Montaña</span>
-                    <span className="text-[11px] text-slate-500 font-mono">
-                      {capturedGps ? `${capturedGps.latitude}, ${capturedGps.longitude} (±${capturedGps.accuracyMeters}m)` : gpsStatus}
-                    </span>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={captureGpsLocation}
-                  className="px-2 py-1 text-[11px] font-medium text-[#00668F] hover:underline"
-                >
-                  Recapturar
-                </button>
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Descripción Técnica de las Actividades Ejecutadas
-                </label>
-                <textarea
-                  rows={2}
-                  required
-                  value={form.workDescription}
-                  onChange={(e) => setForm({ ...form, workDescription: e.target.value })}
-                  placeholder="Detalla las torres intervenidas, metraje de cable o componentes regulados..."
-                  className="w-full text-xs px-3 py-2 border rounded-lg border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={form.isEndTask && !certValidation.valid}
-                  className="px-5 py-2 text-xs font-semibold text-white bg-[#00668F] hover:bg-[#005273] rounded-lg shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  Guardar Horas Auditadas
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Modal Confirmación de Eliminación de Reporte de Horas */}
-      <ConfirmDeleteModal
-        isOpen={Boolean(entryToDelete)}
-        title="¿Eliminar Reporte de Horas?"
-        itemName={entryToDelete ? `${entryToDelete.userName} - ${entryToDelete.hours} hrs (${entryToDelete.date})` : ''}
-        description="Esta acción eliminará el registro de horas técnicas y su auditoría de campo de este proyecto. ¿Confirmas la eliminación?"
-        requireConfirmWord={true}
-        confirmWord="BORRAR"
-        confirmText="Eliminar Reporte"
-        onConfirm={() => {
-          if (entryToDelete) {
-            const task = tasks.find((t) => t.id === entryToDelete.taskId);
-            if (task && onUpdateTask) {
-              const removedHours = Number(entryToDelete.hours) || 0;
-              const currentActual = task.actualHours || 0;
-              const updatedActual = Math.max(0, currentActual - removedHours);
-              const updates: Partial<WBSTask> = {
-                actualHours: updatedActual,
-              };
-              if (task.progressMethod === 'hours') {
-                const planned = task.plannedHours || (task.durationDays * 8) || 1;
-                const newProgress = Math.min(100, Math.round((updatedActual / planned) * 100));
-                updates.progressPct = newProgress;
-                if (newProgress === 0) {
-                  updates.status = 'pending';
-                }
+      <HojaHorasModals
+        project={project}
+        tasks={tasks}
+        isModalOpen={isModalOpen}
+        setIsModalOpen={setIsModalOpen}
+        form={form}
+        setForm={setForm}
+        handleTaskChange={handleTaskChange}
+        handleSaveEntry={handleSaveEntry}
+        certValidation={certValidation}
+        capturedGps={capturedGps}
+        gpsStatus={gpsStatus}
+        captureGpsLocation={captureGpsLocation}
+        entryToDelete={entryToDelete}
+        setEntryToDelete={setEntryToDelete}
+        onConfirmDeleteEntry={(entry) => {
+          const task = tasks.find((t) => t.id === entry.taskId);
+          if (task && onUpdateTask) {
+            const removedHours = Number(entry.hours) || 0;
+            const currentActual = task.actualHours || 0;
+            const updatedActual = Math.max(0, currentActual - removedHours);
+            const updates: Partial<WBSTask> = {
+              actualHours: updatedActual,
+            };
+            if (task.progressMethod === 'hours') {
+              const planned = task.plannedHours || (task.durationDays * 8) || 1;
+              const newProgress = Math.min(100, Math.round((updatedActual / planned) * 100));
+              updates.progressPct = newProgress;
+              if (newProgress === 0) {
+                updates.status = 'pending';
               }
-              onUpdateTask(task.id, updates);
             }
-
-            const updated = entries.filter((e) => e.id !== entryToDelete.id);
-            setEntries(updated);
-            if (onUpdateProject) {
-              onUpdateProject({ timesheetEntries: updated } as any);
-            }
-            setEntryToDelete(null);
+            onUpdateTask(task.id, updates);
           }
-        }}
-        onCancel={() => setEntryToDelete(null)}
-      />
 
-      {/* Modal Detalle Completo de Horas */}
-      <DetailModal
-        isOpen={Boolean(selectedEntryDetail)}
-        title={selectedEntryDetail ? `Reporte de Horas: ${selectedEntryDetail.userName}` : 'Ficha de Registro'}
-        subtitle={selectedEntryDetail ? `Fecha: ${selectedEntryDetail.date} | Proyecto: ${project.name}` : ''}
-        badge={selectedEntryDetail ? {
-          label: selectedEntryDetail.isEndTask ? `END: ${selectedEntryDetail.inspectorCertLevel}` : 'Montaje STC',
-          color: selectedEntryDetail.isEndTask ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-slate-50 text-slate-700 border-slate-200'
-        } : undefined}
-        onClose={() => setSelectedEntryDetail(null)}
-        fields={selectedEntryDetail ? [
-          { label: 'Técnico / Inspector', value: selectedEntryDetail.userName },
-          { label: 'Rol / Cargo', value: selectedEntryDetail.userRole },
-          { label: 'Paquete de Trabajo (WBS)', value: selectedEntryDetail.taskName, colSpan: 2 },
-          { label: 'Horas Trabajadas', value: `${selectedEntryDetail.hours} hrs`, isMono: true },
-          { label: 'Fecha de Ejecución', value: selectedEntryDetail.date },
-          { label: 'Es Actividad END / NDT', value: selectedEntryDetail.isEndTask ? `SÍ (${selectedEntryDetail.endMethod})` : 'No (Mecánica general)' },
-          { label: 'Nivel Certificación HR', value: selectedEntryDetail.inspectorCertLevel || 'N/A' },
-          { label: 'Coordenadas GPS', value: selectedEntryDetail.geolocation ? `${selectedEntryDetail.geolocation.latitude}, ${selectedEntryDetail.geolocation.longitude}` : 'Sin captura GPS', isMono: true },
-          { label: 'Descripción Técnica', value: selectedEntryDetail.workDescription, colSpan: 2 },
-        ] : []}
+          const updated = entries.filter((e) => e.id !== entry.id);
+          setEntries(updated);
+          if (onUpdateProject) {
+            onUpdateProject({ timesheetEntries: updated } as any);
+          }
+          setEntryToDelete(null);
+        }}
+        selectedEntryDetail={selectedEntryDetail}
+        setSelectedEntryDetail={setSelectedEntryDetail}
       />
     </div>
   );

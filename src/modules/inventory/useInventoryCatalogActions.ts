@@ -1,0 +1,260 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { Product, DispatchRemission, StockBalance, WarehouseTransfer } from '../../types';
+import { subscribeGranularCollection } from '../../core/services/bloqueB2Repositories';
+import { createSystemBackup } from '../../core/services/backupService';
+import { syncInventoryToCloud } from '../../core/services/firestoreSyncService';
+import { ProductFormState } from './components/InventoryProductFormModal';
+
+interface UseInventoryCatalogActionsParams {
+  products: Product[];
+  remissions: DispatchRemission[];
+  currentUser: any;
+  isClearInventoryModalOpen: boolean;
+  clearInventory: () => void;
+  setAllProducts: (products: Product[]) => void;
+  createProduct: (p: any) => void;
+  updateProduct: (id: string, updates: any) => void;
+  recordInventoryAuditLog: (log: any) => Promise<any>;
+  notify: (type: 'urgent' | 'warning' | 'info' | 'success', title: string, message: string) => void;
+}
+
+const INITIAL_PROD_FORM: ProductFormState = {
+  sku: '',
+  name: '',
+  category: 'Repuestos y Componentes',
+  unit: 'unid',
+  costPriceUSD: 0,
+  costPriceCOP: 0,
+  realStock: 0,
+  reservedStock: 0,
+  availableStock: 0,
+  minStock: 0,
+  isCriticalSpare: false,
+  isHomologatedITK: true,
+  locationName: 'Bodega Principal - Guarne',
+  shelf: '',
+  observations: '',
+  physicalState: 'solido',
+  safetyDataSheetUrl: '',
+  technicalDataSheetUrl: '',
+  calibrationInfo: '',
+  purchaseDate: '',
+};
+
+export function useInventoryCatalogActions({
+  products,
+  remissions,
+  currentUser,
+  isClearInventoryModalOpen,
+  clearInventory,
+  setAllProducts,
+  createProduct,
+  updateProduct,
+  recordInventoryAuditLog,
+  notify,
+}: UseInventoryCatalogActionsParams) {
+  const [isProductModalOpen, setIsProductModalOpen] = useState(false);
+  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [prodForm, setProdForm] = useState<ProductFormState>(INITIAL_PROD_FORM);
+
+  const baselineProductsRef = useRef<Map<string, number>>(new Map());
+  useEffect(() => {
+    if (baselineProductsRef.current.size === 0 && products.length > 0) {
+      const map = new Map<string, number>();
+      products.forEach((p) => map.set(p.id, p.availableStock));
+      baselineProductsRef.current = map;
+    }
+  }, [products]);
+
+  const [stockBalances, setStockBalances] = useState<StockBalance[]>([]);
+  const [warehouseTransfers, setWarehouseTransfers] = useState<WarehouseTransfer[]>([]);
+  const [metrologyCalibrations, setMetrologyCalibrations] = useState<
+    Array<{
+      id: string;
+      name: string;
+      serial: string;
+      validUntil: string;
+      asFoundStatus: 'en_tolerancia' | 'fuera_tolerancia';
+    }>
+  >([]);
+
+  useEffect(() => {
+    const unsubMetrology = subscribeGranularCollection<{
+      id: string;
+      name: string;
+      serial: string;
+      validUntil: string;
+      asFoundStatus: 'en_tolerancia' | 'fuera_tolerancia';
+    }>('metrology_calibrations', setMetrologyCalibrations);
+    return () => unsubMetrology();
+  }, []);
+
+  useEffect(() => {
+    if (!isClearInventoryModalOpen) return;
+    const unsubBalances = subscribeGranularCollection<StockBalance>('stock_balances', setStockBalances);
+    const unsubTransfers = subscribeGranularCollection<WarehouseTransfer>('warehouse_transfers', setWarehouseTransfers);
+    return () => {
+      unsubBalances();
+      unsubTransfers();
+    };
+  }, [isClearInventoryModalOpen]);
+
+  const isAuthorizedToClear = currentUser?.role === 'admin_sistemas' || currentUser?.role === 'gerente_general';
+  const hasActiveStockBalances = stockBalances.some((sb) => (sb.quantity || 0) > 0 || (sb.reservedQty || 0) > 0);
+  const hasInTransitTransfers = warehouseTransfers.some((wt) => wt.status === 'en_transito');
+  const hasOpenRemissions = (remissions || []).some((r) => r.status === 'en_campo' || r.status === 'retornado_parcial');
+
+  const handleConfirmClear = async () => {
+    if (!isAuthorizedToClear) {
+      notify('urgent', 'Acceso Denegado', 'Solo Administrador de Sistemas o Gerencia General puede vaciar el inventario.');
+      return;
+    }
+    if (hasActiveStockBalances || hasInTransitTransfers || hasOpenRemissions) {
+      notify('urgent', 'Vaciado Bloqueado', 'Existen saldos activos, traslados en tránsito o remisiones abiertas en campo.');
+      return;
+    }
+
+    const previousCount = products.length;
+    await createSystemBackup(
+      'inventory',
+      `Respaldo previo al vaciado total de catálogo (${previousCount} artículos)`,
+      products,
+      currentUser?.id || 'system',
+      currentUser?.name || 'Administrador'
+    ).catch((err) => console.warn('Error generando respaldo previo:', err));
+
+    clearInventory();
+    baselineProductsRef.current.clear();
+    syncInventoryToCloud([], currentUser?.id).catch(console.warn);
+
+    await recordInventoryAuditLog({
+      productId: 'CATALOG-ALL',
+      productSku: 'CLEAR-ALL',
+      productName: `Vaciado Total de Catálogo (${previousCount} artículos eliminados)`,
+      userId: currentUser?.id || 'USR-001',
+      userName: currentUser?.name || 'Administrador',
+      userEmail: currentUser?.email || 'almacen@inteckno.com',
+      source: 'erp_web',
+      previousStock: previousCount,
+      newStock: 0,
+      delta: -previousCount,
+      reason: 'Vaciado total del inventario autorizado mediante verificación de seguridad Poka-Yoke.',
+    });
+
+    notify('success', 'Inventario Vaciado', 'Se han eliminado correctamente todos los artículos del catálogo.');
+  };
+
+  const handleImportProducts = async (newProducts: Product[], isReplace: boolean, fileName: string) => {
+    let finalProducts: Product[];
+    if (isReplace) {
+      finalProducts = newProducts;
+    } else {
+      const existingSkuMap = new Map(products.map((p) => [p.sku.toUpperCase(), p]));
+      newProducts.forEach((np) => {
+        existingSkuMap.set(np.sku.toUpperCase(), np);
+      });
+      finalProducts = Array.from(existingSkuMap.values());
+    }
+
+    setAllProducts(finalProducts);
+    const newMap = new Map<string, number>();
+    finalProducts.forEach((p) => newMap.set(p.id, p.availableStock));
+    baselineProductsRef.current = newMap;
+
+    await syncInventoryToCloud(finalProducts, currentUser?.id).catch((err) => {
+      console.warn('[Inventario] Error persistiendo catálogo particionado:', err);
+    });
+
+    await recordInventoryAuditLog({
+      productId: 'CATALOG-ALL',
+      productSku: 'IMPORT-EXCEL',
+      productName: `Carga de Excel (${finalProducts.length} artículos totales)`,
+      userId: currentUser?.id || 'USR-001',
+      userName: currentUser?.name || 'Administrador',
+      userEmail: currentUser?.email || 'almacen@inteckno.com',
+      source: 'erp_web',
+      previousStock: products.length,
+      newStock: finalProducts.length,
+      delta: finalProducts.length - products.length,
+      reason: `Importación directa de archivo Excel "${fileName}" (${newProducts.length} filas procesadas)`,
+    });
+
+    notify(
+      'success',
+      'Catálogo Actualizado',
+      `Se incorporaron exitosamente ${newProducts.length} artículos al inventario del ERP.`
+    );
+  };
+
+  const handleSaveProduct = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!prodForm.sku || !prodForm.name) return;
+
+    if (editingProduct) {
+      updateProduct(editingProduct.id, {
+        ...prodForm,
+        availableStock: Math.max(0, prodForm.realStock - prodForm.reservedStock),
+      });
+      setEditingProduct(null);
+    } else {
+      createProduct({
+        ...prodForm,
+        availableStock: Math.max(0, prodForm.realStock - prodForm.reservedStock),
+      });
+    }
+
+    setIsProductModalOpen(false);
+  };
+
+  const handleOpenEditProduct = (prod: Product) => {
+    setEditingProduct(prod);
+    setProdForm({
+      sku: prod.sku,
+      name: prod.name,
+      category: prod.category,
+      unit: prod.unit,
+      costPriceUSD: prod.costPriceUSD,
+      costPriceCOP: prod.costPriceCOP,
+      realStock: prod.realStock,
+      reservedStock: prod.reservedStock,
+      availableStock: prod.availableStock,
+      minStock: prod.minStock,
+      isCriticalSpare: prod.isCriticalSpare,
+      isHomologatedITK: prod.isHomologatedITK,
+      locationName: prod.locationName,
+      shelf: prod.shelf,
+      observations: prod.observations || '',
+      physicalState: prod.physicalState || 'solido',
+      safetyDataSheetUrl: prod.safetyDataSheetUrl || '',
+      technicalDataSheetUrl: prod.technicalDataSheetUrl || '',
+      calibrationInfo: prod.calibrationInfo || '',
+      purchaseDate: prod.purchaseDate || '',
+    });
+    setIsProductModalOpen(true);
+  };
+
+  const openNewProduct = () => {
+    setEditingProduct(null);
+    setProdForm({ ...INITIAL_PROD_FORM, locationName: '' });
+    setIsProductModalOpen(true);
+  };
+
+  return {
+    isProductModalOpen,
+    setIsProductModalOpen,
+    editingProduct,
+    setEditingProduct,
+    prodForm,
+    setProdForm,
+    metrologyCalibrations,
+    isAuthorizedToClear,
+    hasActiveStockBalances,
+    hasInTransitTransfers,
+    hasOpenRemissions,
+    handleConfirmClear,
+    handleImportProducts,
+    handleSaveProduct,
+    handleOpenEditProduct,
+    openNewProduct,
+  };
+}

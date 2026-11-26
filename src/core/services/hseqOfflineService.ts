@@ -1,17 +1,25 @@
 /**
  * hseqOfflineService.ts
- * Servicio PWA Offline con IndexedDB nativo para Permisos de Seguridad (ARO) en obra.
- * Guarda localmente cuando no hay señal y sincroniza con Firebase al detectar conexión.
- * CERO Mock Data.
+ * Servicio PWA Offline para Permisos de Trabajo (work_permits) en obra.
+ * Erradica el split-brain hseq_permits -> work_permits y usa offlineOutboxService ('ARO_ATS').
+ * Mantiene lectura de IndexedDB solo para migración de borradores previos.
+ * CERO Mock Data y CERO undefined en Firestore.
  */
 
+import { WorkPermit } from '../../types/hseq';
 import { HSEQAroPermit } from '../../types/ProjectSchema';
-import { getFirebaseDb } from './firebaseClient';
-import { doc, setDoc } from 'firebase/firestore';
+import { saveGranularRecord } from './bloqueB2Repositories';
+import { enqueueOfflineAction } from '../storage/offlineOutboxService';
 
 const DB_NAME = 'inteckno_hseq_db';
 const STORE_NAME = 'offline_permits';
 const DB_VERSION = 1;
+
+export type StoredPermitRecord = WorkPermit | HSEQAroPermit;
+
+export function sanitizePermitPayload<T>(payload: T): T {
+  return JSON.parse(JSON.stringify(payload)) as T;
+}
 
 function openDB(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -35,14 +43,15 @@ function openDB(): Promise<IDBDatabase> {
 }
 
 /**
- * Guarda un permiso en IndexedDB localmente (para trabajo offline en sitio)
+ * Guarda un permiso en IndexedDB localmente (respaldo y compatibilidad de migración).
  */
-export async function savePermitOffline(permit: HSEQAroPermit): Promise<void> {
+export async function savePermitOffline(permit: StoredPermitRecord): Promise<void> {
+  const cleanPermit = sanitizePermitPayload(permit);
   const db = await openDB();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, 'readwrite');
     const store = tx.objectStore(STORE_NAME);
-    const req = store.put(permit);
+    const req = store.put(cleanPermit);
 
     req.onsuccess = () => resolve();
     req.onerror = () => reject(req.error);
@@ -50,9 +59,9 @@ export async function savePermitOffline(permit: HSEQAroPermit): Promise<void> {
 }
 
 /**
- * Obtiene todos los permisos de un proyecto almacenados en IndexedDB
+ * Obtiene todos los permisos de un proyecto almacenados en IndexedDB (incluye migración previa).
  */
-export async function getOfflinePermitsByProject(projectId: string): Promise<HSEQAroPermit[]> {
+export async function getOfflinePermitsByProject(projectId: string): Promise<StoredPermitRecord[]> {
   try {
     const db = await openDB();
     return new Promise((resolve, reject) => {
@@ -61,7 +70,7 @@ export async function getOfflinePermitsByProject(projectId: string): Promise<HSE
       const req = store.getAll();
 
       req.onsuccess = () => {
-        const all: HSEQAroPermit[] = req.result || [];
+        const all: StoredPermitRecord[] = req.result || [];
         resolve(all.filter((p) => p.projectId === projectId));
       };
       req.onerror = () => reject(req.error);
@@ -73,15 +82,58 @@ export async function getOfflinePermitsByProject(projectId: string): Promise<HSE
 }
 
 /**
- * Sincroniza permisos pendientes de IndexedDB a Firebase Cloud Firestore
+ * Guarda un permiso en `work_permits` si hay red, o lo encola en `'ARO_ATS'` si está offline.
  */
-export async function syncOfflinePermitsToFirebase(projectId: string): Promise<number> {
-  if (!navigator.onLine) {
-    return 0; // Seguimos offline
+export async function saveOrEnqueueWorkPermit(
+  permit: WorkPermit,
+  actorName?: string,
+  actorUserId?: string
+): Promise<'synced' | 'queued'> {
+  const cleanPermit = sanitizePermitPayload(permit);
+
+  if (typeof navigator !== 'undefined' && navigator.onLine) {
+    const syncedRecord: WorkPermit = sanitizePermitPayload({
+      ...cleanPermit,
+      syncedToFirebase: true,
+      isOfflineDraft: false,
+      syncedAt: new Date().toISOString(),
+    });
+    await saveGranularRecord(
+      'work_permits',
+      syncedRecord,
+      actorName,
+      'EMITIR_PERMISO_ARO',
+      actorUserId
+    );
+    await savePermitOffline(syncedRecord);
+    return 'synced';
   }
 
-  const firestore = getFirebaseDb();
-  if (!firestore) return 0;
+  const queuedRecord: WorkPermit = sanitizePermitPayload({
+    ...cleanPermit,
+    syncedToFirebase: false,
+    isOfflineDraft: true,
+  });
+  await enqueueOfflineAction(
+    'ARO_ATS',
+    queuedRecord as unknown as Record<string, unknown>
+  );
+  await savePermitOffline(queuedRecord);
+  return 'queued';
+}
+
+/**
+ * Migra y sincroniza permisos pendientes de IndexedDB hacia `work_permits` en Firestore.
+ * Nunca escribe en la ruta legacy `stc_projects/{id}/hseq_permits`.
+ */
+export async function syncOfflinePermitsToFirebase(
+  projectId: string,
+  actorName?: string,
+  actorUserId?: string
+): Promise<number> {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    return 0;
+  }
 
   const localPermits = await getOfflinePermitsByProject(projectId);
   const pending = localPermits.filter((p) => !p.syncedToFirebase);
@@ -89,24 +141,23 @@ export async function syncOfflinePermitsToFirebase(projectId: string): Promise<n
   let syncedCount = 0;
   for (const permit of pending) {
     try {
-      const docRef = doc(firestore, `stc_projects/${projectId}/hseq_permits/${permit.id}`);
-      await setDoc(docRef, {
+      const migratedPayload = sanitizePermitPayload({
         ...permit,
         syncedToFirebase: true,
         isOfflineDraft: false,
         syncedAt: new Date().toISOString(),
       });
-
-      // Actualizar localmente en IndexedDB
-      await savePermitOffline({
-        ...permit,
-        syncedToFirebase: true,
-        isOfflineDraft: false,
-      });
-
+      await saveGranularRecord(
+        'work_permits',
+        migratedPayload,
+        actorName,
+        'SINCRONIZAR_PERMISO_ARO',
+        actorUserId
+      );
+      await savePermitOffline(migratedPayload);
       syncedCount++;
     } catch (err) {
-      console.warn(`No se pudo sincronizar permiso ${permit.id}:`, err);
+      console.warn(`No se pudo sincronizar permiso ${permit.id} a work_permits:`, err);
     }
   }
 

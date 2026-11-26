@@ -626,8 +626,15 @@ export async function queryLiveSecopTenders(keyword: string = ''): Promise<Globa
     let whereClause = "(descripci_n_del_procedimiento like '%cable aereo%' or descripci_n_del_procedimiento like '%teleferico%' or descripci_n_del_procedimiento like '%transmicable%' or descripci_n_del_procedimiento like '%mio cable%' or descripci_n_del_procedimiento like '%metrocable%' or descripci_n_del_procedimiento like '%megacable%' or descripci_n_del_procedimiento like '%funicular%') and urlproceso is not null";
     
     if (searchFilter && searchFilter !== 'todos' && searchFilter !== 'todas') {
-      const safeWord = searchFilter.replace(/['%]/g, '');
-      whereClause = `(descripci_n_del_procedimiento like '%${safeWord}%') and (descripci_n_del_procedimiento like '%cable aereo%' or descripci_n_del_procedimiento like '%teleferico%' or descripci_n_del_procedimiento like '%transmicable%' or descripci_n_del_procedimiento like '%funicular%') and urlproceso is not null`;
+      const safeWord = searchFilter
+        .replace(/['"%\\;()]/g, '')
+        .replace(/\b(or|and|not|like|select|union|drop|where|order|group|having|limit)\b/gi, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 80);
+      if (safeWord) {
+        whereClause = `(descripci_n_del_procedimiento like '%${safeWord}%') and (descripci_n_del_procedimiento like '%cable aereo%' or descripci_n_del_procedimiento like '%teleferico%' or descripci_n_del_procedimiento like '%transmicable%' or descripci_n_del_procedimiento like '%funicular%') and urlproceso is not null`;
+      }
     }
 
     const params = new URLSearchParams({

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   FileEdit, 
   Plus, 
@@ -15,8 +15,18 @@ import {
 import { Project } from '../../../../types';
 import { ProjectChangeOrder } from '../../../../types/ProjectSchema';
 import { formatCOP, formatUSD } from '../../../../core/services/trmService';
+import { useErp } from '../../../../core/storage/erpStore';
 import { ConfirmDeleteModal } from '../../../../components/common/ConfirmDeleteModal';
 import { DetailModal } from '../../../../components/common/DetailModal';
+import { EntityCommentsPanel } from '../../../../components/common/EntityCommentsPanel';
+
+const ALLOWED_SOD_ROLES = new Set([
+  'admin_sistemas',
+  'gerente_general',
+  'gerente_administrativa',
+  'gerente_proyectos',
+  'lider_proyectos',
+]);
 
 interface TabOrdenesCambioProps {
   project: Project;
@@ -29,13 +39,24 @@ export const TabOrdenesCambio: React.FC<TabOrdenesCambioProps> = ({
   currentTrm,
   onUpdateProject 
 }) => {
+  const { currentUser } = useErp();
+  const canApproveChangeOrder = Boolean(currentUser?.role && ALLOWED_SOD_ROLES.has(currentUser.role));
+
   const [orders, setOrders] = useState<ProjectChangeOrder[]>(() => {
     return (project as any).changeOrders || [];
   });
+
+  useEffect(() => {
+    setOrders(Array.isArray((project as any).changeOrders) ? (project as any).changeOrders : []);
+  }, [project.id, (project as any).changeOrders]);
+
   const [showModal, setShowModal] = useState<boolean>(false);
   const [msg, setMsg] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
   const [orderToDelete, setOrderToDelete] = useState<ProjectChangeOrder | null>(null);
   const [selectedOrderDetail, setSelectedOrderDetail] = useState<ProjectChangeOrder | null>(null);
+  const [approveTargetId, setApproveTargetId] = useState<string | null>(null);
+  const [approveActNo, setApproveActNo] = useState<string>('');
+  const [approveDate, setApproveDate] = useState<string>(() => new Date().toISOString().split('T')[0]);
 
   // Form State (inicia limpio para que el usuario ingrese el código del otrosí o lo deje autogenerar al guardar)
   const [orderNumber, setOrderNumber] = useState<string>('');
@@ -43,7 +64,7 @@ export const TabOrdenesCambio: React.FC<TabOrdenesCambioProps> = ({
   const [justification, setJustification] = useState<string>('');
   const [amountAddedCOP, setAmountAddedCOP] = useState<string>('');
   const [amountAddedUSD, setAmountAddedUSD] = useState<string>('');
-  const [daysAdded, setDaysAdded] = useState<string>('0');
+  const [daysAdded, setDaysAdded] = useState<string>('');
   const [clientApprovalActNo, setClientApprovalActNo] = useState<string>('');
 
   const handleCreateChangeOrder = (e: React.FormEvent) => {
@@ -56,7 +77,13 @@ export const TabOrdenesCambio: React.FC<TabOrdenesCambioProps> = ({
     const cop = Number(amountAddedCOP) || 0;
     const usd = Number(amountAddedUSD) || (cop > 0 ? Math.round(cop / currentTrm) : 0);
     const days = Number(daysAdded) || 0;
-    const isApproved = Boolean(clientApprovalActNo.trim());
+    const isApproved = Boolean(clientApprovalActNo.trim()) && canApproveChangeOrder;
+    if (clientApprovalActNo.trim() && !canApproveChangeOrder) {
+      setMsg({
+        text: 'Segregación de Funciones (SoD): Su rol no tiene permisos para aprobar directamente un Otrosí. Se registrará como propuesta en trámite.',
+        type: 'error',
+      });
+    }
     const finalOrderNumber = orderNumber.trim() || `ADD-${String(orders.length + 1).padStart(3, '0')}`;
 
     const newOrder: ProjectChangeOrder = {
@@ -68,8 +95,8 @@ export const TabOrdenesCambio: React.FC<TabOrdenesCambioProps> = ({
       amountAddedCOP: cop,
       amountAddedUSD: usd,
       daysAdded: days,
-      requestedBy: 'Dirección de Proyectos STC',
-      approvedByClient: clientApprovalActNo.trim() || 'Pendiente Firma',
+      requestedBy: currentUser?.name || 'Dirección de Proyectos STC',
+      approvedByClient: isApproved ? clientApprovalActNo.trim() : 'Pendiente Firma',
       approvalDate: isApproved ? new Date().toISOString().split('T')[0] : '',
       status: isApproved ? 'aprobada' : 'propuesta',
       createdAt: new Date().toISOString(),
@@ -80,13 +107,12 @@ export const TabOrdenesCambio: React.FC<TabOrdenesCambioProps> = ({
 
     // If approved, update project budget, contractAmount, offerBudget and end date
     if (isApproved && onUpdateProject) {
-      const currentPV =
-        (project as any).contractValueCOP ||
-        (project as any).totalBudgetCOP ||
-        project.contractAmount ||
-        project.budgetPV ||
-        0;
+      const currentPV = project.budgetPV || 0;
       const currentContract = project.contractAmount || currentPV;
+      const existingOffer = (project as any).offerBudget;
+      const totalApprovedCOP = updatedOrders
+        .filter(o => o.status === 'aprobada')
+        .reduce((s, o) => s + (Number(o.amountAddedCOP) || 0), 0);
       let newEndDate = project.endDate;
       if (days > 0) {
         const baseDate = project.endDate ? new Date(project.endDate) : new Date();
@@ -97,12 +123,15 @@ export const TabOrdenesCambio: React.FC<TabOrdenesCambioProps> = ({
       onUpdateProject({
         budgetPV: currentPV + cop,
         contractAmount: currentContract + cop,
+        ...(existingOffer && typeof existingOffer === 'object' && !Array.isArray(existingOffer)
+          ? { offerBudget: { ...existingOffer, changeOrdersApprovedCOP: totalApprovedCOP } }
+          : {}),
         endDate: newEndDate,
-        changeOrders: updatedOrders as any
+        changeOrders: updatedOrders as any,
       } as any);
     } else if (onUpdateProject) {
       onUpdateProject({
-        changeOrders: updatedOrders as any
+        changeOrders: updatedOrders as any,
       } as any);
     }
 
@@ -117,33 +146,55 @@ export const TabOrdenesCambio: React.FC<TabOrdenesCambioProps> = ({
     setJustification('');
     setAmountAddedCOP('');
     setAmountAddedUSD('');
-    setDaysAdded('0');
+    setDaysAdded('');
     setClientApprovalActNo('');
     setOrderNumber('');
   };
 
-  const handleApproveOrder = (orderId: string) => {
-    const act = prompt('Ingrese el número de acta o referencia firmada por el cliente:');
-    if (!act) return;
+  const handleOpenApproveModal = (orderId: string) => {
+    if (!canApproveChangeOrder) {
+      setMsg({
+        text: 'Segregación de Funciones (SoD): Solo Dirección General, Gerencia Administrativa/Proyectos, Líder de Proyectos o Admin Sistemas pueden aprobar Otrosíes.',
+        type: 'error',
+      });
+      return;
+    }
+    setApproveTargetId(orderId);
+    setApproveActNo('');
+    setApproveDate(new Date().toISOString().split('T')[0]);
+  };
+
+  const handleConfirmApproveOrder = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!approveTargetId || !canApproveChangeOrder) return;
+    const act = approveActNo.trim();
+    if (!act || !approveDate) {
+      setMsg({ text: 'Debe ingresar el número de acta y la fecha de aprobación.', type: 'error' });
+      return;
+    }
 
     const updatedOrders = orders.map(o => {
-      if (o.id === orderId) {
+      if (o.id === approveTargetId) {
         return {
           ...o,
           status: 'aprobada' as const,
           approvedByClient: act,
-          approvalDate: new Date().toISOString().split('T')[0]
+          approvalDate: approveDate,
         };
       }
       return o;
     });
 
     setOrders(updatedOrders);
-    const targetOrder = updatedOrders.find(o => o.id === orderId);
+    const targetOrder = updatedOrders.find(o => o.id === approveTargetId);
 
     if (targetOrder && onUpdateProject) {
       const currentPV = project.budgetPV || 0;
       const currentContract = project.contractAmount || currentPV;
+      const existingOffer = (project as any).offerBudget;
+      const totalApprovedCOP = updatedOrders
+        .filter(o => o.status === 'aprobada')
+        .reduce((s, o) => s + (Number(o.amountAddedCOP) || 0), 0);
       let newEndDate = project.endDate;
       if (targetOrder.daysAdded > 0 && project.endDate) {
         const d = new Date(project.endDate);
@@ -154,12 +205,17 @@ export const TabOrdenesCambio: React.FC<TabOrdenesCambioProps> = ({
       onUpdateProject({
         budgetPV: currentPV + targetOrder.amountAddedCOP,
         contractAmount: currentContract + targetOrder.amountAddedCOP,
+        ...(existingOffer && typeof existingOffer === 'object' && !Array.isArray(existingOffer)
+          ? { offerBudget: { ...existingOffer, changeOrdersApprovedCOP: totalApprovedCOP } }
+          : {}),
         endDate: newEndDate,
-        changeOrders: updatedOrders as any
+        changeOrders: updatedOrders as any,
       } as any);
     }
 
-    setMsg({ text: `Orden aprobada exitosamente y presupuesto base ajustado.`, type: 'success' });
+    setApproveTargetId(null);
+    setApproveActNo('');
+    setMsg({ text: 'Orden aprobada exitosamente y presupuesto base ajustado.', type: 'success' });
   };
 
   const totalAdditionalCOP = orders
@@ -349,8 +405,15 @@ export const TabOrdenesCambio: React.FC<TabOrdenesCambioProps> = ({
                       <div className="flex items-center justify-end gap-1">
                         {order.status === 'propuesta' && (
                           <button
-                            onClick={() => handleApproveOrder(order.id)}
-                            className="px-2 py-1 text-xs font-semibold text-emerald-700 bg-emerald-50 dark:bg-emerald-950/30 hover:bg-emerald-100 rounded-lg transition-colors border border-emerald-300"
+                            type="button"
+                            onClick={() => handleOpenApproveModal(order.id)}
+                            disabled={!canApproveChangeOrder}
+                            title={canApproveChangeOrder ? 'Aprobar Otrosí (SoD)' : 'Requiere rol gerencial o líder de proyecto (SoD)'}
+                            className={`px-2 py-1 text-xs font-semibold rounded-lg transition-colors border ${
+                              canApproveChangeOrder
+                                ? 'text-emerald-700 bg-emerald-50 dark:bg-emerald-950/30 hover:bg-emerald-100 border-emerald-300'
+                                : 'text-slate-400 bg-slate-100 border-slate-200 cursor-not-allowed'
+                            }`}
                           >
                             Aprobar
                           </button>
@@ -480,8 +543,9 @@ export const TabOrdenesCambio: React.FC<TabOrdenesCambioProps> = ({
                   <input
                     type="number"
                     min="0"
-                    value={daysAdded}
+                    value={daysAdded || ''}
                     onChange={(e) => setDaysAdded(e.target.value)}
+                    placeholder="0"
                     className="w-full text-xs px-3 py-2 border rounded-lg border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
                   />
                 </div>
@@ -561,6 +625,76 @@ export const TabOrdenesCambio: React.FC<TabOrdenesCambioProps> = ({
           { label: 'Fecha de Registro', value: selectedOrderDetail.createdAt ? selectedOrderDetail.createdAt.split('T')[0] : 'N/A' },
           { label: 'Justificación Técnica y Alcance', value: selectedOrderDetail.justification, colSpan: 2 },
         ] : []}
+      />
+
+      {/* Modal Controlado de Aprobación SoD (sin window.prompt) */}
+      {approveTargetId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl w-full max-w-md overflow-hidden">
+            <div className="px-5 py-3.5 bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                Aprobar Otrosí Contractual (SoD)
+              </h4>
+              <button
+                type="button"
+                onClick={() => setApproveTargetId(null)}
+                className="text-slate-400 hover:text-slate-600 text-xs font-bold"
+              >
+                ✕
+              </button>
+            </div>
+            <form onSubmit={handleConfirmApproveOrder} className="p-5 space-y-4">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  Número de Acta / Referencia Firmada por Cliente *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={approveActNo}
+                  onChange={(e) => setApproveActNo(e.target.value)}
+                  placeholder="Ej. ACTA-OTROSI-001"
+                  className="w-full text-xs px-3 py-2 border rounded-lg border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  Fecha de Aprobación *
+                </label>
+                <input
+                  type="date"
+                  required
+                  value={approveDate}
+                  onChange={(e) => setApproveDate(e.target.value)}
+                  className="w-full text-xs px-3 py-2 border rounded-lg border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setApproveTargetId(null)}
+                  className="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg transition-colors"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition-colors"
+                >
+                  Confirmar Aprobación
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Bitácora Contextual de Otrosíes */}
+      <EntityCommentsPanel
+        entityType="project_change_order"
+        entityId={project.id}
+        title="Bitácora y Comentarios de Otrosíes"
       />
     </div>
   );

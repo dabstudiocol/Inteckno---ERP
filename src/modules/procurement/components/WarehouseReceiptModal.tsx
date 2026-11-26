@@ -3,17 +3,20 @@ import {
   Package,
   CheckCircle2,
   AlertTriangle,
-  XCircle,
   X,
   FileText,
   Building,
   RotateCcw,
-  Check,
-  AlertCircle,
 } from 'lucide-react';
 import { PurchaseOrder, PurchaseOrderItem } from '../../../types';
 import { useErp } from '../../../core/storage/erpStore';
+import { validateThreeWayMatch } from '../../../core/services/inventoryCostEngine';
 import { CreatableSelect } from '../../../components/common/CreatableSelect';
+import {
+  WarehouseReceiptItemsList,
+  ReceiptItemState as ItemReceiptState,
+  ReceiptItemStatus as ItemStatusType,
+} from './WarehouseReceiptItemsList';
 
 interface WarehouseReceiptModalProps {
   isOpen: boolean;
@@ -21,14 +24,6 @@ interface WarehouseReceiptModalProps {
   purchaseOrders?: PurchaseOrder[];
   initialPoId?: string;
   onApplyReceipt?: (orderId: string, itemReceipts: { sku: string; receivedQty: number; notes?: string }[]) => { success: boolean; error?: string };
-}
-
-type ItemStatusType = 'complete' | 'partial' | 'error';
-
-interface ItemReceiptState {
-  qtyEntering: number;
-  status: ItemStatusType;
-  notes: string;
 }
 
 export const WarehouseReceiptModal: React.FC<WarehouseReceiptModalProps> = ({
@@ -65,6 +60,10 @@ export const WarehouseReceiptModal: React.FC<WarehouseReceiptModalProps> = ({
   const [generalReceiptNotes, setGeneralReceiptNotes] = useState<string>('');
   const [remissionNumber, setRemissionNumber] = useState<string>('');
   const [targetWarehouse, setTargetWarehouse] = useState<string>('Almacén Central Medellín (Sede Poblado)');
+  const [invoiceNumber, setInvoiceNumber] = useState<string>('');
+  const [invoiceTotalCOP, setInvoiceTotalCOP] = useState<number>(0);
+  const [attachmentName, setAttachmentName] = useState<string>('');
+  const [attachmentDataUrl, setAttachmentDataUrl] = useState<string>('');
 
   // Control de bloqueo de salida si hay cambios sin guardar
   const [showExitWarning, setShowExitWarning] = useState<boolean>(false);
@@ -186,10 +185,15 @@ export const WarehouseReceiptModal: React.FC<WarehouseReceiptModalProps> = ({
       }
     }
 
+    if (!remissionNumber.trim()) {
+      erpStore.notify('warning', 'Remisión Requerida', 'Debes ingresar el número de remisión o guía física del proveedor.');
+      return;
+    }
+
     // Blindaje Poka-Yoke: Foto obligatoria de la pieza y remisión firmada
     const isCriticalOrMajor = selectedPO.qualityCertificateRequired || (selectedPO.totalAmountCOP || 0) > 2000000;
-    if (isCriticalOrMajor && (!receiptPhotoAttached || !signedRemissionAttached)) {
-      erpStore.notify('urgent', 'Blindaje Poka-Yoke', 'Para repuestos críticos de teleférico o compras superiores a $2.000.000 COP, es OBLIGATORIO confirmar la fotografía física de la pieza y la remisión física firmada.');
+    if (isCriticalOrMajor && (!receiptPhotoAttached || !signedRemissionAttached) && !attachmentDataUrl) {
+      erpStore.notify('urgent', 'Blindaje Poka-Yoke', 'Para repuestos críticos de teleférico o compras superiores a $2.000.000 COP, es OBLIGATORIO adjuntar o confirmar la fotografía física de la pieza y la remisión física firmada.');
       return;
     }
 
@@ -202,10 +206,35 @@ export const WarehouseReceiptModal: React.FC<WarehouseReceiptModalProps> = ({
       };
     });
 
+    const threeWay = validateThreeWayMatch({
+      po: selectedPO,
+      itemReceipts: receiptsPayload,
+      invoiceNumber,
+      invoiceTotalCOP,
+    });
+    if (!threeWay.matched) {
+      erpStore.notify('urgent', 'Bloqueo 3-Way Match (OC vs. Remisión vs. Factura)', threeWay.reason || 'Discrepancia en cruce de 3 vías.');
+      return;
+    }
+
+    const hasIssue = selectedPO.items.some((it) => itemsState[it.sku]?.status === 'error');
+    const receiptMetadata = {
+      date: new Date().toISOString().split('T')[0],
+      warehouseCode: targetWarehouse,
+      guideNumber: remissionNumber.trim(),
+      receivedBy: erpStore.currentUser?.name || 'Almacenista',
+      qualityStatus: (hasIssue ? 'Con Novedad / Dañado' : 'Conforme') as 'Conforme' | 'Con Novedad / Dañado',
+      notes: generalReceiptNotes.trim() || undefined,
+      invoiceNumber: invoiceNumber.trim(),
+      invoiceTotalCOP: Number(invoiceTotalCOP) || 0,
+      attachmentName: attachmentName || undefined,
+      attachmentDataUrl: attachmentDataUrl || undefined,
+    };
+
     if (onApplyReceipt) {
       onApplyReceipt(selectedPO.id, receiptsPayload);
     } else if (erpStore.receivePurchaseOrderPartial) {
-      erpStore.receivePurchaseOrderPartial(selectedPO.id, receiptsPayload);
+      erpStore.receivePurchaseOrderPartial(selectedPO.id, receiptsPayload, receiptMetadata);
     }
 
     setHasUnsavedChanges(false);
@@ -331,151 +360,13 @@ export const WarehouseReceiptModal: React.FC<WarehouseReceiptModalProps> = ({
             </div>
 
             {/* Listado de Ítems de la Orden de Compra */}
-            {selectedPO ? (
-              <div className="border border-slate-200 rounded-xl overflow-hidden bg-white shadow-2xs">
-                <div className="p-3 bg-slate-100 border-b border-slate-200 flex items-center justify-between font-bold text-slate-800">
-                  <span>Ítems Comprados ({selectedPO.items.length})</span>
-                  <span className="text-[11px] text-slate-500 font-medium">
-                    Indica la cantidad real recibida en bodega y su estado
-                  </span>
-                </div>
-
-                <div className="divide-y divide-slate-100">
-                  {selectedPO.items.map((it) => {
-                    const ordered = it.orderedQty !== undefined ? it.orderedQty : (it.qty || 0);
-                    const alreadyReceived = it.receivedQty || 0;
-                    const pending = Math.max(0, ordered - alreadyReceived);
-                    const itState = itemsState[it.sku] || { qtyEntering: pending, status: 'complete', notes: '' };
-
-                    return (
-                      <div key={it.sku} className="p-3.5 space-y-2.5 hover:bg-slate-50/60 transition-colors">
-                        
-                        {/* Fila Principal de Información y Cantidades */}
-                        <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
-                          
-                          {/* SKU y Nombre */}
-                          <div className="sm:col-span-5">
-                            <div className="flex items-center gap-2">
-                              <span className="font-mono font-bold text-slate-900 text-xs px-2 py-0.5 rounded bg-slate-100">
-                                {it.sku}
-                              </span>
-                              <span className="text-xs font-bold text-slate-800 line-clamp-1">{it.name}</span>
-                            </div>
-                            <div className="text-[10px] text-slate-400 mt-0.5">
-                              Unidad: {(it as any).unit || 'und'} • Comprados: <strong>{ordered}</strong> | Recibidos antes: <strong className="text-emerald-700">{alreadyReceived}</strong> | Saldo: <strong className="text-amber-700">{pending}</strong>
-                            </div>
-                          </div>
-
-                          {/* Cantidad que ingresa hoy */}
-                          <div className="sm:col-span-3">
-                            <label className="text-[10px] font-bold text-slate-600 block mb-0.5">
-                              Cantidad que Ingresa Hoy:
-                            </label>
-                            <div className="flex items-center gap-1.5">
-                              <input
-                                type="number"
-                                min="0"
-                                max={pending}
-                                value={itState.qtyEntering}
-                                onChange={(e) => updateItemQty(it.sku, Number(e.target.value), pending)}
-                                className="w-24 h-9 px-2 text-center rounded-lg border border-slate-300 font-bold font-mono text-xs focus:bg-white focus:outline-hidden"
-                              />
-                              <button
-                                type="button"
-                                onClick={() => updateItemQty(it.sku, pending, pending)}
-                                className="px-2 py-1 text-[10px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md cursor-pointer"
-                                title="Recibir el saldo pendiente completo"
-                              >
-                                Max ({pending})
-                              </button>
-                            </div>
-                          </div>
-
-                          {/* Estado de Recepción del Renglón */}
-                          <div className="sm:col-span-4">
-                            <label className="text-[10px] font-bold text-slate-600 block mb-0.5">
-                              Estado de la Entrega:
-                            </label>
-                            <div className="flex items-center gap-1">
-                              <button
-                                type="button"
-                                onClick={() => updateItemStatus(it.sku, 'complete')}
-                                className={`flex-1 py-1.5 px-2 rounded-lg text-[10px] font-bold flex items-center justify-center gap-1 cursor-pointer transition-all ${
-                                  itState.status === 'complete'
-                                    ? 'bg-emerald-600 text-white shadow-2xs'
-                                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                                }`}
-                              >
-                                <Check size={12} />
-                                <span>Completo</span>
-                              </button>
-
-                              <button
-                                type="button"
-                                onClick={() => updateItemStatus(it.sku, 'partial')}
-                                className={`flex-1 py-1.5 px-2 rounded-lg text-[10px] font-bold flex items-center justify-center gap-1 cursor-pointer transition-all ${
-                                  itState.status === 'partial'
-                                    ? 'bg-amber-500 text-slate-950 shadow-2xs'
-                                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                                }`}
-                              >
-                                <AlertTriangle size={12} />
-                                <span>Parcial</span>
-                              </button>
-
-                              <button
-                                type="button"
-                                onClick={() => updateItemStatus(it.sku, 'error')}
-                                className={`flex-1 py-1.5 px-2 rounded-lg text-[10px] font-bold flex items-center justify-center gap-1 cursor-pointer transition-all ${
-                                  itState.status === 'error'
-                                    ? 'bg-rose-600 text-white shadow-2xs'
-                                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                                }`}
-                              >
-                                <XCircle size={12} />
-                                <span>Discrepancia</span>
-                              </button>
-                            </div>
-                          </div>
-
-                        </div>
-
-                        {/* Campo Obligatorio de Especificación si es Parcial o Error */}
-                        {(itState.status === 'partial' || itState.status === 'error') && (
-                          <div className="p-2.5 rounded-xl bg-amber-50/80 border border-amber-200 space-y-1 animate-in fade-in duration-100">
-                            <label className="text-[10px] font-bold text-amber-950 flex items-center gap-1">
-                              <AlertCircle size={12} className="text-amber-600" />
-                              <span>
-                                {itState.status === 'partial'
-                                  ? 'Especificar motivo de entrega parcial (Saldo pendiente por entregar):'
-                                  : 'Especificar discrepancia o error en la entrega (Material incorrecto o averiado):'}
-                              </span>
-                            </label>
-                            <input
-                              type="text"
-                              required
-                              placeholder={
-                                itState.status === 'partial'
-                                  ? 'Ej: Proveedor despachará las unidades restantes el próximo viernes...'
-                                  : 'Ej: Llegó diámetro 38mm en vez de 52mm / Empaque roto...'
-                              }
-                              value={itState.notes}
-                              onChange={(e) => updateItemNotes(it.sku, e.target.value)}
-                              className="w-full h-8 px-2.5 rounded-lg bg-white border border-amber-300 text-xs text-amber-950 font-medium focus:outline-hidden"
-                            />
-                          </div>
-                        )}
-
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            ) : (
-              <div className="p-8 text-center bg-slate-50 rounded-xl border border-slate-200 text-slate-500">
-                Selecciona una orden de compra para iniciar la recepción.
-              </div>
-            )}
+            <WarehouseReceiptItemsList
+              selectedPO={selectedPO}
+              itemsState={itemsState}
+              onUpdateQty={updateItemQty}
+              onUpdateStatus={updateItemStatus}
+              onUpdateNotes={updateItemNotes}
+            />
 
             {/* BLINDAJE POKA-YOKE: RECEPCIÓN CON FOTO OBLIGATORIA Y REMISIÓN FIRMADA */}
             {selectedPO && (
@@ -487,6 +378,63 @@ export const WarehouseReceiptModal: React.FC<WarehouseReceiptModalProps> = ({
                   {(selectedPO.qualityCertificateRequired || (selectedPO.totalAmountCOP || 0) > 2000000) && (
                     <span className="text-[10px] font-black px-2 py-0.5 rounded bg-rose-100 text-rose-800 uppercase tracking-wide">
                       Obligatorio por Repuesto Crítico / Monto Mayor
+                    </span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                  <div>
+                    <label className="font-bold text-slate-800 block mb-1">N° Factura del Proveedor (3-Way Match) *</label>
+                    <input
+                      type="text"
+                      value={invoiceNumber}
+                      onChange={(e) => {
+                        setInvoiceNumber(e.target.value);
+                        setHasUnsavedChanges(true);
+                      }}
+                      placeholder="Ej: FE-10452"
+                      className="w-full h-9 px-3 rounded-lg border border-slate-300 bg-white text-xs font-mono text-slate-900"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-bold text-slate-800 block mb-1">Valor Total Factura (COP) *</label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={invoiceTotalCOP || ''}
+                      onChange={(e) => {
+                        setInvoiceTotalCOP(Number(e.target.value) || 0);
+                        setHasUnsavedChanges(true);
+                      }}
+                      placeholder="0"
+                      className="w-full h-9 px-3 rounded-lg border border-slate-300 bg-white text-xs font-mono text-slate-900"
+                    />
+                  </div>
+                </div>
+
+                <div className="pt-1">
+                  <label className="font-bold text-slate-800 block mb-1">Adjuntar Soporte Real (Remisión Firmada / Foto / Factura)</label>
+                  <input
+                    type="file"
+                    accept="image/*,.pdf"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      setAttachmentName(file.name);
+                      const reader = new FileReader();
+                      reader.onload = () => {
+                        setAttachmentDataUrl(typeof reader.result === 'string' ? reader.result : '');
+                        setReceiptPhotoAttached(true);
+                        setSignedRemissionAttached(true);
+                        setHasUnsavedChanges(true);
+                      };
+                      reader.readAsDataURL(file);
+                    }}
+                    className="w-full text-xs text-slate-700 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-[#003650] file:text-white file:font-bold file:cursor-pointer"
+                  />
+                  {attachmentName && (
+                    <span className="text-[11px] font-bold text-emerald-700 block mt-1">
+                      Adjunto cargado: {attachmentName}
                     </span>
                   )}
                 </div>

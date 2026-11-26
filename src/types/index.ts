@@ -50,7 +50,8 @@ export type UserRole =
   | 'asistente_negocios_internacionales'
   | 'conductor'
   | 'practicante_ingenieria'
-  | 'contador_externo';
+  | 'contador_externo'
+  | 'oficial_cumplimiento';
 
 export interface UserPreferences {
   theme: 'light' | 'dark' | 'system';
@@ -350,7 +351,7 @@ export interface Project {
   committedCostPO?: number; // Costo Comprometido en Órdenes de Compra activas
   earnedValueEV: number; // Earned Value (Valor Ganado según avance físico)
   spi: number; // EV / PV (>1 adelantado, <1 retrasado)
-  cpi: number; // EV / AC (>1 eficiente, <1 sobrecosto)
+  cpi: number | null; // EV / AC (>1 eficiente, <1 sobrecosto). null sin costos ejecutados.
   cv: number; // EV - AC
   totalInvoiced: number;
   totalPaid: number;
@@ -452,6 +453,7 @@ export interface WBSTask {
   progressPct: number;
   isCriticalPath: boolean;
   predecessors: string[]; // Códigos simples para compatibilidad previa
+  predecessorLinks?: Array<{ taskCode: string; type: 'FC' | 'CC' | 'FF' | 'CF'; lagDays?: number }>;
   predecessorDetails?: TaskPredecessor[]; // Configuración detallada de predecesores (FC, CC, FF, CF)
   dependencyType?: DependencyType; // Tipo por defecto para predecesores
   lagDays?: number;
@@ -519,6 +521,7 @@ export interface TimesheetEntry {
   projectName: string;
   taskName: string;
   taskId?: string; // Tarea WBS vinculada (si aplica)
+  workOrderId?: string; // Orden de Trabajo EAM vinculada (si aplica)
   origin?: 'proyecto' | 'global'; // Evita doble conteo de horas WBS
   itemCode?: string; // ITEM contractual de obra vinculado
   costMatrixItemId?: string; // ID en costMatrix
@@ -910,6 +913,7 @@ export interface PurchaseOrder {
   gmApproved: boolean;
   gmApprovedBy?: string;
   gmApprovedAt?: string;
+  createdByUserId?: string;
   qualityCertificateRequired: boolean;
   qualityCertificateAttached: boolean;
   physicalReceiptDone: boolean;
@@ -1066,6 +1070,7 @@ export type RequisitionStatus =
   | 'submitted'
   | 'buyer_review'
   | 'pending_approval'
+  | 'pending_engineering_approval'
   | 'pending_wilson_approval'
   | 'approved_for_quotation'
   | 'approved'
@@ -1545,6 +1550,16 @@ export interface DocumentItem {
   sharepointWebUrl?: string;
   fileUrl?: string;
   version?: string;
+  docScope?: 'corporate_edms' | 'engineering_eto';
+  docCode?: string;
+  isoStatus?: 'Borrador' | 'En Revision' | 'Aprobado' | 'Obsoleto';
+  versionNumber?: number;
+  trdSeriesId?: string;
+  retentionYears?: number;
+  disposition?: 'conservacion_total' | 'eliminacion' | 'seleccion';
+  confidentiality?: 'publico_interno' | 'restringido_area' | 'confidencial_gerencia';
+  allowedRoles?: UserRole[];
+  projectId?: string;
   description?: string;
   scope?: 'empresa' | 'personal' | 'compartido';
   department?: 'Operaciones' | 'HSEQ' | 'Comercial' | 'Ingeniería' | 'Administración' | 'Sistemas';
@@ -1805,6 +1820,7 @@ export type LeaveRequest = PayrollNovelty;
 // DEFINICIÓN DE ÁREAS Y CONTROL DE ACCESO BASADO EN ROLES (RBAC)
 export type AreaId =
   | 'empresa'
+  | 'gobierno'
   | 'comercial'
   | 'operaciones'
   | 'abastecimiento'
@@ -2057,6 +2073,7 @@ export interface Contract {
   status: 'borrador' | 'activo' | 'suspendido' | 'liquidado';
   isConsortium: boolean;
   consortiumName?: string;
+  consortiumNit?: string;
   consortiumMembers?: ConsortiumMember[];
   intecknoParticipationPct?: number;
   policies: ContractPolicy[];
@@ -2308,11 +2325,16 @@ export interface OemImportShipment {
   quantity: number;
   fobTotalUSD: number;
   intlFreightUSD: number;
+  insuranceUSD?: number;
   customsTariffCOP: number;
+  importVatCOP?: number;
+  customsBrokerCOP?: number;
   localFreightCOP: number;
+  hsCode?: string;
   trm: number;
   totalLandedCostCOP: number;
   unitLandedCostCOP: number;
+  weightedAvgCostCOP?: number;
   createdAt: string;
 }
 
@@ -2333,3 +2355,5 @@ export interface SupplierEvaluation {
   qualityScore: number; // 1..5
   evaluatedAt: string;
 }
+
+export * from './hrPayroll';

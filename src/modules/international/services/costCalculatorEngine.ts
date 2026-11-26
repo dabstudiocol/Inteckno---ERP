@@ -1,5 +1,5 @@
 import { InternationalCalculationState, QuoteCostBreakdown } from '../types';
-import { calculateCargoMetrics } from './internationalAiService';
+import { calculateCargoMetrics, CONTAINER_SPECS } from './internationalAiService';
 import { getStoredTRM } from '../../../core/services/trmService';
 
 export function calculateQuoteBreakdown(state: InternationalCalculationState): QuoteCostBreakdown {
@@ -21,8 +21,10 @@ export function calculateQuoteBreakdown(state: InternationalCalculationState): Q
   const cfrPriceUSD = fobPriceUSD + internationalFreightUSD;
 
   // 4. CIF / CIP (Seguro Marítimo / Aéreo)
-  const calculatedInsurance = cfrPriceUSD * ((state.insuranceRatePct || 0.65) / 100);
-  const transitInsuranceUSD = Math.max(calculatedInsurance, state.insuranceMinUSD || 150);
+  const insuranceRatePct = state.insuranceRatePct ?? 0.65;
+  const insuranceMinUSD = state.insuranceMinUSD ?? 150;
+  const calculatedInsurance = cfrPriceUSD * (insuranceRatePct / 100);
+  const transitInsuranceUSD = Math.max(calculatedInsurance, insuranceMinUSD);
   const cifPriceUSD = cfrPriceUSD + transitInsuranceUSD;
 
   // 5. DAP (Llegada a Puerto Destino + Transporte Terrestre Interno)
@@ -30,13 +32,26 @@ export function calculateQuoteBreakdown(state: InternationalCalculationState): Q
   const inlandFreightDestinationUSD = state.inlandFreightDestinationUSD || 0;
   const dapPriceUSD = cifPriceUSD + destinationPortAndThcUSD + inlandFreightDestinationUSD;
 
-  // 6. DDP (Impuestos y Aduana de Llegada)
+  // 6. DDP / Régimen Exportación Temporal END (Cuaderno ATA)
+  const isTemporalEnd = state.exportRegime === 'exportacion_temporal_end';
   const effectiveDutyPct = state.isFtaApplied ? 0 : (state.baseDutyPct || 0);
-  const importDutyUSD = Math.round(cifPriceUSD * (effectiveDutyPct / 100));
+  const rawImportDutyUSD = Math.round(cifPriceUSD * (effectiveDutyPct / 100));
   const importBrokerAndFormalitiesUSD = state.destinationCustomsBrokerUSD || 0;
-  const importTaxBaseUSD = cifPriceUSD + importDutyUSD;
-  const destinationTaxesUSD = Math.round(importTaxBaseUSD * ((state.localTaxesDestPct || 0) / 100));
-  const ddpPriceUSD = dapPriceUSD + importDutyUSD + importBrokerAndFormalitiesUSD + destinationTaxesUSD;
+  const rawImportTaxBaseUSD = cifPriceUSD + rawImportDutyUSD;
+  const rawDestinationTaxesUSD = Math.round(rawImportTaxBaseUSD * ((state.localTaxesDestPct || 0) / 100));
+
+  const importDutyUSD = isTemporalEnd ? 0 : rawImportDutyUSD;
+  const destinationTaxesUSD = isTemporalEnd ? 0 : rawDestinationTaxesUSD;
+  const dutySuspendedUSD = isTemporalEnd ? rawImportDutyUSD + rawDestinationTaxesUSD : 0;
+
+  const customsGuaranteeBondUSD = isTemporalEnd ? (state.customsGuaranteeBondUSD || 0) : 0;
+  const returnLogisticsUSD = isTemporalEnd
+    ? (state.returnFreightUSD || 0) + (state.returnBrokerageUSD || 0)
+    : 0;
+  const temporalExtrasUSD = customsGuaranteeBondUSD + returnLogisticsUSD;
+
+  const ddpPriceUSD =
+    dapPriceUSD + importDutyUSD + importBrokerAndFormalitiesUSD + destinationTaxesUSD + temporalExtrasUSD;
 
   // Base de precio según el Incoterm seleccionado por el usuario
   let baseIncotermPriceUSD = 0;
@@ -63,6 +78,9 @@ export function calculateQuoteBreakdown(state: InternationalCalculationState): Q
     default:
       baseIncotermPriceUSD = ddpPriceUSD;
       break;
+  }
+  if (isTemporalEnd && state.selectedIncoterm !== 'DDP') {
+    baseIncotermPriceUSD += temporalExtrasUSD;
   }
 
   // Costos Financieros & Gestión de Riesgo (calculados sobre el subtotal del Incoterm)
@@ -110,6 +128,9 @@ export function calculateQuoteBreakdown(state: InternationalCalculationState): Q
   if (state.selectedIncoterm === 'DDP') {
     directExpensesUSD += importDutyUSD + importBrokerAndFormalitiesUSD + destinationTaxesUSD;
   }
+  if (isTemporalEnd) {
+    directExpensesUSD += temporalExtrasUSD;
+  }
 
   // Costos financieros puros asumidos (excluyendo el colchón forex que es margen de contingencia)
   const financialExpensesUSD = letterOfCreditCostUSD + bankGuaranteeCostUSD + financingCostUSD;
@@ -148,6 +169,9 @@ export function calculateQuoteBreakdown(state: InternationalCalculationState): Q
     importDutyUSD,
     importBrokerAndFormalitiesUSD,
     destinationTaxesUSD,
+    dutySuspendedUSD,
+    customsGuaranteeBondUSD,
+    returnLogisticsUSD,
     ddpPriceUSD,
 
     forexRiskBufferUSD,
@@ -171,6 +195,9 @@ export function calculateQuoteBreakdown(state: InternationalCalculationState): Q
     chargeableWeightKg: ['aereo_carga', 'aereo_express'].includes(state.targetFreightMode)
       ? metrics.chargeableWeightAirKg
       : metrics.chargeableWeightSeaKg,
-    containerOccupancyPct: Math.min(100, Math.round((metrics.totalCBM / 33.2) * 100)),
+    containerOccupancyPct: Math.min(
+      100,
+      Math.round((metrics.totalCBM / (CONTAINER_SPECS[state.targetContainer]?.maxCBM || 33.2)) * 100)
+    ),
   };
 }

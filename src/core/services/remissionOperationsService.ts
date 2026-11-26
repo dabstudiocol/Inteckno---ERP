@@ -1,4 +1,5 @@
 import { DispatchRemission, RemissionItem, EquipmentTool, Product } from '../../types';
+import { evaluateInstrumentBlock, type MetrologicalInstrumentInput } from '../../utils/calibrationUtils';
 
 export interface MetrologyBlockCheckResult {
   hasExpiredTools: boolean;
@@ -20,31 +21,54 @@ export interface ReturnCalculationResult {
  */
 export function checkMetrologyDispatchBlock(
   equipmentList: EquipmentTool[],
-  itemsToDispatch: Array<{ productId?: string; sku: string }>
+  itemsToDispatch: Array<{ productId?: string; sku: string }>,
+  metrologyCalibrations: MetrologicalInstrumentInput[] = [],
+  todayIso?: string
 ): MetrologyBlockCheckResult {
   const expiredTools: EquipmentTool[] = [];
-  const nowMs = Date.now();
+  const blockedDetails: string[] = [];
 
   for (const item of itemsToDispatch) {
     const foundEq = equipmentList.find((e) => e.id === item.productId || e.code === item.sku);
+    const matchedCalib = metrologyCalibrations.find(
+      (m) =>
+        (m.id && (m.id === item.productId || m.id === foundEq?.id)) ||
+        (m.serial && (m.serial === item.sku || m.serial === foundEq?.code || m.serial === foundEq?.serialNumber))
+    );
+
+    if (matchedCalib) {
+      const evalRes = evaluateInstrumentBlock(matchedCalib, todayIso);
+      if (evalRes.blocked) {
+        if (foundEq) expiredTools.push(foundEq);
+        blockedDetails.push(`${matchedCalib.name || foundEq?.name || item.sku} (${matchedCalib.serial || item.sku} - ${evalRes.message})`);
+      }
+      continue;
+    }
+
     if (foundEq) {
-      const isExpired =
-        !foundEq.isCalibrated ||
-        (foundEq.calibrationExpiry && new Date(foundEq.calibrationExpiry).getTime() < nowMs);
-      if (isExpired) {
+      const evalRes = evaluateInstrumentBlock(
+        {
+          id: foundEq.id,
+          name: foundEq.name,
+          serial: foundEq.code,
+          validUntil: foundEq.calibrationExpiry,
+          asFoundStatus: foundEq.isCalibrated ? 'en_tolerancia' : 'fuera_tolerancia',
+        },
+        todayIso
+      );
+      if (evalRes.blocked) {
         expiredTools.push(foundEq);
+        blockedDetails.push(`${foundEq.name} (${foundEq.code} - ${evalRes.message})`);
       }
     }
   }
 
-  if (expiredTools.length > 0) {
-    const toolNames = expiredTools
-      .map((t) => `${t.name} (${t.code} - Venció: ${t.calibrationExpiry})`)
-      .join(', ');
+  if (blockedDetails.length > 0) {
+    const toolNames = blockedDetails.join(', ');
     return {
       hasExpiredTools: true,
       expiredTools,
-      errorMessage: `No es posible autorizar la salida: el equipo [${toolNames}] tiene su Certificado de Calibración VENCIDO. Debe recalibrarse según norma ISO/IEC 17025.`,
+      errorMessage: `No es posible autorizar la salida: el equipo [${toolNames}] no cumple aseguramiento metrológico. Debe recalibrarse según norma ISO/IEC 17025.`,
     };
   }
 

@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Wallet,
   ArrowDownLeft,
@@ -24,6 +24,8 @@ import { ExpenseEntry, Project } from '../../../types';
 import { LightTable } from '../../../components/ui/LightTable';
 import { CreatableSelect } from '../../../components/common/CreatableSelect';
 import { useErp } from '../../../core/storage/erpStore';
+import { subscribeGranularCollection } from '../../../core/services/bloqueB2Repositories';
+import { PettyCashMovementModal } from './PettyCashMovementModal';
 
 interface TabPettyCashProps {
   expenses: ExpenseEntry[];
@@ -76,8 +78,16 @@ export const TabPettyCash: React.FC<TabPettyCashProps> = ({
   const [dianDocType, setDianDocType] = useState<'FE' | 'DS' | 'ticket' | 'ninguno'>('DS');
   const [dianDocNumber, setDianDocNumber] = useState('');
   const [imputationType, setImputationType] = useState<'proyecto' | 'oficina'>('proyecto');
-  const [selectedProjectId, setSelectedProjectId] = useState(projects[0]?.id || '');
+  const [selectedProjectId, setSelectedProjectId] = useState('');
   const [observations, setObservations] = useState('');
+  const [pettyCashFunds, setPettyCashFunds] = useState<Array<{ id: string; name: string; capAmount: number }>>([]);
+
+  useEffect(() => {
+    const unsub = subscribeGranularCollection<{ id: string; name: string; capAmount: number }>('petty_cash_funds', setPettyCashFunds);
+    return () => unsub();
+  }, []);
+
+  const configuredFundCap = pettyCashFunds.reduce((s, f) => s + (Number(f.capAmount) || 0), 0);
 
   // Estadísticas de Arqueo
   const { totalDeposits, totalWithdrawals, currentBalance, countDS, countFE } = useMemo(() => {
@@ -213,7 +223,9 @@ export const TabPettyCash: React.FC<TabPettyCashProps> = ({
           </div>
           <div className="mt-2 flex items-center gap-1.5 text-[11px] text-slate-300">
             <span className="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-            Base oficial ITK: $1.000.000 COP
+            {configuredFundCap > 0
+              ? `Tope configurado (${pettyCashFunds.length} fondo(s)): $${configuredFundCap.toLocaleString('es-CO')} COP`
+              : 'Sin fondos de caja menor parametrizados'}
           </div>
         </div>
 
@@ -503,210 +515,34 @@ export const TabPettyCash: React.FC<TabPettyCashProps> = ({
         />
       </div>
 
-      {/* MODAL PARA NUEVO REGISTRO / ARQUEO */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs overflow-y-auto">
-          <div className="w-full max-w-lg bg-white rounded-3xl p-6 shadow-2xl space-y-4 my-8 animate-in zoom-in-95 duration-150">
-            {/* Cabecera del Modal */}
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2.5">
-                <div
-                  className={`w-9 h-9 rounded-2xl flex items-center justify-center text-white ${
-                    movementType === 'deposito' ? 'bg-emerald-600' : 'bg-[#00668F]'
-                  }`}
-                >
-                  {movementType === 'deposito' ? <ArrowDownLeft size={18} /> : <ArrowUpRight size={18} />}
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-slate-900">
-                    {movementType === 'deposito' ? 'Depósito / Reembolso de Caja Menor' : 'Registrar Egreso de Caja Menor'}
-                  </h3>
-                  <p className="text-xs text-slate-500 font-medium">
-                    {movementType === 'deposito' ? 'Inyección de liquidez o saldo inicial' : 'Pago en efectivo para suministros o viáticos'}
-                  </p>
-                </div>
-              </div>
-              <button
-                onClick={() => setIsModalOpen(false)}
-                className="w-8 h-8 rounded-full bg-slate-100 text-slate-500 hover:text-slate-800 flex items-center justify-center cursor-pointer"
-              >
-                <X size={15} />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveMovement} className="space-y-4">
-              <div className="grid grid-cols-2 gap-3">
-                {/* Recibo N° */}
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">N° Recibo</label>
-                  <input
-                    type="text"
-                    value={receiptNo}
-                    onChange={(e) => setReceiptNo(e.target.value)}
-                    placeholder="ej. 20"
-                    className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#00668F] font-bold"
-                  />
-                </div>
-
-                {/* Fecha */}
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Fecha</label>
-                  <input
-                    type="date"
-                    value={date}
-                    onChange={(e) => setDate(e.target.value)}
-                    className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#00668F] font-medium"
-                  />
-                </div>
-              </div>
-
-              {/* Descripción del gasto / depósito */}
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">Descripción del Movimiento *</label>
-                <input
-                  type="text"
-                  required
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="ej. COMPRA DE REMACHES + TRANSPORTE"
-                  className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#00668F] font-medium text-slate-900"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                {/* Importe COP */}
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Importe ($ COP) *</label>
-                  <input
-                    type="number"
-                    required
-                    min={1}
-                    value={amount || ''}
-                    onChange={(e) => setAmount(Number(e.target.value))}
-                    placeholder="ej. 46000"
-                    className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#00668F] font-black text-slate-900"
-                  />
-                </div>
-
-                {/* Recibido por */}
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Recibido por</label>
-                  <CreatableSelect
-                    options={staffOptions}
-                    value={receivedBy}
-                    onChange={(val) => setReceivedBy(val)}
-                    placeholder="Seleccionar colaborador..."
-                  />
-                </div>
-              </div>
-
-              {/* Cruce Fiscal DIAN */}
-              {movementType === 'egreso' && (
-                <div className="p-3 bg-slate-50 border border-slate-200 rounded-2xl space-y-2">
-                  <span className="text-[10px] font-black uppercase text-slate-500 tracking-wider">Cruce Fiscal DIAN</span>
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Tipo Comprobante</label>
-                      <CreatableSelect
-                        value={dianDocType}
-                        options={[
-                          { id: 'DS', name: 'Documento Soporte (DS)' },
-                          { id: 'FE', name: 'Factura Electrónica (FE)' },
-                          { id: 'ticket', name: 'Ticket / Comprobante' },
-                          { id: 'ninguno', name: 'Sin comprobante formal' },
-                        ]}
-                        onChange={(val) => setDianDocType((val as any) || 'DS')}
-                        placeholder="Tipo comprobante..."
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-[10px] font-bold text-slate-600 mb-0.5">N° Factura / DS</label>
-                      <input
-                        type="text"
-                        value={dianDocNumber}
-                        onChange={(e) => setDianDocNumber(e.target.value)}
-                        placeholder="ej. DS-1046 o FE-1092"
-                        className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg font-mono font-bold"
-                      />
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Imputación a Proyecto u Oficina */}
-              <div className="space-y-2">
-                <label className="block text-[11px] font-bold text-slate-700">Imputación de Costo</label>
-                <div className="flex items-center gap-4">
-                  <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer">
-                    <input
-                      type="radio"
-                      name="imputation"
-                      checked={imputationType === 'proyecto'}
-                      onChange={() => setImputationType('proyecto')}
-                      className="text-[#00668F] focus:ring-[#00668F]"
-                    />
-                    <span>Proyecto STC</span>
-                  </label>
-                  <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer">
-                    <input
-                      type="radio"
-                      name="imputation"
-                      checked={imputationType === 'oficina'}
-                      onChange={() => setImputationType('oficina')}
-                      className="text-[#00668F] focus:ring-[#00668F]"
-                    />
-                    <span>Oficina / Taller / SST</span>
-                  </label>
-                </div>
-
-                {imputationType === 'proyecto' && (
-                  <div className="mt-2">
-                    <CreatableSelect
-                      value={selectedProjectId}
-                      options={projects.map((p) => ({
-                        id: p.id,
-                        name: `${p.code} - ${p.name}`,
-                      }))}
-                      onChange={(val) => setSelectedProjectId(val || '')}
-                      placeholder="Seleccionar proyecto..."
-                    />
-                  </div>
-                )}
-              </div>
-
-              {/* Observaciones (ej. P23-24ITEM27) */}
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">Observaciones / Rubro de Obra</label>
-                <input
-                  type="text"
-                  value={observations}
-                  onChange={(e) => setObservations(e.target.value)}
-                  placeholder="ej. P23-24ITEM27 o REPARACION DE MOTOR"
-                  className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#00668F] font-medium"
-                />
-              </div>
-
-              {/* Botones de acción */}
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold transition-all cursor-pointer"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 rounded-xl bg-[#00668F] hover:bg-[#005073] text-white text-xs font-bold transition-all shadow-xs cursor-pointer active:scale-95"
-                >
-                  Guardar Movimiento
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      <PettyCashMovementModal
+        isOpen={isModalOpen}
+        movementType={movementType}
+        receiptNo={receiptNo}
+        setReceiptNo={setReceiptNo}
+        date={date}
+        setDate={setDate}
+        description={description}
+        setDescription={setDescription}
+        amount={amount}
+        setAmount={setAmount}
+        receivedBy={receivedBy}
+        setReceivedBy={setReceivedBy}
+        staffOptions={staffOptions}
+        dianDocType={dianDocType}
+        setDianDocType={setDianDocType}
+        dianDocNumber={dianDocNumber}
+        setDianDocNumber={setDianDocNumber}
+        imputationType={imputationType}
+        setImputationType={setImputationType}
+        selectedProjectId={selectedProjectId}
+        setSelectedProjectId={setSelectedProjectId}
+        projects={projects}
+        observations={observations}
+        setObservations={setObservations}
+        onClose={() => setIsModalOpen(false)}
+        onSubmit={handleSaveMovement}
+      />
     </div>
   );
 };

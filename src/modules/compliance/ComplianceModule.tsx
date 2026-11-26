@@ -1,0 +1,93 @@
+import React, { useEffect, useState } from 'react';
+import { ShieldCheck, Scale } from 'lucide-react';
+import { subscribeGranularCollection } from '../../core/services/bloqueB2Repositories';
+import type {
+  ArcoRequestRecord,
+  DueDiligenceRecord,
+  PrivacyConsentRecord,
+  PrivacyIncidentRecord,
+} from '../../types/compliance';
+import { HabeasDataPanel } from './HabeasDataPanel';
+import { SagrilaftPteePanel } from './SagrilaftPteePanel';
+
+export const ComplianceModule: React.FC = () => {
+  const [activeTab, setActiveTab] = useState<'habeas-data' | 'sagrilaft'>('habeas-data');
+  const [consents, setConsents] = useState<PrivacyConsentRecord[]>([]);
+  const [arcoRequests, setArcoRequests] = useState<ArcoRequestRecord[]>([]);
+  const [incidents, setIncidents] = useState<PrivacyIncidentRecord[]>([]);
+  const [dueDiligence, setDueDiligence] = useState<DueDiligenceRecord[]>([]);
+
+  useEffect(() => {
+    const unsubConsents = subscribeGranularCollection<PrivacyConsentRecord>('privacy_consents', setConsents);
+    const unsubArco = subscribeGranularCollection<ArcoRequestRecord>('arco_requests', setArcoRequests);
+    const unsubInc = subscribeGranularCollection<PrivacyIncidentRecord>('privacy_incidents', setIncidents);
+    const unsubDd = subscribeGranularCollection<DueDiligenceRecord>('compliance_due_diligence', setDueDiligence);
+    return () => {
+      unsubConsents();
+      unsubArco();
+      unsubInc();
+      unsubDd();
+    };
+  }, []);
+
+  const approvedDdCount = dueDiligence.filter((d) => d.status === 'APROBADO').length;
+  const openArcoCount = arcoRequests.filter((a) => a.status !== 'respondida').length;
+
+  return (
+    <div className="space-y-5 p-4 md:p-6">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <div className="rounded-xl border border-slate-200 bg-white p-4">
+          <p className="text-[11px] font-bold uppercase text-slate-500">Autorizaciones Ley 1581</p>
+          <p className="mt-1 text-2xl font-black text-slate-900">{consents.length}</p>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-4">
+          <p className="text-[11px] font-bold uppercase text-slate-500">ARCO Abiertas</p>
+          <p className="mt-1 text-2xl font-black text-amber-700">{openArcoCount}</p>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-4">
+          <p className="text-[11px] font-bold uppercase text-slate-500">Incidentes SIC</p>
+          <p className="mt-1 text-2xl font-black text-rose-700">{incidents.length}</p>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-4">
+          <p className="text-[11px] font-bold uppercase text-slate-500">Terceros Aprobados</p>
+          <p className="mt-1 text-2xl font-black text-emerald-700">{approvedDdCount}</p>
+        </div>
+      </div>
+
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:p-6">
+        <div className="mb-5 flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+          <button
+            type="button"
+            onClick={() => setActiveTab('habeas-data')}
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition ${
+              activeTab === 'habeas-data'
+                ? 'bg-[#0B1E38] text-white'
+                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+            }`}
+          >
+            <Scale className="h-4 w-4" />
+            Ley 1581 / Habeas Data (ARCO & SIC)
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('sagrilaft')}
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition ${
+              activeTab === 'sagrilaft'
+                ? 'bg-[#0B1E38] text-white'
+                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+            }`}
+          >
+            <ShieldCheck className="h-4 w-4" />
+            SAGRILAFT / PTEE (Debida Diligencia)
+          </button>
+        </div>
+
+        {activeTab === 'habeas-data' ? (
+          <HabeasDataPanel consents={consents} arcoRequests={arcoRequests} incidents={incidents} />
+        ) : (
+          <SagrilaftPteePanel records={dueDiligence} />
+        )}
+      </div>
+    </div>
+  );
+};

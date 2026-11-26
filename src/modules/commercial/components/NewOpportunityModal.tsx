@@ -1,0 +1,433 @@
+import React, { useState } from 'react';
+import { Briefcase, X } from 'lucide-react';
+import { CreatableSelect } from '../../../components/common/CreatableSelect';
+import { getStoredTRM, convertUSDToCOP, formatCOP, formatUSD } from '../../../core/services/trmService';
+import { OpportunityStage } from '../../../types';
+
+export interface NewOppFormState {
+  title: string;
+  clientId: string;
+  clientName: string;
+  clientNit: string;
+  clientContactPerson: string;
+  clientEmail: string;
+  clientPhone: string;
+  country: string;
+  cableType: string;
+  estimatedValue: number;
+  estimatedValueUSD: number;
+  currency: 'COP' | 'USD' | 'EUR';
+  stage: OpportunityStage;
+  expectedCloseDate: string;
+  technicalSpecs: string;
+  leadSource: string;
+  tags: string[];
+}
+
+const SUGGESTED_TAGS = [
+  'Licitación Pública',
+  'Mantenimiento Preventivo',
+  'Suministro OEM',
+  'Inspección END/MRT',
+  'Overhaul',
+  'Urgente / Parada',
+  'Exportación',
+];
+
+interface NewOpportunityModalProps {
+  isOpen: boolean;
+  oppForm: NewOppFormState;
+  setOppForm: React.Dispatch<React.SetStateAction<NewOppFormState>>;
+  combinedClientOptions: {
+    id: string;
+    name: string;
+    code?: string;
+    taxId?: string;
+    contact?: string;
+    email?: string;
+    phone?: string;
+    country?: string;
+    cableType?: string;
+  }[];
+  catalogCountries: { id: string; name: string; code?: string }[];
+  catalogCableTypes: { id: string; name: string; code?: string }[];
+  catalogLeadSources: { id: string; name: string; code?: string }[];
+  currentTrm: number;
+  onClose: () => void;
+  onSubmit: (e: React.FormEvent) => void;
+  onOpenConfig: () => void;
+}
+
+export const NewOpportunityModal: React.FC<NewOpportunityModalProps> = ({
+  isOpen,
+  oppForm,
+  setOppForm,
+  combinedClientOptions,
+  catalogCountries,
+  catalogCableTypes,
+  catalogLeadSources,
+  currentTrm,
+  onClose,
+  onSubmit,
+  onOpenConfig,
+}) => {
+  const [newOppTagInput, setNewOppTagInput] = useState('');
+
+  if (!isOpen) return null;
+
+  const handleAddTag = (tagToAdd?: string) => {
+    const tag = (tagToAdd || newOppTagInput).trim();
+    if (!tag) return;
+    setOppForm((prev) => {
+      const current = prev.tags || [];
+      if (current.includes(tag)) return prev;
+      return { ...prev, tags: [...current, tag] };
+    });
+    if (!tagToAdd) setNewOppTagInput('');
+  };
+
+  const handleRemoveTag = (tagToRemove: string) => {
+    setOppForm((prev) => ({
+      ...prev,
+      tags: (prev.tags || []).filter((t) => t !== tagToRemove),
+    }));
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-150">
+      <div className="bg-white rounded-2xl shadow-2xl border border-gray-200 max-w-xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+        <div className="shrink-0 px-5 py-3.5 border-b border-gray-100 flex items-center justify-between bg-white">
+          <div className="flex items-center gap-2 text-sm font-bold text-gray-900">
+            <Briefcase size={18} className="text-[#00668F]" />
+            Registrar Nueva Oportunidad STC
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="text-gray-400 hover:text-gray-600 text-lg font-bold p-1 rounded-lg hover:bg-gray-100 cursor-pointer"
+          >
+            ✕
+          </button>
+        </div>
+
+        <form onSubmit={onSubmit} className="flex-1 min-h-0 flex flex-col">
+          <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3">
+            <div>
+              <label className="text-xs font-bold text-gray-700 mb-1 min-h-[22px] flex items-center">
+                Título de la Oportunidad / Licitación
+              </label>
+              <input
+                type="text"
+                required
+                placeholder="Ej: Inspección Anual y Overhaul - Teleférico Monserrate"
+                value={oppForm.title}
+                onChange={(e) => setOppForm({ ...oppForm, title: e.target.value })}
+                className="w-full text-xs p-2.5 rounded-xl bg-slate-100 text-gray-800 focus:bg-white focus:outline-hidden"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
+              <div>
+                <CreatableSelect
+                  label="Cliente / Operador STC"
+                  required
+                  value={oppForm.clientName}
+                  onChange={(val) => {
+                    const match = combinedClientOptions.find(
+                      (c) => c.name.toLowerCase() === val.toLowerCase() || c.id === val
+                    );
+                    if (match) {
+                      setOppForm({
+                        ...oppForm,
+                        clientId: match.id,
+                        clientName: match.name,
+                        clientNit: match.taxId || oppForm.clientNit,
+                        clientContactPerson: match.contact || oppForm.clientContactPerson,
+                        clientEmail: match.email || oppForm.clientEmail,
+                        clientPhone: match.phone || oppForm.clientPhone,
+                        country: match.country || oppForm.country,
+                        cableType: match.cableType || oppForm.cableType,
+                      });
+                    } else {
+                      setOppForm({ ...oppForm, clientName: val, clientId: '' });
+                    }
+                  }}
+                  options={combinedClientOptions.map((c) => ({
+                    id: c.id,
+                    name: c.name,
+                    code: c.code,
+                  }))}
+                  placeholder="Seleccionar o escribir cliente..."
+                  allowCustomText={true}
+                  isClearable={true}
+                />
+              </div>
+              <div>
+                <CreatableSelect
+                  label="País"
+                  value={oppForm.country}
+                  onChange={(val) => setOppForm({ ...oppForm, country: val })}
+                  options={catalogCountries}
+                  moduleId="crm"
+                  catalogKey="countries"
+                  placeholder="Seleccionar o escribir país..."
+                  isClearable={true}
+                />
+              </div>
+            </div>
+
+            <div className="p-3 bg-slate-50 rounded-xl space-y-2">
+              <span className="text-[11px] font-bold text-[#00668F] uppercase tracking-wide block">
+                Información del Contacto (Sincronización Automática al Directorio)
+              </span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 items-start">
+                <div>
+                  <label className="text-[11px] font-semibold text-gray-700 mb-0.5 min-h-[20px] flex items-center">
+                    NIT / Identificación Tributaria
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Ej: 900.123.456-7"
+                    value={oppForm.clientNit}
+                    onChange={(e) => setOppForm({ ...oppForm, clientNit: e.target.value })}
+                    className="w-full text-xs p-2 rounded-lg bg-white text-gray-800 focus:outline-hidden"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-gray-700 mb-0.5 min-h-[20px] flex items-center">
+                    Persona de Contacto / Encargado
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Ej: Ing. Jorge Restrepo (Gerente de Mantenimiento)"
+                    value={oppForm.clientContactPerson}
+                    onChange={(e) => setOppForm({ ...oppForm, clientContactPerson: e.target.value })}
+                    className="w-full text-xs p-2 rounded-lg bg-white text-gray-800 focus:outline-hidden"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 items-start">
+                <div>
+                  <label className="text-[11px] font-semibold text-gray-700 mb-0.5 min-h-[20px] flex items-center">
+                    Teléfono / WhatsApp
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="+57 310 123 4567"
+                    value={oppForm.clientPhone}
+                    onChange={(e) => setOppForm({ ...oppForm, clientPhone: e.target.value })}
+                    className="w-full text-xs p-2 rounded-lg bg-white text-gray-800 focus:outline-hidden"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-gray-700 mb-0.5 min-h-[20px] flex items-center">
+                    Correo Electrónico
+                  </label>
+                  <input
+                    type="email"
+                    placeholder="jorge.restrepo@metro.gov.co"
+                    value={oppForm.clientEmail}
+                    onChange={(e) => setOppForm({ ...oppForm, clientEmail: e.target.value })}
+                    className="w-full text-xs p-2 rounded-lg bg-white text-gray-800 focus:outline-hidden"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-start">
+              <div>
+                <label className="text-xs font-bold text-gray-700 mb-1 min-h-[22px] flex items-center">Moneda</label>
+                <CreatableSelect
+                  options={[
+                    { id: 'COP', name: 'COP ($ Pesos)' },
+                    { id: 'USD', name: 'USD ($ Dólares)' },
+                    { id: 'EUR', name: 'EUR (€ Euros)' },
+                  ]}
+                  value={oppForm.currency || 'COP'}
+                  onChange={(val) => {
+                    const newCurr = val as 'COP' | 'USD' | 'EUR';
+                    const trm = currentTrm > 0 ? currentTrm : getStoredTRM();
+                    let newVal = oppForm.estimatedValue;
+                    if (oppForm.currency === 'COP' && newCurr !== 'COP') {
+                      newVal = Math.round(oppForm.estimatedValue / trm);
+                    } else if (oppForm.currency !== 'COP' && newCurr === 'COP') {
+                      newVal = Math.round(oppForm.estimatedValue * trm);
+                    }
+                    const estUSD = newCurr === 'COP' ? Math.round(newVal / trm) : newVal;
+                    setOppForm({
+                      ...oppForm,
+                      currency: newCurr,
+                      estimatedValue: newVal,
+                      estimatedValueUSD: estUSD,
+                    });
+                  }}
+                  placeholder="Moneda..."
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-gray-700 mb-1 min-h-[22px] flex items-center justify-between">
+                  <span>Valor ({oppForm.currency})</span>
+                  <span className="text-[10px] text-gray-400 font-normal">
+                    {oppForm.currency === 'COP'
+                      ? `≈ ${formatUSD(Math.round((oppForm.estimatedValue || 0) / (currentTrm || getStoredTRM())))}`
+                      : `≈ ${formatCOP(convertUSDToCOP(oppForm.estimatedValue || 0, currentTrm))}`}
+                  </span>
+                </label>
+                <input
+                  type="number"
+                  min="100"
+                  required
+                  value={oppForm.estimatedValue || ''}
+                  placeholder="0"
+                  onChange={(e) => {
+                    const val = Number(e.target.value);
+                    const trm = currentTrm > 0 ? currentTrm : getStoredTRM();
+                    const estUSD = oppForm.currency === 'COP' ? Math.round(val / trm) : val;
+                    setOppForm({
+                      ...oppForm,
+                      estimatedValue: val,
+                      estimatedValueUSD: estUSD,
+                    });
+                  }}
+                  className="w-full text-xs p-2.5 rounded-xl bg-slate-100 text-gray-800 font-semibold focus:bg-white focus:outline-hidden"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-gray-700 mb-1 min-h-[22px] flex items-center">
+                  Fecha Estimada de Cierre
+                </label>
+                <input
+                  type="date"
+                  required
+                  value={oppForm.expectedCloseDate}
+                  onChange={(e) => setOppForm({ ...oppForm, expectedCloseDate: e.target.value })}
+                  className="w-full text-xs p-2.5 rounded-xl bg-slate-100 text-gray-800 focus:bg-white focus:outline-hidden"
+                />
+              </div>
+            </div>
+
+            <div>
+              <CreatableSelect
+                label="Tipo de Sistema STC"
+                value={oppForm.cableType}
+                onChange={(val) => setOppForm({ ...oppForm, cableType: val })}
+                options={catalogCableTypes}
+                moduleId="crm"
+                catalogKey="cableTypes"
+                placeholder="Seleccionar o escribir tecnología STC..."
+                onOpenConfig={onOpenConfig}
+              />
+            </div>
+
+            <div>
+              <CreatableSelect
+                label="Origen de la Oportunidad / Prospecto"
+                value={oppForm.leadSource || ''}
+                onChange={(val) => setOppForm({ ...oppForm, leadSource: val })}
+                options={catalogLeadSources}
+                moduleId="crm"
+                catalogKey="leadSources"
+                placeholder="Seleccionar o escribir origen (Licitación, Referido, etc)..."
+                onOpenConfig={onOpenConfig}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-gray-700">Etiquetas / Tags</label>
+              <div className="flex gap-1.5">
+                <input
+                  type="text"
+                  placeholder="Escribir etiqueta (ej: Licitación, Urgente)..."
+                  value={newOppTagInput}
+                  onChange={(e) => setNewOppTagInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleAddTag();
+                    }
+                  }}
+                  className="flex-1 text-xs p-2 rounded-xl border border-gray-300 focus:outline-hidden focus:border-[#00668F]"
+                />
+                <button
+                  type="button"
+                  onClick={() => handleAddTag()}
+                  className="px-3 py-2 bg-slate-100 hover:bg-[#00668F] hover:text-white text-gray-700 font-bold text-xs rounded-xl transition-colors cursor-pointer"
+                >
+                  Añadir
+                </button>
+              </div>
+
+              {oppForm.tags && oppForm.tags.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {oppForm.tags.map((tag) => (
+                    <span
+                      key={tag}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-sky-100 text-[#00668F]"
+                    >
+                      #{tag}
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveTag(tag)}
+                        className="hover:text-red-600 cursor-pointer"
+                      >
+                        <X size={11} />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center gap-1 pt-1">
+                <span className="text-[10px] text-gray-400 font-medium">Sugeridas:</span>
+                {SUGGESTED_TAGS.map((sug) => {
+                  const isSelected = (oppForm.tags || []).includes(sug);
+                  return (
+                    <button
+                      key={sug}
+                      type="button"
+                      onClick={() => (isSelected ? handleRemoveTag(sug) : handleAddTag(sug))}
+                      className={`text-[10px] px-2 py-0.5 rounded-md font-medium transition-colors cursor-pointer ${
+                        isSelected ? 'bg-[#00668F] text-white' : 'bg-gray-100 hover:bg-gray-200 text-gray-600'
+                      }`}
+                    >
+                      {isSelected ? `✓ ${sug}` : `+ ${sug}`}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-gray-700 mb-1">Alcance Técnico Inicial</label>
+              <textarea
+                rows={2}
+                placeholder="Resumen del requerimiento de ingeniería, repuestos o paradas programadas..."
+                value={oppForm.technicalSpecs}
+                onChange={(e) => setOppForm({ ...oppForm, technicalSpecs: e.target.value })}
+                className="w-full text-xs p-2.5 rounded-xl border border-gray-300 focus:outline-hidden focus:border-[#00668F]"
+              />
+            </div>
+          </div>
+
+          <div className="shrink-0 px-5 py-3 border-t border-gray-100 bg-gray-50/90 flex items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-200/70 rounded-xl cursor-pointer"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              className="px-5 py-2 text-xs font-bold bg-[#00668F] hover:bg-[#005273] text-white rounded-xl shadow-xs cursor-pointer active:scale-95 transition-transform"
+            >
+              Guardar Oportunidad
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};

@@ -1,0 +1,397 @@
+import React from 'react';
+import { Filter, Activity, Eye, Scissors, QrCode, Pencil, Truck } from 'lucide-react';
+import { Product } from '../../../types';
+import { getCalibrationStatus } from '../../../utils/calibrationUtils';
+import { formatCOP, formatUSD } from '../../../core/services/trmService';
+
+interface ColumnHeaderWithFilterProps {
+  colKey: string;
+  label: string;
+  values: string[];
+  sortable?: boolean;
+  align?: 'left' | 'center';
+  activeFilterCol: string | null;
+  setActiveFilterCol: (col: string | null) => void;
+  colSearchQuery: string;
+  setColSearchQuery: (q: string) => void;
+  colFilters: Record<string, string[]>;
+  setColFilters: React.Dispatch<React.SetStateAction<Record<string, string[]>>>;
+  colSort: { col: string; dir: 'asc' | 'desc' } | null;
+  setColSort: (s: { col: string; dir: 'asc' | 'desc' } | null) => void;
+}
+
+const ColumnHeaderWithFilter: React.FC<ColumnHeaderWithFilterProps> = ({
+  colKey,
+  label,
+  values,
+  sortable = true,
+  align = 'left',
+  activeFilterCol,
+  setActiveFilterCol,
+  colSearchQuery,
+  setColSearchQuery,
+  colFilters,
+  setColFilters,
+  colSort,
+  setColSort,
+}) => {
+  const isActive = (colFilters[colKey]?.length ?? 0) > 0 || colSort?.col === colKey;
+
+  return (
+    <th className={`p-2 relative select-none ${align === 'center' ? 'text-center' : ''}`}>
+      <div className={`flex items-center ${align === 'center' ? 'justify-center' : 'justify-between'} gap-1`}>
+        <span className="truncate">{label}</span>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            setActiveFilterCol(activeFilterCol === colKey ? null : colKey);
+            setColSearchQuery('');
+          }}
+          className={`p-1 rounded hover:bg-slate-200 transition-colors ${
+            isActive ? 'text-[#00668F] font-black' : 'text-slate-400'
+          }`}
+          title="Filtrar u ordenar columna"
+        >
+          <Filter size={11} />
+        </button>
+      </div>
+      {activeFilterCol === colKey && (
+        <div
+          className="absolute left-0 top-full mt-1 w-56 bg-white border border-slate-200 rounded-xl shadow-xl z-50 p-2.5 text-xs font-normal text-left"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {sortable && (
+            <div className="flex flex-col gap-1 pb-2 border-b border-slate-100">
+              <button
+                type="button"
+                onClick={() => {
+                  setColSort({ col: colKey, dir: 'asc' });
+                  setActiveFilterCol(null);
+                }}
+                className="text-left px-2 py-1 rounded hover:bg-slate-100 flex items-center justify-between font-medium text-slate-700"
+              >
+                <span>Ordenar A a Z</span>
+                <span className="text-[10px] text-slate-400 font-bold">↑</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setColSort({ col: colKey, dir: 'desc' });
+                  setActiveFilterCol(null);
+                }}
+                className="text-left px-2 py-1 rounded hover:bg-slate-100 flex items-center justify-between font-medium text-slate-700"
+              >
+                <span>Ordenar Z a A</span>
+                <span className="text-[10px] text-slate-400 font-bold">↓</span>
+              </button>
+            </div>
+          )}
+          <div className={sortable ? 'pt-2' : ''}>
+            <input
+              type="text"
+              placeholder="Buscar en lista..."
+              value={colSearchQuery}
+              onChange={(e) => setColSearchQuery(e.target.value)}
+              className="w-full px-2 py-1 text-xs border border-slate-200 rounded-lg mb-2 focus:outline-hidden text-slate-800"
+            />
+            <div className="max-h-36 overflow-y-auto space-y-1">
+              {values
+                .filter((s) => s.toLowerCase().includes(colSearchQuery.toLowerCase()))
+                .slice(0, 40)
+                .map((val) => {
+                  const isChecked = colFilters[colKey]?.includes(val) ?? false;
+                  return (
+                    <label key={val} className="flex items-center gap-2 px-1 py-0.5 hover:bg-slate-50 rounded cursor-pointer text-slate-700">
+                      <input
+                        type="checkbox"
+                        checked={isChecked}
+                        onChange={(e) => {
+                          const prev = colFilters[colKey] || [];
+                          const next = e.target.checked
+                            ? [...prev, val]
+                            : prev.filter((v) => v !== val);
+                          setColFilters({ ...colFilters, [colKey]: next });
+                        }}
+                        className="rounded border-slate-300 text-[#00668F]"
+                      />
+                      <span className="truncate font-mono">{val}</span>
+                    </label>
+                  );
+                })}
+            </div>
+            <div className="pt-2 mt-2 border-t border-slate-100 flex justify-between">
+              <button
+                type="button"
+                onClick={() => setColFilters({ ...colFilters, [colKey]: [] })}
+                className="text-[10px] text-rose-600 font-bold hover:underline"
+              >
+                Limpiar filtro
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveFilterCol(null)}
+                className="text-[10px] bg-[#00668F] text-white px-2 py-0.5 rounded font-bold"
+              >
+                Listo
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </th>
+  );
+};
+
+interface InventoryCatalogTableProps {
+  products: Product[];
+  paginatedProducts: Product[];
+  filteredTotal: number;
+  currentPage: number;
+  setCurrentPage: React.Dispatch<React.SetStateAction<number>>;
+  itemsPerPage: number;
+  totalPages: number;
+  activeFilterCol: string | null;
+  setActiveFilterCol: (col: string | null) => void;
+  colSearchQuery: string;
+  setColSearchQuery: (q: string) => void;
+  colFilters: Record<string, string[]>;
+  setColFilters: React.Dispatch<React.SetStateAction<Record<string, string[]>>>;
+  colSort: { col: string; dir: 'asc' | 'desc' } | null;
+  setColSort: (s: { col: string; dir: 'asc' | 'desc' } | null) => void;
+  onSelectDetail: (p: Product) => void;
+  onOpenWriteOff: (p: Product) => void;
+  onOpenTraceability: (p: Product) => void;
+  onOpenQr: (p: Product) => void;
+  onOpenEdit: (p: Product) => void;
+  onQuickDispatch: (p: Product) => void;
+}
+
+export const InventoryCatalogTable: React.FC<InventoryCatalogTableProps> = ({
+  products,
+  paginatedProducts,
+  filteredTotal,
+  currentPage,
+  setCurrentPage,
+  itemsPerPage,
+  totalPages,
+  activeFilterCol,
+  setActiveFilterCol,
+  colSearchQuery,
+  setColSearchQuery,
+  colFilters,
+  setColFilters,
+  colSort,
+  setColSort,
+  onSelectDetail,
+  onOpenWriteOff,
+  onOpenTraceability,
+  onOpenQr,
+  onOpenEdit,
+  onQuickDispatch,
+}) => {
+  const headerShared = {
+    activeFilterCol,
+    setActiveFilterCol,
+    colSearchQuery,
+    setColSearchQuery,
+    colFilters,
+    setColFilters,
+    colSort,
+    setColSort,
+  };
+
+  return (
+    <div className="hidden md:block rounded-xl overflow-hidden bg-white w-full max-w-full min-w-0 border border-gray-100 shadow-2xs">
+      <div className="overflow-x-auto w-full max-w-full">
+        <table className="w-full text-left text-xs border-collapse min-w-[760px]">
+          <thead>
+            <tr className="bg-[#0B1E38] text-white font-bold text-[11px]">
+              <ColumnHeaderWithFilter colKey="sku" label="Código Referencia" values={Array.from(new Set(products.map((p) => p.sku)))} {...headerShared} />
+              <ColumnHeaderWithFilter colKey="name" label="Descripción" values={Array.from(new Set(products.map((p) => p.name)))} {...headerShared} />
+              <ColumnHeaderWithFilter colKey="category" label="Categoría" values={Array.from(new Set(products.map((p) => p.category)))} {...headerShared} />
+              <th className="p-2 text-center select-none">Stock Operativo Disp.</th>
+              <ColumnHeaderWithFilter colKey="unit" label="Unidad" values={Array.from(new Set(products.map((p) => p.unit)))} sortable={false} align="center" {...headerShared} />
+              <ColumnHeaderWithFilter
+                colKey="locationName"
+                label="Ubicación"
+                values={Array.from(new Set(products.map((p) => p.shelf || p.locationName || 'Sin ubicación')))}
+                {...headerShared}
+              />
+              <th className="p-2 text-right select-none">Valor Unit. COP</th>
+              <th className="p-2 text-center select-none">Estado</th>
+              <th className="p-2 text-center select-none">Acciones</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-100 text-gray-700">
+            {paginatedProducts.map((p) => (
+              <tr
+                key={p.id}
+                onClick={() => onSelectDetail(p)}
+                className="hover:bg-sky-50/50 transition-colors cursor-pointer group"
+                title="Haz clic para ver la ficha completa, especificaciones técnicas y hoja de seguridad"
+              >
+                <td className="p-3 font-mono font-bold text-gray-900 whitespace-nowrap">
+                  <span className="px-2 py-0.5 rounded-md bg-slate-100 group-hover:bg-white group-hover:shadow-2xs transition-all">
+                    {p.sku}
+                  </span>
+                </td>
+
+                <td className="p-3 font-semibold text-gray-900 max-w-xs">
+                  <div className="group-hover:text-[#00668F] transition-colors">{p.name}</div>
+                  <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+                    {p.isCriticalSpare && (
+                      <span className="whitespace-nowrap inline-flex items-center justify-center leading-none shrink-0 text-[9px] font-black text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded">
+                        REPUESTO CRÍTICO STC
+                      </span>
+                    )}
+                    {p.physicalState && (
+                      <span className="whitespace-nowrap inline-flex items-center justify-center leading-none shrink-0 text-[9px] font-semibold text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded capitalize">
+                        {p.physicalState}
+                      </span>
+                    )}
+                    {p.calibrationInfo && (() => {
+                      const cal = getCalibrationStatus(p.calibrationInfo);
+                      if (!cal.hasCalibration) return null;
+                      return (
+                        <span className={`whitespace-nowrap inline-flex items-center gap-1 text-[9px] px-1.5 py-0.5 rounded font-bold ${cal.badgeClass}`}>
+                          <Activity size={10} />
+                          {cal.label}
+                        </span>
+                      );
+                    })()}
+                  </div>
+                </td>
+
+                <td className="p-3">
+                  <span className="whitespace-nowrap inline-flex items-center justify-center leading-none shrink-0 px-2.5 py-1 rounded-full text-[10px] font-bold bg-sky-50 text-[#00668F]">
+                    {p.category}
+                  </span>
+                </td>
+
+                <td className="p-3 text-center whitespace-nowrap">
+                  <div className="inline-flex items-center gap-1.5 bg-slate-50 rounded-xl p-1" onClick={(e) => e.stopPropagation()}>
+                    <span
+                      title="Stock operativo disponible (usar Movimiento formal de Ajuste para modificar)"
+                      className="px-2 py-1 text-center font-black text-xs rounded-lg bg-white text-slate-900 border border-slate-200"
+                    >
+                      {p.availableStock}
+                    </span>
+                    <span className="text-[10px] text-gray-400 font-medium pr-1">{p.unit}</span>
+                  </div>
+                  <div className="text-[9px] text-gray-500 mt-0.5" title="Físico: existencia en almacén | Res: apartado para proyectos activos">
+                    Físico: <strong>{p.realStock ?? p.availableStock}</strong> | Res: <strong>{p.reservedStock || 0}</strong>
+                    {(p.totalEntradas !== undefined || p.totalSalidas !== undefined) && (
+                      <div className="text-[8px] text-slate-400">
+                        Ent: {p.totalEntradas || 0} • Sal: {p.totalSalidas || 0}
+                      </div>
+                    )}
+                  </div>
+                </td>
+
+                <td className="p-3 text-center">
+                  <span className="font-mono font-bold text-xs px-2 py-0.5 rounded bg-gray-100 text-gray-800">{p.unit}</span>
+                </td>
+
+                <td className="p-3 text-[11px] whitespace-nowrap">
+                  <span className="font-mono font-bold text-gray-900 bg-slate-100 px-2 py-0.5 rounded-md inline-block">
+                    {p.shelf && !p.shelf.toLowerCase().includes('bodega central')
+                      ? p.shelf
+                      : p.locationName && !p.locationName.toLowerCase().includes('bodega central')
+                      ? p.locationName
+                      : p.shelf || p.locationName || 'Sin ubicación'}
+                  </span>
+                  {p.purchaseYear && <div className="text-[10px] text-gray-400 mt-0.5 font-mono">Año: {p.purchaseYear}</div>}
+                </td>
+
+                <td className="p-3 text-right whitespace-nowrap">
+                  <div className="font-mono font-bold text-gray-900 text-xs">{formatCOP(p.costPriceCOP)}</div>
+                  <div className="text-[10px] text-gray-400 font-mono">≈ {formatUSD(p.costPriceUSD)} USD</div>
+                </td>
+
+                <td className="p-3 text-center whitespace-nowrap">
+                  {(() => {
+                    const cal = p.calibrationInfo ? getCalibrationStatus(p.calibrationInfo) : null;
+                    const isExpiredCal = cal && (cal.status === 'expired' || cal.status === 'critical_1m');
+                    if (p.availableStock <= 0 || isExpiredCal) {
+                      return (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                          <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
+                          {p.availableStock <= 0 ? 'Sin Stock' : 'Calibración Vencida'}
+                        </span>
+                      );
+                    }
+                    if (p.availableStock <= p.minStock) {
+                      return (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                          <span className="w-2 h-2 rounded-full bg-amber-500" />
+                          Bajo Mínimo ({p.minStock})
+                        </span>
+                      );
+                    }
+                    return (
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                        Óptimo Operativo
+                      </span>
+                    );
+                  })()}
+                </td>
+
+                <td className="p-3 text-center whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                  <div className="flex items-center justify-center gap-1">
+                    <button onClick={() => onSelectDetail(p)} title="Ver Ficha Técnica y Detalle Maestro" className="p-1.5 rounded-lg text-gray-400 hover:text-sky-700 hover:bg-sky-50 transition-colors cursor-pointer">
+                      <Eye size={14} />
+                    </button>
+                    <button title="Solicitar Baja por Retazo, Merma o Daño" onClick={() => onOpenWriteOff(p)} className="p-1.5 rounded-lg text-gray-400 hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer">
+                      <Scissors size={14} />
+                    </button>
+                    <button onClick={() => onOpenTraceability(p)} className="p-1.5 rounded-lg text-slate-500 hover:text-[#00668F] hover:bg-blue-50 transition-colors cursor-pointer" title="Ver Trazabilidad y Adjuntos Técnicos">
+                      <Eye size={13} />
+                    </button>
+                    <button onClick={() => onOpenQr(p)} title="Generar Etiqueta QR" className="p-1.5 rounded-lg text-gray-400 hover:text-amber-600 hover:bg-amber-50 transition-colors cursor-pointer">
+                      <QrCode size={14} />
+                    </button>
+                    <button onClick={() => onOpenEdit(p)} title="Editar Ficha del Artículo" className="p-1.5 rounded-lg text-gray-400 hover:text-[#00668F] hover:bg-sky-50 transition-colors cursor-pointer">
+                      <Pencil size={14} />
+                    </button>
+                    <button onClick={() => onQuickDispatch(p)} title="Despachar a frente de obra" className="p-1.5 rounded-lg text-gray-400 hover:text-emerald-700 hover:bg-emerald-50 transition-colors cursor-pointer">
+                      <Truck size={14} />
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {totalPages > 1 && (
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-3 bg-slate-50 border-t border-gray-100 rounded-b-xl text-xs text-gray-600">
+          <div>
+            Mostrando <span className="font-bold text-gray-900">{(currentPage - 1) * itemsPerPage + 1}</span> a{' '}
+            <span className="font-bold text-gray-900">{Math.min(currentPage * itemsPerPage, filteredTotal)}</span> de{' '}
+            <span className="font-bold text-gray-900">{filteredTotal}</span> artículos
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
+              disabled={currentPage === 1}
+              className="px-3 py-1.5 rounded-lg border border-gray-200 bg-white font-medium hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            >
+              Anterior
+            </button>
+            <span className="font-semibold text-gray-800">Página {currentPage} de {totalPages}</span>
+            <button
+              onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages))}
+              disabled={currentPage === totalPages}
+              className="px-3 py-1.5 rounded-lg border border-gray-200 bg-white font-medium hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            >
+              Siguiente
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

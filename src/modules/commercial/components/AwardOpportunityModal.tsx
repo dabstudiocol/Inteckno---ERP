@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Sparkles,
   Building2,
@@ -12,8 +12,15 @@ import {
   Layers,
   Calculator,
   Percent,
+  ShieldAlert,
+  ExternalLink,
 } from 'lucide-react';
-import { Opportunity, Partner, CRMContact, User, Project, ProjectOfferBudget, ProjectOfferBudgetItem } from '../../../types';
+import { Opportunity, Partner, CRMContact, User, Project, ProjectOfferBudget } from '../../../types';
+import type { DueDiligenceRecord } from '../../../types/compliance';
+import { useErp } from '../../../core/storage/erpStore';
+import { subscribeGranularCollection } from '../../../core/services/bloqueB2Repositories';
+import { getNextAtomicConsecutive } from '../../../core/services/granularRepositories';
+import { checkThirdPartyCompliance } from '../../../core/services/complianceGateService';
 import { formatCOP, formatUSD, getStoredTRM } from '../../../core/services/trmService';
 import { getProjectTaxRate } from '../../../core/services/taxService';
 import { CreatableSelect } from '../../../components/common/CreatableSelect';
@@ -66,7 +73,11 @@ interface AwardOpportunityModalProps {
   erpUsers: User[];
   currentTrm: number;
   onClose: () => void;
-  onConfirmAward: (oppId: string, projectData: Partial<Project>) => void;
+  onConfirmAward: (
+    oppId: string,
+    projectData: Partial<Project>,
+    dueDiligenceRecords?: DueDiligenceRecord[]
+  ) => void;
 }
 
 export const AwardOpportunityModal: React.FC<AwardOpportunityModalProps> = ({
@@ -78,6 +89,16 @@ export const AwardOpportunityModal: React.FC<AwardOpportunityModalProps> = ({
   onClose,
   onConfirmAward,
 }) => {
+  const { navigateWithContext } = useErp();
+  const [dueDiligenceRecords, setDueDiligenceRecords] = useState<DueDiligenceRecord[]>([]);
+
+  useEffect(() => {
+    const unsub = subscribeGranularCollection<DueDiligenceRecord>(
+      'compliance_due_diligence',
+      (items) => setDueDiligenceRecords(items)
+    );
+    return () => unsub();
+  }, []);
   // Buscar coincidencia en el maestro de partners o contactos para auto-rellenar NIT
   const foundPartner = partners.find(
     (p) =>
@@ -124,6 +145,8 @@ export const AwardOpportunityModal: React.FC<AwardOpportunityModalProps> = ({
   );
 
   const [selectedLeaderId, setSelectedLeaderId] = useState('');
+  const [leaderError, setLeaderError] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState(opportunity.expectedCloseDate || '');
 
@@ -155,14 +178,14 @@ export const AwardOpportunityModal: React.FC<AwardOpportunityModalProps> = ({
   const [profitPercent, setProfitPercent] = useState<number>(25);
 
   const [offerItems, setOfferItems] = useState<OfferItemDraft[]>(() => {
-    // Si la cotización activa tiene ítems reales, arrastrarlos legítimamente
+    // Arrastrar solo la estructura descriptiva de ítems (Precio != Costo: el costo planeado inicia en 0)
     const quoteItems = opportunity.quotations?.[0]?.items;
     if (quoteItems && quoteItems.length > 0) {
       return quoteItems.map((q, idx) => ({
         id: `OB-${Date.now()}-${idx + 1}`,
         rubroName: q.description || `Ítem ${idx + 1}`,
         description: q.category || '',
-        budgetPlanned: Math.round((q.qty || 1) * (q.unitPrice || 0)),
+        budgetPlanned: 0,
         hasIva: true,
       }));
     }
@@ -287,86 +310,124 @@ export const AwardOpportunityModal: React.FC<AwardOpportunityModalProps> = ({
     onClose();
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const effectiveClientId = opportunity.clientId || foundPartner?.id || foundContact?.id || '';
+  const cleanNit = (clientNit || '').trim();
+  const matchedDd = dueDiligenceRecords.find(
+    (r) =>
+      (effectiveClientId && (r.entityId === effectiveClientId || r.entityDocument === effectiveClientId)) ||
+      (cleanNit && (r.entityId === cleanNit || r.entityDocument === cleanNit))
+  );
+  const clientKey = matchedDd?.entityId || effectiveClientId || cleanNit;
+  const complianceGate = useMemo(
+    () => checkThirdPartyCompliance(clientKey, dueDiligenceRecords),
+    [clientKey, dueDiligenceRecords]
+  );
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!complianceGate.allowed || isSubmitting) return;
+    if (!selectedLeaderId) {
+      setLeaderError(true);
+      return;
+    }
 
-    const chosenLeader = erpUsers.find((u) => u.id === selectedLeaderId);
-    const cleanCode = projectCode.trim().toUpperCase() || `PRJ-${Date.now()}`;
-    const activeQuote = opportunity.quotations?.[0];
+    setIsSubmitting(true);
+    try {
+      const chosenLeader = erpUsers.find((u) => u.id === selectedLeaderId);
+      let cleanCode = projectCode.trim().toUpperCase();
+      if (!cleanCode) {
+        try {
+          const atomic = await getNextAtomicConsecutive({
+            counterKey: 'projects',
+            prefix: 'PRJ',
+            padLength: 3,
+            includeYear: true,
+          });
+          cleanCode = atomic.formattedCode;
+        } catch (err) {
+          console.warn('[AwardOpportunityModal] Fallback consecutivo local:', err);
+          cleanCode = `PRJ-${new Date().getFullYear()}-${String(Date.now()).slice(-4)}`;
+        }
+      }
+      const activeQuote = opportunity.quotations?.[0];
+      const plannedCostBaseline = totalBudgetedCost > 0 ? totalBudgetedCost : 0;
 
-    const projectOfferBudget: ProjectOfferBudget = {
-      items: offerItems.map((it) => ({
-        id: it.id,
-        rubroName: it.rubroName,
-        description: it.description,
-        budgetPlanned: Number(it.budgetPlanned) || 0,
-        hasIva: it.hasIva,
-      })),
-      totalBudgetedCost,
-      budgetedProfitPercent: profitPercent,
-      totalBudgetedProfit: profitAmount,
-      subtotal: subtotalBeforeTax,
-      ivaPercent: Math.round(taxRateData.rate * 100),
-      ivaAmount: totalIvaAmount,
-      grandTotalOffer,
-      lastUpdated: new Date().toISOString(),
-    };
+      const projectOfferBudget: ProjectOfferBudget = {
+        items: offerItems.map((it) => ({
+          id: it.id,
+          rubroName: it.rubroName,
+          description: it.description,
+          budgetPlanned: Number(it.budgetPlanned) || 0,
+          hasIva: it.hasIva,
+        })),
+        totalBudgetedCost,
+        budgetedProfitPercent: profitPercent,
+        totalBudgetedProfit: profitAmount,
+        subtotal: subtotalBeforeTax,
+        ivaPercent: Math.round(taxRateData.rate * 100),
+        ivaAmount: totalIvaAmount,
+        grandTotalOffer,
+        lastUpdated: new Date().toISOString(),
+      };
 
-    const projectPayload: Partial<Project> = {
-      code: cleanCode,
-      name: projectName,
-      clientId: opportunity.clientId || foundPartner?.id || foundContact?.id,
-      opportunityId: opportunity.id,
-      clientName: clientName,
-      clientNit: clientNit,
-      clientCountry: opportunity.country || 'Colombia',
-      paymentMilestones: opportunity.paymentMilestones,
-      quoteCode: activeQuote?.code || `COT-${opportunity.code}-01`,
-      contractCode: `TL-OF-${new Date().getFullYear()}-${cleanCode.replace(/[^A-Z0-9]/gi, '').slice(-3) || '001'}`,
-      commercialContact: {
-        name: clientContact,
-        email: opportunity.clientEmail || '',
-        phone: opportunity.clientPhone || '',
-      },
-      projectLeaderId: selectedLeaderId,
-      projectLeaderName: chosenLeader?.name || '',
-      supervisorId: selectedLeaderId,
-      supervisorName: chosenLeader?.name || '',
-      startDate,
-      endDate,
-      contractAmount: grandTotalOffer > 0 ? grandTotalOffer : contractAmount,
-      contractPrice: grandTotalOffer > 0 ? grandTotalOffer : contractAmount,
-      budgetPV: totalBudgetedCost > 0 ? totalBudgetedCost : (currency === 'USD' ? contractAmount * currentTrm : contractAmount),
-      costBudgetBaseline: totalBudgetedCost > 0 ? totalBudgetedCost : (currency === 'USD' ? contractAmount * currentTrm : contractAmount),
-      frozenQuotationVersion: {
-        id: `fv-${Date.now()}`,
-        versionNumber: (opportunity.apuBudget?.frozenVersions?.length || 0) + 1,
-        frozenAt: new Date().toISOString(),
-        frozenBy: chosenLeader?.name || 'Comercial',
-        costBudgetBaseline: totalBudgetedCost > 0 ? totalBudgetedCost : (currency === 'USD' ? contractAmount * currentTrm : contractAmount),
+      const projectPayload: Partial<Project> = {
+        code: cleanCode,
+        name: projectName,
+        clientId: opportunity.clientId || foundPartner?.id || foundContact?.id,
+        opportunityId: opportunity.id,
+        clientName: clientName,
+        clientNit: clientNit,
+        clientCountry: opportunity.country || 'Colombia',
+        paymentMilestones: opportunity.paymentMilestones,
+        quoteCode: activeQuote?.code || `COT-${opportunity.code}-01`,
+        contractCode: `TL-OF-${new Date().getFullYear()}-${cleanCode.replace(/[^A-Z0-9]/gi, '').slice(-3) || '001'}`,
+        commercialContact: {
+          name: clientContact,
+          email: opportunity.clientEmail || '',
+          phone: opportunity.clientPhone || '',
+        },
+        projectLeaderId: selectedLeaderId,
+        projectLeaderName: chosenLeader?.name || '',
+        supervisorId: selectedLeaderId,
+        supervisorName: chosenLeader?.name || '',
+        startDate,
+        endDate,
+        contractAmount: grandTotalOffer > 0 ? grandTotalOffer : contractAmount,
         contractPrice: grandTotalOffer > 0 ? grandTotalOffer : contractAmount,
-        aiu: opportunity.apuBudget?.aiu || { adminPct: 12, unforeseenPct: 3, profitPct: 10 },
-        chaptersSnapshot: opportunity.apuBudget?.chapters || [],
-        notes: `Versión congelada automáticamente al adjudicar ${opportunity.code}`,
-      },
-      currency,
-      costCenter: `CC-${cleanCode}`,
-      location: `${opportunity.country || 'Colombia'}`,
-      serviceType: opportunity.cableType,
-      templateName: selectedTemplateFamily,
-      offerBudget: projectOfferBudget,
-      projectItems: offerItems.map((it, idx) => ({
-        id: `item-${Date.now()}-${idx + 1}`,
-        code: `ITEM ${String(idx + 1).padStart(2, '0')}`,
-        name: it.rubroName,
-        budgetPlanned: Number(it.budgetPlanned) || 0,
-        status: 'activo' as const,
-        createdAt: new Date().toISOString(),
-      })),
-      costMatrix: [], // Cero Mock Data: La matriz de costos reales inicia limpia para registrar la ejecución
-    };
+        budgetPV: plannedCostBaseline,
+        costBudgetBaseline: plannedCostBaseline,
+        frozenQuotationVersion: {
+          id: `fv-${Date.now()}`,
+          versionNumber: (opportunity.apuBudget?.frozenVersions?.length || 0) + 1,
+          frozenAt: new Date().toISOString(),
+          frozenBy: chosenLeader?.name || 'Comercial',
+          costBudgetBaseline: plannedCostBaseline,
+          contractPrice: grandTotalOffer > 0 ? grandTotalOffer : contractAmount,
+          aiu: opportunity.apuBudget?.aiu || { adminPct: 12, unforeseenPct: 3, profitPct: 10 },
+          chaptersSnapshot: opportunity.apuBudget?.chapters || [],
+          notes: `Versión congelada automáticamente al adjudicar ${opportunity.code}`,
+        },
+        currency,
+        costCenter: cleanCode,
+        location: `${opportunity.country || 'Colombia'}`,
+        serviceType: opportunity.cableType,
+        templateName: selectedTemplateFamily,
+        offerBudget: projectOfferBudget,
+        projectItems: offerItems.map((it, idx) => ({
+          id: `item-${Date.now()}-${idx + 1}`,
+          code: `ITEM ${String(idx + 1).padStart(2, '0')}`,
+          name: it.rubroName,
+          budgetPlanned: Number(it.budgetPlanned) || 0,
+          status: 'activo' as const,
+          createdAt: new Date().toISOString(),
+        })),
+        costMatrix: [], // Cero Mock Data: La matriz de costos reales inicia limpia para registrar la ejecución
+      };
 
-    onConfirmAward(opportunity.id, projectPayload);
+      onConfirmAward(opportunity.id, projectPayload, dueDiligenceRecords);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -492,9 +553,17 @@ export const AwardOpportunityModal: React.FC<AwardOpportunityModalProps> = ({
                     code: u.id
                   }))}
                   value={selectedLeaderId}
-                  onChange={(val) => setSelectedLeaderId(val)}
+                  onChange={(val) => {
+                    setSelectedLeaderId(val);
+                    if (val) setLeaderError(false);
+                  }}
                   placeholder="Seleccionar líder del proyecto..."
                 />
+                {leaderError && !selectedLeaderId && (
+                  <p className="text-[11px] font-semibold text-rose-600 mt-1">
+                    Debes seleccionar un encargado del proyecto antes de adjudicar.
+                  </p>
+                )}
               </div>
             </div>
 
@@ -729,7 +798,9 @@ export const AwardOpportunityModal: React.FC<AwardOpportunityModalProps> = ({
               <div className="p-3 bg-slate-100/90 rounded-xl space-y-1.5 text-xs border border-slate-200/80">
                 <div className="flex items-center justify-between text-slate-600 text-[11px]">
                   <span>Costos Directos Planeados:</span>
-                  <span className="font-mono font-bold text-slate-900">{formatCOP(totalBudgetedCost)}</span>
+                  <span className="font-mono font-bold text-slate-900">
+                    {currency === 'USD' ? formatUSD(totalBudgetedCost) : formatCOP(totalBudgetedCost)}
+                  </span>
                 </div>
 
                 <div className="flex items-center justify-between text-slate-600 text-[11px]">
@@ -748,25 +819,65 @@ export const AwardOpportunityModal: React.FC<AwardOpportunityModalProps> = ({
                       <span>%</span>
                     </div>
                   </div>
-                  <span className="font-mono font-bold text-emerald-700">+{formatCOP(profitAmount)}</span>
+                  <span className="font-mono font-bold text-emerald-700">
+                    +{currency === 'USD' ? formatUSD(profitAmount) : formatCOP(profitAmount)}
+                  </span>
                 </div>
 
                 <div className="flex items-center justify-between text-slate-700 font-semibold text-[11px] pt-1 border-t border-slate-200/70">
                   <span>Subtotal Oferta:</span>
-                  <span className="font-mono font-bold text-slate-900">{formatCOP(subtotalBeforeTax)}</span>
+                  <span className="font-mono font-bold text-slate-900">
+                    {currency === 'USD' ? formatUSD(subtotalBeforeTax) : formatCOP(subtotalBeforeTax)}
+                  </span>
                 </div>
 
                 <div className="flex items-center justify-between text-slate-500 text-[11px]">
                   <span>IVA Calculado ({Math.round(taxRateData.rate * 100)}% {taxRateData.countryName}):</span>
-                  <span className="font-mono text-slate-700">{formatCOP(totalIvaAmount)}</span>
+                  <span className="font-mono text-slate-700">
+                    {currency === 'USD' ? formatUSD(totalIvaAmount) : formatCOP(totalIvaAmount)}
+                  </span>
                 </div>
 
                 <div className="flex items-center justify-between text-slate-900 font-black text-xs pt-1.5 border-t border-slate-300/80">
                   <span>Gran Total Oferta Comercial:</span>
-                  <span className="font-mono text-emerald-800 text-sm">{formatCOP(grandTotalOffer)}</span>
+                  <span className="font-mono text-emerald-800 text-sm">
+                    {currency === 'USD' ? formatUSD(grandTotalOffer) : formatCOP(grandTotalOffer)}
+                  </span>
                 </div>
               </div>
             </div>
+
+            {!complianceGate.allowed && (
+              <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-300 text-rose-900 space-y-2 text-xs">
+                <div className="flex items-start gap-2.5">
+                  <ShieldAlert size={18} className="text-rose-600 shrink-0 mt-0.5" />
+                  <div className="space-y-1 flex-1">
+                    <p className="font-bold text-rose-950">
+                      Compuerta SAGRILAFT / PTEE Bloqueada
+                    </p>
+                    <p className="text-[11px] text-rose-800 leading-relaxed">
+                      {complianceGate.reason}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      navigateWithContext('cumplimiento', 'open_sagrilaft', {
+                        entityId: clientKey,
+                        entityName: clientName,
+                      });
+                    }}
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-rose-700 hover:bg-rose-800 text-white rounded-lg text-[11px] font-bold transition-colors cursor-pointer"
+                  >
+                    <span>Ir a Debida Diligencia (SAGRILAFT)</span>
+                    <ExternalLink size={12} />
+                  </button>
+                </div>
+              </div>
+            )}
 
             {/* Pie del Formulario */}
             <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
@@ -779,7 +890,8 @@ export const AwardOpportunityModal: React.FC<AwardOpportunityModalProps> = ({
               </button>
               <button
                 type="submit"
-                className="px-5 py-2 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
+                disabled={!complianceGate.allowed}
+                className="px-5 py-2 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
               >
                 <Sparkles size={14} />
                 <span>Registrar y Adjudicar Proyecto</span>

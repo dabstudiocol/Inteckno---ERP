@@ -163,48 +163,77 @@ geminiProxyRouter.get('/health', async (req: Request, res: Response): Promise<vo
  * para cuentas autenticadas cuyo ID corporativo (`USR-xx`) difiere del Firebase Auth UID.
  */
 geminiProxyRouter.post('/sync-role', async (req: Request, res: Response): Promise<void> => {
-  const user = req.firebaseUser!;
-  const cleanEmail = (user.email || '').toLowerCase().trim();
-  if (!cleanEmail) {
-    res.status(400).json({ error: 'EMAIL_REQUIRED', message: 'La sesión no tiene correo electrónico.' });
+  const caller = req.firebaseUser!;
+  const requestedEmail = typeof req.body?.targetEmail === 'string' ? req.body.targetEmail.toLowerCase().trim() : '';
+  const requestedUid = typeof req.body?.targetUid === 'string' ? req.body.targetUid.trim() : '';
+
+  const isTargetingOther =
+    (Boolean(requestedEmail) && requestedEmail !== (caller.email || '').toLowerCase().trim()) ||
+    (Boolean(requestedUid) && requestedUid !== caller.uid);
+
+  if (isTargetingOther && caller.role !== 'admin_sistemas') {
+    res.status(403).json({
+      synced: false,
+      error: 'FORBIDDEN',
+      message: 'Solo admin_sistemas puede sincronizar permisos de otros usuarios.',
+    });
     return;
   }
 
   try {
     const db = admin.firestore();
     const now = new Date().toISOString();
-    let resolvedRole = user.role || 'tecnico_stc';
-    let erpUserId = user.userId || user.uid;
+    const targetUid = requestedUid || (!isTargetingOther ? caller.uid : '');
+    const targetEmail = requestedEmail || (!isTargetingOther ? (caller.email || '').toLowerCase().trim() : '');
 
-    const q = await db.collection('users').where('email', '==', cleanEmail).limit(1).get();
-    if (!q.empty) {
-      const uData = q.docs[0].data() || {};
-      if (typeof uData.role === 'string' && uData.role) {
-        resolvedRole = uData.role;
-      }
-      erpUserId = String(uData.id || q.docs[0].id);
-    } else if (cleanEmail === 'sistemas@inteckno.com') {
-      resolvedRole = 'admin_sistemas';
-      erpUserId = 'USR-99';
-      await db.collection('users').doc('USR-99').set(
-        {
-          id: 'USR-99',
-          name: 'Administrador Sistemas Inteckno',
-          email: 'sistemas@inteckno.com',
-          role: 'admin_sistemas',
-          roleLabel: 'Administrador de Sistemas & TI',
-          department: 'Sistemas y Tecnología',
-          isActive: true,
-          accountStatus: 'activa',
-          updatedAt: now,
-        },
-        { merge: true }
-      );
+    let userDoc: FirebaseFirestore.DocumentSnapshot | null = null;
+    if (targetUid) {
+      const byUid = await db.collection('users').doc(targetUid).get();
+      if (byUid.exists) userDoc = byUid;
+    }
+    if (!userDoc && targetEmail) {
+      const byEmail = await db.collection('users').where('email', '==', targetEmail).limit(1).get();
+      if (!byEmail.empty) userDoc = byEmail.docs[0];
     }
 
-    if (cleanEmail === 'sistemas@inteckno.com' && resolvedRole !== 'admin_sistemas') {
-      resolvedRole = 'admin_sistemas';
+    if (!userDoc || !userDoc.exists) {
+      res.status(403).json({
+        synced: false,
+        error: 'USER_NOT_PROVISIONED',
+        message: 'El usuario no existe en el directorio corporativo.',
+      });
+      return;
     }
+
+    const uData = userDoc.data() || {};
+    const isActive = uData.isActive !== false && uData.accountStatus !== 'desactivada' && uData.isDeleted !== true;
+    if (!isActive) {
+      res.status(403).json({
+        synced: false,
+        error: 'ACCOUNT_DISABLED',
+        message: 'La cuenta corporativa está desactivada.',
+      });
+      return;
+    }
+
+    const resolvedRole = typeof uData.role === 'string' ? uData.role : '';
+    if (!resolvedRole) {
+      res.status(403).json({
+        synced: false,
+        error: 'MISSING_ROLE',
+        message: 'El usuario no tiene un rol corporativo asignado.',
+      });
+      return;
+    }
+
+    const erpUserId = String(uData.id || userDoc.id);
+    const cleanEmail = String(uData.email || targetEmail).toLowerCase().trim();
+    if (!cleanEmail) {
+      res.status(400).json({ synced: false, error: 'EMAIL_REQUIRED', message: 'La cuenta no tiene correo electrónico.' });
+      return;
+    }
+
+    const authUid = targetUid || (await admin.auth().getUserByEmail(cleanEmail)).uid;
 
     await db.collection('user_roles_by_email').doc(cleanEmail).set(
       {
@@ -217,26 +246,28 @@ geminiProxyRouter.post('/sync-role', async (req: Request, res: Response): Promis
     );
 
     const isAdminRole = ['admin_sistemas', 'gerente_general', 'gerente_administrativa'].includes(resolvedRole);
-    await admin.auth().setCustomUserClaims(user.uid, {
+    await admin.auth().setCustomUserClaims(authUid, {
       role: resolvedRole,
+      active: true,
       admin: isAdminRole,
       erpUserId,
     });
 
     res.status(200).json({
       synced: true,
-      uid: user.uid,
+      uid: authUid,
       email: cleanEmail,
       role: resolvedRole,
+      active: true,
       admin: isAdminRole,
       erpUserId,
     });
-  } catch (err: any) {
+  } catch (err) {
     console.error('[AuthSync] Error sincronizando rol/claims:', err);
     res.status(500).json({
       synced: false,
       error: 'SYNC_ROLE_FAILED',
-      message: err?.message || 'Error sincronizando permisos en servidor.',
+      message: 'Error sincronizando permisos en servidor.',
     });
   }
 });
@@ -272,9 +303,73 @@ geminiProxyRouter.post('/generate', async (req: Request, res: Response): Promise
   const { model, preferredModels, taskType, contents, systemInstruction, generationConfig, tools, maskPii } =
     parsed.data;
 
+  // Validación RBAC por taskType y herramientas sensibles
+  const HR_ALLOWED_ROLES = new Set([
+    'admin_sistemas',
+    'gerente_general',
+    'gerente_administrativa',
+    'coord_talento_humano',
+    'auxiliar_talento_humano',
+  ]);
+  const RUT_DIAN_ALLOWED_ROLES = new Set([
+    'admin_sistemas',
+    'gerente_general',
+    'gerente_administrativa',
+    'contador_externo',
+    'coord_administrativo',
+    'auxiliar_administrativo',
+    'coord_compras',
+    'coord_comercial',
+  ]);
+  const INTERNATIONAL_ALLOWED_ROLES = new Set([
+    'admin_sistemas',
+    'gerente_general',
+    'gerente_administrativa',
+    'coord_comercial',
+    'asistente_negocios_internacionales',
+    'gerente_proyectos',
+    'coord_compras',
+  ]);
+
+  if (taskType === 'hr' && !HR_ALLOWED_ROLES.has(user.role)) {
+    res.status(403).json({
+      error: 'FORBIDDEN_TASK_TYPE',
+      message: 'El rol actual no tiene permisos para consultas IA de Talento Humano.',
+    });
+    return;
+  }
+  if (taskType === 'rut_dian' && !RUT_DIAN_ALLOWED_ROLES.has(user.role)) {
+    res.status(403).json({
+      error: 'FORBIDDEN_TASK_TYPE',
+      message: 'El rol actual no tiene permisos para consultas IA fiscales / RUT / DIAN.',
+    });
+    return;
+  }
+  if (taskType === 'international' && !INTERNATIONAL_ALLOWED_ROLES.has(user.role)) {
+    res.status(403).json({
+      error: 'FORBIDDEN_TASK_TYPE',
+      message: 'El rol actual no tiene permisos para consultas IA de Negocios Internacionales.',
+    });
+    return;
+  }
+  if (Array.isArray(tools) && tools.length > 0 && ['tecnico_stc', 'auxiliar_tecnico', 'conductor', 'practicante_ingenieria'].includes(user.role)) {
+    res.status(403).json({
+      error: 'FORBIDDEN_AI_TOOLS',
+      message: 'El rol operativo no está autorizado para invocar herramientas declarativas de IA.',
+    });
+    return;
+  }
+
   // Verificar y consumir cuota diaria por usuario
   const quotaResult = await checkAndConsumeDailyAiQuota(user);
   if (!quotaResult.allowed) {
+    if (quotaResult.serviceUnavailable) {
+      res.status(503).json({
+        error: 'QUOTA_SERVICE_UNAVAILABLE',
+        message: 'No se pudo verificar la cuota diaria de IA. Intente nuevamente en unos segundos.',
+      });
+      return;
+    }
     await recordProxyAiAuditLog({
       uid: user.uid,
       email: user.email,

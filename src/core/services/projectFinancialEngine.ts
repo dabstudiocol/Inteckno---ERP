@@ -26,7 +26,7 @@ export interface ProjectFinancialMetrics {
   costVarianceCV: number; // EV - AC
   
   // Índices de Desempeño
-  cpi: number; // EV / AC (Eficiencia de Costo: >1 excelente, <1 sobrecosto)
+  cpi: number | null; // EV / AC (Eficiencia de Costo: >1 excelente, <1 sobrecosto). null si AC === 0.
   spi: number; // Físico / Esperado (Eficiencia de Cronograma: >1 adelantado, <1 atrasado)
 
   // Estimación a la Conclusión y Rentabilidad
@@ -49,8 +49,22 @@ export function calculateProjectFinancials(
   let plannedCostPV = 0;
   let actualCostAC = 0;
 
-  const matrixPlanned = costMatrix.reduce((sum, item) => sum + (Number(item.plannedTotal) || (Number(item.plannedQuantity) * Number(item.plannedUnitCost)) || 0), 0);
-  const matrixActual = costMatrix.reduce((sum, item) => sum + (Number(item.actualTotal) || (Number(item.actualQuantity) * Number(item.actualUnitCost)) || 0), 0);
+  const matrixPlanned = costMatrix.reduce(
+    (sum, item) =>
+      sum +
+      (Number(item.plannedTotal ?? item.plannedAmount ?? 0) ||
+        Number(item.plannedQuantity || 0) * Number(item.plannedUnitCost || 0) ||
+        0),
+    0
+  );
+  const matrixActual = costMatrix.reduce(
+    (sum, item) =>
+      sum +
+      (Number(item.actualTotal ?? item.actualAmount ?? 0) ||
+        Number(item.actualQuantity || 0) * Number(item.actualUnitCost || 0) ||
+        0),
+    0
+  );
 
   // Presupuesto de Oferta (Consolidado de Oferta oficial)
   const offerBudgetRaw = (project as any).offerBudget;
@@ -60,7 +74,7 @@ export function calculateProjectFinancials(
     ? offerBudgetRaw.items
     : [];
   
-  const projectCountry = (project as any).country || project.location || 'Colombia';
+  const projectCountry = (project as any).country || project.clientCountry || project.location || 'Colombia';
   const taxRate = getProjectTaxRate(projectCountry).rate;
   const offerBaseCost = offerBudgetRaw?.totalBudgetedCost !== undefined
     ? Number(offerBudgetRaw.totalBudgetedCost)
@@ -71,23 +85,57 @@ export function calculateProjectFinancials(
   const offerIvaCost = Math.round(offerTaxableCost * taxRate);
   const offerCostWithIva = offerBaseCost + offerIvaCost;
 
-  // Si existe Consolidado de Oferta con costos presupuestados (>0), este es el Presupuesto Planificado de referencia
+  // Otrosíes / Órdenes de Cambio aprobadas
+  const changeOrders: any[] = Array.isArray((project as any).changeOrders) ? (project as any).changeOrders : [];
+  const approvedChangeOrdersCOP = changeOrders
+    .filter((co: any) => co?.status === 'aprobada')
+    .reduce((sum: number, co: any) => sum + (Number(co.amountAddedCOP) || 0), 0);
+
+  // Línea base oficial de costo planeado (PV):
+  // 1. Consolidado de Oferta (preservando hasIva === false por ítem)
+  // 2. costBudgetBaseline (traspaso de Fase 3)
+  // 3. Matriz de costos planeados (respetando hasIva === true)
+  // 4. Fallback: project.budgetPV
+  const baselineFromCommercial = Number(project.costBudgetBaseline) || 0;
   if (offerCostWithIva > 0) {
-    plannedCostPV = offerCostWithIva;
+    plannedCostPV = offerCostWithIva + approvedChangeOrdersCOP;
+  } else if (baselineFromCommercial > 0) {
+    plannedCostPV = baselineFromCommercial + approvedChangeOrdersCOP;
   } else if (matrixPlanned > 0) {
-    const matrixIva = costMatrix.reduce((sum, item) => sum + (item.hasIva ? (Number(item.ivaAmount) || 0) : 0), 0);
-    plannedCostPV = matrixPlanned + matrixIva;
+    const matrixIva = costMatrix.reduce(
+      (sum, item) =>
+        sum +
+        (item.hasIva === true
+          ? Number(item.ivaAmount) ||
+            Math.round((Number(item.plannedTotal ?? item.plannedAmount ?? 0) || 0) * taxRate)
+          : 0),
+      0
+    );
+    plannedCostPV = matrixPlanned + matrixIva + approvedChangeOrdersCOP;
   } else {
     plannedCostPV = Number(project.budgetPV) || 0;
   }
 
-  // Costo Real Ejecutado (AC): Mayor entre el consolidado de matriz y el acumulador contable del proyecto
-  actualCostAC = Math.max(matrixActual, Number(project.actualCostAC) || 0);
+  // Costo Real Ejecutado (AC): Mayor entre el consolidado de matriz (incluyendo IVA si aplica) y el acumulador contable
+  const matrixActualIva = costMatrix.reduce(
+    (sum, item) =>
+      sum +
+      (item.hasIva === true && Number(item.actualTotal ?? item.actualAmount ?? 0) > 0
+        ? Number(item.actualIvaAmount) || 0
+        : 0),
+    0
+  );
+  actualCostAC = Math.max(matrixActual + matrixActualIva, Number(project.actualCostAC) || 0);
   const matrixCommitted = costMatrix.reduce((sum, item) => sum + (Number(item.committedAmount) || 0), 0);
   const committedCostCOP = Math.max(matrixCommitted, Number(project.committedCostPO) || 0);
 
-  // 2. Valor Contractual
-  const contractValue = Number(project.contractAmount) || Number(project.budgetPV) || 0;
+  // 2. Valor Contractual (nunca revertir Otrosíes aprobados si existe offerGrandTotal previo)
+  const offerGrandTotal = Number(offerBudgetRaw?.grandTotalOffer) > 0
+    ? Number(offerBudgetRaw.grandTotalOffer)
+    : (Number(offerBudgetRaw?.subtotal) || 0);
+  const contractValue = offerGrandTotal > 0
+    ? Math.max(Number(project.contractAmount) || 0, offerGrandTotal + approvedChangeOrdersCOP)
+    : (Number(project.contractAmount) || Number(project.budgetPV) || 0);
 
   // 3. Avance Físico Ponderado (desde WBS o tareas con fallback a progreso registrado)
   let physicalProgressPct = 0;
@@ -131,14 +179,15 @@ export function calculateProjectFinancials(
   const evBase = plannedCostPV > 0 ? plannedCostPV : contractValue;
   const earnedValueEV = Math.round((evBase * physicalProgressPct) / 100);
 
-  // 6. Índices SPI y CPI
+  // 6. Índices SPI y CPI (null-safety: sin costos reales, CPI es null)
   const spi = expectedProgressPct > 0 
     ? Number((physicalProgressPct / expectedProgressPct).toFixed(2)) 
-    : (physicalProgressPct > 0 ? 1.0 : 1.0);
-
-  const cpi = actualCostAC > 0 
-    ? Number((earnedValueEV / actualCostAC).toFixed(2)) 
     : 1.0;
+
+  const hasRegisteredCosts = actualCostAC > 0 || committedCostCOP > 0;
+  const cpi: number | null = actualCostAC > 0 
+    ? Number((earnedValueEV / actualCostAC).toFixed(2)) 
+    : null;
 
   const costVarianceCV = earnedValueEV - actualCostAC;
   const scheduleVariancePct = physicalProgressPct - expectedProgressPct;
@@ -146,8 +195,6 @@ export function calculateProjectFinancials(
   // 7. EAC y Margen Proyectado Real (EAC incluye costo real ejecutado + costo comprometido)
   const eac = Math.max(actualCostAC + committedCostCOP, plannedCostPV);
   const projectedProfitCOP = contractValue > 0 ? contractValue - eac : 0;
-  
-  const hasRegisteredCosts = actualCostAC > 0 || committedCostCOP > 0;
   
   let projectedMarginPct: number | null = null;
   if (contractValue > 0 && hasRegisteredCosts) {
@@ -306,7 +353,6 @@ export function reconcileProjectAnalyticalCosts(
           actualUnitCost: amountCOP,
           actualTotal: amountCOP,
           variance: -amountCOP,
-          spendingNature: 'PRESUPUESTO',
           costType: 'directo',
           date: exp.date || new Date().toISOString().split('T')[0],
           invoiceNumber: exp.invoiceNumber || '',
@@ -345,14 +391,13 @@ export function reconcileProjectAnalyticalCosts(
           category: 'mano_obra_itk',
           concept: `Mano de Obra ITK - ${ts.userName} (${ts.hours}h @ $${rate.toLocaleString('es-CO')}/h - ${ts.taskName || 'Labores'})`,
           unit: 'Horas',
-          plannedQuantity: ts.hours || 0,
-          plannedUnitCost: rate,
-          plannedTotal: laborCOP,
+          plannedQuantity: 0,
+          plannedUnitCost: 0,
+          plannedTotal: 0,
           actualQuantity: ts.hours || 0,
           actualUnitCost: rate,
           actualTotal: laborCOP,
-          variance: 0,
-          spendingNature: 'PRESUPUESTO',
+          variance: -laborCOP,
           costType: 'directo',
           date: ts.date || new Date().toISOString().split('T')[0],
           observations: `Hoja de horas aprobada (${ts.hours}h).`,
@@ -500,7 +545,7 @@ export function applyProjectCostEntry(
   const newCommittedPO = Math.max(0, (Number(project.committedCostPO) || 0) + deltaCommitted);
   const earnedVal = Number(project.earnedValueEV) || 0;
   const newCV = earnedVal - newAC;
-  const newCPI = newAC > 0 ? Number((earnedVal / newAC).toFixed(2)) : (project.cpi || 1);
+  const newCPI = newAC > 0 ? Number((earnedVal / newAC).toFixed(2)) : (project.cpi ?? null);
 
   const updatedProject: Project = {
     ...project,

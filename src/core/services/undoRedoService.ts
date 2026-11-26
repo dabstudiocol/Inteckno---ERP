@@ -35,22 +35,28 @@ const STORAGE_KEY_UNDO = 'ITK_USER_UNDO_STACK_V1';
 const STORAGE_KEY_REDO = 'ITK_USER_REDO_STACK_V1';
 const MAX_HISTORY_PER_USER = 25;
 
-function getStoredStack(key: string): UserUndoAction[] {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : [];
-  } catch (e) {
-    console.error('Error cargando historial de deshacer/rehacer:', e);
-    return [];
+// Almacenamiento en memoria de sesión (cero PII/finanzas en localStorage)
+const memoryStacks: Record<string, UserUndoAction[]> = {
+  [STORAGE_KEY_UNDO]: [],
+  [STORAGE_KEY_REDO]: [],
+};
+
+// Purgar cualquier rastro legado de localStorage al cargar
+try {
+  if (typeof localStorage !== 'undefined') {
+    localStorage.removeItem(STORAGE_KEY_UNDO);
+    localStorage.removeItem(STORAGE_KEY_REDO);
   }
+} catch {
+  // Ignorar si localStorage no está disponible
+}
+
+function getStoredStack(key: string): UserUndoAction[] {
+  return [...(memoryStacks[key] || [])];
 }
 
 function saveStack(key: string, stack: UserUndoAction[]): void {
-  try {
-    localStorage.setItem(key, JSON.stringify(stack));
-  } catch (e) {
-    console.error('Error guardando historial de deshacer/rehacer:', e);
-  }
+  memoryStacks[key] = stack;
 }
 
 class UndoRedoService {

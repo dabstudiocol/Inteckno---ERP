@@ -1,4 +1,5 @@
 import { Product, PurchaseOrder, EquipmentTool } from '../../types';
+import { reconcileStockReceipt } from './inventoryCostEngine';
 
 export interface StockReceiptResult {
   updatedProducts: Product[];
@@ -34,54 +35,7 @@ export function calculateStockReceipt(
     unit?: string;
   }>
 ): StockReceiptResult {
-  const newProductsToAdd: Product[] = [];
-  
-  const updatedProducts = currentProducts.map((prod) => {
-    const matchedItem = itemsReceived.find(
-      (it) => (it.productId && it.productId === prod.id) || (it.sku && it.sku === prod.sku)
-    );
-    if (matchedItem) {
-      const addedStock = Number(matchedItem.qty) || 0;
-      const newStock = prod.realStock + addedStock;
-      return {
-        ...prod,
-        realStock: newStock,
-        availableStock: Math.max(0, newStock - prod.reservedStock),
-      };
-    }
-    return prod;
-  });
-
-  itemsReceived.forEach((it) => {
-    const exists = currentProducts.some(
-      (p) => (it.productId && p.id === it.productId) || (it.sku && p.sku === it.sku)
-    );
-    const alreadyQueued = newProductsToAdd.some(
-      (p) => (it.productId && p.id === it.productId) || (it.sku && p.sku === it.sku)
-    );
-    if (!exists && !alreadyQueued && it.sku) {
-      const qty = Number(it.qty) || 1;
-      newProductsToAdd.push({
-        id: it.productId || `PRD-${Date.now()}-${it.sku}`,
-        sku: it.sku,
-        name: it.name || it.sku,
-        category: 'Repuestos & Fabricación STC',
-        unit: it.unit || 'unid',
-        costPriceCOP: it.unitPriceCOP || 0,
-        costPriceUSD: it.unitPriceUSD || 0,
-        realStock: qty,
-        reservedStock: 0,
-        availableStock: qty,
-        minStock: 1,
-        isCriticalSpare: false,
-        isHomologatedITK: true,
-        locationName: 'Almacén Central Medellín (Sede Poblado)',
-        shelf: 'A-01',
-      });
-    }
-  });
-
-  return { updatedProducts, newProductsToAdd };
+  return reconcileStockReceipt({ currentProducts, itemsReceived });
 }
 
 /**

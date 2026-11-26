@@ -526,3 +526,42 @@ export interface StaffAssignment {
   status: 'confirmado' | 'propuesto' | 'completado';
 }
 
+export type EtoManufacturingStatus =
+  | 'diseno'
+  | 'bom_pendiente'
+  | 'en_fabricacion'
+  | 'pruebas_fat'
+  | 'liberado';
+
+export interface EtoBomItem {
+  id: string;
+  partCode?: string;
+  description: string;
+  quantity: number;
+  unit: string;
+}
+
+export interface EtoQcTest {
+  id: string;
+  name: string;
+  passed: boolean;
+  testedAt?: string;
+  inspector?: string;
+}
+
+export interface EtoManufacturingOrder {
+  id: string;
+  partName: string;
+  bomRef: string;
+  projectId: string;
+  projectCode: string;
+  itemCode?: string;
+  status: EtoManufacturingStatus;
+  bomItems: EtoBomItem[];
+  workshopHours: number;
+  qcTests: EtoQcTest[];
+  fatPassed: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
