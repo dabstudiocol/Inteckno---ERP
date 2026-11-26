@@ -1,4 +1,5 @@
 import { DianRutData } from '../../../types';
+import { checkMinimumWithholdingThreshold, type TaxThresholdCategory } from './taxColombiaEngine';
 
 export interface TaxCalculationResult {
   subtotal: number;
@@ -41,7 +42,8 @@ export function calculateColombianTaxesAndWithholdings(
   subtotal: number,
   concept: ConceptType,
   vendorRut: DianRutData,
-  buyerIsGrandTaxpayer: boolean = false // Si Inteckno o el comprador actúa como Gran Contribuyente
+  buyerIsGrandTaxpayer: boolean = false, // Si Inteckno o el comprador actúa como Gran Contribuyente
+  options?: { year?: number; applyUvtThresholds?: boolean; buyerIsVatResponsible?: boolean }
 ): TaxCalculationResult {
   const responsibilities = vendorRut.responsabilidades.map((r) => r.code);
   const isSimpleRegime = responsibilities.includes('O-47');
@@ -93,6 +95,23 @@ export function calculateColombianTaxesAndWithholdings(
     }
   }
 
+  if (applyReteFuente && options?.applyUvtThresholds) {
+    const thresholdCat: TaxThresholdCategory =
+      concept === 'compra_repuestos'
+        ? 'compras'
+        : concept === 'fletes_transporte'
+        ? 'transporte'
+        : concept === 'mantenimiento_maquinaria'
+        ? 'servicios'
+        : 'honorarios';
+    const check = checkMinimumWithholdingThreshold(subtotal, thresholdCat, options.year);
+    if (!check.applies) {
+      applyReteFuente = false;
+      reteFuenteRate = 0;
+      reteFuenteReason = `Exento por cuantía mínima (${check.minUvt} UVT = $${check.minAmountCOP.toLocaleString('es-CO')} COP)`;
+    }
+  }
+
   const reteFuenteAmount = applyReteFuente ? Math.round(subtotal * reteFuenteRate) : 0;
 
   // 3. Retención en la Fuente por IVA (ReteIVA - 15% del valor del IVA)
@@ -101,11 +120,16 @@ export function calculateColombianTaxesAndWithholdings(
   let reteIvaAmount = 0;
   let reteIvaReason = 'No aplica: Comprador no es agente de retención de IVA para este tercero';
 
-  if (ivaAmount > 0 && buyerIsGrandTaxpayer && !isGrandTaxpayer && !isSimpleRegime) {
+  const buyerActsAsVatAgent =
+    buyerIsGrandTaxpayer || (isSimpleRegime && options?.buyerIsVatResponsible !== false);
+
+  if (ivaAmount > 0 && buyerActsAsVatAgent && !isGrandTaxpayer) {
     applyReteIva = true;
     reteIvaRate = 0.15; // 15% del impuesto generado
     reteIvaAmount = Math.round(ivaAmount * reteIvaRate);
-    reteIvaReason = 'Retención del 15% sobre el valor del IVA al régimen común (Art. 437-1 E.T.)';
+    reteIvaReason = isSimpleRegime
+      ? 'Retención del 15% sobre el IVA al Régimen Simple (O-47) responsable de IVA (Art. 437-2 num. 9 E.T.)'
+      : 'Retención del 15% sobre el valor del IVA al régimen común (Art. 437-1 E.T.)';
   }
 
   // 4. Retención de Industria y Comercio (ReteICA)

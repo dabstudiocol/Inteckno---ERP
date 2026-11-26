@@ -53,7 +53,82 @@ function importLegacyStorageOnce(): void {
   }
 }
 
-// Función para calcular CUFE (Código Único de Factura Electrónica)
+export type DianTransmissionMode = 'borrador_sin_transmision' | 'proveedor_tecnologico';
+
+export interface DianProviderConfig {
+  mode: DianTransmissionMode;
+  providerName?: string;
+  cloudFunctionEndpoint?: string;
+}
+
+export interface DianProviderAdapter {
+  readonly mode: DianTransmissionMode;
+  computeShaHash(seed: string): Promise<string>;
+  transmitInvoice(
+    invoice: DianElectronicInvoice,
+    config?: DianProviderConfig
+  ): Promise<{ mode: DianTransmissionMode; cufe: string; transmitted: boolean; statusNote: string }>;
+}
+
+function deterministicFallbackHex(seed: string): string {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9;
+  for (let i = 0; i < seed.length; i++) {
+    const ch = seed.charCodeAt(i);
+    h1 ^= ch;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= ch + i;
+    h2 = Math.imul(h2, 0x85ebca6b);
+  }
+  const blocks: string[] = [];
+  for (let k = 0; k < 8; k++) {
+    const mixed = Math.imul(h1 ^ (k * 0x45d9f3b), 0x27d4eb2d) ^ Math.imul(h2 + k, 0x165667b1);
+    blocks.push((mixed >>> 0).toString(16).padStart(8, '0'));
+  }
+  return blocks.join('');
+}
+
+export async function computeDeterministicWebCryptoHash(seed: string): Promise<string> {
+  if (typeof globalThis !== 'undefined' && globalThis.crypto?.subtle) {
+    const data = new TextEncoder().encode(seed);
+    const digest = await globalThis.crypto.subtle.digest('SHA-256', data);
+    return Array.from(new Uint8Array(digest))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+  }
+  return deterministicFallbackHex(seed);
+}
+
+export const defaultDianProviderAdapter: DianProviderAdapter = {
+  mode: 'borrador_sin_transmision',
+  async computeShaHash(seed: string): Promise<string> {
+    return computeDeterministicWebCryptoHash(seed);
+  },
+  async transmitInvoice(
+    invoice: DianElectronicInvoice,
+    config?: DianProviderConfig
+  ) {
+    const cufe = await computeDeterministicWebCryptoHash(
+      `${invoice.id}|${invoice.prefix}-${invoice.number}|${invoice.issueDate}|${invoice.total}|${invoice.customerNit}`
+    );
+    if (config?.mode === 'proveedor_tecnologico' && config.cloudFunctionEndpoint) {
+      return {
+        mode: 'proveedor_tecnologico',
+        cufe,
+        transmitted: false,
+        statusNote: `Puerto listo para transmisión vía ${config.providerName || 'PT configurado'}`,
+      };
+    }
+    return {
+      mode: 'borrador_sin_transmision',
+      cufe,
+      transmitted: false,
+      statusNote: 'Modo borrador_sin_transmision (sin Proveedor Tecnológico configurado)',
+    };
+  },
+};
+
+// Función determinista para calcular CUFE (Código Único de Factura Electrónica)
 export function generateCufe(
   invoiceNumber: string,
   issueDate: string,
@@ -66,18 +141,7 @@ export function generateCufe(
   claveTecnica: string = 'fc8eac422eba16e22ffd8c6f94b3f40a6e38162c'
 ): string {
   const seed = `${invoiceNumber}${issueDate}${issueTime}${valFac.toFixed(2)}01${valIva.toFixed(2)}040.00030.00${valTotal.toFixed(2)}${nitEmisor}${nitAdquiriente}${claveTecnica}1`;
-  let hash = 0;
-  for (let i = 0; i < seed.length; i++) {
-    hash = (hash << 5) - hash + seed.charCodeAt(i);
-    hash |= 0;
-  }
-  const p1 = Math.abs(hash * 13).toString(16).padStart(8, '0');
-  const p2 = Math.abs(hash * 41).toString(16).padStart(8, '0');
-  const p3 = Math.abs(hash * 73).toString(16).padStart(8, '0');
-  const p4 = Math.abs(hash * 109).toString(16).padStart(8, '0');
-  const p5 = Math.abs(hash * 163).toString(16).padStart(8, '0');
-  const p6 = Math.abs(hash * 227).toString(16).padStart(8, '0');
-  return `${p1}${p2}${p3}${p4}${p5}${p6}`.slice(0, 64);
+  return deterministicFallbackHex(seed).slice(0, 64);
 }
 
 export class DianElectronicBillingGateway {
@@ -136,7 +200,10 @@ export class DianElectronicBillingGateway {
     const invoice = invoices[invoiceIndex];
     const now = new Date();
     const formattedDate = `${now.toISOString().split('T')[0]} ${now.toTimeString().split(' ')[0]}`;
-    const generatedCude = `CUDE-${eventCode}-${Math.floor(Math.random() * 800000 + 100000)}-OK`;
+    const cudeDigest = await defaultDianProviderAdapter.computeShaHash(
+      `${invoice.id}|${eventCode}|${invoice.prefix}-${invoice.number}|${formattedDate}`
+    );
+    const generatedCude = `CUDE-${eventCode}-${cudeDigest.slice(0, 12).toUpperCase()}-DRAFT`;
 
     const currentRadian = invoice.radianEvents || {};
 

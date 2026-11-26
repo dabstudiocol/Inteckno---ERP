@@ -1,0 +1,102 @@
+export type ConsentSubjectType = 'employee' | 'candidate' | 'client' | 'supplier';
+
+export interface PrivacyConsentRecord {
+  id: string;
+  subjectType: ConsentSubjectType;
+  subjectId?: string;
+  subjectName: string;
+  subjectDocument: string;
+  subjectEmail?: string;
+  purpose: string;
+  channel: 'digital' | 'fisico' | 'portal';
+  granted: boolean;
+  grantedAt: string;
+  revokedAt?: string;
+  evidenceUrl?: string;
+  recordedBy: string;
+  updatedAt?: string;
+  _version?: number;
+}
+
+export type ArcoRequestType = 'consulta' | 'rectificacion' | 'supresion' | 'revocatoria';
+export type ArcoRequestStatus = 'radicada' | 'en_tramite' | 'respondida' | 'rechazada';
+
+export interface ArcoRequestRecord {
+  id: string;
+  requestType: ArcoRequestType;
+  requesterName: string;
+  requesterDocument: string;
+  requesterEmail: string;
+  description: string;
+  receivedAt: string;
+  legalDeadlineAt: string;
+  status: ArcoRequestStatus;
+  responseSummary?: string;
+  respondedAt?: string;
+  assignedTo?: string;
+  updatedAt?: string;
+  _version?: number;
+}
+
+export type IncidentSeverity = 'baja' | 'media' | 'alta' | 'critica';
+export type IncidentStatus = 'abierto' | 'investigacion' | 'notificado_sic' | 'cerrado';
+
+export interface PrivacyIncidentRecord {
+  id: string;
+  title: string;
+  detectedAt: string;
+  severity: IncidentSeverity;
+  affectedSubjectsCount: number;
+  description: string;
+  containmentActions: string;
+  reportedToSic: boolean;
+  sicRadicado?: string;
+  sicReportedAt?: string;
+  status: IncidentStatus;
+  reportedBy: string;
+  updatedAt?: string;
+  _version?: number;
+}
+
+export type CounterpartyType = 'client' | 'supplier' | 'consortium';
+export type DueDiligenceStatus = 'PENDIENTE' | 'EN_VERIFICACION' | 'APROBADO' | 'RECHAZADO' | 'ALERTA';
+export type RestrictiveListName = 'OFAC' | 'ONU' | 'PROCURADURIA' | 'CONTRALORIA' | 'POLICIA';
+
+export interface BeneficialOwner {
+  name: string;
+  idType: string;
+  idNumber: string;
+  ownershipPct: number;
+  isPep: boolean;
+}
+
+export interface RestrictiveListCheck {
+  listName: RestrictiveListName;
+  checkedAt: string;
+  checkedBy: string;
+  hasMatch: boolean;
+  notes?: string;
+  evidenceRef?: string;
+}
+
+export interface DueDiligenceRecord {
+  id: string;
+  entityId: string;
+  entityName: string;
+  entityDocument: string;
+  counterpartyType: CounterpartyType;
+  status: DueDiligenceStatus;
+  beneficialOwners: BeneficialOwner[];
+  originOfFundsDeclared: boolean;
+  originOfFundsNotes?: string;
+  screeningChecks: RestrictiveListCheck[];
+  riskLevel: 'bajo' | 'medio' | 'alto';
+  reviewedBy?: string;
+  reviewedAt?: string;
+  expiresAt?: string;
+  rejectionReason?: string;
+  createdBy: string;
+  createdAt: string;
+  updatedAt?: string;
+  _version?: number;
+}

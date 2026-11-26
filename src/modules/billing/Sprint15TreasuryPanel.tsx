@@ -6,16 +6,20 @@ import {
 import {
   Plane,
   Wallet,
-  FileSpreadsheet,
   TrendingUp,
   Plus,
-  AlertTriangle,
   CheckCircle2,
+  Landmark,
+  Upload,
 } from 'lucide-react';
 import { useErp } from '../../core/storage/erpStore';
 import { formatCOP } from '../../core/services/trmService';
-import { validateAndPrepareFiscalDocument } from '../../core/services/fiscalAdapterService';
-import { exportNiifAccountingJournalCsv } from '../../core/services/erpIntegrationsService';
+import type { BankAccount, BankReconciliation } from '../../types/accounting';
+import {
+  saveBankAccount,
+  saveBankReconciliation,
+  subscribeBankAccounts,
+} from './services/accountingRepository';
 
 interface TravelAdvance {
   id: string;
@@ -36,30 +40,36 @@ interface PettyCashFund {
   lastArqueoAt?: string;
 }
 
-interface CreditDebitNote {
-  id: string;
-  type: 'NC' | 'ND';
-  invoiceRef: string;
-  reason: string;
-  amount: number;
-  createdAt: string;
-}
-
 export const Sprint15TreasuryPanel: React.FC = () => {
-  const { projects, purchaseOrders, employees, currentUser, notify } = useErp();
-  const [tab, setTab] = useState<'anticipos' | 'caja_menor' | 'cartera' | 'flujo'>('anticipos');
+  const { milestones, purchaseOrders, employees, currentUser, notify } = useErp();
+  const [tab, setTab] = useState<'anticipos' | 'caja_menor' | 'bancos' | 'flujo'>('anticipos');
 
-  // 1. Anticipos de Viaje
   const [advances, setAdvances] = useState<TravelAdvance[]>([]);
   const [advEmp, setAdvEmp] = useState('');
   const [advDest, setAdvDest] = useState('Colombia - Nacional');
   const [advAmount, setAdvAmount] = useState<number>(0);
 
+  const [funds, setFunds] = useState<PettyCashFund[]>([]);
+  const [pcName, setPcName] = useState('');
+  const [pcCap, setPcCap] = useState<number>(0);
+
+  const [bankAccounts, setBankAccounts] = useState<BankAccount[]>([]);
+  const [bankName, setBankName] = useState('');
+  const [bankNumber, setBankNumber] = useState('');
+  const [bankBalance, setBankBalance] = useState<number>(0);
+  const [selectedBankId, setSelectedBankId] = useState('');
+  const [statementBalance, setStatementBalance] = useState<number>(0);
+  const [parsedLinesCount, setParsedLinesCount] = useState<number>(0);
+
   useEffect(() => {
-    const u1 = subscribeGranularCollection<TravelAdvance>('anticipos_viaje', setAdvances);
-    const u2 = subscribeGranularCollection<PettyCashFund>('cajas_menores', setFunds);
-    const u3 = subscribeGranularCollection<CreditDebitNote>('notas_credito_debito', setNotes);
-    return () => { u1(); u2(); u3(); };
+    const u1 = subscribeGranularCollection<TravelAdvance>('travel_advances', setAdvances);
+    const u2 = subscribeGranularCollection<PettyCashFund>('petty_cash_funds', setFunds);
+    const u3 = subscribeBankAccounts(setBankAccounts);
+    return () => {
+      u1();
+      u2();
+      if (u3) u3();
+    };
   }, []);
 
   const hasOverdueAdvance = advances.some((a) => a.status === 'mora');
@@ -70,7 +80,7 @@ export const Sprint15TreasuryPanel: React.FC = () => {
       return;
     }
     if (!advEmp.trim() || advAmount <= 0) return;
-    await saveGranularRecord('anticipos_viaje', {
+    await saveGranularRecord('travel_advances', {
       id: `adv-${Date.now()}`,
       employeeName: advEmp.trim(),
       destination: advDest,
@@ -88,23 +98,16 @@ export const Sprint15TreasuryPanel: React.FC = () => {
     const a = advances.find((x) => x.id === id);
     if (!a) return;
     const next = a.status === 'solicitado' ? 'desembolsado' : 'legalizado';
-    await saveGranularRecord('anticipos_viaje', {
+    await saveGranularRecord('travel_advances', {
       ...a,
       status: next,
       amountLegalized: next === 'legalizado' ? a.amountRequested : a.amountLegalized,
     }, currentUser?.name, 'ACTUALIZAR_ANTICIPO');
   };
 
-  // 2. Fondos de Caja Menor
-  const [funds, setFunds] = useState<PettyCashFund[]>([
-    { id: 'pc-1', name: 'Caja Menor Medellín', custodian: currentUser?.name || 'Tesorería', capAmount: 2000000, spentAmount: 0 },
-  ]);
-  const [pcName, setPcName] = useState('');
-  const [pcCap, setPcCap] = useState<number>(0);
-
   const handleAddFund = async () => {
     if (!pcName.trim() || pcCap <= 0) return;
-    await saveGranularRecord('cajas_menores', {
+    await saveGranularRecord('petty_cash_funds', {
       id: `pc-${Date.now()}`,
       name: pcName.trim(),
       custodian: currentUser?.name || 'Custodio',
@@ -118,94 +121,133 @@ export const Sprint15TreasuryPanel: React.FC = () => {
   const signArqueo = async (id: string) => {
     const f = funds.find((x) => x.id === id);
     if (!f) return;
-    await saveGranularRecord('cajas_menores', { ...f, lastArqueoAt: new Date().toLocaleString() }, currentUser?.name, 'FIRMAR_ARQUEO');
+    await saveGranularRecord('petty_cash_funds', { ...f, lastArqueoAt: new Date().toLocaleString() }, currentUser?.name, 'FIRMAR_ARQUEO');
     notify('success', 'Arqueo de Caja', 'Arqueo periódico firmado y guardado.');
   };
 
-  // 3. Notas Crédito/Débito & Cartera por Edades
-  const [notes, setNotes] = useState<CreditDebitNote[]>([]);
-  const [noteType, setNoteType] = useState<'NC' | 'ND'>('NC');
-  const [noteInv, setNoteInv] = useState('');
-  const [noteAmount, setNoteAmount] = useState<number>(0);
-
-  const handleAddNote = async () => {
-    if (!noteInv.trim() || noteAmount <= 0) return;
-    await saveGranularRecord('notas_credito_debito', {
-      id: `cn-${Date.now()}`,
-      type: noteType,
-      invoiceRef: noteInv.trim(),
-      reason: 'Ajuste contractual',
-      amount: noteAmount,
-      createdAt: new Date().toISOString().slice(0, 10),
-    }, currentUser?.name, 'EMITIR_NOTA_CD');
-    setNoteInv('');
-    setNoteAmount(0);
+  const handleAddBankAccount = async () => {
+    if (!bankName.trim() || !bankNumber.trim()) return;
+    const account: BankAccount = {
+      id: `bank_${Date.now()}`,
+      bankName: bankName.trim(),
+      accountNumber: bankNumber.trim(),
+      accountType: 'corriente',
+      currency: 'COP',
+      pucAccountCode: '111005',
+      currentBalance: bankBalance || 0,
+      isActive: true,
+      updatedAt: new Date().toISOString(),
+    };
+    await saveBankAccount(account, currentUser.id);
+    setBankName('');
+    setBankNumber('');
+    setBankBalance(0);
+    notify('success', 'Cuenta Bancaria Registrada', `${account.bankName} (${account.accountNumber}) guardada.`);
   };
 
-  // 4. Flujo de Caja 30 / 60 / 90 días
+  const handleImportStatement = async (file: File) => {
+    const text = await file.text();
+    const isOfx = file.name.toLowerCase().endsWith('.ofx') || text.includes('<OFX>');
+    let linesCount = 0;
+    let totalMovement = 0;
+
+    if (isOfx) {
+      const trnMatches: string[] = Array.from(text.match(/<TRNAMT>([-+]?\d+(?:\.\d+)?)/g) || []);
+      linesCount = trnMatches.length;
+      totalMovement = trnMatches.reduce((s, m) => s + Number(m.replace('<TRNAMT>', '') || 0), 0);
+    } else {
+      const rows: string[] = text.split(/\r?\n/).filter((r) => r.trim().length > 0);
+      linesCount = Math.max(0, rows.length - 1);
+      rows.slice(1).forEach((row) => {
+        const cols: string[] = row.split(/[,;]/);
+        const numeric = cols.map((c: string) => Number(c.replace(/[^0-9.-]/g, ''))).find((n) => !Number.isNaN(n) && n !== 0);
+        if (numeric) totalMovement += numeric;
+      });
+    }
+
+    setParsedLinesCount(linesCount);
+    if (totalMovement !== 0) setStatementBalance(Math.round(totalMovement));
+
+    const targetBank = bankAccounts.find((b) => b.id === selectedBankId) || bankAccounts[0];
+    if (!targetBank) {
+      notify('warning', 'Sin Cuenta Bancaria', 'Registre primero una cuenta bancaria en `bank_accounts`.');
+      return;
+    }
+
+    const today = new Date().toISOString().split('T')[0];
+    const bookBal = targetBank.currentBalance || 0;
+    const stmtBal = totalMovement !== 0 ? Math.round(totalMovement) : statementBalance;
+    const rec: BankReconciliation = {
+      id: `rec_${targetBank.id}_${today}`,
+      bankAccountId: targetBank.id,
+      periodKey: today.slice(0, 7),
+      statementDate: today,
+      statementBalance: stmtBal,
+      bookBalance: bookBal,
+      difference: stmtBal - bookBal,
+      status: stmtBal === bookBal ? 'conciliado' : 'borrador',
+      matchedEntryIds: [],
+      unmatchedItemsCount: linesCount,
+      reconciledBy: currentUser.id,
+      reconciledAt: new Date().toISOString(),
+    };
+    await saveBankReconciliation(rec, currentUser.id);
+    notify('success', 'Extracto Procesado', `${linesCount} movimientos analizados para ${targetBank.bankName}.`);
+  };
+
+  // Flujo de Caja Real 30 / 60 / 90 días desde CxC (milestones), CxP (purchaseOrders) y Nómina real
   const cashflow = useMemo(() => {
-    const cxcTotal = projects.reduce((s, p) => s + (Number(p.contractPrice || p.contractAmount) || 0) * 0.3, 0);
-    const ocCommitted = purchaseOrders.reduce((s, po) => s + (Number(po.totalAmountCOP || po.totalAmountUSD) || 0), 0);
-    const monthlyPayroll = employees.reduce((s, e) => s + (Number((e as any).salary) || 0) * 1.52, 0);
+    const todayMs = Date.now();
+    const bucket = (dateStr?: string): 30 | 60 | 90 => {
+      if (!dateStr) return 30;
+      const diff = Math.ceil((new Date(dateStr).getTime() - todayMs) / (1000 * 3600 * 24));
+      if (diff <= 30) return 30;
+      if (diff <= 60) return 60;
+      return 90;
+    };
+
+    const inflows = { 30: 0, 60: 0, 90: 0 };
+    const outflows = { 30: 0, 60: 0, 90: 0 };
+
+    (milestones || [])
+      .filter((m) => !m.isPaid)
+      .forEach((m) => {
+        const b = bucket(m.dueDate);
+        inflows[b] += Number(m.amountCOP || 0);
+      });
+
+    (purchaseOrders || [])
+      .filter((po) => po.status !== 'rejected' && po.paymentStatus !== 'paid')
+      .forEach((po) => {
+        const pending = Math.max(0, (Number(po.totalAmountCOP) || 0) - (Number(po.paidAmountCOP) || 0));
+        const b = bucket(po.paymentDueDate);
+        outflows[b] += pending;
+      });
+
+    const monthlyPayroll = (employees || []).reduce(
+      (s, e) => s + (Number(e.monthlyBaseSalary || e.baseSalaryCOP || (e as any).salary) || 0) * 1.52,
+      0
+    );
 
     return {
-      d30: { inflows: cxcTotal * 0.5, outflows: ocCommitted * 0.4 + monthlyPayroll },
-      d60: { inflows: cxcTotal * 0.3, outflows: ocCommitted * 0.35 + monthlyPayroll },
-      d90: { inflows: cxcTotal * 0.2, outflows: ocCommitted * 0.25 + monthlyPayroll },
+      d30: { inflows: inflows[30], outflows: outflows[30] + monthlyPayroll },
+      d60: { inflows: inflows[60], outflows: outflows[60] + monthlyPayroll },
+      d90: { inflows: inflows[90], outflows: outflows[90] + monthlyPayroll },
     };
-  }, [projects, purchaseOrders, employees]);
+  }, [milestones, purchaseOrders, employees]);
 
   return (
     <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
         <h3 className="text-sm font-extrabold text-slate-800">
-          Tesorería EPC, Anticipos, Caja Menor & Flujo 30/60/90d
+          Tesorería Real, Bancos, Anticipos & Flujo de Caja 30/60/90d
         </h3>
         <div className="flex flex-wrap gap-1.5">
-          <button
-            type="button"
-            onClick={async () => {
-              const res = await validateAndPrepareFiscalDocument({
-                country: 'CO',
-                invoiceNumber: 'FE-TEST-001',
-                nitEmisor: '900000000',
-                nitReceptor: '800000000',
-                subtotal: 1000000,
-                taxAmount: 190000,
-                total: 1190000,
-                currency: 'COP',
-                issueDate: new Date().toISOString().slice(0, 10),
-              });
-              notify('success', 'DIAN UBL 2.1', `CUFE SHA-384 generado: ${res.cufeOrCuf.slice(0, 16)}...`);
-            }}
-            className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 cursor-pointer"
-          >
-            Validar CUFE DIAN
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              const csv = exportNiifAccountingJournalCsv([
-                { date: new Date().toISOString().slice(0, 10), accountCode: '130505', accountName: 'Clientes Nacionales', debit: 1190000, credit: 0, reference: 'FE-001' },
-                { date: new Date().toISOString().slice(0, 10), accountCode: '413505', accountName: 'Ingresos Operacionales', debit: 0, credit: 1190000, reference: 'FE-001' },
-              ]);
-              const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-              const url = URL.createObjectURL(blob);
-              const a = document.createElement('a');
-              a.href = url;
-              a.download = `poliza-niif-${new Date().toISOString().slice(0, 10)}.csv`;
-              a.click();
-              URL.revokeObjectURL(url);
-            }}
-            className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200 cursor-pointer"
-          >
-            Exportar NIIF CSV
-          </button>
           {[
             { id: 'anticipos', label: 'Anticipos de Viaje', icon: Plane },
-            { id: 'caja_menor', label: 'Cajas Menores & Arqueo', icon: Wallet },
-            { id: 'cartera', label: 'Notas C/D & Retegarantías', icon: FileSpreadsheet },
-            { id: 'flujo', label: 'Flujo de Caja 30/60/90d', icon: TrendingUp },
+            { id: 'caja_menor', label: 'Fondos Caja Menor', icon: Wallet },
+            { id: 'bancos', label: 'Bancos & Conciliación', icon: Landmark },
+            { id: 'flujo', label: 'Flujo de Caja Real', icon: TrendingUp },
           ].map((t) => {
             const Icon = t.icon;
             return (
@@ -267,43 +309,62 @@ export const Sprint15TreasuryPanel: React.FC = () => {
               + Crear Fondo
             </button>
           </div>
-          {funds.map((f) => (
-            <div key={f.id} className="p-3 rounded-xl border border-slate-200 text-xs flex flex-wrap justify-between items-center gap-2">
-              <div>
-                <span className="font-extrabold text-slate-800">{f.name}</span>
-                <span className="ml-2 text-slate-500">Custodio: {f.custodian}</span>
-                <span className="ml-2 font-bold text-emerald-700">Tope: {formatCOP(f.capAmount)}</span>
+          {funds.length === 0 ? (
+            <p className="text-xs text-slate-400 text-center py-4">Sin fondos de caja menor creados en `petty_cash_funds`.</p>
+          ) : (
+            funds.map((f) => (
+              <div key={f.id} className="p-3 rounded-xl border border-slate-200 text-xs flex flex-wrap justify-between items-center gap-2">
+                <div>
+                  <span className="font-extrabold text-slate-800">{f.name}</span>
+                  <span className="ml-2 text-slate-500">Custodio: {f.custodian}</span>
+                  <span className="ml-2 font-bold text-emerald-700">Tope: {formatCOP(f.capAmount)}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  {f.lastArqueoAt && <span className="text-[11px] text-emerald-700 flex items-center gap-1"><CheckCircle2 size={12} /> Arqueo: {f.lastArqueoAt}</span>}
+                  <button type="button" onClick={() => signArqueo(f.id)} className="px-2.5 py-1 bg-[#0B1E38] text-white rounded-lg text-[10px] font-bold cursor-pointer">
+                    Firmar Arqueo
+                  </button>
+                </div>
               </div>
-              <div className="flex items-center gap-2">
-                {f.lastArqueoAt && <span className="text-[11px] text-emerald-700 flex items-center gap-1"><CheckCircle2 size={12} /> Arqueo: {f.lastArqueoAt}</span>}
-                <button type="button" onClick={() => signArqueo(f.id)} className="px-2.5 py-1 bg-[#0B1E38] text-white rounded-lg text-[10px] font-bold cursor-pointer">
-                  Firmar Arqueo
-                </button>
-              </div>
-            </div>
-          ))}
+            ))
+          )}
         </div>
       )}
 
-      {tab === 'cartera' && (
-        <div className="space-y-3">
+      {tab === 'bancos' && (
+        <div className="space-y-3 text-xs">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
-            <select value={noteType} onChange={(e) => setNoteType(e.target.value as 'NC' | 'ND')} className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold">
-              <option value="NC">Nota Crédito (NC)</option>
-              <option value="ND">Nota Débito (ND)</option>
-            </select>
-            <input value={noteInv} placeholder="Factura Ref. (ej. FE-001)" onChange={(e) => setNoteInv(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
-            <input type="number" value={noteAmount || ''} placeholder="Valor (COP)" onChange={(e) => setNoteAmount(Number(e.target.value) || 0)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
-            <button type="button" onClick={handleAddNote} className="px-3 py-2 bg-[#00668F] text-white rounded-xl text-xs font-bold cursor-pointer">
-              Emitir Nota
+            <input value={bankName} placeholder="Banco (ej. Bancolombia)" onChange={(e) => setBankName(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200" />
+            <input value={bankNumber} placeholder="N° Cuenta" onChange={(e) => setBankNumber(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200 font-mono" />
+            <input type="number" value={bankBalance || ''} placeholder="Saldo Libros (COP)" onChange={(e) => setBankBalance(Number(e.target.value) || 0)} className="px-3 py-2 rounded-xl border border-slate-200 text-right font-mono" />
+            <button type="button" onClick={handleAddBankAccount} className="px-3 py-2 bg-[#00668F] text-white rounded-xl font-bold cursor-pointer">
+              + Registrar Cuenta
             </button>
           </div>
-          {notes.map((n) => (
-            <div key={n.id} className="p-2.5 rounded-xl border border-slate-200 text-xs flex justify-between">
-              <span className="font-bold text-slate-800">{n.type} sobre {n.invoiceRef} ({n.createdAt})</span>
-              <span className="font-extrabold text-[#00668F]">{formatCOP(n.amount)}</span>
-            </div>
-          ))}
+          <div className="flex flex-wrap items-center gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200">
+            <select value={selectedBankId} onChange={(e) => setSelectedBankId(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200 bg-white">
+              <option value="">Seleccionar cuenta para conciliar...</option>
+              {bankAccounts.map((b) => (
+                <option key={b.id} value={b.id}>{b.bankName} — {b.accountNumber} ({formatCOP(b.currentBalance)})</option>
+              ))}
+            </select>
+            <label className="px-3 py-2 rounded-xl bg-[#0B1E38] text-white font-bold inline-flex items-center gap-1.5 cursor-pointer">
+              <Upload size={13} />
+              <span>Importar Extracto CSV / OFX</span>
+              <input
+                type="file"
+                accept=".csv,.ofx,.txt"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) void handleImportStatement(f);
+                }}
+              />
+            </label>
+            {parsedLinesCount > 0 && (
+              <span className="text-emerald-700 font-bold">{parsedLinesCount} movimientos conciliados ({formatCOP(statementBalance)})</span>
+            )}
+          </div>
         </div>
       )}
 
@@ -318,8 +379,8 @@ export const Sprint15TreasuryPanel: React.FC = () => {
             return (
               <div key={h.label} className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-1.5 text-xs">
                 <p className="font-extrabold text-slate-800 uppercase">{h.label}</p>
-                <p className="text-emerald-700 font-bold">Ingresos Proy.: {formatCOP(h.data.inflows)}</p>
-                <p className="text-red-600 font-bold">Egresos Proy.: {formatCOP(h.data.outflows)}</p>
+                <p className="text-emerald-700 font-bold">Ingresos CxC Reales: {formatCOP(h.data.inflows)}</p>
+                <p className="text-red-600 font-bold">Egresos CxP + Nómina: {formatCOP(h.data.outflows)}</p>
                 <p className={`text-sm font-extrabold pt-1 border-t border-slate-200 ${net >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
                   Neto: {formatCOP(net)}
                 </p>

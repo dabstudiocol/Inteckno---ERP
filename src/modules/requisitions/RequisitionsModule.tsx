@@ -41,6 +41,8 @@ export const RequisitionsModule: React.FC = () => {
     itemConcept?: string;
     itemCode?: string;
     justification?: string;
+    etoId?: string;
+    bomItems?: Array<{ id?: string; description?: string; name?: string; sku?: string; quantity?: number; qty?: number; unit?: string }>;
     originDdrId?: string;
     originDdrNumber?: string;
     originDdrReporter?: string;
@@ -49,7 +51,7 @@ export const RequisitionsModule: React.FC = () => {
   }>({});
 
   React.useEffect(() => {
-    if (navigationContext && navigationContext.targetModule === 'requisiciones') {
+    if (navigationContext && (navigationContext.targetModule === 'requisiciones' || navigationContext.targetModule === 'requisitions')) {
       if (navigationContext.action === 'create_solped') {
         const proj = navigationContext.data?.project;
         setInitialModalData({
@@ -63,6 +65,18 @@ export const RequisitionsModule: React.FC = () => {
           originDdrReporter: navigationContext.data?.originDdrReporter,
           originDdrDate: navigationContext.data?.originDdrDate,
           originLocation: navigationContext.data?.originLocation || navigationContext.data?.component,
+        });
+        setIsModalOpen(true);
+        clearNavigationContext();
+      } else if (navigationContext.action === 'create_from_eto_bom') {
+        const etoId = navigationContext.data?.etoId || '';
+        setInitialModalData({
+          projectId: navigationContext.data?.projectId,
+          etoId,
+          bomItems: Array.isArray(navigationContext.data?.bomItems) ? navigationContext.data.bomItems : [],
+          justification: etoId
+            ? `Solicitud de materiales BOM desde Orden de Fabricación ETO ${etoId}`
+            : 'Solicitud de materiales BOM desde Ingeniería / ETO',
         });
         setIsModalOpen(true);
         clearNavigationContext();
@@ -352,6 +366,8 @@ export const RequisitionsModule: React.FC = () => {
         initialItemConcept={initialModalData.itemConcept}
         initialItemCode={initialModalData.itemCode}
         initialJustification={initialModalData.justification}
+        initialEtoId={initialModalData.etoId}
+        initialBomItems={initialModalData.bomItems}
         originDdrId={initialModalData.originDdrId}
         originDdrNumber={initialModalData.originDdrNumber}
         originDdrReporter={initialModalData.originDdrReporter}

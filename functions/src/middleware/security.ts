@@ -59,6 +59,20 @@ export function getRuntimeEnvironment(): 'prod' | 'sandbox' {
 const rateBuckets = new Map<string, { count: number; resetAt: number }>();
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX_REQ = 60;
+const RATE_BUCKET_MAX_ENTRIES = 2000;
+
+function pruneExpiredRateBuckets(now: number): void {
+  if (rateBuckets.size < RATE_BUCKET_MAX_ENTRIES) return;
+  for (const [k, v] of rateBuckets.entries()) {
+    if (now >= v.resetAt) rateBuckets.delete(k);
+  }
+  // Si aún excede el límite, eliminar las entradas más antiguas para acotar memoria
+  while (rateBuckets.size >= RATE_BUCKET_MAX_ENTRIES) {
+    const oldestKey = rateBuckets.keys().next().value;
+    if (!oldestKey) break;
+    rateBuckets.delete(oldestKey);
+  }
+}
 
 export function rateLimitMiddleware(req: Request, res: Response, next: NextFunction): void {
   const rawKey = req.header('X-API-Key') || 'anon';
@@ -66,6 +80,7 @@ export function rateLimitMiddleware(req: Request, res: Response, next: NextFunct
   const bucketKey = `${sha256Hex(rawKey).slice(0, 16)}:${ip}`;
 
   const now = Date.now();
+  pruneExpiredRateBuckets(now);
   const entry = rateBuckets.get(bucketKey);
 
   if (!entry || now >= entry.resetAt) {
@@ -100,12 +115,19 @@ export function rateLimitMiddleware(req: Request, res: Response, next: NextFunct
  * 2) Firestore `ai_api_keys/{keyHash}` collection (supports instant rotation/revocation without redeploying)
  */
 export async function authenticateAiKey(req: Request, res: Response, next: NextFunction): Promise<void> {
-  const queryKey = typeof req.query.apiKey === 'string' ? req.query.apiKey : (typeof req.query.key === 'string' ? req.query.key : undefined);
-  const rawKey = req.header('X-API-Key') || queryKey;
+  if (req.query.apiKey !== undefined || req.query.key !== undefined) {
+    res.status(401).json({
+      error: 'QUERY_API_KEY_FORBIDDEN',
+      message: 'API keys are not accepted in URL query parameters. Use the X-API-Key header.',
+    });
+    return;
+  }
+
+  const rawKey = req.header('X-API-Key');
   if (!rawKey || rawKey.trim().length < 16) {
     res.status(401).json({
       error: 'UNAUTHORIZED',
-      message: 'Missing or malformed X-API-Key header or ?apiKey= parameter.',
+      message: 'Missing or malformed X-API-Key header.',
     });
     return;
   }
@@ -209,10 +231,11 @@ export async function authenticateAiKey(req: Request, res: Response, next: NextF
     };
 
     next();
-  } catch (err: any) {
+  } catch (err) {
+    console.error('[AuthAiKey] Internal error verifying API key:', err);
     res.status(500).json({
       error: 'AUTH_INTERNAL_ERROR',
-      message: err?.message || 'Authentication verification failed',
+      message: 'Authentication verification failed',
     });
   }
 }

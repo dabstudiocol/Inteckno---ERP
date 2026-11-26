@@ -61,7 +61,7 @@ export const TabDashboard: React.FC<TabDashboardProps> = ({
   currentTrm,
   onNavigateTab 
 }) => {
-  const { updateProject, setActiveModule, navigateWithContext, currentUser, notify, submitDDR } = useErp();
+  const { ddrs = [], setActiveModule, navigateWithContext, currentUser, notify, submitDDR } = useErp();
   const dyn = (project as any).dynamicData || {};
   const lineOfBusiness = project.lineOfBusiness || 'Diagnóstico';
 
@@ -81,19 +81,36 @@ export const TabDashboard: React.FC<TabDashboardProps> = ({
   const cpi = fin.cpi;
   const costVariance = fin.costVarianceCV;
 
-  // Estado para Reporte Diario de Obra (DDR)
+  // Estado para Reporte Diario de Obra (DDR) — Cero valores preescritos (Regla 4)
   const [showDdrForm, setShowDdrForm] = useState(false);
   const [ddrDate, setDdrDate] = useState(new Date().toISOString().split('T')[0]);
-  const [ddrCrewCount, setDdrCrewCount] = useState<number>(3);
+  const [ddrCrewCount, setDdrCrewCount] = useState<number>(0);
   const [ddrProgressPct, setDdrProgressPct] = useState<number>(physicalProgressPct);
   const [ddrWeather, setDdrWeather] = useState<'despejado' | 'nublado' | 'lluvioso' | 'viento_fuerte'>('despejado');
   const [ddrActivities, setDdrActivities] = useState('');
-  const [ddrComponents, setDdrComponents] = useState(dyn.component || 'Pilonas / Cabezales STC');
+  const [ddrComponents, setDdrComponents] = useState('');
   const [ddrSafety, setDdrSafety] = useState('');
   const [ddrStatus, setDdrStatus] = useState<'normal' | 'alerta' | 'detenido'>('normal');
 
-  // Historial de reportes diarios
-  const dailyReports: DailyOperationalReport[] = dyn.dailyReports || [];
+  // Fuente única de verdad: ddrs globales filtrados por proyecto
+  const dailyReports: DailyOperationalReport[] = useMemo(() => {
+    return ddrs
+      .filter((d) => d.projectId === project.id || (d.projectCode && d.projectCode === project.code))
+      .map((d) => ({
+        id: d.id,
+        date: d.date,
+        author: d.reporterName || 'Equipo Técnico STC',
+        progressReportedPct: Number(d.progressDeltaPct) || 0,
+        crewCount: Array.isArray(d.teamPresent) ? d.teamPresent.length : 0,
+        weatherCondition:
+          d.weather === 'lluvia' ? 'lluvioso' : d.weather === 'tormenta_electrica' ? 'viento_fuerte' : d.weather,
+        activitiesSummary: d.activitiesDone,
+        intervenedComponents: d.equipmentUsed?.filter(Boolean).join(', ') || undefined,
+        safetyObservations: d.incidentNotes || undefined,
+        status: d.incidentsReported ? 'alerta' : 'normal',
+        createdAt: d.date,
+      }));
+  }, [ddrs, project.id, project.code]);
 
   const handleSaveDdr = (e: React.FormEvent) => {
     e.preventDefault();
@@ -102,36 +119,16 @@ export const TabDashboard: React.FC<TabDashboardProps> = ({
       return;
     }
 
-    const newReport: DailyOperationalReport = {
-      id: `DDR-${Date.now()}`,
-      date: ddrDate,
-      author: currentUser.name || 'Residente de Obra STC',
-      progressReportedPct: Number(ddrProgressPct) || physicalProgressPct,
-      crewCount: Number(ddrCrewCount) || 1,
-      weatherCondition: ddrWeather,
-      activitiesSummary: ddrActivities.trim(),
-      intervenedComponents: ddrComponents.trim() || undefined,
-      safetyObservations: ddrSafety.trim() || undefined,
-      status: ddrStatus,
-      createdAt: new Date().toISOString(),
-    };
-
-    const updatedReports = [newReport, ...dailyReports];
-    const updatedDyn = {
-      ...dyn,
-      dailyReports: updatedReports,
-      lastReportDate: ddrDate,
-    };
-
-    updateProject(project.id, {
-      dynamicData: updatedDyn,
-      updatedAt: new Date().toISOString(),
-    });
-
-    // Coreografía Eje 7: Registrar en DDRs globales para disparar OT correctiva si hay anomalía
+    // Fuente única: registrar exclusivamente en ddrs globales
     const isAnomaly = ddrStatus === 'alerta' || ddrStatus === 'detenido' || Boolean(ddrSafety.trim());
-    const mappedWeather: 'despejado' | 'nublado' | 'lluvia' | 'tormenta_electrica' = 
+    const mappedWeather: 'despejado' | 'nublado' | 'lluvia' | 'tormenta_electrica' =
       ddrWeather === 'lluvioso' ? 'lluvia' : ddrWeather === 'viento_fuerte' ? 'tormenta_electrica' : ddrWeather;
+    const crewMembers =
+      ddrCrewCount > 0
+        ? Array.from({ length: ddrCrewCount }, (_, idx) =>
+            idx === 0 ? currentUser.name || 'Residente STC' : `Técnico ${idx + 1}`
+          )
+        : [currentUser.name || 'Cuadrilla STC'];
 
     submitDDR({
       projectId: project.id,
@@ -143,18 +140,20 @@ export const TabDashboard: React.FC<TabDashboardProps> = ({
       activitiesDone: ddrActivities.trim(),
       progressDeltaPct: Number(ddrProgressPct) || physicalProgressPct,
       workHeightsAuthorized: true,
-      teamPresent: [currentUser.name || 'Cuadrilla STC'],
-      equipmentUsed: [ddrComponents.trim() || 'Herramientas STC'],
+      teamPresent: crewMembers,
+      equipmentUsed: ddrComponents.trim() ? [ddrComponents.trim()] : [],
       weather: mappedWeather,
       incidentsReported: isAnomaly,
       incidentNotes: ddrSafety.trim() || undefined,
       anomalyDetected: isAnomaly,
-      anomalyComponent: ddrComponents.trim() || 'Componente STC / Pilona',
+      anomalyComponent: ddrComponents.trim() || undefined,
       anomalySeverity: ddrStatus === 'detenido' ? 'critica' : isAnomaly ? 'alta' : 'baja',
     });
 
     setShowDdrForm(false);
     setDdrActivities('');
+    setDdrComponents('');
+    setDdrCrewCount(0);
     setDdrSafety('');
     notify?.('success', 'Reporte Diario Registrado', `Se guardó el diario de obra para la fecha ${ddrDate}.`);
   };
@@ -387,7 +386,7 @@ export const TabDashboard: React.FC<TabDashboardProps> = ({
             <span className="text-[11px] text-slate-500">de {formatCOP(budgetPV)} (Presupuesto Planificado)</span>
           </div>
           <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1">
-            <span>CPI: <strong className={actualCostAC > 0 && cpi >= 1 ? 'text-emerald-700' : actualCostAC > 0 ? 'text-red-700' : 'text-slate-500'}>{actualCostAC > 0 ? cpi : 'N/D'}</strong></span>
+            <span>CPI: <strong className={cpi !== null && cpi >= 1 ? 'text-emerald-700' : cpi !== null ? 'text-red-700' : 'text-slate-500'}>{cpi !== null ? cpi.toFixed(2) : 'N/D'}</strong></span>
             <span>Margen EAC: <strong className={fin.projectedMarginPct !== null && fin.projectedMarginPct >= 0 ? 'text-emerald-700' : 'text-slate-600'}>{fin.projectedMarginPct !== null ? `${fin.projectedMarginPct}%` : 'N/D'}</strong></span>
           </div>
         </div>

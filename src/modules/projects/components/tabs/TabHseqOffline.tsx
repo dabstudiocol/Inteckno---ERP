@@ -1,36 +1,35 @@
-import React, { useState, useEffect } from 'react';
-import { 
-  ShieldCheck, 
-  Wifi, 
-  WifiOff, 
-  RefreshCw, 
-  Plus, 
-  FileCheck, 
-  Flame, 
-  Compass, 
-  ArrowUpRight, 
-  Layers, 
-  Radio, 
-  Wind, 
-  AlertTriangle, 
-  UserCheck, 
-  CheckCircle2, 
-  Calendar, 
-  Clock, 
+import React, { useState, useEffect, useMemo } from 'react';
+import {
+  ShieldCheck,
+  Wifi,
+  WifiOff,
+  Plus,
+  FileCheck,
+  Flame,
+  Compass,
+  Radio,
+  UserCheck,
+  CheckCircle2,
+  Calendar,
+  Clock,
   Mountain,
   Trash2,
   Info
 } from 'lucide-react';
 import { Project } from '../../../../types';
-import { HSEQAroPermit, TelefericoPermitType } from '../../../../types/ProjectSchema';
+import { TelefericoPermitType } from '../../../../types/ProjectSchema';
+import { MedicalAptitude, WorkPermit, WorkerCertification } from '../../../../types/hseq';
 import { ConfirmDeleteModal } from '../../../../components/common/ConfirmDeleteModal';
 import { DetailModal } from '../../../../components/common/DetailModal';
-import { CreatableSelect } from '../../../../components/common/CreatableSelect';
+import { TabHseqPermitModal } from './TabHseqPermitModal';
 import { useErp } from '../../../../core/storage/erpStore';
-import { 
-  savePermitOffline, 
-  getOfflinePermitsByProject, 
-  syncOfflinePermitsToFirebase 
+import { subscribeGranularCollection } from '../../../../core/services/bloqueB2Repositories';
+import { validateWorkPermitHardGates } from '../../../hseq/engines/hseqEngine';
+import {
+  saveOrEnqueueWorkPermit,
+  getOfflinePermitsByProject,
+  syncOfflinePermitsToFirebase,
+  StoredPermitRecord,
 } from '../../../../core/services/hseqOfflineService';
 
 interface TabHseqOfflineProps {
@@ -39,30 +38,39 @@ interface TabHseqOfflineProps {
 
 export const TabHseqOffline: React.FC<TabHseqOfflineProps> = ({ project }) => {
   const { users, employees, currentUser } = useErp();
-  const staffOptions = React.useMemo(() => {
-    const map = new Map<string, string>();
-    users.forEach((u) => map.set(u.name, `${u.name} (${u.roleLabel || 'Personal ITK'})`));
-    (employees || []).forEach((e) => {
-      if (!map.has(e.fullName)) map.set(e.fullName, `${e.fullName} (${e.position})`);
-    });
-    return Array.from(map.entries()).map(([name, label]) => ({ value: name, label }));
-  }, [users, employees]);
 
-  const [permits, setPermits] = useState<HSEQAroPermit[]>([]);
+  const [cloudPermits, setCloudPermits] = useState<WorkPermit[]>([]);
+  const [offlinePermits, setOfflinePermits] = useState<StoredPermitRecord[]>([]);
+  const [aptitudes, setAptitudes] = useState<MedicalAptitude[]>([]);
+  const [certs, setCerts] = useState<WorkerCertification[]>([]);
   const [isOnline, setIsOnline] = useState<boolean>(navigator.onLine);
   const [showModal, setShowModal] = useState<boolean>(false);
   const [msg, setMsg] = useState<{ text: string; type: 'success' | 'error' | 'info' } | null>(null);
-  const [permitToDelete, setPermitToDelete] = useState<HSEQAroPermit | null>(null);
-  const [selectedPermitDetail, setSelectedPermitDetail] = useState<HSEQAroPermit | null>(null);
+  const [permitToDelete, setPermitToDelete] = useState<StoredPermitRecord | null>(null);
+  const [selectedPermitDetail, setSelectedPermitDetail] = useState<StoredPermitRecord | null>(null);
 
   // Form State
   const [permitType, setPermitType] = useState<TelefericoPermitType>('trabajo_en_alturas_pilonas');
   const [workLocation, setWorkLocation] = useState<string>('');
   const [towerNumber, setTowerNumber] = useState<string>('');
   const [heightMeters, setHeightMeters] = useState<string>('');
+  const [windKmh, setWindKmh] = useState<number>(0);
   const [taskDescription, setTaskDescription] = useState<string>('');
-  const [supervisorName, setSupervisorName] = useState<string>(project.supervisorName || currentUser.name || '');
+  const [coordinatorId, setCoordinatorId] = useState<string>(currentUser?.id || '');
+  const [supervisorName, setSupervisorName] = useState<string>(project.supervisorName || currentUser?.name || '');
+  const [executorId, setExecutorId] = useState<string>('');
   const [personnelName, setPersonnelName] = useState<string>('');
+
+  const permits = useMemo<StoredPermitRecord[]>(() => {
+    const map = new Map<string, StoredPermitRecord>();
+    for (const p of offlinePermits) map.set(p.id, p);
+    for (const p of cloudPermits) {
+      if (p.projectId === project.id) map.set(p.id, { ...p, syncedToFirebase: true });
+    }
+    return Array.from(map.values()).sort((a, b) =>
+      String(b.createdAt || '').localeCompare(String(a.createdAt || ''))
+    );
+  }, [cloudPermits, offlinePermits, project.id]);
 
   const selectedPersonnelHseqIssue = React.useMemo(() => {
     if (!personnelName.trim()) return null;
@@ -82,8 +90,8 @@ export const TabHseqOffline: React.FC<TabHseqOfflineProps> = ({ project }) => {
   }, [personnelName, employees]);
   const [supervisorApprovedChecked, setSupervisorApprovedChecked] = useState<boolean>(false);
   const [workerSignatureConfirmed, setWorkerSignatureConfirmed] = useState<boolean>(false);
-  const [startTime, setStartTime] = useState<string>('08:00');
-  const [endTime, setEndTime] = useState<string>('17:00');
+  const [startTime, setStartTime] = useState<string>('');
+  const [endTime, setEndTime] = useState<string>('');
 
   // Checklist de Seguridad Crítica en Teleféricos
   const [safetyChecklist, setSafetyChecklist] = useState({
@@ -99,34 +107,40 @@ export const TabHseqOffline: React.FC<TabHseqOfflineProps> = ({ project }) => {
   const loadPermits = async () => {
     try {
       const offlineList = await getOfflinePermitsByProject(project.id);
-      setPermits(offlineList);
+      setOfflinePermits(offlineList);
     } catch {
-      setPermits([]);
+      setOfflinePermits([]);
     }
   };
 
   useEffect(() => {
     loadPermits();
+    const uPermits = subscribeGranularCollection<WorkPermit>('work_permits', setCloudPermits);
+    const uAptitudes = subscribeGranularCollection<MedicalAptitude>('medical_aptitudes', setAptitudes);
+    const uCerts = subscribeGranularCollection<WorkerCertification>('worker_certifications', setCerts);
 
     const handleOnline = async () => {
       setIsOnline(true);
-      setMsg({ text: 'Conexión recuperada. Sincronizando permisos HSEQ desde IndexedDB hacia Firebase...', type: 'info' });
-      const synced = await syncOfflinePermitsToFirebase(project.id);
+      setMsg({ text: 'Conexión recuperada. Sincronizando permisos HSEQ hacia work_permits...', type: 'info' });
+      const synced = await syncOfflinePermitsToFirebase(project.id, currentUser?.name, currentUser?.id);
       if (synced > 0) {
-        setMsg({ text: `Se sincronizaron ${synced} permisos con la nube Firebase exitosamente.`, type: 'success' });
+        setMsg({ text: `Se sincronizaron ${synced} permisos con work_permits exitosamente.`, type: 'success' });
         loadPermits();
       }
     };
 
     const handleOffline = () => {
       setIsOnline(false);
-      setMsg({ text: 'Modo sin conexión PWA activado. Los permisos ARO se respaldarán localmente en IndexedDB.', type: 'info' });
+      setMsg({ text: 'Modo sin conexión PWA activado. Los permisos ARO se encolarán en ARO_ATS.', type: 'info' });
     };
 
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
 
     return () => {
+      uPermits();
+      uAptitudes();
+      uCerts();
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
     };
@@ -150,53 +164,47 @@ export const TabHseqOffline: React.FC<TabHseqOfflineProps> = ({ project }) => {
     }
 
     const todayStr = new Date().toISOString().split('T')[0];
-    const resolvedPersonnel: Array<{
-      name: string;
-      idNumber: string;
-      heightCertStatus: 'vigente' | 'vencido';
-      signatureCaptured: boolean;
-    }> = [];
-    const blockingReasons: string[] = [];
+    const primaryExecName = parsedNames[0];
+    const resolvedExecEmp = (employees || []).find(
+      (e: any) => (e.fullName || e.name || '').toLowerCase() === primaryExecName.toLowerCase()
+    );
+    const resolvedExecId = executorId || resolvedExecEmp?.id || primaryExecName;
+    const resolvedCoordId = coordinatorId || currentUser?.id || supervisorName.trim();
 
-    for (const rawName of parsedNames) {
-      const emp = (employees || []).find(
-        (empItem: any) => (empItem.fullName || empItem.name || '').toLowerCase() === rawName.toLowerCase()
-      );
-      const usr = (users || []).find((u) => (u.name || '').toLowerCase() === rawName.toLowerCase());
+    const gateResult = validateWorkPermitHardGates(
+      {
+        executorId: resolvedExecId,
+        executorName: primaryExecName,
+        coordinatorId: resolvedCoordId,
+        coordinatorName: supervisorName.trim(),
+        windKmh,
+      },
+      aptitudes,
+      certs,
+      todayStr
+    );
 
-      const hasExpiredHeights =
-        !emp ||
-        emp.heightCertStatus === 'vencido' ||
-        !emp.heightCertExpiry ||
-        emp.heightCertExpiry < todayStr;
-      const hasExpiredMedical =
-        !emp ||
-        emp.medicalExamStatus === 'vencido' ||
-        !emp.medicalExamExpiry ||
-        emp.medicalExamExpiry < todayStr;
-
-      if (hasExpiredHeights) {
-        blockingReasons.push(`${rawName}: sin curso de alturas vigente`);
-      }
-      if (hasExpiredMedical) {
-        blockingReasons.push(`${rawName}: sin examen médico ocupacional vigente`);
-      }
-
-      resolvedPersonnel.push({
-        name: rawName,
-        idNumber: emp?.documentId || usr?.nationalId || 'SIN-DOC',
-        heightCertStatus: hasExpiredHeights ? 'vencido' : 'vigente',
-        signatureCaptured: workerSignatureConfirmed,
-      });
-    }
-
-    if (blockingReasons.length > 0) {
+    if (!gateResult.valid) {
       setMsg({
-        text: `Bloqueo HSEQ (Res. 4272/2021): No se puede emitir el permiso — ${blockingReasons.join(' | ')}.`,
+        text: `Bloqueo HSEQ (Hard Gate): ${gateResult.reasons.join(' | ')}`,
         type: 'error',
       });
       return;
     }
+
+    const resolvedPersonnel = parsedNames.map((rawName) => {
+      const emp = (employees || []).find(
+        (empItem: any) => (empItem.fullName || empItem.name || '').toLowerCase() === rawName.toLowerCase()
+      );
+      const usr = (users || []).find((u) => (u.name || '').toLowerCase() === rawName.toLowerCase());
+      return {
+        employeeId: emp?.id || usr?.id || rawName,
+        name: rawName,
+        idNumber: emp?.documentId || usr?.nationalId || 'SIN-DOC',
+        heightCertStatus: 'vigente' as const,
+        signatureCaptured: workerSignatureConfirmed,
+      };
+    });
 
     if (!supervisorApprovedChecked) {
       setMsg({
@@ -206,7 +214,7 @@ export const TabHseqOffline: React.FC<TabHseqOfflineProps> = ({ project }) => {
       return;
     }
 
-    const newPermit: HSEQAroPermit = {
+    const newPermit: WorkPermit = {
       id: `ARO-${Date.now()}`,
       projectId: project.id,
       permitNumber: `ARO-STC-${String(permits.length + 1).padStart(3, '0')}`,
@@ -215,37 +223,45 @@ export const TabHseqOffline: React.FC<TabHseqOfflineProps> = ({ project }) => {
       startTime,
       endTime,
       workLocation: workLocation.trim() || project.location || 'Línea de Cable',
-      towerNumber: towerNumber.trim() || undefined,
-      heightMeters: heightMeters ? Number(heightMeters) : undefined,
+      ...(towerNumber.trim() ? { towerNumber: towerNumber.trim() } : {}),
+      ...(heightMeters ? { heightMeters: Number(heightMeters) } : {}),
       taskDescription: taskDescription.trim(),
+      executorId: resolvedExecId,
+      executorName: primaryExecName,
+      coordinatorId: resolvedCoordId,
+      coordinatorName: supervisorName.trim(),
+      windKmh,
+      status: 'activo',
+      approved: true,
+      aptitudeChecks: gateResult.aptitudeChecks,
       safetyChecklist,
       authorizedPersonnel: resolvedPersonnel,
-      supervisorName: supervisorName.trim(),
-      supervisorApproved: supervisorApprovedChecked,
       isOfflineDraft: !navigator.onLine,
-      syncedToFirebase: false,
+      syncedToFirebase: navigator.onLine,
       createdAt: Date.now(),
     };
 
-    await savePermitOffline(newPermit);
-    let syncedCount = 0;
-    if (navigator.onLine) {
-      syncedCount = await syncOfflinePermitsToFirebase(project.id);
-    }
+    const resultStatus = await saveOrEnqueueWorkPermit(
+      newPermit,
+      currentUser?.name,
+      currentUser?.id
+    );
 
     setShowModal(false);
+    setExecutorId('');
     setPersonnelName('');
     setTaskDescription('');
     setWorkLocation('');
     setTowerNumber('');
     setHeightMeters('');
+    setWindKmh(0);
     setSupervisorApprovedChecked(false);
     setWorkerSignatureConfirmed(false);
 
     setMsg({
-      text: syncedCount > 0
-        ? 'Permiso de Trabajo en Alturas validado y sincronizado en la nube.'
-        : 'Permiso validado y guardado localmente en IndexedDB (pendiente de sincronización con nube).',
+      text: resultStatus === 'synced'
+        ? 'Permiso de Trabajo en Alturas validado y sincronizado en work_permits.'
+        : 'Permiso validado y encolado en ARO_ATS (se sincronizará automáticamente al reconectar).',
       type: 'success',
     });
 
@@ -356,8 +372,10 @@ export const TabHseqOffline: React.FC<TabHseqOfflineProps> = ({ project }) => {
         ) : (
           <div className="divide-y divide-slate-100 dark:divide-slate-800">
             {permits.map((permit) => {
-              const badge = getPermitBadge(permit.permitType);
+              const badge = getPermitBadge(permit.permitType as TelefericoPermitType);
               const BadgeIcon = badge.icon;
+              const checklist = permit.safetyChecklist || {};
+              const coordLabel = (permit as WorkPermit).coordinatorName || (permit as any).supervisorName || 'Sin asignar';
               return (
                 <div key={permit.id} className="p-4 sm:p-5 hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition-colors">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -397,7 +415,7 @@ export const TabHseqOffline: React.FC<TabHseqOfflineProps> = ({ project }) => {
                           </div>
                           <div className="flex items-center gap-1">
                             <UserCheck className="w-3.5 h-3.5 text-slate-400" />
-                            <span>Sup: {permit.supervisorName}</span>
+                            <span>Sup: {coordLabel}</span>
                           </div>
                           <div className="flex items-center gap-1">
                             <Mountain className="w-3.5 h-3.5 text-slate-400" />
@@ -407,17 +425,17 @@ export const TabHseqOffline: React.FC<TabHseqOfflineProps> = ({ project }) => {
 
                         {/* Checklist pills */}
                         <div className="flex items-center gap-2 mt-2 flex-wrap text-[11px]">
-                          {permit.safetyChecklist.rescueKitOnSite && (
+                          {checklist.rescueKitOnSite && (
                             <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
                               Kit de Rescate en Sitio
                             </span>
                           )}
-                          {permit.safetyChecklist.weatherPermitConfirmed && (
+                          {checklist.weatherPermitConfirmed && (
                             <span className="px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">
                               Clima Seguro (Viento &lt; 40km/h)
                             </span>
                           )}
-                          {permit.safetyChecklist.lockoutTagoutApplied && (
+                          {checklist.lockoutTagoutApplied && (
                             <span className="px-2 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200">
                               LOTO en Sala Máquinas
                             </span>
@@ -460,223 +478,40 @@ export const TabHseqOffline: React.FC<TabHseqOfflineProps> = ({ project }) => {
       </div>
 
       {/* MODAL EMITIR PERMISO ARO */}
-      {showModal && (
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm overflow-y-auto">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 w-full max-w-xl max-h-[90vh] overflow-y-auto shadow-2xl p-6">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800">
-              <div className="flex items-center gap-2">
-                <Mountain className="w-5 h-5 text-[#00668F]" />
-                <h3 className="font-bold text-base text-slate-900 dark:text-slate-100">
-                  Emitir Permiso de Trabajo en Alturas / ARO STC
-                </h3>
-              </div>
-              <button onClick={() => setShowModal(false)} className="text-slate-400 hover:text-slate-600 font-bold">×</button>
-            </div>
-
-            <form onSubmit={handleCreatePermit} className="mt-4 space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Tipo de Actividad Crítica en Teleférico *
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  {([
-                    { type: 'trabajo_en_alturas_pilonas', label: 'Alturas en Pilona / Torre' },
-                    { type: 'rescate_en_linea', label: 'Plan de Rescate en Línea' },
-                    { type: 'intervencion_volante_reductor', label: 'LOTO Volante / Reductor' },
-                    { type: 'empalme_cable_tension', label: 'Empalme de Cable con Tensión' },
-                  ] as { type: TelefericoPermitType; label: string }[]).map((t) => (
-                    <button
-                      key={t.type}
-                      type="button"
-                      onClick={() => setPermitType(t.type)}
-                      className={`p-2 rounded-lg border text-xs font-medium text-left transition-all ${
-                        permitType === t.type 
-                          ? 'border-[#00668F] bg-blue-50 dark:bg-blue-950/40 text-[#00668F] font-semibold ring-1 ring-[#00668F]' 
-                          : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50'
-                      }`}
-                    >
-                      {t.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Descripción del Trabajo Crítico *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={taskDescription}
-                  onChange={(e) => setTaskDescription(e.target.value)}
-                  placeholder="Ej. Intervención en balancín de torre 6, regulación de mordazas y escaneo MRT"
-                  className="w-full text-xs px-3 py-2 border rounded-lg border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
-                />
-              </div>
-
-              <div className="grid grid-cols-3 gap-2">
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                    Ubicación / Tramo
-                  </label>
-                  <input
-                    type="text"
-                    value={workLocation}
-                    onChange={(e) => setWorkLocation(e.target.value)}
-                    placeholder="Pilona 7"
-                    className="w-full text-xs px-3 py-2 border rounded-lg border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                    Torre N°
-                  </label>
-                  <input
-                    type="text"
-                    value={towerNumber}
-                    onChange={(e) => setTowerNumber(e.target.value)}
-                    placeholder="Torre 07"
-                    className="w-full text-xs px-3 py-2 border rounded-lg border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                    Altura Estimada (m)
-                  </label>
-                  <input
-                    type="number"
-                    value={heightMeters || ''}
-                    onChange={(e) => setHeightMeters(e.target.value)}
-                    placeholder="0"
-                    className="w-full text-xs px-3 py-2 border rounded-lg border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                    Supervisor HSEQ en Obra *
-                  </label>
-                  <CreatableSelect
-                    options={staffOptions}
-                    value={supervisorName}
-                    onChange={(val) => setSupervisorName(val)}
-                    placeholder="Seleccionar supervisor..."
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                    Personal Autorizado en Alturas (Nombres)
-                  </label>
-                  <CreatableSelect
-                    options={staffOptions}
-                    value={personnelName}
-                    onChange={(val) => setPersonnelName(val)}
-                    placeholder="Seleccionar técnico..."
-                  />
-                </div>
-              </div>
-
-              {selectedPersonnelHseqIssue && (
-                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center gap-2">
-                  <span>⚠️ Bloqueo / Alerta HSEQ: {selectedPersonnelHseqIssue}. No apto para trabajo en alturas hasta renovar vigencia.</span>
-                </div>
-              )}
-
-              {/* Checklist de Controles Críticos de Teleférico */}
-              <div className="space-y-2 border-t pt-3 border-slate-200 dark:border-slate-800">
-                <span className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  Lista de Verificación de Seguridad y Rescate en Pilona
-                </span>
-                <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={safetyChecklist.heightEquipmentInspected}
-                    onChange={(e) => setSafetyChecklist({ ...safetyChecklist, heightEquipmentInspected: e.target.checked })}
-                    className="rounded border-slate-300 text-[#00668F]"
-                  />
-                  <span>Arnés integral clase A y eslingas con absorbedor de impacto inspeccionados</span>
-                </label>
-                <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={safetyChecklist.rescueKitOnSite}
-                    onChange={(e) => setSafetyChecklist({ ...safetyChecklist, rescueKitOnSite: e.target.checked })}
-                    className="rounded border-slate-300 text-[#00668F]"
-                  />
-                  <span>Kit de rescate y evacuación en línea disponible en la pilona/estación</span>
-                </label>
-                <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={safetyChecklist.radioCommunicationsVerified}
-                    onChange={(e) => setSafetyChecklist({ ...safetyChecklist, radioCommunicationsVerified: e.target.checked })}
-                    className="rounded border-slate-300 text-[#00668F]"
-                  />
-                  <span>Comunicación por radio verificada entre técnicos en torre y sala de control</span>
-                </label>
-                <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={safetyChecklist.weatherPermitConfirmed}
-                    onChange={(e) => setSafetyChecklist({ ...safetyChecklist, weatherPermitConfirmed: e.target.checked })}
-                    className="rounded border-slate-300 text-[#00668F]"
-                  />
-                  <span>Condiciones meteorológicas seguras (Viento &lt; 40 km/h, sin alerta de rayos)</span>
-                </label>
-                <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={safetyChecklist.lockoutTagoutApplied}
-                    onChange={(e) => setSafetyChecklist({ ...safetyChecklist, lockoutTagoutApplied: e.target.checked })}
-                    className="rounded border-slate-300 text-[#00668F]"
-                  />
-                  <span>Bloqueo y etiquetado (LOTO) aplicado al accionamiento motriz del cable</span>
-                </label>
-
-                <div className="pt-2 mt-2 border-t border-slate-200 dark:border-slate-700 space-y-2">
-                  <label className="flex items-center gap-2 text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={workerSignatureConfirmed}
-                      onChange={(e) => setWorkerSignatureConfirmed(e.target.checked)}
-                      className="rounded border-slate-300 text-emerald-600"
-                    />
-                    <span>Confirmo socialización de ATS y firma del personal autorizado en campo</span>
-                  </label>
-                  <label className="flex items-center gap-2 text-xs font-semibold text-[#00668F] cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={supervisorApprovedChecked}
-                      onChange={(e) => setSupervisorApprovedChecked(e.target.checked)}
-                      className="rounded border-slate-300 text-[#00668F]"
-                    />
-                    <span>Aprobación explícita de Supervisor / Coordinador de Trabajo en Alturas *</span>
-                  </label>
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setShowModal(false)}
-                  className="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 text-xs font-semibold text-white bg-[#00668F] hover:bg-[#005273] rounded-lg shadow-sm"
-                >
-                  Aprobar y Emitir Permiso ARO
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      <TabHseqPermitModal
+        isOpen={showModal}
+        onClose={() => setShowModal(false)}
+        onSubmit={handleCreatePermit}
+        permitType={permitType}
+        setPermitType={setPermitType}
+        taskDescription={taskDescription}
+        setTaskDescription={setTaskDescription}
+        workLocation={workLocation}
+        setWorkLocation={setWorkLocation}
+        towerNumber={towerNumber}
+        setTowerNumber={setTowerNumber}
+        heightMeters={heightMeters}
+        setHeightMeters={setHeightMeters}
+        windKmh={windKmh}
+        setWindKmh={setWindKmh}
+        supervisorName={supervisorName}
+        onSelectCoordinator={(id, name) => {
+          setCoordinatorId(id);
+          setSupervisorName(name);
+        }}
+        personnelName={personnelName}
+        onSelectExecutor={(id, name) => {
+          setExecutorId(id);
+          setPersonnelName(name);
+        }}
+        selectedPersonnelHseqIssue={selectedPersonnelHseqIssue}
+        safetyChecklist={safetyChecklist}
+        setSafetyChecklist={setSafetyChecklist}
+        workerSignatureConfirmed={workerSignatureConfirmed}
+        setWorkerSignatureConfirmed={setWorkerSignatureConfirmed}
+        supervisorApprovedChecked={supervisorApprovedChecked}
+        setSupervisorApprovedChecked={setSupervisorApprovedChecked}
+      />
 
       {/* Modal Confirmación de Eliminación de Permiso ARO */}
       <ConfirmDeleteModal
@@ -689,8 +524,8 @@ export const TabHseqOffline: React.FC<TabHseqOfflineProps> = ({ project }) => {
         confirmText="Eliminar Permiso"
         onConfirm={() => {
           if (permitToDelete) {
-            const updated = permits.filter((p) => p.id !== permitToDelete.id);
-            setPermits(updated);
+            setOfflinePermits((prev) => prev.filter((p) => p.id !== permitToDelete.id));
+            setCloudPermits((prev) => prev.filter((p) => p.id !== permitToDelete.id));
             setPermitToDelete(null);
           }
         }}
@@ -712,7 +547,7 @@ export const TabHseqOffline: React.FC<TabHseqOfflineProps> = ({ project }) => {
           { label: 'Ubicación / Tramo', value: selectedPermitDetail.workLocation },
           { label: 'N° Torre / Pilona', value: selectedPermitDetail.towerNumber || 'N/A', isMono: true },
           { label: 'Altura Estimada', value: `${selectedPermitDetail.heightMeters || 0} metros`, isMono: true },
-          { label: 'Supervisor HSEQ Emisor', value: selectedPermitDetail.supervisorName },
+          { label: 'Supervisor HSEQ Emisor', value: (selectedPermitDetail as WorkPermit).coordinatorName || (selectedPermitDetail as any).supervisorName || 'No especificado' },
           { label: 'Fecha y Horario', value: `${selectedPermitDetail.date} (${selectedPermitDetail.startTime} - ${selectedPermitDetail.endTime})` },
           { label: 'Personal Ejecutor', value: selectedPermitDetail.authorizedPersonnel?.map((p) => p.name).join(', ') || (selectedPermitDetail as any).personnelNames?.join(', ') || 'No especificado' },
           { label: 'Descripción de Actividad', value: selectedPermitDetail.taskDescription, colSpan: 2 },

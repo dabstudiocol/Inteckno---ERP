@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   X,
   Scale,
@@ -14,6 +14,9 @@ import {
   Trash2,
 } from 'lucide-react';
 import { Partner, Project } from '../../../types';
+import type { DueDiligenceRecord } from '../../../types/compliance';
+import { subscribeGranularCollection } from '../../../core/services/bloqueB2Repositories';
+import { checkThirdPartyCompliance } from '../../../core/services/complianceGateService';
 import { useErp } from '../../../core/storage/erpStore';
 import { formatCOP, formatUSD } from '../../../core/services/trmService';
 import { CreatableSelect } from '../../../components/common/CreatableSelect';
@@ -52,6 +55,18 @@ export const QuoteComparisonModal: React.FC<Props> = ({
   const { notify } = useErp();
   const [selectedProjectId, setSelectedProjectId] = useState<string>('');
   const [needDescription, setNeedDescription] = useState('');
+  const [isOemSoleSource, setIsOemSoleSource] = useState(false);
+  const [soleSourceJustification, setSoleSourceJustification] = useState('');
+  const [dueDiligenceRecords, setDueDiligenceRecords] = useState<DueDiligenceRecord[]>([]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const unsub = subscribeGranularCollection<DueDiligenceRecord>(
+      'compliance_due_diligence',
+      setDueDiligenceRecords
+    );
+    return () => unsub();
+  }, [isOpen]);
 
   // Cotizaciones para comparar (inician limpias para que el usuario agregue las ofertas a evaluar)
   const [candidates, setCandidates] = useState<VendorQuoteCandidate[]>([]);
@@ -81,17 +96,55 @@ export const QuoteComparisonModal: React.FC<Props> = ({
   const compliantQuotes = candidates.filter((c) => c.technicalCompliance && c.totalCOP > 0);
   const bestPriceQuote = compliantQuotes.reduce((min, c) => (c.totalCOP < min.totalCOP ? c : min), compliantQuotes[0]);
 
+  const validCandidatesCount = candidates.filter((c) => c.supplierName.trim() && c.totalCOP > 0).length;
+
   const handleAward = (candidate: VendorQuoteCandidate) => {
     if (!selectedProjectId) {
       notify('warning', 'Proyecto Requerido', 'Debes seleccionar el Proyecto o Centro de Costos antes de adjudicar la cotización.');
       return;
     }
+
+    const hasThreeQuotes = validCandidatesCount >= 3;
+    const hasValidOemJustification = isOemSoleSource && soleSourceJustification.trim().length >= 15;
+    if (!hasThreeQuotes && !hasValidOemJustification) {
+      notify(
+        'urgent',
+        'Mínimo 3 Ofertas Requeridas',
+        'Debes registrar al menos 3 ofertas válidas para adjudicar el comparativo, o marcar Proveedor Único OEM con justificación técnica documentada (mín. 15 caracteres).'
+      );
+      return;
+    }
+
+    const matchedPartner = partners.find(
+      (p) =>
+        p.name.toLowerCase() === candidate.supplierName.trim().toLowerCase() ||
+        (candidate.supplierTaxId && (p.taxId === candidate.supplierTaxId || p.nit === candidate.supplierTaxId))
+    );
+    const keyToCheck = matchedPartner?.id || candidate.supplierTaxId?.trim() || candidate.supplierName.trim();
+    let gate = checkThirdPartyCompliance(keyToCheck, dueDiligenceRecords);
+    if (!gate.allowed && matchedPartner && (matchedPartner.taxId || matchedPartner.nit)) {
+      const taxGate = checkThirdPartyCompliance(matchedPartner.taxId || matchedPartner.nit || '', dueDiligenceRecords);
+      if (taxGate.allowed) gate = taxGate;
+    }
+    if (!gate.allowed) {
+      notify('urgent', 'Bloqueo SAGRILAFT/PTEE', gate.reason || 'El proveedor no cuenta con Debida Diligencia aprobada y vigente.');
+      return;
+    }
+
     if (!candidate.technicalCompliance) {
       if (!window.confirm('Esta oferta NO cuenta con cumplimiento técnico de calidad. ¿Deseas forzar la adjudicación bajo excepción de Gerencia?')) {
         return;
       }
     }
-    onAwardQuote(candidate, selectedProjectId, needDescription);
+
+    const enrichedCandidate: VendorQuoteCandidate = isOemSoleSource
+      ? {
+          ...candidate,
+          notes: `${candidate.notes ? candidate.notes + ' | ' : ''}[PROVEEDOR ÚNICO OEM: ${soleSourceJustification.trim()}]`,
+        }
+      : candidate;
+
+    onAwardQuote(enrichedCandidate, selectedProjectId, needDescription);
     onClose();
   };
 
@@ -343,17 +396,42 @@ export const QuoteComparisonModal: React.FC<Props> = ({
         </div>
 
         {/* PIE DEL MODAL */}
-        <div className="p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between shrink-0">
-          <p className="text-xs text-slate-500">
-            Al adjudicar la oferta ganadora, el ERP transfiere los datos a una nueva Orden de Compra oficial con trazabilidad contable.
-          </p>
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold transition-colors cursor-pointer"
-          >
-            Cerrar Comparador
-          </button>
+        <div className="p-4 bg-slate-50 border-t border-slate-200 space-y-3 shrink-0">
+          <div className="p-3 rounded-xl bg-white border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <label className="flex items-center gap-2 text-xs font-bold text-slate-800 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={isOemSoleSource}
+                onChange={(e) => setIsOemSoleSource(e.target.checked)}
+                className="rounded text-[#003650] cursor-pointer"
+              />
+              Excepción Proveedor Único OEM (Fabricante Original / Repuesto Exclusivo)
+            </label>
+            <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${validCandidatesCount >= 3 ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
+              Ofertas válidas: {validCandidatesCount} / 3 mínimo
+            </span>
+          </div>
+          {isOemSoleSource && (
+            <textarea
+              rows={2}
+              value={soleSourceJustification}
+              onChange={(e) => setSoleSourceJustification(e.target.value)}
+              placeholder="Justificación técnica y comercial documentada de Proveedor Único OEM (ej. exclusividad Doppelmayr/Poma, patente o compatibilidad crítica)..."
+              className="w-full p-2.5 text-xs border border-amber-300 rounded-xl bg-amber-50/40 text-slate-800"
+            />
+          )}
+          <div className="flex items-center justify-between">
+            <p className="text-xs text-slate-500">
+              Al adjudicar la oferta ganadora, el ERP valida SAGRILAFT/PTEE y transfiere los datos a una nueva Orden de Compra oficial.
+            </p>
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold transition-colors cursor-pointer"
+            >
+              Cerrar Comparador
+            </button>
+          </div>
         </div>
 
       </div>

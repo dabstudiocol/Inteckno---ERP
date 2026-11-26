@@ -4,7 +4,6 @@ import {
   onSnapshot,
   setDoc,
   runTransaction,
-  addDoc,
 } from 'firebase/firestore';
 import { getFirebaseDb } from './firebaseClient';
 
@@ -21,8 +20,8 @@ export function subscribeGranularCollection<T>(
       const list = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Record<string, unknown>) }) as T);
       onData(list);
     },
-    () => {
-      // Silenciar error transitorio de red/permisos en snapshot
+    (err) => {
+      console.warn(`[GranularRepo] Snapshot error en ${collectionName}:`, err?.code || err);
     }
   );
 }
@@ -31,10 +30,12 @@ export async function saveGranularRecord<T extends { id: string; _version?: numb
   collectionName: string,
   record: T,
   actorName?: string,
-  auditAction?: string
+  auditAction?: string,
+  actorUserId?: string
 ): Promise<void> {
   const db = getFirebaseDb();
   if (!db) return;
+  const now = new Date().toISOString();
   const ref = doc(db, collectionName, record.id);
   const nextVersion = (record._version || 0) + 1;
   await setDoc(
@@ -42,19 +43,23 @@ export async function saveGranularRecord<T extends { id: string; _version?: numb
     {
       ...record,
       _version: nextVersion,
-      updatedAt: new Date().toISOString(),
+      updatedAt: now,
     },
     { merge: true }
   );
 
   if (auditAction) {
-    await addDoc(collection(db, 'audit_logs'), {
+    const logRef = doc(collection(db, 'audit_logs'));
+    await setDoc(logRef, {
+      id: logRef.id,
+      timestamp: now,
+      module: collectionName,
       action: auditAction,
-      collection: collectionName,
-      recordId: record.id,
-      actor: actorName || 'Sistema',
-      timestamp: new Date().toISOString(),
-    }).catch(() => {});
+      performedByUserId: actorUserId || actorName || 'system',
+      performedByName: actorName || 'Sistema',
+      targetEntityId: record.id,
+      details: `${auditAction} en ${collectionName}/${record.id}`,
+    });
   }
 }
 
@@ -63,15 +68,23 @@ export async function confirmWarehouseTransferAtomic(params: {
   fromWarehouseId: string;
   toWarehouseId: string;
   sku: string;
+  productId?: string;
+  productName?: string;
   quantity: number;
   actorName: string;
+  actorUserId?: string;
 }): Promise<void> {
   const db = getFirebaseDb();
   if (!db) return;
-  const { transferId, fromWarehouseId, toWarehouseId, sku, quantity, actorName } = params;
-  const transferRef = doc(db, 'traslados_bodega', transferId);
-  const fromBalRef = doc(db, 'saldos_bodega', `${fromWarehouseId}_${sku}`);
-  const toBalRef = doc(db, 'saldos_bodega', `${toWarehouseId}_${sku}`);
+  const { transferId, fromWarehouseId, toWarehouseId, sku, productId, productName, quantity, actorName, actorUserId } = params;
+  if (!Number.isFinite(quantity) || quantity <= 0) {
+    throw new Error(`Cantidad inválida para traslado (${quantity}).`);
+  }
+  const now = new Date().toISOString();
+  const transferRef = doc(db, 'warehouse_transfers', transferId);
+  const fromBalRef = doc(db, 'stock_balances', `${fromWarehouseId}_${sku}`);
+  const toBalRef = doc(db, 'stock_balances', `${toWarehouseId}_${sku}`);
+  const kardexRef = doc(collection(db, 'erp_kardex'));
 
   await runTransaction(db, async (tx) => {
     const fromSnap = await tx.get(fromBalRef);
@@ -79,15 +92,23 @@ export async function confirmWarehouseTransferAtomic(params: {
     const fromQty = fromSnap.exists() ? Number(fromSnap.data().quantity || 0) : 0;
     const toQty = toSnap.exists() ? Number(toSnap.data().quantity || 0) : 0;
 
+    if (fromQty < quantity) {
+      throw new Error(
+        `Stock insuficiente en bodega origen (${fromWarehouseId}) para SKU ${sku}: disponible ${fromQty}, solicitado ${quantity}.`
+      );
+    }
+
+    const nextFromQty = fromQty - quantity;
+
     tx.set(
       fromBalRef,
       {
         id: `${fromWarehouseId}_${sku}`,
         warehouseId: fromWarehouseId,
         sku,
-        quantity: Math.max(0, fromQty - quantity),
+        quantity: nextFromQty,
         _version: (fromSnap.exists() ? Number(fromSnap.data()._version || 0) : 0) + 1,
-        updatedAt: new Date().toISOString(),
+        updatedAt: now,
       },
       { merge: true }
     );
@@ -100,7 +121,7 @@ export async function confirmWarehouseTransferAtomic(params: {
         sku,
         quantity: toQty + quantity,
         _version: (toSnap.exists() ? Number(toSnap.data()._version || 0) : 0) + 1,
-        updatedAt: new Date().toISOString(),
+        updatedAt: now,
       },
       { merge: true }
     );
@@ -109,43 +130,58 @@ export async function confirmWarehouseTransferAtomic(params: {
       transferRef,
       {
         status: 'recibido',
-        receivedAt: new Date().toISOString(),
+        receivedAt: now,
         receivedBy: actorName,
       },
       { merge: true }
     );
-  });
 
-  await addDoc(collection(db, 'erp_kardex'), {
-    type: 'TRANSFERENCIA_BODEGA',
-    sku,
-    quantity,
-    fromWarehouseId,
-    toWarehouseId,
-    transferId,
-    actor: actorName,
-    createdAt: new Date().toISOString(),
-  }).catch(() => {});
+    tx.set(kardexRef, {
+      id: kardexRef.id,
+      productId: productId || sku,
+      productSku: sku,
+      productName: productName || sku,
+      userId: actorUserId || actorName,
+      userName: actorName,
+      type: 'TRANSFERENCIA_BODEGA',
+      previousStock: fromQty,
+      newStock: nextFromQty,
+      delta: -quantity,
+      reason: `Traslado ${transferId}: ${fromWarehouseId} -> ${toWarehouseId}`,
+      timestamp: now,
+    });
+  });
 }
 
 export async function recordKardexAndStockAtomic(params: {
   warehouseId: string;
   sku: string;
+  productId?: string;
+  productName?: string;
   deltaQty: number;
   unitCost?: number;
-  type: 'ENTRADA_LANDED_COST' | 'LIBERACION_QC' | 'ENTREGA_DOTACION_EPP';
+  type: 'ENTRADA_LANDED_COST' | 'LIBERACION_QC' | 'ENTREGA_DOTACION_EPP' | 'RECEPCION_OC' | 'BAJA_INVENTARIO' | 'DESPACHO_REMISION' | 'REINGRESO_REMISION' | 'CONSUMO_OT_EAM';
   referenceId: string;
   actorName: string;
+  actorUserId?: string;
 }): Promise<void> {
   const db = getFirebaseDb();
   if (!db) return;
-  const { warehouseId, sku, deltaQty, unitCost, type, referenceId, actorName } = params;
-  const balRef = doc(db, 'saldos_bodega', `${warehouseId}_${sku}`);
+  const { warehouseId, sku, productId, productName, deltaQty, unitCost, type, referenceId, actorName, actorUserId } = params;
+  const now = new Date().toISOString();
+  const balRef = doc(db, 'stock_balances', `${warehouseId}_${sku}`);
+  const kardexRef = doc(collection(db, 'erp_kardex'));
 
   await runTransaction(db, async (tx) => {
     const snap = await tx.get(balRef);
     const prevQty = snap.exists() ? Number(snap.data().quantity || 0) : 0;
-    const nextQty = Math.max(0, prevQty + deltaQty);
+    const nextQty = prevQty + deltaQty;
+    if (nextQty < 0) {
+      throw new Error(
+        `Stock insuficiente en bodega (${warehouseId}) para SKU ${sku}: disponible ${prevQty}, delta ${deltaQty}.`
+      );
+    }
+
     tx.set(
       balRef,
       {
@@ -155,22 +191,27 @@ export async function recordKardexAndStockAtomic(params: {
         quantity: nextQty,
         ...(unitCost !== undefined ? { unitCost } : {}),
         _version: (snap.exists() ? Number(snap.data()._version || 0) : 0) + 1,
-        updatedAt: new Date().toISOString(),
+        updatedAt: now,
       },
       { merge: true }
     );
-  });
 
-  await addDoc(collection(db, 'erp_kardex'), {
-    type,
-    sku,
-    quantity: deltaQty,
-    unitCost: unitCost || 0,
-    warehouseId,
-    referenceId,
-    actor: actorName,
-    createdAt: new Date().toISOString(),
-  }).catch(() => {});
+    tx.set(kardexRef, {
+      id: kardexRef.id,
+      productId: productId || sku,
+      productSku: sku,
+      productName: productName || sku,
+      userId: actorUserId || actorName,
+      userName: actorName,
+      type,
+      previousStock: prevQty,
+      newStock: nextQty,
+      delta: deltaQty,
+      unitCost: unitCost || 0,
+      reason: `${type} (${referenceId}) en bodega ${warehouseId}`,
+      timestamp: now,
+    });
+  });
 }
 
 export function checkThreeWayBudgetAvailability(params: {
@@ -191,57 +232,67 @@ export async function softDeleteGranularDoc(
   collectionName: string,
   id: string,
   actorName: string,
-  reason: string
+  reason: string,
+  actorUserId?: string
 ): Promise<void> {
   const db = getFirebaseDb();
   if (!db) return;
+  const now = new Date().toISOString();
   const ref = doc(db, collectionName, id);
   await setDoc(
     ref,
     {
       isDeleted: true,
       status: 'archivado',
-      deletedAt: new Date().toISOString(),
+      deletedAt: now,
       deletedBy: actorName,
       deleteReason: reason,
     },
     { merge: true }
   );
-  await addDoc(collection(db, 'audit_logs'), {
+  const logRef = doc(collection(db, 'audit_logs'));
+  await setDoc(logRef, {
+    id: logRef.id,
+    timestamp: now,
+    module: collectionName,
     action: 'SOFT_DELETE_ARCHIVADO',
-    collection: collectionName,
-    recordId: id,
-    actor: actorName,
-    reason,
-    timestamp: new Date().toISOString(),
-  }).catch(() => {});
+    performedByUserId: actorUserId || actorName || 'system',
+    performedByName: actorName || 'Sistema',
+    targetEntityId: id,
+    details: reason || `Archivo lógico en ${collectionName}/${id}`,
+  });
 }
 
 export async function voidImmutableDoc(
   collectionName: string,
   id: string,
   actorName: string,
-  voidReason: string
+  voidReason: string,
+  actorUserId?: string
 ): Promise<void> {
   const db = getFirebaseDb();
   if (!db) return;
+  const now = new Date().toISOString();
   const ref = doc(db, collectionName, id);
   await setDoc(
     ref,
     {
       status: 'anulado',
-      voidedAt: new Date().toISOString(),
+      voidedAt: now,
       voidedBy: actorName,
       voidReason,
     },
     { merge: true }
   );
-  await addDoc(collection(db, 'audit_logs'), {
+  const logRef = doc(collection(db, 'audit_logs'));
+  await setDoc(logRef, {
+    id: logRef.id,
+    timestamp: now,
+    module: collectionName,
     action: 'ANULACION_INMUTABLE',
-    collection: collectionName,
-    recordId: id,
-    actor: actorName,
-    reason: voidReason,
-    timestamp: new Date().toISOString(),
-  }).catch(() => {});
+    performedByUserId: actorUserId || actorName || 'system',
+    performedByName: actorName || 'Sistema',
+    targetEntityId: id,
+    details: voidReason || `Anulación en ${collectionName}/${id}`,
+  });
 }

@@ -24,6 +24,7 @@ import {
 } from '../../types';
 import { useErp } from '../../core/storage/erpStore';
 import { formatCOP, getStoredTRM } from '../../core/services/trmService';
+import { calculateOemLandedCost, calculateWeightedAverageCostCOP } from '../../core/services/inventoryCostEngine';
 
 const WAREHOUSE_TYPES: WarehouseType[] = [
   'Central',
@@ -35,7 +36,7 @@ const WAREHOUSE_TYPES: WarehouseType[] = [
 ];
 
 export const Sprint14LogisticsPanel: React.FC = () => {
-  const { currentUser, notify } = useErp();
+  const { currentUser, notify, products, partners } = useErp();
   const [tab, setTab] = useState<'bodegas' | 'importaciones' | 'qc_otif'>('bodegas');
 
   // Bodegas y Traslados (Firestore en tiempo real)
@@ -53,11 +54,16 @@ export const Sprint14LogisticsPanel: React.FC = () => {
   // Importaciones OEM Landed Cost
   const [shipments, setShipments] = useState<OemImportShipment[]>([]);
   const [bl, setBl] = useState('');
+  const [impSupplier, setImpSupplier] = useState('');
   const [impSku, setImpSku] = useState('');
+  const [hsCode, setHsCode] = useState('');
   const [impQty, setImpQty] = useState<number>(0);
   const [fobUsd, setFobUsd] = useState<number>(0);
   const [freightUsd, setFreightUsd] = useState<number>(0);
+  const [insuranceUsd, setInsuranceUsd] = useState<number>(0);
   const [tariffCop, setTariffCop] = useState<number>(0);
+  const [importVatCop, setImportVatCop] = useState<number>(0);
+  const [customsBrokerCop, setCustomsBrokerCop] = useState<number>(0);
   const [localCop, setLocalCop] = useState<number>(0);
 
   // Compuerta QC & Evaluación OTIF
@@ -72,15 +78,16 @@ export const Sprint14LogisticsPanel: React.FC = () => {
   const [evQual, setEvQual] = useState<number>(5);
 
   useEffect(() => {
-    const u1 = subscribeGranularCollection<Warehouse>('bodegas', (list) => {
+    const u1 = subscribeGranularCollection<Warehouse>('warehouses', (list) => {
       setWarehouses(list);
       if (list.length > 0 && !trFrom) setTrFrom(list[0].id);
       if (list.length > 1 && !trTo) setTrTo(list[1].id);
     });
-    const u2 = subscribeGranularCollection<WarehouseTransfer>('traslados_bodega', setTransfers);
-    const u3 = subscribeGranularCollection<OemImportShipment>('importaciones_oem', setShipments);
-    const u4 = subscribeGranularCollection<SupplierEvaluation>('evaluaciones_proveedores', setEvals);
-    return () => { u1(); u2(); u3(); u4(); };
+    const u2 = subscribeGranularCollection<WarehouseTransfer>('warehouse_transfers', setTransfers);
+    const u3 = subscribeGranularCollection<OemImportShipment>('import_shipments', setShipments);
+    const u4 = subscribeGranularCollection<SupplierEvaluation>('supplier_evaluations', setEvals);
+    const u5 = subscribeGranularCollection<QcQuarantineRecord>('qc_quarantine', setQcRecords);
+    return () => { u1(); u2(); u3(); u4(); u5(); };
   }, []);
 
   const handleAddWarehouse = async () => {
@@ -93,7 +100,7 @@ export const Sprint14LogisticsPanel: React.FC = () => {
       location: whLoc.trim() || 'Colombia',
       active: true,
     };
-    await saveGranularRecord('bodegas', next, currentUser?.name, 'CREAR_BODEGA');
+    await saveGranularRecord('warehouses', next, currentUser?.name, 'CREAR_BODEGA');
     setWhName('');
     setWhLoc('');
     notify('success', 'Multi-Bodega', `Bodega ${next.name} (${next.type}) guardada en la nube.`);
@@ -113,7 +120,7 @@ export const Sprint14LogisticsPanel: React.FC = () => {
       requestedBy: currentUser?.name || 'Almacén',
       createdAt: new Date().toISOString(),
     };
-    await saveGranularRecord('traslados_bodega', next, currentUser?.name, 'CREAR_TRASLADO');
+    await saveGranularRecord('warehouse_transfers', next, currentUser?.name, 'CREAR_TRASLADO');
     setTrSku('');
     setTrQty(0);
     notify('success', 'Traslado', `${next.transferNumber} guardado en estado solicitado.`);
@@ -123,7 +130,7 @@ export const Sprint14LogisticsPanel: React.FC = () => {
     const tr = transfers.find((t) => t.id === id);
     if (!tr) return;
     if (tr.status === 'solicitado') {
-      await saveGranularRecord('traslados_bodega', { ...tr, status: 'en_transito' }, currentUser?.name);
+      await saveGranularRecord('warehouse_transfers', { ...tr, status: 'en_transito' }, currentUser?.name);
     } else if (tr.status === 'en_transito') {
       await confirmWarehouseTransferAtomic({
         transferId: tr.id,
@@ -140,65 +147,136 @@ export const Sprint14LogisticsPanel: React.FC = () => {
   const handleAddShipment = async () => {
     if (!bl.trim() || impQty <= 0) return;
     const trm = getStoredTRM();
-    const totalLandedCostCOP = (fobUsd + freightUsd) * trm + tariffCop + localCop;
-    const unitLandedCostCOP = totalLandedCostCOP / impQty;
+    const { totalLandedCostCOP, unitLandedCostCOP } = calculateOemLandedCost({
+      fobUsd,
+      freightUsd,
+      insuranceUsd,
+      trm,
+      tariffCop,
+      importVatCop,
+      customsBrokerCop,
+      localFreightCop: localCop,
+      unitsReceived: impQty,
+    });
+    const cleanSku = impSku.trim() || 'SKU-OEM';
+    const existingProd = products.find((p) => p.sku.toLowerCase() === cleanSku.toLowerCase());
+    const weightedAvgCostCOP = calculateWeightedAverageCostCOP({
+      prevQty: existingProd?.realStock || 0,
+      prevUnitCostCOP: existingProd?.costPriceCOP || 0,
+      incomingQty: impQty,
+      incomingUnitCostCOP: unitLandedCostCOP,
+    });
+    const supplierLabel = impSupplier.trim() || 'OEM Internacional';
+
     const rec: OemImportShipment = {
       id: `imp-${Date.now()}`,
       blOrAwb: bl.trim(),
-      supplierName: 'OEM Internacional',
-      sku: impSku.trim() || 'SKU-OEM',
+      supplierName: supplierLabel,
+      sku: cleanSku,
+      hsCode: hsCode.trim() || undefined,
       quantity: impQty,
       fobTotalUSD: fobUsd,
       intlFreightUSD: freightUsd,
+      insuranceUSD: insuranceUsd,
       customsTariffCOP: tariffCop,
+      importVatCOP: importVatCop,
+      customsBrokerCOP: customsBrokerCop,
       localFreightCOP: localCop,
       trm,
       totalLandedCostCOP,
       unitLandedCostCOP,
+      weightedAvgCostCOP,
       createdAt: new Date().toISOString(),
     };
-    await saveGranularRecord('importaciones_oem', rec, currentUser?.name, 'REGISTRAR_LANDED_COST');
+    await saveGranularRecord('import_shipments', rec, currentUser?.name, 'REGISTRAR_LANDED_COST');
     await recordKardexAndStockAtomic({
       warehouseId: warehouses[0]?.id || 'wh-central',
       sku: rec.sku,
+      productId: existingProd?.id,
+      productName: existingProd?.name || rec.sku,
       deltaQty: rec.quantity,
-      unitCost: unitLandedCostCOP,
+      unitCost: weightedAvgCostCOP,
       type: 'ENTRADA_LANDED_COST',
       referenceId: rec.id,
       actorName: currentUser?.name || 'Almacén',
+      actorUserId: currentUser?.id,
     });
     setBl('');
+    setImpSupplier('');
     setImpSku('');
+    setHsCode('');
     setImpQty(0);
     setFobUsd(0);
     setFreightUsd(0);
+    setInsuranceUsd(0);
     setTariffCop(0);
+    setImportVatCop(0);
+    setCustomsBrokerCop(0);
     setLocalCop(0);
-    notify('success', 'Landed Cost OEM', `Costo unitario prorrateado: ${formatCOP(unitLandedCostCOP)}`);
+    notify(
+      'success',
+      'Landed Cost OEM',
+      `Unitario importación: ${formatCOP(unitLandedCostCOP)} | Promedio ponderado: ${formatCOP(weightedAvgCostCOP)}`
+    );
   };
 
-  const handleAddQc = () => {
+  const handleAddQc = async () => {
     if (!qcSku.trim() || qcQty <= 0) return;
-    setQcRecords([
-      {
-        id: `qc-${Date.now()}`,
-        sku: qcSku.trim(),
-        productName: qcSku.trim(),
-        quantity: qcQty,
-        cert31OrCalibrationRef: qcCert.trim(),
-        released: Boolean(qcCert.trim()),
-        releasedAt: qcCert.trim() ? new Date().toISOString() : undefined,
-      },
-      ...qcRecords,
-    ]);
+    const isReleased = Boolean(qcCert.trim());
+    const rec: QcQuarantineRecord = {
+      id: `qc-${Date.now()}`,
+      sku: qcSku.trim(),
+      productName: qcSku.trim(),
+      quantity: qcQty,
+      cert31OrCalibrationRef: qcCert.trim(),
+      released: isReleased,
+      releasedAt: isReleased ? new Date().toISOString() : undefined,
+    };
+    await saveGranularRecord('qc_quarantine', rec, currentUser?.name, isReleased ? 'LIBERAR_QC' : 'CUARENTENA_QC');
+    if (isReleased) {
+      await recordKardexAndStockAtomic({
+        warehouseId: warehouses[0]?.id || 'wh-central',
+        sku: rec.sku,
+        productName: rec.productName,
+        deltaQty: rec.quantity,
+        type: 'LIBERACION_QC',
+        referenceId: rec.id,
+        actorName: currentUser?.name || 'Calidad / Almacén',
+        actorUserId: currentUser?.id,
+      });
+    }
     setQcSku('');
     setQcQty(0);
     setQcCert('');
+    notify('success', 'Compuerta QC', isReleased ? 'Registro QC liberado e ingresado a stock.' : 'Registro ingresado en cuarentena QC.');
+  };
+
+  const handleReleaseQc = async (q: QcQuarantineRecord) => {
+    const certRef = window.prompt('Ingresa la referencia del Certificado 3.1 o Calibración para liberar QC:', q.cert31OrCalibrationRef || '');
+    if (!certRef || !certRef.trim()) return;
+    const updated: QcQuarantineRecord = {
+      ...q,
+      cert31OrCalibrationRef: certRef.trim(),
+      released: true,
+      releasedAt: new Date().toISOString(),
+    };
+    await saveGranularRecord('qc_quarantine', updated, currentUser?.name, 'LIBERAR_QC');
+    await recordKardexAndStockAtomic({
+      warehouseId: warehouses[0]?.id || 'wh-central',
+      sku: updated.sku,
+      productName: updated.productName,
+      deltaQty: updated.quantity,
+      type: 'LIBERACION_QC',
+      referenceId: updated.id,
+      actorName: currentUser?.name || 'Calidad / Almacén',
+      actorUserId: currentUser?.id,
+    });
+    notify('success', 'Liberación QC', `${updated.sku} (x${updated.quantity}) liberado con certificado ${updated.cert31OrCalibrationRef}.`);
   };
 
   const handleAddEval = async () => {
     if (!evSupplier.trim()) return;
-    await saveGranularRecord('evaluaciones_proveedores', {
+    await saveGranularRecord('supplier_evaluations', {
       id: `ev-${Date.now()}`,
       supplierName: evSupplier.trim(),
       otifPct: evOtif,
@@ -326,22 +404,37 @@ export const Sprint14LogisticsPanel: React.FC = () => {
         <div className="space-y-3">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
             <input value={bl} placeholder="BL / AWB" onChange={(e) => setBl(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+            <select value={impSupplier} onChange={(e) => setImpSupplier(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium bg-white">
+              <option value="">Proveedor OEM...</option>
+              {partners.filter((p) => p.type === 'supplier' || p.type === 'both').map((p) => (
+                <option key={p.id} value={p.name}>{p.name}</option>
+              ))}
+            </select>
             <input value={impSku} placeholder="SKU OEM" onChange={(e) => setImpSku(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+            <input value={hsCode} placeholder="Partida Arancelaria" onChange={(e) => setHsCode(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
             <input type="number" value={impQty || ''} placeholder="Cantidad" onChange={(e) => setImpQty(Number(e.target.value) || 0)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
             <input type="number" value={fobUsd || ''} placeholder="FOB Total (USD)" onChange={(e) => setFobUsd(Number(e.target.value) || 0)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
             <input type="number" value={freightUsd || ''} placeholder="Flete Intl (USD)" onChange={(e) => setFreightUsd(Number(e.target.value) || 0)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
-            <input type="number" value={tariffCop || ''} placeholder="Aduana/Arancel (COP)" onChange={(e) => setTariffCop(Number(e.target.value) || 0)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+            <input type="number" value={insuranceUsd || ''} placeholder="Seguro Intl (USD)" onChange={(e) => setInsuranceUsd(Number(e.target.value) || 0)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+            <input type="number" value={tariffCop || ''} placeholder="Arancel (COP)" onChange={(e) => setTariffCop(Number(e.target.value) || 0)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+            <input type="number" value={importVatCop || ''} placeholder="IVA Importación (COP)" onChange={(e) => setImportVatCop(Number(e.target.value) || 0)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+            <input type="number" value={customsBrokerCop || ''} placeholder="Agente Aduanero (COP)" onChange={(e) => setCustomsBrokerCop(Number(e.target.value) || 0)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
             <input type="number" value={localCop || ''} placeholder="Flete Local (COP)" onChange={(e) => setLocalCop(Number(e.target.value) || 0)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
-            <button type="button" onClick={handleAddShipment} className="px-3 py-2 bg-[#00668F] text-white rounded-xl text-xs font-bold cursor-pointer">
-              Calcular Landed Cost
+          </div>
+          <div className="flex justify-end">
+            <button type="button" onClick={handleAddShipment} className="px-4 py-2 bg-[#00668F] text-white rounded-xl text-xs font-bold cursor-pointer">
+              Calcular Landed Cost & Promedio Ponderado
             </button>
           </div>
           <div className="space-y-1.5">
             {shipments.map((s) => (
               <div key={s.id} className="p-3 rounded-xl border border-slate-200 text-xs flex flex-wrap justify-between gap-2">
-                <span className="font-extrabold text-slate-800">BL/AWB: {s.blOrAwb} — {s.sku} (x{s.quantity})</span>
+                <span className="font-extrabold text-slate-800">
+                  BL/AWB: {s.blOrAwb} — {s.supplierName} — {s.sku} (x{s.quantity}){s.hsCode ? ` • P.A. ${s.hsCode}` : ''}
+                </span>
                 <span className="font-bold text-emerald-700">
                   Landed Total: {formatCOP(s.totalLandedCostCOP)} | Unitario: {formatCOP(s.unitLandedCostCOP)}
+                  {s.weightedAvgCostCOP ? ` | Prom. Pond.: ${formatCOP(s.weightedAvgCostCOP)}` : ''}
                 </span>
               </div>
             ))}
@@ -360,12 +453,21 @@ export const Sprint14LogisticsPanel: React.FC = () => {
               <button type="button" onClick={handleAddQc} className="px-2 py-1.5 bg-[#00668F] text-white rounded-xl text-xs font-bold cursor-pointer">Registrar</button>
             </div>
             {qcRecords.map((q) => (
-              <div key={q.id} className="p-2.5 rounded-xl border border-slate-200 text-xs flex justify-between items-center">
+              <div key={q.id} className="p-2.5 rounded-xl border border-slate-200 text-xs flex justify-between items-center gap-2">
                 <span className="font-bold text-slate-800">{q.sku} (x{q.quantity})</span>
                 {q.released ? (
                   <span className="text-emerald-700 font-bold flex items-center gap-1"><CheckCircle2 size={13} /> Liberado ({q.cert31OrCalibrationRef})</span>
                 ) : (
-                  <span className="text-red-600 font-bold flex items-center gap-1"><AlertTriangle size={13} /> En Cuarentena (Sin Cert. 3.1)</span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-red-600 font-bold flex items-center gap-1"><AlertTriangle size={13} /> En Cuarentena</span>
+                    <button
+                      type="button"
+                      onClick={() => handleReleaseQc(q)}
+                      className="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[10px] cursor-pointer"
+                    >
+                      Liberar QC
+                    </button>
+                  </div>
                 )}
               </div>
             ))}

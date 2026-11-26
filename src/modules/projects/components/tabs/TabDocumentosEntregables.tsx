@@ -65,18 +65,18 @@ export const TabDocumentosEntregables: React.FC<TabDocumentosEntregablesProps> =
           if (legacy.length > 0) {
             setDocuments(legacy);
             legacy.forEach((item) => {
-              saveProjectSubcollectionItem(project.id, PROJECT_SUBCOLLECTIONS.deliverables, item, currentUser?.id).catch(() => {});
+              saveProjectSubcollectionItem(project.id, PROJECT_SUBCOLLECTIONS.deliverables, item, currentUser?.id).catch((err) => console.error('[TabDocumentosEntregables] legacy sync:', err));
             });
           }
         }
       })
-      .catch(() => {});
+      .catch((err) => console.error('[TabDocumentosEntregables] load:', err));
 
     const unsub = subscribeToProjectSubcollection<DeliverableDocument>(
       project.id,
       PROJECT_SUBCOLLECTIONS.deliverables,
       (items) => {
-        if (mounted && items.length > 0) {
+        if (mounted) {
           setDocuments(items);
         }
       }
@@ -130,6 +130,8 @@ export const TabDocumentosEntregables: React.FC<TabDocumentosEntregablesProps> =
       title: `${newDoc.code ? `[${newDoc.code}] ` : ''}${newDoc.title}`,
       category: newDoc.category === 'plano' ? 'planos' : newDoc.category === 'informe_tecnico' ? 'certificados_hseq' : 'manuales_stc',
       projectCode: project.code,
+      projectId: project.id,
+      docScope: 'engineering_eto',
       author: newDoc.author || project.supervisorName || 'Ingeniería ITK',
       version: newDoc.version || 'Rev. 0',
       size: '1.2 MB',

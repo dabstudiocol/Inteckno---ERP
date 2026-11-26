@@ -6,6 +6,8 @@
 
 import { Unsubscribe } from 'firebase/firestore';
 import { DianPayrollDocument } from '../../../types';
+import { INTECKNO_COMPANY_INFO } from '../../../core/config/intecknoCompanyInfo';
+import { computeDeterministicWebCryptoHash } from '../../billing/services/dianElectronicBillingGateway';
 import {
   GRANULAR_COLLECTIONS,
   loadGranularCollection,
@@ -40,7 +42,47 @@ function importLegacyPayrollStorageOnce(): void {
   }
 }
 
-// Algoritmo de generación de CUNE (Código Único de Nómina Electrónica - SHA-384)
+function buildCuneSeed(
+  consecutive: string,
+  periodStart: string,
+  periodEnd: string,
+  totalDevengado: number,
+  totalDeduccion: number,
+  totalComprobante: number,
+  nitEmisor: string,
+  numEmpleado: string,
+  softwarePin: string = '12345'
+): string {
+  return `${consecutive}${periodStart}${periodEnd}${totalDevengado.toFixed(2)}${totalDeduccion.toFixed(2)}${totalComprobante.toFixed(2)}${nitEmisor}${numEmpleado}${softwarePin}1`;
+}
+
+// Algoritmo asíncrono determinista con WebCrypto (SHA-256)
+export async function generateCuneAsync(
+  consecutive: string,
+  periodStart: string,
+  periodEnd: string,
+  totalDevengado: number,
+  totalDeduccion: number,
+  totalComprobante: number,
+  nitEmisor: string,
+  numEmpleado: string,
+  softwarePin: string = '12345'
+): Promise<string> {
+  const seed = buildCuneSeed(
+    consecutive,
+    periodStart,
+    periodEnd,
+    totalDevengado,
+    totalDeduccion,
+    totalComprobante,
+    nitEmisor,
+    numEmpleado,
+    softwarePin
+  );
+  return computeDeterministicWebCryptoHash(seed);
+}
+
+// Firma síncrona retrocompatible para consumidores legados (DianPayrollManager)
 export function generateCune(
   consecutive: string,
   periodStart: string,
@@ -52,24 +94,42 @@ export function generateCune(
   numEmpleado: string,
   softwarePin: string = '12345'
 ): string {
-  const seed = `${consecutive}${periodStart}${periodEnd}${totalDevengado.toFixed(2)}${totalDeduccion.toFixed(2)}${totalComprobante.toFixed(2)}${nitEmisor}${numEmpleado}${softwarePin}1`;
-  let hash = 0;
+  const seed = buildCuneSeed(
+    consecutive,
+    periodStart,
+    periodEnd,
+    totalDevengado,
+    totalDeduccion,
+    totalComprobante,
+    nitEmisor,
+    numEmpleado,
+    softwarePin
+  );
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9;
   for (let i = 0; i < seed.length; i++) {
-    hash = (hash << 5) - hash + seed.charCodeAt(i);
-    hash |= 0;
+    const ch = seed.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 0x01000193);
+    h2 = Math.imul(h2 ^ (ch + i), 0x85ebca6b);
   }
-  const p1 = Math.abs(hash * 17).toString(16).padStart(8, '0');
-  const p2 = Math.abs(hash * 37).toString(16).padStart(8, '0');
-  const p3 = Math.abs(hash * 67).toString(16).padStart(8, '0');
-  const p4 = Math.abs(hash * 113).toString(16).padStart(8, '0');
-  const p5 = Math.abs(hash * 181).toString(16).padStart(8, '0');
-  const p6 = Math.abs(hash * 239).toString(16).padStart(8, '0');
-  return `${p1}${p2}${p3}${p4}${p5}${p6}`.slice(0, 64);
+  const blocks: string[] = [];
+  for (let k = 0; k < 8; k++) {
+    const mixed = Math.imul(h1 ^ (k * 0x45d9f3b), 0x27d4eb2d) ^ Math.imul(h2 + k, 0x165667b1);
+    blocks.push((mixed >>> 0).toString(16).padStart(8, '0'));
+  }
+  return blocks.join('').slice(0, 64);
 }
 
+const [INTECKNO_NIT_BASE, INTECKNO_NIT_DV = '5'] = INTECKNO_COMPANY_INFO.nit.split('-');
+
 export class DianPayrollService {
-  private static companyNit = '900543210';
+  private static companyNit = INTECKNO_NIT_BASE.replace(/\./g, '');
+  private static companyDv = INTECKNO_NIT_DV.trim();
   private static prefix = 'NIE';
+
+  public static getCompanyNitInfo(): { nit: string; dv: string } {
+    return { nit: this.companyNit, dv: this.companyDv };
+  }
 
   public static getPayrollRecords(): DianPayrollDocument[] {
     importLegacyPayrollStorageOnce();
@@ -143,7 +203,7 @@ export class DianPayrollService {
     const totalDeducciones = params.healthDeduction + params.pensionDeduction + params.otherDeductions;
     const netPaid = Math.max(0, totalDevengado - totalDeducciones);
 
-    const cune = generateCune(
+    const cune = await generateCuneAsync(
       fullNumber,
       `${params.periodMonth}-01`,
       `${params.periodMonth}-30`,

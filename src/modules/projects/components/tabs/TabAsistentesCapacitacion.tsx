@@ -64,18 +64,18 @@ export const TabAsistentesCapacitacion: React.FC<TabAsistentesCapacitacionProps>
           if (legacy.length > 0) {
             setAttendees(legacy);
             legacy.forEach((item) => {
-              saveProjectSubcollectionItem(project.id, PROJECT_SUBCOLLECTIONS.trainingAttendees, item, currentUser?.id).catch(() => {});
+              saveProjectSubcollectionItem(project.id, PROJECT_SUBCOLLECTIONS.trainingAttendees, item, currentUser?.id).catch((err) => console.error('[TabAsistentesCapacitacion] legacy sync:', err));
             });
           }
         }
       })
-      .catch(() => {});
+      .catch((err) => console.error('[TabAsistentesCapacitacion] load:', err));
 
     const unsub = subscribeToProjectSubcollection<TraineeAttendee>(
       project.id,
       PROJECT_SUBCOLLECTIONS.trainingAttendees,
       (items) => {
-        if (mounted && items.length > 0) {
+        if (mounted) {
           setAttendees(items);
         }
       }

@@ -1,0 +1,186 @@
+import React from 'react';
+import { Building2, Save, MessageSquarePlus } from 'lucide-react';
+import { CreatableSelect } from '../../../components/common/CreatableSelect';
+import { formatCOP } from '../../../core/services/trmService';
+import { Opportunity, RupProfile, TenderAddendumLog } from '../../../types';
+
+interface RupAndConsortiumTabProps {
+  rupProfile: RupProfile;
+  setRupProfile: React.Dispatch<React.SetStateAction<RupProfile>>;
+  rupSummary: { committedCOP: number; kResidualCOP: number };
+  onSaveRup: (e: React.FormEvent) => void;
+  opportunities: Opportunity[];
+  logForm: {
+    opportunityId: string;
+    type: TenderAddendumLog['type'];
+    code: string;
+    date: string;
+    title: string;
+    summary: string;
+    impactOnPriceOrDeadline: string;
+  };
+  setLogForm: React.Dispatch<
+    React.SetStateAction<{
+      opportunityId: string;
+      type: TenderAddendumLog['type'];
+      code: string;
+      date: string;
+      title: string;
+      summary: string;
+      impactOnPriceOrDeadline: string;
+    }>
+  >;
+  tenderLogs: TenderAddendumLog[];
+  onAddTenderLog: (e: React.FormEvent) => void;
+}
+
+export const RupAndConsortiumTab: React.FC<RupAndConsortiumTabProps> = ({
+  rupProfile,
+  setRupProfile,
+  rupSummary,
+  onSaveRup,
+  opportunities,
+  logForm,
+  setLogForm,
+  tenderLogs,
+  onAddTenderLog,
+}) => {
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <form onSubmit={onSaveRup} className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+        <h3 className="text-sm font-extrabold text-[#0B1E38] flex items-center gap-2">
+          <Building2 size={16} className="text-[#00668F]" />
+          <span>Control de Cupo RUP / K Residual de Contratación</span>
+        </h3>
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="block text-xs font-bold text-[#0B1E38] mb-1">Número RUP</label>
+            <input
+              type="text"
+              value={rupProfile.rupNumber}
+              onChange={(e) => setRupProfile({ ...rupProfile, rupNumber: e.target.value })}
+              placeholder="Ej. RUP-004512"
+              className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl font-mono text-[#0B1E38]"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-[#0B1E38] mb-1">Fecha Renovación RUP</label>
+            <input
+              type="date"
+              value={rupProfile.rupRenewalDate}
+              onChange={(e) => setRupProfile({ ...rupProfile, rupRenewalDate: e.target.value })}
+              className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl text-[#0B1E38]"
+            />
+          </div>
+        </div>
+        <div>
+          <label className="block text-xs font-bold text-[#0B1E38] mb-1">
+            Capacidad Máxima de Contratación K (COP)
+          </label>
+          <input
+            type="number"
+            min={0}
+            value={rupProfile.kMaxContractingCOP || ''}
+            placeholder="0"
+            onChange={(e) =>
+              setRupProfile({ ...rupProfile, kMaxContractingCOP: Math.max(0, Number(e.target.value) || 0) })
+            }
+            className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl font-bold text-right text-[#0B1E38]"
+          />
+          <div className="text-[11px] font-semibold text-[#00668F] text-right mt-1">
+            {formatCOP(rupProfile.kMaxContractingCOP || 0)}
+          </div>
+        </div>
+        <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
+          <div className="flex justify-between">
+            <span className="text-slate-600">Contratos Activos (ponderado % Consorcio):</span>
+            <strong className="text-[#0B1E38]">{formatCOP(rupSummary.committedCOP)}</strong>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-slate-600">K Residual Disponible:</span>
+            <strong className="text-emerald-700">{formatCOP(rupSummary.kResidualCOP)}</strong>
+          </div>
+        </div>
+        <div className="flex justify-end">
+          <button
+            type="submit"
+            className="px-4 py-2 rounded-xl bg-[#00668F] hover:bg-[#005073] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+          >
+            <Save size={14} />
+            <span>Guardar Cupo RUP</span>
+          </button>
+        </div>
+      </form>
+
+      <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+        <h3 className="text-sm font-extrabold text-[#0B1E38] flex items-center gap-2">
+          <MessageSquarePlus size={16} className="text-[#00668F]" />
+          <span>Bitácora de Adendas y Q&A en Licitaciones</span>
+        </h3>
+        <form onSubmit={onAddTenderLog} className="space-y-3">
+          <CreatableSelect
+            label="Oportunidad / Licitación"
+            value={logForm.opportunityId}
+            onChange={(v) => setLogForm({ ...logForm, opportunityId: v })}
+            options={opportunities.map((o) => ({ id: o.id, name: `${o.code} — ${o.title}` }))}
+            placeholder="Seleccionar oportunidad..."
+            isClearable={true}
+          />
+          <div className="grid grid-cols-2 gap-3">
+            <CreatableSelect
+              value={logForm.type}
+              onChange={(v) => setLogForm({ ...logForm, type: (v || 'adenda') as TenderAddendumLog['type'] })}
+              options={[
+                { id: 'adenda', name: 'Adenda Oficial' },
+                { id: 'qa_aclaracion', name: 'Q&A / Aclaración Pliego' },
+              ]}
+              placeholder="Tipo..."
+              allowCustomText={false}
+            />
+            <input
+              type="text"
+              value={logForm.code}
+              onChange={(e) => setLogForm({ ...logForm, code: e.target.value })}
+              placeholder="Ej. ADENDA-01 / QA-04"
+              className="px-3 py-2 text-xs border border-slate-300 rounded-xl font-mono text-[#0B1E38]"
+              required
+            />
+          </div>
+          <input
+            type="text"
+            value={logForm.title}
+            onChange={(e) => setLogForm({ ...logForm, title: e.target.value })}
+            placeholder="Asunto o pregunta clave"
+            className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl text-[#0B1E38]"
+            required
+          />
+          <input
+            type="text"
+            value={logForm.impactOnPriceOrDeadline}
+            onChange={(e) => setLogForm({ ...logForm, impactOnPriceOrDeadline: e.target.value })}
+            placeholder="Impacto en precio o fecha de cierre (opcional)"
+            className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl text-[#0B1E38]"
+          />
+          <button
+            type="submit"
+            className="w-full py-2 rounded-xl bg-[#0B1E38] hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
+          >
+            Registrar en Bitácora
+          </button>
+        </form>
+        <div className="max-h-44 overflow-y-auto space-y-2 pt-2 border-t border-slate-100">
+          {tenderLogs.map((l) => (
+            <div key={l.id} className="p-2.5 rounded-xl bg-slate-50 text-xs">
+              <div className="font-bold text-[#0B1E38]">
+                {l.code} • {l.title}
+              </div>
+              <div className="text-[11px] text-slate-600">
+                {l.date} • {l.impactOnPriceOrDeadline || 'Sin impacto registrado'}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+};

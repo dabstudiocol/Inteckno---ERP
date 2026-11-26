@@ -161,3 +161,39 @@ export async function changeCurrentFirebasePassword(
     return { success: false, error: err?.message || 'No se pudo actualizar la contraseña.' };
   }
 }
+
+export async function revokeFirebaseAuthUser(params: {
+  uid?: string;
+  email?: string;
+  userId?: string;
+  disabled?: boolean;
+}): Promise<{ success: boolean; error?: string }> {
+  const authInstance = getFirebaseAuth();
+  const current = authInstance?.currentUser;
+  if (!current) {
+    return { success: false, error: 'Sesión Firebase Auth no disponible.' };
+  }
+  try {
+    const idToken = await current.getIdToken();
+    const res = await fetch('/api/v1/auth/revoke-user', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${idToken}`,
+      },
+      body: JSON.stringify({
+        uid: params.uid,
+        email: params.email,
+        userId: params.userId,
+        disabled: params.disabled ?? true,
+      }),
+    });
+    const body = await res.json().catch(() => ({ ok: false, error: 'Respuesta inválida del servidor' }));
+    if (!res.ok || !body?.ok) {
+      return { success: false, error: body?.error || `Error HTTP ${res.status}` };
+    }
+    return { success: true };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Error de red al revocar usuario en Firebase Auth.' };
+  }
+}

@@ -9,7 +9,7 @@ interface InternationalModuleProps {
 }
 
 export const InternationalModule: React.FC<InternationalModuleProps> = ({ initialView }) => {
-  const { activeModuleId } = useErp();
+  const { activeModuleId, navigationContext, clearNavigationContext } = useErp();
 
   const getEffectiveView = () => {
     if (initialView) return initialView;
@@ -31,6 +31,25 @@ export const InternationalModule: React.FC<InternationalModuleProps> = ({ initia
       setView('calculadora');
     }
   }, [initialView, activeModuleId]);
+
+  useEffect(() => {
+    if (
+      navigationContext &&
+      ['internacional', 'radar-oportunidades', 'leads-internacionales', 'calculadora-precios'].includes(
+        navigationContext.targetModule
+      )
+    ) {
+      if (navigationContext.action === 'open_calculator' || navigationContext.action === 'quote_opportunity') {
+        if (navigationContext.data?.opportunity) {
+          setSelectedOpportunityForQuote(navigationContext.data.opportunity);
+        }
+        setView('calculadora');
+      } else if (navigationContext.action === 'open_radar') {
+        setView('radar');
+      }
+      clearNavigationContext();
+    }
+  }, [navigationContext, clearNavigationContext]);
 
   const handleSelectForQuotation = (opp: GlobalOpportunity) => {
     setSelectedOpportunityForQuote(opp);

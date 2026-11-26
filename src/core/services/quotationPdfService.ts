@@ -1,3 +1,5 @@
+import { INTECKNO_COMPANY_INFO } from '../config/intecknoCompanyInfo';
+
 /**
  * Genera e imprime/descarga el documento PDF oficial de la Cotización Comercial para el Cliente,
  * con branding corporativo de Inteckno, datos del cliente, versión de oferta, tabla de ítems y totales.
@@ -93,9 +95,9 @@ export function openQuotationClientPdf(
     <div class="top">
       <div class="brand">
         <img src="${window.location.origin}/inteckno-logo-oc.png" alt="INTECKNO" style="height:64px;width:auto;object-fit:contain;margin-bottom:4px;display:block;" />
-        <p>NIT : 901.166.216-5</p>
-        <p>Calle 31 # 65F - 71 - Belén Malibu • Medellín - Colombia</p>
-        <p>Tel : (604) 775 13 86</p>
+        <p>NIT : ${INTECKNO_COMPANY_INFO.nit}</p>
+        <p>${INTECKNO_COMPANY_INFO.address}</p>
+        <p>Tel : ${INTECKNO_COMPANY_INFO.phone}</p>
       </div>
       <div class="meta-box">
         <div class="meta-title">COTIZACIÓN COMERCIAL</div>

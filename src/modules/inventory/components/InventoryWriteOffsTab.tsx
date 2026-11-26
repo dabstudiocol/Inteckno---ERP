@@ -26,24 +26,39 @@ export const InventoryWriteOffsTab: React.FC<InventoryWriteOffsTabProps> = ({ on
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [searchTerm, setSearchTerm] = useState<string>('');
 
+  const canApproveRole = currentUser?.role === 'gerente_general' || currentUser?.role === 'admin_sistemas';
+
   const handleApprove = (solicitud: InventoryWriteOffRequest) => {
+    if (!canApproveRole || !currentUser) {
+      notify?.('urgent', 'Acceso Denegado', 'Solo Gerencia General o Administrador de Sistemas puede aprobar bajas de inventario.');
+      return;
+    }
+    if (solicitud.solicitanteId && currentUser.id === solicitud.solicitanteId) {
+      notify?.('urgent', 'Segregación de Funciones (SoD)', 'El solicitante de la baja no puede auto-aprobarla.');
+      return;
+    }
+    const targetProd = products.find((p) => p.id === solicitud.productId || p.sku === solicitud.productSku);
+    if (!targetProd || (targetProd.availableStock || 0) < solicitud.cantidad) {
+      notify?.('urgent', 'Stock Insuficiente', `Existencias insuficientes para dar de baja ${solicitud.cantidad} ${solicitud.unidad}.`);
+      return;
+    }
+
     try {
-      approveInventoryWriteOff(solicitud.id, currentUser?.id || 'gerencia_general', currentUser?.name || 'Gerencia General Inteckno');
+      approveInventoryWriteOff(solicitud.id, currentUser.id, currentUser.name);
 
       // Registrar auditoría de Kardex si aplica
-      const targetProd = products.find((p) => p.id === solicitud.productId);
-      if (targetProd && recordInventoryAuditLog) {
-        const currentAvail = targetProd.availableStock || 0;
+      const currentAvail = targetProd.availableStock || 0;
+      if (recordInventoryAuditLog) {
         recordInventoryAuditLog({
           productId: targetProd.id,
           productSku: targetProd.sku,
           productName: targetProd.name,
-          userId: currentUser?.id || 'usr_gerente',
-          userName: currentUser?.name || 'Gerencia General',
-          userEmail: currentUser?.email || 'gerencia@inteckno.com.co',
+          userId: currentUser.id,
+          userName: currentUser.name,
+          userEmail: currentUser.email || 'gerencia@inteckno.com.co',
           source: 'erp_web',
           previousStock: currentAvail,
-          newStock: Math.max(0, currentAvail - solicitud.cantidad),
+          newStock: currentAvail - solicitud.cantidad,
           delta: -solicitud.cantidad,
           reason: `Baja Aprobada (${solicitud.codigoSolicitud}): ${solicitud.motivo} - Proyecto ${solicitud.centroCostosProyectoCodigo}`,
           projectCode: solicitud.centroCostosProyectoCodigo,
@@ -211,13 +226,22 @@ export const InventoryWriteOffsTab: React.FC<InventoryWriteOffsTabProps> = ({ on
                 <div className="flex items-center gap-2 shrink-0 sm:self-center">
                   <button
                     onClick={() => handleReject(sol)}
-                    className="px-3 py-1.5 rounded-xl border border-rose-300 text-rose-700 hover:bg-rose-50 font-bold text-xs transition-colors cursor-pointer flex items-center gap-1"
+                    disabled={!canApproveRole || currentUser?.id === sol.solicitanteId}
+                    className="px-3 py-1.5 rounded-xl border border-rose-300 text-rose-700 hover:bg-rose-50 disabled:opacity-50 disabled:cursor-not-allowed font-bold text-xs transition-colors cursor-pointer flex items-center gap-1"
                   >
                     <XCircle size={13} /> Rechazar
                   </button>
                   <button
                     onClick={() => handleApprove(sol)}
-                    className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors cursor-pointer flex items-center gap-1 shadow-2xs"
+                    disabled={!canApproveRole || currentUser?.id === sol.solicitanteId}
+                    title={
+                      currentUser?.id === sol.solicitanteId
+                        ? 'Bloqueo SoD: El solicitante no puede auto-aprobar la baja'
+                        : !canApproveRole
+                        ? 'Requiere rol Gerencia General o Administrador de Sistemas'
+                        : 'Aprobar baja de inventario'
+                    }
+                    className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold text-xs transition-colors cursor-pointer flex items-center gap-1 shadow-2xs"
                   >
                     <CheckCircle2 size={13} /> Aprobar Baja
                   </button>

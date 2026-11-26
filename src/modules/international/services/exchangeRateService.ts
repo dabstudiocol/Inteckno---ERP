@@ -1,5 +1,5 @@
 import { CurrencyCode, CurrencyRates } from '../types';
-import { getStoredTRM } from '../../../core/services/trmService';
+import { getStoredTRM, fetchLiveTRM } from '../../../core/services/trmService';
 
 export interface CurrencySourceDetail {
   currency: CurrencyCode;
@@ -27,11 +27,11 @@ const STORAGE_KEY_RATES = 'inteckno_live_forex_rates_v3';
 export const DEFAULT_OFFICIAL_RATES: CurrencyRates = {
   USD: 1,
   EUR: 0.88,
-  COP: 4150,
+  COP: getStoredTRM(),
   MXN: 17.90,
   CLP: 960,
   PEN: 3.42,
-  BOB: 12.24,
+  BOB: 6.96,
   CHF: 0.83,
 };
 
@@ -130,14 +130,16 @@ export async function fetchLiveExchangeRates(): Promise<LiveForexResult> {
     if (res.ok) {
       const data = await res.json();
       if (data && data.rates) {
+        const liveTrm = await fetchLiveTRM().catch(() => null);
+        const copRate = liveTrm?.rate || (data.rates.COP ? Math.round(data.rates.COP) : getStoredTRM());
         const rates: CurrencyRates = {
           USD: 1,
           EUR: Math.round((data.rates.EUR || 0.88) * 10000) / 10000,
-          COP: Math.round(data.rates.COP || 3300),
+          COP: copRate,
           MXN: Math.round((data.rates.MXN || 17.90) * 100) / 100,
           CLP: Math.round(data.rates.CLP || 960),
           PEN: Math.round((data.rates.PEN || 3.42) * 100) / 100,
-          BOB: Math.round((data.rates.BOB || 12.24) * 100) / 100,
+          BOB: Math.round((data.rates.BOB || 6.96) * 100) / 100,
           CHF: Math.round((data.rates.CHF || 0.83) * 10000) / 10000,
         };
 
@@ -232,7 +234,7 @@ export function formatBudgetCOP(
   rates?: CurrencyRates
 ): string {
   const currentRates = rates || getCachedRates();
-  const copRate = currentRates.COP && currentRates.COP > 3500 ? currentRates.COP : getStoredTRM();
+  const copRate = currentRates.COP && currentRates.COP > 0 ? currentRates.COP : getStoredTRM();
   const val = Math.round(budgetUSD * copRate);
   return `$${val.toLocaleString('es-CO')} COP`;
 }

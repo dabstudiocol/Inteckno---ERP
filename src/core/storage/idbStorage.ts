@@ -8,6 +8,20 @@ const DB_NAME = 'inteckno_erp_db';
 const DB_VERSION = 1;
 const STORE_NAME = 'erp_state_store';
 const ROOT_STATE_KEY = 'INTECKNO_STATE_SNAPSHOT';
+const LEGACY_LOCAL_STATE_KEY = 'ITK_ERP_STATE_V2';
+let legacyPurged = false;
+
+export function purgeLegacyLocalStorageSnapshot(): void {
+  if (legacyPurged) return;
+  legacyPurged = true;
+  try {
+    if (typeof localStorage !== 'undefined' && localStorage.getItem(LEGACY_LOCAL_STATE_KEY)) {
+      localStorage.removeItem(LEGACY_LOCAL_STATE_KEY);
+    }
+  } catch {
+    // Ignorar si localStorage está restringido
+  }
+}
 
 function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {

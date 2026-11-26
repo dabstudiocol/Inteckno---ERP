@@ -16,9 +16,14 @@ import { LightTable } from '../../../components/ui/LightTable';
 import { CreatableSelect } from '../../../components/common/CreatableSelect';
 import { ConfirmDeleteModal } from '../../../components/common/ConfirmDeleteModal';
 import { useErp } from '../../../core/storage/erpStore';
+import {
+  calculateColombiaPayrollRun,
+  DEFAULT_COLOMBIA_PAYROLL_PARAMS_2025,
+} from '../../hr/engines/colombiaPayrollEngine';
+import { postPayrollAccrualToCloud } from '../../hr/services/payrollAccountingService';
 
 export const DianPayrollManager: React.FC = () => {
-  const { users, employees } = useErp();
+  const { users, employees, payrollRuns = [], currentUser, notify } = useErp();
   const [payrollRecords, setPayrollRecords] = useState<DianPayrollDocument[]>(() =>
     DianPayrollService.getPayrollRecords()
   );
@@ -67,18 +72,80 @@ export const DianPayrollManager: React.FC = () => {
     };
   }, []);
 
-  // Cálculos dinámicos
-  const appliesTransport = basicSalary <= 2 * 1423500;
-  const transportAllowance = appliesTransport ? 162000 : 0;
-  const healthDeduction = Math.round((basicSalary + overtime) * 0.04);
-  const pensionDeduction = Math.round((basicSalary + overtime) * 0.04);
-  const totalDevengado = basicSalary + transportAllowance + overtime;
-  const totalDeducciones = healthDeduction + pensionDeduction;
-  const netPay = totalDevengado - totalDeducciones;
+  // Cálculos dinámicos oficiales (ColombiaPayrollParameters / Motor Nómina)
+  const payrollPreview = React.useMemo(
+    () =>
+      calculateColombiaPayrollRun(
+        {
+          baseSalaryCOP: basicSalary,
+          workedDays: 30,
+          overtimeAndSurchargesCOP: overtime,
+        },
+        DEFAULT_COLOMBIA_PAYROLL_PARAMS_2025
+      ),
+    [basicSalary, overtime]
+  );
+
+  const transportAllowance = payrollPreview.earnings.transportAllowanceCOP;
+  const healthDeduction = payrollPreview.deductions.healthCOP;
+  const pensionDeduction = payrollPreview.deductions.pensionCOP;
+  const totalDevengado = payrollPreview.earnings.totalAccruedCOP;
+  const totalDeducciones = payrollPreview.deductions.totalDeductionsCOP;
+  const netPay = payrollPreview.netPayCOP;
+
+  const approvedPayrollRuns = React.useMemo(
+    () => payrollRuns.filter((r) => r.status === 'aprobada'),
+    [payrollRuns]
+  );
 
   const handleTransmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!employeeName || !employeeDocumentNumber) return;
+
+    if (totalDevengado > 0) {
+      try {
+        await postPayrollAccrualToCloud(
+          {
+            sourceId: `${periodMonth}:${employeeDocumentNumber}`,
+            entryNumber: `NE-${periodMonth}-${employeeDocumentNumber}`,
+            date: `${periodMonth}-28`,
+            periodKey: periodMonth,
+            periodType: 'mensual',
+            employeeName,
+            employeeDocument: employeeDocumentNumber,
+            salaryAndExtrasCOP: basicSalary + overtime,
+            transportAllowanceCOP: transportAllowance,
+            employerSocialSecurityAndParafiscalesCOP:
+              payrollPreview.employerContributions.totalEmployerCOP,
+            provisionsCOP: payrollPreview.provisions.totalProvisionsCOP,
+            netPayCOP: netPay,
+            healthAndPensionPayableCOP:
+              healthDeduction +
+              pensionDeduction +
+              payrollPreview.deductions.fspCOP +
+              payrollPreview.employerContributions.healthCOP +
+              payrollPreview.employerContributions.pensionCOP,
+            arlAndParafiscalesPayableCOP:
+              payrollPreview.employerContributions.arlCOP +
+              payrollPreview.employerContributions.ccfCOP +
+              payrollPreview.employerContributions.senaCOP +
+              payrollPreview.employerContributions.icbfCOP,
+            withholdingTaxCOP: payrollPreview.deductions.withholdingTaxCOP,
+            otherDeductionsCOP: 0,
+            provisionsPayableCOP: payrollPreview.provisions.totalProvisionsCOP,
+            createdBy: currentUser?.id || 'dian_payroll',
+          },
+          currentUser?.id || 'dian_payroll'
+        );
+      } catch (err) {
+        notify?.(
+          'urgent',
+          'Período Contable Cerrado',
+          err instanceof Error ? err.message : 'No se pudo contabilizar la nómina electrónica.'
+        );
+        return;
+      }
+    }
 
     await DianPayrollService.transmitPayroll({
       periodMonth,
@@ -89,7 +156,7 @@ export const DianPayrollManager: React.FC = () => {
       overtimeAndBonuses: overtime,
       healthDeduction,
       pensionDeduction,
-      otherDeductions: 0,
+      otherDeductions: payrollPreview.deductions.fspCOP + payrollPreview.deductions.withholdingTaxCOP,
     });
 
     setPayrollRecords(DianPayrollService.getPayrollRecords());
@@ -123,6 +190,33 @@ export const DianPayrollManager: React.FC = () => {
           <span>Transmitir Nómina Electrónica (DNE)</span>
         </button>
       </div>
+
+      {approvedPayrollRuns.length > 0 && (
+        <div className="p-3.5 rounded-2xl bg-sky-50 border border-sky-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="font-bold text-sky-900">
+            Corridas Aprobadas desde RRHH listas para transmitir ({approvedPayrollRuns.length})
+          </span>
+          <div className="flex flex-wrap gap-1.5">
+            {approvedPayrollRuns.slice(0, 4).map((run) => (
+              <button
+                key={run.id}
+                type="button"
+                onClick={() => {
+                  setPeriodMonth(run.periodMonth);
+                  setEmployeeName(run.employeeName);
+                  setEmployeeDocumentNumber(run.employeeDocument);
+                  setBasicSalary(run.baseSalaryCOP);
+                  setOvertime(run.earnings.overtimeAndSurchargesCOP + run.earnings.bonusesAndOthersCOP);
+                  setIsModalOpen(true);
+                }}
+                className="px-2.5 py-1 rounded-lg bg-white border border-sky-300 text-sky-900 font-bold hover:bg-sky-100 cursor-pointer"
+              >
+                {run.employeeName} ({run.periodMonth})
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Tabla de Nómina Electrónica */}
       <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-xs space-y-4">

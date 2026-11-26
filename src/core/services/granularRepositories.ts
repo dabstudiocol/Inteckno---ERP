@@ -48,6 +48,9 @@ export const GRANULAR_COLLECTIONS = {
   sstInspections: 'sst_inspections',
   jobPositions: 'job_positions',
   candidates: 'candidates',
+  payrollRuns: 'payroll_runs',
+  contractSettlements: 'contract_settlements',
+  internationalAssignments: 'international_assignments',
   // Comercial & Internacional
   opportunities: 'opportunities',
   contacts: 'contacts',

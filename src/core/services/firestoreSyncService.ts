@@ -1,3 +1,4 @@
+import { reportSyncError } from './syncErrorReporter';
 /**
  * CLOUD FIRESTORE SYNCHRONIZATION SERVICE FOR INTECKNO ERP
  * - Keeps user profiles, chat messages, and corporate records synchronized across users in real-time.
@@ -34,7 +35,7 @@ import {
   subscribeToGranularCollection,
   migrateLegacyMegaDocsToGranular,
 } from './granularRepositories';
-import { User, ChatMessage, Product, InventoryAuditLog } from '../../types';
+import { User, UserRole, ChatMessage, Product, InventoryAuditLog } from '../../types';
 
 // Sanitize string to prevent basic script injection (XSS defense)
 export function sanitizeText(input: string | undefined): string {
@@ -99,6 +100,21 @@ export async function syncUserToCloud(user: User): Promise<boolean> {
     if (user.onboardingCompleted !== undefined) payload.onboardingCompleted = user.onboardingCompleted;
 
     await setDoc(userRef, payload, { merge: true });
+    // Sincronizar proyección pública sin PII (user_directory) para selectores de personal
+    await setDoc(
+      doc(db, 'user_directory', user.id),
+      {
+        id: user.id,
+        name: payload.name,
+        role: payload.role,
+        roleLabel: payload.roleLabel || '',
+        department: payload.department || '',
+        avatarColor: payload.avatarColor || '#00668F',
+        isActive: payload.isActive,
+        updatedAt: new Date().toISOString(),
+      },
+      { merge: true }
+    );
     // Sincronizar índice de rol por email para validación Zero-Trust en Firestore Rules
     if (payload.email && payload.role) {
       await syncUserRoleIndexToCloud(payload.email, payload.role, user.id, user.isActive !== false);
@@ -177,7 +193,7 @@ function persistDeletedIdsToCloud(list: string[]): void {
     regRef,
     { id: 'deleted_registry', deletedIds: list, updatedAt: new Date().toISOString() },
     { merge: true }
-  ).catch(() => {});
+  ).catch((err) => reportSyncError('firestoreSyncService', err));
 }
 
 export function getDeletedEntityIds(): Set<string> {
@@ -279,12 +295,12 @@ export async function deleteUserFromCloud(userId: string, email?: string): Promi
 
   try {
     const userRef = doc(db, 'users', userId);
-    await setDoc(userRef, { isDeleted: true, isActive: false, accountStatus: 'desactivada' }, { merge: true }).catch(() => {});
-    await deleteDoc(userRef).catch(() => {});
+    await setDoc(userRef, { isDeleted: true, isActive: false, accountStatus: 'desactivada' }, { merge: true }).catch((err) => reportSyncError('firestoreSyncService', err));
+    await deleteDoc(userRef).catch((err) => reportSyncError('firestoreSyncService', err));
 
     if (email) {
       const cleanEmail = email.toLowerCase().trim();
-      await deleteDoc(doc(db, 'user_roles_by_email', cleanEmail)).catch(() => {});
+      await deleteDoc(doc(db, 'user_roles_by_email', cleanEmail)).catch((err) => reportSyncError('firestoreSyncService', err));
       const usersCol = collection(db, 'users');
       const snap = await getDocs(usersCol);
       const deletions: Promise<any>[] = [];
@@ -292,7 +308,7 @@ export async function deleteUserFromCloud(userId: string, email?: string): Promi
         const data = d.data() as any;
         if (d.id === userId || (data?.email && String(data.email).toLowerCase().trim() === cleanEmail)) {
           markEntityAsDeletedPermanent([d.id, data?.email]);
-          deletions.push(deleteDoc(doc(db, 'users', d.id)).catch(() => {}));
+          deletions.push(deleteDoc(doc(db, 'users', d.id)).catch((err) => reportSyncError('firestoreSyncService', err)));
         }
       });
       await Promise.all(deletions);
@@ -324,7 +340,7 @@ export async function loadUsersFromCloud(): Promise<User[]> {
           cloudDeleted.forEach((id: string) => inMemoryDeletedEntityIds.add(String(id)));
         }
       }
-    } catch {}
+    } catch (err) { reportSyncError('firestoreSyncService', err); }
 
     const usersCol = collection(db, 'users');
     const snap = await getDocs(usersCol);
@@ -391,17 +407,28 @@ export async function syncLocalCustomUsersToCloud(localUsers: User[]): Promise<n
   }
 }
 
+const FULL_USERS_READ_ROLES = new Set<string>([
+  'admin_sistemas',
+  'gerente_general',
+  'gerente_administrativa',
+  'coord_talento_humano',
+  'auxiliar_talento_humano',
+]);
+
 /**
- * Subscribe to real-time updates for users (incluyendo bajas permanentes)
+ * Subscribe to real-time updates for users (incluyendo bajas permanentes).
+ * Para roles estándar lee `user_directory` (sin PII); solo Admin/RRHH lee `users` completo.
  */
 export function subscribeToCloudUsers(
-  onUpdate: (users: User[], removedIds?: string[]) => void
+  onUpdate: (users: User[], removedIds?: string[]) => void,
+  userRole?: UserRole
 ): Unsubscribe | null {
   const db = getFirebaseDb();
   if (!db) return null;
 
   try {
-    const usersCol = collection(db, 'users');
+    const targetColName = userRole && FULL_USERS_READ_ROLES.has(userRole) ? 'users' : 'user_directory';
+    const usersCol = collection(db, targetColName);
     return onSnapshot(
       usersCol,
       (snap) => {
@@ -426,7 +453,7 @@ export function subscribeToCloudUsers(
             if (data?.id) removedIds.push(data.id);
             return;
           }
-          if (data && data.id && data.name && data.email) {
+          if (data && data.id && data.name) {
             users.push(data);
           }
         });
@@ -436,7 +463,7 @@ export function subscribeToCloudUsers(
         }
       },
       (error) => {
-        console.warn('[FirestoreSync] Listener error on users:', error);
+        console.warn(`[FirestoreSync] Listener error on ${targetColName}:`, error);
       }
     );
   } catch (err) {
@@ -468,7 +495,6 @@ export async function syncChatMessageToCloud(message: ChatMessage): Promise<bool
 
     if (message.replyTo) payload.replyTo = message.replyTo;
     if (message.attachment) payload.attachment = message.attachment;
-    if (message.audioData) payload.audioData = message.audioData;
     if (message.transcriptionText) payload.transcriptionText = message.transcriptionText;
     if (message.aiExtraction) payload.aiExtraction = message.aiExtraction;
     if (message.aiAnalysis) payload.aiAnalysis = message.aiAnalysis;
@@ -503,7 +529,7 @@ export async function deleteChatMessageFromCloud(messageId: string): Promise<boo
 
   try {
     const msgRef = doc(db, 'chat_messages', messageId);
-    await setDoc(msgRef, { isDeleted: true, text: '' }, { merge: true }).catch(() => {});
+    await setDoc(msgRef, { isDeleted: true, text: '' }, { merge: true }).catch((err) => reportSyncError('firestoreSyncService', err));
     await deleteDoc(msgRef);
     return true;
   } catch (err) {
@@ -583,7 +609,7 @@ export async function syncModuleToCloud(
   userId?: string
 ): Promise<boolean> {
   const db = getFirebaseDb();
-  if (!db) return false;
+  if (!db || !userId) return false;
 
   try {
     const domainKeys: ErpDomainSliceKey[] = ['projects', 'procurement', 'operations', 'hr', 'commercial', 'productivity'];
@@ -719,7 +745,7 @@ export async function loadInventoryFromCloud(): Promise<Product[] | null> {
       });
 
       if (reconstructed.length > 0) {
-        await syncGranularCollection(GRANULAR_COLLECTIONS.products, reconstructed, 'migration').catch(() => {});
+        await syncGranularCollection(GRANULAR_COLLECTIONS.products, reconstructed, 'migration').catch((err) => reportSyncError('firestoreSyncService', err));
         return reconstructed;
       }
     }
@@ -753,7 +779,30 @@ export async function loadKardexFromCloud(limitCount: number = 300): Promise<Inv
  * Descarga inicial completa de todos los dominios granulares del ERP desde Cloud Firestore.
  * Ejecuta automáticamente la migración idempotente desde `erp_modules/*` si aún existen datos heredados.
  */
-export async function loadAllModulesFromCloud(): Promise<{
+const ADMIN_ROLES_SET = new Set(['admin_sistemas', 'gerente_general', 'gerente_administrativa']);
+const MANAGER_ROLES_SET = new Set([...ADMIN_ROLES_SET, 'gerente_proyectos', 'lider_proyectos', 'coord_compras', 'coord_comercial']);
+const PURCHASING_ROLES_SET = new Set([...ADMIN_ROLES_SET, 'coord_compras', 'almacenista']);
+const FINANCIAL_ROLES_SET = new Set([...ADMIN_ROLES_SET, 'contador_externo', 'coord_administrativo', 'auxiliar_administrativo']);
+const COMMERCIAL_ROLES_SET = new Set([...ADMIN_ROLES_SET, 'coord_comercial', 'asistente_negocios_internacionales']);
+const HR_ROLES_SET = new Set([...ADMIN_ROLES_SET, 'coord_talento_humano', 'auxiliar_talento_humano']);
+
+async function loadOwnUserRecords(collectionName: string, userId?: string): Promise<any[]> {
+  const db = getFirebaseDb();
+  if (!db || !userId) return [];
+  try {
+    const snap = await getDocs(query(collection(db, collectionName), where('userId', '==', userId), limit(500)));
+    return snap.docs
+      .map((d) => ({ ...d.data(), id: (d.data() as any).id || d.id }))
+      .filter((d: any) => !d.isDeleted);
+  } catch {
+    return [];
+  }
+}
+
+export async function loadAllModulesFromCloud(
+  userRole?: UserRole,
+  currentUserId?: string
+): Promise<{
   projects?: Record<string, any> | null;
   procurement?: Record<string, any> | null;
   operations?: Record<string, any> | null;
@@ -764,6 +813,12 @@ export async function loadAllModulesFromCloud(): Promise<{
   kardex?: InventoryAuditLog[] | null;
 }> {
   initModuleConfigsCloudSync();
+
+  const canReadPO = !userRole || MANAGER_ROLES_SET.has(userRole) || PURCHASING_ROLES_SET.has(userRole) || FINANCIAL_ROLES_SET.has(userRole);
+  const canReadHR = !userRole || HR_ROLES_SET.has(userRole);
+  const canReadOpp = !userRole || MANAGER_ROLES_SET.has(userRole) || COMMERCIAL_ROLES_SET.has(userRole);
+  const canReadAllTimeExp =
+    !userRole || MANAGER_ROLES_SET.has(userRole) || HR_ROLES_SET.has(userRole) || FINANCIAL_ROLES_SET.has(userRole);
 
   // Desactivado: la lectura automática de erp_modules/* resucitaba registros eliminados.
   // La fuente única de verdad son las colecciones granulares oficiales.
@@ -799,21 +854,25 @@ export async function loadAllModulesFromCloud(): Promise<{
     loadGranularCollection(GRANULAR_COLLECTIONS.projects, 1000),
     loadGranularCollection(GRANULAR_COLLECTIONS.tasks, 2000),
     loadGranularCollection(GRANULAR_COLLECTIONS.milestones, 1500),
-    loadGranularCollection(GRANULAR_COLLECTIONS.purchaseOrders, 1500),
+    canReadPO ? loadGranularCollection(GRANULAR_COLLECTIONS.purchaseOrders, 1500) : Promise.resolve([]),
     loadGranularCollection(GRANULAR_COLLECTIONS.requisitions, 1500),
     loadGranularCollection(GRANULAR_COLLECTIONS.equipment, 1000),
     loadGranularCollection(GRANULAR_COLLECTIONS.partners, 1000),
     loadGranularCollection(GRANULAR_COLLECTIONS.inventoryWriteOffs, 1000),
-    loadGranularCollection(GRANULAR_COLLECTIONS.timesheets, 2000),
-    loadGranularCollection(GRANULAR_COLLECTIONS.expenses, 1500),
+    canReadAllTimeExp
+      ? loadGranularCollection(GRANULAR_COLLECTIONS.timesheets, 2000)
+      : loadOwnUserRecords(GRANULAR_COLLECTIONS.timesheets, currentUserId),
+    canReadAllTimeExp
+      ? loadGranularCollection(GRANULAR_COLLECTIONS.expenses, 1500)
+      : loadOwnUserRecords(GRANULAR_COLLECTIONS.expenses, currentUserId),
     loadGranularCollection(GRANULAR_COLLECTIONS.ddrs, 1000),
     loadGranularCollection(GRANULAR_COLLECTIONS.remissions, 1500),
-    loadGranularCollection(GRANULAR_COLLECTIONS.employees, 1000),
-    loadGranularCollection(GRANULAR_COLLECTIONS.novelties, 1000),
+    canReadHR ? loadGranularCollection(GRANULAR_COLLECTIONS.employees, 1000) : Promise.resolve([]),
+    canReadHR ? loadGranularCollection(GRANULAR_COLLECTIONS.novelties, 1000) : Promise.resolve([]),
     loadGranularCollection(GRANULAR_COLLECTIONS.sstInspections, 1000),
     loadGranularCollection(GRANULAR_COLLECTIONS.jobPositions, 500),
     loadGranularCollection(GRANULAR_COLLECTIONS.candidates, 1000),
-    loadGranularCollection(GRANULAR_COLLECTIONS.opportunities, 1000),
+    canReadOpp ? loadGranularCollection(GRANULAR_COLLECTIONS.opportunities, 1000) : Promise.resolve([]),
     loadGranularCollection(GRANULAR_COLLECTIONS.contacts, 1500),
     loadGranularCollection(GRANULAR_COLLECTIONS.leads, 1000),
     loadGranularCollection(GRANULAR_COLLECTIONS.todos, 1500),
@@ -874,7 +933,7 @@ export async function syncInventoryToCloud(
   products: Product[],
   userId?: string
 ): Promise<boolean> {
-  if (!Array.isArray(products)) return false;
+  if (!Array.isArray(products) || !userId) return false;
   return syncGranularCollection(GRANULAR_COLLECTIONS.products, products, userId);
 }
 

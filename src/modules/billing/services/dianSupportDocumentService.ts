@@ -6,7 +6,9 @@
 
 import { Unsubscribe } from 'firebase/firestore';
 import { DianSupportDocument, DianRutData } from '../../../types';
+import { INTECKNO_COMPANY_INFO } from '../../../core/config/intecknoCompanyInfo';
 import { calculateColombianTaxesAndWithholdings, ConceptType, TaxCalculationResult } from './dianTaxRulesEngine';
+import { postJournalEntryToCloud } from './accountingRepository';
 import {
   GRANULAR_COLLECTIONS,
   loadGranularCollection,
@@ -72,10 +74,12 @@ export function generateCuds(
   return `${p1}${p2}${p3}${p4}${p5}${p6}`.slice(0, 64);
 }
 
+const [rawNit, rawDv] = INTECKNO_COMPANY_INFO.nit.split('-');
+
 export class DianSupportDocumentService {
   private static prefix = 'DSE';
-  private static intecknoNit = '900543210';
-  private static intecknoDv = '7';
+  private static intecknoNit = (rawNit || '').replace(/\D/g, '');
+  private static intecknoDv = (rawDv || '').replace(/\D/g, '') || '0';
 
   public static getStoredDocuments(): DianSupportDocument[] {
     importLegacySupportStorageOnce();
@@ -186,6 +190,69 @@ export class DianSupportDocumentService {
     const updated = [newDoc, ...docs];
     inMemorySupportDocs = updated;
     await upsertGranularDoc(GRANULAR_COLLECTIONS.dianSupportDocuments, newDoc, 'dian_support');
+
+    const expenseAccount = params.conceptType === 'honorarios' ? '513530' : '613505';
+    const reteFuenteAccount = params.conceptType === 'honorarios' ? '236515' : '236525';
+    const lines = [
+      {
+        lineNumber: 1,
+        accountCode: expenseAccount,
+        accountName: params.conceptType === 'honorarios' ? 'Servicios Técnicos y Honorarios' : 'Costo Directo Operación Proyectos STC y END',
+        debitCOP: Math.round(params.subtotal),
+        creditCOP: 0,
+        description: `${fullNumber} - ${params.description}`,
+        thirdPartyNit: newDoc.vendorNit,
+        thirdPartyName: newDoc.vendorName,
+      },
+      ...(taxCalc.reteFuenteAmount > 0
+        ? [{
+            lineNumber: 2,
+            accountCode: reteFuenteAccount,
+            accountName: 'Retención en la Fuente',
+            debitCOP: 0,
+            creditCOP: Math.round(taxCalc.reteFuenteAmount),
+            description: `ReteFuente ${fullNumber}`,
+            thirdPartyNit: newDoc.vendorNit,
+            thirdPartyName: newDoc.vendorName,
+          }]
+        : []),
+      ...(taxCalc.reteIcaAmount > 0
+        ? [{
+            lineNumber: 3,
+            accountCode: '236801',
+            accountName: 'ReteICA por Pagar',
+            debitCOP: 0,
+            creditCOP: Math.round(taxCalc.reteIcaAmount),
+            description: `ReteICA ${fullNumber}`,
+            thirdPartyNit: newDoc.vendorNit,
+            thirdPartyName: newDoc.vendorName,
+          }]
+        : []),
+      {
+        lineNumber: 4,
+        accountCode: '220505',
+        accountName: 'Proveedores Nacionales',
+        debitCOP: 0,
+        creditCOP: Math.round(taxCalc.netPayable),
+        description: `CxP Documento Soporte ${fullNumber}`,
+        thirdPartyNit: newDoc.vendorNit,
+        thirdPartyName: newDoc.vendorName,
+      },
+    ];
+    await postJournalEntryToCloud(
+      {
+        entryNumber: fullNumber,
+        date: issueDate,
+        description: `Causación Documento Soporte ${fullNumber} - ${newDoc.vendorName}`,
+        originType: 'PURCHASE_ORDER',
+        originId: newDoc.id,
+        idempotencyKey: `DSE:${newDoc.id}`,
+        lines,
+        createdBy: 'dian_support',
+      },
+      'dian_support'
+    );
+
     return newDoc;
   }
 
@@ -201,23 +268,23 @@ export class DianSupportDocumentService {
   <cbc:IssueDate>${doc.issueDate}</cbc:IssueDate>
   <cbc:InvoiceTypeCode>05</cbc:InvoiceTypeCode>
   
-  <!-- Emisor: Inteckno S.A.S. -->
+  <!-- Vendedor: Proveedor No Obligado a Facturar (Res. 000167/2021) -->
   <cac:AccountingSupplierParty>
     <cac:Party>
       <cac:PartyTaxScheme>
-        <cbc:RegistrationName>INTECKNO S.A.S.</cbc:RegistrationName>
-        <cbc:CompanyID schemeAgencyID="195" schemeID="${this.intecknoDv}">${this.intecknoNit}</cbc:CompanyID>
+        <cbc:RegistrationName>${doc.vendorName}</cbc:RegistrationName>
+        <cbc:CompanyID schemeAgencyID="195" schemeID="${doc.vendorDV}">${doc.vendorNit}</cbc:CompanyID>
         <cac:TaxScheme><cbc:ID>01</cbc:ID></cac:TaxScheme>
       </cac:PartyTaxScheme>
     </cac:Party>
   </cac:AccountingSupplierParty>
 
-  <!-- Proveedor No Obligado a Facturar -->
+  <!-- Adquiriente: ${INTECKNO_COMPANY_INFO.legalName} -->
   <cac:AccountingCustomerParty>
     <cac:Party>
       <cac:PartyTaxScheme>
-        <cbc:RegistrationName>${doc.vendorName}</cbc:RegistrationName>
-        <cbc:CompanyID schemeAgencyID="195" schemeID="${doc.vendorDV}">${doc.vendorNit}</cbc:CompanyID>
+        <cbc:RegistrationName>${INTECKNO_COMPANY_INFO.shortName}</cbc:RegistrationName>
+        <cbc:CompanyID schemeAgencyID="195" schemeID="${this.intecknoDv}">${this.intecknoNit}</cbc:CompanyID>
         <cac:TaxScheme><cbc:ID>01</cbc:ID></cac:TaxScheme>
       </cac:PartyTaxScheme>
     </cac:Party>

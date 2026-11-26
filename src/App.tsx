@@ -6,10 +6,10 @@ import { ErrorBoundary } from './components/common/ErrorBoundary';
 
 // Módulos Especializados con Code-Splitting Dinámico (React.lazy) para Carga Instantánea en Firebase Hosting
 const CrmModule = React.lazy(() => import('./modules/commercial/CrmModule').then((m) => ({ default: m.CrmModule })));
-const ConversacionesModule = React.lazy(() => import('./modules/inteckno/ConversacionesModule').then((m) => ({ default: m.ConversacionesModule })));
-const DocumentosModule = React.lazy(() => import('./modules/inteckno/DocumentosModule').then((m) => ({ default: m.DocumentosModule })));
-const CalendarioModule = React.lazy(() => import('./modules/inteckno/CalendarioModule').then((m) => ({ default: m.CalendarioModule })));
-const ActividadesModule = React.lazy(() => import('./modules/inteckno/ActividadesModule').then((m) => ({ default: m.ActividadesModule })));
+const ConversacionesModule = React.lazy(() => import('./modules/collaboration/ConversacionesModule').then((m) => ({ default: m.ConversacionesModule })));
+const EdmsModule = React.lazy(() => import('./modules/edms/EdmsModule').then((m) => ({ default: m.EdmsModule })));
+const CalendarioModule = React.lazy(() => import('./modules/collaboration/CalendarioModule').then((m) => ({ default: m.CalendarioModule })));
+const ActividadesModule = React.lazy(() => import('./modules/collaboration/ActividadesModule').then((m) => ({ default: m.ActividadesModule })));
 const InternationalModule = React.lazy(() => import('./modules/international/InternationalModule').then((m) => ({ default: m.InternationalModule })));
 const TalentoHumanoModule = React.lazy(() => import('./modules/hr/TalentoHumanoModule').then((m) => ({ default: m.TalentoHumanoModule })));
 const ProjectsModule = React.lazy(() => import('./modules/projects/ProjectsModule').then((m) => ({ default: m.ProjectsModule })));
@@ -19,14 +19,17 @@ const TimesheetModule = React.lazy(() => import('./modules/timesheet/TimesheetMo
 const ExpensesModule = React.lazy(() => import('./modules/expenses/ExpensesModule').then((m) => ({ default: m.ExpensesModule })));
 const BillingModule = React.lazy(() => import('./modules/billing/BillingModule').then((m) => ({ default: m.BillingModule })));
 const DashboardModule = React.lazy(() => import('./modules/dashboard/DashboardModule').then((m) => ({ default: m.DashboardModule })));
-const UserProfileModule = React.lazy(() => import('./modules/inteckno/UserProfileModule').then((m) => ({ default: m.UserProfileModule })));
-const UserManagementModule = React.lazy(() => import('./modules/inteckno/UserManagementModule').then((m) => ({ default: m.UserManagementModule })));
-const CargosModule = React.lazy(() => import('./modules/inteckno/CargosModule').then((m) => ({ default: m.CargosModule })));
+const UserProfileModule = React.lazy(() => import('./modules/governance/UserProfileModule').then((m) => ({ default: m.UserProfileModule })));
+const UserManagementModule = React.lazy(() => import('./modules/governance/UserManagementModule').then((m) => ({ default: m.UserManagementModule })));
+const CargosModule = React.lazy(() => import('./modules/hr/CargosModule').then((m) => ({ default: m.CargosModule })));
 const RequisitionsModule = React.lazy(() => import('./modules/requisitions/RequisitionsModule').then((m) => ({ default: m.RequisitionsModule })));
-const OpeningBalancesWizardModule = React.lazy(() => import('./modules/inteckno/OpeningBalancesWizardModule').then((m) => ({ default: m.OpeningBalancesWizardModule })));
+const OpeningBalancesWizardModule = React.lazy(() => import('./modules/system/OpeningBalancesWizardModule').then((m) => ({ default: m.OpeningBalancesWizardModule })));
+const ComplianceModule = React.lazy(() => import('./modules/compliance/ComplianceModule').then((m) => ({ default: m.ComplianceModule })));
+const EamOperationsModule = React.lazy(() => import('./modules/eam/EamOperationsModule').then((m) => ({ default: m.EamOperationsModule })));
+const HseqModule = React.lazy(() => import('./modules/hseq/HseqModule').then((m) => ({ default: m.HseqModule })));
 
 import { Forbidden403View } from './components/common/Forbidden403View';
-import { canUserAccessModule, getUserAccessibleAreas, useRbacSync } from './core/auth/rbac';
+import { canUserAccessModule, getUserAccessibleAreas, resolveCanonicalModuleId, useRbacSync } from './core/auth/rbac';
 
 const MainContent: React.FC = () => {
   const { activeModuleId, isAuthenticated, currentUser, setActiveModule } = useErp();
@@ -39,7 +42,8 @@ const MainContent: React.FC = () => {
   // Auditoría Práctica Parte 6: Blindaje de Roles y Guardián de Rutas (Route Guard)
   // Previene 'Security by Obscurity' si un usuario digita o fuerza la URL de costos, nómina o tableros
   const role = currentUser?.role || 'tecnico_stc';
-  const isAuthorized = canUserAccessModule(role, activeModuleId);
+  const canonicalModuleId = resolveCanonicalModuleId(activeModuleId);
+  const isAuthorized = canUserAccessModule(role, canonicalModuleId);
 
   if (!isAuthorized) {
     const accessibleAreas = getUserAccessibleAreas(role);
@@ -47,7 +51,7 @@ const MainContent: React.FC = () => {
     return (
       <AppShell activeTitle="403 Acceso Denegado" activeSubtitle="Violación de Control de Acceso RBAC">
         <Forbidden403View
-          moduleName={activeModuleId.toUpperCase()}
+          moduleName={canonicalModuleId.toUpperCase()}
           userRole={currentUser?.roleLabel || role}
           onGoBack={() => setActiveModule(fallbackModuleId)}
         />
@@ -56,7 +60,7 @@ const MainContent: React.FC = () => {
   }
 
   const getModuleInfo = () => {
-    switch (activeModuleId) {
+    switch (canonicalModuleId) {
       // 1. MÓDULOS INTECKNO (TRANSVERSALES)
       case 'conversaciones':
       case 'chat':
@@ -72,7 +76,7 @@ const MainContent: React.FC = () => {
         return {
           title: 'Gestión Documental & Planos',
           subtitle: 'Planos CAD, manuales STC, certificados HSEQ y carpetas por proyecto',
-          component: <DocumentosModule />,
+          component: <EdmsModule />,
         };
       case 'calendario':
       case 'calendar':
@@ -126,6 +130,15 @@ const MainContent: React.FC = () => {
           subtitle: 'Migración operativa y financiera desde Excel/papel hacia Firestore sin datos de ejemplo',
           component: <OpeningBalancesWizardModule />,
         };
+      case 'cumplimiento':
+      case 'compliance':
+      case 'sagrilaft':
+      case 'habeas-data':
+        return {
+          title: 'Cumplimiento Corporativo (Ley 1581 & SAGRILAFT/PTEE)',
+          subtitle: 'Oficialía de cumplimiento, solicitudes ARCO, incidentes SIC y debida diligencia de terceros',
+          component: <ComplianceModule />,
+        };
 
       // 2. LA GESTIÓN COMERCIAL
       case 'crm':
@@ -171,6 +184,16 @@ const MainContent: React.FC = () => {
           subtitle: 'Control de Horas-Hombre (HH) con imputación a proyectos',
           component: <TimesheetModule />,
         };
+      case 'eam-operaciones':
+      case 'mantenimiento':
+      case 'eam':
+      case 'flota':
+      case 'metrologia':
+        return {
+          title: 'EAM, Metrología y Flota STC',
+          subtitle: 'Activos de transporte por cable, órdenes de trabajo, inspección EN 12927, calibración y flota',
+          component: <EamOperationsModule />,
+        };
       // 4. ABASTECIMIENTO Y LOGÍSTICA
       case 'compras':
       case 'procurement':
@@ -214,9 +237,9 @@ const MainContent: React.FC = () => {
       case 'hseq':
       case 'hseq-gate':
         return {
-          title: 'Inspecciones SST & Clima Laboral',
-          subtitle: 'Checklists de seguridad y condiciones de trabajo en campo',
-          component: <TalentoHumanoModule initialTab="encuestas" />,
+          title: 'Centro Unificado HSEQ, Calidad & Ambiental',
+          subtitle: 'Permisos ARO en alturas, NC/CAPA, ISO 14001, Dotación EPP e indicadores SST',
+          component: <HseqModule />,
         };
       case 'nomina':
       case 'payroll':
@@ -231,20 +254,19 @@ const MainContent: React.FC = () => {
       case 'billing':
       case 'facturacion':
       case 'invoices':
-        return {
-          title: 'Facturación y Contabilidad (Regla 48h)',
-          subtitle: 'Hitos contractuales cumplidos, actas de recibo y facturación DIAN',
-          component: <BillingModule initialView="invoices" />,
-        };
       case 'firma-electronica':
       case 'signatures':
       case 'acts':
-      case 'actas':
+      case 'actas': {
+        const isActsView = ['firma-electronica', 'signatures', 'acts', 'actas'].includes(activeModuleId);
         return {
-          title: 'Firma Electrónica & Actas de Recibo',
-          subtitle: 'Actas de entrega, hitos firmados digitalmente y validez jurídica',
-          component: <BillingModule initialView="acts" />,
+          title: isActsView ? 'Firma Electrónica & Actas de Recibo' : 'Facturación y Contabilidad (Regla 48h)',
+          subtitle: isActsView
+            ? 'Actas de entrega, hitos firmados digitalmente y validez jurídica'
+            : 'Hitos contractuales cumplidos, actas de recibo y facturación DIAN',
+          component: <BillingModule initialView={isActsView ? 'acts' : 'invoices'} />,
         };
+      }
       case 'gastos':
       case 'expenses':
       case 'viaticos':

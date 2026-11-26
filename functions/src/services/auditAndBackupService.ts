@@ -64,16 +64,21 @@ export async function createPreWriteBackup(params: {
   ctx: ValidatedAiContext;
 }): Promise<string> {
   const db = admin.firestore();
+  const now = new Date().toISOString();
   const backupId = `BKP-AI-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`;
   await db.collection('erp_backups').doc(backupId).set({
     id: backupId,
-    createdAt: new Date().toISOString(),
+    timestamp: now,
+    createdAt: now,
+    userId: 'ai-gateway',
+    userName: params.ctx.keyId,
+    module: params.moduleOrCollection,
+    description: params.action,
     trigger: 'ai_api_pre_write',
     keyId: params.ctx.keyId,
     environment: params.ctx.environment,
-    moduleOrCollection: params.moduleOrCollection,
     action: params.action,
-    snapshot: JSON.parse(JSON.stringify(params.previousState ?? {})),
+    data: JSON.parse(JSON.stringify(params.previousState ?? {})),
   });
   return backupId;
 }

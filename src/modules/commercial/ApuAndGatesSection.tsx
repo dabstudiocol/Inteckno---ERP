@@ -11,6 +11,7 @@ import {
   Save,
 } from 'lucide-react';
 import { useErp } from '../../core/storage/erpStore';
+import { CreatableSelect } from '../../components/common/CreatableSelect';
 import {
   Opportunity,
   ApuBudget,
@@ -32,11 +33,13 @@ const DEFAULT_GATES: { stage: string; gateName: string }[] = [
 ];
 
 const DEFAULT_CRITERIA: GoNoGoCriterion[] = [
-  { id: 'c1', label: 'Alineación técnica con portafolio Inteckno', weight: 30, score: 4 },
-  { id: 'c2', label: 'Capacidad financiera y Cupo RUP disponible', weight: 25, score: 4 },
-  { id: 'c3', label: 'Margen esperado y condiciones de pago', weight: 25, score: 3 },
-  { id: 'c4', label: 'Disponibilidad de cuadrilla y equipos críticos', weight: 20, score: 4 },
+  { id: 'c1', label: 'Alineación técnica con portafolio Inteckno', weight: 30, score: 0 },
+  { id: 'c2', label: 'Capacidad financiera y Cupo RUP disponible', weight: 25, score: 0 },
+  { id: 'c3', label: 'Margen esperado y condiciones de pago', weight: 25, score: 0 },
+  { id: 'c4', label: 'Disponibilidad de cuadrilla y equipos críticos', weight: 20, score: 0 },
 ];
+
+const LEGAL_GATE_ROLES = ['admin_sistemas', 'gerente_general', 'gerente_administrativa', 'oficial_cumplimiento'];
 
 export const ApuAndGatesSection: React.FC = () => {
   const { opportunities, updateOpportunity, currentUser, notify } = useErp();
@@ -260,19 +263,20 @@ export const ApuAndGatesSection: React.FC = () => {
     <div className="space-y-4">
       {/* Selector de Oportunidad y Sub-tabs */}
       <div className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3 flex-wrap">
-          <label className="text-xs font-bold text-slate-600 uppercase">Oportunidad:</label>
-          <select
-            value={selectedOpp?.id || ''}
-            onChange={(e) => setSelectedOppId(e.target.value)}
-            className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-800 bg-slate-50"
-          >
-            {opportunities.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.code} — {o.title} ({o.clientName})
-              </option>
-            ))}
-          </select>
+        <div className="flex items-center gap-3 flex-wrap min-w-[280px] flex-1 max-w-xl">
+          <label className="text-xs font-bold text-slate-600 uppercase shrink-0">Oportunidad:</label>
+          <div className="flex-1 min-w-[220px]">
+            <CreatableSelect
+              value={selectedOpp?.id || ''}
+              onChange={(val) => setSelectedOppId(val)}
+              options={opportunities.map((o) => ({
+                id: o.id,
+                name: `${o.code} — ${o.title} (${o.clientName})`,
+              }))}
+              placeholder="Seleccionar oportunidad..."
+              allowCustomText={false}
+            />
+          </div>
         </div>
 
         <div className="flex items-center gap-2">
@@ -660,21 +664,21 @@ export const ApuAndGatesSection: React.FC = () => {
                     }
                     className="col-span-2 px-2 py-1 rounded border border-slate-200 text-right"
                   />
-                  <select
-                    value={c.score}
-                    onChange={(e) =>
-                      setCriteria(
-                        criteria.map((x) => (x.id === c.id ? { ...x, score: Number(e.target.value) } : x))
-                      )
-                    }
-                    className="col-span-3 px-2 py-1 rounded border border-slate-200 font-bold"
-                  >
-                    {[1, 2, 3, 4, 5].map((n) => (
-                      <option key={n} value={n}>
-                        {n} / 5
-                      </option>
-                    ))}
-                  </select>
+                  <div className="col-span-3">
+                    <CreatableSelect
+                      value={String(c.score ?? 0)}
+                      onChange={(val) =>
+                        setCriteria(
+                          criteria.map((x) => (x.id === c.id ? { ...x, score: Number(val) || 0 } : x))
+                        )
+                      }
+                      options={[0, 1, 2, 3, 4, 5].map((n) => ({
+                        id: String(n),
+                        name: n === 0 ? '0 / 5 (Sin calificar)' : `${n} / 5`,
+                      }))}
+                      allowCustomText={false}
+                    />
+                  </div>
                 </div>
               ))}
             </div>
@@ -697,43 +701,88 @@ export const ApuAndGatesSection: React.FC = () => {
           <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
             <h4 className="text-xs font-extrabold text-slate-800 uppercase">Stage Gates Obligatorios</h4>
             <div className="space-y-2">
-              {gates.map((g, idx) => (
-                <label
-                  key={g.stage}
-                  className="flex items-center justify-between p-2.5 rounded-xl border border-slate-200 bg-slate-50/60 cursor-pointer"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <input
-                      type="checkbox"
-                      checked={g.passed}
-                      onChange={(e) =>
-                        setGates(
-                          gates.map((x, i) =>
-                            i === idx
-                              ? {
-                                  ...x,
-                                  passed: e.target.checked,
-                                  checkedAt: new Date().toISOString(),
-                                  checkedBy: currentUser?.name || 'Comercial',
-                                }
-                              : x
-                          )
-                        )
-                      }
-                      className="rounded"
-                    />
-                    <div>
-                      <p className="text-xs font-bold text-slate-800">{g.stage}</p>
-                      <p className="text-[11px] text-slate-500">{g.gateName}</p>
+              {gates.map((g, idx) => {
+                const isLegalGate = g.stage === 'Negociación' || g.gateName.toLowerCase().includes('jurídica');
+                const isApuGate =
+                  g.stage === 'Propuesta' ||
+                  g.stage === 'Adjudicado' ||
+                  g.gateName.toLowerCase().includes('apu') ||
+                  g.gateName.toLowerCase().includes('congelada');
+                const isGoNoGoGate = g.stage === 'Calificación' || g.gateName.toLowerCase().includes('go/no-go');
+                const canToggleLegal = !isLegalGate || LEGAL_GATE_ROLES.includes(currentUser.role);
+                const hasFrozenApu = (selectedOpp?.apuBudget?.frozenVersions?.length || 0) > 0;
+
+                return (
+                  <label
+                    key={g.stage}
+                    className={`flex items-center justify-between p-2.5 rounded-xl border border-slate-200 bg-slate-50/60 ${
+                      canToggleLegal ? 'cursor-pointer' : 'opacity-70 cursor-not-allowed'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <input
+                        type="checkbox"
+                        checked={g.passed}
+                        disabled={!canToggleLegal}
+                        onChange={(e) => {
+                          const nextVal = e.target.checked;
+                          if (nextVal && isLegalGate && !canToggleLegal) {
+                            notify(
+                              'urgent',
+                              'SoD Bloqueado',
+                              'Solo Gerencia o el Oficial de Cumplimiento pueden aprobar la revisión jurídica.'
+                            );
+                            return;
+                          }
+                          if (nextVal && isApuGate && !hasFrozenApu) {
+                            notify(
+                              'warning',
+                              'Versión Congelada Requerida',
+                              'Congela primero una versión del APU/AIU antes de aprobar este Stage Gate.'
+                            );
+                            return;
+                          }
+                          if (nextVal && isGoNoGoGate && goNoGoDecision !== 'GO') {
+                            notify(
+                              'warning',
+                              'Scoring Go/No-Go Insuficiente',
+                              `El puntaje actual (${goNoGoScore}/100) debe superar el umbral (${threshold}%) para aprobar este gate.`
+                            );
+                            return;
+                          }
+                          setGates(
+                            gates.map((x, i) =>
+                              i === idx
+                                ? {
+                                    ...x,
+                                    passed: nextVal,
+                                    checkedAt: new Date().toISOString(),
+                                    checkedBy: currentUser?.name || 'Comercial',
+                                  }
+                                : x
+                            )
+                          );
+                        }}
+                        className="rounded"
+                      />
+                      <div>
+                        <p className="text-xs font-bold text-slate-800">{g.stage}</p>
+                        <p className="text-[11px] text-slate-500">{g.gateName}</p>
+                        {isLegalGate && !canToggleLegal && (
+                          <p className="text-[10px] text-amber-700 font-semibold">
+                            SoD: Solo Gerencia u Oficial de Cumplimiento
+                          </p>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                  {g.passed ? (
-                    <CheckCircle2 size={16} className="text-emerald-600" />
-                  ) : (
-                    <AlertTriangle size={16} className="text-amber-500" />
-                  )}
-                </label>
-              ))}
+                    {g.passed ? (
+                      <CheckCircle2 size={16} className="text-emerald-600" />
+                    ) : (
+                      <AlertTriangle size={16} className="text-amber-500" />
+                    )}
+                  </label>
+                );
+              })}
             </div>
 
             <button

@@ -169,7 +169,7 @@ export const Fcpr01SupplierModal: React.FC<Fcpr01SupplierModalProps> = ({
                   <span className="text-[10px] font-bold text-emerald-800 uppercase block">Homologación Legal (Administración)</span>
                   <div className="font-black text-xs text-emerald-900 mt-0.5 flex items-center gap-1">
                     <CheckCircle2 size={13} className="text-emerald-600" />
-                    <span>{supplier.isHomologatedLegal ? 'Aprobada (Clemencia García)' : 'Pendiente RUT / Certificación Bancaria'}</span>
+                    <span>{supplier.isHomologatedLegal ? 'Aprobada (Administración y Finanzas)' : 'Pendiente RUT / Certificación Bancaria'}</span>
                   </div>
                 </div>
 
@@ -177,7 +177,7 @@ export const Fcpr01SupplierModal: React.FC<Fcpr01SupplierModalProps> = ({
                   <span className="text-[10px] font-bold text-[#00668F] uppercase block">Homologación Técnica (Ingeniería)</span>
                   <div className="font-black text-xs text-slate-900 mt-0.5 flex items-center gap-1">
                     <ShieldCheck size={13} className="text-[#00668F]" />
-                    <span>{supplier.isHomologatedTechnical ? 'Aprobada (Wilson Alzate)' : 'Pendiente Fichas Técnicas / Mill Test'}</span>
+                    <span>{supplier.isHomologatedTechnical ? 'Aprobada (Dirección Técnica)' : 'Pendiente Fichas Técnicas / Mill Test'}</span>
                   </div>
                 </div>
               </div>

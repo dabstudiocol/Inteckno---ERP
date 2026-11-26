@@ -43,6 +43,7 @@ const VALID_ROLES = new Set([
   'conductor',
   'practicante_ingenieria',
   'contador_externo',
+  'oficial_cumplimiento',
 ]);
 
 // Límite deslizante por usuario en memoria (30 req/minuto)
@@ -97,14 +98,22 @@ export async function authenticateFirebaseJwt(
 
   try {
     const decoded = await admin.auth().verifyIdToken(idToken, true);
+    if (decoded.email_verified !== true) {
+      res.status(401).json({
+        error: 'EMAIL_NOT_VERIFIED',
+        message: 'El correo electrónico de la cuenta debe estar verificado.',
+      });
+      return;
+    }
+
     const email = (decoded.email || '').toLowerCase().trim();
     const uid = decoded.uid;
 
     // Resolver rol corporativo en orden de confianza: Custom Claim -> users/{uid} -> user_roles_by_email/{email}
     let resolvedRole = typeof (decoded as any).role === 'string' ? String((decoded as any).role) : '';
-    let corpUserId = '';
+    let corpUserId = typeof (decoded as any).erpUserId === 'string' ? String((decoded as any).erpUserId) : '';
     let userName = decoded.name || '';
-    let isActive = true;
+    let isActive = (decoded as any).active !== false;
 
     const db = admin.firestore();
     const uidSnap = await db.collection('users').doc(uid).get();
@@ -144,7 +153,11 @@ export async function authenticateFirebaseJwt(
     }
 
     if (!VALID_ROLES.has(resolvedRole)) {
-      resolvedRole = 'tecnico_stc';
+      res.status(403).json({
+        error: 'INVALID_OR_MISSING_ROLE',
+        message: 'El usuario no tiene un rol corporativo válido asignado.',
+      });
+      return;
     }
 
     // Rate limit por UID
@@ -191,7 +204,7 @@ export async function authenticateFirebaseJwt(
  */
 export async function checkAndConsumeDailyAiQuota(
   user: FirebaseJwtUserContext
-): Promise<{ allowed: boolean; used: number; limit: number }> {
+): Promise<{ allowed: boolean; used: number; limit: number; serviceUnavailable?: boolean }> {
   const db = admin.firestore();
   const limit = getDailyQuotaLimitForRole(user.role);
   const dateKey = getTodayQuotaDateKey();
@@ -222,8 +235,8 @@ export async function checkAndConsumeDailyAiQuota(
     });
     return result;
   } catch (err) {
-    console.warn('[AiQuota] Error en transacción de cuota diaria:', err);
-    return { allowed: true, used: 0, limit };
+    console.error('[AiQuota] Error en transacción de cuota diaria (fail-closed):', err);
+    return { allowed: false, used: 0, limit, serviceUnavailable: true };
   }
 }
 

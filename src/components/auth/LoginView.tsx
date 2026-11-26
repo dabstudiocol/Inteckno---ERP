@@ -8,17 +8,20 @@ import {
   ShieldCheck,
   AlertCircle,
 } from 'lucide-react';
+import { MultiFactorResolver, TotpMultiFactorGenerator } from 'firebase/auth';
 import { useErp } from '../../core/storage/erpStore';
 import { getUserAccessibleAreas } from '../../core/auth/rbac';
 
 export const LoginView: React.FC = () => {
-  const { authenticate, sendPasswordReset, setActiveModule } = useErp();
+  const { authenticate, completeMfaSignIn, sendPasswordReset, setActiveModule } = useErp();
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [resetMessage, setResetMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [mfaResolver, setMfaResolver] = useState<MultiFactorResolver | null>(null);
+  const [totpCode, setTotpCode] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -28,6 +31,11 @@ export const LoginView: React.FC = () => {
 
     try {
       const res = await authenticate(identifier, password);
+      if (res.mfaRequired && res.mfaResolver) {
+        setMfaResolver(res.mfaResolver as MultiFactorResolver);
+        setTotpCode('');
+        return;
+      }
       if (!res.success) {
         setErrorMessage(res.error || 'Credenciales incorrectas');
         return;
@@ -38,6 +46,51 @@ export const LoginView: React.FC = () => {
         if (allowedAreas.length > 0 && allowedAreas[0].modules.length > 0) {
           setActiveModule(allowedAreas[0].modules[0].id);
         }
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleMfaSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!mfaResolver) return;
+    const cleanCode = totpCode.replace(/\s+/g, '').trim();
+    if (!/^\d{6}$/.test(cleanCode)) {
+      setErrorMessage('Ingrese el código de 6 dígitos de su aplicación autenticadora.');
+      return;
+    }
+
+    setErrorMessage('');
+    setIsLoading(true);
+    try {
+      const totpHint = mfaResolver.hints.find(
+        (h) => h.factorId === TotpMultiFactorGenerator.FACTOR_ID
+      );
+      if (!totpHint) {
+        setErrorMessage('Esta cuenta requiere un segundo factor no compatible con TOTP.');
+        return;
+      }
+      const assertion = TotpMultiFactorGenerator.assertionForSignIn(totpHint.uid, cleanCode);
+      const cred = await mfaResolver.resolveSignIn(assertion);
+      const res = await completeMfaSignIn(cred.user.email || identifier);
+      if (!res.success) {
+        setErrorMessage(res.error || 'No se pudo completar la sesión MFA.');
+        return;
+      }
+      setMfaResolver(null);
+      if (res.user) {
+        const allowedAreas = getUserAccessibleAreas(res.user.role);
+        if (allowedAreas.length > 0 && allowedAreas[0].modules.length > 0) {
+          setActiveModule(allowedAreas[0].modules[0].id);
+        }
+      }
+    } catch (err: any) {
+      const code = err?.code || '';
+      if (code === 'auth/invalid-verification-code') {
+        setErrorMessage('Código TOTP inválido o expirado. Intente con el código vigente.');
+      } else {
+        setErrorMessage(err?.message || 'No se pudo verificar el código de doble factor.');
       }
     } finally {
       setIsLoading(false);
@@ -89,7 +142,6 @@ export const LoginView: React.FC = () => {
       {/* Área Central: Tarjeta de Iniciar Sesión Sin Bordes */}
       <main className="flex-1 w-full px-4 py-8 sm:py-12 flex flex-col items-center justify-center z-10">
         <div className="w-full max-w-md space-y-6">
-          
           {/* Card Principal de Autenticación */}
           <div className="bg-[#0D1820] rounded-2xl p-6 sm:p-8 shadow-2xl relative overflow-hidden backdrop-blur-sm">
             {/* Acento superior con color corporativo */}
@@ -127,83 +179,124 @@ export const LoginView: React.FC = () => {
               </div>
             )}
 
-            {/* Formulario de Login */}
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-300 mb-1.5 uppercase tracking-wider">
-                  Usuario o Correo Corporativo
-                </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500 z-10">
-                    <Mail size={16} />
-                  </div>
+            {/* Formulario de Login o Desafío MFA TOTP */}
+            {mfaResolver ? (
+              <form onSubmit={handleMfaSubmit} className="space-y-4">
+                <div className="rounded-xl border border-sky-500/30 bg-sky-950/40 p-3.5 text-xs text-sky-200">
+                  Verificación en dos pasos (MFA TOTP) activa. Ingrese el código de 6 dígitos generado por su aplicación autenticadora.
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-300 mb-1.5 uppercase tracking-wider">
+                    Código TOTP (6 dígitos)
+                  </label>
                   <input
                     type="text"
+                    inputMode="numeric"
+                    maxLength={6}
                     required
-                    value={identifier}
-                    onChange={(e) => setIdentifier(e.target.value)}
-                    placeholder="sistemas@inteckno.com o gmejia"
-                    className="login-input w-full pl-10 pr-4 py-3 bg-white text-slate-900 font-semibold text-sm rounded-xl placeholder:text-slate-400 placeholder:font-normal focus:outline-none focus:ring-2 focus:ring-[#00668F] focus:bg-white transition-all"
+                    value={totpCode}
+                    onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    placeholder="000000"
+                    className="login-input w-full px-4 py-3 bg-white text-slate-900 font-mono text-center tracking-[0.4em] font-bold text-lg rounded-xl placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00668F]"
                   />
                 </div>
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider">
-                    Contraseña
+                <button
+                  type="submit"
+                  disabled={isLoading || totpCode.length !== 6}
+                  className="w-full py-3.5 px-4 bg-[#00668F] hover:bg-[#005577] text-white font-bold text-sm rounded-xl transition-all shadow-lg flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                >
+                  {isLoading ? 'Verificando código...' : 'Verificar y Entrar'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMfaResolver(null);
+                    setTotpCode('');
+                    setErrorMessage('');
+                  }}
+                  className="w-full py-2 text-xs text-slate-400 hover:text-white transition-colors"
+                >
+                  Volver al inicio de sesión
+                </button>
+              </form>
+            ) : (
+              <form onSubmit={handleSubmit} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-300 mb-1.5 uppercase tracking-wider">
+                    Usuario o Correo Corporativo
                   </label>
-                  <button
-                    type="button"
-                    onClick={handleForgotPassword}
-                    disabled={isLoading}
-                    className="text-[11px] text-sky-400 hover:text-sky-300 font-semibold cursor-pointer transition-colors disabled:opacity-50"
-                  >
-                    ¿Olvidaste tu contraseña?
-                  </button>
-                </div>
-                <div className="relative flex items-stretch rounded-xl overflow-hidden bg-white focus-within:ring-2 focus-within:ring-[#00668F]">
-                  <div className="pl-3.5 flex items-center pointer-events-none text-slate-500 z-10 shrink-0">
-                    <Lock size={16} />
+                  <div className="relative">
+                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500 z-10">
+                      <Mail size={16} />
+                    </div>
+                    <input
+                      type="text"
+                      required
+                      value={identifier}
+                      onChange={(e) => setIdentifier(e.target.value)}
+                      placeholder="sistemas@inteckno.com o gmejia"
+                      className="login-input w-full pl-10 pr-4 py-3 bg-white text-slate-900 font-semibold text-sm rounded-xl placeholder:text-slate-400 placeholder:font-normal focus:outline-none focus:ring-2 focus:ring-[#00668F] focus:bg-white transition-all"
+                    />
                   </div>
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••••••"
-                    className="login-input w-full pl-2.5 pr-2 py-3 bg-white text-slate-900 font-semibold text-sm placeholder:text-slate-400 placeholder:font-normal focus:outline-none transition-all"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="px-3.5 flex items-center justify-center text-slate-400 hover:text-slate-700 bg-white hover:bg-slate-50 transition-colors z-10 cursor-pointer border-l border-slate-100 shrink-0"
-                    tabIndex={-1}
-                    title={showPassword ? 'Ocultar contraseña' : 'Ver contraseña'}
-                  >
-                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                  </button>
                 </div>
-              </div>
 
-              <button
-                type="submit"
-                disabled={isLoading}
-                className="w-full mt-2 py-3.5 px-4 bg-[#00668F] hover:bg-[#005577] active:bg-[#004460] text-white font-bold text-sm rounded-xl transition-all shadow-lg flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
-              >
-                {isLoading ? (
-                  <>
-                    <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                    <span>Verificando credenciales...</span>
-                  </>
-                ) : (
-                  <>
-                    <span>Iniciar Sesión en INTECKNO</span>
-                    <ArrowRight size={16} />
-                  </>
-                )}
-              </button>
-            </form>
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider">
+                      Contraseña
+                    </label>
+                    <button
+                      type="button"
+                      onClick={handleForgotPassword}
+                      disabled={isLoading}
+                      className="text-[11px] text-sky-400 hover:text-sky-300 font-semibold cursor-pointer transition-colors disabled:opacity-50"
+                    >
+                      ¿Olvidaste tu contraseña?
+                    </button>
+                  </div>
+                  <div className="relative flex items-stretch rounded-xl overflow-hidden bg-white focus-within:ring-2 focus-within:ring-[#00668F]">
+                    <div className="pl-3.5 flex items-center pointer-events-none text-slate-500 z-10 shrink-0">
+                      <Lock size={16} />
+                    </div>
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="••••••••••••"
+                      className="login-input w-full pl-2.5 pr-2 py-3 bg-white text-slate-900 font-semibold text-sm placeholder:text-slate-400 placeholder:font-normal focus:outline-none transition-all"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="px-3.5 flex items-center justify-center text-slate-400 hover:text-slate-700 bg-white hover:bg-slate-50 transition-colors z-10 cursor-pointer border-l border-slate-100 shrink-0"
+                      tabIndex={-1}
+                      title={showPassword ? 'Ocultar contraseña' : 'Ver contraseña'}
+                    >
+                      {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={isLoading}
+                  className="w-full mt-2 py-3.5 px-4 bg-[#00668F] hover:bg-[#005577] active:bg-[#004460] text-white font-bold text-sm rounded-xl transition-all shadow-lg flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                >
+                  {isLoading ? (
+                    <>
+                      <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                      <span>Verificando credenciales...</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>Iniciar Sesión en INTECKNO</span>
+                      <ArrowRight size={16} />
+                    </>
+                  )}
+                </button>
+              </form>
+            )}
 
             <div className="mt-6 pt-5 flex items-center justify-between text-[11px] text-slate-400">
               <span className="flex items-center gap-1.5 text-emerald-400 font-medium">

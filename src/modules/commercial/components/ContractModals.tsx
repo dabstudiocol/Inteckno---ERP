@@ -1,0 +1,633 @@
+import React from 'react';
+import { ShieldAlert, ExternalLink, Plus, Trash2 } from 'lucide-react';
+import { CreatableSelect } from '../../../components/common/CreatableSelect';
+import { CONTRACT_MODALITY_LABELS, POLICY_TYPE_LABELS } from '../../../core/services/contractService';
+import {
+  ConsortiumMember,
+  Contract,
+  ContractAddendum,
+  ContractModality,
+  ContractPolicyType,
+  Project,
+} from '../../../types';
+
+export interface ContractFormState {
+  contractNumber: string;
+  title: string;
+  modality: ContractModality;
+  clientName: string;
+  clientNit: string;
+  projectId: string;
+  opportunityId: string;
+  contractValueCOP: number;
+  advancePercentage: number;
+  retentionPercentage: number;
+  penaltyClausePct: number;
+  startDate: string;
+  endDate: string;
+  isConsortium: boolean;
+  consortiumName: string;
+  consortiumNit: string;
+  intecknoRole: 'lider' | 'miembro';
+  intecknoParticipationPct: number;
+  extraMembers: ConsortiumMember[];
+  notes: string;
+}
+
+export interface PolicyFormState {
+  contractId: string;
+  policyType: ContractPolicyType;
+  policyNumber: string;
+  insurerName: string;
+  insuredAmountCOP: number;
+  startDate: string;
+  expiryDate: string;
+  notes: string;
+}
+
+export interface AddendumFormState {
+  contractId: string;
+  code: string;
+  title: string;
+  type: ContractAddendum['type'];
+  valueDeltaCOP: number;
+  newEndDate: string;
+  notes: string;
+}
+
+interface ContractModalsProps {
+  contracts: Contract[];
+  projects: Project[];
+  isContractModalOpen: boolean;
+  setIsContractModalOpen: (v: boolean) => void;
+  contractForm: ContractFormState;
+  setContractForm: React.Dispatch<React.SetStateAction<ContractFormState>>;
+  contractComplianceGate: { allowed: boolean; reason?: string; targetKey: string; targetName: string };
+  consortiumTotalPct: number;
+  onCreateContract: (e: React.FormEvent) => void;
+  isPolicyModalOpen: boolean;
+  setIsPolicyModalOpen: (v: boolean) => void;
+  policyForm: PolicyFormState;
+  setPolicyForm: React.Dispatch<React.SetStateAction<PolicyFormState>>;
+  onCreatePolicy: (e: React.FormEvent) => void;
+  isAddendumModalOpen: boolean;
+  setIsAddendumModalOpen: (v: boolean) => void;
+  addendumForm: AddendumFormState;
+  setAddendumForm: React.Dispatch<React.SetStateAction<AddendumFormState>>;
+  canApproveAddendum: boolean;
+  onApproveAddendum: (e: React.FormEvent) => void;
+  navigateWithContext: (targetModule: string, action: string, data?: any) => void;
+}
+
+export const ContractModals: React.FC<ContractModalsProps> = ({
+  contracts,
+  projects,
+  isContractModalOpen,
+  setIsContractModalOpen,
+  contractForm,
+  setContractForm,
+  contractComplianceGate,
+  consortiumTotalPct,
+  onCreateContract,
+  isPolicyModalOpen,
+  setIsPolicyModalOpen,
+  policyForm,
+  setPolicyForm,
+  onCreatePolicy,
+  isAddendumModalOpen,
+  setIsAddendumModalOpen,
+  addendumForm,
+  setAddendumForm,
+  canApproveAddendum,
+  onApproveAddendum,
+  navigateWithContext,
+}) => {
+  const isConsortiumPctValid = !contractForm.isConsortium || Math.abs(consortiumTotalPct - 100) < 0.01;
+
+  const handleAddMember = () => {
+    setContractForm((prev) => ({
+      ...prev,
+      extraMembers: [
+        ...prev.extraMembers,
+        { partnerName: '', nit: '', participationPct: 0, role: 'miembro' },
+      ],
+    }));
+  };
+
+  const handleUpdateMember = (idx: number, patch: Partial<ConsortiumMember>) => {
+    setContractForm((prev) => ({
+      ...prev,
+      extraMembers: prev.extraMembers.map((m, i) => (i === idx ? { ...m, ...patch } : m)),
+    }));
+  };
+
+  const handleRemoveMember = (idx: number) => {
+    setContractForm((prev) => ({
+      ...prev,
+      extraMembers: prev.extraMembers.filter((_, i) => i !== idx),
+    }));
+  };
+
+  return (
+    <>
+      {isContractModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto">
+          <form
+            onSubmit={onCreateContract}
+            className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-4 shadow-xl"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-extrabold text-[#0B1E38]">Registrar Contrato Formal (Estado: Borrador)</h3>
+              <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
+                Nace en Borrador
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-[#0B1E38] mb-1">Número de Contrato</label>
+                <input
+                  type="text"
+                  value={contractForm.contractNumber}
+                  onChange={(e) => setContractForm({ ...contractForm, contractNumber: e.target.value })}
+                  placeholder="Ej. CTO-2026-014"
+                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl font-mono text-[#0B1E38]"
+                  required
+                />
+              </div>
+              <div>
+                <CreatableSelect
+                  label="Modalidad Contractual"
+                  value={contractForm.modality}
+                  onChange={(v) => setContractForm({ ...contractForm, modality: (v || 'global') as ContractModality })}
+                  options={Object.entries(CONTRACT_MODALITY_LABELS).map(([k, lbl]) => ({ id: k, name: lbl }))}
+                  placeholder="Seleccionar modalidad..."
+                  allowCustomText={false}
+                />
+              </div>
+              <div className="md:col-span-2">
+                <label className="block text-xs font-bold text-[#0B1E38] mb-1">Objeto del Contrato</label>
+                <input
+                  type="text"
+                  value={contractForm.title}
+                  onChange={(e) => setContractForm({ ...contractForm, title: e.target.value })}
+                  placeholder="Descripción oficial del alcance contractual"
+                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl text-[#0B1E38]"
+                  required
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-[#0B1E38] mb-1">Cliente / Contratante</label>
+                <input
+                  type="text"
+                  value={contractForm.clientName}
+                  onChange={(e) => setContractForm({ ...contractForm, clientName: e.target.value })}
+                  placeholder="Nombre entidad o empresa"
+                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl text-[#0B1E38]"
+                  required
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-[#0B1E38] mb-1">NIT Cliente / Contratante</label>
+                <input
+                  type="text"
+                  value={contractForm.clientNit}
+                  onChange={(e) => setContractForm({ ...contractForm, clientNit: e.target.value })}
+                  placeholder="Ej. 890.905.211-1"
+                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl font-mono text-[#0B1E38]"
+                />
+              </div>
+              <div className="md:col-span-2">
+                <CreatableSelect
+                  label="Proyecto Vinculado (Opcional)"
+                  value={contractForm.projectId}
+                  onChange={(val) => {
+                    const p = projects.find((x) => x.id === val);
+                    setContractForm({
+                      ...contractForm,
+                      projectId: val,
+                      clientName: p?.clientName || contractForm.clientName,
+                      clientNit: p?.clientNit || contractForm.clientNit,
+                    });
+                  }}
+                  options={projects.map((p) => ({ id: p.id, name: `${p.code} — ${p.name}` }))}
+                  placeholder="Seleccionar proyecto..."
+                  isClearable={true}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-[#0B1E38] mb-1">Valor Contractual (COP)</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={contractForm.contractValueCOP || ''}
+                  placeholder="0"
+                  onChange={(e) =>
+                    setContractForm({ ...contractForm, contractValueCOP: Math.max(0, Number(e.target.value) || 0) })
+                  }
+                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl font-bold text-right text-[#0B1E38]"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-xs font-bold text-[#0B1E38] mb-1">% Anticipo</label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={contractForm.advancePercentage || ''}
+                    placeholder="0"
+                    onChange={(e) =>
+                      setContractForm({ ...contractForm, advancePercentage: Number(e.target.value) || 0 })
+                    }
+                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl text-right text-[#0B1E38]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-[#0B1E38] mb-1">% Retegarantía</label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={contractForm.retentionPercentage || ''}
+                    placeholder="0"
+                    onChange={(e) =>
+                      setContractForm({ ...contractForm, retentionPercentage: Number(e.target.value) || 0 })
+                    }
+                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl text-right text-[#0B1E38]"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-[#0B1E38] mb-1">Fecha Inicio</label>
+                <input
+                  type="date"
+                  value={contractForm.startDate}
+                  onChange={(e) => setContractForm({ ...contractForm, startDate: e.target.value })}
+                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl text-[#0B1E38]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-[#0B1E38] mb-1">Fecha Terminación</label>
+                <input
+                  type="date"
+                  value={contractForm.endDate}
+                  onChange={(e) => setContractForm({ ...contractForm, endDate: e.target.value })}
+                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl text-[#0B1E38]"
+                />
+              </div>
+            </div>
+
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <label className="flex items-center gap-2 text-xs font-bold text-[#0B1E38] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={contractForm.isConsortium}
+                    onChange={(e) => setContractForm({ ...contractForm, isConsortium: e.target.checked })}
+                  />
+                  <span>Ejecutado en Consorcio o Unión Temporal</span>
+                </label>
+                {contractForm.isConsortium && (
+                  <span
+                    className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                      isConsortiumPctValid ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
+                    }`}
+                  >
+                    Suma Participación: {consortiumTotalPct}% {isConsortiumPctValid ? '✓' : '(Debe ser 100%)'}
+                  </span>
+                )}
+              </div>
+
+              {contractForm.isConsortium && (
+                <div className="space-y-2">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      value={contractForm.consortiumName}
+                      onChange={(e) => setContractForm({ ...contractForm, consortiumName: e.target.value })}
+                      placeholder="Nombre Consorcio / UT"
+                      className="px-3 py-1.5 text-xs border border-slate-300 rounded-lg text-[#0B1E38] bg-white"
+                    />
+                    <input
+                      type="text"
+                      value={contractForm.consortiumNit}
+                      onChange={(e) => setContractForm({ ...contractForm, consortiumNit: e.target.value })}
+                      placeholder="NIT Temporal DIAN Consorcio / UT"
+                      className="px-3 py-1.5 text-xs border border-slate-300 rounded-lg font-mono text-[#0B1E38] bg-white"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-12 gap-2 items-center bg-white p-2 rounded-lg border border-slate-200 text-xs">
+                    <div className="col-span-5 font-bold text-[#00668F]">Inteckno S.A.S. (901.166.216-5)</div>
+                    <div className="col-span-4">
+                      <CreatableSelect
+                        value={contractForm.intecknoRole}
+                        onChange={(v) =>
+                          setContractForm({ ...contractForm, intecknoRole: (v || 'lider') as 'lider' | 'miembro' })
+                        }
+                        options={[
+                          { id: 'lider', name: 'Líder' },
+                          { id: 'miembro', name: 'Miembro' },
+                        ]}
+                        allowCustomText={false}
+                      />
+                    </div>
+                    <div className="col-span-3">
+                      <input
+                        type="number"
+                        min={1}
+                        max={100}
+                        value={contractForm.intecknoParticipationPct || ''}
+                        placeholder="% Inteckno"
+                        onChange={(e) =>
+                          setContractForm({ ...contractForm, intecknoParticipationPct: Number(e.target.value) || 0 })
+                        }
+                        className="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg text-right font-bold text-[#0B1E38]"
+                      />
+                    </div>
+                  </div>
+
+                  {contractForm.extraMembers.map((member, idx) => (
+                    <div key={idx} className="grid grid-cols-12 gap-2 items-center bg-white p-2 rounded-lg border border-slate-200">
+                      <input
+                        type="text"
+                        value={member.partnerName}
+                        onChange={(e) => handleUpdateMember(idx, { partnerName: e.target.value })}
+                        placeholder="Razón Social Socio"
+                        className="col-span-4 px-2 py-1.5 text-xs border border-slate-300 rounded-lg text-[#0B1E38]"
+                      />
+                      <input
+                        type="text"
+                        value={member.nit}
+                        onChange={(e) => handleUpdateMember(idx, { nit: e.target.value })}
+                        placeholder="NIT Socio"
+                        className="col-span-3 px-2 py-1.5 text-xs border border-slate-300 rounded-lg font-mono text-[#0B1E38]"
+                      />
+                      <div className="col-span-2">
+                        <CreatableSelect
+                          value={member.role}
+                          onChange={(v) => handleUpdateMember(idx, { role: (v || 'miembro') as 'lider' | 'miembro' })}
+                          options={[
+                            { id: 'lider', name: 'Líder' },
+                            { id: 'miembro', name: 'Miembro' },
+                          ]}
+                          allowCustomText={false}
+                        />
+                      </div>
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        value={member.participationPct || ''}
+                        placeholder="%"
+                        onChange={(e) => handleUpdateMember(idx, { participationPct: Number(e.target.value) || 0 })}
+                        className="col-span-2 px-2 py-1.5 text-xs border border-slate-300 rounded-lg text-right font-bold text-[#0B1E38]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveMember(idx)}
+                        className="col-span-1 p-1 text-rose-600 hover:bg-rose-50 rounded cursor-pointer flex justify-center"
+                        title="Quitar socio"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
+                  ))}
+
+                  <button
+                    type="button"
+                    onClick={handleAddMember}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#EBF2FA] hover:bg-sky-100 text-[#0B1E38] text-[11px] font-bold cursor-pointer"
+                  >
+                    <Plus size={12} />
+                    <span>Agregar Socio Consorciado</span>
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {!contractComplianceGate.allowed && (
+              <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-300 text-rose-900 space-y-2 text-xs">
+                <div className="flex items-start gap-2">
+                  <ShieldAlert size={16} className="text-rose-600 shrink-0 mt-0.5" />
+                  <div className="space-y-0.5 flex-1">
+                    <p className="font-bold text-rose-950">Compuerta SAGRILAFT / PTEE Bloqueada</p>
+                    <p className="text-[11px] text-rose-800">{contractComplianceGate.reason}</p>
+                  </div>
+                </div>
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsContractModalOpen(false);
+                      navigateWithContext('cumplimiento', 'open_sagrilaft', {
+                        entityId: contractComplianceGate.targetKey,
+                        entityName: contractComplianceGate.targetName,
+                      });
+                    }}
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-rose-700 hover:bg-rose-800 text-white rounded-lg text-[11px] font-bold cursor-pointer"
+                  >
+                    <span>Ir a Debida Diligencia (SAGRILAFT)</span>
+                    <ExternalLink size={12} />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setIsContractModalOpen(false)}
+                className="px-4 py-2 rounded-xl bg-slate-100 text-xs font-bold text-[#0B1E38] cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={!contractComplianceGate.allowed || !isConsortiumPctValid}
+                className="px-5 py-2 rounded-xl bg-[#00668F] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold cursor-pointer"
+              >
+                Guardar Borrador
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {isPolicyModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+          <form onSubmit={onCreatePolicy} className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-xl">
+            <h3 className="text-base font-extrabold text-[#0B1E38]">Registrar Póliza / Garantía STC</h3>
+            <CreatableSelect
+              label="Contrato"
+              value={policyForm.contractId}
+              onChange={(v) => setPolicyForm({ ...policyForm, contractId: v })}
+              options={contracts.map((c) => ({ id: c.id, name: `${c.contractNumber} — ${c.title}` }))}
+              placeholder="Seleccionar contrato..."
+              isClearable={true}
+            />
+            <div className="grid grid-cols-2 gap-3">
+              <CreatableSelect
+                label="Tipo de Amparo STC"
+                value={policyForm.policyType}
+                onChange={(v) =>
+                  setPolicyForm({ ...policyForm, policyType: (v || 'cumplimiento') as ContractPolicyType })
+                }
+                options={Object.entries(POLICY_TYPE_LABELS).map(([k, lbl]) => ({ id: k, name: lbl }))}
+                placeholder="Amparo..."
+                allowCustomText={false}
+              />
+              <div>
+                <label className="block text-xs font-bold text-[#0B1E38] mb-1">N° Póliza</label>
+                <input
+                  type="text"
+                  value={policyForm.policyNumber}
+                  onChange={(e) => setPolicyForm({ ...policyForm, policyNumber: e.target.value })}
+                  placeholder="N° Póliza"
+                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl font-mono text-[#0B1E38]"
+                  required
+                />
+              </div>
+              <input
+                type="text"
+                value={policyForm.insurerName}
+                onChange={(e) => setPolicyForm({ ...policyForm, insurerName: e.target.value })}
+                placeholder="Aseguradora"
+                className="px-3 py-2 text-xs border border-slate-300 rounded-xl text-[#0B1E38]"
+              />
+              <input
+                type="number"
+                min={0}
+                value={policyForm.insuredAmountCOP || ''}
+                placeholder="Valor Asegurado COP"
+                onChange={(e) =>
+                  setPolicyForm({ ...policyForm, insuredAmountCOP: Math.max(0, Number(e.target.value) || 0) })
+                }
+                className="px-3 py-2 text-xs border border-slate-300 rounded-xl text-right font-bold text-[#0B1E38]"
+              />
+              <div>
+                <label className="block text-[11px] font-bold text-[#0B1E38] mb-1">Inicio Vigencia</label>
+                <input
+                  type="date"
+                  value={policyForm.startDate}
+                  onChange={(e) => setPolicyForm({ ...policyForm, startDate: e.target.value })}
+                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl text-[#0B1E38]"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-[#0B1E38] mb-1">Vencimiento</label>
+                <input
+                  type="date"
+                  value={policyForm.expiryDate}
+                  onChange={(e) => setPolicyForm({ ...policyForm, expiryDate: e.target.value })}
+                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl text-[#0B1E38]"
+                  required
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setIsPolicyModalOpen(false)}
+                className="px-4 py-2 rounded-xl bg-slate-100 text-xs font-bold text-[#0B1E38] cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button type="submit" className="px-5 py-2 rounded-xl bg-[#00668F] text-white text-xs font-bold cursor-pointer">
+                Guardar Póliza
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {isAddendumModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+          <form onSubmit={onApproveAddendum} className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-xl">
+            <h3 className="text-base font-extrabold text-[#0B1E38]">Aprobar Otrosí / Orden de Cambio</h3>
+            {!canApproveAddendum && (
+              <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs font-semibold">
+                Separación de Funciones (SoD): Solo Gerencia General, Administrativa, Proyectos, Coord. Administrativo o Admin Sistemas pueden aprobar Otrosíes.
+              </div>
+            )}
+            <CreatableSelect
+              label="Contrato"
+              value={addendumForm.contractId}
+              onChange={(v) => setAddendumForm({ ...addendumForm, contractId: v })}
+              options={contracts.map((c) => ({ id: c.id, name: `${c.contractNumber} — ${c.title}` }))}
+              placeholder="Seleccionar contrato..."
+              isClearable={true}
+            />
+            <div className="grid grid-cols-2 gap-3">
+              <input
+                type="text"
+                value={addendumForm.code}
+                onChange={(e) => setAddendumForm({ ...addendumForm, code: e.target.value })}
+                placeholder="Código (Ej. OTROSI-01)"
+                className="px-3 py-2 text-xs border border-slate-300 rounded-xl font-mono text-[#0B1E38]"
+                required
+              />
+              <CreatableSelect
+                value={addendumForm.type}
+                onChange={(v) => setAddendumForm({ ...addendumForm, type: (v || 'valor') as ContractAddendum['type'] })}
+                options={[
+                  { id: 'valor', name: 'Adición en Valor' },
+                  { id: 'plazo', name: 'Prórroga en Plazo' },
+                  { id: 'ambos', name: 'Valor y Plazo' },
+                  { id: 'alcance', name: 'Cambio de Alcance' },
+                ]}
+                allowCustomText={false}
+              />
+            </div>
+            <input
+              type="text"
+              value={addendumForm.title}
+              onChange={(e) => setAddendumForm({ ...addendumForm, title: e.target.value })}
+              placeholder="Título / Motivo del Otrosí"
+              className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl text-[#0B1E38]"
+              required
+            />
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-bold text-[#0B1E38] mb-1">Adición / Delta Valor (COP)</label>
+                <input
+                  type="number"
+                  value={addendumForm.valueDeltaCOP || ''}
+                  placeholder="0"
+                  onChange={(e) => setAddendumForm({ ...addendumForm, valueDeltaCOP: Number(e.target.value) || 0 })}
+                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl text-right font-bold text-[#0B1E38]"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-[#0B1E38] mb-1">Nueva Fecha Terminación</label>
+                <input
+                  type="date"
+                  value={addendumForm.newEndDate}
+                  onChange={(e) => setAddendumForm({ ...addendumForm, newEndDate: e.target.value })}
+                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl text-[#0B1E38]"
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setIsAddendumModalOpen(false)}
+                className="px-4 py-2 rounded-xl bg-slate-100 text-xs font-bold text-[#0B1E38] cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={!canApproveAddendum}
+                className="px-5 py-2 rounded-xl bg-[#00668F] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold cursor-pointer"
+              >
+                Aprobar Otrosí
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </>
+  );
+};

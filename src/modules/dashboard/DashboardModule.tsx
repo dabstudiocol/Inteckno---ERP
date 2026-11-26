@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Sprint33ExecutiveBiPanel } from './Sprint33ExecutiveBiPanel';
 import {
   FolderKanban,
@@ -28,6 +28,9 @@ import { DarkActionCard } from '../../components/ui/DarkActionCard';
 import { LightTable } from '../../components/ui/LightTable';
 import { BusinessRulesEngine } from '../../core/rules/businessRules';
 import { getStoredTRM, isUsingFallbackTRM, formatCOP, formatUSD } from '../../core/services/trmService';
+import type { JournalEntry } from '../../types/accounting';
+import { subscribeJournalEntries } from '../billing/services/accountingRepository';
+import { computeExecutiveBiMetrics } from './biMetricsEngine';
 import { calculateProjectFinancials } from '../../core/services/projectFinancialEngine';
 import { DataGuardianBackupsModal } from '../../components/common/DataGuardianBackupsModal';
 
@@ -58,64 +61,39 @@ export const DashboardModule: React.FC = () => {
   // =========================================================================
   const trm = getStoredTRM();
   const isFallbackTrm = isUsingFallbackTRM();
+  const [journalEntries, setJournalEntries] = useState<JournalEntry[]>([]);
 
-  // 1. Ingresos Operacionales (Hitos con Factura Emitida + Contratos en Curso Devengados)
-  const totalInvoicedRevenueCOP = useMemo(() => {
-    return (milestones || [])
-      .filter((m) => m.invoiceIssued)
-      .reduce((acc, m) => acc + (Number(m.amountCOP) || 0), 0);
-  }, [milestones]);
+  useEffect(() => {
+    const unsub = subscribeJournalEntries(setJournalEntries);
+    return () => {
+      if (unsub) unsub();
+    };
+  }, []);
 
-  const totalContractRevenueCOP = useMemo(() => {
-    return (projects || []).reduce((acc, p) => acc + (Number(p.contractAmount) || Number(p.budgetPV) || 0), 0);
-  }, [projects]);
+  const biMetrics = useMemo(
+    () =>
+      computeExecutiveBiMetrics({
+        projects,
+        purchaseOrders,
+        milestones,
+        expenses,
+        journalEntries,
+        trmCOP: trm,
+      }),
+    [projects, purchaseOrders, milestones, expenses, journalEntries, trm]
+  );
 
-  const effectiveRevenueCOP = totalInvoicedRevenueCOP > 0 ? totalInvoicedRevenueCOP : totalContractRevenueCOP;
-
-  // 2. Costo de Ventas (COGS - Costos Directos de Obra Ejecutados + OCs Aprobadas/Recibidas + Saldos Históricos)
-  const totalDirectCostsCOP = useMemo(() => {
-    const projectCosts = (projects || []).reduce((acc, p) => {
-      const directs = ((p as any).costMatrix?.directCosts || (p as any).directCosts || []) as any[];
-      const matrixSum = directs.reduce((sum, d) => sum + (Number(d.executedAmount || d.amountCOP || d.subtotal || d.total) || 0), 0);
-      const historical = Number((p as any).historicalCostCOP) || 0;
-      return acc + matrixSum + historical;
-    }, 0);
-    const poCosts = (purchaseOrders || [])
-      .filter((po) => ['approved', 'ordered', 'partial', 'received'].includes(po.status))
-      .reduce((sum, po) => sum + (Number(po.totalAmountCOP) || 0), 0);
-    const projectExpenses = (expenses || [])
-      .filter((e) => e.status === 'approved' && e.projectId && e.imputationType !== 'oficina')
-      .reduce((sum, e) => sum + (e.currency === 'USD' ? (Number(e.amount) || 0) * trm : (Number(e.amount) || 0)), 0);
-    return projectCosts > 0 ? projectCosts : poCosts + projectExpenses;
-  }, [projects, purchaseOrders, expenses, trm]);
-
-  // 3. Utilidad Bruta Operacional (Gross Profit)
-  const grossProfitCOP = effectiveRevenueCOP - totalDirectCostsCOP;
-  const grossMarginPercent = effectiveRevenueCOP > 0 ? (grossProfitCOP / effectiveRevenueCOP) * 100 : 0;
-
-  // 4. Gastos Operacionales (OPEX - Indirectos + Gastos Administrativos / Oficina)
-  const totalIndirectCostsCOP = useMemo(() => {
-    return (projects || []).reduce((acc, p) => {
-      const indirects = ((p as any).costMatrix?.indirectCosts || (p as any).indirectCosts || []) as any[];
-      return acc + indirects.reduce((sum, i) => sum + (Number(i.executedAmount || i.amountCOP || i.subtotal || i.total) || 0), 0);
-    }, 0);
-  }, [projects]);
-
-  const totalAdminExpensesCOP = useMemo(() => {
-    return (expenses || [])
-      .filter((e) => e.status === 'approved' && (!e.projectId || e.imputationType === 'oficina'))
-      .reduce((acc, e) => {
-        const amt = Number(e.amount) || 0;
-        return acc + (e.currency === 'USD' ? amt * trm : amt);
-      }, 0);
-  }, [expenses, trm]);
-
-  const totalOperatingExpensesCOP = totalIndirectCostsCOP + totalAdminExpensesCOP;
-
-  // 5. EBITDA Consolidado (Utilidad Operacional Antes de Impuestos, Depreciaciones y Amortizaciones)
-  const ebitdaCOP = grossProfitCOP - totalOperatingExpensesCOP;
-  const ebitdaMarginPercent = effectiveRevenueCOP > 0 ? (ebitdaCOP / effectiveRevenueCOP) * 100 : 0;
-  const ebitdaUSD = Math.round(ebitdaCOP / trm);
+  const {
+    invoicedRevenueCOP: totalInvoicedRevenueCOP,
+    effectiveRevenueCOP,
+    directCostsCOP: totalDirectCostsCOP,
+    grossProfitCOP,
+    grossMarginPercent,
+    operatingExpensesCOP: totalOperatingExpensesCOP,
+    ebitdaCOP,
+    ebitdaMarginPercent,
+    ebitdaUSD,
+  } = biMetrics;
 
   // Métricas calculadas en tiempo real
   const activeProjects = projects.filter((p) => p.status === 'active');
@@ -129,12 +107,15 @@ export const DashboardModule: React.FC = () => {
   const avgSpi = (
     projects.reduce((acc, p) => acc + p.spi, 0) / (projects.length || 1)
   ).toFixed(2);
-  const avgCpi = (
-    projects.reduce((acc, p) => acc + p.cpi, 0) / (projects.length || 1)
-  ).toFixed(2);
+  const projectsWithCpi = projects.filter((p) => p.cpi !== null && p.cpi !== undefined);
+  const avgCpi = projectsWithCpi.length > 0
+    ? (projectsWithCpi.reduce((acc, p) => acc + (p.cpi ?? 0), 0) / projectsWithCpi.length).toFixed(2)
+    : 'N/D';
 
   const numericCpi = parseFloat(avgCpi);
-  const cpiSavings = !isNaN(numericCpi) && numericCpi > 1
+  const cpiSavings = isNaN(numericCpi)
+    ? 'Sin costos registrados'
+    : numericCpi > 1
     ? `+${Math.round((numericCpi - 1) * 100)}% Ahorro`
     : numericCpi < 1
     ? `-${Math.round((1 - numericCpi) * 100)}% Desviación`
@@ -484,7 +465,7 @@ export const DashboardModule: React.FC = () => {
                 render: (p) => {
                   const projectTasks = (tasks || []).filter((t) => t.projectId === p.id);
                   const fin = calculateProjectFinancials(p, projectTasks);
-                  if (!fin.hasRegisteredCosts) {
+                  if (!fin.hasRegisteredCosts || fin.cpi === null) {
                     return (
                       <span className="text-[11px] text-gray-400 font-medium" title="Sin costos reales ejecutados">
                         N/D
@@ -497,7 +478,7 @@ export const DashboardModule: React.FC = () => {
                         fin.cpi >= 1 ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'
                       }`}
                     >
-                      {fin.cpi}
+                      {fin.cpi.toFixed(2)}
                     </span>
                   );
                 },

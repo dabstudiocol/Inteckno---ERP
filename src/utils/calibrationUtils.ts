@@ -16,7 +16,94 @@ export interface CalibrationStatus {
   color: 'red' | 'orange' | 'green' | 'gray';
 }
 
-export function getCalibrationStatus(dateStr?: string): CalibrationStatus {
+export interface MetrologicalInstrumentInput {
+  id?: string;
+  name?: string;
+  serial?: string;
+  validUntil?: string;
+  nextCalibrationDate?: string;
+  calibrationExpiryDate?: string;
+  asFoundStatus?: 'en_tolerancia' | 'fuera_tolerancia' | string;
+}
+
+export interface InstrumentBlockEvaluation {
+  blocked: boolean;
+  reason: 'fuera_tolerancia' | 'vencido' | null;
+  validUntil?: string;
+  message: string;
+}
+
+function resolveTodayIso(todayIso?: string): string {
+  if (todayIso && /^\d{4}-\d{2}-\d{2}/.test(todayIso)) {
+    return todayIso.slice(0, 10);
+  }
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function evaluateInstrumentBlock(
+  inst: MetrologicalInstrumentInput | null | undefined,
+  todayIso?: string
+): InstrumentBlockEvaluation {
+  if (!inst) {
+    return { blocked: false, reason: null, message: 'Sin instrumento asignado' };
+  }
+
+  const expiryRaw = inst.validUntil || inst.nextCalibrationDate || inst.calibrationExpiryDate;
+  const expiry = expiryRaw ? expiryRaw.trim() : undefined;
+
+  if (inst.asFoundStatus === 'fuera_tolerancia') {
+    return {
+      blocked: true,
+      reason: 'fuera_tolerancia',
+      validUntil: expiry,
+      message: 'Bloqueado: As-Found fuera de tolerancia (ISO 9001 7.1.5.2)',
+    };
+  }
+
+  if (expiry && !expiry.toLowerCase().includes('no requiere') && !expiry.toLowerCase().includes('n/a')) {
+    const today = resolveTodayIso(todayIso);
+    const expiryIso = /^\d{4}-\d{2}-\d{2}/.test(expiry) ? expiry.slice(0, 10) : null;
+    if (expiryIso && expiryIso < today) {
+      return {
+        blocked: true,
+        reason: 'vencido',
+        validUntil: expiry,
+        message: `Bloqueado: Calibración vencida (${expiryIso})`,
+      };
+    }
+    if (!expiryIso) {
+      const cal = getCalibrationStatus(expiry, today);
+      if (cal.status === 'expired') {
+        return {
+          blocked: true,
+          reason: 'vencido',
+          validUntil: expiry,
+          message: `Bloqueado: ${cal.label}`,
+        };
+      }
+    }
+  }
+
+  return {
+    blocked: false,
+    reason: null,
+    validUntil: expiry,
+    message: expiry ? `Vigente hasta ${expiry}` : 'Calibración vigente',
+  };
+}
+
+export function isInstrumentBlocked(
+  inst: MetrologicalInstrumentInput | null | undefined,
+  todayIso?: string
+): boolean {
+  return evaluateInstrumentBlock(inst, todayIso).blocked;
+}
+
+export function getCalibrationStatus(dateStr?: string, todayIso?: string): CalibrationStatus {
   if (!dateStr || !dateStr.trim() || dateStr.toLowerCase().includes('no requiere') || dateStr.toLowerCase().includes('n/a')) {
     return {
       hasCalibration: false,
@@ -40,7 +127,7 @@ export function getCalibrationStatus(dateStr?: string): CalibrationStatus {
     };
   }
 
-  const now = new Date();
+  const now = todayIso ? new Date(`${resolveTodayIso(todayIso)}T00:00:00`) : new Date();
   now.setHours(0, 0, 0, 0);
   const diffDays = Math.ceil((expiryTime - now.getTime()) / (1000 * 3600 * 24));
 

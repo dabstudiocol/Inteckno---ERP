@@ -29,38 +29,53 @@ export async function getStatusController(req: Request, res: Response): Promise<
   const ctx = req.aiContext!;
   try {
     const db = admin.firestore();
-    const [projSnap, procSnap, opsSnap, hrSnap, commSnap, prodSnap, usersSnap] = await Promise.all([
-      db.collection('erp_modules').doc('projects').get(),
-      db.collection('erp_modules').doc('procurement').get(),
-      db.collection('erp_modules').doc('operations').get(),
-      db.collection('erp_modules').doc('hr').get(),
-      db.collection('erp_modules').doc('commercial').get(),
-      db.collection('erp_inventory').doc('meta').get(),
+    const [
+      projectsCnt,
+      tasksCnt,
+      milestonesCnt,
+      poCnt,
+      reqCnt,
+      partnersCnt,
+      productsCnt,
+      timesheetsCnt,
+      expensesCnt,
+      woCnt,
+      employeesCnt,
+      oppCnt,
+      contactsCnt,
+      usersCnt,
+    ] = await Promise.all([
+      db.collection('projects').count().get(),
+      db.collection('tasks').count().get(),
+      db.collection('milestones').count().get(),
+      db.collection('purchase_orders').count().get(),
+      db.collection('requisitions').count().get(),
+      db.collection('clients_suppliers').count().get(),
+      db.collection('erp_products').count().get(),
+      db.collection('timesheets').count().get(),
+      db.collection('expenses').count().get(),
+      db.collection('work_orders').count().get(),
+      db.collection('employees').count().get(),
+      db.collection('opportunities').count().get(),
+      db.collection('contacts').count().get(),
       db.collection('users').count().get(),
     ]);
 
-    const pData = projSnap.exists ? projSnap.data() || {} : {};
-    const prData = procSnap.exists ? procSnap.data() || {} : {};
-    const oData = opsSnap.exists ? opsSnap.data() || {} : {};
-    const hData = hrSnap.exists ? hrSnap.data() || {} : {};
-    const cData = commSnap.exists ? commSnap.data() || {} : {};
-    const invMeta = prodSnap.exists ? prodSnap.data() || {} : {};
-
     const counts = {
-      projects: Array.isArray(pData.projects) ? pData.projects.length : 0,
-      tasks: Array.isArray(pData.tasks) ? pData.tasks.length : 0,
-      milestones: Array.isArray(pData.milestones) ? pData.milestones.length : 0,
-      purchaseOrders: Array.isArray(prData.purchaseOrders) ? prData.purchaseOrders.length : 0,
-      requisitions: Array.isArray(prData.requisitions) ? prData.requisitions.length : 0,
-      partners: Array.isArray(prData.partners) ? prData.partners.length : 0,
-      products: Number(invMeta.totalProducts || 0),
-      timesheets: Array.isArray(oData.timesheets) ? oData.timesheets.length : 0,
-      expenses: Array.isArray(oData.expenses) ? oData.expenses.length : 0,
-      workOrders: Array.isArray(oData.workOrders) ? oData.workOrders.length : 0,
-      employees: Array.isArray(hData.employees) ? hData.employees.length : 0,
-      opportunities: Array.isArray(cData.opportunities) ? cData.opportunities.length : 0,
-      contacts: Array.isArray(cData.contacts) ? cData.contacts.length : 0,
-      users: usersSnap.data().count,
+      projects: projectsCnt.data().count,
+      tasks: tasksCnt.data().count,
+      milestones: milestonesCnt.data().count,
+      purchaseOrders: poCnt.data().count,
+      requisitions: reqCnt.data().count,
+      partners: partnersCnt.data().count,
+      products: productsCnt.data().count,
+      timesheets: timesheetsCnt.data().count,
+      expenses: expensesCnt.data().count,
+      workOrders: woCnt.data().count,
+      employees: employeesCnt.data().count,
+      opportunities: oppCnt.data().count,
+      contacts: contactsCnt.data().count,
+      users: usersCnt.data().count,
     };
 
     const payload = {
@@ -82,8 +97,9 @@ export async function getStatusController(req: Request, res: Response): Promise<
     });
 
     res.status(200).json(payload);
-  } catch (err: any) {
-    res.status(500).json({ error: 'STATUS_ERROR', message: err?.message || 'Error retrieving status' });
+  } catch (err) {
+    console.error('[AiController] getStatus error:', err);
+    res.status(500).json({ error: 'STATUS_ERROR', message: 'Error retrieving status' });
   }
 }
 
@@ -95,7 +111,7 @@ export async function getSchemaController(req: Request, res: Response): Promise<
   const ctx = req.aiContext!;
   const schemaCatalog = {
     version: API_VERSION,
-    architecture: 'Cloud-First Real-Time Firestore (`erp_modules` + `erp_products` + `erp_kardex`)',
+    architecture: 'Cloud-First Real-Time Granular Firestore (Root Collections + `erp_products` + `erp_kardex`)',
     businessRules: {
       zeroMockData: 'Empty collections return [] and numeric fields 0. Never invent placeholder rows.',
       costCenterRule: 'Project.code === Project.costCenter',
@@ -127,13 +143,13 @@ export async function getSchemaController(req: Request, res: Response): Promise<
       },
     ],
     firestoreStorageLayout: {
-      'erp_modules/projects': ['projects', 'tasks', 'milestones'],
-      'erp_modules/procurement': ['purchaseOrders', 'requisitions', 'equipment', 'partners', 'inventoryAuditLogs'],
-      'erp_modules/operations': ['timesheets', 'expenses', 'ddrs', 'remissions', 'maintenancePlans', 'workOrders', 'manufacturingOrders', 'benchTests'],
-      'erp_modules/hr': ['employees', 'novelties', 'sstInspections', 'jobPositions', 'candidates'],
-      'erp_modules/commercial': ['opportunities', 'contacts', 'leads'],
-      'erp_modules/productivity': ['todos', 'calendarEvents', 'documents', 'articles', 'chatGroups'],
-      'erp_products/{productId}': 'Individual SKU documents synced with erp_inventory/meta & chunk_0..N (300 items/chunk)',
+      projects: ['projects/{id}', 'tasks/{id}', 'milestones/{id}'],
+      procurement: ['purchase_orders/{id}', 'requisitions/{id}', 'equipment/{id}', 'clients_suppliers/{id}'],
+      operations: ['timesheets/{id}', 'expenses/{id}', 'ddrs/{id}', 'remissions/{id}', 'work_orders/{id}'],
+      hr: ['employees/{id}', 'novelties/{id}', 'sst_inspections/{id}', 'job_positions/{id}', 'candidates/{id}'],
+      commercial: ['opportunities/{id}', 'contacts/{id}', 'leads/{id}'],
+      productivity: ['todos/{id}', 'calendar_events/{id}', 'documents/{id}', 'chat_groups/{id}'],
+      'erp_products/{productId}': 'Unified granular SKU inventory collection',
       'erp_kardex/{kardexId}': 'Immutable stock audit ledger',
       'users/{userId}': 'Corporate users and RBAC profiles',
     },
@@ -194,8 +210,9 @@ export async function getModuleDataController(req: Request, res: Response): Prom
     });
 
     res.status(200).json(result);
-  } catch (err: any) {
-    res.status(500).json({ error: 'DATA_READ_ERROR', message: err?.message || 'Error reading module data' });
+  } catch (err) {
+    console.error('[AiController] getModuleData error:', err);
+    res.status(500).json({ error: 'DATA_READ_ERROR', message: 'Error reading module data' });
   }
 }
 
@@ -213,21 +230,18 @@ export async function getSummaryController(req: Request, res: Response): Promise
 
   try {
     const db = admin.firestore();
-    const [projSnap, procSnap, commSnap, products] = await Promise.all([
-      db.collection('erp_modules').doc('projects').get(),
-      db.collection('erp_modules').doc('procurement').get(),
-      db.collection('erp_modules').doc('commercial').get(),
+    const [projSnap, poSnap, reqSnap, oppSnap, products] = await Promise.all([
+      db.collection('projects').limit(1000).get(),
+      db.collection('purchase_orders').limit(1500).get(),
+      db.collection('requisitions').limit(1500).get(),
+      db.collection('opportunities').limit(1000).get(),
       loadProductsFromFirestore(),
     ]);
 
-    const pData = projSnap.exists ? projSnap.data() || {} : {};
-    const prData = procSnap.exists ? procSnap.data() || {} : {};
-    const cData = commSnap.exists ? commSnap.data() || {} : {};
-
-    let projects: any[] = Array.isArray(pData.projects) ? pData.projects : [];
-    let purchaseOrders: any[] = Array.isArray(prData.purchaseOrders) ? prData.purchaseOrders : [];
-    let requisitions: any[] = Array.isArray(prData.requisitions) ? prData.requisitions : [];
-    const opportunities: any[] = Array.isArray(cData.opportunities) ? cData.opportunities : [];
+    let projects: any[] = projSnap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((d: any) => !d.isDeleted);
+    let purchaseOrders: any[] = poSnap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((d: any) => !d.isDeleted);
+    let requisitions: any[] = reqSnap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((d: any) => !d.isDeleted);
+    const opportunities: any[] = oppSnap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((d: any) => !d.isDeleted);
 
     const filterCode = qParse.data.projectCode?.trim().toLowerCase();
     if (filterCode) {
@@ -283,8 +297,9 @@ export async function getSummaryController(req: Request, res: Response): Promise
     });
 
     res.status(200).json(summary);
-  } catch (err: any) {
-    res.status(500).json({ error: 'SUMMARY_ERROR', message: err?.message || 'Error building summary' });
+  } catch (err) {
+    console.error('[AiController] getSummary error:', err);
+    res.status(500).json({ error: 'SUMMARY_ERROR', message: 'Error building summary' });
   }
 }
 
@@ -306,8 +321,9 @@ export async function getDiagnosticsController(req: Request, res: Response): Pro
     });
 
     res.status(200).json(report);
-  } catch (err: any) {
-    res.status(500).json({ error: 'DIAGNOSTICS_ERROR', message: err?.message || 'Error running diagnostics' });
+  } catch (err) {
+    console.error('[AiController] getDiagnostics error:', err);
+    res.status(500).json({ error: 'DIAGNOSTICS_ERROR', message: 'Error running diagnostics' });
   }
 }
 
@@ -381,6 +397,7 @@ export async function postActionController(req: Request, res: Response): Promise
     res.status(200).json(executionResult);
   } catch (err: any) {
     const code = err?.statusCode || 500;
+    console.error('[AiController] postAction error:', err);
     await recordAiAuditLog({
       ctx,
       method: 'POST',
@@ -392,7 +409,7 @@ export async function postActionController(req: Request, res: Response): Promise
     });
     res.status(code).json({
       error: err?.error || 'ACTION_EXECUTION_ERROR',
-      message: err?.message || 'Failed to execute action',
+      message: code >= 500 ? 'Failed to execute action' : (err?.message || 'Failed to execute action'),
     });
   }
 }

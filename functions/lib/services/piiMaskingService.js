@@ -12,9 +12,13 @@ exports.unmaskPiiText = unmaskPiiText;
 exports.buildSafeAuditSummary = buildSafeAuditSummary;
 const REGEX_EMAIL = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g;
 const REGEX_PHONE_CO = /(?:\+?57[\s.-]?)?(?:3\d{2}[\s.-]?\d{3}[\s.-]?\d{4})\b/g;
+const REGEX_PHONE_LATAM = /\+(?:57|52|51|56|54|55|58|591|593|595|598|507|1[-.\s]?(?:809|829|849))[\s.-]?\d[\d\s.-]{5,12}\d\b/g;
+const REGEX_NIT_CO = /\b(?:8\d{2}|9\d{2})\.?\d{3}\.?\d{3}-\d\b/g;
 const REGEX_LABELED_ID = /\b((?:c\.?c\.?|cédula|cedula|documento|identificaci[oó]n|pasaporte)\s*(?:no\.?|n[°º]|#|:)?\s*)(\d{6,12}(?:-\d)?)\b/gi;
+const REGEX_CEDULA_CO_NUMERIC = /\b(?:1\.\d{3}\.\d{3}\.\d{3}|[789]\d\.\d{3}\.\d{3}|1\d{9})\b/g;
 const REGEX_BANK_ACCOUNT = /\b((?:cuenta(?:\s+de)?\s+(?:ahorros|corriente|bancaria)?|iban|tarjeta|pan)\s*(?:no\.?|n[°º]|#|:)?\s*)([A-Z0-9-]{8,26})\b/gi;
 const REGEX_API_SECRET = /\b(AIza[0-9A-Za-z_-]{25,}|sk-[0-9A-Za-z_-]{20,}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})\b/g;
+const AUTHORIZED_OCR_TASKS = new Set(['vision_expense', 'rut_dian', 'document']);
 /**
  * Enmascara PII dentro de un texto manteniendo trazabilidad efímera por petición
  */
@@ -48,14 +52,18 @@ function maskPiiText(input, options) {
     result = result.replace(REGEX_BANK_ACCOUNT, (_full, label, acct) => {
         return `${label}${assignToken('CUENTA', acct)}`;
     });
-    // 3. Cédulas / documentos personales etiquetados
+    // 3. Cédulas / documentos personales etiquetados y numéricos sin etiqueta
     result = result.replace(REGEX_LABELED_ID, (_full, label, docNum) => {
         return `${label}${assignToken('DOC_ID', docNum)}`;
     });
+    result = result.replace(REGEX_CEDULA_CO_NUMERIC, (docNum) => assignToken('DOC_ID', docNum));
     if (!options?.preserveBusinessContacts) {
-        // 4. Correos electrónicos personales/corporativos
+        // 4. NITs colombianos (8xx/9xx)
+        result = result.replace(REGEX_NIT_CO, (nit) => assignToken('NIT', nit));
+        // 5. Correos electrónicos personales/corporativos
         result = result.replace(REGEX_EMAIL, (email) => assignToken('EMAIL', email));
-        // 5. Teléfonos móviles (+57 3xx...)
+        // 6. Teléfonos internacionales LatAm y móviles CO
+        result = result.replace(REGEX_PHONE_LATAM, (phone) => assignToken('TEL', phone));
         result = result.replace(REGEX_PHONE_CO, (phone) => assignToken('TEL', phone));
     }
     return { maskedText: result, maskedCount, replacements };
@@ -74,6 +82,10 @@ function maskGeminiPayloadPii(params) {
         if (!Array.isArray(parts))
             return [];
         return parts.map((part) => {
+            if (part && part.inlineData && !AUTHORIZED_OCR_TASKS.has(params.taskType)) {
+                totalMaskedCount += 1;
+                return { text: '[INLINE_DATA_BLOCKED_BY_PII_POLICY]' };
+            }
             if (part && typeof part.text === 'string') {
                 const res = maskPiiText(part.text, {
                     preserveBusinessContacts,
