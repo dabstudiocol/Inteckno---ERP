@@ -27,6 +27,7 @@ interface CreatableSelectProps {
   required?: boolean;
   helpText?: string;
   isClearable?: boolean;
+  compact?: boolean;
   menuPlacement?: 'bottom' | 'top' | 'auto';
   onOpenConfig?: () => void;
 }
@@ -47,6 +48,7 @@ export const CreatableSelect: React.FC<CreatableSelectProps> = ({
   required = false,
   helpText,
   isClearable = true,
+  compact = false,
   menuPlacement = 'auto',
   onOpenConfig,
 }) => {
@@ -221,8 +223,19 @@ export const CreatableSelect: React.FC<CreatableSelectProps> = ({
         </label>
       )}
 
-      {/* Input de búsqueda / escritura interactiva */}
-      <div className="relative flex items-center w-full">
+      {/* Input de búsqueda / escritura interactiva con layout flex unificado sin solapamientos */}
+      <div
+        className={`flex items-center justify-between gap-1.5 w-full min-h-[36px] rounded-full bg-[rgba(15,23,42,0.16)] hover:bg-[rgba(15,23,42,0.22)] transition-all px-3 py-1 text-[#0F172A] border-none ${
+          disabled ? 'opacity-60 cursor-not-allowed' : 'cursor-text'
+        } ${inputClassName}`}
+        onClick={() => {
+          if (!disabled) {
+            setSearchTerm(displayLabel);
+            setIsOpen(true);
+            inputRef.current?.focus();
+          }
+        }}
+      >
         <input
           ref={inputRef}
           type="text"
@@ -240,13 +253,12 @@ export const CreatableSelect: React.FC<CreatableSelectProps> = ({
             setIsOpen(true);
           }}
           placeholder={placeholder}
-          className={`w-full py-2 pl-3 !pr-16 rounded-xl bg-[rgba(15,23,42,0.08)] text-[#0F172A] text-xs font-semibold focus:bg-[rgba(15,23,42,0.12)] focus:outline-hidden transition-all truncate border-none ${
-            disabled ? 'opacity-60 cursor-not-allowed' : 'cursor-text'
-          } ${inputClassName}`}
+          className="login-capsule-input flex-1 min-w-0 h-full !bg-transparent text-[#0F172A] text-xs font-semibold placeholder:text-[#64748B] focus:outline-none border-none p-0 truncate cursor-text"
         />
 
-        <div className="absolute right-2 flex items-center gap-1.5 z-10 shrink-0 pointer-events-auto">
-          {(displayLabel || searchTerm) && !disabled && isClearable && (
+        {/* Grupo de controles a la derecha siempre en flex shrink-0 para evitar cualquier solapamiento */}
+        <div className="flex items-center gap-1.5 shrink-0 select-none">
+          {(displayLabel || searchTerm) && !disabled && isClearable && !compact && (
             <button
               type="button"
               onMouseDown={(e) => {
@@ -262,16 +274,17 @@ export const CreatableSelect: React.FC<CreatableSelectProps> = ({
                 inputRef.current?.focus();
               }}
               title="Limpiar y ver todas las opciones"
-              className="w-[18px] h-[18px] rounded-full flex items-center justify-center shrink-0 aspect-square bg-[rgba(220,38,38,0.14)] text-[#991B1B] hover:bg-rose-600 hover:text-white transition-colors cursor-pointer border-none"
+              className="w-5 h-5 rounded-full flex items-center justify-center shrink-0 bg-[rgba(220,38,38,0.15)] text-[#991B1B] hover:bg-[rgba(220,38,38,0.25)] transition-colors cursor-pointer border-none"
             >
-              <X size={10} />
+              <X size={11} />
             </button>
           )}
 
           <button
             type="button"
             disabled={disabled}
-            onClick={() => {
+            onClick={(e) => {
+              e.stopPropagation();
               if (isOpen) {
                 setIsOpen(false);
               } else {
@@ -280,10 +293,10 @@ export const CreatableSelect: React.FC<CreatableSelectProps> = ({
                 inputRef.current?.focus();
               }
             }}
-            className="p-1 rounded-md text-[#2563EB] hover:text-[#1D4ED8] transition-colors cursor-pointer shrink-0 border-none flex items-center justify-center"
+            className="w-4 h-4 text-[#1D4ED8] hover:text-[#1E3A8A] transition-colors cursor-pointer shrink-0 border-none flex items-center justify-center"
           >
             <ChevronDown
-              size={13}
+              size={14}
               className={`transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}
             />
           </button>
