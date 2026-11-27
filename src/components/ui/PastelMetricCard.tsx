@@ -1,7 +1,7 @@
 import React from 'react';
 import { MoreHorizontal } from 'lucide-react';
 
-export type PastelColor = 'blue' | 'purple' | 'green' | 'amber';
+export type PastelColor = 'blue' | 'purple' | 'green' | 'amber' | 'volt';
 
 interface PastelMetricCardProps {
   color: PastelColor;
@@ -13,6 +13,7 @@ interface PastelMetricCardProps {
   badgePositive?: boolean;
   trendData?: number[];
   onClick?: () => void;
+  isHeroVolt?: boolean;
 }
 
 const colorStyles: Record<
@@ -29,48 +30,59 @@ const colorStyles: Record<
     chartStroke: string;
   }
 > = {
+  volt: {
+    bg: 'bg-[#E7FA70] text-[#111827] border-none',
+    text: 'text-[#111827]',
+    labelColor: 'text-[#111827]',
+    subColor: 'text-[#111827]',
+    iconBox: 'bg-[#111827] text-[#E7FA70]',
+    badgeBg: 'bg-[#111827]',
+    badgeText: 'text-[#E7FA70]',
+    chartFill: 'rgba(17, 24, 39, 0.15)',
+    chartStroke: '#111827',
+  },
   blue: {
-    bg: 'bg-gradient-to-br from-[#D8EEFE] via-[#E3F3FF] to-[#CCE7FD]',
-    text: 'text-[#033F6B]',
-    labelColor: 'text-[#035388]',
-    subColor: 'text-[#075985]',
-    iconBox: 'bg-[#0284C7] text-white',
-    badgeBg: 'bg-[#0284C7]/15',
-    badgeText: 'text-[#03406A]',
-    chartFill: 'rgba(2, 132, 199, 0.20)',
-    chartStroke: '#0284C7',
+    bg: 'bg-[rgba(15,23,42,0.11)] text-[#0F172A] border-none',
+    text: 'text-[#0F172A]',
+    labelColor: 'text-[#475569]',
+    subColor: 'text-[#334155]',
+    iconBox: 'bg-[rgba(37,99,235,0.16)] text-[#1E3A8A]',
+    badgeBg: 'bg-[rgba(37,99,235,0.16)]',
+    badgeText: 'text-[#1E3A8A]',
+    chartFill: 'rgba(37, 99, 235, 0.15)',
+    chartStroke: '#2563EB',
   },
   purple: {
-    bg: 'bg-gradient-to-br from-[#E5DEFF] via-[#EDE8FF] to-[#D9CEFF]',
-    text: 'text-[#371B85]',
-    labelColor: 'text-[#4C28B0]',
-    subColor: 'text-[#5B21B6]',
-    iconBox: 'bg-[#6D28D9] text-white',
-    badgeBg: 'bg-[#6D28D9]/15',
-    badgeText: 'text-[#3B188C]',
-    chartFill: 'rgba(109, 40, 217, 0.20)',
-    chartStroke: '#6D28D9',
+    bg: 'bg-[rgba(15,23,42,0.11)] text-[#0F172A] border-none',
+    text: 'text-[#0F172A]',
+    labelColor: 'text-[#475569]',
+    subColor: 'text-[#334155]',
+    iconBox: 'bg-[rgba(124,58,237,0.16)] text-[#5B21B6]',
+    badgeBg: 'bg-[rgba(124,58,237,0.16)]',
+    badgeText: 'text-[#5B21B6]',
+    chartFill: 'rgba(124, 58, 237, 0.15)',
+    chartStroke: '#7C3AED',
   },
   green: {
-    bg: 'bg-gradient-to-br from-[#CFF5E0] via-[#DCF8E9] to-[#BCEED3]',
-    text: 'text-[#064E28]',
-    labelColor: 'text-[#0A6836]',
-    subColor: 'text-[#065F46]',
-    iconBox: 'bg-[#059669] text-white',
-    badgeBg: 'bg-[#059669]/15',
-    badgeText: 'text-[#064E28]',
-    chartFill: 'rgba(5, 150, 105, 0.20)',
+    bg: 'bg-[rgba(15,23,42,0.11)] text-[#0F172A] border-none',
+    text: 'text-[#0F172A]',
+    labelColor: 'text-[#475569]',
+    subColor: 'text-[#334155]',
+    iconBox: 'bg-[rgba(5,150,105,0.16)] text-[#065F46]',
+    badgeBg: 'bg-[rgba(5,150,105,0.16)]',
+    badgeText: 'text-[#065F46]',
+    chartFill: 'rgba(5, 150, 105, 0.15)',
     chartStroke: '#059669',
   },
   amber: {
-    bg: 'bg-gradient-to-br from-[#FDE8C4] via-[#FEF0D6] to-[#FCDCA8]',
-    text: 'text-[#703800]',
-    labelColor: 'text-[#8F4700]',
-    subColor: 'text-[#92400E]',
-    iconBox: 'bg-[#D97706] text-white',
-    badgeBg: 'bg-[#D97706]/15',
-    badgeText: 'text-[#703800]',
-    chartFill: 'rgba(217, 119, 6, 0.22)',
+    bg: 'bg-[rgba(15,23,42,0.11)] text-[#0F172A] border-none',
+    text: 'text-[#0F172A]',
+    labelColor: 'text-[#475569]',
+    subColor: 'text-[#334155]',
+    iconBox: 'bg-[rgba(217,119,6,0.16)] text-[#92400E]',
+    badgeBg: 'bg-[rgba(217,119,6,0.16)]',
+    badgeText: 'text-[#92400E]',
+    chartFill: 'rgba(217, 119, 6, 0.15)',
     chartStroke: '#D97706',
   },
 };
@@ -84,8 +96,10 @@ export const PastelMetricCard: React.FC<PastelMetricCardProps> = ({
   badgeText,
   trendData = [40, 48, 45, 52, 50, 60, 58, 65, 70],
   onClick,
+  isHeroVolt = false,
 }) => {
-  const styles = colorStyles[color];
+  const effectiveColor = isHeroVolt ? 'volt' : color;
+  const styles = colorStyles[effectiveColor];
 
   const width = 160;
   const height = 40;

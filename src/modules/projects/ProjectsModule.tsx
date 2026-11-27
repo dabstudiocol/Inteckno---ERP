@@ -394,13 +394,13 @@ export const ProjectsModule: React.FC<ProjectsModuleProps> = ({ initialView }) =
 
         <div className="flex items-center gap-2">
           {/* Mode Switcher */}
-          <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700">
+          <div className="flex items-center bg-[rgba(15,23,42,0.12)] p-1 rounded-2xl border-none">
             <button
               onClick={() => setViewMode('table')}
-              className={`p-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer border-none ${
                 viewMode === 'table'
-                  ? 'bg-white dark:bg-slate-900 text-[#00668F] shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                  ? 'bg-[#111827] text-[#E7FA70] font-bold'
+                  : 'text-[#475569] hover:text-[#0F172A]'
               }`}
               title="Vista de Tabla"
             >
@@ -409,10 +409,10 @@ export const ProjectsModule: React.FC<ProjectsModuleProps> = ({ initialView }) =
             </button>
             <button
               onClick={() => setViewMode('kanban')}
-              className={`p-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer border-none ${
                 viewMode === 'kanban'
-                  ? 'bg-white dark:bg-slate-900 text-[#00668F] shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                  ? 'bg-[#111827] text-[#E7FA70] font-bold'
+                  : 'text-[#475569] hover:text-[#0F172A]'
               }`}
               title="Vista Kanban"
             >
@@ -421,10 +421,10 @@ export const ProjectsModule: React.FC<ProjectsModuleProps> = ({ initialView }) =
             </button>
             <button
               onClick={() => setViewMode('gantt')}
-              className={`p-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer border-none ${
                 viewMode === 'gantt'
-                  ? 'bg-white dark:bg-slate-900 text-[#00668F] shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                  ? 'bg-[#111827] text-[#E7FA70] font-bold'
+                  : 'text-[#475569] hover:text-[#0F172A]'
               }`}
               title="Vista Cronograma de Actividades"
             >
@@ -435,18 +435,18 @@ export const ProjectsModule: React.FC<ProjectsModuleProps> = ({ initialView }) =
 
           <button
             onClick={() => setIsTemplateManagerOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 rounded-xl transition-colors shadow-2xs cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#1E3A8A] bg-[rgba(37,99,235,0.14)] hover:bg-[rgba(37,99,235,0.22)] rounded-2xl transition-colors cursor-pointer border-none"
             title="Gestionar plantillas WBS oficiales (Ver, Editar, Duplicar)"
           >
-            <FolderKanban className="w-4 h-4 text-[#00668F]" />
+            <FolderKanban className="w-4 h-4 text-[#1E3A8A]" />
             <span className="hidden sm:inline">Plantillas WBS</span>
           </button>
 
           <button
             onClick={() => setShowCreateModal(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#00668F] hover:bg-[#005273] rounded-xl transition-colors shadow-sm cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-[#E7FA70] bg-[#111827] hover:bg-[#1E293B] rounded-2xl transition-all cursor-pointer border-none"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-4 h-4 text-[#E7FA70]" />
             <span>Nuevo Proyecto STC</span>
           </button>
         </div>

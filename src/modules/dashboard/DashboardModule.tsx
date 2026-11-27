@@ -366,90 +366,90 @@ export const DashboardModule: React.FC = () => {
           </div>
         </div>
 
-        {/* Tarjeta 2 Complementaria: Proyectos Activos (Blanco Executive) */}
+        {/* Tarjeta 2 Complementaria: Proyectos Activos */}
         <div
           onClick={() => setActiveModule('projects')}
-          className="relative p-5 rounded-2xl bg-white border border-[rgba(17,24,39,0.08)] text-gray-900 cursor-pointer flex flex-col justify-between overflow-hidden min-h-[145px] hover:-translate-y-0.5 transition-all shadow-xs"
+          className="relative p-5 rounded-3xl bg-[rgba(15,23,42,0.11)] text-[#0F172A] cursor-pointer flex flex-col justify-between overflow-hidden min-h-[145px] hover:-translate-y-0.5 transition-all border-none"
         >
           <div className="flex items-center justify-between mb-1">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#475569]">
               Proyectos Activos
             </span>
-            <div className="w-8 h-8 rounded-full bg-gray-100 text-gray-700 flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-2xl bg-[rgba(15,23,42,0.14)] text-[#1E3A8A] flex items-center justify-center shrink-0 border-none">
               <FolderKanban size={16} />
             </div>
           </div>
           <div className="my-1">
-            <div className="text-2xl sm:text-3xl font-bold tracking-tight text-[#111827] tabular-nums">
+            <div className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0F172A] tabular-nums">
               {activeProjects.length}
             </div>
-            <p className="text-xs text-gray-500 mt-0.5 truncate">
+            <p className="text-xs text-[#334155] font-medium mt-0.5 truncate">
               {activeProjects.length > 0 ? `${activeProjects.length} contratos en ejecución` : 'Sin proyectos en ejecución'}
             </p>
           </div>
-          <div className="flex items-center justify-between pt-1 text-[11px] text-gray-500">
-            <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-semibold">
+          <div className="flex items-center justify-between pt-1 text-[11px] text-[#475569]">
+            <span className="px-2.5 py-0.5 rounded-full bg-[rgba(5,150,105,0.16)] text-[#065F46] text-[10px] font-bold border-none">
               SPI Promedio {avgSpi}
             </span>
-            <span className="font-medium text-gray-700">Detalle →</span>
+            <span className="font-semibold text-[#1E3A8A]">Detalle →</span>
           </div>
         </div>
 
-        {/* Tarjeta 3 Complementaria: Horas Devengadas (Blanco Executive) */}
+        {/* Tarjeta 3 Complementaria: Horas Devengadas */}
         <div
           onClick={() => setActiveModule('timesheet')}
-          className="relative p-5 rounded-2xl bg-white border border-[rgba(17,24,39,0.08)] text-gray-900 cursor-pointer flex flex-col justify-between overflow-hidden min-h-[145px] hover:-translate-y-0.5 transition-all shadow-xs"
+          className="relative p-5 rounded-3xl bg-[rgba(15,23,42,0.11)] text-[#0F172A] cursor-pointer flex flex-col justify-between overflow-hidden min-h-[145px] hover:-translate-y-0.5 transition-all border-none"
         >
           <div className="flex items-center justify-between mb-1">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#475569]">
               Horas Devengadas
             </span>
-            <div className="w-8 h-8 rounded-full bg-gray-100 text-gray-700 flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-2xl bg-[rgba(15,23,42,0.14)] text-[#1E3A8A] flex items-center justify-center shrink-0 border-none">
               <Clock size={16} />
             </div>
           </div>
           <div className="my-1">
-            <div className="text-2xl sm:text-3xl font-bold tracking-tight text-[#111827] tabular-nums">
+            <div className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0F172A] tabular-nums">
               {pendingTimesheets.length > 0 ? `${pendingTimesheets.length} Pend.` : `${timesheets.length} Horas`}
             </div>
-            <p className="text-xs text-gray-500 mt-0.5 truncate">
+            <p className="text-xs text-[#334155] font-medium mt-0.5 truncate">
               {pendingTimesheets.length > 0 ? 'Reportes de campo por aprobar' : 'Jornadas de cuadrilla al día'}
             </p>
           </div>
-          <div className="flex items-center justify-between pt-1 text-[11px] text-gray-500">
-            <span className="px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10px] font-semibold">
+          <div className="flex items-center justify-between pt-1 text-[11px] text-[#475569]">
+            <span className="px-2.5 py-0.5 rounded-full bg-[rgba(217,119,6,0.16)] text-[#92400E] text-[10px] font-bold border-none">
               {pendingTimesheets.length > 0 ? 'Revisión Requerida' : 'Al Día'}
             </span>
-            <span className="font-medium text-gray-700">Aprobar →</span>
+            <span className="font-semibold text-[#1E3A8A]">Aprobar →</span>
           </div>
         </div>
 
-        {/* Tarjeta 4 Complementaria: Compromisos Abiertos (Blanco Executive) */}
+        {/* Tarjeta 4 Complementaria: Compromisos Abiertos */}
         <div
           onClick={() => setActiveModule('billing')}
-          className="relative p-5 rounded-2xl bg-white border border-[rgba(17,24,39,0.08)] text-gray-900 cursor-pointer flex flex-col justify-between overflow-hidden min-h-[145px] hover:-translate-y-0.5 transition-all shadow-xs"
+          className="relative p-5 rounded-3xl bg-[rgba(15,23,42,0.11)] text-[#0F172A] cursor-pointer flex flex-col justify-between overflow-hidden min-h-[145px] hover:-translate-y-0.5 transition-all border-none"
         >
           <div className="flex items-center justify-between mb-1">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#475569]">
               Compromisos & Hitos
             </span>
-            <div className="w-8 h-8 rounded-full bg-gray-100 text-gray-700 flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-2xl bg-[rgba(15,23,42,0.14)] text-[#1E3A8A] flex items-center justify-center shrink-0 border-none">
               <FileText size={16} />
             </div>
           </div>
           <div className="my-1">
-            <div className="text-2xl sm:text-3xl font-bold tracking-tight text-[#111827] tabular-nums">
+            <div className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0F172A] tabular-nums">
               {countdownMilestones.length > 0 ? `${countdownMilestones.length} Activas` : '0 Pend.'}
             </div>
-            <p className="text-xs text-gray-500 mt-0.5 truncate">
+            <p className="text-xs text-[#334155] font-medium mt-0.5 truncate">
               {firstCountdown ? `Hito: ${firstCountdown.title}` : 'Cumplimiento normativo 48h 100%'}
             </p>
           </div>
-          <div className="flex items-center justify-between pt-1 text-[11px] text-gray-500">
-            <span className="px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 text-[10px] font-semibold">
+          <div className="flex items-center justify-between pt-1 text-[11px] text-[#475569]">
+            <span className="px-2.5 py-0.5 rounded-full bg-[rgba(37,99,235,0.14)] text-[#1E3A8A] text-[10px] font-bold border-none">
               {firstCountdown ? `${firstCountdownRemaining?.hoursRemaining || 0}h Restantes` : 'Sin Vencimientos'}
             </span>
-            <span className="font-medium text-gray-700">Facturar →</span>
+            <span className="font-semibold text-[#1E3A8A]">Facturar →</span>
           </div>
         </div>
       </div>
@@ -458,13 +458,13 @@ export const DashboardModule: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
         
         {/* Columna Izquierda (2/3): Proyectos Clave STC con Semáforos */}
-        <div className="lg:col-span-2 bg-white border border-[rgba(17,24,39,0.08)] rounded-2xl p-5 space-y-3.5 shadow-xs">
+        <div className="lg:col-span-2 bg-[rgba(15,23,42,0.11)] rounded-3xl p-5 space-y-3.5 border-none">
           <div className="flex items-center justify-between pb-1">
             <div>
-              <h3 className="text-base sm:text-lg font-bold text-[#111827] tracking-tight">
+              <h3 className="text-base sm:text-lg font-bold text-[#0F172A] tracking-tight">
                 Cartera de Proyectos STC (Avance y Salud)
               </h3>
-              <p className="text-xs text-gray-500 font-medium mt-0.5">
+              <p className="text-xs text-[#334155] font-medium mt-0.5">
                 Seguimiento por Valor Ganado (EV), SPI, CPI y Margen Real.
               </p>
             </div>
@@ -609,32 +609,32 @@ export const DashboardModule: React.FC = () => {
           />
 
           {/* Tarjeta de Calidad y Compuertas */}
-          <div className="bg-white border border-[rgba(17,24,39,0.08)] rounded-2xl p-5 space-y-3.5 shadow-xs">
+          <div className="bg-[rgba(15,23,42,0.11)] rounded-3xl p-5 space-y-3.5 border-none">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-gray-900 uppercase tracking-wider">
+              <span className="text-xs font-bold text-[#0F172A] uppercase tracking-wider">
                 Compuertas de Calidad Activas
               </span>
-              <div className="w-8 h-8 rounded-full bg-gray-100 text-gray-700 flex items-center justify-center">
+              <div className="w-8 h-8 rounded-2xl bg-[rgba(15,23,42,0.14)] text-[#1E3A8A] flex items-center justify-center border-none">
                 <ShieldCheck size={16} />
               </div>
             </div>
 
             <div className="space-y-2 text-xs">
-              <div className="p-3 rounded-xl bg-gray-50 border border-gray-100 flex items-center justify-between">
-                <span className="text-gray-700 font-medium">Compuerta SST Personal</span>
-                <span className={`font-semibold px-2.5 py-0.5 rounded-full text-[11px] ${totalStaffCount === 0 ? 'bg-gray-200 text-gray-600' : validStaffCount === totalStaffCount ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
+              <div className="p-3 rounded-2xl bg-[rgba(255,255,255,0.72)] flex items-center justify-between border-none">
+                <span className="text-[#334155] font-semibold">Compuerta SST Personal</span>
+                <span className={`font-bold px-2.5 py-0.5 rounded-full text-[11px] border-none ${totalStaffCount === 0 ? 'bg-[rgba(15,23,42,0.14)] text-[#475569]' : validStaffCount === totalStaffCount ? 'bg-[rgba(5,150,105,0.17)] text-[#065F46]' : 'bg-[rgba(217,119,6,0.17)] text-[#92400E]'}`}>
                   {totalStaffCount > 0 ? `${validStaffCount} / ${totalStaffCount} Vigentes` : '0 / 0 Registrados'}
                 </span>
               </div>
-              <div className="p-3 rounded-xl bg-gray-50 border border-gray-100 flex items-center justify-between">
-                <span className="text-gray-700 font-medium">Calibración Equipos END</span>
-                <span className={`font-semibold px-2.5 py-0.5 rounded-full text-[11px] ${totalEquipCount === 0 ? 'bg-gray-200 text-gray-600' : validEquipCount === totalEquipCount ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
+              <div className="p-3 rounded-2xl bg-[rgba(255,255,255,0.72)] flex items-center justify-between border-none">
+                <span className="text-[#334155] font-semibold">Calibración Equipos END</span>
+                <span className={`font-bold px-2.5 py-0.5 rounded-full text-[11px] border-none ${totalEquipCount === 0 ? 'bg-[rgba(15,23,42,0.14)] text-[#475569]' : validEquipCount === totalEquipCount ? 'bg-[rgba(5,150,105,0.17)] text-[#065F46]' : 'bg-[rgba(217,119,6,0.17)] text-[#92400E]'}`}>
                   {totalEquipCount > 0 ? `${validEquipCount} / ${totalEquipCount} Calibrados` : '0 / 0 Registrados'}
                 </span>
               </div>
-              <div className="p-3 rounded-xl bg-gray-50 border border-gray-100 flex items-center justify-between">
-                <span className="text-gray-700 font-medium">Proveedores Homologados</span>
-                <span className={`font-semibold px-2.5 py-0.5 rounded-full text-[11px] ${totalPartnersCount === 0 ? 'bg-gray-200 text-gray-600' : approvedPartnersCount === totalPartnersCount ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
+              <div className="p-3 rounded-2xl bg-[rgba(255,255,255,0.72)] flex items-center justify-between border-none">
+                <span className="text-[#334155] font-semibold">Proveedores Homologados</span>
+                <span className={`font-bold px-2.5 py-0.5 rounded-full text-[11px] border-none ${totalPartnersCount === 0 ? 'bg-[rgba(15,23,42,0.14)] text-[#475569]' : approvedPartnersCount === totalPartnersCount ? 'bg-[rgba(5,150,105,0.17)] text-[#065F46]' : 'bg-[rgba(217,119,6,0.17)] text-[#92400E]'}`}>
                   {totalPartnersCount > 0 ? `${approvedPartnersCount} / ${totalPartnersCount} Aprobados` : '0 / 0 Registrados'}
                 </span>
               </div>

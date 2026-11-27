@@ -737,12 +737,12 @@ export const AppShell: React.FC<AppShellProps> = ({
                       isSidebarCollapsed ? 'p-3 justify-center' : 'px-3.5 py-2.5 justify-between'
                     } ${
                       isHubActive
-                        ? 'bg-[rgba(37,99,235,0.22)] text-[#1E3A8A] font-bold'
+                        ? 'bg-[#111827] text-white font-bold'
                         : 'text-[#475569] hover:text-[#0F172A] hover:bg-[rgba(15,23,42,0.12)] font-semibold'
                     }`}
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <div className={`relative shrink-0 flex items-center justify-center w-7 h-7 rounded-xl ${isHubActive ? 'bg-[rgba(37,99,235,0.20)] text-[#1E3A8A]' : 'bg-[rgba(15,23,42,0.10)] text-[#475569] group-hover:text-[#0F172A]'}`}>
+                      <div className={`relative shrink-0 flex items-center justify-center w-7 h-7 rounded-xl ${isHubActive ? 'bg-[#E7FA70] text-[#111827]' : 'bg-[rgba(15,23,42,0.10)] text-[#475569] group-hover:text-[#0F172A]'}`}>
                         <HubIcon
                           size={15}
                           className="shrink-0 transition-colors"
@@ -754,20 +754,20 @@ export const AppShell: React.FC<AppShellProps> = ({
                         )}
                       </div>
                       {!isSidebarCollapsed && (
-                        <span className={`text-[12.5px] font-semibold leading-snug whitespace-normal break-words ${isHubActive ? 'text-[#1E3A8A] font-bold' : 'text-[#334155]'}`}>{hub.label}</span>
+                        <span className={`text-[12.5px] font-semibold leading-snug whitespace-normal break-words ${isHubActive ? 'text-white font-bold' : 'text-[#334155]'}`}>{hub.label}</span>
                       )}
                     </div>
 
                     {!isSidebarCollapsed && (
                       <div className="flex items-center gap-1.5 shrink-0 ml-1">
                         {hub.id === 'empresa' && unreadChatCount > 0 && (
-                          <span className="px-2 py-0.5 rounded-full font-bold text-[9.5px] bg-amber-100 text-amber-800">
+                          <span className="px-2 py-0.5 rounded-full font-bold text-[9.5px] bg-[#E7FA70] text-[#111827]">
                             {unreadChatCount}
                           </span>
                         )}
                         <span
                           className={`text-[10px] px-2 py-0.5 rounded-full transition-colors font-bold ${
-                            isHubActive ? 'bg-[rgba(37,99,235,0.25)] text-[#1E3A8A]' : 'bg-[rgba(15,23,42,0.12)] text-[#475569]'
+                            isHubActive ? 'bg-[#E7FA70] text-[#111827]' : 'bg-[rgba(15,23,42,0.12)] text-[#475569]'
                           }`}
                         >
                           {hub.subModules.length}
@@ -793,19 +793,19 @@ export const AppShell: React.FC<AppShellProps> = ({
                             title={sub.description}
                             className={`w-full text-left px-3 py-1.5 rounded-lg text-[12px] transition-all flex items-center justify-between cursor-pointer border-none ${
                               isSubActive
-                                ? 'bg-[rgba(37,99,235,0.92)] text-white font-bold'
+                                ? 'bg-[#E7FA70] text-[#111827] font-bold'
                                 : 'text-[#475569] hover:text-[#0F172A] hover:bg-[rgba(15,23,42,0.10)] font-medium'
                             }`}
                           >
                             <div className="flex items-center gap-2 min-w-0">
                               <SubIcon
                                 size={14}
-                                className={isSubActive ? 'text-white shrink-0' : 'text-[#64748B] shrink-0'}
+                                className={isSubActive ? 'text-[#111827] shrink-0' : 'text-[#64748B] shrink-0'}
                               />
                               <span className="truncate">{sub.label}</span>
                             </div>
                             {sub.id === 'conversaciones' && unreadChatCount > 0 && (
-                              <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-100 text-amber-800">
+                              <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-[#111827] text-[#E7FA70]">
                                 {unreadChatCount}
                               </span>
                             )}

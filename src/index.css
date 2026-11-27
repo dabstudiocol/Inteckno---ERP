@@ -14,7 +14,12 @@
     --font-sans: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
     --font-mono: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
 
-    /* PALETA OFICIAL FLAT-TRANSLUCENT (SUPERFICIES MÁS OSCURAS 0.11 / 0.16 / 0.23 PARA MAYOR CONTRASTE) */
+    /* PALETA OFICIAL FLAT-TRANSLUCENT & IDENTIDAD AMARILLO VOLT / NEGRO OBSIDIANA */
+    --brand-volt: #E7FA70;                             /* Amarillo Volt Energético */
+    --brand-volt-hover: #DCF456;
+    --brand-obsidian: #111827;                         /* Negro Obsidiana Ejecutivo */
+    --brand-obsidian-soft: #1E293B;
+
     --bg-canvas: #FFFFFF;                              /* Fondo Base Principal */
     --surface-1: rgba(15, 23, 42, 0.11);               /* Superficie Nivel 1: Sidebar, Tarjetas principales, Modales */
     --surface-2: rgba(15, 23, 42, 0.16);               /* Superficie Nivel 2: Sub-tarjetas, Inputs, Selects, Buscadores */
@@ -154,14 +159,16 @@
 }
 
 /* ==========================================================================
-   MAPEO DE CLASES NEUTRAS DE TAILWIND A SUPERFICIES MÁS OSCURAS SOBRE BLANCO
+   ESCUDO UNIVERSAL ANTI-TARJETAS BLANCAS INVISIBLES SOBRE FONDO BLANCO
    ========================================================================== */
 
-/* Las tarjetas .bg-white dentro de la aplicación (en main, modales y drawers) se transforman
-   a Superficie Nivel 1 (0.11) para contrastar contra el lienzo blanco #FFFFFF */
-main .bg-white:not(.surface-canvas):not(.surface-inner):not(input):not(select):not(textarea):not(button.btn-pure-white),
-[role="dialog"] .bg-white:not(.surface-canvas):not(.surface-inner):not(input):not(select):not(textarea):not(button.btn-pure-white),
-.app-module-container .bg-white:not(.surface-canvas):not(.surface-inner) {
+/* Toda tarjeta o contenedor dentro de main, modales, drawers y vistas de módulo
+   que tenga cualquier variante de bg-white, bg-slate-50, etc. se convierte
+   a Superficie Nivel 1 (rgba(15, 23, 42, 0.11)) para contrastar sobre #FFFFFF */
+main [class*="bg-white"]:not(.surface-canvas):not(.bg-canvas-white):not(.surface-inner):not(input):not(select):not(textarea):not(button.btn-pure-white):not([data-allow-white="true"]),
+[role="dialog"] [class*="bg-white"]:not(.surface-canvas):not(.bg-canvas-white):not(.surface-inner):not(input):not(select):not(textarea):not(button.btn-pure-white):not([data-allow-white="true"]),
+.app-module-container [class*="bg-white"]:not(.surface-canvas):not(.bg-canvas-white):not(.surface-inner):not(input):not(select):not(textarea):not(button.btn-pure-white):not([data-allow-white="true"]),
+aside [class*="bg-white"]:not(.surface-canvas):not(.bg-canvas-white):not(.surface-inner):not(input):not(select):not(textarea):not(button.btn-pure-white):not([data-allow-white="true"]) {
   background-color: rgba(15, 23, 42, 0.11) !important;
 }
 
@@ -171,26 +178,58 @@ main .bg-white:not(.surface-canvas):not(.surface-inner):not(input):not(select):n
   background-color: rgba(255, 255, 255, 0.72) !important;
 }
 
+/* Clases de utilidad de marca Amarillo Volt & Negro Obsidiana */
+.bg-brand-volt {
+  background-color: #E7FA70 !important;
+  color: #111827 !important;
+}
+.bg-brand-obsidian {
+  background-color: #111827 !important;
+  color: #FFFFFF !important;
+}
+.text-brand-volt {
+  color: #E7FA70 !important;
+}
+.text-brand-obsidian {
+  color: #111827 !important;
+}
+
+/* Mapeo universal de fondos de tailwind a capas con contraste */
 .bg-slate-50,
 .bg-gray-50,
-.bg-zinc-50 {
+.bg-zinc-50,
+.bg-neutral-50,
+[class*="bg-slate-50"],
+[class*="bg-gray-50"],
+[class*="bg-zinc-50"],
+[class*="bg-neutral-50"] {
   background-color: rgba(15, 23, 42, 0.11) !important;
 }
 
 .bg-slate-100,
 .bg-gray-100,
-.bg-zinc-100 {
+.bg-zinc-100,
+.bg-neutral-100,
+[class*="bg-slate-100"],
+[class*="bg-gray-100"],
+[class*="bg-zinc-100"],
+[class*="bg-neutral-100"] {
   background-color: rgba(15, 23, 42, 0.16) !important;
 }
 
 .bg-slate-200,
 .bg-gray-200,
-.bg-zinc-200 {
+.bg-zinc-200,
+.bg-neutral-200,
+[class*="bg-slate-200"],
+[class*="bg-gray-200"],
+[class*="bg-zinc-200"],
+[class*="bg-neutral-200"] {
   background-color: rgba(15, 23, 42, 0.23) !important;
 }
 
 /* ==========================================================================
-   ESTADOS ACTIVOS / PRESIONADOS / SELECCIONADOS (PROHIBIDO VOLVERSE BLANCO)
+   ESTADOS ACTIVOS / PRESIONADOS / SELECCIONADOS (NEGRO OBSIDIANA + AMARILLO VOLT)
    ========================================================================== */
 
 /* Tabs, filtros y botones en estado activo */
@@ -199,8 +238,8 @@ button[data-state="active"],
 .tab-active,
 .pill-active,
 .nav-pill-active {
-  background-color: rgba(37, 99, 235, 0.22) !important;
-  color: #1E3A8A !important;
+  background-color: #111827 !important;
+  color: #E7FA70 !important;
   font-weight: 700 !important;
 }
 
@@ -209,13 +248,50 @@ button[data-state="active"] svg,
 .tab-active svg,
 .pill-active svg,
 .nav-pill-active svg {
-  color: #1E3A8A !important;
+  color: #E7FA70 !important;
 }
 
 /* Botones secundarios al hacer clic / presionar */
-button:active:not(.btn-cta-blue) {
+button:active:not(.btn-cta-blue):not(.btn-cta-brand) {
   background-color: rgba(15, 23, 42, 0.23) !important;
   color: #0F172A !important;
+}
+
+/* Botones de acción primarios de marca: Negro Obsidiana con Amarillo Volt */
+.btn-cta-brand,
+.btn-brand-primary,
+button[class*="bg-[#00668F]"],
+a[class*="bg-[#00668F]"] {
+  background-color: #111827 !important;
+  color: #E7FA70 !important;
+  border-radius: 1rem !important;
+}
+
+button[class*="bg-[#00668F]"]:hover,
+a[class*="bg-[#00668F]"]:hover,
+.btn-cta-brand:hover,
+.btn-brand-primary:hover {
+  background-color: #1E293B !important;
+  color: #E7FA70 !important;
+}
+
+button[class*="bg-[#00668F]"] svg,
+a[class*="bg-[#00668F]"] svg {
+  color: #E7FA70 !important;
+}
+
+/* Badges y chips de acento Volt */
+.badge-brand-volt {
+  background-color: #E7FA70 !important;
+  color: #111827 !important;
+  font-weight: 700 !important;
+}
+
+/* Badges y chips de acento Obsidiana */
+.badge-brand-obsidian {
+  background-color: #111827 !important;
+  color: #E7FA70 !important;
+  font-weight: 700 !important;
 }
 
 /* ==========================================================================
