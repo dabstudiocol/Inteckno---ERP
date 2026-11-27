@@ -571,21 +571,21 @@ export const AppShell: React.FC<AppShellProps> = ({
       : accessibleAreas.filter((a) => a.id === selectedAreaFilter);
 
   return (
-    <div className="h-screen h-[100dvh] w-screen flex bg-[#DCE6F2] font-sans antialiased selection:bg-[#0284C7] selection:text-white overflow-hidden">
+    <div className="h-screen h-[100dvh] w-screen flex bg-white font-sans antialiased selection:bg-[#2563EB] selection:text-white overflow-hidden">
       
       {/* Overlay Backdrop Móvil */}
       {isMobileDrawerOpen && (
         <div
           onClick={() => setIsMobileDrawerOpen(false)}
-          className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs z-40 md:hidden animate-in fade-in duration-200"
+          className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs z-40 md:hidden animate-in fade-in duration-200"
         />
       )}
 
       {/* ========================================================================= */}
-      {/* BARRA LATERAL RETRÁCTIL / REACTIVA (Desktop + Mobile Drawer) */}
+      {/* BARRA LATERAL RETRÁCTIL / REACTIVA FLAT-TRANSLUCENT */}
       {/* ========================================================================= */}
       <aside
-        className={`bg-white border-r border-[#E5E7EB] flex flex-col justify-between shrink-0 select-none transition-all duration-300 ease-in-out fixed inset-y-0 left-0 z-50 md:relative md:translate-x-0 overflow-hidden shadow-xs ${
+        className={`bg-[rgba(15,23,42,0.035)] border-none flex flex-col justify-between shrink-0 select-none transition-all duration-300 ease-in-out fixed inset-y-0 left-0 z-50 md:relative md:translate-x-0 overflow-hidden ${
           isMobileDrawerOpen ? 'translate-x-0 w-72' : '-translate-x-full md:translate-x-0'
         } ${isSidebarCollapsed ? 'md:w-20' : 'md:w-68 lg:w-72'}`}
       >
@@ -594,7 +594,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           
           {/* Logo y Encabezado de la Empresa */}
           {(!isSidebarCollapsed || isMobileDrawerOpen) ? (
-            <div className="px-5 py-4 flex items-center justify-between min-h-[80px] bg-white border-b border-[#E5E7EB]">
+            <div className="px-5 py-4 flex items-center justify-between min-h-[80px] bg-transparent border-none">
               <div className="flex-1 flex items-center justify-start min-w-0 relative">
                 <img src="/inteckno-icon.png" alt="Inteckno" className="h-10 w-auto max-w-[160px] object-contain" />
                 <span className="ml-2.5 flex h-2.5 w-2.5 relative" title="Conexión reactiva en tiempo real">
@@ -610,7 +610,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                     type="button"
                     onClick={() => setIsMobileDrawerOpen(false)}
                     title="Cerrar menú móvil"
-                    className="md:hidden text-gray-500 hover:text-gray-900 transition-colors p-2 rounded-xl bg-gray-100 hover:bg-gray-200 cursor-pointer"
+                    className="md:hidden text-gray-500 hover:text-gray-900 transition-colors p-2 rounded-xl bg-[rgba(15,23,42,0.06)] hover:bg-[rgba(15,23,42,0.10)] cursor-pointer border-none"
                   >
                     <X size={18} />
                   </button>
@@ -618,9 +618,9 @@ export const AppShell: React.FC<AppShellProps> = ({
               </div>
             </div>
           ) : (
-            <div className="p-3 flex items-center justify-center min-h-[80px] bg-white border-b border-[#E5E7EB]">
+            <div className="p-3 flex items-center justify-center min-h-[80px] bg-transparent border-none">
               <div
-                className="h-11 w-11 rounded-2xl bg-gray-50 border border-gray-200 p-1.5 flex items-center justify-center shrink-0 transition-transform hover:scale-105 cursor-pointer"
+                className="h-11 w-11 rounded-2xl bg-[rgba(15,23,42,0.05)] p-1.5 flex items-center justify-center shrink-0 transition-transform hover:scale-105 cursor-pointer border-none"
                 onClick={() => setIsSidebarCollapsed(false)}
                 title="Expandir panel lateral INTECKNO"
               >
@@ -631,7 +631,7 @@ export const AppShell: React.FC<AppShellProps> = ({
 
           {/* Tarjeta del Usuario Estilizada */}
           {(!isSidebarCollapsed || isMobileDrawerOpen) ? (
-            <div className="p-3 mx-4 mt-3 rounded-2xl bg-[#F9FAFB] border border-[#E5E7EB] flex items-center justify-between gap-2.5 group">
+            <div className="p-3 mx-4 mt-1 rounded-2xl bg-[rgba(15,23,42,0.045)] border-none flex items-center justify-between gap-2.5 group">
               <button
                 type="button"
                 onClick={() => {
@@ -888,19 +888,19 @@ export const AppShell: React.FC<AppShellProps> = ({
       </aside>
 
       {/* ========================================================================= */}
-      {/* LIENZO PRINCIPAL DEL ERP (Light-Canvas Executive Bento) */}
+      {/* LIENZO PRINCIPAL DEL ERP (Flat-Translucent Executive Canvas) */}
       {/* ========================================================================= */}
-      <main className="flex-1 w-full max-w-full min-w-0 bg-[#F4F5F7] flex flex-col h-full overflow-hidden relative transition-all duration-300">
+      <main className="flex-1 w-full max-w-full min-w-0 bg-[#FFFFFF] flex flex-col h-full overflow-hidden relative transition-all duration-300">
         
-        {/* Encabezado Superior Flotante Tipo Píldora en Blanco Executive */}
-        <header className="mx-3 sm:mx-6 mt-3 sm:mt-4 px-4 sm:px-6 py-2.5 sm:py-3 rounded-2xl flex items-center justify-between bg-white border border-[rgba(17,24,39,0.08)] shadow-xs sticky top-3 z-20 gap-3">
+        {/* Encabezado Superior Flotante Tipo Píldora Flat-Translucent */}
+        <header className="mx-3 sm:mx-6 mt-3 sm:mt-4 px-4 sm:px-6 py-2.5 sm:py-3 rounded-2xl flex items-center justify-between bg-[rgba(15,23,42,0.035)] border-none sticky top-3 z-20 gap-3">
           <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
             {/* Botón Hamburger para Móvil / Tablet */}
             <button
               type="button"
               onClick={() => setIsMobileDrawerOpen(true)}
               title="Abrir menú de módulos"
-              className="md:hidden w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gray-100 text-gray-700 hover:bg-gray-200 flex items-center justify-center transition-all active:scale-95 cursor-pointer shrink-0"
+              className="md:hidden w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[rgba(15,23,42,0.06)] text-gray-700 hover:bg-[rgba(15,23,42,0.10)] flex items-center justify-center transition-all active:scale-95 cursor-pointer shrink-0 border-none"
             >
               <Menu size={18} />
             </button>
@@ -909,17 +909,17 @@ export const AppShell: React.FC<AppShellProps> = ({
             <button
               onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
               title={isSidebarCollapsed ? 'Expandir panel lateral' : 'Plegar panel lateral'}
-              className="hidden md:flex w-9 h-9 rounded-xl bg-gray-100 text-gray-600 hover:bg-gray-200 hover:text-gray-900 items-center justify-center transition-all active:scale-95 cursor-pointer shrink-0"
+              className="hidden md:flex w-9 h-9 rounded-xl bg-[rgba(15,23,42,0.06)] text-gray-600 hover:bg-[rgba(15,23,42,0.10)] hover:text-gray-900 items-center justify-center transition-all active:scale-95 cursor-pointer shrink-0 border-none"
             >
               {isSidebarCollapsed ? <ChevronRight size={18} /> : <ChevronLeft size={18} />}
             </button>
 
             <div className="min-w-0 flex items-center gap-2.5">
-              <h1 className="text-sm sm:text-lg font-bold text-[#111827] tracking-tight truncate">
+              <h1 className="text-sm sm:text-lg font-bold text-[#0F172A] tracking-tight truncate">
                 {activeTitle}
               </h1>
               {activeModulePerm === 'read' && (
-                <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 shrink-0">
+                <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[rgba(217,119,6,0.12)] text-[#B45309] shrink-0 border-none">
                   <Shield size={11} /> Solo Lectura (RBAC)
                 </span>
               )}

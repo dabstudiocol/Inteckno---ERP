@@ -32,17 +32,17 @@ export function LightTable<T>({
 }: LightTableProps<T>) {
   if (data.length === 0) {
     return (
-      <div className="p-8 text-center bg-white border border-[rgba(17,24,39,0.08)] rounded-2xl space-y-1.5 shadow-xs">
-        <p className="text-xs sm:text-sm text-gray-900 font-bold">{emptyMessage}</p>
+      <div className="p-8 text-center bg-[rgba(15,23,42,0.035)] rounded-2xl space-y-2 border-none">
+        <p className="text-xs sm:text-sm text-[#0F172A] font-bold">{emptyMessage}</p>
         {emptySubtitle && (
-          <p className="text-xs text-gray-500 font-medium max-w-sm mx-auto">{emptySubtitle}</p>
+          <p className="text-xs text-[#64748B] font-medium max-w-sm mx-auto">{emptySubtitle}</p>
         )}
         {emptyAction && (
           <div className="pt-2.5">
             <button
               type="button"
               onClick={emptyAction.onClick}
-              className="px-4 py-2 rounded-full bg-[#18181B] hover:bg-black text-white text-xs font-semibold transition-all inline-flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-2 rounded-full bg-[rgba(37,99,235,0.90)] hover:bg-[rgba(29,78,216,0.96)] text-white text-xs font-semibold transition-all inline-flex items-center gap-1.5 cursor-pointer border-none"
             >
               <span>{emptyAction.label}</span>
             </button>
@@ -54,7 +54,7 @@ export function LightTable<T>({
 
   return (
     <div className="w-full max-w-full min-w-0">
-      {/* VISTA MÓVIL (< 768px): Tarjetas de Datos Táctiles Curvas */}
+      {/* VISTA MÓVIL (< 768px): Tarjetas de Datos Táctiles sin bordes ni sombras */}
       <div className="md:hidden space-y-2.5">
         {data.map((item) => {
           const key = keyExtractor(item);
@@ -66,8 +66,8 @@ export function LightTable<T>({
             <div
               key={key}
               onClick={() => onRowClick && onRowClick(item)}
-              className={`bg-white border border-[rgba(17,24,39,0.08)] rounded-2xl p-4 space-y-2.5 transition-colors shadow-xs ${
-                onRowClick ? 'cursor-pointer active:bg-gray-50' : ''
+              className={`bg-[rgba(15,23,42,0.03)] rounded-2xl p-4 space-y-2.5 transition-colors border-none ${
+                onRowClick ? 'cursor-pointer active:bg-[rgba(37,99,235,0.08)]' : ''
               }`}
             >
               <div className="flex items-center justify-between gap-2.5">
@@ -85,10 +85,10 @@ export function LightTable<T>({
                 <div className="pt-2 grid grid-cols-2 gap-2.5 text-xs">
                   {middleCols.map((col) => (
                     <div key={col.key} className={`min-w-0 ${col.align === 'center' ? 'text-center' : col.align === 'right' ? 'text-right' : 'text-left'}`}>
-                      <span className="text-[10.5px] text-gray-500 block font-semibold uppercase tracking-wider">
+                      <span className="text-[10.5px] text-[#475569] block font-semibold uppercase tracking-wider">
                         {col.header}
                       </span>
-                      <div className="mt-0.5 truncate text-gray-900 font-medium">
+                      <div className="mt-0.5 truncate text-[#0F172A] font-medium">
                         {col.render ? col.render(item) : (item as any)[col.key]}
                       </div>
                     </div>
@@ -100,15 +100,17 @@ export function LightTable<T>({
         })}
       </div>
 
-      {/* VISTA TABLET & DESKTOP (>= 768px): Tabla Capsule Executive */}
-      <div className="hidden md:block w-full max-w-full min-w-0 overflow-x-auto rounded-2xl bg-white border border-[rgba(17,24,39,0.08)] shadow-xs">
-        <table className="w-full text-left min-w-full">
+      {/* VISTA TABLET & DESKTOP (>= 768px): Tabla Flat-Translucent */}
+      <div className="hidden md:block w-full max-w-full min-w-0 overflow-x-auto rounded-2xl border-none">
+        <table className="w-full text-left min-w-full border-separate border-spacing-y-1">
           <thead>
-            <tr className="border-b border-gray-100 bg-[#F9FAFB]">
-              {columns.map((col) => (
+            <tr className="bg-[rgba(37,99,235,0.10)] text-[#1E3A8A] rounded-xl border-none">
+              {columns.map((col, idx) => (
                 <th
                   key={col.key}
-                  className={`py-3.5 px-4 text-[11px] font-semibold text-gray-500 uppercase tracking-wider ${
+                  className={`py-3 px-4 text-[11.5px] font-bold text-[#1E3A8A] uppercase tracking-wider border-none ${
+                    idx === 0 ? 'rounded-l-xl' : ''
+                  } ${idx === columns.length - 1 ? 'rounded-r-xl' : ''} ${
                     col.align === 'right' ? 'text-right' : col.align === 'center' ? 'text-center' : 'text-left'
                   } ${col.className || ''}`}
                 >
@@ -117,21 +119,23 @@ export function LightTable<T>({
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-100">
+          <tbody>
             {data.map((item) => {
               const key = keyExtractor(item);
               return (
                 <tr
                   key={key}
                   onClick={() => onRowClick && onRowClick(item)}
-                  className={`group transition-colors duration-150 hover:bg-gray-50/80 ${
+                  className={`group transition-colors duration-150 bg-[rgba(15,23,42,0.025)] hover:bg-[rgba(37,99,235,0.06)] rounded-xl border-none ${
                     onRowClick ? 'cursor-pointer' : ''
                   }`}
                 >
-                  {columns.map((col) => (
+                  {columns.map((col, idx) => (
                     <td
                       key={col.key}
-                      className={`py-3.5 px-4 text-xs font-medium text-gray-800 align-middle ${
+                      className={`py-3.5 px-4 text-xs font-medium text-[#0F172A] align-middle border-none ${
+                        idx === 0 ? 'rounded-l-xl' : ''
+                      } ${idx === columns.length - 1 ? 'rounded-r-xl' : ''} ${
                         col.align === 'right' ? 'text-right' : col.align === 'center' ? 'text-center' : 'text-left'
                       } ${col.className || ''}`}
                     >

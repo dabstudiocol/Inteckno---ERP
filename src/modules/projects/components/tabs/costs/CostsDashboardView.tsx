@@ -110,106 +110,106 @@ export const CostsDashboardView: React.FC<CostsDashboardViewProps> = ({
 
   return (
     <div className="space-y-4 animate-in fade-in duration-150">
-      {/* Panel Ejecutivo */}
-      <div className="bg-gradient-to-br from-slate-950 via-slate-900 to-[#003b54] p-5 sm:p-6 rounded-3xl border border-sky-900/60 text-white shadow-xl space-y-5">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-white/10">
+      {/* Panel Ejecutivo Flat-Translucent */}
+      <div className="bg-[rgba(37,99,235,0.06)] p-5 sm:p-6 rounded-2xl text-[#0F172A] space-y-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-3">
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-[10px] font-bold uppercase tracking-wider bg-sky-500/20 text-cyan-300 border border-sky-400/30 px-2.5 py-0.5 rounded-full">
+              <span className="text-[10px] font-bold uppercase tracking-wider bg-[rgba(37,99,235,0.12)] text-[#1D4ED8] px-2.5 py-0.5 rounded-full">
                 Control de Proyecto • Motor EVM Único
               </span>
-              <span className="text-xs text-sky-200 font-mono font-bold bg-white/5 px-2 py-0.5 rounded-lg border border-white/10">
+              <span className="text-xs text-[#0F172A] font-semibold bg-[rgba(15,23,42,0.06)] px-2.5 py-0.5 rounded-lg">
                 {project.code}
               </span>
             </div>
-            <p className="text-xs text-slate-300 mt-2">
+            <p className="text-xs text-gray-500 font-medium mt-1.5">
               Balance financiero consolidado, costos reales, presupuesto contractual y márgenes proyectados.
             </p>
           </div>
 
-          <div className="bg-white/5 p-3.5 rounded-2xl border border-white/10 backdrop-blur-sm flex items-center gap-3 self-start md:self-auto">
+          <div className="bg-[rgba(217,119,6,0.12)] p-3.5 rounded-2xl flex items-center gap-3 self-start md:self-auto">
             <div
               className={`p-2.5 rounded-xl ${
                 fin.projectedMarginPct === null
-                  ? 'bg-slate-800 text-slate-400'
+                  ? 'bg-[rgba(15,23,42,0.06)] text-gray-400'
                   : fin.projectedMarginPct >= 30
-                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'
-                  : 'bg-amber-500/20 text-amber-300 border border-amber-400/30'
+                  ? 'bg-[rgba(5,150,105,0.16)] text-[#047857]'
+                  : 'bg-[rgba(217,119,6,0.16)] text-[#B45309]'
               }`}
             >
               <TrendingUp size={22} />
             </div>
             <div>
-              <span className="text-[10px] text-slate-400 block uppercase font-bold tracking-wider">
+              <span className="text-[10px] text-gray-600 block uppercase font-bold tracking-wider">
                 Margen Proyectado (EAC)
               </span>
               <span
-                className={`text-xl font-black font-mono tracking-tight ${
+                className={`text-xl font-bold tracking-tight tabular-nums ${
                   fin.projectedMarginPct === null
-                    ? 'text-slate-400'
+                    ? 'text-gray-400'
                     : fin.projectedMarginPct >= 30
-                    ? 'text-emerald-400'
+                    ? 'text-[#047857]'
                     : fin.projectedMarginPct >= 15
-                    ? 'text-amber-400'
-                    : 'text-rose-400'
+                    ? 'text-[#B45309]'
+                    : 'text-[#B91C1C]'
                 }`}
               >
                 {fin.projectedMarginPct !== null ? `${fin.projectedMarginPct.toFixed(1)}%` : 'N/D'}
               </span>
-              <span className="text-[9px] text-slate-400 block mt-0.5">
+              <span className="text-[9.5px] text-gray-500 block mt-0.5 font-medium">
                 {fin.hasRegisteredCosts ? '(Contrato - EAC) / Contrato' : 'Sin costos registrados'}
               </span>
             </div>
           </div>
         </div>
 
-        {/* 4 Tarjetas Bento */}
+        {/* 4 Tarjetas Bento Flat-Translucent */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-          <div className="p-4 bg-white/[0.07] rounded-2xl border border-white/10 flex flex-col justify-between">
+          <div className="p-4 bg-[rgba(37,99,235,0.10)] rounded-2xl flex flex-col justify-between">
             <div>
-              <div className="flex items-center justify-between text-sky-300 text-[11px] font-bold uppercase tracking-wider">
+              <div className="flex items-center justify-between text-[#1D4ED8] text-[11px] font-bold uppercase tracking-wider">
                 <span>Valor Contractual</span>
-                <DollarSign size={14} className="text-sky-400" />
+                <DollarSign size={14} className="text-[#1D4ED8]" />
               </div>
-              <div className="text-lg font-black text-white mt-1.5 font-mono">
+              <div className="text-lg font-bold text-[#0F172A] mt-1.5 tabular-nums">
                 {formatCOP(fin.contractValue)}
               </div>
             </div>
-            <div className="text-[11px] text-slate-300 mt-2.5 pt-2 border-t border-white/10 flex items-center justify-between">
+            <div className="text-[11px] text-gray-600 mt-2.5 pt-2 flex items-center justify-between font-medium">
               <span>Línea Base PV:</span>
-              <span className="font-mono font-bold text-sky-200">{formatCOP(fin.plannedCostPV)}</span>
+              <span className="font-bold text-[#1D4ED8] tabular-nums">{formatCOP(fin.plannedCostPV)}</span>
             </div>
           </div>
 
-          <div className="p-4 bg-white/[0.07] rounded-2xl border border-white/10 flex flex-col justify-between">
+          <div className="p-4 bg-[rgba(220,38,38,0.09)] rounded-2xl flex flex-col justify-between">
             <div>
-              <div className="flex items-center justify-between text-rose-300 text-[11px] font-bold uppercase tracking-wider">
+              <div className="flex items-center justify-between text-[#B91C1C] text-[11px] font-bold uppercase tracking-wider">
                 <span>Costo Real (AC)</span>
-                <TrendingDown size={14} className="text-rose-400" />
+                <TrendingDown size={14} className="text-[#B91C1C]" />
               </div>
-              <div className="text-lg font-black text-rose-300 mt-1.5 font-mono">
+              <div className="text-lg font-bold text-[#B91C1C] mt-1.5 tabular-nums">
                 {formatCOP(fin.actualCostAC)}
               </div>
             </div>
-            <div className="text-[11px] text-slate-300 mt-2.5 pt-2 border-t border-white/10 flex items-center justify-between">
+            <div className="text-[11px] text-gray-600 mt-2.5 pt-2 flex items-center justify-between font-medium">
               <span>Comprometido OC:</span>
-              <span className="font-mono font-bold text-amber-300">{formatCOP(fin.committedCostCOP)}</span>
+              <span className="font-bold text-[#B45309] tabular-nums">{formatCOP(fin.committedCostCOP)}</span>
             </div>
           </div>
 
-          <div className="p-4 bg-white/[0.07] rounded-2xl border border-white/10 flex flex-col justify-between">
+          <div className="p-4 bg-[rgba(5,150,105,0.10)] rounded-2xl flex flex-col justify-between">
             <div>
-              <div className="flex items-center justify-between text-emerald-300 text-[11px] font-bold uppercase tracking-wider">
+              <div className="flex items-center justify-between text-[#047857] text-[11px] font-bold uppercase tracking-wider">
                 <span>Utilidad Proyectada</span>
-                <TrendingUp size={14} className="text-emerald-400" />
+                <TrendingUp size={14} className="text-[#047857]" />
               </div>
-              <div className="text-lg font-black text-emerald-300 mt-1.5 font-mono">
+              <div className="text-lg font-bold text-[#047857] mt-1.5 tabular-nums">
                 {canViewFinancialProfit ? formatCOP(fin.projectedProfitCOP) : '•••••••••'}
               </div>
             </div>
-            <div className="text-[11px] text-slate-300 mt-2.5 pt-2 border-t border-white/10 flex items-center justify-between">
+            <div className="text-[11px] text-gray-600 mt-2.5 pt-2 flex items-center justify-between font-medium">
               <span>Sobre Costos Oferta:</span>
-              <span className="font-semibold text-emerald-300 font-mono">
+              <span className="font-semibold text-[#047857] tabular-nums">
                 {canViewFinancialProfit && offerBudget.totalBudgetedCost > 0
                   ? `${((offerBudget.totalBudgetedProfit / offerBudget.totalBudgetedCost) * 100).toFixed(1)}%`
                   : canViewFinancialProfit
@@ -219,19 +219,19 @@ export const CostsDashboardView: React.FC<CostsDashboardViewProps> = ({
             </div>
           </div>
 
-          <div className="p-4 bg-white/[0.07] rounded-2xl border border-white/10 flex flex-col justify-between">
+          <div className="p-4 bg-[rgba(124,58,237,0.09)] rounded-2xl flex flex-col justify-between">
             <div>
-              <div className="flex items-center justify-between text-cyan-300 text-[11px] font-bold uppercase tracking-wider">
+              <div className="flex items-center justify-between text-[#6D28D9] text-[11px] font-bold uppercase tracking-wider">
                 <span>Facturación & Cobro</span>
-                <Receipt size={14} className="text-cyan-400" />
+                <Receipt size={14} className="text-[#6D28D9]" />
               </div>
-              <div className="text-lg font-black text-cyan-200 mt-1.5 font-mono">
+              <div className="text-lg font-bold text-[#6D28D9] mt-1.5 tabular-nums">
                 {formatCOP(totalInvoiced)}
               </div>
             </div>
-            <div className="text-[11px] text-slate-300 mt-2.5 pt-2 border-t border-white/10 flex items-center justify-between">
+            <div className="text-[11px] text-gray-600 mt-2.5 pt-2 flex items-center justify-between font-medium">
               <span>Por Facturar:</span>
-              <span className="font-mono font-bold text-sky-300">{formatCOP(pendingToInvoice)}</span>
+              <span className="font-bold text-[#1D4ED8] tabular-nums">{formatCOP(pendingToInvoice)}</span>
             </div>
           </div>
         </div>
