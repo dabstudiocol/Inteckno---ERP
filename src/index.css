@@ -156,6 +156,21 @@
 /* ==========================================================================
    MAPEO DE CLASES NEUTRAS DE TAILWIND A SUPERFICIES MÁS OSCURAS SOBRE BLANCO
    ========================================================================== */
+
+/* Las tarjetas .bg-white dentro de la aplicación (en main, modales y drawers) se transforman
+   a Superficie Nivel 1 (0.11) para contrastar contra el lienzo blanco #FFFFFF */
+main .bg-white:not(.surface-canvas):not(.surface-inner):not(input):not(select):not(textarea):not(button.btn-pure-white),
+[role="dialog"] .bg-white:not(.surface-canvas):not(.surface-inner):not(input):not(select):not(textarea):not(button.btn-pure-white),
+.app-module-container .bg-white:not(.surface-canvas):not(.surface-inner) {
+  background-color: rgba(15, 23, 42, 0.11) !important;
+}
+
+/* Sub-superficies internas dentro de tarjetas que contrastan en blanco translúcido */
+.surface-inner,
+.bg-surface-inner {
+  background-color: rgba(255, 255, 255, 0.72) !important;
+}
+
 .bg-slate-50,
 .bg-gray-50,
 .bg-zinc-50 {
