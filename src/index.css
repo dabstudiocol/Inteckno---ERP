@@ -207,7 +207,33 @@ button:active:not(.btn-cta-blue) {
    INPUTS, BUSCADORES Y SELECTORES FLAT-TRANSLUCENT
    ========================================================================== */
 
-input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+/* Input de login o campos encapsulados sin fondo propio */
+input.login-capsule-input,
+.capsule-input input {
+  background-color: transparent !important;
+  border-radius: 0 !important;
+  color: #0F172A !important;
+}
+
+input.login-capsule-input:hover,
+input.login-capsule-input:focus,
+.capsule-input input:hover,
+.capsule-input input:focus {
+  background-color: transparent !important;
+}
+
+/* Evitar que autofill de Chrome/Edge altere el fondo de los inputs de login */
+input.login-capsule-input:-webkit-autofill,
+input.login-capsule-input:-webkit-autofill:hover,
+input.login-capsule-input:-webkit-autofill:focus,
+input.login-capsule-input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px transparent inset !important;
+  -webkit-text-fill-color: #0F172A !important;
+  transition: background-color 99999s ease-in-out 0s;
+  background-color: transparent !important;
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(.login-capsule-input),
 textarea,
 select {
   background-color: rgba(15, 23, 42, 0.16) !important;
@@ -218,13 +244,13 @@ select {
   transition: background-color 0.15s ease;
 }
 
-input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):hover,
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(.login-capsule-input):hover,
 textarea:hover,
 select:hover {
   background-color: rgba(15, 23, 42, 0.20) !important;
 }
 
-input:focus,
+input:not(.login-capsule-input):focus,
 textarea:focus,
 select:focus {
   background-color: rgba(15, 23, 42, 0.23) !important;
