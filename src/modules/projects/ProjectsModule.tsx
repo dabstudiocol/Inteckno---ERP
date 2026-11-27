@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   FolderKanban,
   Plus,
@@ -100,11 +100,16 @@ export const ProjectsModule: React.FC<ProjectsModuleProps> = ({ initialView }) =
     }
   }, [initialView]);
 
+  // Sincronización del Proyecto Seleccionado con window.history y URL
+  const isNavigatingProjectHistoryRef = useRef(false);
+
   useEffect(() => {
+    // Si viene por acción de contexto interna
     if (navigationContext && (navigationContext.targetModule === 'proyectos' || navigationContext.targetModule === 'projects')) {
       if (navigationContext.action === 'view_project') {
         const pid = navigationContext.data?.projectId;
         if (pid) {
+          isNavigatingProjectHistoryRef.current = true;
           setSelectedProjectId(pid);
           if (navigationContext.data?.tab) {
             const tabMap: Record<string, InternalTab> = {
@@ -121,9 +126,50 @@ export const ProjectsModule: React.FC<ProjectsModuleProps> = ({ initialView }) =
           }
           clearNavigationContext();
         }
+      } else if (navigationContext.action === 'close_project') {
+        setSelectedProjectId(null);
+        clearNavigationContext();
       }
     }
   }, [navigationContext, clearNavigationContext]);
+
+  // Actualizar la URL / History cuando se entra o sale de un proyecto
+  const handleSelectProject = (projectId: string | null, tab?: InternalTab) => {
+    setSelectedProjectId(projectId);
+    if (tab) setActiveTab(tab);
+
+    const params = new URLSearchParams(window.location.search);
+    params.set('area', 'operaciones');
+    params.set('module', 'proyectos');
+
+    if (projectId) {
+      params.set('projectId', projectId);
+      if (tab) params.set('tab', tab);
+      const nextUrl = `${window.location.pathname}?${params.toString()}`;
+      window.history.pushState(
+        {
+          area: 'operaciones',
+          module: 'proyectos',
+          projectId,
+          tab: tab || activeTab,
+        },
+        '',
+        nextUrl
+      );
+    } else {
+      params.delete('projectId');
+      params.delete('tab');
+      const nextUrl = `${window.location.pathname}?${params.toString()}`;
+      window.history.pushState(
+        {
+          area: 'operaciones',
+          module: 'proyectos',
+        },
+        '',
+        nextUrl
+      );
+    }
+  };
 
   // Filters
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -249,7 +295,7 @@ export const ProjectsModule: React.FC<ProjectsModuleProps> = ({ initialView }) =
           projectCategory={projectCategory}
           projectTasks={projectTasks}
           getStatusBadge={getStatusBadge}
-          onBack={() => setSelectedProjectId(null)}
+          onBack={() => handleSelectProject(null)}
           onUpdateProject={handleUpdateCurrentProject}
           onEditProject={() => setEditingProject(selectedProject)}
           onOpenDetail={() => setDetailProject(selectedProject)}
@@ -570,8 +616,7 @@ export const ProjectsModule: React.FC<ProjectsModuleProps> = ({ initialView }) =
           getStatusBadge={getStatusBadge}
           onSelectProject={(projectId, initialTab) => {
             setDetailProject(null);
-            setSelectedProjectId(projectId);
-            if (initialTab) setActiveTab(initialTab as InternalTab);
+            handleSelectProject(projectId, initialTab as InternalTab | undefined);
           }}
           onUpdateProjectStatus={(projectId, status) => updateProject(projectId, { status })}
           onDeleteProject={(proj) => setProjectToDelete(proj)}
@@ -579,15 +624,14 @@ export const ProjectsModule: React.FC<ProjectsModuleProps> = ({ initialView }) =
       ) : viewMode === 'kanban' ? (
         <ProjectsKanbanView
           filteredProjects={filteredProjects}
-          onSelectProject={(projectId) => setSelectedProjectId(projectId)}
+          onSelectProject={(projectId) => handleSelectProject(projectId)}
           onDeleteProject={(proj) => setProjectToDelete(proj)}
         />
       ) : (
         <ProjectsGanttView
           filteredProjects={filteredProjects}
           onOpenProjectWbs={(projectId) => {
-            setSelectedProjectId(projectId);
-            setActiveTab('wbs');
+            handleSelectProject(projectId, 'wbs');
           }}
         />
       )}

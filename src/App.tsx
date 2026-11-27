@@ -29,11 +29,108 @@ const EamOperationsModule = React.lazy(() => import('./modules/eam/EamOperations
 const HseqModule = React.lazy(() => import('./modules/hseq/HseqModule').then((m) => ({ default: m.HseqModule })));
 
 import { Forbidden403View } from './components/common/Forbidden403View';
-import { canUserAccessModule, getUserAccessibleAreas, resolveCanonicalModuleId, useRbacSync } from './core/auth/rbac';
+import { canUserAccessModule, getUserAccessibleAreas, resolveCanonicalModuleId, useRbacSync, getHubForModule } from './core/auth/rbac';
 
 const MainContent: React.FC = () => {
-  const { activeModuleId, isAuthenticated, currentUser, setActiveModule } = useErp();
+  const { activeModuleId, isAuthenticated, currentUser, setActiveModule, navigateWithContext } = useErp();
   useRbacSync();
+
+  // -------------------------------------------------------------------------
+  // INTEGRACIÓN NATIVA CON HISTORY API (pushState, replaceState & popstate)
+  // -------------------------------------------------------------------------
+  const isHandlingPopStateRef = React.useRef(false);
+  const isInitialMountRef = React.useRef(true);
+
+  // 1. Al montar (Mount): Hidratar estado a partir de los parámetros de la URL
+  React.useEffect(() => {
+    if (!isAuthenticated) return;
+
+    const params = new URLSearchParams(window.location.search);
+    const urlModule = params.get('module') || params.get('modulo');
+    const urlProjectId = params.get('projectId') || params.get('id');
+    const urlTab = params.get('tab');
+
+    if (urlModule) {
+      const canonical = resolveCanonicalModuleId(urlModule);
+      if (canonical && canonical !== activeModuleId) {
+        if (urlProjectId && (canonical === 'proyectos' || canonical === 'projects')) {
+          navigateWithContext(canonical, 'view_project', { projectId: urlProjectId, tab: urlTab || 'dashboard' });
+        } else {
+          setActiveModule(canonical);
+        }
+      } else if (urlProjectId && (activeModuleId === 'proyectos' || activeModuleId === 'projects')) {
+        navigateWithContext(activeModuleId, 'view_project', { projectId: urlProjectId, tab: urlTab || 'dashboard' });
+      }
+    }
+
+    // Dejar asentado el punto de partida en el historial
+    const hub = getHubForModule(urlModule || activeModuleId);
+    const initialRoute = {
+      area: hub?.id || 'empresa',
+      module: urlModule || activeModuleId,
+      projectId: urlProjectId || undefined,
+      tab: urlTab || undefined,
+    };
+    window.history.replaceState(initialRoute, '', window.location.href);
+    isInitialMountRef.current = false;
+  }, [isAuthenticated]);
+
+  // 2. Al cambiar de módulo: Sincronizar URL con pushState
+  React.useEffect(() => {
+    if (!isAuthenticated || isInitialMountRef.current) return;
+
+    if (isHandlingPopStateRef.current) {
+      isHandlingPopStateRef.current = false;
+      return;
+    }
+
+    const hub = getHubForModule(activeModuleId);
+    const currentParams = new URLSearchParams(window.location.search);
+    const prevModule = currentParams.get('module');
+
+    if (prevModule !== activeModuleId) {
+      const newParams = new URLSearchParams();
+      if (hub?.id) newParams.set('area', hub.id);
+      newParams.set('module', activeModuleId);
+
+      const nextUrl = `${window.location.pathname}?${newParams.toString()}`;
+      window.history.pushState(
+        {
+          area: hub?.id || 'empresa',
+          module: activeModuleId,
+        },
+        '',
+        nextUrl
+      );
+    }
+  }, [activeModuleId, isAuthenticated]);
+
+  // 3. Listener popstate: Botones Atrás / Adelante del navegador y gestos móviles
+  React.useEffect(() => {
+    const handlePopState = (e: PopStateEvent) => {
+      const params = new URLSearchParams(window.location.search);
+      const state = e.state || {};
+      const targetModule = state.module || params.get('module') || 'dashboard';
+      const targetProjectId = state.projectId || params.get('projectId');
+      const targetTab = state.tab || params.get('tab');
+
+      isHandlingPopStateRef.current = true;
+      const canonical = resolveCanonicalModuleId(targetModule);
+
+      if (targetProjectId && (canonical === 'proyectos' || canonical === 'projects')) {
+        navigateWithContext(canonical, 'view_project', { projectId: targetProjectId, tab: targetTab || 'dashboard' });
+      } else {
+        setActiveModule(canonical);
+        // Si salimos del detalle de proyecto a proyectos general, limpiar proyecto en context
+        if (canonical === 'proyectos' || canonical === 'projects') {
+          navigateWithContext(canonical, 'close_project', {});
+        }
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [setActiveModule, navigateWithContext]);
 
   if (!isAuthenticated) {
     return <LoginView />;

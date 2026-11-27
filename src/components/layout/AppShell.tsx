@@ -9,6 +9,7 @@ import {
   ChevronRight,
   ChevronLeft,
   ChevronDown,
+  ArrowLeft,
   Filter,
   Shield,
   Layers,
@@ -898,6 +899,22 @@ export const AppShell: React.FC<AppShellProps> = ({
         {/* Encabezado Superior Flotante Tipo Píldora Flat-Translucent */}
         <header className="mx-3 sm:mx-6 mt-3 sm:mt-4 px-4 sm:px-6 py-2.5 sm:py-3 rounded-2xl flex items-center justify-between bg-[rgba(15,23,42,0.035)] border-none sticky top-3 z-20 gap-3">
           <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
+            {/* Botón Volver Historial Nativo */}
+            <button
+              type="button"
+              onClick={() => {
+                if (window.history.length > 1) {
+                  window.history.back();
+                } else {
+                  setActiveModule('dashboard');
+                }
+              }}
+              title="Volver a la vista anterior (Atrás)"
+              className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[rgba(15,23,42,0.06)] text-gray-700 hover:text-[#0F172A] hover:bg-[rgba(15,23,42,0.12)] flex items-center justify-center transition-all active:scale-95 cursor-pointer shrink-0 border-none"
+            >
+              <ArrowLeft size={16} />
+            </button>
+
             {/* Botón Hamburger para Móvil / Tablet */}
             <button
               type="button"
