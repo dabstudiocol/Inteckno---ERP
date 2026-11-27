@@ -423,10 +423,10 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
           <button
             type="button"
             onClick={() => setInternalTab(activeTab === 'apu' ? 'pipeline' : 'apu')}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+            className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer border-none ${
               activeTab === 'apu'
-                ? 'bg-[#00668F] text-white shadow-sm'
-                : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+                ? 'bg-[#19679E] text-white'
+                : 'bg-[#323640] hover:bg-[#3E4350] text-[#E5E7EB]'
             }`}
           >
             <span>{activeTab === 'apu' ? 'Volver a Pipeline' : 'APU / AIU & Stage Gates'}</span>
@@ -435,10 +435,10 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
           <button
             type="button"
             onClick={() => setInternalTab(activeTab === 'contratos' ? 'pipeline' : 'contratos')}
-            className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+            className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer border-none ${
               activeTab === 'contratos'
-                ? 'bg-[#0B1E38] text-white'
-                : 'bg-[#EBF2FA] hover:bg-sky-100 text-[#0B1E38] border border-sky-200'
+                ? 'bg-[#19679E] text-white'
+                : 'bg-[#323640] hover:bg-[#3E4350] text-[#E5E7EB]'
             }`}
           >
             <FileText size={14} />

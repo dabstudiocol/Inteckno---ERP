@@ -19,12 +19,12 @@ import { getStoredTRM, convertUSDToCOP, formatCOP, formatUSD } from '../../../co
 import { calculateDealScore } from '../../../core/services/lucianaService';
 
 export const CRM_STAGES: { id: OpportunityStage; label: string; color: string; badge: string }[] = [
-  { id: 'prospecting', label: 'Prospección', color: 'border-slate-300', badge: 'bg-slate-100 text-slate-700' },
-  { id: 'qualification', label: 'Calificación', color: 'border-blue-300', badge: 'bg-blue-100 text-blue-700' },
-  { id: 'technical_proposal', label: 'Oferta Técnica', color: 'border-indigo-300', badge: 'bg-indigo-100 text-indigo-700' },
-  { id: 'economic_proposal', label: 'Oferta Económica', color: 'border-amber-300', badge: 'bg-amber-100 text-amber-700' },
-  { id: 'under_review', label: 'Revisión Cliente', color: 'border-purple-300', badge: 'bg-purple-100 text-purple-700' },
-  { id: 'awarded', label: 'Adjudicada', color: 'border-emerald-400', badge: 'bg-emerald-100 text-emerald-800' },
+  { id: 'prospecting', label: 'Prospección', color: 'border-none', badge: 'bg-[rgba(37,99,235,0.28)] text-[#93C5FD]' },
+  { id: 'qualification', label: 'Calificación', color: 'border-none', badge: 'bg-[rgba(6,182,212,0.24)] text-[#67E8F9]' },
+  { id: 'technical_proposal', label: 'Oferta Técnica', color: 'border-none', badge: 'bg-[rgba(139,92,246,0.28)] text-[#DDD6FE]' },
+  { id: 'economic_proposal', label: 'Oferta Económica', color: 'border-none', badge: 'bg-[rgba(245,158,11,0.26)] text-[#FCD34D]' },
+  { id: 'under_review', label: 'Revisión Cliente', color: 'border-none', badge: 'bg-[rgba(217,130,43,0.26)] text-[#FBBF24]' },
+  { id: 'awarded', label: 'Adjudicada', color: 'border-none', badge: 'bg-[rgba(16,185,129,0.26)] text-[#6EE7B7]' },
 ];
 
 export function getOppFinancialBreakdown(opp: Opportunity, currentTrm: number) {
@@ -253,24 +253,24 @@ export const CrmPipelineBoard: React.FC<CrmPipelineBoardProps> = ({
               onDragOver={(e) => handleDragOver(e, stg.id)}
               onDragLeave={(e) => handleDragLeave(e, stg.id)}
               onDrop={(e) => handleDrop(e, stg.id)}
-              className={`w-full min-w-0 rounded-2xl p-2.5 flex flex-col justify-between transition-all duration-150 ${
+              className={`w-full min-w-0 rounded-2xl p-2.5 flex flex-col justify-between transition-all duration-150 border-none ${
                 dragOverStage === stg.id && draggedOppId
-                  ? 'bg-sky-50/90 ring-2 ring-[#00668F] ring-dashed shadow-md'
-                  : 'bg-slate-50/90 border border-gray-200/90'
+                  ? 'bg-[#3E4350]'
+                  : 'bg-[#262930]'
               }`}
             >
               <div>
-                <div className="flex items-center justify-between pb-1.5 mb-1.5 border-b border-gray-200">
+                <div className="flex items-center justify-between pb-1.5 mb-1.5 border-none">
                   <div className="flex items-center gap-1 min-w-0">
-                    <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full truncate ${stg.badge}`}>
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full truncate border-none ${stg.badge}`}>
                       {stg.label}
                     </span>
-                    <span className="text-[10px] font-bold text-gray-500 shrink-0">({oppsInStage.length})</span>
+                    <span className="text-[10px] font-bold text-[#B0B7C3] shrink-0">({oppsInStage.length})</span>
                   </div>
                   <button
                     onClick={() => onOpenNewOppModal(stg.id)}
                     title={`Agregar oportunidad en ${stg.label}`}
-                    className="w-5 h-5 rounded-md bg-white border border-gray-200 hover:bg-[#00668F] hover:text-white hover:border-[#00668F] text-gray-600 flex items-center justify-center transition-colors cursor-pointer shadow-2xs shrink-0"
+                    className="w-5 h-5 rounded-md bg-[#323640] hover:bg-[#19679E] text-[#FFFFFF] flex items-center justify-center transition-colors cursor-pointer shrink-0 border-none"
                   >
                     <Plus size={11} />
                   </button>
@@ -321,20 +321,20 @@ export const CrmPipelineBoard: React.FC<CrmPipelineBoardProps> = ({
                         draggable={true}
                         onDragStart={(e) => handleDragStart(e, opp.id)}
                         onDragEnd={handleDragEnd}
-                        className={`bg-white p-2.5 rounded-xl border border-gray-200/90 shadow-2xs hover:shadow-xs transition-all relative group cursor-grab active:cursor-grabbing select-none ${
-                          draggedOppId === opp.id ? 'opacity-40 scale-95 ring-2 ring-[#00668F]' : ''
+                        className={`bg-[#323640] p-2.5 rounded-xl transition-all relative group cursor-grab active:cursor-grabbing select-none border-none ${
+                          draggedOppId === opp.id ? 'opacity-40 scale-95 ring-2 ring-[#19679E]' : ''
                         }`}
                       >
                         <div className="flex items-center justify-between gap-1.5 mb-1.5 w-full">
                           <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
-                            <span title="Arrastrar para mover de etapa" className="text-gray-400 group-hover:text-[#2563EB] transition-colors shrink-0 cursor-grab">
+                            <span title="Arrastrar para mover de etapa" className="text-[#A1A7B3] group-hover:text-[#93C5FD] transition-colors shrink-0 cursor-grab">
                               <GripVertical size={13} />
                             </span>
-                            <span className="font-bold text-[#1E3A8A] text-[11px] whitespace-nowrap tracking-tight shrink-0">
+                            <span className="font-bold text-[#93C5FD] text-[11px] whitespace-nowrap tracking-tight shrink-0">
                               {opp.code}
                             </span>
                             <span
-                              className="bg-[rgba(15,23,42,0.06)] px-1.5 py-0.5 rounded text-[8.5px] font-semibold text-gray-700 truncate max-w-[55px] shrink-0"
+                              className="bg-[#262930] px-1.5 py-0.5 rounded text-[8.5px] font-semibold text-[#E5E7EB] truncate max-w-[55px] shrink-0 border-none"
                               title={opp.country}
                             >
                               {opp.country}
@@ -343,7 +343,7 @@ export const CrmPipelineBoard: React.FC<CrmPipelineBoardProps> = ({
 
                           <div className="flex items-center gap-1 shrink-0 ml-auto">
                             <span
-                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[8.5px] font-bold bg-[rgba(217,119,6,0.14)] text-[#92400E] shrink-0 border-none"
+                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[8.5px] font-bold bg-[rgba(245,158,11,0.26)] text-[#FCD34D] shrink-0 border-none"
                               title={`Deal Score IA: ${score}%\n${opp.aiDealScoreDetails || ds.details}`}
                             >
                               <Sparkles size={8.5} />
@@ -357,7 +357,7 @@ export const CrmPipelineBoard: React.FC<CrmPipelineBoardProps> = ({
                                 onSelectOppToEdit(opp);
                               }}
                               title="Gestionar Oportunidad (Consola Integral)"
-                              className="p-1 rounded-md text-gray-400 hover:text-[#2563EB] hover:bg-[rgba(37,99,235,0.10)] transition-colors cursor-pointer shrink-0 border-none"
+                              className="p-1 rounded-md text-[#A1A7B3] hover:text-[#93C5FD] hover:bg-[#3E4350] transition-colors cursor-pointer shrink-0 border-none"
                             >
                               <Pencil size={11} />
                             </button>
@@ -368,7 +368,7 @@ export const CrmPipelineBoard: React.FC<CrmPipelineBoardProps> = ({
                                 onRequestDelete(opp);
                               }}
                               title="Eliminar Oportunidad"
-                              className="p-1 rounded-md text-gray-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer shrink-0 border-none"
+                              className="p-1 rounded-md text-[#A1A7B3] hover:text-[#FCA5A5] hover:bg-[rgba(239,68,68,0.26)] transition-colors cursor-pointer shrink-0 border-none"
                             >
                               <Trash2 size={11} />
                             </button>

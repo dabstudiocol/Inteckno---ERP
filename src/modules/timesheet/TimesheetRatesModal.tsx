@@ -127,8 +127,8 @@ export const TimesheetRatesModal: React.FC<Props> = ({
                 type="button"
                 key={h}
                 onClick={() => setHours(h)}
-                className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                  hours === h ? 'bg-[#00668F] text-white shadow-xs' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer border-none ${
+                  hours === h ? 'bg-[#19679E] text-white' : 'bg-[#323640] text-[#FFFFFF] hover:bg-[#3E4350]'
                 }`}
               >
                 {h}h
@@ -143,20 +143,20 @@ export const TimesheetRatesModal: React.FC<Props> = ({
                 value={hours || ''}
                 placeholder="0"
                 onChange={(e) => setHours(parseFloat(e.target.value) || 0)}
-                className="w-full p-2 text-xs font-bold text-center border border-slate-300 rounded-xl bg-white"
+                className="w-full p-2 text-xs font-bold text-center rounded-xl bg-[#323640] text-[#FFFFFF] border-none"
               />
             </div>
           </div>
 
-          <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+          <div className="p-3 rounded-xl bg-[#262930] grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs border-none">
             <div>
-              <label className="block text-[10px] font-bold text-slate-600 mb-1">
+              <label className="block text-[10px] font-bold text-[#B0B7C3] mb-1">
                 Tipo de Hora (Ordinaria vs Extra)
               </label>
               <select
                 value={String(quickHourMultiplier)}
                 onChange={(e) => setQuickHourMultiplier(parseFloat(e.target.value) || 1.0)}
-                className="w-full p-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-800"
+                className="w-full p-2 rounded-lg bg-[#323640] text-xs font-semibold text-[#FFFFFF] border-none"
               >
                 <option value="1">Hora Ordinaria Normal (×1.00 Sin Recargo)</option>
                 <option value={String(laborRates.hed)}>Hora Extra Diurna (×{laborRates.hed})</option>

@@ -15,58 +15,63 @@
     --font-mono: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
 
     /* PALETA OFICIAL TEMA OSCURO CARBÓN INSTITUCIONAL INTECKNO */
-    --bg-canvas: #181A1F;                              /* Lienzo Principal: html, body, #root, main, login */
-    --bg-sidebar: #1E2026;                             /* Sidebar y Topbar opacos */
-    --bg-surface-1: #262930;                           /* Tarjetas principales, modales, filas de tabla */
-    --bg-surface-2: #31353F;                           /* Sub-tarjetas, inputs, selects, buscadores, pills */
-    --bg-surface-3: #3B404C;                           /* Hover de filas/botones y estados presionados */
-    --bg-surface-hover: #3B404C;
+    --bg-canvas: #181A1F;                              /* Nivel 0 — Lienzo Principal: html, body, #root, main, login */
+    --bg-sidebar: #1E2026;                             /* Nivel 1 — Sidebar, Topbar y Drawer Móvil Opaco */
+    --bg-surface-1: #262930;                           /* Nivel 2 — Tarjetas Principales, Modales, Filas de Tabla */
+    --bg-surface-2: #323640;                           /* Nivel 3 — Sub-tarjetas, Inputs, Selectores, Botones Secundarios Neutros y Pestañas Inactivas */
+    --bg-surface-3: #3E4350;                           /* Nivel 4 — Hover, Estado Activo/Presionado y Píldoras Elevadas */
+    --bg-surface-hover: #3E4350;
 
-    /* Colores de Acento y Semántica */
-    --color-ocean: #19679E;                            /* Azul Oceánico Cobalto */
+    /* Colores de Acento y Semántica de Alto Contraste */
+    --color-ocean: #19679E;                            /* Azul Institucional CTA / Tab Activa */
     --color-ocean-hover: #1E78B8;
-    --color-amber: #D9822B;                            /* Ámbar Dorado */
+    --color-amber: #D9822B;                            /* Ámbar Destacado / Saldo Histórico */
     --color-amber-hover: #E59838;
     --color-emerald: #10B981;                          /* Esmeralda */
-    --color-emerald-light: #34D399;
+    --color-emerald-light: #6EE7B7;
     --color-coral: #EF4444;                            /* Coral / Peligro */
-    --color-coral-light: #F87171;
+    --color-coral-light: #FCA5A5;
     --color-purple: #8B5CF6;                           /* Violeta IA LUC-IA-NA */
-    --color-purple-light: #C4B5FD;
+    --color-purple-light: #DDD6FE;
 
-    /* Capas sólidas y translúcidas */
-    --tint-blue: rgba(25, 103, 158, 0.22);
+    /* Capas translúcidas de alto contraste (opacidad 0.24 - 0.32) */
+    --tint-blue: rgba(37, 99, 235, 0.28);
+    --tint-blue-hover: rgba(37, 99, 235, 0.38);
     --tint-blue-active: #19679E;
     --tint-blue-solid: #19679E;
     --tint-blue-solid-hover: #1E78B8;
     --text-blue: #93C5FD;
 
-    --tint-emerald: rgba(16, 185, 129, 0.16);
-    --tint-emerald-hover: rgba(16, 185, 129, 0.25);
-    --text-emerald: #34D399;
+    --tint-cyan: rgba(6, 182, 212, 0.24);
+    --text-cyan: #67E8F9;
 
-    --tint-amber: rgba(217, 130, 43, 0.16);
-    --tint-amber-hover: rgba(217, 130, 43, 0.24);
-    --text-amber: #E59838;
+    --tint-emerald: rgba(16, 185, 129, 0.26);
+    --tint-emerald-hover: rgba(16, 185, 129, 0.36);
+    --text-emerald: #6EE7B7;
 
-    --tint-coral: rgba(239, 68, 68, 0.16);
-    --tint-coral-hover: rgba(239, 68, 68, 0.24);
-    --text-coral: #F87171;
+    --tint-amber: rgba(245, 158, 11, 0.26);
+    --tint-amber-hover: rgba(245, 158, 11, 0.36);
+    --text-amber: #FCD34D;
 
-    --tint-purple: rgba(139, 92, 246, 0.18);
-    --tint-purple-hover: rgba(139, 92, 246, 0.26);
-    --text-purple: #C4B5FD;
+    --tint-coral: rgba(239, 68, 68, 0.26);
+    --tint-coral-hover: rgba(239, 68, 68, 0.36);
+    --text-coral: #FCA5A5;
 
-    /* Tipografía y Contraste de Textos */
-    --text-primary: #F3F4F6;                           /* Títulos, cifras y nombres principales */
-    --text-secondary: #9CA3AF;                         /* Subtítulos, ítems menú, metadatos */
-    --text-muted: #6E7480;                             /* Etiquetas en mayúsculas, placeholders */
-    --text-placeholder: #6E7480;
+    --tint-purple: rgba(139, 92, 246, 0.28);
+    --tint-purple-hover: rgba(139, 92, 246, 0.38);
+    --text-purple: #DDD6FE;
+
+    /* Escala de Letras en Blancos y Grises Claros (CERO Textos Oscuros) */
+    --text-primary: #FFFFFF;                           /* Blanco Puro: Títulos H1/H2/H3, cifras financieras, nombres principales, texto de botones CTA */
+    --text-secondary: #E5E7EB;                         /* Blanco Suave: Textos de cuerpo, etiquetas de formularios, botones secundarios neutros, pestañas inactivas */
+    --text-muted: #B0B7C3;                             /* Gris Claro Nítido: Subtítulos, metadatos, descripciones y fechas */
+    --text-label: #949BA8;                             /* Gris Claro de Etiquetas: Etiquetas superiores en mayúsculas y placeholders */
+    --text-placeholder: #949BA8;
 
     /* Variables de compatibilidad global mapeadas al sistema Carbón */
     --app-bg: #181A1F;
     --bg-surface: #262930;
-    --bg-surface-muted: #31353F;
+    --bg-surface-muted: #323640;
     --border-subtle: transparent;
     --border-muted: transparent;
   }
@@ -166,12 +171,12 @@
 }
 
 /* ==========================================================================
-   ESCUDO UNIVERSAL TEMA OSCURO CARBÓN (#181A1F / #1E2026 / #262930 / #31353F)
+   ESCUDO UNIVERSAL TEMA OSCURO CARBÓN (#181A1F / #1E2026 / #262930 / #323640 / #3E4350)
    ========================================================================== */
 
 /* Toda tarjeta o contenedor dentro de main, modales, drawers y vistas de módulo
    que tenga cualquier variante de bg-white, bg-slate-50, etc. se convierte
-   a Superficie Nivel 1 (#262930) para integrarse al lienzo #181A1F */
+   a Superficie Nivel 2 (#262930) para integrarse al lienzo #181A1F */
 main [class*="bg-white"]:not(.surface-canvas):not(.bg-canvas-white):not(.surface-inner):not(input):not(select):not(textarea):not(button.btn-pure-white):not([data-allow-white="true"]),
 [role="dialog"] [class*="bg-white"]:not(.surface-canvas):not(.bg-canvas-white):not(.surface-inner):not(input):not(select):not(textarea):not(button.btn-pure-white):not([data-allow-white="true"]),
 .app-module-container [class*="bg-white"]:not(.surface-canvas):not(.bg-canvas-white):not(.surface-inner):not(input):not(select):not(textarea):not(button.btn-pure-white):not([data-allow-white="true"]),
@@ -180,7 +185,7 @@ div[class*="bg-[rgba(15,23,42"] {
   background-color: #262930 !important;
 }
 
-/* Sub-superficies internas dentro de tarjetas que contrastan en carbón nivel 2 */
+/* Sub-superficies internas dentro de tarjetas que contrastan en carbón nivel 3 */
 .surface-inner,
 .bg-surface-inner,
 .sub-card,
@@ -189,10 +194,10 @@ div[class*="bg-[rgba(15,23,42"] {
 [class*="bg-[rgba(15,23,42,0.10)"],
 [class*="bg-[rgba(15,23,42,0.15)"],
 [class*="bg-[rgba(15,23,42,0.16)"] {
-  background-color: #31353F !important;
+  background-color: #323640 !important;
 }
 
-/* Mapeo universal de fondos de tailwind a capas con contraste carbón */
+/* Mapeo universal de fondos de tailwind para erradicar pastillas claras/blancas */
 .bg-slate-50,
 .bg-gray-50,
 .bg-zinc-50,
@@ -212,7 +217,7 @@ div[class*="bg-[rgba(15,23,42"] {
 [class*="bg-gray-100"],
 [class*="bg-zinc-100"],
 [class*="bg-neutral-100"] {
-  background-color: #31353F !important;
+  background-color: #323640 !important;
 }
 
 .bg-slate-200,
@@ -223,32 +228,137 @@ div[class*="bg-[rgba(15,23,42"] {
 [class*="bg-gray-200"],
 [class*="bg-zinc-200"],
 [class*="bg-neutral-200"] {
-  background-color: #3B404C !important;
+  background-color: #3E4350 !important;
 }
 
-/* Reescritura universal de textos para modo oscuro de alto contraste */
+/* Mapeo de pastillas de colores claros de Tailwind a fondos oscuros translúcidos con contraste */
+[class*="bg-sky-50"],
+[class*="bg-sky-100"],
+[class*="bg-blue-50"],
+[class*="bg-blue-100"],
+[class*="bg-indigo-50"] {
+  background-color: rgba(37, 99, 235, 0.28) !important;
+  color: #93C5FD !important;
+}
+
+[class*="bg-emerald-50"],
+[class*="bg-emerald-100"],
+[class*="bg-teal-50"],
+[class*="bg-cyan-50"] {
+  background-color: rgba(16, 185, 129, 0.26) !important;
+  color: #6EE7B7 !important;
+}
+
+[class*="bg-amber-50"],
+[class*="bg-amber-100"] {
+  background-color: rgba(245, 158, 11, 0.26) !important;
+  color: #FCD34D !important;
+}
+
+[class*="bg-rose-50"],
+[class*="bg-rose-100"] {
+  background-color: rgba(239, 68, 68, 0.26) !important;
+  color: #FCA5A5 !important;
+}
+
+[class*="bg-purple-50"],
+[class*="bg-violet-50"] {
+  background-color: rgba(139, 92, 246, 0.28) !important;
+  color: #DDD6FE !important;
+}
+
+/* Reescritura universal de textos para modo oscuro de alto contraste: CERO TEXTOS OSCUROS */
+.text-slate-950,
 .text-slate-900,
 .text-slate-800,
+.text-slate-700,
+.text-slate-600,
 .text-gray-900,
 .text-gray-800,
+.text-gray-700,
+.text-gray-600,
+.text-zinc-900,
+.text-zinc-800,
+.text-zinc-700,
+.text-neutral-800,
+.text-neutral-700,
+.text-black,
+[class*="text-[#084C61]"],
+[class*="text-[#0B1E38]"],
 [class*="text-[#0F172A]"],
 [class*="text-[#111827]"],
-.text-black {
-  color: #F3F4F6 !important;
-}
-
-.text-slate-600,
-.text-slate-500,
-[class*="text-[#475569]"],
+[class*="text-[#1E293B]"],
 [class*="text-[#334155]"],
-.text-gray-600 {
-  color: #9CA3AF !important;
+[class*="text-[#475569]"] {
+  color: #E5E7EB !important;
 }
 
+h1, h2, h3, .h1, .h2, .h3, [class*="text-slate-900"].font-black, [class*="text-slate-900"].font-extrabold {
+  color: #FFFFFF !important;
+}
+
+.text-slate-500,
+.text-gray-500,
 .text-slate-400,
 .text-gray-400,
 [class*="text-[#64748B]"] {
-  color: #6E7480 !important;
+  color: #B0B7C3 !important;
+}
+
+/* Mapeo de textos con colores oscuros heredados (-600, -700, -800, -900, -950) a tonos luminosos */
+.text-blue-950, .text-blue-900, .text-blue-800, .text-blue-700, .text-blue-600,
+.text-sky-950, .text-sky-900, .text-sky-800, .text-sky-700, .text-sky-600,
+.text-indigo-950, .text-indigo-900, .text-indigo-800, .text-indigo-700,
+[class*="text-[#1E3A8A]"],
+[class*="text-[#1D4ED8]"],
+[class*="text-[#0369A1]"],
+[class*="text-[#00668F]"],
+[class*="text-[#003650]"] {
+  color: #93C5FD !important;
+}
+
+.text-teal-900, .text-teal-800, .text-teal-700,
+.text-cyan-900, .text-cyan-800, .text-cyan-700 {
+  color: #67E8F9 !important;
+}
+
+.text-emerald-950, .text-emerald-900, .text-emerald-800, .text-emerald-700, .text-emerald-600,
+.text-green-950, .text-green-900, .text-green-800, .text-green-700,
+[class*="text-[#065F46]"],
+[class*="text-[#047857]"] {
+  color: #6EE7B7 !important;
+}
+
+.text-amber-950, .text-amber-900, .text-amber-800, .text-amber-700, .text-amber-600,
+.text-yellow-900, .text-yellow-800, .text-yellow-700,
+.text-orange-900, .text-orange-800, .text-orange-700,
+[class*="text-[#92400E]"],
+[class*="text-[#B45309]"] {
+  color: #FCD34D !important;
+}
+
+.text-purple-950, .text-purple-900, .text-purple-800, .text-purple-700, .text-purple-600,
+.text-violet-950, .text-violet-900, .text-violet-800, .text-violet-700,
+[class*="text-[#5B21B6]"],
+[class*="text-[#6D28D9]"] {
+  color: #DDD6FE !important;
+}
+
+.text-rose-950, .text-rose-900, .text-rose-800, .text-rose-700, .text-rose-600,
+.text-red-950, .text-red-900, .text-red-800, .text-red-700,
+[class*="text-[#991B1B]"],
+[class*="text-[#B91C1C]"] {
+  color: #FCA5A5 !important;
+}
+
+/* Botones neutros y pestañas inactivas siempre contrastados */
+button:not([class*="text-"]):not([class*="bg-"]) {
+  color: #E5E7EB !important;
+}
+
+button:disabled,
+button[disabled] {
+  opacity: 0.45 !important;
 }
 
 /* ==========================================================================

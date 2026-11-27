@@ -176,7 +176,7 @@ export const RadarOpportunityCard: React.FC<RadarOpportunityCardProps> = ({
           <button
             type="button"
             onClick={() => onVerify(opp)}
-            className="text-xs font-bold text-[#1E3A8A] bg-[rgba(37,99,235,0.14)] hover:bg-[rgba(37,99,235,0.22)] px-3 py-2.5 rounded-2xl flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap border-none"
+            className="text-xs font-bold text-[#93C5FD] bg-[rgba(37,99,235,0.28)] hover:bg-[rgba(37,99,235,0.38)] px-3 py-2.5 rounded-2xl flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap border-none"
           >
             <FileText size={13} className="shrink-0" />
             <span className="whitespace-nowrap">Ficha & Pliego</span>
@@ -187,16 +187,16 @@ export const RadarOpportunityCard: React.FC<RadarOpportunityCardProps> = ({
           <button
             type="button"
             onClick={() => (isConverted ? onViewInCrm(opp) : onConvertToCrm(opp))}
-            className={`px-4 py-2.5 rounded-2xl text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap border-none ${
+            className={`px-4 py-2.5 rounded-2xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap border-none ${
               isConverted
-                ? 'bg-[rgba(5,150,105,0.22)] text-[#065F46] font-bold'
-                : 'bg-[rgba(5,150,105,0.17)] hover:bg-[rgba(5,150,105,0.25)] text-[#065F46]'
+                ? 'bg-[rgba(16,185,129,0.32)] text-[#6EE7B7]'
+                : 'bg-[rgba(16,185,129,0.26)] hover:bg-[rgba(16,185,129,0.36)] text-[#6EE7B7]'
             }`}
             title={isConverted ? 'Ver Oportunidad en el CRM Comercial' : 'Incorporar Licitación al Pipeline Comercial'}
           >
             {isConverted ? (
               <>
-                <CheckCircle2 size={13} className="text-[#059669] shrink-0" />
+                <CheckCircle2 size={13} className="text-[#6EE7B7] shrink-0" />
                 <span className="whitespace-nowrap">En CRM ➔</span>
               </>
             ) : (
@@ -211,7 +211,7 @@ export const RadarOpportunityCard: React.FC<RadarOpportunityCardProps> = ({
             <button
               type="button"
               onClick={() => onSelectForQuotation(opp)}
-              className="px-4 py-2.5 bg-[rgba(124,58,237,0.18)] hover:bg-[rgba(124,58,237,0.26)] text-[#5B21B6] font-semibold rounded-2xl text-xs flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap border-none"
+              className="px-4 py-2.5 bg-[rgba(139,92,246,0.28)] hover:bg-[rgba(139,92,246,0.38)] text-[#DDD6FE] font-bold rounded-2xl text-xs flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap border-none"
             >
               <Calculator size={13} className="shrink-0" />
               <span className="whitespace-nowrap">Cotizar</span>
@@ -221,7 +221,7 @@ export const RadarOpportunityCard: React.FC<RadarOpportunityCardProps> = ({
           <button
             type="button"
             onClick={() => onRequestDelete(opp)}
-            className="w-9 h-9 rounded-2xl bg-[rgba(220,38,38,0.12)] hover:bg-[rgba(220,38,38,0.22)] text-[#991B1B] flex items-center justify-center transition-colors cursor-pointer border-none shrink-0"
+            className="w-9 h-9 rounded-2xl bg-[rgba(239,68,68,0.26)] hover:bg-[rgba(239,68,68,0.36)] text-[#FCA5A5] flex items-center justify-center transition-colors cursor-pointer border-none shrink-0"
             title="Descartar / Eliminar Oportunidad del Radar"
           >
             <Trash2 size={14} />

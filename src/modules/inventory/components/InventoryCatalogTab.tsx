@@ -145,11 +145,11 @@ export const InventoryCatalogTab: React.FC<InventoryCatalogTabProps> = ({
 
         <div className="flex items-center gap-2 w-full sm:w-auto">
           <div
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-slate-700 shrink-0"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#323640] text-xs font-bold text-[#B0B7C3] shrink-0 border-none"
             title="Tasa Representativa del Mercado oficial de Colombia (Superfinanciera)"
           >
-            <DollarSign size={13} className="text-emerald-700" />
-            <span>TRM Hoy: <strong className="text-emerald-800 font-mono">${formatTRM(currentTRM)}</strong></span>
+            <DollarSign size={13} className="text-[#6EE7B7]" />
+            <span>TRM Hoy: <strong className="text-[#6EE7B7] font-mono">${formatTRM(currentTRM)}</strong></span>
             <button
               type="button"
               onClick={async () => {
@@ -157,7 +157,7 @@ export const InventoryCatalogTab: React.FC<InventoryCatalogTabProps> = ({
                 if (fresh) setCurrentTRM(fresh);
               }}
               title="Actualizar TRM oficial en tiempo real desde Superfinanciera"
-              className="p-1 hover:bg-slate-200 rounded-md text-slate-500 hover:text-slate-800 transition-colors cursor-pointer"
+              className="p-1 hover:bg-[#3E4350] rounded-md text-[#B0B7C3] hover:text-[#FFFFFF] transition-colors cursor-pointer border-none"
             >
               <RotateCcw size={11} />
             </button>
@@ -177,7 +177,7 @@ export const InventoryCatalogTab: React.FC<InventoryCatalogTabProps> = ({
             <button
               type="button"
               onClick={onOpenScannerSearch}
-              className="px-3 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-[#00668F] text-xs font-bold border border-sky-200 shrink-0 flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="px-3.5 py-2 rounded-xl bg-[#19679E] hover:bg-[#1E78B8] text-white text-xs font-bold shrink-0 flex items-center gap-1.5 transition-colors cursor-pointer border-none"
               title="Escanear Código de Barras o QR para Búsqueda"
             >
               <Barcode size={15} />

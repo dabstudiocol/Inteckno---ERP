@@ -53,17 +53,17 @@ export const ProcurementOrdersTab: React.FC<Props> = ({
             header: 'N° Orden (OC) / Fecha',
             render: (po) => (
               <div>
-                <div className="font-bold text-xs text-[#003650] font-mono flex items-center gap-1.5">
+                <div className="font-bold text-xs text-[#93C5FD] font-mono flex items-center gap-1.5">
                   <span>{po.orderNumber}</span>
                   {po.exchangeRateAlert && (
-                    <span className="text-[9px] px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 font-bold" title="Alerta TRM">
+                    <span className="text-[9px] px-1.5 py-0.2 rounded bg-[rgba(245,158,11,0.26)] text-[#FCD34D] font-bold" title="Alerta TRM">
                       TRM
                     </span>
                   )}
                 </div>
-                <div className="text-[11px] text-slate-400">Emisión: {po.date}</div>
+                <div className="text-[11px] text-[#A1A7B3]">Emisión: {po.date}</div>
                 {po.estimatedArrivalDate && (
-                  <div className="text-[10px] text-emerald-700 font-medium">
+                  <div className="text-[10px] text-[#6EE7B7] font-medium">
                     Prometida: {po.estimatedArrivalDate}
                   </div>
                 )}
@@ -75,15 +75,15 @@ export const ProcurementOrdersTab: React.FC<Props> = ({
             header: 'Proveedor',
             render: (po) => (
               <div>
-                <div className="font-semibold text-xs text-slate-900 line-clamp-1 flex items-center gap-1">
+                <div className="font-semibold text-xs text-[#FFFFFF] line-clamp-1 flex items-center gap-1">
                   <span>{po.supplierName}</span>
                   {po.supplierHomologated && (
                     <span title="Homologado">
-                      <ShieldCheck size={12} className="text-emerald-600 shrink-0" />
+                      <ShieldCheck size={12} className="text-[#6EE7B7] shrink-0" />
                     </span>
                   )}
                 </div>
-                <div className="text-[11px] text-slate-500">
+                <div className="text-[11px] text-[#A1A7B3]">
                   {po.projectCode ? (
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <button
@@ -92,20 +92,20 @@ export const ProcurementOrdersTab: React.FC<Props> = ({
                           e.stopPropagation();
                           onNavigateToProject(po.projectId, po.itemCode);
                         }}
-                        className="text-[11px] font-bold text-[#00668F] hover:underline flex items-center gap-1 cursor-pointer"
+                        className="text-[11px] font-bold text-[#67E8F9] hover:underline flex items-center gap-1 cursor-pointer"
                         title={po.itemCode ? `Ver en Matriz de Costos (${po.itemCode})` : 'Ver en Matriz de Costos del Proyecto'}
                       >
                         <span>Centro Costos: {po.projectCode}</span>
                         <ArrowRight size={11} />
                       </button>
                       {po.itemCode && (
-                        <span className="px-1.5 py-0.2 rounded text-[10px] font-mono font-bold bg-sky-100 text-[#00668F]">
+                        <span className="px-1.5 py-0.2 rounded text-[10px] font-mono font-bold bg-[rgba(37,99,235,0.28)] text-[#93C5FD]">
                           {po.itemCode}
                         </span>
                       )}
                     </div>
                   ) : (
-                    <span className="text-[11px] text-slate-500">Gasto General / Oficina</span>
+                    <span className="text-[11px] text-[#A1A7B3]">Gasto General / Oficina</span>
                   )}
                 </div>
               </div>
@@ -133,7 +133,7 @@ export const ProcurementOrdersTab: React.FC<Props> = ({
             render: (po) => {
               if (po.status === 'pending_gm_approval') {
                 return (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-900 border border-purple-200">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[rgba(139,92,246,0.28)] text-[#DDD6FE] border-none">
                     <ShieldAlert size={11} />
                     Pendiente Visto Bueno GM
                   </span>
@@ -141,7 +141,7 @@ export const ProcurementOrdersTab: React.FC<Props> = ({
               }
               if (po.status === 'received') {
                 return (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-900 border border-emerald-200">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[rgba(16,185,129,0.26)] text-[#6EE7B7] border-none">
                     <CheckCircle2 size={11} />
                     100% en Almacén
                   </span>
@@ -149,14 +149,14 @@ export const ProcurementOrdersTab: React.FC<Props> = ({
               }
               if (po.status === 'partial') {
                 return (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-200">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[rgba(245,158,11,0.26)] text-[#FCD34D] border-none">
                     <Clock size={11} />
                     Entrega Parcial
                   </span>
                 );
               }
               return (
-                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 text-[#003650] border border-sky-200">
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[rgba(37,99,235,0.28)] text-[#93C5FD] border-none">
                   En Tránsito
                 </span>
               );
@@ -169,27 +169,27 @@ export const ProcurementOrdersTab: React.FC<Props> = ({
             render: (po) => {
               if (po.paymentStatus === 'paid') {
                 return (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-900">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[rgba(16,185,129,0.26)] text-[#6EE7B7] border-none">
                     Pagado 100%
                   </span>
                 );
               }
               if (po.threeWayMatchStatus === 'matched' || po.paymentStatus === 'authorized_for_payment') {
                 return (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-900 border border-indigo-200">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[rgba(139,92,246,0.28)] text-[#DDD6FE] border-none">
                     Cruce 3 Vías OK
                   </span>
                 );
               }
               if (po.paymentStatus === 'advance_paid') {
                 return (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-900">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[rgba(37,99,235,0.28)] text-[#93C5FD] border-none">
                     Anticipo {po.advancePaymentPercentage || 30}%
                   </span>
                 );
               }
               return (
-                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#323640] text-[#E5E7EB] border-none">
                   Pendiente
                 </span>
               );
@@ -221,7 +221,7 @@ export const ProcurementOrdersTab: React.FC<Props> = ({
                     onSelectPo(po);
                   }}
                   title="Ver Detalle y Cruce de 3 Vías"
-                  className="p-1.5 rounded-lg text-slate-500 hover:text-[#003650] hover:bg-slate-100 transition-colors cursor-pointer"
+                  className="p-1.5 rounded-lg bg-[#323640] hover:bg-[#3E4350] text-[#E5E7EB] transition-colors cursor-pointer border-none"
                 >
                   <Eye size={13} />
                 </button>
@@ -231,7 +231,7 @@ export const ProcurementOrdersTab: React.FC<Props> = ({
                     onEditPo(po);
                   }}
                   title="Editar Orden de Compra"
-                  className="p-1.5 rounded-lg text-amber-700 hover:bg-amber-50 transition-colors cursor-pointer"
+                  className="p-1.5 rounded-lg bg-[rgba(245,158,11,0.26)] hover:bg-[rgba(245,158,11,0.36)] text-[#FCD34D] transition-colors cursor-pointer border-none"
                 >
                   <Pencil size={13} />
                 </button>
