@@ -185,6 +185,12 @@ div[class*="bg-[rgba(15,23,42"] {
   background-color: #262930 !important;
 }
 
+/* Erradicar variantes translúcidas de blanco que lavan fondos oscuros */
+[class*="bg-white/"],
+[class*="bg-[rgba(255,255,255,"] {
+  background-color: #323640 !important;
+}
+
 /* Sub-superficies internas dentro de tarjetas que contrastan en carbón nivel 3 */
 .surface-inner,
 .bg-surface-inner,
@@ -359,6 +365,45 @@ button:not([class*="text-"]):not([class*="bg-"]) {
 button:disabled,
 button[disabled] {
   opacity: 0.45 !important;
+}
+
+/* ==========================================================================
+   BLINDAJE DE TEXTO OSCURO (#181A1F) SOBRE FONDOS AMARILLO VOLT / LIMA (#E7FA70 / #DDFF55)
+   ========================================================================== */
+
+[class*="bg-[#E7FA70]"],
+[class*="bg-[#DDFF55]"],
+[class*="bg-[#E5F972]"],
+[class*="bg-[#DCF456]"],
+[class*="bg-lime-"],
+[class*="bg-yellow-300"],
+.bg-volt,
+.bg-amber-volt {
+  color: #181A1F !important;
+}
+
+[class*="bg-[#E7FA70]"] *,
+[class*="bg-[#DDFF55]"] *,
+[class*="bg-[#E5F972]"] *,
+[class*="bg-[#DCF456]"] *,
+[class*="bg-lime-"] *,
+[class*="bg-yellow-300"] *,
+.bg-volt *,
+.bg-amber-volt * {
+  color: #181A1F !important;
+  font-weight: 700 !important;
+}
+
+[class*="bg-[#E7FA70]"] svg,
+[class*="bg-[#DDFF55]"] svg,
+[class*="bg-[#E5F972]"] svg,
+[class*="bg-[#DCF456]"] svg,
+[class*="bg-lime-"] svg,
+[class*="bg-yellow-300"] svg,
+.bg-volt svg,
+.bg-amber-volt svg {
+  color: #181A1F !important;
+  stroke: #181A1F !important;
 }
 
 /* ==========================================================================

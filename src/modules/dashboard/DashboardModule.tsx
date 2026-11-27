@@ -609,32 +609,32 @@ export const DashboardModule: React.FC = () => {
           />
 
           {/* Tarjeta de Calidad y Compuertas */}
-          <div className="bg-[rgba(15,23,42,0.11)] rounded-3xl p-5 space-y-3.5 border-none">
+          <div className="bg-[#262930] rounded-3xl p-5 space-y-3.5 border-none">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-[#0F172A] uppercase tracking-wider">
+              <span className="text-xs font-bold text-[#FFFFFF] uppercase tracking-wider">
                 Compuertas de Calidad Activas
               </span>
-              <div className="w-8 h-8 rounded-2xl bg-[rgba(15,23,42,0.14)] text-[#1E3A8A] flex items-center justify-center border-none">
+              <div className="w-8 h-8 rounded-2xl bg-[#323640] text-[#93C5FD] flex items-center justify-center border-none">
                 <ShieldCheck size={16} />
               </div>
             </div>
 
             <div className="space-y-2 text-xs">
-              <div className="p-3 rounded-2xl bg-[rgba(255,255,255,0.72)] flex items-center justify-between border-none">
-                <span className="text-[#334155] font-semibold">Compuerta SST Personal</span>
-                <span className={`font-bold px-2.5 py-0.5 rounded-full text-[11px] border-none ${totalStaffCount === 0 ? 'bg-[rgba(15,23,42,0.14)] text-[#475569]' : validStaffCount === totalStaffCount ? 'bg-[rgba(5,150,105,0.17)] text-[#065F46]' : 'bg-[rgba(217,119,6,0.17)] text-[#92400E]'}`}>
+              <div className="p-3 rounded-2xl bg-[#323640] hover:bg-[#3E4350] transition-colors flex items-center justify-between border-none">
+                <span className="text-[#FFFFFF] font-semibold">Compuerta SST Personal</span>
+                <span className={`font-bold px-3 py-1 rounded-full text-[11px] border-none ${totalStaffCount === 0 ? 'bg-[#262930] text-[#B0B7C3]' : validStaffCount === totalStaffCount ? 'bg-[rgba(16,185,129,0.26)] text-[#6EE7B7]' : 'bg-[rgba(245,158,11,0.26)] text-[#FCD34D]'}`}>
                   {totalStaffCount > 0 ? `${validStaffCount} / ${totalStaffCount} Vigentes` : '0 / 0 Registrados'}
                 </span>
               </div>
-              <div className="p-3 rounded-2xl bg-[rgba(255,255,255,0.72)] flex items-center justify-between border-none">
-                <span className="text-[#334155] font-semibold">Calibración Equipos END</span>
-                <span className={`font-bold px-2.5 py-0.5 rounded-full text-[11px] border-none ${totalEquipCount === 0 ? 'bg-[rgba(15,23,42,0.14)] text-[#475569]' : validEquipCount === totalEquipCount ? 'bg-[rgba(5,150,105,0.17)] text-[#065F46]' : 'bg-[rgba(217,119,6,0.17)] text-[#92400E]'}`}>
+              <div className="p-3 rounded-2xl bg-[#323640] hover:bg-[#3E4350] transition-colors flex items-center justify-between border-none">
+                <span className="text-[#FFFFFF] font-semibold">Calibración Equipos END</span>
+                <span className={`font-bold px-3 py-1 rounded-full text-[11px] border-none ${totalEquipCount === 0 ? 'bg-[#262930] text-[#B0B7C3]' : validEquipCount === totalEquipCount ? 'bg-[rgba(16,185,129,0.26)] text-[#6EE7B7]' : 'bg-[rgba(245,158,11,0.26)] text-[#FCD34D]'}`}>
                   {totalEquipCount > 0 ? `${validEquipCount} / ${totalEquipCount} Calibrados` : '0 / 0 Registrados'}
                 </span>
               </div>
-              <div className="p-3 rounded-2xl bg-[rgba(255,255,255,0.72)] flex items-center justify-between border-none">
-                <span className="text-[#334155] font-semibold">Proveedores Homologados</span>
-                <span className={`font-bold px-2.5 py-0.5 rounded-full text-[11px] border-none ${totalPartnersCount === 0 ? 'bg-[rgba(15,23,42,0.14)] text-[#475569]' : approvedPartnersCount === totalPartnersCount ? 'bg-[rgba(5,150,105,0.17)] text-[#065F46]' : 'bg-[rgba(217,119,6,0.17)] text-[#92400E]'}`}>
+              <div className="p-3 rounded-2xl bg-[#323640] hover:bg-[#3E4350] transition-colors flex items-center justify-between border-none">
+                <span className="text-[#FFFFFF] font-semibold">Proveedores Homologados</span>
+                <span className={`font-bold px-3 py-1 rounded-full text-[11px] border-none ${totalPartnersCount === 0 ? 'bg-[#262930] text-[#B0B7C3]' : approvedPartnersCount === totalPartnersCount ? 'bg-[rgba(16,185,129,0.26)] text-[#6EE7B7]' : 'bg-[rgba(245,158,11,0.26)] text-[#FCD34D]'}`}>
                   {totalPartnersCount > 0 ? `${approvedPartnersCount} / ${totalPartnersCount} Aprobados` : '0 / 0 Registrados'}
                 </span>
               </div>
