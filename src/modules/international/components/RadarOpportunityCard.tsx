@@ -45,23 +45,23 @@ export const RadarOpportunityCard: React.FC<RadarOpportunityCardProps> = ({
   const localBudgetFormatted = formatBudgetCOP(opp.budgetUSD, currentRates);
 
   return (
-    <div className="bg-[rgba(15,23,42,0.11)] rounded-3xl p-5 sm:p-6 transition-all flex flex-col justify-between gap-4 border-none">
+    <div className="bg-[#262930] rounded-3xl p-5 sm:p-6 transition-all flex flex-col justify-between gap-4 border-none">
       <div className="space-y-3.5">
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap min-w-0">
             <span className="text-base">{opp.flag}</span>
-            <span className="text-xs font-bold text-[#0F172A]">{opp.country}</span>
-            <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-[rgba(15,23,42,0.14)] text-[#1E293B] font-semibold break-words border-none">
+            <span className="text-xs font-bold text-[#FFFFFF]">{opp.country}</span>
+            <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-[#31353F] text-[#E5E7EB] font-semibold break-words border-none">
               {opp.categoryLabel}
             </span>
-            <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-[rgba(5,150,105,0.16)] text-[#065F46] font-bold flex items-center gap-1 shrink-0 border-none">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#059669] animate-pulse" />
+            <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-[rgba(16,185,129,0.22)] text-[#34D399] font-bold flex items-center gap-1 shrink-0 border-none">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#10B981] animate-pulse" />
               {opp.status === 'abierta' ? 'Vigente' : 'Próxima'}
             </span>
           </div>
 
           <div
-            className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-[rgba(37,99,235,0.13)] text-[#1E3A8A] font-black text-xs shrink-0 border-none"
+            className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-[rgba(25,103,158,0.28)] text-[#93C5FD] font-black text-xs shrink-0 border-none"
             title={opp.matchReason}
           >
             <Sparkles size={12} />
@@ -70,34 +70,34 @@ export const RadarOpportunityCard: React.FC<RadarOpportunityCardProps> = ({
         </div>
 
         <div>
-          <h3 className="text-xs sm:text-sm font-bold text-[#0F172A] leading-snug break-words">{opp.title}</h3>
-          <div className="flex items-center gap-1.5 text-xs text-[#1E3A8A] font-semibold mt-1">
+          <h3 className="text-xs sm:text-sm font-bold text-[#FFFFFF] leading-snug break-words">{opp.title}</h3>
+          <div className="flex items-center gap-1.5 text-xs text-[#93C5FD] font-semibold mt-1">
             <Building2 size={13} className="shrink-0" />
             <span className="break-words">{opp.entity}</span>
           </div>
         </div>
 
-        {/* Bloque de Presupuesto y Cierre con contraste blanco translúcido */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3 bg-[rgba(255,255,255,0.72)] p-4 rounded-2xl text-xs border-none">
+        {/* Bloque de Presupuesto y Cierre oscuro #31353F */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3 bg-[#31353F] p-4 rounded-2xl text-xs border-none">
           <div>
-            <span className="text-[10px] text-[#64748B] block font-bold uppercase tracking-wider">
+            <span className="text-[10px] text-[#7C828E] block font-bold uppercase tracking-wider">
               Presupuesto Estimado
             </span>
             {opp.country === 'Colombia' && opp.budgetLocal ? (
               <>
-                <span className="text-sm sm:text-base font-black text-[#0F172A] block truncate">
+                <span className="text-sm sm:text-base font-black text-[#FFFFFF] block truncate">
                   {opp.budgetLocal}
                 </span>
-                <span className="text-[10.5px] text-[#1E3A8A] block font-semibold truncate">
+                <span className="text-[10.5px] text-[#93C5FD] block font-semibold truncate">
                   ≈ ${opp.budgetUSD.toLocaleString()} USD
                 </span>
               </>
             ) : (
               <>
-                <span className="text-sm sm:text-base font-black text-[#0F172A] block truncate">
+                <span className="text-sm sm:text-base font-black text-[#FFFFFF] block truncate">
                   {localBudgetFormatted}
                 </span>
-                <span className="text-[10.5px] text-[#1E3A8A] block font-semibold truncate">
+                <span className="text-[10.5px] text-[#93C5FD] block font-semibold truncate">
                   ≈ {opp.budgetLocal || `$${opp.budgetUSD.toLocaleString()} USD`}
                 </span>
               </>
@@ -105,26 +105,26 @@ export const RadarOpportunityCard: React.FC<RadarOpportunityCardProps> = ({
           </div>
 
           <div>
-            <span className="text-[10px] text-[#64748B] block font-bold uppercase tracking-wider">
+            <span className="text-[10px] text-[#7C828E] block font-bold uppercase tracking-wider">
               Cierre / Presentación
             </span>
-            <span className="text-xs sm:text-sm font-bold text-[#0F172A] flex items-center gap-1 mt-0.5">
-              <Calendar size={13} className="text-[#64748B] shrink-0" />
+            <span className="text-xs sm:text-sm font-bold text-[#FFFFFF] flex items-center gap-1 mt-0.5">
+              <Calendar size={13} className="text-[#A1A7B3] shrink-0" />
               <span>{opp.deadline}</span>
             </span>
             {opp.procurementCode && (
               <div className="flex items-center gap-1.5 mt-1 min-w-0">
-                <span className="text-[10px] text-[#0F172A] font-mono font-bold bg-[rgba(15,23,42,0.08)] px-2 py-0.5 rounded-lg truncate max-w-[160px] sm:max-w-[200px] border-none">
+                <span className="text-[10px] text-[#E5E7EB] font-mono font-bold bg-[#262930] px-2 py-0.5 rounded-lg truncate max-w-[160px] sm:max-w-[200px] border-none">
                   {opp.procurementCode}
                 </span>
                 <button
                   type="button"
                   onClick={(e) => onCopyCode(opp.procurementCode!, e)}
                   title="Copiar código del expediente"
-                  className="text-[#64748B] hover:text-[#1E3A8A] cursor-pointer transition-colors shrink-0 border-none"
+                  className="text-[#A1A7B3] hover:text-[#93C5FD] cursor-pointer transition-colors shrink-0 border-none"
                 >
                   {isCodeCopied ? (
-                    <Check size={12} className="text-emerald-600" />
+                    <Check size={12} className="text-[#34D399]" />
                   ) : (
                     <Copy size={12} />
                   )}
@@ -135,14 +135,14 @@ export const RadarOpportunityCard: React.FC<RadarOpportunityCardProps> = ({
         </div>
 
         <div className="space-y-1.5">
-          <span className="text-[10px] font-bold text-[#64748B] uppercase tracking-wider block">
+          <span className="text-[10px] font-bold text-[#7C828E] uppercase tracking-wider block">
             Alcance & Suministros Requeridos:
           </span>
           <div className="flex flex-wrap gap-1.5">
             {opp.productsRequired.map((prod, idx) => (
               <span
                 key={idx}
-                className="text-[10.5px] px-2.5 py-1 rounded-xl bg-[rgba(255,255,255,0.65)] text-[#1E293B] font-medium border-none"
+                className="text-[10.5px] px-2.5 py-1 rounded-xl bg-[#31353F] text-[#E5E7EB] font-medium border-none"
               >
                 {prod}
               </span>
@@ -150,13 +150,13 @@ export const RadarOpportunityCard: React.FC<RadarOpportunityCardProps> = ({
           </div>
         </div>
 
-        {/* Bloque de Estrategia con color azul institucional translúcido */}
-        <div className="bg-[rgba(37,99,235,0.12)] p-3.5 rounded-2xl text-xs space-y-1 border-none">
-          <div className="flex items-center gap-1 font-bold text-[#1E3A8A]">
+        {/* Bloque de Estrategia con fondo oscuro y texto claro #E5E7EB */}
+        <div className="bg-[#31353F] p-3.5 rounded-2xl text-xs space-y-1 border-none">
+          <div className="flex items-center gap-1 font-bold text-[#93C5FD]">
             <Sparkles size={13} />
             <span>Estrategia de Oferta Inteckno:</span>
           </div>
-          <p className="text-[11px] text-[#1E293B] leading-relaxed">{opp.aiStrategy}</p>
+          <p className="text-[11px] text-[#E5E7EB] leading-relaxed">{opp.aiStrategy}</p>
         </div>
       </div>
 

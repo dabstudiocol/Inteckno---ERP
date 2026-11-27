@@ -23,11 +23,11 @@ export const ProjectsTableView: React.FC<ProjectsTableViewProps> = ({
   onDeleteProject,
 }) => {
   return (
-    <div className="bg-white rounded-2xl p-3 border-none">
+    <div className="bg-[#262930] rounded-2xl p-3 border-none">
       <div className="w-full overflow-x-auto">
         <table className="w-full min-w-[1080px] table-auto text-left text-xs">
           <thead>
-            <tr className="bg-[#0B1E38] text-white rounded-xl">
+            <tr className="bg-[#181A1F] text-white rounded-xl">
               <th className="py-3.5 px-4 min-w-[240px] max-w-[300px]">Código / Proyecto</th>
               <th className="py-3.5 px-3 min-w-[130px]">Cliente</th>
               <th className="py-3.5 px-3 min-w-[110px]">Línea STC</th>
@@ -50,32 +50,32 @@ export const ProjectsTableView: React.FC<ProjectsTableViewProps> = ({
                 <tr
                   key={proj.id}
                   onClick={() => onSelectProject(proj.id)}
-                  className="hover:bg-[rgba(37,99,235,0.06)] cursor-pointer transition-colors border-none"
+                  className="hover:bg-[#31353F] cursor-pointer transition-colors border-none"
                 >
                   <td className="py-3.5 px-4 min-w-[240px] max-w-[300px]">
-                    <div className="font-mono text-[11px] font-black text-[#0284C7] truncate" title={proj.code}>
+                    <div className="font-mono text-[11px] font-black text-[#93C5FD] truncate" title={proj.code}>
                       {proj.code}
                     </div>
-                    <div className="font-bold text-[#0F172A] line-clamp-2 whitespace-normal mt-0.5 leading-snug" title={proj.name}>
+                    <div className="font-bold text-[#FFFFFF] line-clamp-2 whitespace-normal mt-0.5 leading-snug" title={proj.name}>
                       {proj.name}
                     </div>
                   </td>
-                  <td className="py-3.5 px-3 font-bold text-[#0F172A] truncate" title={proj.clientName}>
+                  <td className="py-3.5 px-3 font-bold text-[#FFFFFF] truncate" title={proj.clientName}>
                     {proj.clientName}
                   </td>
                   <td className="py-3.5 px-3">
-                    <span className="inline-block max-w-full truncate capitalize px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[rgba(37,99,235,0.12)] text-[#1E3A8A] border-none">
+                    <span className="inline-block max-w-full truncate capitalize px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[rgba(25,103,158,0.28)] text-[#93C5FD] border-none">
                       {proj.lineOfBusiness || 'Mantenimiento'}
                     </span>
                   </td>
-                  <td className="py-3.5 px-3 font-semibold text-[#1E293B] truncate" title={proj.supervisorName || 'Sin asignar'}>
+                  <td className="py-3.5 px-3 font-semibold text-[#E5E7EB] truncate" title={proj.supervisorName || 'Sin asignar'}>
                     {proj.supervisorName || 'Sin asignar'}
                   </td>
-                  <td className="py-3.5 px-3 text-[#334155] font-semibold text-[11px] whitespace-nowrap leading-tight">
-                    <div>Ini: <span className="font-mono font-bold text-[#0F172A]">{proj.startDate || '-'}</span></div>
-                    <div className="mt-0.5">Fin: <span className="font-mono font-bold text-[#0F172A]">{proj.endDate || '-'}</span></div>
+                  <td className="py-3.5 px-3 text-[#A1A7B3] font-semibold text-[11px] whitespace-nowrap leading-tight">
+                    <div>Ini: <span className="font-mono font-bold text-[#FFFFFF]">{proj.startDate || '-'}</span></div>
+                    <div className="mt-0.5">Fin: <span className="font-mono font-bold text-[#FFFFFF]">{proj.endDate || '-'}</span></div>
                   </td>
-                  <td className="py-3.5 px-3 font-extrabold text-[#0F172A] whitespace-nowrap tabular-nums text-right">
+                  <td className="py-3.5 px-3 font-extrabold text-[#FFFFFF] whitespace-nowrap tabular-nums text-right">
                     {formatCOP(
                       calculateProjectFinancials(proj, tasks.filter((t) => t.projectId === proj.id)).plannedCostPV ||
                         proj.budgetPV ||

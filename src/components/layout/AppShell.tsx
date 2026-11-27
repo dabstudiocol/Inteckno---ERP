@@ -830,16 +830,16 @@ export const AppShell: React.FC<AppShellProps> = ({
                   }}
                   className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all flex items-center justify-between cursor-pointer border-none ${
                     activeModuleId === 'usuarios-ti'
-                      ? 'bg-[rgba(37,99,235,0.22)] text-[#1E3A8A] font-bold'
-                      : 'bg-[rgba(15,23,42,0.08)] text-[#334155] hover:bg-[rgba(15,23,42,0.14)]'
+                      ? 'bg-[#19679E] text-white font-bold'
+                      : 'bg-[#262930] text-[#E5E7EB] hover:bg-[#31353F]'
                   }`}
                 >
                   <div className="flex items-center gap-2.5">
-                    <Shield size={15} className={activeModuleId === 'usuarios-ti' ? 'text-[#1E3A8A]' : 'text-[#475569]'} />
+                    <Shield size={15} className={activeModuleId === 'usuarios-ti' ? 'text-white' : 'text-[#93C5FD]'} />
                     <span>Administración TI</span>
                   </div>
                   <span className={`text-[9px] px-2 py-0.5 rounded-full font-bold border-none ${
-                    activeModuleId === 'usuarios-ti' ? 'bg-[rgba(37,99,235,0.25)] text-[#1E3A8A]' : 'bg-[rgba(15,23,42,0.14)] text-[#475569]'
+                    activeModuleId === 'usuarios-ti' ? 'bg-[#31353F] text-white' : 'bg-[#31353F] text-[#A1A7B3]'
                   }`}>
                     ADMIN
                   </span>
