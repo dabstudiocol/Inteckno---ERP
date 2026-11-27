@@ -10,55 +10,43 @@
   }
 
   :root {
-    color-scheme: light only;
-    --font-sans: 'SF Pro Display', 'SF Pro Text', 'SF Pro', -apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI', Roboto, sans-serif;
-    --font-mono: 'SF Pro Display', 'SF Pro Text', 'SF Pro', -apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI', Roboto, sans-serif;
+    color-scheme: dark;
+    --font-sans: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    --font-mono: 'Helvetica Neue', Helvetica, Arial, sans-serif;
 
-    /* Colores Marca Inteckno High-Tech Aerospace */
-    --itk-primary: #0284C7;
-    --itk-primary-hover: #0369A1;
-    --itk-accent: #F59E0B;
-    --itk-accent-hover: #D97706;
+    /* PALETA OFICIAL DARK MODE (6 COLORES BASE) */
+    --bg-canvas: #23262C;           /* Shadow Grey: Canvas, sidebar, topbar */
+    --bg-surface: #3A3F47;          /* Charcoal Blue: Tarjetas, modales, drawers, inputs */
+    --bg-surface-elevated: #454B54; /* Hover y subcontenedores dentro de surface */
+    --accent-lime: #DDFF55;         /* Lime Yellow: CTA principal, píldora activa, KPI estrella */
+    --accent-orange: #F59B00;       /* Golden Orange: Acción secundaria, alertas, badges */
+    --text-primary: #FFFFFF;        /* White: Títulos, cifras KPI, texto principal */
+    --text-secondary: #D1D5DB;      /* Pale Slate: Subtítulos, etiquetas, placeholders */
+    --text-on-accent: #23262C;      /* Shadow Grey: Texto e íconos OBLIGATORIO sobre lime u orange */
+    --border-subtle: rgba(209, 213, 219, 0.14);
+    --border-focus: #DDFF55;
 
-    /* Superficies Contrastadas Cero-Bordes */
-    --app-bg: #EBF1F8;
-    --sidebar-dark: #050E1D;
-    --sidebar-hover: #0F233F;
-    --card-surface: #FFFFFF;
-
-    /* Jerarquía Tipográfica de Alto Impacto */
-    --text-primary: #050C1A;
-    --text-secondary: #1E293B;
-    --text-tertiary: #334155;
-
-    /* Superficies Tonalizadas Corporativas */
-    --pastel-blue-bg: #DFF0FA;
-    --pastel-blue-border: transparent;
-    --pastel-blue-text: #035388;
-
-    --pastel-purple-bg: #EAE4FD;
-    --pastel-purple-border: transparent;
-    --pastel-purple-text: #432899;
-
-    --pastel-green-bg: #DCF5E6;
-    --pastel-green-border: transparent;
-    --pastel-green-text: #0D5C31;
-
-    --pastel-amber-bg: #FEF0D6;
-    --pastel-amber-border: transparent;
-    --pastel-amber-text: #854400;
+    /* Tokens heredados mapeados a Dark Mode */
+    --app-bg: #23262C;
+    --sidebar-dark: #23262C;
+    --sidebar-hover: #3A3F47;
+    --card-surface: #3A3F47;
+    --itk-primary: #DDFF55;
+    --itk-primary-hover: #ccee44;
+    --itk-accent: #F59B00;
+    --itk-accent-hover: #d98800;
   }
 
-  /* Regla 9 & 15: Disciplina tipográfica única para todo el ERP: SF PRO DISPLAY */
+  /* Disciplina tipográfica global: Helvetica */
   :root, html, body, button, input, select, textarea, div, span, p, h1, h2, h3, h4, h5, h6, label, code, pre, kbd, a, table, tr, th, td, [class] {
-    font-family: 'SF Pro Display', 'SF Pro Text', 'SF Pro', -apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI', Roboto, sans-serif !important;
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif !important;
   }
 
   body {
     font-family: var(--font-sans);
-    background-color: var(--app-bg);
+    background-color: var(--bg-canvas);
     color: var(--text-primary);
-    font-weight: 500;
+    font-weight: 400;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
@@ -66,560 +54,279 @@
     line-height: 1.5;
   }
 
-  /* ==========================================================================
-     SISTEMA TIPOGRÁFICO HIGH-TECH (PESOS FUERTES, TRAZADO NÍTIDO Y CONTRASTE)
-     ========================================================================== */
-
+  /* Escala Tipográfica Uniforme */
   h1, .h1 {
-    font-size: 1.55rem;
-    line-height: 1.15;
-    letter-spacing: -0.03em;
-    font-weight: 900 !important;
-    color: #050C1A;
-  }
-
-  @media (min-width: 768px) {
-    h1, .h1 {
-      font-size: 1.8rem;
-      line-height: 1.15;
-    }
+    font-size: 24px;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    font-weight: 700 !important;
+    color: var(--text-primary);
   }
 
   h2, .h2 {
-    font-size: 1.3rem;
-    line-height: 1.2;
-    letter-spacing: -0.025em;
-    font-weight: 800 !important;
-    color: #050C1A;
+    font-size: 18px;
+    line-height: 1.25;
+    font-weight: 600 !important;
+    color: var(--text-primary);
   }
 
   h3, .h3 {
-    font-size: 1.08rem;
-    line-height: 1.28;
-    letter-spacing: -0.015em;
-    font-weight: 800 !important;
+    font-size: 15px;
+    line-height: 1.3;
+    font-weight: 600 !important;
+    color: var(--text-primary);
   }
 
   h4, .h4 {
-    font-size: 0.95rem;
+    font-size: 13px;
     line-height: 1.35;
-    letter-spacing: -0.01em;
-    font-weight: 700 !important;
+    font-weight: 600 !important;
+    color: var(--text-primary);
   }
 
-  .text-lead {
-    font-size: 1rem;
-    line-height: 1.6;
-    font-weight: 600;
-    color: var(--text-secondary);
-  }
-
-  .text-body {
-    font-size: 0.875rem;
-    line-height: 1.55;
-    font-weight: 500;
-  }
-
-  .text-small {
-    font-size: 0.78rem;
-    line-height: 1.45;
-    font-weight: 600;
-    color: var(--text-secondary);
-  }
-
-  .text-micro {
-    font-size: 0.7rem;
+  th, .uppercase-label {
+    font-size: 11px;
     line-height: 1.3;
-    letter-spacing: 0.03em;
-    font-weight: 700;
+    font-weight: 600 !important;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-secondary);
   }
 
-  .text-overline, th, .uppercase-label {
-    letter-spacing: 0.06em;
-    font-weight: 800 !important;
+  td, .table-cell-text {
+    font-size: 13px;
+    color: var(--text-primary);
   }
 
-  p, .prose-block {
-    max-width: 75ch;
+  .meta-secondary {
+    font-size: 12px;
+    color: var(--text-secondary);
   }
 
-  /* Regla 8: Tabular figures para cifras financieras y números */
-  .tabular-nums, .font-mono, td[class*="text-right"], [class*="tabular"] {
-    font-variant-numeric: tabular-nums;
+  /* Tabular-nums en cifras financieras y métricas */
+  .tabular-nums,
+  [data-numeric="true"],
+  td:has([data-currency]),
+  .kpi-value,
+  .currency-val {
+    font-variant-numeric: tabular-nums !important;
   }
 }
 
 /* ==========================================================================
-   GEOMETRÍA CURVA PROPORCIONAL Y REORGANIZACIÓN VISUAL GLOBAL
+   ESCUDO ANTI-SUPERFICIES BLANCAS Y REGISTRO UNIVERSAL DARK
    ========================================================================== */
-.rounded-md {
-  border-radius: 8px !important;
+
+/* Mapeo universal de contenedores y modales */
+main,
+#root,
+.app-container {
+  background-color: var(--bg-canvas) !important;
+  color: var(--text-primary) !important;
 }
 
-.rounded-lg {
-  border-radius: 11px !important;
-}
-
-.rounded-xl {
-  border-radius: 14px !important;
-}
-
-.rounded-2xl {
-  border-radius: 18px !important;
-}
-
-.rounded-3xl {
-  border-radius: 22px !important;
-}
-
-/* Superficies Interiores Contrastadas (Sin Bordes) */
+/* Superficies claras heredadas forzadas a Charcoal Blue (#3A3F47) */
+main .bg-white,
 main .bg-slate-50,
-main .bg-gray-50 {
-  background-color: #EBF2FA !important;
-}
-
+main .bg-gray-50,
 main .bg-slate-100,
-main .bg-gray-100 {
-  background-color: #DDE8F5 !important;
+main .bg-gray-100,
+.modal-content,
+[role="dialog"] .bg-white,
+[role="dialog"] .bg-slate-50,
+.drawer-content {
+  background-color: var(--bg-surface) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border-subtle) !important;
 }
 
-/* Mayor Grosor y Contraste de Letras en Todo el ERP */
-main .font-normal {
-  font-weight: 500 !important;
+/* Bordes en superficies dark */
+main .border-slate-100,
+main .border-slate-200,
+main .border-slate-300,
+main .border-gray-100,
+main .border-gray-200,
+main .border-gray-300,
+[role="dialog"] .border-slate-200 {
+  border-color: var(--border-subtle) !important;
 }
 
-main .font-medium {
-  font-weight: 600 !important;
-}
-
-main .font-semibold {
-  font-weight: 700 !important;
-}
-
-main .font-bold {
-  font-weight: 800 !important;
-}
-
-main .text-gray-400,
-main .text-slate-400 {
-  color: #475569 !important;
-}
-
-main .text-gray-500,
-main .text-slate-500 {
-  color: #334155 !important;
-}
-
-main .text-gray-600,
-main .text-slate-600 {
-  color: #1E293B !important;
-}
-
-main .text-gray-700,
-main .text-slate-700,
-main .text-gray-800,
+/* Textos oscuros forzados a blanco o slate pálido */
+main .text-slate-900,
 main .text-slate-800,
 main .text-gray-900,
-main .text-slate-900 {
-  color: #050C1A !important;
+main .text-gray-800,
+main .text-black,
+main .text-\[\#050C1A\],
+main .text-\[\#0B1E38\],
+[role="dialog"] .text-slate-900,
+[role="dialog"] .text-gray-900 {
+  color: var(--text-primary) !important;
+}
+
+main .text-slate-700,
+main .text-slate-600,
+main .text-slate-500,
+main .text-gray-700,
+main .text-gray-600,
+main .text-gray-500,
+[role="dialog"] .text-slate-600,
+[role="dialog"] .text-gray-500 {
+  color: var(--text-secondary) !important;
 }
 
 /* ==========================================================================
-   MOTOR UNIVERSAL DE EFECTO HOVER CON CAMBIO DE COLOR EN TODOS LOS BOTONES
+   FORMULARIOS, INPUTS, SELECTS, OPTIONS Y DATEPICKERS
    ========================================================================== */
-button,
-[role="button"] {
-  transition: background-color 0.18s cubic-bezier(0.4, 0, 0.2, 1),
-              background-image 0.18s cubic-bezier(0.4, 0, 0.2, 1),
-              color 0.18s cubic-bezier(0.4, 0, 0.2, 1),
-              transform 0.15s ease !important;
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+textarea,
+select {
+  background-color: var(--bg-surface) !important;
+  color: var(--text-primary) !important;
+  border: 1px solid rgba(209, 213, 219, 0.22) !important;
+  border-radius: 12px;
 }
 
-/* Botones de Marca Primaria */
-.bg-\[\#00668F\],
-.bg-\[\#0284C7\] {
-  background-image: linear-gradient(135deg, #0284C7 0%, #00668F 60%, #035388 100%) !important;
-  background-color: #0284C7 !important;
-  color: #FFFFFF !important;
+select option {
+  background-color: var(--bg-surface) !important;
+  color: var(--text-primary) !important;
 }
 
-/* Efecto Hover Global: TODO botón habilitado cambia de color al pasar el cursor */
-button:not(:disabled):hover,
-[role="button"]:not(:disabled):hover {
-  background-image: linear-gradient(135deg, #0EA5E9 0%, #0284C7 60%, #1D4ED8 100%) !important;
-  background-color: #0284C7 !important;
-  color: #FFFFFF !important;
+input:focus,
+textarea:focus,
+select:focus {
+  outline: none !important;
+  border-color: var(--accent-lime) !important;
+  box-shadow: 0 0 0 2px rgba(221, 255, 85, 0.25) !important;
 }
 
-button:not(:disabled):hover span,
-button:not(:disabled):hover svg,
-[role="button"]:not(:disabled):hover span,
-[role="button"]:not(:disabled):hover svg {
-  color: #FFFFFF !important;
-}
-
-/* Hover especializado para botones primarios azules (cambian a Indigo/Cian Eléctrico intenso) */
-button.bg-\[\#00668F\]:not(:disabled):hover,
-button.bg-\[\#0284C7\]:not(:disabled):hover,
-button[class*="from-\[\#0284C7\]"]:not(:disabled):hover,
-button.bg-sky-600:not(:disabled):hover,
-button.bg-blue-600:not(:disabled):hover {
-  background-image: linear-gradient(135deg, #06B6D4 0%, #2563EB 100%) !important;
-  background-color: #2563EB !important;
-  color: #FFFFFF !important;
-}
-
-/* Hover especializado para botones de Eliminar / Cancelar / Cerrar / Peligro (cambian a Rojo Carmesí) */
-button[class*="rose"]:not(:disabled):hover,
-button[class*="red"]:not(:disabled):hover,
-button[title*="Eliminar"]:not(:disabled):hover,
-button[title*="Borrar"]:not(:disabled):hover,
-button[title*="Descartar"]:not(:disabled):hover,
-button[title*="Cerrar"]:not(:disabled):hover,
-button[title*="Quitar"]:not(:disabled):hover,
-button[title*="Cancelar"]:not(:disabled):hover {
-  background-image: linear-gradient(135deg, #F43F5E 0%, #E11D48 100%) !important;
-  background-color: #E11D48 !important;
-  color: #FFFFFF !important;
-}
-
-/* Hover especializado para botones Esmeralda / Éxito / Confirmación */
-button[class*="emerald"]:not(:disabled):hover,
-button[class*="green"]:not(:disabled):hover {
-  background-image: linear-gradient(135deg, #10B981 0%, #059669 100%) !important;
-  background-color: #059669 !important;
-  color: #FFFFFF !important;
-}
-
-/* Hover especializado para botones Ámbar / Alertas / Favoritos */
-button[class*="amber"]:not(:disabled):hover,
-button[class*="yellow"]:not(:disabled):hover,
-button[class*="orange"]:not(:disabled):hover {
-  background-image: linear-gradient(135deg, #F59E0B 0%, #D97706 100%) !important;
-  background-color: #D97706 !important;
-  color: #FFFFFF !important;
+input::placeholder,
+textarea::placeholder {
+  color: rgba(209, 213, 219, 0.45) !important;
 }
 
 /* ==========================================================================
-   TABLAS MODERNAS SIN BORDES Y PERFECTAMENTE ALINEADAS
+   CABECERAS Y FILAS DE TABLAS EN MODO OSCURO ENTERPRISE
    ========================================================================== */
+
 table {
-  border-collapse: collapse !important;
-  border-spacing: 0 !important;
+  background-color: var(--bg-canvas) !important;
+  color: var(--text-primary) !important;
+  border-collapse: separate !important;
 }
 
+thead,
 thead tr,
-main thead tr,
 table thead tr,
-main table thead tr {
-  background-color: #0B1E38 !important;
+main thead tr {
+  background-color: #2B2F37 !important;
 }
 
+th,
 thead th,
-main thead th,
 table thead th,
-main table thead th,
-thead th *,
-main thead th * {
-  color: #FFFFFF !important;
-  font-weight: 800 !important;
-  letter-spacing: 0.05em !important;
-}
-
-thead th,
-main thead th,
-table thead th,
-main table thead th {
-  padding-top: 11px !important;
-  padding-bottom: 11px !important;
-}
-
-thead th button,
-main thead th button {
-  background-color: transparent !important;
-  color: #FFFFFF !important;
-}
-
-thead th button:hover,
-main thead th button:hover {
-  background-color: rgba(255, 255, 255, 0.18) !important;
-  background-image: none !important;
-}
-
-thead th svg,
-main thead th svg,
-thead th button svg,
-main thead th button svg {
-  stroke: #FFFFFF !important;
-  color: #FFFFFF !important;
-}
-
-thead th button.font-black,
-main thead th button.font-black {
-  background-color: #0284C7 !important;
-  color: #FFFFFF !important;
-}
-
-thead th:first-child {
-  border-top-left-radius: 10px !important;
-  border-bottom-left-radius: 10px !important;
-}
-
-thead th:last-child {
-  border-top-right-radius: 10px !important;
-  border-bottom-right-radius: 10px !important;
+main thead th {
+  background-color: #2B2F37 !important;
+  color: var(--text-secondary) !important;
+  border-bottom: 1px solid var(--border-subtle) !important;
+  font-weight: 600 !important;
+  font-size: 11px !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.04em !important;
 }
 
 tbody tr {
-  background-color: #FFFFFF;
+  background-color: var(--bg-surface) !important;
+  border-bottom: 1px solid var(--border-subtle) !important;
   transition: background-color 0.15s ease;
 }
 
-tbody tr:nth-child(even) {
-  background-color: #F6F9FD;
-}
-
 tbody tr:hover {
-  background-color: #EBF4FF !important;
+  background-color: var(--bg-surface-elevated) !important;
 }
 
-/* Custom scrollbars */
+td {
+  color: var(--text-primary) !important;
+  border-color: var(--border-subtle) !important;
+}
+
+/* ==========================================================================
+   REGLAS ESTRICTAS DE CONTRASTE SOBRE ACENTOS (#DDFF55 Y #F59B00)
+   ========================================================================== */
+
+/* Fondo amarillo lima (#DDFF55) -> Texto e icono en negro Shadow (#23262C) */
+.bg-\[\#DDFF55\],
+.bg-lime-accent,
+[data-accent="lime"] {
+  background-color: var(--accent-lime) !important;
+  color: var(--text-on-accent) !important;
+  font-weight: 700 !important;
+}
+
+.bg-\[\#DDFF55\] *,
+.bg-lime-accent * {
+  color: var(--text-on-accent) !important;
+}
+
+/* Fondo naranja (#F59B00) -> Texto e icono en negro Shadow (#23262C) */
+.bg-\[\#F59B00\],
+.bg-orange-accent,
+[data-accent="orange"] {
+  background-color: var(--accent-orange) !important;
+  color: var(--text-on-accent) !important;
+  font-weight: 700 !important;
+}
+
+.bg-\[\#F59B00\] *,
+.bg-orange-accent * {
+  color: var(--text-on-accent) !important;
+}
+
+/* Píldoras activas de navegación y tabs */
+.pill-active,
+button[data-state="active"],
+.nav-pill-active {
+  background-color: var(--accent-lime) !important;
+  color: var(--text-on-accent) !important;
+  font-weight: 700 !important;
+  border-radius: 9999px !important;
+}
+
+.pill-active *,
+.nav-pill-active * {
+  color: var(--text-on-accent) !important;
+}
+
+/* Redondeo Generoso para Tarjetas */
+.rounded-card,
+.card-bento {
+  border-radius: 20px !important;
+}
+
+/* Botones con transición fluida */
+button,
+[role="button"] {
+  transition: background-color 0.18s cubic-bezier(0.4, 0, 0.2, 1),
+              color 0.18s cubic-bezier(0.4, 0, 0.2, 1),
+              transform 0.12s ease !important;
+}
+
+/* Scrollbar estilizado en dark */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
+
 ::-webkit-scrollbar-track {
-  background: transparent;
+  background: var(--bg-canvas);
 }
+
 ::-webkit-scrollbar-thumb {
-  background: #94A3B8;
-  border-radius: 9999px;
+  background: var(--bg-surface-elevated);
+  border-radius: 4px;
 }
+
 ::-webkit-scrollbar-thumb:hover {
-  background: #64748B;
-}
-
-/* Glassmorphism sutil y nítido */
-.glass-subtle {
-  background: rgba(255, 255, 255, 0.94);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-}
-
-/* ==========================================================================
-   REGLA MAESTRA: CERO SOMBREADOS Y CERO BORDES EN ABSOLUTAMENTE TODO EL ERP
-   ========================================================================== */
-*, *::before, *::after, [class*="shadow"], [class*="shadow-"] {
-  box-shadow: none !important;
-  text-shadow: none !important;
-  -webkit-box-shadow: none !important;
-}
-
-.device-frame-shadow,
-.card-soft-shadow {
-  box-shadow: none !important;
-  -webkit-box-shadow: none !important;
-}
-
-*,
-*::before,
-*::after,
-input,
-select,
-textarea,
-button,
-[class*="border"],
-[class*="divide-"] > *,
-[class*="divide"] > *,
-[class*="ring-"],
-div,
-span,
-p,
-table,
-tr,
-td,
-th,
-header,
-footer,
-nav,
-aside,
-section,
-article {
-  border: 0 none transparent !important;
-  border-width: 0px !important;
-  border-top-width: 0px !important;
-  border-bottom-width: 0px !important;
-  border-left-width: 0px !important;
-  border-right-width: 0px !important;
-  border-style: none !important;
-  border-top-style: none !important;
-  border-bottom-style: none !important;
-  border-left-style: none !important;
-  border-right-style: none !important;
-  border-color: transparent !important;
-  outline: none !important;
-}
-
-/* Campos de formulario curvos, sin bordes, con foco azul celeste visible sobre fondos blancos */
-input:not([type="checkbox"]):not([type="radio"]),
-select,
-textarea {
-  border: 0 !important;
-  border-width: 0 !important;
-  border-style: none !important;
-  outline: none !important;
-  background-color: #E3EDF8;
-  border-radius: 16px !important;
-  vertical-align: middle;
-  color: #050C1A;
-  font-weight: 600;
-  transition: background-color 0.15s ease, color 0.15s ease;
-}
-
-input:not([type="checkbox"]):not([type="radio"]):focus,
-select:focus,
-textarea:focus {
-  background-color: #CFE6FC !important;
-  color: #03152E !important;
-  box-shadow: none !important;
-}
-
-/* Manejo explícito de Login e inputs con autofill del navegador */
-.login-input,
-.login-input:focus {
-  background-color: #FFFFFF !important;
-  color: #050C1A !important;
-  -webkit-text-fill-color: #050C1A !important;
-}
-
-/* Ocultar iconos nativos de revelar contraseña de Edge/IE y Chrome para evitar doble ojo y superposición azul */
-.login-input::-ms-reveal,
-.login-input::-ms-clear {
-  display: none !important;
-}
-
-.login-input::-webkit-credentials-auto-fill-button {
-  visibility: hidden !important;
-  pointer-events: none !important;
-  position: absolute !important;
-  right: 0 !important;
-}
-
-.login-input:-webkit-autofill,
-.login-input:-webkit-autofill:hover,
-.login-input:-webkit-autofill:focus,
-.login-input:-webkit-autofill:active {
-  -webkit-box-shadow: 0 0 0 1000px #FFFFFF inset !important;
-  box-shadow: 0 0 0 1000px #FFFFFF inset !important;
-  -webkit-text-fill-color: #050C1A !important;
-  transition: background-color 5000s ease-in-out 0s;
-}
-
-/* Erradicación total de elementos <hr> */
-hr {
-  display: none !important;
-}
-
-/* Bloqueo Estricto de Desborde Horizontal en Pantallas Móviles */
-html,
-body,
-#root {
-  max-width: 100vw !important;
-  width: 100% !important;
-  overflow-x: hidden !important;
-}
-
-/* Pastillas, Badges y Etiquetas: En escritorio mantienen nowrap, pero en pantallas pequeñas permiten ajuste flexible si es necesario */
-span.badge,
-span.pill,
-.badge,
-.pill,
-span[class*="badge"]:not(.hidden):not([class*="hidden"]),
-span[class*="rounded-full"]:not(.hidden):not([class*="hidden"]):not([class*="h-"]):not([role="progressbar"]) {
-  white-space: nowrap !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  line-height: 1 !important;
-  flex-shrink: 0 !important;
-  font-weight: 800 !important;
-}
-
-@media (max-width: 640px) {
-  span[class*="badge"]:not([class*="shrink-0"]),
-  span[class*="rounded-full"]:not([class*="shrink-0"]):not([class*="h-"]):not([role="progressbar"]) {
-    white-space: normal !important;
-    word-break: break-word !important;
-  }
-}
-
-/* Barras de Progreso e Indicadores de Avance */
-.progress-track,
-.progress-bar,
-[role="progressbar"] {
-  display: block !important;
-  justify-content: flex-start !important;
-  align-items: stretch !important;
-  text-align: left !important;
-  position: relative !important;
-}
-
-/* ==========================================================================
-   DENSIDAD DE FILAS Y TABLAS (CÓMODA vs COMPACTA)
-   ========================================================================== */
-html[data-density="compact"] table th {
-  padding-top: 6px !important;
-  padding-bottom: 6px !important;
-  padding-left: 10px !important;
-  padding-right: 10px !important;
-  font-size: 10.5px !important;
-  line-height: 1.2 !important;
-}
-
-html[data-density="compact"] table td {
-  padding-top: 6px !important;
-  padding-bottom: 6px !important;
-  padding-left: 10px !important;
-  padding-right: 10px !important;
-  font-size: 11px !important;
-  line-height: 1.25 !important;
-}
-
-html[data-density="compact"] table tr {
-  height: 36px !important;
-}
-
-html[data-density="comfortable"] table th {
-  padding-top: 12px !important;
-  padding-bottom: 12px !important;
-  padding-left: 16px !important;
-  padding-right: 16px !important;
-  font-size: 11px !important;
-}
-
-html[data-density="comfortable"] table td {
-  padding-top: 12px !important;
-  padding-bottom: 12px !important;
-  padding-left: 16px !important;
-  padding-right: 16px !important;
-  font-size: 12.5px !important;
-}
-
-html[data-density="comfortable"] table tr {
-  height: 50px !important;
-}
-
-/* ==========================================================================
-   ESCALA DE FUENTE GLOBAL (ACCESIBILIDAD Y PERSONALIZACIÓN)
-   ========================================================================== */
-html[data-font-size="normal"] {
-  font-size: 100%;
-}
-
-html[data-font-size="large"] {
-  font-size: 106.25%;
-}
-
-html[data-font-size="larger"] {
-  font-size: 112.5%;
+  background: rgba(209, 213, 219, 0.3);
 }

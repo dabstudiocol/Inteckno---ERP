@@ -20,7 +20,7 @@ const MOCK_M365_TENANT_USERS: M365TenantUser[] = [
     userPrincipalName: 'sistemas@inteckno.com',
     jobTitle: 'Administrador de Sistemas & TI',
     department: 'Sistemas y Tecnología',
-    mobilePhone: '+57 300 000 0000',
+    mobilePhone: '',
     accountEnabled: true,
   },
   {

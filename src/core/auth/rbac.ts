@@ -342,10 +342,11 @@ export function getUserAccessibleAreas(role: UserRole): AreaInfo[] {
 }
 
 export function canUserAccessModule(role: UserRole, moduleId: string): boolean {
+  if ((role as string) === 'admin_sistemas') return true;
   const canonicalId = resolveCanonicalModuleId(moduleId);
   if (canonicalId === 'perfil') return true;
-  if (canonicalId === 'usuarios-ti' && role === 'admin_sistemas') return true;
-  if (canonicalId === 'saldos-iniciales' && role === 'admin_sistemas') return true;
+  if (canonicalId === 'usuarios-ti' && (role as string) === 'admin_sistemas') return true;
+  if (canonicalId === 'saldos-iniciales' && (role as string) === 'admin_sistemas') return true;
   return getEffectiveModulePermission(role, canonicalId) !== 'none';
 }
 
@@ -630,6 +631,7 @@ export async function saveCustomRbacMatrix(
 }
 
 export function getEffectiveModulePermission(role: UserRole, moduleId: string): PermissionLevel {
+  if ((role as string) === 'admin_sistemas') return 'admin';
   const canonicalId = resolveCanonicalModuleId(moduleId);
   const custom = getCustomRbacMatrix();
   if (custom[role] && custom[role][canonicalId]) {

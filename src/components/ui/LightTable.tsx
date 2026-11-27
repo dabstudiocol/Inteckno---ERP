@@ -32,17 +32,17 @@ export function LightTable<T>({
 }: LightTableProps<T>) {
   if (data.length === 0) {
     return (
-      <div className="p-8 text-center bg-[#EBF2FA] rounded-3xl space-y-1.5">
-        <p className="text-xs sm:text-sm text-[#050C1A] font-black">{emptyMessage}</p>
+      <div className="p-8 text-center bg-[#3A3F47] border border-[rgba(209,213,219,0.14)] rounded-3xl space-y-1.5">
+        <p className="text-xs sm:text-sm text-white font-bold">{emptyMessage}</p>
         {emptySubtitle && (
-          <p className="text-xs text-[#334155] font-semibold max-w-sm mx-auto">{emptySubtitle}</p>
+          <p className="text-xs text-[#D1D5DB] font-medium max-w-sm mx-auto">{emptySubtitle}</p>
         )}
         {emptyAction && (
           <div className="pt-2.5">
             <button
               type="button"
               onClick={emptyAction.onClick}
-              className="px-4 py-2 rounded-2xl bg-gradient-to-r from-[#0284C7] to-[#035388] hover:opacity-95 text-white text-xs font-black transition-all inline-flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-2 rounded-full bg-[#DDFF55] hover:bg-[#ccee44] text-[#23262C] text-xs font-bold transition-all inline-flex items-center gap-1.5 cursor-pointer"
             >
               <span>{emptyAction.label}</span>
             </button>
@@ -66,8 +66,8 @@ export function LightTable<T>({
             <div
               key={key}
               onClick={() => onRowClick && onRowClick(item)}
-              className={`bg-[#EBF2FA] rounded-2xl p-4 space-y-2.5 transition-colors ${
-                onRowClick ? 'cursor-pointer active:bg-[#DCE9F8]' : ''
+              className={`bg-[#3A3F47] border border-[rgba(209,213,219,0.14)] rounded-2xl p-4 space-y-2.5 transition-colors ${
+                onRowClick ? 'cursor-pointer active:bg-[#454B54]' : ''
               }`}
             >
               <div className="flex items-center justify-between gap-2.5">
@@ -85,10 +85,10 @@ export function LightTable<T>({
                 <div className="pt-2 grid grid-cols-2 gap-2.5 text-xs">
                   {middleCols.map((col) => (
                     <div key={col.key} className={`min-w-0 ${col.align === 'center' ? 'text-center' : col.align === 'right' ? 'text-right' : 'text-left'}`}>
-                      <span className="text-[10px] text-[#334155] block font-black uppercase tracking-wider">
+                      <span className="text-[10px] text-[#D1D5DB] block font-bold uppercase tracking-wider">
                         {col.header}
                       </span>
-                      <div className="mt-0.5 truncate text-[#050C1A] font-bold">
+                      <div className="mt-0.5 truncate text-white font-medium">
                         {col.render ? col.render(item) : (item as any)[col.key]}
                       </div>
                     </div>
@@ -101,14 +101,14 @@ export function LightTable<T>({
       </div>
 
       {/* VISTA TABLET & DESKTOP (>= 768px): Tabla Capsule Enterprise */}
-      <div className="hidden md:block w-full max-w-full min-w-0 overflow-x-auto rounded-2xl bg-white p-3">
+      <div className="hidden md:block w-full max-w-full min-w-0 overflow-x-auto rounded-2xl bg-[#3A3F47] border border-[rgba(209,213,219,0.14)] p-3">
         <table className="w-full text-left min-w-full">
           <thead>
             <tr>
               {columns.map((col) => (
                 <th
                   key={col.key}
-                  className={`py-3 px-3 text-[11px] font-black text-white uppercase tracking-wider ${
+                  className={`py-3 px-3 text-[11px] font-bold text-[#D1D5DB] uppercase tracking-wider ${
                     col.align === 'right' ? 'text-right' : col.align === 'center' ? 'text-center' : 'text-left'
                   } ${col.className || ''}`}
                 >
@@ -124,14 +124,14 @@ export function LightTable<T>({
                 <tr
                   key={key}
                   onClick={() => onRowClick && onRowClick(item)}
-                  className={`group transition-colors duration-150 hover:bg-[#EBF4FF] ${
+                  className={`group transition-colors duration-150 hover:bg-[#454B54] ${
                     onRowClick ? 'cursor-pointer' : ''
                   }`}
                 >
                   {columns.map((col) => (
                     <td
                       key={col.key}
-                      className={`py-3 px-3 text-xs font-bold text-[#0F172A] align-middle ${
+                      className={`py-3 px-3 text-xs font-medium text-white align-middle ${
                         col.align === 'right' ? 'text-right' : col.align === 'center' ? 'text-center' : 'text-left'
                       } ${col.className || ''}`}
                     >

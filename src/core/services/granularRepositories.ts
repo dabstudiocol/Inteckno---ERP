@@ -22,6 +22,7 @@ import {
 } from 'firebase/firestore';
 import { getFirebaseDb } from './firebaseClient';
 import { createSystemBackup } from './backupService';
+import { stripUndefinedDeep } from './firestoreClient';
 
 export const GRANULAR_COLLECTIONS = {
   // Proyectos & Finanzas
@@ -83,7 +84,8 @@ const lastSyncedHashes: Record<string, Record<string, string>> = {};
 const lastCollectionSyncAt: Record<string, number> = {};
 
 function sanitizePayload<T extends Record<string, any>>(obj: T): Record<string, any> {
-  const clean = JSON.parse(JSON.stringify(obj)) as Record<string, any>;
+  const stripped = stripUndefinedDeep(obj);
+  const clean = JSON.parse(JSON.stringify(stripped)) as Record<string, any>;
   if ('password' in clean) delete clean.password;
   return clean;
 }

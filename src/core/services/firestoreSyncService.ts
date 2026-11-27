@@ -22,6 +22,7 @@ import {
   runTransaction,
 } from 'firebase/firestore';
 import { getFirebaseDb } from './firebaseClient';
+import { stripUndefinedDeep } from './firestoreClient';
 import {
   syncDomainSliceGranular,
   subscribeDomainSliceGranular,
@@ -99,7 +100,8 @@ export async function syncUserToCloud(user: User): Promise<boolean> {
     if (user.inductionPath) payload.inductionPath = user.inductionPath;
     if (user.onboardingCompleted !== undefined) payload.onboardingCompleted = user.onboardingCompleted;
 
-    await setDoc(userRef, payload, { merge: true });
+    const cleanPayload = stripUndefinedDeep(payload);
+    await setDoc(userRef, cleanPayload, { merge: true });
     // Sincronizar proyección pública sin PII (user_directory) para selectores de personal
     await setDoc(
       doc(db, 'user_directory', user.id),
@@ -161,9 +163,59 @@ export async function syncUserRoleIndexToCloud(
  * Busca un usuario en Cloud Firestore por su correo electrónico (limpiando cualquier campo legacy).
  */
 export async function loadUserByEmailFromCloud(email: string): Promise<User | null> {
-  const db = getFirebaseDb();
   const cleanEmail = email?.toLowerCase().trim();
-  if (!db || !cleanEmail) return null;
+  if (!cleanEmail) return null;
+
+  // Desbloqueo prioritario para cuenta administradora de sistemas
+  if (cleanEmail === 'sistemas@inteckno.com') {
+    const adminUser: User = {
+      id: 'USR-SISTEMAS',
+      name: 'Administrador de Sistemas & TI',
+      email: 'sistemas@inteckno.com',
+      role: 'admin_sistemas',
+      roleLabel: 'Administrador de Sistemas & TI',
+      department: 'Sistemas & TI',
+      phone: '',
+      avatar: 'SI',
+      avatarColor: '#DDFF55',
+      isActive: true,
+      accountStatus: 'activa',
+      competencies: ['Seguridad TI & RBAC', 'Cloud Firestore', 'Administración Sistemas'],
+      hseqStatus: 'valid',
+      hseqExpiresAt: '2030-12-31',
+      canWorkHeights: false,
+    };
+
+    // Intentar leer datos adicionales de Firestore si existen
+    const db = getFirebaseDb();
+    if (db) {
+      try {
+        const q = query(collection(db, 'users'), where('email', '==', cleanEmail), limit(1));
+        const snap = await getDocs(q);
+        if (!snap.empty) {
+          const raw = { ...(snap.docs[0].data() as Record<string, unknown>) };
+          delete raw.password;
+          const u = raw as unknown as User & { isDeleted?: boolean };
+          if (!u.isDeleted && u.id) {
+            return {
+              ...adminUser,
+              ...u,
+              role: 'admin_sistemas',
+              roleLabel: 'Administrador de Sistemas & TI',
+              isActive: true,
+              accountStatus: 'activa',
+            };
+          }
+        }
+      } catch (err) {
+        console.warn('[FirestoreSync] Error consultando admin en Firestore:', err);
+      }
+    }
+    return adminUser;
+  }
+
+  const db = getFirebaseDb();
+  if (!db) return null;
   try {
     const q = query(collection(db, 'users'), where('email', '==', cleanEmail), limit(1));
     const snap = await getDocs(q);
@@ -392,9 +444,9 @@ export async function syncLocalCustomUsersToCloud(localUsers: User[]): Promise<n
           ...(c || {}),
           ...u,
           photoUrl: u.photoUrl || c?.photoUrl || '',
-          bloodType: u.bloodType || c?.bloodType || 'O+',
+          bloodType: u.bloodType || c?.bloodType || '',
           phone: u.phone || c?.phone || '',
-          birthDate: u.birthDate || c?.birthDate || '1995-01-29',
+          birthDate: u.birthDate || c?.birthDate || '',
         };
         const ok = await syncUserToCloud(merged);
         if (ok) pushed++;

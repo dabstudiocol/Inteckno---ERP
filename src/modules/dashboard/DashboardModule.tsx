@@ -206,60 +206,60 @@ export const DashboardModule: React.FC = () => {
   return (
     <div className="space-y-4 sm:space-y-5 animate-in fade-in duration-200">
       
-      {/* Saludo Personalizado y Resumen de Estado en Isla Blanca */}
-      <div className="bg-white rounded-3xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      {/* Saludo Personalizado y Resumen de Estado en Superficie #3A3F47 */}
+      <div className="bg-[#3A3F47] border border-[rgba(209,213,219,0.14)] rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h2 className="text-xl sm:text-2xl font-black text-[#050C1A] tracking-tight">
+          <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
             Hola, {currentUser.name.split(' ')[0]} 👋
           </h2>
-          <p className="text-xs sm:text-sm text-[#334155] font-bold mt-0.5">
+          <p className="text-xs sm:text-sm text-[#D1D5DB] font-medium mt-0.5">
             {currentUser.roleLabel} • Aquí está tu panorama y prioridades operativas para hoy.
           </p>
         </div>
 
         {/* Chip de Única Fuente de Verdad */}
         <div className="flex items-center gap-2 flex-wrap self-start sm:self-auto">
-          <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-[#DCF5E6] text-[#0D5C31] text-xs font-extrabold">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 animate-pulse" />
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#23262C] text-[#DDFF55] border border-[rgba(209,213,219,0.14)] text-xs font-bold">
+            <span className="w-2 h-2 rounded-full bg-[#DDFF55] animate-pulse" />
             <span>Única Fuente de Verdad Conectada</span>
           </div>
 
           <button
             onClick={() => setIsBackupsModalOpen(true)}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-gradient-to-r from-[#041022] to-[#0284C7] text-white hover:opacity-95 text-xs font-extrabold transition-all cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#DDFF55] text-[#23262C] hover:bg-[#ccee44] text-xs font-bold transition-all cursor-pointer"
             title="Ver instantáneas de respaldo y puntos de control (Regla 14)"
           >
-            <ShieldCheck size={15} className="text-cyan-300" />
+            <ShieldCheck size={15} className="text-[#23262C]" />
             <span>Guardián de Datos</span>
           </button>
         </div>
       </div>
 
-      {/* SECCIÓN EJECUTIVA: EBITDA CORPORATIVO Y CASCADA DE RENTABILIDAD */}
-      <div className="bg-gradient-to-br from-[#041022] via-[#071D3B] to-[#026AA7] text-white rounded-3xl p-5 sm:p-6 space-y-4">
+      {/* SECCIÓN EJECUTIVA: EBITDA CORPORATIVO Y CASCADA DE RENTABILIDAD EN TEMA DARK */}
+      <div className="bg-[#3A3F47] border border-[rgba(209,213,219,0.14)] text-white rounded-2xl p-5 sm:p-6 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2">
           <div className="flex items-center gap-3">
-            <div className="p-3 rounded-2xl bg-white/15 text-cyan-300">
-              <Coins size={24} />
+            <div className="p-3 rounded-full bg-[#23262C] text-[#DDFF55]">
+              <Coins size={22} />
             </div>
             <div>
               <div className="flex items-center gap-2.5 flex-wrap">
-                <h3 className="text-base sm:text-xl font-black tracking-tight text-white">EBITDA & Desempeño Operacional</h3>
-                <span className="text-[10.5px] font-black px-3 py-1 rounded-full bg-emerald-400 text-[#041022]">
+                <h3 className="text-base sm:text-xl font-bold tracking-tight text-white">EBITDA & Desempeño Operacional</h3>
+                <span className="text-[10.5px] font-bold px-3 py-1 rounded-full bg-[#DDFF55] text-[#23262C]">
                   Margen {ebitdaMarginPercent.toFixed(1)}%
                 </span>
               </div>
-              <p className="text-xs font-semibold text-sky-200 mt-0.5">
-                Utilidad Operacional antes de impuestos, depreciaciones y amortizaciones consolidada en tiempo real.
+              <p className="text-xs text-[#D1D5DB] mt-0.5">
+                Utilidad Operacional consolidada en tiempo real.
               </p>
             </div>
           </div>
 
-          <div className={`text-right px-3.5 py-2 rounded-2xl self-start sm:self-auto ${isFallbackTrm ? 'bg-amber-500/25 border border-amber-300/40' : 'bg-black/25'}`}>
-            <span className="text-[11px] text-sky-200 block font-bold">
-              {isFallbackTrm ? '⚠️ TRM Referencia (Sin sincronizar):' : 'TRM Aplicada:'} {formatCOP(trm)}
+          <div className={`text-right px-3.5 py-2 rounded-xl self-start sm:self-auto bg-[#23262C] border border-[rgba(209,213,219,0.14)]`}>
+            <span className="text-[11px] text-[#D1D5DB] block font-medium">
+              {isFallbackTrm ? 'TRM Referencia:' : 'TRM Aplicada:'} {formatCOP(trm)}
             </span>
-            <span className={`text-xs font-black ${isFallbackTrm ? 'text-amber-200' : 'text-emerald-300'}`}>
+            <span className={`text-xs font-bold text-[#DDFF55]`}>
               1 USD = ${trm.toLocaleString('es-CO')} COP
             </span>
           </div>
@@ -267,145 +267,210 @@ export const DashboardModule: React.FC = () => {
 
         {/* Rejilla de Métricas EBITDA */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <div className="p-4 rounded-2xl bg-white/10 space-y-1">
-            <span className="text-[11px] font-extrabold text-sky-200 uppercase tracking-wider block">EBITDA Consolidado</span>
-            <div className="text-lg sm:text-2xl font-black text-white">{formatCOP(ebitdaCOP)}</div>
-            <div className="text-xs text-emerald-300 font-extrabold">{formatUSD(ebitdaUSD)}</div>
+          <div className="p-4 rounded-xl bg-[#23262C] border border-[rgba(209,213,219,0.14)] space-y-1">
+            <span className="text-[11px] font-bold text-[#D1D5DB] uppercase tracking-wider block">EBITDA Consolidado</span>
+            <div className="text-lg sm:text-2xl font-bold text-white tabular-nums">{formatCOP(ebitdaCOP)}</div>
+            <div className="text-xs text-[#DDFF55] font-bold">{formatUSD(ebitdaUSD)}</div>
           </div>
 
-          <div className="p-4 rounded-2xl bg-white/10 space-y-1">
-            <span className="text-[11px] font-extrabold text-sky-200 uppercase tracking-wider block">Ingresos Operacionales</span>
-            <div className="text-lg sm:text-2xl font-black text-cyan-300">{formatCOP(effectiveRevenueCOP)}</div>
-            <div className="text-[11px] font-semibold text-sky-200">
+          <div className="p-4 rounded-xl bg-[#23262C] border border-[rgba(209,213,219,0.14)] space-y-1">
+            <span className="text-[11px] font-bold text-[#D1D5DB] uppercase tracking-wider block">Ingresos Operacionales</span>
+            <div className="text-lg sm:text-2xl font-bold text-[#DDFF55] tabular-nums">{formatCOP(effectiveRevenueCOP)}</div>
+            <div className="text-[11px] text-[#D1D5DB]">
               {totalInvoicedRevenueCOP > 0 ? 'Facturación expedida DIAN' : 'Base contractual proyectos'}
             </div>
           </div>
 
-          <div className="p-4 rounded-2xl bg-white/10 space-y-1">
-            <span className="text-[11px] font-extrabold text-sky-200 uppercase tracking-wider block">Costos Directos (COGS)</span>
-            <div className="text-lg sm:text-2xl font-black text-rose-300">{formatCOP(totalDirectCostsCOP)}</div>
-            <div className="text-[11px] font-semibold text-sky-200">Materiales + M.O. Ley 2101 + Equipos</div>
+          <div className="p-4 rounded-xl bg-[#23262C] border border-[rgba(209,213,219,0.14)] space-y-1">
+            <span className="text-[11px] font-bold text-[#D1D5DB] uppercase tracking-wider block">Costos Directos (COGS)</span>
+            <div className="text-lg sm:text-2xl font-bold text-[#F59B00] tabular-nums">{formatCOP(totalDirectCostsCOP)}</div>
+            <div className="text-[11px] text-[#D1D5DB]">Materiales + M.O. Ley 2101 + Equipos</div>
           </div>
 
-          <div className="p-4 rounded-2xl bg-white/10 space-y-1">
-            <span className="text-[11px] font-extrabold text-sky-200 uppercase tracking-wider block">Utilidad Bruta ({grossMarginPercent.toFixed(1)}%)</span>
-            <div className="text-lg sm:text-2xl font-black text-amber-300">{formatCOP(grossProfitCOP)}</div>
-            <div className="text-[11px] font-semibold text-sky-200">OPEX: -{formatCOP(totalOperatingExpensesCOP)}</div>
+          <div className="p-4 rounded-xl bg-[#23262C] border border-[rgba(209,213,219,0.14)] space-y-1">
+            <span className="text-[11px] font-bold text-[#D1D5DB] uppercase tracking-wider block">Utilidad Bruta ({grossMarginPercent.toFixed(1)}%)</span>
+            <div className="text-lg sm:text-2xl font-bold text-white tabular-nums">{formatCOP(grossProfitCOP)}</div>
+            <div className="text-[11px] text-[#D1D5DB]">OPEX: -{formatCOP(totalOperatingExpensesCOP)}</div>
           </div>
         </div>
 
         {/* Cascada de Margen Operacional (Waterfall Bridge) */}
-        <div className="p-4 rounded-2xl bg-black/25 space-y-2.5">
-          <span className="text-[11px] font-black text-cyan-200 uppercase tracking-widest block">
+        <div className="p-4 rounded-xl bg-[#23262C] border border-[rgba(209,213,219,0.14)] space-y-2.5">
+          <span className="text-[11px] font-bold text-[#DDFF55] uppercase tracking-widest block">
             Cascada Financiera de Margen (Waterfall Bridge)
           </span>
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-center text-xs">
-            <div className="p-2.5 rounded-2xl bg-sky-950/80">
-              <span className="text-[10px] text-sky-300 font-extrabold block">1. Ingresos</span>
-              <span className="font-black text-white text-xs">{formatCOP(effectiveRevenueCOP)}</span>
-              <span className="text-[9.5px] text-sky-400 font-bold block mt-0.5">100.0%</span>
+            <div className="p-2.5 rounded-xl bg-[#3A3F47] border border-[rgba(209,213,219,0.14)]">
+              <span className="text-[10px] text-[#D1D5DB] font-bold block">1. Ingresos</span>
+              <span className="font-bold text-white text-xs tabular-nums">{formatCOP(effectiveRevenueCOP)}</span>
+              <span className="text-[9.5px] text-[#DDFF55] font-bold block mt-0.5">100.0%</span>
             </div>
-            <div className="p-2.5 rounded-2xl bg-rose-950/80">
-              <span className="text-[10px] text-rose-300 font-extrabold block">2. (-) COGS Directo</span>
-              <span className="font-black text-rose-200 text-xs">-{formatCOP(totalDirectCostsCOP)}</span>
-              <span className="text-[9.5px] text-rose-400 font-bold block mt-0.5">
+            <div className="p-2.5 rounded-xl bg-[#3A3F47] border border-[rgba(209,213,219,0.14)]">
+              <span className="text-[10px] text-[#D1D5DB] font-bold block">2. (-) COGS Directo</span>
+              <span className="font-bold text-[#F59B00] text-xs tabular-nums">-{formatCOP(totalDirectCostsCOP)}</span>
+              <span className="text-[9.5px] text-[#F59B00] font-bold block mt-0.5">
                 {effectiveRevenueCOP > 0 ? `-${((totalDirectCostsCOP / effectiveRevenueCOP) * 100).toFixed(1)}%` : '0%'}
               </span>
             </div>
-            <div className="p-2.5 rounded-2xl bg-amber-950/80">
-              <span className="text-[10px] text-amber-300 font-extrabold block">3. (=) Utilidad Bruta</span>
-              <span className="font-black text-amber-200 text-xs">{formatCOP(grossProfitCOP)}</span>
-              <span className="text-[9.5px] text-amber-400 font-bold block mt-0.5">{grossMarginPercent.toFixed(1)}%</span>
+            <div className="p-2.5 rounded-xl bg-[#3A3F47] border border-[rgba(209,213,219,0.14)]">
+              <span className="text-[10px] text-[#D1D5DB] font-bold block">3. (=) Utilidad Bruta</span>
+              <span className="font-bold text-white text-xs tabular-nums">{formatCOP(grossProfitCOP)}</span>
+              <span className="text-[9.5px] text-[#DDFF55] font-bold block mt-0.5">{grossMarginPercent.toFixed(1)}%</span>
             </div>
-            <div className="p-2.5 rounded-2xl bg-purple-950/80">
-              <span className="text-[10px] text-purple-300 font-extrabold block">4. (-) Gastos OPEX</span>
-              <span className="font-black text-purple-200 text-xs">-{formatCOP(totalOperatingExpensesCOP)}</span>
-              <span className="text-[9.5px] text-purple-400 font-bold block mt-0.5">
+            <div className="p-2.5 rounded-xl bg-[#3A3F47] border border-[rgba(209,213,219,0.14)]">
+              <span className="text-[10px] text-[#D1D5DB] font-bold block">4. (-) Gastos OPEX</span>
+              <span className="font-bold text-[#F59B00] text-xs tabular-nums">-{formatCOP(totalOperatingExpensesCOP)}</span>
+              <span className="text-[9.5px] text-[#F59B00] font-bold block mt-0.5">
                 {effectiveRevenueCOP > 0 ? `-${((totalOperatingExpensesCOP / effectiveRevenueCOP) * 100).toFixed(1)}%` : '0%'}
               </span>
             </div>
-            <div className="p-2.5 rounded-2xl bg-emerald-950/80 col-span-2 sm:col-span-1">
-              <span className="text-[10px] text-emerald-300 font-extrabold block">5. (=) EBITDA</span>
-              <span className="font-black text-emerald-200 text-xs">{formatCOP(ebitdaCOP)}</span>
-              <span className="text-[9.5px] text-emerald-400 block mt-0.5 font-black">{ebitdaMarginPercent.toFixed(1)}%</span>
+            <div className="p-2.5 rounded-xl bg-[#3A3F47] border border-[rgba(209,213,219,0.14)] col-span-2 sm:col-span-1">
+              <span className="text-[10px] text-[#D1D5DB] font-bold block">5. (=) EBITDA</span>
+              <span className="font-bold text-[#DDFF55] text-xs tabular-nums">{formatCOP(ebitdaCOP)}</span>
+              <span className="text-[9.5px] text-[#DDFF55] block mt-0.5 font-bold">{ebitdaMarginPercent.toFixed(1)}%</span>
             </div>
           </div>
         </div>
       </div>
 
-      {/* FILA 1: Tarjetas con Colores Pastel Suaves (Rejilla 2x2 en móvil, 4 columnas en desktop) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
-        {/* Tarjeta 1: Proyectos Activos (Pastel Azul) */}
-        <PastelMetricCard
-          color="blue"
-          label="Proyectos Activos"
-          value={activeProjects.length}
-          subtitle={activeProjects.length > 0 ? `${activeProjects.length} proyecto(s) en ejecución activa` : 'Sin proyectos activos en ejecución'}
-          icon={<FolderKanban size={17} className="text-[#00668F]" />}
-          badgeText={`SPI ${avgSpi}`}
-          trendData={projects.length > 0 ? [] : [0, 0, 0]}
-          onClick={() => setActiveModule('projects')}
-        />
+      {/* FILA 1: Bento Grid Asimétrico: 1 Protagonista en #DDFF55 + 3 Complementarias en #3A3F47 */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        {/* TARJETA 1 PROTAGONISTA: Margen / Rentabilidad del Portafolio (#DDFF55) */}
+        <div
+          onClick={() => setActiveModule('tableros')}
+          className="relative p-5 rounded-2xl bg-[#DDFF55] text-[#23262C] cursor-pointer flex flex-col justify-between overflow-hidden min-h-[140px] hover:-translate-y-0.5 transition-all shadow-md"
+        >
+          <div className="flex items-center justify-between mb-1">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#23262C]">
+              Margen de Portafolio
+            </span>
+            <div className="w-8 h-8 rounded-full bg-[#23262C] text-[#DDFF55] flex items-center justify-center shrink-0">
+              <TrendingUp size={16} />
+            </div>
+          </div>
 
-        {/* Tarjeta 2: Eficiencia de Costo (Pastel Lavanda) */}
-        <PastelMetricCard
-          color="purple"
-          label="Eficiencia de Costos"
-          value={`CPI ${avgCpi}`}
-          subtitle={projects.length > 0 ? `Generando $${avgCpi} de valor por $1 gastado` : 'Sin registros de costos'}
-          icon={<TrendingUp size={17} className="text-purple-600" />}
-          badgeText={projects.length > 0 ? cpiSavings : 'N/D'}
-          trendData={projects.length > 0 ? [] : [0, 0, 0]}
-          onClick={() => setActiveModule('projects')}
-        />
+          <div className="my-1">
+            <div className="text-2xl sm:text-3xl font-bold tracking-tight text-[#23262C] tabular-nums">
+              {ebitdaMarginPercent > 0 ? `${ebitdaMarginPercent.toFixed(1)}%` : `CPI ${avgCpi}`}
+            </div>
+            <p className="text-xs text-[#23262C] font-semibold mt-0.5 truncate">
+              {projects.length > 0 ? `EBITDA ${formatCOP(ebitdaCOP)}` : 'Portafolio sin costos registrados'}
+            </p>
+          </div>
 
-        {/* Tarjeta 3: Horas & Avances (Pastel Menta) */}
-        <PastelMetricCard
-          color="green"
-          label="Horas por Validar"
-          value={`${pendingTimesheets.length} Pend.`}
-          subtitle={pendingTimesheets.length > 0 ? `${pendingTimesheets.length} reporte(s) de campo por aprobar` : 'Todas las horas al día'}
-          icon={<Clock size={17} className="text-emerald-600" />}
-          badgeText={pendingTimesheets.length > 0 ? 'Pendiente' : 'Al Día'}
-          trendData={timesheets.length > 0 ? [] : [0, 0, 0]}
+          <div className="flex items-center justify-between pt-1 text-[11px] font-bold text-[#23262C]">
+            <span className="px-2.5 py-0.5 rounded-full bg-[#23262C] text-[#DDFF55] text-[10px]">
+              Rentabilidad Real EAC
+            </span>
+            <span>Ver analítica →</span>
+          </div>
+        </div>
+
+        {/* Tarjeta 2 Complementaria: Proyectos Activos (#3A3F47) */}
+        <div
+          onClick={() => setActiveModule('projects')}
+          className="relative p-5 rounded-2xl bg-[#3A3F47] border border-[rgba(209,213,219,0.14)] text-white cursor-pointer flex flex-col justify-between overflow-hidden min-h-[140px] hover:-translate-y-0.5 transition-all"
+        >
+          <div className="flex items-center justify-between mb-1">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#D1D5DB]">
+              Proyectos Activos
+            </span>
+            <div className="w-8 h-8 rounded-full bg-[#23262C] text-[#DDFF55] flex items-center justify-center shrink-0">
+              <FolderKanban size={16} />
+            </div>
+          </div>
+          <div className="my-1">
+            <div className="text-2xl sm:text-3xl font-bold tracking-tight text-white tabular-nums">
+              {activeProjects.length}
+            </div>
+            <p className="text-xs text-[#D1D5DB] mt-0.5 truncate">
+              {activeProjects.length > 0 ? `${activeProjects.length} contratos en ejecución` : 'Sin proyectos en ejecución'}
+            </p>
+          </div>
+          <div className="flex items-center justify-between pt-1 text-[11px] text-[#D1D5DB]">
+            <span className="px-2.5 py-0.5 rounded-full bg-[#23262C] text-[#DDFF55] text-[10px] font-bold">
+              SPI Promedio {avgSpi}
+            </span>
+            <span>Detalle →</span>
+          </div>
+        </div>
+
+        {/* Tarjeta 3 Complementaria: Horas Devengadas (#3A3F47) */}
+        <div
           onClick={() => setActiveModule('timesheet')}
-        />
+          className="relative p-5 rounded-2xl bg-[#3A3F47] border border-[rgba(209,213,219,0.14)] text-white cursor-pointer flex flex-col justify-between overflow-hidden min-h-[140px] hover:-translate-y-0.5 transition-all"
+        >
+          <div className="flex items-center justify-between mb-1">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#D1D5DB]">
+              Horas Devengadas
+            </span>
+            <div className="w-8 h-8 rounded-full bg-[#23262C] text-[#DDFF55] flex items-center justify-center shrink-0">
+              <Clock size={16} />
+            </div>
+          </div>
+          <div className="my-1">
+            <div className="text-2xl sm:text-3xl font-bold tracking-tight text-white tabular-nums">
+              {pendingTimesheets.length > 0 ? `${pendingTimesheets.length} Pend.` : `${timesheets.length} Horas`}
+            </div>
+            <p className="text-xs text-[#D1D5DB] mt-0.5 truncate">
+              {pendingTimesheets.length > 0 ? 'Reportes de campo por aprobar' : 'Jornadas de cuadrilla al día'}
+            </p>
+          </div>
+          <div className="flex items-center justify-between pt-1 text-[11px] text-[#D1D5DB]">
+            <span className="px-2.5 py-0.5 rounded-full bg-[#23262C] text-[#F59B00] text-[10px] font-bold">
+              {pendingTimesheets.length > 0 ? 'Revisión Requerida' : 'Al Día'}
+            </span>
+            <span>Aprobar →</span>
+          </div>
+        </div>
 
-        {/* Tarjeta 4: Facturación 48h (Pastel Ámbar / Crema) */}
-        <PastelMetricCard
-          color="amber"
-          label="Regla 48h Facturación"
-          value={countdownMilestones.length > 0 ? `${countdownMilestones.length} Activa(s)` : '0 Pendientes'}
-          subtitle={
-            firstCountdown
-              ? `Quedan ${firstCountdownRemaining?.hoursRemaining || 0}h para facturar ${firstCountdown.title}`
-              : 'Cumplimiento normativo 100%'
-          }
-          icon={<FileText size={17} className="text-[#F39200]" />}
-          badgeText={firstCountdown ? `${firstCountdownRemaining?.hoursRemaining || 0}h Restantes` : 'Al Día'}
-          badgePositive={countdownMilestones.length === 0}
-          trendData={milestones.length > 0 ? [] : [0, 0, 0]}
+        {/* Tarjeta 4 Complementaria: Compromisos Abiertos (#3A3F47) */}
+        <div
           onClick={() => setActiveModule('billing')}
-        />
+          className="relative p-5 rounded-2xl bg-[#3A3F47] border border-[rgba(209,213,219,0.14)] text-white cursor-pointer flex flex-col justify-between overflow-hidden min-h-[140px] hover:-translate-y-0.5 transition-all"
+        >
+          <div className="flex items-center justify-between mb-1">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#D1D5DB]">
+              Compromisos & Hitos
+            </span>
+            <div className="w-8 h-8 rounded-full bg-[#23262C] text-[#F59B00] flex items-center justify-center shrink-0">
+              <FileText size={16} />
+            </div>
+          </div>
+          <div className="my-1">
+            <div className="text-2xl sm:text-3xl font-bold tracking-tight text-white tabular-nums">
+              {countdownMilestones.length > 0 ? `${countdownMilestones.length} Activas` : '0 Pend.'}
+            </div>
+            <p className="text-xs text-[#D1D5DB] mt-0.5 truncate">
+              {firstCountdown ? `Hito: ${firstCountdown.title}` : 'Cumplimiento normativo 48h 100%'}
+            </p>
+          </div>
+          <div className="flex items-center justify-between pt-1 text-[11px] text-[#D1D5DB]">
+            <span className="px-2.5 py-0.5 rounded-full bg-[#23262C] text-[#DDFF55] text-[10px] font-bold">
+              {firstCountdown ? `${firstCountdownRemaining?.hoursRemaining || 0}h Restantes` : 'Sin Vencimientos'}
+            </span>
+            <span>Facturar →</span>
+          </div>
+        </div>
       </div>
 
       {/* FILA 2: Proyectos en Curso (Tabla Ligera) + Tarjeta Oscura de Acento CTA */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
         
         {/* Columna Izquierda (2/3): Proyectos Clave STC con Semáforos */}
-        <div className="lg:col-span-2 bg-white rounded-3xl p-4 sm:p-5 space-y-3.5">
+        <div className="lg:col-span-2 bg-[#3A3F47] border border-[rgba(209,213,219,0.14)] rounded-2xl p-4 sm:p-5 space-y-3.5">
           <div className="flex items-center justify-between pb-1">
             <div>
-              <h3 className="text-base sm:text-lg font-black text-[#050C1A] tracking-tight">
+              <h3 className="text-base sm:text-lg font-bold text-white tracking-tight">
                 Cartera de Proyectos STC (Avance y Salud)
               </h3>
-              <p className="text-xs text-[#334155] font-bold mt-0.5">
+              <p className="text-xs text-[#D1D5DB] font-medium mt-0.5">
                 Seguimiento por Valor Ganado (EV), SPI, CPI y Margen Real.
               </p>
             </div>
             <button
               onClick={() => setActiveModule('projects')}
-              className="px-3.5 py-2 rounded-2xl bg-[#E0F2FE] hover:bg-[#0284C7] text-[#0369A1] hover:text-white text-xs font-extrabold flex items-center gap-1 transition-all cursor-pointer"
+              className="px-3.5 py-1.5 rounded-full bg-[#23262C] hover:bg-[#DDFF55] text-white hover:text-[#23262C] border border-[rgba(209,213,219,0.14)] text-xs font-bold flex items-center gap-1 transition-all cursor-pointer"
             >
               <span>Ver todos</span>
               <ArrowUpRight size={14} />
@@ -423,12 +488,12 @@ export const DashboardModule: React.FC = () => {
                 header: 'Proyecto / Cliente',
                 render: (p) => (
                   <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-xl bg-[#0B1317] text-white flex items-center justify-center font-bold text-[11px] shrink-0">
+                    <div className="w-8 h-8 rounded-full bg-[#23262C] text-[#DDFF55] border border-[rgba(209,213,219,0.14)] flex items-center justify-center font-bold text-[11px] shrink-0">
                       {p.code.split('-')[2] || 'STC'}
                     </div>
                     <div>
-                      <div className="font-semibold text-gray-900 text-xs line-clamp-1">{p.name}</div>
-                      <div className="text-[11px] text-gray-400">{p.clientName}</div>
+                      <div className="font-semibold text-white text-xs line-clamp-1">{p.name}</div>
+                      <div className="text-[11px] text-[#D1D5DB]">{p.clientName}</div>
                     </div>
                   </div>
                 ),
@@ -437,7 +502,7 @@ export const DashboardModule: React.FC = () => {
                 key: 'serviceType',
                 header: 'Línea de Servicio',
                 render: (p) => (
-                  <span className="text-xs text-gray-600 font-medium">{p.lineOfBusiness}</span>
+                  <span className="text-xs text-[#D1D5DB] font-medium">{p.lineOfBusiness}</span>
                 ),
               },
               {
@@ -544,32 +609,32 @@ export const DashboardModule: React.FC = () => {
           />
 
           {/* Tarjeta de Alertas y Notificaciones Rápidas */}
-          <div className="bg-white rounded-3xl p-4 sm:p-5 space-y-3.5">
+          <div className="bg-[#3A3F47] border border-[rgba(209,213,219,0.14)] rounded-2xl p-4 sm:p-5 space-y-3.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-black text-[#050C1A] uppercase tracking-wider">
+              <span className="text-xs font-bold text-white uppercase tracking-wider">
                 Compuertas de Calidad Activas
               </span>
-              <div className="w-8 h-8 rounded-2xl bg-[#E0F2FE] text-[#0284C7] flex items-center justify-center">
+              <div className="w-8 h-8 rounded-full bg-[#23262C] text-[#DDFF55] flex items-center justify-center">
                 <ShieldCheck size={16} />
               </div>
             </div>
 
             <div className="space-y-2 text-xs">
-              <div className="p-3 rounded-2xl bg-[#EBF2FA] flex items-center justify-between">
-                <span className="text-[#050C1A] font-extrabold">Compuerta SST Personal</span>
-                <span className={`font-black px-2.5 py-1 rounded-full text-[11px] ${totalStaffCount === 0 ? 'bg-white text-[#334155]' : validStaffCount === totalStaffCount ? 'bg-[#DCF5E6] text-[#0D5C31]' : 'bg-[#FEF0D6] text-[#854400]'}`}>
+              <div className="p-3 rounded-xl bg-[#23262C] border border-[rgba(209,213,219,0.14)] flex items-center justify-between">
+                <span className="text-white font-medium">Compuerta SST Personal</span>
+                <span className={`font-bold px-2.5 py-1 rounded-full text-[11px] ${totalStaffCount === 0 ? 'bg-[#3A3F47] text-[#D1D5DB]' : validStaffCount === totalStaffCount ? 'bg-[#DDFF55] text-[#23262C]' : 'bg-[#F59B00] text-[#23262C]'}`}>
                   {totalStaffCount > 0 ? `${validStaffCount} / ${totalStaffCount} Vigentes` : '0 / 0 Registrados'}
                 </span>
               </div>
-              <div className="p-3 rounded-2xl bg-[#EBF2FA] flex items-center justify-between">
-                <span className="text-[#050C1A] font-extrabold">Calibración Equipos END</span>
-                <span className={`font-black px-2.5 py-1 rounded-full text-[11px] ${totalEquipCount === 0 ? 'bg-white text-[#334155]' : validEquipCount === totalEquipCount ? 'bg-[#DCF5E6] text-[#0D5C31]' : 'bg-[#FEF0D6] text-[#854400]'}`}>
+              <div className="p-3 rounded-xl bg-[#23262C] border border-[rgba(209,213,219,0.14)] flex items-center justify-between">
+                <span className="text-white font-medium">Calibración Equipos END</span>
+                <span className={`font-bold px-2.5 py-1 rounded-full text-[11px] ${totalEquipCount === 0 ? 'bg-[#3A3F47] text-[#D1D5DB]' : validEquipCount === totalEquipCount ? 'bg-[#DDFF55] text-[#23262C]' : 'bg-[#F59B00] text-[#23262C]'}`}>
                   {totalEquipCount > 0 ? `${validEquipCount} / ${totalEquipCount} Calibrados` : '0 / 0 Registrados'}
                 </span>
               </div>
-              <div className="p-3 rounded-2xl bg-[#EBF2FA] flex items-center justify-between">
-                <span className="text-[#050C1A] font-extrabold">Proveedores Homologados</span>
-                <span className={`font-black px-2.5 py-1 rounded-full text-[11px] ${totalPartnersCount === 0 ? 'bg-white text-[#334155]' : approvedPartnersCount === totalPartnersCount ? 'bg-[#DCF5E6] text-[#0D5C31]' : 'bg-[#FEF0D6] text-[#854400]'}`}>
+              <div className="p-3 rounded-xl bg-[#23262C] border border-[rgba(209,213,219,0.14)] flex items-center justify-between">
+                <span className="text-white font-medium">Proveedores Homologados</span>
+                <span className={`font-bold px-2.5 py-1 rounded-full text-[11px] ${totalPartnersCount === 0 ? 'bg-[#3A3F47] text-[#D1D5DB]' : approvedPartnersCount === totalPartnersCount ? 'bg-[#DDFF55] text-[#23262C]' : 'bg-[#F59B00] text-[#23262C]'}`}>
                   {totalPartnersCount > 0 ? `${approvedPartnersCount} / ${totalPartnersCount} Aprobados` : '0 / 0 Registrados'}
                 </span>
               </div>

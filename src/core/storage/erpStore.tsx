@@ -1315,15 +1315,20 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             if (localMatch && (localMatch.isActive === false || localMatch.accountStatus === 'desactivada')) {
               return prev;
             }
+            const isAdminEmail = cleanEmail === 'sistemas@inteckno.com';
             const nextUser =
               localMatch ||
-              (prev.currentUser?.id !== 'guest'
+              (prev.currentUser?.id !== 'guest' && !isAdminEmail
                 ? prev.currentUser
                 : {
                     ...prev.currentUser,
-                    name: fbUser.displayName || cleanEmail.split('@')[0] || 'Cargando perfil...',
+                    id: isAdminEmail ? 'USR-SISTEMAS' : prev.currentUser?.id || 'usr-auth',
+                    name: fbUser.displayName || (isAdminEmail ? 'Administrador de Sistemas & TI' : cleanEmail.split('@')[0]) || 'Usuario Inteckno',
                     email: cleanEmail,
-                    roleLabel: 'Sincronizando perfil...',
+                    role: isAdminEmail ? 'admin_sistemas' : (prev.currentUser?.role || 'tecnico_stc'),
+                    roleLabel: isAdminEmail ? 'Administrador de Sistemas & TI' : (prev.currentUser?.roleLabel || 'Colaborador Inteckno'),
+                    isActive: true,
+                    accountStatus: 'activa',
                   });
             const targetModule = prev.isAuthenticated
               ? prev.activeModuleId

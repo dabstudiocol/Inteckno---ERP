@@ -585,7 +585,7 @@ export const AppShell: React.FC<AppShellProps> = ({
       {/* BARRA LATERAL RETRÁCTIL / REACTIVA (Desktop + Mobile Drawer) */}
       {/* ========================================================================= */}
       <aside
-        className={`bg-gradient-to-b from-[#040D1A] via-[#07162C] to-[#040B16] flex flex-col justify-between shrink-0 select-none transition-all duration-300 ease-in-out fixed inset-y-0 left-0 z-50 md:relative md:translate-x-0 md:m-2.5 md:mr-0 md:rounded-3xl overflow-hidden ${
+        className={`bg-[#23262C] border-r border-[rgba(209,213,219,0.14)] flex flex-col justify-between shrink-0 select-none transition-all duration-300 ease-in-out fixed inset-y-0 left-0 z-50 md:relative md:translate-x-0 overflow-hidden ${
           isMobileDrawerOpen ? 'translate-x-0 w-72' : '-translate-x-full md:translate-x-0'
         } ${isSidebarCollapsed ? 'md:w-20' : 'md:w-68 lg:w-72'}`}
       >
@@ -594,12 +594,12 @@ export const AppShell: React.FC<AppShellProps> = ({
           
           {/* Logo y Encabezado de la Empresa */}
           {(!isSidebarCollapsed || isMobileDrawerOpen) ? (
-            <div className="px-4 py-4 flex items-center justify-between min-h-[84px] bg-[#030914]/60">
+            <div className="px-4 py-4 flex items-center justify-between min-h-[84px] bg-[#23262C] border-b border-[rgba(209,213,219,0.14)]">
               <div className="flex-1 flex items-center justify-center min-w-0 relative">
-                <img src="/inteckno-icon.png" alt="Inteckno" className="h-14 w-auto max-w-[180px] object-contain" />
+                <img src="/inteckno-icon.png" alt="Inteckno" className="h-12 w-auto max-w-[170px] object-contain" />
                 <span className="absolute top-0 right-1 flex h-2.5 w-2.5" title="Conexión reactiva en tiempo real">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-cyan-400"></span>
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#DDFF55] opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#DDFF55]"></span>
                 </span>
               </div>
 
@@ -631,7 +631,7 @@ export const AppShell: React.FC<AppShellProps> = ({
 
           {/* Tarjeta del Usuario Estilizada */}
           {(!isSidebarCollapsed || isMobileDrawerOpen) ? (
-            <div className="p-3 mx-3 mt-2 rounded-2xl bg-[#0B1E38] flex items-center justify-between gap-2.5 group">
+            <div className="p-3 mx-3 mt-2 rounded-2xl bg-[#3A3F47] border border-[rgba(209,213,219,0.14)] flex items-center justify-between gap-2.5 group">
               <button
                 type="button"
                 onClick={() => {
@@ -639,7 +639,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                   setIsMobileDrawerOpen(false);
                 }}
                 className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer hover:opacity-95 transition-opacity"
-                title="Configurar y ver mi perfil"
+                title="Configurar y ver mi perfil / MFA"
               >
                 {currentUser.photoUrl ? (
                   <img
@@ -649,20 +649,20 @@ export const AppShell: React.FC<AppShellProps> = ({
                   />
                 ) : (
                   <div
-                    className="w-9 h-9 rounded-2xl text-white text-xs font-black flex items-center justify-center shrink-0"
-                    style={{ backgroundColor: currentUser.avatarColor || '#0284C7' }}
+                    className="w-9 h-9 rounded-2xl text-[#23262C] text-xs font-black flex items-center justify-center shrink-0"
+                    style={{ backgroundColor: currentUser.avatarColor || '#DDFF55' }}
                   >
                     {currentUser.avatar}
                   </div>
                 )}
                 <div className="min-w-0 flex-1">
                   <div
-                    className="text-xs font-extrabold text-white leading-tight truncate group-hover:text-cyan-300 transition-colors"
+                    className="text-xs font-extrabold text-white leading-tight truncate group-hover:text-[#DDFF55] transition-colors"
                     title={currentUser.name}
                   >
                     {currentUser.name}
                   </div>
-                  <div className="text-[10.5px] font-semibold text-sky-300/80 truncate mt-0.5" title={currentUser.roleLabel}>
+                  <div className="text-[10.5px] font-semibold text-[#D1D5DB] truncate mt-0.5" title={currentUser.roleLabel}>
                     {currentUser.roleLabel}
                   </div>
                 </div>
@@ -672,7 +672,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 type="button"
                 onClick={logout}
                 title="Cerrar Sesión"
-                className="text-sky-300 hover:text-white p-2 rounded-xl bg-[#132C4E] hover:bg-rose-600 transition-colors shrink-0 cursor-pointer"
+                className="text-[#D1D5DB] hover:text-white p-2 rounded-xl bg-[#23262C] hover:bg-rose-600 transition-colors shrink-0 cursor-pointer"
               >
                 <LogOut size={15} />
               </button>
@@ -693,8 +693,8 @@ export const AppShell: React.FC<AppShellProps> = ({
                   />
                 ) : (
                   <div
-                    className="w-9 h-9 rounded-2xl text-white text-xs font-black flex items-center justify-center"
-                    style={{ backgroundColor: currentUser.avatarColor || '#0284C7' }}
+                    className="w-9 h-9 rounded-2xl text-[#23262C] text-xs font-black flex items-center justify-center"
+                    style={{ backgroundColor: currentUser.avatarColor || '#DDFF55' }}
                   >
                     {currentUser.avatar}
                   </div>
@@ -724,44 +724,41 @@ export const AppShell: React.FC<AppShellProps> = ({
                       setIsMobileDrawerOpen(false);
                     }}
                     title={hub.label}
-                    className={`w-full text-left rounded-2xl transition-all cursor-pointer group flex items-center relative ${
+                    className={`w-full text-left rounded-full transition-all cursor-pointer group flex items-center relative ${
                       isSidebarCollapsed ? 'p-3 justify-center' : 'px-3.5 py-2.5 justify-between'
                     } ${
                       isHubActive
-                        ? 'bg-gradient-to-r from-[#0284C7] to-[#035388] text-white font-black'
-                        : 'text-slate-300 hover:text-white hover:bg-[#0B1E38]'
+                        ? 'bg-[#DDFF55] text-[#23262C] font-black shadow-sm'
+                        : 'text-[#D1D5DB] hover:text-white hover:bg-[#3A3F47]'
                     }`}
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="relative shrink-0 flex items-center justify-center">
+                      <div className={`relative shrink-0 flex items-center justify-center w-7 h-7 rounded-full ${isHubActive ? 'bg-[#23262C] text-[#DDFF55]' : 'bg-[#3A3F47] text-[#DDFF55]'}`}>
                         <HubIcon
-                          size={18}
-                          style={{ color: isHubActive ? '#FFFFFF' : undefined }}
-                          className={`shrink-0 transition-colors ${
-                            isHubActive ? 'text-white' : 'text-sky-400/80 group-hover:text-cyan-300'
-                          }`}
+                          size={15}
+                          className="shrink-0 transition-colors"
                         />
                         {isSidebarCollapsed && hub.id === 'empresa' && unreadChatCount > 0 && (
-                          <span className="absolute -top-1.5 -right-2 min-w-[15px] h-3.5 px-1 bg-emerald-500 text-white text-[8px] font-black rounded-full flex items-center justify-center animate-pulse">
+                          <span className="absolute -top-1.5 -right-2 min-w-[15px] h-3.5 px-1 bg-[#F59B00] text-[#23262C] text-[8px] font-black rounded-full flex items-center justify-center animate-pulse">
                             {unreadChatCount > 9 ? '9+' : unreadChatCount}
                           </span>
                         )}
                       </div>
                       {!isSidebarCollapsed && (
-                        <span className="truncate text-xs font-extrabold tracking-tight">{hub.label}</span>
+                        <span className={`truncate text-xs font-bold tracking-tight ${isHubActive ? 'text-[#23262C]' : 'text-white'}`}>{hub.label}</span>
                       )}
                     </div>
 
                     {!isSidebarCollapsed && (
                       <div className="flex items-center gap-1.5 shrink-0">
                         {hub.id === 'empresa' && unreadChatCount > 0 && (
-                          <span className="px-2 py-0.5 rounded-full font-black text-[9.5px] bg-emerald-400 text-[#041022]">
+                          <span className="px-2 py-0.5 rounded-full font-black text-[9.5px] bg-[#F59B00] text-[#23262C]">
                             {unreadChatCount}
                           </span>
                         )}
                         <span
-                          className={`text-[10px] font-mono px-2 py-0.5 rounded-full transition-colors ${
-                            isHubActive ? 'bg-black/30 text-white font-black' : 'bg-[#0B1E38] text-sky-300/80 font-bold'
+                          className={`text-[10px] px-2 py-0.5 rounded-full transition-colors ${
+                            isHubActive ? 'bg-[#23262C] text-[#DDFF55] font-black' : 'bg-[#23262C] text-[#D1D5DB] font-bold'
                           }`}
                         >
                           {hub.subModules.length}
@@ -772,7 +769,7 @@ export const AppShell: React.FC<AppShellProps> = ({
 
                   {/* Submódulos Contextuales del Hub Activo */}
                   {!isSidebarCollapsed && isHubActive && hub.subModules.length > 1 && (
-                    <div className="p-1.5 rounded-2xl bg-[#030A14]/80 space-y-1 animate-in fade-in-50 duration-200">
+                    <div className="p-1.5 rounded-2xl bg-[#23262C] border border-[rgba(209,213,219,0.14)] space-y-1 animate-in fade-in-50 duration-200">
                       {hub.subModules.map((sub) => {
                         const SubIcon = sub.icon;
                         const isSubActive = activeModuleId === sub.id;
@@ -785,21 +782,21 @@ export const AppShell: React.FC<AppShellProps> = ({
                               setIsMobileDrawerOpen(false);
                             }}
                             title={sub.description}
-                            className={`w-full text-left px-3 py-2 rounded-xl text-[11.5px] transition-all flex items-center justify-between cursor-pointer ${
+                            className={`w-full text-left px-3 py-2 rounded-full text-[11.5px] transition-all flex items-center justify-between cursor-pointer ${
                               isSubActive
-                                ? 'bg-white text-[#041022] font-black'
-                                : 'text-sky-200/80 hover:text-white hover:bg-[#0B1E38] font-semibold'
+                                ? 'bg-[#DDFF55] text-[#23262C] font-black shadow-xs'
+                                : 'text-[#D1D5DB] hover:text-white hover:bg-[#3A3F47] font-medium'
                             }`}
                           >
                             <div className="flex items-center gap-2 min-w-0">
                               <SubIcon
                                 size={14}
-                                className={isSubActive ? 'text-[#0284C7] shrink-0' : 'text-sky-400/70 shrink-0'}
+                                className={isSubActive ? 'text-[#23262C] shrink-0' : 'text-[#DDFF55] shrink-0'}
                               />
                               <span className="truncate">{sub.label}</span>
                             </div>
                             {sub.id === 'conversaciones' && unreadChatCount > 0 && (
-                              <span className="px-1.5 py-0.5 rounded-full text-[9px] font-black bg-emerald-500 text-white">
+                              <span className="px-1.5 py-0.5 rounded-full text-[9px] font-black bg-[#F59B00] text-[#23262C]">
                                 {unreadChatCount}
                               </span>
                             )}
@@ -821,17 +818,19 @@ export const AppShell: React.FC<AppShellProps> = ({
                     setActiveModule('usuarios-ti');
                     setIsMobileDrawerOpen(false);
                   }}
-                  className={`w-full text-left px-3.5 py-2.5 rounded-2xl text-xs font-extrabold transition-all flex items-center justify-between cursor-pointer ${
+                  className={`w-full text-left px-3.5 py-2.5 rounded-full text-xs font-bold transition-all flex items-center justify-between cursor-pointer ${
                     activeModuleId === 'usuarios-ti'
-                      ? 'bg-gradient-to-r from-[#0284C7] to-[#035388] text-white'
-                      : 'bg-[#0B1E38]/70 text-sky-200 hover:text-white hover:bg-[#112A4A]'
+                      ? 'bg-[#DDFF55] text-[#23262C]'
+                      : 'bg-[#3A3F47] text-[#D1D5DB] hover:text-white hover:bg-[#454B54]'
                   }`}
                 >
                   <div className="flex items-center gap-2.5">
-                    <Shield size={16} className="text-cyan-400" />
+                    <Shield size={16} className={activeModuleId === 'usuarios-ti' ? 'text-[#23262C]' : 'text-[#DDFF55]'} />
                     <span>Administración TI & Accesos</span>
                   </div>
-                  <span className="text-[9px] bg-cyan-400/20 text-cyan-300 px-2 py-0.5 rounded-full font-black">
+                  <span className={`text-[9px] px-2 py-0.5 rounded-full font-black ${
+                    activeModuleId === 'usuarios-ti' ? 'bg-[#23262C] text-[#DDFF55]' : 'bg-[#23262C] text-[#DDFF55]'
+                  }`}>
                     ADMIN
                   </span>
                 </button>
@@ -883,19 +882,19 @@ export const AppShell: React.FC<AppShellProps> = ({
       </aside>
 
       {/* ========================================================================= */}
-      {/* LIENZO PRINCIPAL DEL ERP (Full-Screen reactivo con Isla Superior Clara) */}
+      {/* LIENZO PRINCIPAL DEL ERP (Full-Screen reactivo con Topbar en #23262C / #3A3F47) */}
       {/* ========================================================================= */}
-      <main className="flex-1 w-full max-w-full min-w-0 bg-[#EBF1F8] flex flex-col h-full overflow-hidden relative transition-all duration-300">
+      <main className="flex-1 w-full max-w-full min-w-0 bg-[#23262C] flex flex-col h-full overflow-hidden relative transition-all duration-300">
         
-        {/* Encabezado Superior Flotante Claro y Curvo */}
-        <header className="mx-2 sm:mx-4 mt-2 sm:mt-3 px-3 sm:px-6 py-2 sm:py-3 rounded-2xl flex items-center justify-between bg-white sticky top-2 z-20 gap-2">
+        {/* Encabezado Superior Flotante Tipo Píldora en #3A3F47 */}
+        <header className="mx-2 sm:mx-4 mt-2 sm:mt-3 px-3 sm:px-6 py-2 sm:py-3 rounded-2xl flex items-center justify-between bg-[#3A3F47] border border-[rgba(209,213,219,0.14)] sticky top-2 z-20 gap-2">
           <div className="flex items-center gap-2 sm:gap-3.5 min-w-0">
             {/* Botón Hamburger para Móvil / Tablet */}
             <button
               type="button"
               onClick={() => setIsMobileDrawerOpen(true)}
               title="Abrir menú de módulos"
-              className="md:hidden w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-[#E0F2FE] text-[#0284C7] hover:bg-[#0284C7] hover:text-white flex items-center justify-center transition-all active:scale-95 cursor-pointer shrink-0"
+              className="md:hidden w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-[#23262C] text-[#DDFF55] hover:bg-[#DDFF55] hover:text-[#23262C] flex items-center justify-center transition-all active:scale-95 cursor-pointer shrink-0"
             >
               <Menu size={18} />
             </button>
@@ -904,17 +903,17 @@ export const AppShell: React.FC<AppShellProps> = ({
             <button
               onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
               title={isSidebarCollapsed ? 'Expandir panel lateral' : 'Plegar panel lateral'}
-              className="hidden md:flex w-10 h-10 rounded-2xl bg-[#EBF2FA] text-[#0284C7] hover:bg-[#0284C7] hover:text-white items-center justify-center transition-all active:scale-95 cursor-pointer shrink-0"
+              className="hidden md:flex w-10 h-10 rounded-2xl bg-[#23262C] text-[#DDFF55] hover:bg-[#DDFF55] hover:text-[#23262C] items-center justify-center transition-all active:scale-95 cursor-pointer shrink-0"
             >
               {isSidebarCollapsed ? <ChevronRight size={19} /> : <ChevronLeft size={19} />}
             </button>
 
             <div className="min-w-0 flex items-center gap-2.5">
-              <h1 className="text-sm sm:text-xl font-black text-[#050C1A] tracking-tight truncate">
+              <h1 className="text-sm sm:text-xl font-bold text-white tracking-tight truncate">
                 {activeTitle}
               </h1>
               {activeModulePerm === 'read' && (
-                <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300 shrink-0">
+                <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#F59B00] text-[#23262C] shrink-0">
                   <Shield size={11} /> Solo Lectura (RBAC)
                 </span>
               )}
@@ -928,13 +927,13 @@ export const AppShell: React.FC<AppShellProps> = ({
               const fallbackTrm = isUsingFallbackTRM();
               return (
               <div
-                className={`hidden sm:flex items-center gap-1.5 h-10 px-3.5 rounded-2xl text-xs font-extrabold select-none shrink-0 ${
-                  fallbackTrm ? 'bg-amber-100 text-amber-900 border border-amber-300' : 'bg-[#DCF5E6] text-[#0D5C31]'
+                className={`hidden sm:flex items-center gap-1.5 h-10 px-3.5 rounded-full text-xs font-bold select-none shrink-0 ${
+                  fallbackTrm ? 'bg-[#F59B00] text-[#23262C]' : 'bg-[#23262C] text-[#DDFF55] border border-[rgba(209,213,219,0.14)]'
                 }`}
                 title={fallbackTrm ? 'TRM de referencia sin sincronización en vivo (clic para actualizar o ajustar)' : 'Tasa Representativa del Mercado Oficial (Haga clic para ver o ajustar)'}
               >
-                <span className={`w-2 h-2 rounded-full animate-pulse shrink-0 ${fallbackTrm ? 'bg-amber-600' : 'bg-emerald-600'}`}></span>
-                <span className={`hidden md:inline text-[10px] font-black uppercase tracking-wider ${fallbackTrm ? 'text-amber-900' : 'text-[#0D5C31]'}`}>
+                <span className={`w-2 h-2 rounded-full animate-pulse shrink-0 ${fallbackTrm ? 'bg-[#23262C]' : 'bg-[#DDFF55]'}`}></span>
+                <span className={`hidden md:inline text-[10px] font-black uppercase tracking-wider ${fallbackTrm ? 'text-[#23262C]' : 'text-[#D1D5DB]'}`}>
                   {fallbackTrm ? 'TRM Ref:' : 'TRM:'}
                 </span>
                 <button
@@ -943,17 +942,17 @@ export const AppShell: React.FC<AppShellProps> = ({
                     setCustomTrmInput(trmRate.toString());
                     setIsTrmModalOpen(true);
                   }}
-                  className={`font-mono font-black text-xs hover:underline cursor-pointer flex items-center gap-1 ${fallbackTrm ? 'text-amber-950' : 'text-[#063F20]'}`}
+                  className={`font-mono font-bold text-xs hover:underline cursor-pointer flex items-center gap-1 ${fallbackTrm ? 'text-[#23262C]' : 'text-white'}`}
                   title="Clic para cambiar la TRM manualmente"
                 >
                   ${formatTRM(trmRate)} COP
-                  <Edit3 size={11} className={fallbackTrm ? 'text-amber-800' : 'text-[#0D5C31]'} />
+                  <Edit3 size={11} className={fallbackTrm ? 'text-[#23262C]' : 'text-[#DDFF55]'} />
                 </button>
                 <button
                   type="button"
                   onClick={handleRefreshTrm}
                   title="Actualizar TRM oficial del día automáticamente"
-                  className={`p-1 rounded-xl transition-colors cursor-pointer ${fallbackTrm ? 'hover:bg-amber-200/70 text-amber-900' : 'hover:bg-emerald-200/70 text-[#0D5C31]'}`}
+                  className={`p-1 rounded-full transition-colors cursor-pointer ${fallbackTrm ? 'hover:bg-black/20 text-[#23262C]' : 'hover:bg-[#3A3F47] text-[#DDFF55]'}`}
                 >
                   <RotateCcw size={12} className={isRefreshingTrm ? 'animate-spin' : ''} />
                 </button>
@@ -962,16 +961,16 @@ export const AppShell: React.FC<AppShellProps> = ({
             })()}
 
             {/* Botones Deshacer y Rehacer */}
-            <div className="hidden sm:flex items-center gap-1 bg-[#EBF2FA] rounded-2xl p-1">
+            <div className="hidden sm:flex items-center gap-1 bg-[#23262C] border border-[rgba(209,213,219,0.14)] rounded-full p-1">
               <button
                 type="button"
                 onClick={handleOpenUndo}
                 disabled={!canUndo}
                 title={canUndo ? 'Deshacer tu último cambio (Solicita confirmación)' : 'No hay cambios recientes tuyos para deshacer'}
-                className={`w-8 h-8 rounded-xl flex items-center justify-center transition-all ${
+                className={`w-8 h-8 rounded-full flex items-center justify-center transition-all ${
                   canUndo
-                    ? 'text-[#050C1A] hover:text-white hover:bg-[#0284C7] active:scale-95 cursor-pointer'
-                    : 'text-slate-400 cursor-not-allowed opacity-40'
+                    ? 'text-white hover:text-[#23262C] hover:bg-[#DDFF55] active:scale-95 cursor-pointer'
+                    : 'text-[#D1D5DB] cursor-not-allowed opacity-30'
                 }`}
               >
                 <Undo2 size={15} />
@@ -981,10 +980,10 @@ export const AppShell: React.FC<AppShellProps> = ({
                 onClick={handleOpenRedo}
                 disabled={!canRedo}
                 title={canRedo ? 'Rehacer tu último cambio deshecho' : 'No hay cambios para rehacer'}
-                className={`w-8 h-8 rounded-xl flex items-center justify-center transition-all ${
+                className={`w-8 h-8 rounded-full flex items-center justify-center transition-all ${
                   canRedo
-                    ? 'text-[#050C1A] hover:text-white hover:bg-[#0284C7] active:scale-95 cursor-pointer'
-                    : 'text-slate-400 cursor-not-allowed opacity-40'
+                    ? 'text-white hover:text-[#23262C] hover:bg-[#DDFF55] active:scale-95 cursor-pointer'
+                    : 'text-[#D1D5DB] cursor-not-allowed opacity-30'
                 }`}
               >
                 <Redo2 size={15} />
@@ -996,9 +995,9 @@ export const AppShell: React.FC<AppShellProps> = ({
               type="button"
               onClick={() => setIsModuleConfigOpen(true)}
               title={`Configurar opciones desplegables y catálogos de ${activeTitle}`}
-              className="hidden sm:flex items-center gap-2 h-10 px-3.5 sm:px-4 rounded-2xl bg-[#E0F2FE] hover:bg-[#0284C7] text-[#0369A1] hover:text-white text-xs font-extrabold transition-all active:scale-95 cursor-pointer group"
+              className="hidden sm:flex items-center gap-2 h-10 px-3.5 sm:px-4 rounded-full bg-[#23262C] hover:bg-[#DDFF55] text-white hover:text-[#23262C] border border-[rgba(209,213,219,0.14)] text-xs font-bold transition-all active:scale-95 cursor-pointer group"
             >
-              <Settings size={15} className="group-hover:rotate-90 transition-transform duration-500 shrink-0" />
+              <Settings size={15} className="group-hover:rotate-90 transition-transform duration-500 shrink-0 text-[#DDFF55] group-hover:text-[#23262C]" />
               <span className="hidden sm:inline">Configurar Módulo</span>
             </button>
 
@@ -1006,20 +1005,20 @@ export const AppShell: React.FC<AppShellProps> = ({
             <button
               onClick={() => setIsSpotlightOpen(true)}
               title="Buscar (⌘K / Ctrl+K)"
-              className="w-10 h-10 rounded-2xl bg-[#EBF2FA] hover:bg-[#0284C7] text-[#0369A1] hover:text-white flex items-center justify-center transition-all active:scale-95 cursor-pointer group"
+              className="w-10 h-10 rounded-full bg-[#23262C] hover:bg-[#DDFF55] text-white hover:text-[#23262C] border border-[rgba(209,213,219,0.14)] flex items-center justify-center transition-all active:scale-95 cursor-pointer group"
             >
-              <Search size={17} className="group-hover:scale-110 transition-transform duration-200" />
+              <Search size={16} className="group-hover:scale-110 transition-transform duration-200 text-[#DDFF55] group-hover:text-[#23262C]" />
             </button>
 
             {/* Notificaciones y Acciones del Usuario */}
             <button
               onClick={() => setIsUserAlertsModalOpen(true)}
               title="Notificaciones y Tareas Pendientes"
-              className="w-10 h-10 rounded-2xl bg-[#FEF0D6] hover:bg-[#F59E0B] text-[#9A4E00] hover:text-white flex items-center justify-center transition-all relative active:scale-95 cursor-pointer group shrink-0 aspect-square"
+              className="w-10 h-10 rounded-full bg-[#23262C] hover:bg-[#F59B00] text-white hover:text-[#23262C] border border-[rgba(209,213,219,0.14)] flex items-center justify-center transition-all relative active:scale-95 cursor-pointer group shrink-0 aspect-square"
             >
-              <Bell size={17} className="group-hover:-rotate-12 transition-transform duration-200 shrink-0" />
+              <Bell size={16} className="group-hover:-rotate-12 transition-transform duration-200 shrink-0 text-[#F59B00] group-hover:text-[#23262C]" />
               {totalAlertBadgeCount > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-[20px] px-1 bg-rose-600 text-white text-[10px] font-black rounded-full flex items-center justify-center leading-none aspect-square shrink-0">
+                <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-[20px] px-1 bg-[#F59B00] text-[#23262C] text-[10px] font-black rounded-full flex items-center justify-center leading-none aspect-square shrink-0">
                   {totalAlertBadgeCount > 99 ? '99+' : totalAlertBadgeCount}
                 </span>
               )}

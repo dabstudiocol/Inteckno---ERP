@@ -14,7 +14,12 @@ import {
   Plus,
   ShieldCheck,
   Calendar,
+  Trash2,
 } from 'lucide-react';
+import { ConfirmDeleteModal } from '../../components/common/ConfirmDeleteModal';
+import { getFirebaseDb } from '../../core/services/firebaseClient';
+import { doc, deleteDoc, collection, getDocs } from 'firebase/firestore';
+import { markEntityAsDeletedPermanent } from '../../core/services/firestoreSyncService';
 import { useErp } from '../../core/storage/erpStore';
 import { CreatableSelect } from '../../components/common/CreatableSelect';
 import { formatCOP, getStoredTRM, isUsingFallbackTRM } from '../../core/services/trmService';
@@ -37,7 +42,8 @@ type WizardTab =
   | 'proyectos'
   | 'rrhh'
   | 'cartera'
-  | 'calibracion';
+  | 'calibracion'
+  | 'purga-legacy';
 
 export const OpeningBalancesWizardModule: React.FC = () => {
   const {
@@ -498,6 +504,49 @@ export const OpeningBalancesWizardModule: React.FC = () => {
     }
   };
 
+  // 7. Purga de Colecciones Legacy
+  const [purgeTarget, setPurgeTarget] = useState<'usr99' | 'clients_suppliers' | 'sst_inspections' | null>(null);
+  const [isPurging, setIsPurging] = useState(false);
+
+  const handleExecutePurge = async () => {
+    if (!purgeTarget) return;
+    setIsPurging(true);
+    const db = getFirebaseDb();
+    if (!db) {
+      notify('urgent', 'Error de Conexión', 'No hay conexión inicializada con Cloud Firestore.');
+      setIsPurging(false);
+      setPurgeTarget(null);
+      return;
+    }
+
+    try {
+      if (purgeTarget === 'usr99') {
+        await deleteDoc(doc(db, 'users', 'USR-99')).catch(() => null);
+        markEntityAsDeletedPermanent(['USR-99', 'usr-99']);
+        notify('success', 'Documento USR-99 Purgado', 'El usuario placeholder USR-99 fue eliminado y bloqueado permanentemente.');
+      } else if (purgeTarget === 'clients_suppliers') {
+        const snap = await getDocs(collection(db, 'clients_suppliers')).catch(() => null);
+        if (snap && !snap.empty) {
+          const promises = snap.docs.map((d) => deleteDoc(d.ref));
+          await Promise.all(promises);
+        }
+        notify('success', 'Colección clients_suppliers Purgada', 'Se eliminaron los documentos heredados de clients_suppliers en Firestore.');
+      } else if (purgeTarget === 'sst_inspections') {
+        const snap = await getDocs(collection(db, 'sst_inspections')).catch(() => null);
+        if (snap && !snap.empty) {
+          const promises = snap.docs.map((d) => deleteDoc(d.ref));
+          await Promise.all(promises);
+        }
+        notify('success', 'Colección sst_inspections Purgada', 'Se eliminaron los documentos heredados de sst_inspections en Firestore.');
+      }
+    } catch (err: any) {
+      notify('urgent', 'Error en Purga', err?.message || 'No se pudo completar la purga.');
+    } finally {
+      setIsPurging(false);
+      setPurgeTarget(null);
+    }
+  };
+
   const openCxCList = useMemo(
     () => milestones.filter((m) => m.invoiceIssued && !m.isPaid),
     [milestones]
@@ -515,6 +564,7 @@ export const OpeningBalancesWizardModule: React.FC = () => {
     { id: 'rrhh', label: '4. Vacaciones & Dotación/EPP', icon: Users },
     { id: 'cartera', label: '5. Cartera CxC / CxP', icon: Wallet },
     { id: 'calibracion', label: '6. Calibraciones', icon: Scale },
+    { id: 'purga-legacy', label: '7. Purga de Colecciones Legacy', icon: ShieldCheck },
   ];
 
   return (
@@ -1490,6 +1540,116 @@ export const OpeningBalancesWizardModule: React.FC = () => {
           </form>
         </div>
       )}
+
+      {/* TAB 7: PURGA DE COLECCIONES LEGACY */}
+      {activeTab === 'purga-legacy' && (
+        <div className="bg-[#3A3F47] rounded-2xl border border-[rgba(209,213,219,0.14)] p-5 shadow-xs space-y-4 text-white">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[rgba(209,213,219,0.14)] pb-4">
+            <div>
+              <h3 className="text-sm font-extrabold text-white flex items-center gap-2">
+                <Trash2 size={16} className="text-[#DDFF55]" />
+                Purga de Colecciones Legacy en Cloud Firestore
+              </h3>
+              <p className="text-xs text-[#D1D5DB] mt-0.5">
+                Elimina permanentemente de la base de datos en la nube los documentos semilla o colecciones obsoletas para mantener Firestore 100% limpio y atómico.
+              </p>
+            </div>
+            <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#F59B00] text-[#23262C]">
+              Protegido con BORRAR
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
+            {/* Card 1: users/USR-99 */}
+            <div className="p-4 rounded-xl bg-[#23262C] border border-[rgba(209,213,219,0.14)] flex flex-col justify-between space-y-3">
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-xs font-bold text-white">Documento users/USR-99</span>
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 font-bold">Documento</span>
+                </div>
+                <p className="text-[11px] text-[#D1D5DB] leading-relaxed">
+                  Elimina el usuario placeholder quemado USR-99 de Cloud Firestore y marca su tombstone para que no se recree jamás.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPurgeTarget('usr99')}
+                className="w-full py-2 px-3 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 text-rose-200 border border-rose-500/30 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <Trash2 size={13} />
+                <span>Purgar USR-99</span>
+              </button>
+            </div>
+
+            {/* Card 2: clients_suppliers */}
+            <div className="p-4 rounded-xl bg-[#23262C] border border-[rgba(209,213,219,0.14)] flex flex-col justify-between space-y-3">
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-xs font-bold text-white">Colección clients_suppliers</span>
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-bold">Colección</span>
+                </div>
+                <p className="text-[11px] text-[#D1D5DB] leading-relaxed">
+                  Purga la colección obsoleta clients_suppliers. El ERP utiliza ahora los repositorios granulares partners y CRM.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPurgeTarget('clients_suppliers')}
+                className="w-full py-2 px-3 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 text-rose-200 border border-rose-500/30 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <Trash2 size={13} />
+                <span>Purgar clients_suppliers</span>
+              </button>
+            </div>
+
+            {/* Card 3: sst_inspections */}
+            <div className="p-4 rounded-xl bg-[#23262C] border border-[rgba(209,213,219,0.14)] flex flex-col justify-between space-y-3">
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-xs font-bold text-white">Colección sst_inspections</span>
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-bold">Colección</span>
+                </div>
+                <p className="text-[11px] text-[#D1D5DB] leading-relaxed">
+                  Purga la colección legacy sst_inspections. HSEQ opera sobre los modelos certificados ISO/SG-SST de Fase 7.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPurgeTarget('sst_inspections')}
+                className="w-full py-2 px-3 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 text-rose-200 border border-rose-500/30 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <Trash2 size={13} />
+                <span>Purgar sst_inspections</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal de Confirmación Estricto con 'BORRAR' */}
+      <ConfirmDeleteModal
+        isOpen={Boolean(purgeTarget)}
+        title={
+          purgeTarget === 'usr99'
+            ? '¿Purgar permanentemente users/USR-99?'
+            : purgeTarget === 'clients_suppliers'
+            ? '¿Purgar colección clients_suppliers?'
+            : '¿Purgar colección sst_inspections?'
+        }
+        description={
+          purgeTarget === 'usr99'
+            ? 'Esta acción eliminará el documento USR-99 de Firestore y bloqueará permanentemente su recreación. Para confirmar, escribe BORRAR a continuación.'
+            : purgeTarget === 'clients_suppliers'
+            ? 'Esta acción eliminará todos los documentos remanentes en clients_suppliers de Firestore. Para confirmar, escribe BORRAR a continuación.'
+            : 'Esta acción eliminará todos los documentos remanentes en sst_inspections de Firestore. Para confirmar, escribe BORRAR a continuación.'
+        }
+        requireConfirmWord={true}
+        confirmWord="BORRAR"
+        confirmText="Purgar en Firestore"
+        isLoading={isPurging}
+        onConfirm={handleExecutePurge}
+        onCancel={() => setPurgeTarget(null)}
+      />
     </div>
   );
 };

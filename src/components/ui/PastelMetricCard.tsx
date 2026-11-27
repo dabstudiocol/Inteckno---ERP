@@ -89,18 +89,26 @@ export const PastelMetricCard: React.FC<PastelMetricCardProps> = ({
 
   const width = 160;
   const height = 40;
-  const max = Math.max(...trendData);
-  const min = Math.min(...trendData);
+  const effectiveTrend = Array.isArray(trendData) && trendData.length >= 2
+    ? trendData
+    : [20, 20];
+
+  const max = Math.max(...effectiveTrend);
+  const min = Math.min(...effectiveTrend);
   const range = max - min || 1;
 
-  const points = trendData.map((val, idx) => {
-    const x = (idx / (trendData.length - 1)) * width;
+  const points = effectiveTrend.map((val, idx) => {
+    const x = (idx / (effectiveTrend.length - 1)) * width;
     const y = height - ((val - min) / range) * (height - 8) - 4;
     return `${x},${y}`;
   });
 
-  const pathD = `M 0,${height} L ${points.join(' L ')} L ${width},${height} Z`;
-  const lineD = `M ${points.join(' L ')}`;
+  const pathD = effectiveTrend.length >= 2 && trendData && trendData.length >= 2
+    ? `M 0,${height} L ${points.join(' L ')} L ${width},${height} Z`
+    : `M 0,${height / 2} L ${width},${height / 2}`;
+  const lineD = effectiveTrend.length >= 2 && trendData && trendData.length >= 2
+    ? `M ${points.join(' L ')}`
+    : `M 0,${height / 2} L ${width},${height / 2}`;
 
   return (
     <div
