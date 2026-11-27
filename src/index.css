@@ -10,56 +10,63 @@
   }
 
   :root {
-    color-scheme: light;
+    color-scheme: dark;
     --font-sans: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
     --font-mono: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
 
-    /* PALETA OFICIAL FLAT-TRANSLUCENT & IDENTIDAD AMARILLO VOLT / NEGRO OBSIDIANA */
-    --brand-volt: #E7FA70;                             /* Amarillo Volt Energético */
-    --brand-volt-hover: #DCF456;
-    --brand-obsidian: #111827;                         /* Negro Obsidiana Ejecutivo */
-    --brand-obsidian-soft: #1E293B;
+    /* PALETA OFICIAL TEMA OSCURO CARBÓN INSTITUCIONAL INTECKNO */
+    --bg-canvas: #181A1F;                              /* Lienzo Principal: html, body, #root, main, login */
+    --bg-sidebar: #1E2026;                             /* Sidebar y Topbar opacos */
+    --bg-surface-1: #262930;                           /* Tarjetas principales, modales, filas de tabla */
+    --bg-surface-2: #31353F;                           /* Sub-tarjetas, inputs, selects, buscadores, pills */
+    --bg-surface-3: #3B404C;                           /* Hover de filas/botones y estados presionados */
+    --bg-surface-hover: #3B404C;
 
-    --bg-canvas: #FFFFFF;                              /* Fondo Base Principal */
-    --surface-1: rgba(15, 23, 42, 0.11);               /* Superficie Nivel 1: Sidebar, Tarjetas principales, Modales */
-    --surface-2: rgba(15, 23, 42, 0.16);               /* Superficie Nivel 2: Sub-tarjetas, Inputs, Selects, Buscadores */
-    --surface-3: rgba(15, 23, 42, 0.23);               /* Superficie Nivel 3: Hover de filas/botones y estados activos */
-    --surface-hover: rgba(15, 23, 42, 0.18);
+    /* Colores de Acento y Semántica */
+    --color-ocean: #19679E;                            /* Azul Oceánico Cobalto */
+    --color-ocean-hover: #1E78B8;
+    --color-amber: #D9822B;                            /* Ámbar Dorado */
+    --color-amber-hover: #E59838;
+    --color-emerald: #10B981;                          /* Esmeralda */
+    --color-emerald-light: #34D399;
+    --color-coral: #EF4444;                            /* Coral / Peligro */
+    --color-coral-light: #F87171;
+    --color-purple: #8B5CF6;                           /* Violeta IA LUC-IA-NA */
+    --color-purple-light: #C4B5FD;
 
-    /* Capas sólidas con transparencia funcional */
-    --tint-blue: rgba(37, 99, 235, 0.16);             /* Azul cobalto institucional translúcido */
-    --tint-blue-active: rgba(37, 99, 235, 0.26);      /* Tabs y botones activos */
-    --tint-blue-solid: rgba(37, 99, 235, 0.92);        /* CTA principal */
-    --tint-blue-solid-hover: rgba(29, 78, 216, 1);
-    --text-blue: #1E3A8A;
+    /* Capas sólidas y translúcidas */
+    --tint-blue: rgba(25, 103, 158, 0.22);
+    --tint-blue-active: #19679E;
+    --tint-blue-solid: #19679E;
+    --tint-blue-solid-hover: #1E78B8;
+    --text-blue: #93C5FD;
 
-    --tint-emerald: rgba(5, 150, 105, 0.17);          /* Éxito / cumplimiento */
-    --tint-emerald-hover: rgba(5, 150, 105, 0.25);
-    --text-emerald: #065F46;
+    --tint-emerald: rgba(16, 185, 129, 0.16);
+    --tint-emerald-hover: rgba(16, 185, 129, 0.25);
+    --text-emerald: #34D399;
 
-    --tint-amber: rgba(217, 119, 6, 0.18);            /* Alertas / atención */
-    --tint-amber-hover: rgba(217, 119, 6, 0.26);
-    --text-amber: #92400E;
+    --tint-amber: rgba(217, 130, 43, 0.16);
+    --tint-amber-hover: rgba(217, 130, 43, 0.24);
+    --text-amber: #E59838;
 
-    --tint-coral: rgba(220, 38, 38, 0.16);            /* Crítico / eliminar */
-    --tint-coral-hover: rgba(220, 38, 38, 0.24);
-    --text-coral: #991B1B;
+    --tint-coral: rgba(239, 68, 68, 0.16);
+    --tint-coral-hover: rgba(239, 68, 68, 0.24);
+    --text-coral: #F87171;
 
-    --tint-purple: rgba(124, 58, 237, 0.16);          /* IA LUC-IA-NA */
-    --tint-purple-hover: rgba(124, 58, 237, 0.24);
-    --text-purple: #5B21B6;
+    --tint-purple: rgba(139, 92, 246, 0.18);
+    --tint-purple-hover: rgba(139, 92, 246, 0.26);
+    --text-purple: #C4B5FD;
 
-    /* Textos con alto contraste WCAG AAA */
-    --text-primary: #0F172A;                          /* Títulos y datos principales */
-    --text-secondary: #334155;                        /* Etiquetas, metadatos y subtítulos */
-    --text-muted: #475569;                            /* Textos secundarios pasivos */
-    --text-placeholder: #64748B;
+    /* Tipografía y Contraste de Textos */
+    --text-primary: #F3F4F6;                           /* Títulos, cifras y nombres principales */
+    --text-secondary: #9CA3AF;                         /* Subtítulos, ítems menú, metadatos */
+    --text-muted: #6E7480;                             /* Etiquetas en mayúsculas, placeholders */
+    --text-placeholder: #6E7480;
 
-    /* Variables de compatibilidad global mapeadas al sistema Flat */
-    --app-bg: #FFFFFF;
-    --bg-surface: rgba(15, 23, 42, 0.11);
-    --bg-sidebar: rgba(15, 23, 42, 0.11);
-    --bg-surface-muted: rgba(15, 23, 42, 0.16);
+    /* Variables de compatibilidad global mapeadas al sistema Carbón */
+    --app-bg: #181A1F;
+    --bg-surface: #262930;
+    --bg-surface-muted: #31353F;
     --border-subtle: transparent;
     --border-muted: transparent;
   }
@@ -78,7 +85,7 @@
   }
 
   body {
-    background-color: #FFFFFF !important;
+    background-color: #181A1F !important;
     color: var(--text-primary);
     font-weight: 400;
     -webkit-font-smoothing: antialiased;
@@ -159,42 +166,33 @@
 }
 
 /* ==========================================================================
-   ESCUDO UNIVERSAL ANTI-TARJETAS BLANCAS INVISIBLES SOBRE FONDO BLANCO
+   ESCUDO UNIVERSAL TEMA OSCURO CARBÓN (#181A1F / #1E2026 / #262930 / #31353F)
    ========================================================================== */
 
 /* Toda tarjeta o contenedor dentro de main, modales, drawers y vistas de módulo
    que tenga cualquier variante de bg-white, bg-slate-50, etc. se convierte
-   a Superficie Nivel 1 (rgba(15, 23, 42, 0.11)) para contrastar sobre #FFFFFF */
+   a Superficie Nivel 1 (#262930) para integrarse al lienzo #181A1F */
 main [class*="bg-white"]:not(.surface-canvas):not(.bg-canvas-white):not(.surface-inner):not(input):not(select):not(textarea):not(button.btn-pure-white):not([data-allow-white="true"]),
 [role="dialog"] [class*="bg-white"]:not(.surface-canvas):not(.bg-canvas-white):not(.surface-inner):not(input):not(select):not(textarea):not(button.btn-pure-white):not([data-allow-white="true"]),
 .app-module-container [class*="bg-white"]:not(.surface-canvas):not(.bg-canvas-white):not(.surface-inner):not(input):not(select):not(textarea):not(button.btn-pure-white):not([data-allow-white="true"]),
-aside [class*="bg-white"]:not(.surface-canvas):not(.bg-canvas-white):not(.surface-inner):not(input):not(select):not(textarea):not(button.btn-pure-white):not([data-allow-white="true"]) {
-  background-color: rgba(15, 23, 42, 0.11) !important;
+aside [class*="bg-white"]:not(.surface-canvas):not(.bg-canvas-white):not(.surface-inner):not(input):not(select):not(textarea):not(button.btn-pure-white):not([data-allow-white="true"]),
+div[class*="bg-[rgba(15,23,42"] {
+  background-color: #262930 !important;
 }
 
-/* Sub-superficies internas dentro de tarjetas que contrastan en blanco translúcido */
+/* Sub-superficies internas dentro de tarjetas que contrastan en carbón nivel 2 */
 .surface-inner,
-.bg-surface-inner {
-  background-color: rgba(255, 255, 255, 0.72) !important;
+.bg-surface-inner,
+.sub-card,
+[class*="bg-[rgba(15,23,42,0.06)"],
+[class*="bg-[rgba(15,23,42,0.08)"],
+[class*="bg-[rgba(15,23,42,0.10)"],
+[class*="bg-[rgba(15,23,42,0.15)"],
+[class*="bg-[rgba(15,23,42,0.16)"] {
+  background-color: #31353F !important;
 }
 
-/* Clases de utilidad de marca Amarillo Volt & Negro Obsidiana */
-.bg-brand-volt {
-  background-color: #E7FA70 !important;
-  color: #111827 !important;
-}
-.bg-brand-obsidian {
-  background-color: #111827 !important;
-  color: #FFFFFF !important;
-}
-.text-brand-volt {
-  color: #E7FA70 !important;
-}
-.text-brand-obsidian {
-  color: #111827 !important;
-}
-
-/* Mapeo universal de fondos de tailwind a capas con contraste */
+/* Mapeo universal de fondos de tailwind a capas con contraste carbón */
 .bg-slate-50,
 .bg-gray-50,
 .bg-zinc-50,
@@ -203,7 +201,7 @@ aside [class*="bg-white"]:not(.surface-canvas):not(.bg-canvas-white):not(.surfac
 [class*="bg-gray-50"],
 [class*="bg-zinc-50"],
 [class*="bg-neutral-50"] {
-  background-color: rgba(15, 23, 42, 0.11) !important;
+  background-color: #262930 !important;
 }
 
 .bg-slate-100,
@@ -214,7 +212,7 @@ aside [class*="bg-white"]:not(.surface-canvas):not(.bg-canvas-white):not(.surfac
 [class*="bg-gray-100"],
 [class*="bg-zinc-100"],
 [class*="bg-neutral-100"] {
-  background-color: rgba(15, 23, 42, 0.16) !important;
+  background-color: #31353F !important;
 }
 
 .bg-slate-200,
@@ -225,11 +223,36 @@ aside [class*="bg-white"]:not(.surface-canvas):not(.bg-canvas-white):not(.surfac
 [class*="bg-gray-200"],
 [class*="bg-zinc-200"],
 [class*="bg-neutral-200"] {
-  background-color: rgba(15, 23, 42, 0.23) !important;
+  background-color: #3B404C !important;
+}
+
+/* Reescritura universal de textos para modo oscuro de alto contraste */
+.text-slate-900,
+.text-slate-800,
+.text-gray-900,
+.text-gray-800,
+[class*="text-[#0F172A]"],
+[class*="text-[#111827]"],
+.text-black {
+  color: #F3F4F6 !important;
+}
+
+.text-slate-600,
+.text-slate-500,
+[class*="text-[#475569]"],
+[class*="text-[#334155]"],
+.text-gray-600 {
+  color: #9CA3AF !important;
+}
+
+.text-slate-400,
+.text-gray-400,
+[class*="text-[#64748B]"] {
+  color: #6E7480 !important;
 }
 
 /* ==========================================================================
-   ESTADOS ACTIVOS / PRESIONADOS / SELECCIONADOS (NEGRO OBSIDIANA + AMARILLO VOLT)
+   ESTADOS ACTIVOS / PRESIONADOS / SELECCIONADOS (AZUL OCEÁNICO #19679E Y ÁMBAR #D9822B)
    ========================================================================== */
 
 /* Tabs, filtros y botones en estado activo */
@@ -238,8 +261,8 @@ button[data-state="active"],
 .tab-active,
 .pill-active,
 .nav-pill-active {
-  background-color: #111827 !important;
-  color: #E7FA70 !important;
+  background-color: #19679E !important;
+  color: #FFFFFF !important;
   font-weight: 700 !important;
 }
 
@@ -248,54 +271,51 @@ button[data-state="active"] svg,
 .tab-active svg,
 .pill-active svg,
 .nav-pill-active svg {
-  color: #E7FA70 !important;
+  color: #FFFFFF !important;
 }
 
 /* Botones secundarios al hacer clic / presionar */
-button:active:not(.btn-cta-blue):not(.btn-cta-brand) {
-  background-color: rgba(15, 23, 42, 0.23) !important;
-  color: #0F172A !important;
+button:active:not(.btn-cta-blue):not(.btn-cta-brand):not(.btn-cta-ocean) {
+  background-color: #3B404C !important;
+  color: #F3F4F6 !important;
 }
 
-/* Botones de acción primarios de marca: Negro Obsidiana con Amarillo Volt */
+/* Botones de acción primarios de marca: Azul Oceánico #19679E */
 .btn-cta-brand,
 .btn-brand-primary,
+.btn-cta-ocean,
 button[class*="bg-[#00668F]"],
 a[class*="bg-[#00668F]"] {
-  background-color: #111827 !important;
-  color: #E7FA70 !important;
+  background-color: #19679E !important;
+  color: #FFFFFF !important;
   border-radius: 1rem !important;
 }
 
 button[class*="bg-[#00668F]"]:hover,
 a[class*="bg-[#00668F]"]:hover,
 .btn-cta-brand:hover,
-.btn-brand-primary:hover {
-  background-color: #1E293B !important;
-  color: #E7FA70 !important;
+.btn-brand-primary:hover,
+.btn-cta-ocean:hover {
+  background-color: #1E78B8 !important;
+  color: #FFFFFF !important;
 }
 
 button[class*="bg-[#00668F]"] svg,
-a[class*="bg-[#00668F]"] svg {
-  color: #E7FA70 !important;
+a[class*="bg-[#00668F]"] svg,
+.btn-cta-ocean svg {
+  color: #FFFFFF !important;
 }
 
-/* Badges y chips de acento Volt */
-.badge-brand-volt {
-  background-color: #E7FA70 !important;
-  color: #111827 !important;
-  font-weight: 700 !important;
-}
-
-/* Badges y chips de acento Obsidiana */
-.badge-brand-obsidian {
-  background-color: #111827 !important;
-  color: #E7FA70 !important;
+/* Badges y chips de acento Ámbar */
+.badge-brand-amber,
+.badge-amber {
+  background-color: rgba(217, 130, 43, 0.18) !important;
+  color: #E59838 !important;
   font-weight: 700 !important;
 }
 
 /* ==========================================================================
-   INPUTS, BUSCADORES Y SELECTORES FLAT-TRANSLUCENT
+   INPUTS, BUSCADORES Y SELECTORES OSCUROS (#31353F)
    ========================================================================== */
 
 /* Input de login o campos encapsulados sin fondo propio */
@@ -303,7 +323,7 @@ input.login-capsule-input,
 .capsule-input input {
   background-color: transparent !important;
   border-radius: 0 !important;
-  color: #0F172A !important;
+  color: #F3F4F6 !important;
 }
 
 input.login-capsule-input:hover,
@@ -318,17 +338,17 @@ input.login-capsule-input:-webkit-autofill,
 input.login-capsule-input:-webkit-autofill:hover,
 input.login-capsule-input:-webkit-autofill:focus,
 input.login-capsule-input:-webkit-autofill:active {
-  -webkit-box-shadow: 0 0 0 1000px transparent inset !important;
-  -webkit-text-fill-color: #0F172A !important;
+  -webkit-box-shadow: 0 0 0 1000px #31353F inset !important;
+  -webkit-text-fill-color: #F3F4F6 !important;
   transition: background-color 99999s ease-in-out 0s;
-  background-color: transparent !important;
+  background-color: #31353F !important;
 }
 
 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(.login-capsule-input),
 textarea,
 select {
-  background-color: rgba(15, 23, 42, 0.16) !important;
-  color: #0F172A !important;
+  background-color: #31353F !important;
+  color: #F3F4F6 !important;
   border: none !important;
   border-radius: 14px !important;
   font-size: 13px !important;
@@ -338,33 +358,33 @@ select {
 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(.login-capsule-input):hover,
 textarea:hover,
 select:hover {
-  background-color: rgba(15, 23, 42, 0.20) !important;
+  background-color: #3B404C !important;
 }
 
 input:not(.login-capsule-input):focus,
 textarea:focus,
 select:focus {
-  background-color: rgba(15, 23, 42, 0.23) !important;
+  background-color: #3B404C !important;
   outline: none !important;
 }
 
 input::placeholder,
 textarea::placeholder {
-  color: #64748B !important;
+  color: #6E7480 !important;
 }
 
 select option {
-  background-color: #FFFFFF !important;
-  color: #0F172A !important;
+  background-color: #262930 !important;
+  color: #F3F4F6 !important;
 }
 
 /* ==========================================================================
-   TABLAS Y ENCABEZADOS FLAT-TRANSLUCENT
+   TABLAS Y ENCABEZADOS OSCUROS
    ========================================================================== */
 
 table {
   background-color: transparent !important;
-  color: #0F172A !important;
+  color: #F3F4F6 !important;
   border-collapse: separate !important;
   border-spacing: 0 4px !important;
 }
@@ -372,7 +392,7 @@ table {
 thead tr,
 table thead tr,
 main thead tr {
-  background-color: rgba(37, 99, 235, 0.16) !important;
+  background-color: rgba(25, 103, 158, 0.22) !important;
   border: none !important;
 }
 
@@ -381,7 +401,7 @@ thead th,
 table thead th,
 main thead th {
   background-color: transparent !important;
-  color: #1E3A8A !important;
+  color: #93C5FD !important;
   border: none !important;
   font-weight: 700 !important;
   font-size: 11.5px !important;
@@ -401,13 +421,13 @@ thead th:last-child {
 }
 
 tbody tr {
-  background-color: rgba(15, 23, 42, 0.08) !important;
+  background-color: #262930 !important;
   border: none !important;
   transition: background-color 0.15s ease;
 }
 
 tbody tr:hover {
-  background-color: rgba(37, 99, 235, 0.12) !important;
+  background-color: #31353F !important;
 }
 
 tbody td:first-child {
@@ -421,7 +441,7 @@ tbody td:last-child {
 }
 
 td {
-  color: #0F172A !important;
+  color: #F3F4F6 !important;
   border: none !important;
   padding: 10px 14px !important;
 }
@@ -430,8 +450,9 @@ td {
    BOTONES Y ELEMENTOS DE ACCIÓN FLAT
    ========================================================================== */
 
-.btn-cta-blue {
-  background-color: rgba(37, 99, 235, 0.92) !important;
+.btn-cta-blue,
+.btn-cta-ocean {
+  background-color: #19679E !important;
   color: #FFFFFF !important;
   font-weight: 600 !important;
   border: none !important;
@@ -439,28 +460,30 @@ td {
   transition: background-color 0.15s ease;
 }
 
-.btn-cta-blue:hover {
-  background-color: rgba(29, 78, 216, 1) !important;
+.btn-cta-blue:hover,
+.btn-cta-ocean:hover {
+  background-color: #1E78B8 !important;
 }
 
-.btn-cta-blue:active {
-  background-color: rgba(30, 58, 138, 1) !important;
+.btn-cta-blue:active,
+.btn-cta-ocean:active {
+  background-color: #155582 !important;
 }
 
 .btn-soft-blue {
-  background-color: rgba(37, 99, 235, 0.16) !important;
-  color: #1E3A8A !important;
+  background-color: rgba(25, 103, 158, 0.22) !important;
+  color: #93C5FD !important;
   font-weight: 600 !important;
   border: none !important;
   border-radius: 9999px !important;
 }
 
 .btn-soft-blue:hover {
-  background-color: rgba(37, 99, 235, 0.22) !important;
+  background-color: rgba(25, 103, 158, 0.32) !important;
 }
 
 .btn-soft-blue:active {
-  background-color: rgba(37, 99, 235, 0.28) !important;
+  background-color: rgba(25, 103, 158, 0.40) !important;
 }
 
 /* Transiciones fluidas */
@@ -471,7 +494,7 @@ button,
               transform 0.10s ease;
 }
 
-/* Scrollbar estilizado y plano */
+/* Scrollbar estilizado y plano para tema oscuro */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -482,10 +505,10 @@ button,
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(15, 23, 42, 0.18);
+  background: #3B404C;
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(15, 23, 42, 0.28);
+  background: #4B5263;
 }

@@ -1064,12 +1064,12 @@ export const CalendarioModule: React.FC = () => {
                 <div
                   key={idx}
                   onClick={() => handleOpenNewModal(cell.dateStr)}
-                  className={`h-[78px] sm:h-[88px] lg:h-[94px] p-2 rounded-xl transition-all group flex flex-col justify-between cursor-pointer border ${
+                  className={`h-[78px] sm:h-[88px] lg:h-[94px] p-2 rounded-xl transition-all group flex flex-col justify-between cursor-pointer border-none ${
                     cell.isCurrentMonth
                       ? isToday
-                        ? 'bg-emerald-50/70 border-emerald-300 ring-2 ring-emerald-500/20 shadow-xs'
-                        : 'bg-[#F9FAFB] hover:bg-gray-100/80 border-gray-100 shadow-2xs'
-                      : 'bg-gray-50/40 hover:bg-gray-50/70 border-transparent text-gray-400'
+                        ? 'bg-[rgba(25,103,158,0.25)] text-[#93C5FD]'
+                        : 'bg-[#262930] hover:bg-[#31353F]'
+                      : 'bg-[#181A1F] text-[#6E7480] hover:bg-[#262930]'
                   }`}
                 >
                   {/* Cabecera del Día */}
@@ -1077,10 +1077,10 @@ export const CalendarioModule: React.FC = () => {
                     <span
                       className={`text-xs font-bold leading-none ${
                         isToday
-                          ? 'w-5 h-5 rounded-full bg-[#18181B] text-white flex items-center justify-center font-bold text-[11px]'
+                          ? 'w-5 h-5 rounded-full bg-[#19679E] text-white flex items-center justify-center font-bold text-[11px]'
                           : cell.isCurrentMonth
-                          ? 'text-[#111827]'
-                          : 'text-gray-400'
+                          ? 'text-[#F3F4F6]'
+                          : 'text-[#6E7480]'
                       }`}
                     >
                       {cell.day}

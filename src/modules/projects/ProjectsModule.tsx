@@ -322,8 +322,8 @@ export const ProjectsModule: React.FC<ProjectsModuleProps> = ({ initialView }) =
                 onClick={() => setActiveTab(tab.id)}
                 className={`flex items-center gap-2 px-4 py-2.5 text-xs font-semibold rounded-full whitespace-nowrap transition-all cursor-pointer border-none ${
                   isTabActive
-                    ? 'bg-[rgba(37,99,235,0.20)] text-[#1E3A8A] font-bold'
-                    : 'bg-[rgba(15,23,42,0.06)] text-[#475569] hover:bg-[rgba(15,23,42,0.11)] hover:text-[#0F172A]'
+                    ? 'bg-[#19679E] text-white font-bold'
+                    : 'bg-[#262930] text-[#9CA3AF] hover:bg-[#31353F] hover:text-[#F3F4F6]'
                 }`}
               >
                 {tab.icon}

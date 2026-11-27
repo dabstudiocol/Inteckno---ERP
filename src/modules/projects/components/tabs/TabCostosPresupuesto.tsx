@@ -397,7 +397,7 @@ export const TabCostosPresupuesto: React.FC<TabCostosPresupuestoProps> = ({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
+      <div className="flex flex-wrap items-center gap-2 border-b border-transparent pb-3">
         {[
           { id: 'dashboard_graficos', label: 'Panel Financiero & EVM', icon: PieChartIcon },
           { id: 'items_costos', label: `Carpetas ITEM & Costos (${allAvailableItems.length})`, icon: Folder },
@@ -410,10 +410,12 @@ export const TabCostosPresupuesto: React.FC<TabCostosPresupuestoProps> = ({
               key={tab.id}
               type="button"
               onClick={() => setActiveMainView(tab.id as any)}
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer border-none ${
                 active
-                  ? 'bg-[#00668F] text-white shadow-xs'
-                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+                  ? tab.id === 'dashboard_graficos'
+                    ? 'bg-[#D9822B] text-[#181A1F] font-bold shadow-none'
+                    : 'bg-[#19679E] text-white shadow-none'
+                  : 'bg-[#262930] text-[#9CA3AF] hover:bg-[#31353F] hover:text-[#F3F4F6]'
               }`}
             >
               <Icon size={14} />

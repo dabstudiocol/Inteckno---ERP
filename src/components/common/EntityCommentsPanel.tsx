@@ -112,37 +112,37 @@ export const EntityCommentsPanel: React.FC<EntityCommentsPanelProps> = ({
   };
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+    <div className="rounded-2xl border-none bg-[#262930] p-4">
       <div className="mb-3 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <MessageSquare className="h-4 w-4 text-[#00668F]" />
-          <h3 className="text-sm font-bold text-slate-900">{title}</h3>
+          <MessageSquare className="h-4 w-4 text-[#93C5FD]" />
+          <h3 className="text-sm font-bold text-[#F3F4F6]">{title}</h3>
         </div>
-        <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
+        <span className="rounded-full bg-[#31353F] px-2.5 py-0.5 text-[11px] font-semibold text-[#9CA3AF]">
           {comments.length} {comments.length === 1 ? 'nota' : 'notas'}
         </span>
       </div>
 
       <div className="max-h-72 space-y-2.5 overflow-y-auto pr-1">
         {loading ? (
-          <div className="flex items-center justify-center py-6 text-xs text-slate-500">
+          <div className="flex items-center justify-center py-6 text-xs text-[#9CA3AF]">
             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
             Cargando comentarios...
           </div>
         ) : comments.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-slate-200 py-5 text-center text-xs text-slate-500">
+          <p className="rounded-xl border-none py-5 text-center text-xs text-[#6E7480]">
             Sin comentarios registrados para este registro.
           </p>
         ) : (
           comments.map((c) => (
-            <div key={c.id} className="rounded-lg border border-slate-100 bg-slate-50 px-3 py-2">
+            <div key={c.id} className="rounded-xl border-none bg-[#31353F] px-3 py-2">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-slate-800">{c.authorName}</span>
-                <span className="text-[11px] text-slate-500">
+                <span className="text-xs font-bold text-[#F3F4F6]">{c.authorName}</span>
+                <span className="text-[11px] text-[#9CA3AF]">
                   {new Date(c.createdAt).toLocaleString('es-CO')}
                 </span>
               </div>
-              <p className="mt-1 whitespace-pre-wrap text-xs text-slate-700">{c.text}</p>
+              <p className="mt-1 whitespace-pre-wrap text-xs text-[#D1D5DB]">{c.text}</p>
             </div>
           ))
         )}
@@ -154,12 +154,12 @@ export const EntityCommentsPanel: React.FC<EntityCommentsPanelProps> = ({
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           placeholder="Escribir comentario contextual..."
-          className="flex-1 rounded-lg border border-slate-200 px-3 py-2 text-xs text-slate-900 focus:border-[#00668F] focus:outline-none"
+          className="flex-1 rounded-xl border-none bg-[#31353F] px-3 py-2 text-xs text-[#F3F4F6] placeholder:text-[#6E7480] focus:bg-[#3B404C] focus:outline-none"
         />
         <button
           type="submit"
           disabled={!draft.trim() || sending}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-[#0B1E38] px-3 py-2 text-xs font-semibold text-white transition hover:bg-[#00668F] disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-[#19679E] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#1E78B8] disabled:cursor-not-allowed disabled:opacity-50 border-none cursor-pointer"
         >
           {sending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
           Enviar
