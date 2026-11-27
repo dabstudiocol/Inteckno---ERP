@@ -236,98 +236,113 @@ export const DashboardModule: React.FC = () => {
       </div>
 
       {/* SECCIÓN EJECUTIVA: EBITDA CORPORATIVO Y CASCADA DE RENTABILIDAD */}
-      <div className="bg-white border border-[rgba(17,24,39,0.08)] text-gray-900 rounded-2xl p-5 sm:p-6 space-y-4 shadow-xs">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-gray-100">
+      <div className="bg-[#262930] text-[#E5E7EB] rounded-2xl p-5 sm:p-6 space-y-4 border-none shadow-none">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-none">
           <div className="flex items-center gap-3">
-            <div className="p-3 rounded-2xl bg-gray-100 text-[#18181B]">
-              <Coins size={22} />
+            <div className="p-3 rounded-2xl bg-[rgba(16,185,129,0.22)] text-[#6EE7B7] shrink-0 border-none">
+              <Coins size={22} className="text-[#6EE7B7]" />
             </div>
             <div>
               <div className="flex items-center gap-2.5 flex-wrap">
-                <h3 className="text-base sm:text-xl font-bold tracking-tight text-[#111827]">EBITDA & Desempeño Operacional</h3>
-                <span className="text-[11px] font-bold px-3 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                <h3 className="text-base sm:text-xl font-bold tracking-tight text-[#FFFFFF]">EBITDA & Desempeño Operacional</h3>
+                <span className="text-[11px] font-bold px-3 py-0.5 rounded-full bg-[rgba(16,185,129,0.24)] text-[#6EE7B7] whitespace-nowrap shrink-0 border-none">
                   Margen {ebitdaMarginPercent.toFixed(1)}%
                 </span>
               </div>
-              <p className="text-xs text-gray-500 mt-0.5">
+              <p className="text-xs text-[#B0B7C3] mt-0.5">
                 Utilidad Operacional consolidada en tiempo real.
               </p>
             </div>
           </div>
 
-          <div className="text-right px-3.5 py-2 rounded-xl self-start sm:self-auto bg-gray-50 border border-gray-200">
-            <span className="text-[11px] text-gray-500 block font-medium">
+          <div className="text-right px-4 py-2.5 rounded-2xl self-start sm:self-auto bg-[#323640] border-none">
+            <span className="text-[11px] text-[#B0B7C3] block font-medium">
               {isFallbackTrm ? 'TRM Referencia:' : 'TRM Aplicada:'} {formatCOP(trm)}
             </span>
-            <span className="text-xs font-bold text-gray-900 tabular-nums">
+            <span className="text-xs font-bold text-[#FFFFFF] tabular-nums">
               1 USD = ${trm.toLocaleString('es-CO')} COP
             </span>
           </div>
         </div>
 
-        {/* Rejilla de Métricas EBITDA */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <div className="p-4 rounded-xl bg-gray-50 border border-gray-100 space-y-1">
-            <span className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider block">EBITDA Consolidado</span>
-            <div className="text-lg sm:text-2xl font-bold text-[#111827] tabular-nums">{formatCOP(ebitdaCOP)}</div>
-            <div className="text-xs text-emerald-700 font-semibold">{formatUSD(ebitdaUSD)}</div>
+        {/* Rejilla de Métricas EBITDA: 4 Sub-tarjetas Nivel 3 */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-5">
+          <div className="bg-[#323640] rounded-2xl p-4 flex flex-col justify-between gap-2 border-none">
+            <span className="text-[11px] font-semibold text-[#949BA8] uppercase tracking-wider block">EBITDA Consolidado</span>
+            <div className="text-2xl font-bold text-[#FFFFFF] tabular-nums">{formatCOP(ebitdaCOP)}</div>
+            <div className="text-xs text-[#B0B7C3]">{formatUSD(ebitdaUSD)}</div>
           </div>
 
-          <div className="p-4 rounded-xl bg-gray-50 border border-gray-100 space-y-1">
-            <span className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider block">Ingresos Operacionales</span>
-            <div className="text-lg sm:text-2xl font-bold text-emerald-700 tabular-nums">{formatCOP(effectiveRevenueCOP)}</div>
-            <div className="text-[11px] text-gray-500">
+          <div className="bg-[#323640] rounded-2xl p-4 flex flex-col justify-between gap-2 border-none">
+            <span className="text-[11px] font-semibold text-[#949BA8] uppercase tracking-wider block">Ingresos Operacionales</span>
+            <div className="text-2xl font-bold text-[#6EE7B7] tabular-nums">{formatCOP(effectiveRevenueCOP)}</div>
+            <div className="text-xs text-[#B0B7C3]">
               {totalInvoicedRevenueCOP > 0 ? 'Facturación expedida DIAN' : 'Base contractual proyectos'}
             </div>
           </div>
 
-          <div className="p-4 rounded-xl bg-gray-50 border border-gray-100 space-y-1">
-            <span className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider block">Costos Directos (COGS)</span>
-            <div className="text-lg sm:text-2xl font-bold text-amber-700 tabular-nums">{formatCOP(totalDirectCostsCOP)}</div>
-            <div className="text-[11px] text-gray-500">Materiales + M.O. Ley 2101 + Equipos</div>
+          <div className="bg-[#323640] rounded-2xl p-4 flex flex-col justify-between gap-2 border-none">
+            <span className="text-[11px] font-semibold text-[#949BA8] uppercase tracking-wider block">Costos Directos (COGS)</span>
+            <div className="text-2xl font-bold text-[#FCD34D] tabular-nums">{formatCOP(totalDirectCostsCOP)}</div>
+            <div className="text-xs text-[#B0B7C3]">Materiales + M.O. Ley 2101 + Equipos</div>
           </div>
 
-          <div className="p-4 rounded-xl bg-gray-50 border border-gray-100 space-y-1">
-            <span className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider block">Utilidad Bruta ({grossMarginPercent.toFixed(1)}%)</span>
-            <div className="text-lg sm:text-2xl font-bold text-[#111827] tabular-nums">{formatCOP(grossProfitCOP)}</div>
-            <div className="text-[11px] text-gray-500">OPEX: -{formatCOP(totalOperatingExpensesCOP)}</div>
+          <div className="bg-[#323640] rounded-2xl p-4 flex flex-col justify-between gap-2 border-none">
+            <span className="text-[11px] font-semibold text-[#949BA8] uppercase tracking-wider block">Utilidad Bruta ({grossMarginPercent.toFixed(1)}%)</span>
+            <div className="text-2xl font-bold text-[#FFFFFF] tabular-nums">{formatCOP(grossProfitCOP)}</div>
+            <div className="text-xs text-[#B0B7C3]">OPEX: -{formatCOP(totalOperatingExpensesCOP)}</div>
           </div>
         </div>
 
         {/* Cascada de Margen Operacional (Waterfall Bridge) */}
-        <div className="p-4 rounded-xl bg-gray-50 border border-gray-100 space-y-2.5">
-          <span className="text-[11px] font-bold text-gray-700 uppercase tracking-wider block">
+        <div className="mt-5 bg-[#323640] rounded-2xl p-4 sm:p-5 border-none">
+          <span className="text-xs font-bold uppercase tracking-wider text-[#E5E7EB] mb-3.5 block">
             Cascada Financiera de Margen (Waterfall Bridge)
           </span>
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-center text-xs">
-            <div className="p-2.5 rounded-xl bg-white border border-gray-200">
-              <span className="text-[10.5px] text-gray-500 font-semibold block">1. Ingresos</span>
-              <span className="font-bold text-[#111827] text-xs tabular-nums">{formatCOP(effectiveRevenueCOP)}</span>
-              <span className="text-[10px] text-emerald-700 font-bold block mt-0.5">100.0%</span>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+            <div className="bg-[#262930] rounded-xl p-3.5 flex flex-col items-center justify-center gap-1.5 text-center border-none">
+              <span className="text-[10.5px] text-[#B0B7C3] font-semibold block">1. Ingresos</span>
+              <span className="font-bold text-[#FFFFFF] text-base tabular-nums">{formatCOP(effectiveRevenueCOP)}</span>
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-[rgba(16,185,129,0.22)] text-[#6EE7B7] font-bold block">100.0%</span>
+              <div className="h-1.5 w-full rounded-full bg-[#3E4350] mt-1 overflow-hidden">
+                <div className="h-full bg-[#6EE7B7] rounded-full" style={{ width: '100%' }} />
+              </div>
             </div>
-            <div className="p-2.5 rounded-xl bg-white border border-gray-200">
-              <span className="text-[10.5px] text-gray-500 font-semibold block">2. (-) COGS Directo</span>
-              <span className="font-bold text-amber-700 text-xs tabular-nums">-{formatCOP(totalDirectCostsCOP)}</span>
-              <span className="text-[10px] text-amber-700 font-bold block mt-0.5">
+            <div className="bg-[#262930] rounded-xl p-3.5 flex flex-col items-center justify-center gap-1.5 text-center border-none">
+              <span className="text-[10.5px] text-[#B0B7C3] font-semibold block">2. (–) COGS Directo</span>
+              <span className="font-bold text-[#FCD34D] text-base tabular-nums">-{formatCOP(totalDirectCostsCOP)}</span>
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-[rgba(245,158,11,0.22)] text-[#FCD34D] font-bold block">
                 {effectiveRevenueCOP > 0 ? `-${((totalDirectCostsCOP / effectiveRevenueCOP) * 100).toFixed(1)}%` : '0%'}
               </span>
+              <div className="h-1.5 w-full rounded-full bg-[#3E4350] mt-1 overflow-hidden">
+                <div className="h-full bg-[#FCD34D] rounded-full" style={{ width: `${Math.min(100, effectiveRevenueCOP > 0 ? (totalDirectCostsCOP / effectiveRevenueCOP) * 100 : 0)}%` }} />
+              </div>
             </div>
-            <div className="p-2.5 rounded-xl bg-white border border-gray-200">
-              <span className="text-[10.5px] text-gray-500 font-semibold block">3. (=) Utilidad Bruta</span>
-              <span className="font-bold text-[#111827] text-xs tabular-nums">{formatCOP(grossProfitCOP)}</span>
-              <span className="text-[10px] text-emerald-700 font-bold block mt-0.5">{grossMarginPercent.toFixed(1)}%</span>
+            <div className="bg-[#262930] rounded-xl p-3.5 flex flex-col items-center justify-center gap-1.5 text-center border-none">
+              <span className="text-[10.5px] text-[#B0B7C3] font-semibold block">3. (=) Utilidad Bruta</span>
+              <span className="font-bold text-[#FFFFFF] text-base tabular-nums">{formatCOP(grossProfitCOP)}</span>
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-[rgba(16,185,129,0.22)] text-[#6EE7B7] font-bold block">{grossMarginPercent.toFixed(1)}%</span>
+              <div className="h-1.5 w-full rounded-full bg-[#3E4350] mt-1 overflow-hidden">
+                <div className="h-full bg-[#6EE7B7] rounded-full" style={{ width: `${Math.max(0, Math.min(100, grossMarginPercent))}%` }} />
+              </div>
             </div>
-            <div className="p-2.5 rounded-xl bg-white border border-gray-200">
-              <span className="text-[10.5px] text-gray-500 font-semibold block">4. (-) Gastos OPEX</span>
-              <span className="font-bold text-amber-700 text-xs tabular-nums">-{formatCOP(totalOperatingExpensesCOP)}</span>
-              <span className="text-[10px] text-amber-700 font-bold block mt-0.5">
+            <div className="bg-[#262930] rounded-xl p-3.5 flex flex-col items-center justify-center gap-1.5 text-center border-none">
+              <span className="text-[10.5px] text-[#B0B7C3] font-semibold block">4. (–) Gastos OPEX</span>
+              <span className="font-bold text-[#FCD34D] text-base tabular-nums">-{formatCOP(totalOperatingExpensesCOP)}</span>
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-[rgba(245,158,11,0.22)] text-[#FCD34D] font-bold block">
                 {effectiveRevenueCOP > 0 ? `-${((totalOperatingExpensesCOP / effectiveRevenueCOP) * 100).toFixed(1)}%` : '0%'}
               </span>
+              <div className="h-1.5 w-full rounded-full bg-[#3E4350] mt-1 overflow-hidden">
+                <div className="h-full bg-[#FCD34D] rounded-full" style={{ width: `${Math.min(100, effectiveRevenueCOP > 0 ? (totalOperatingExpensesCOP / effectiveRevenueCOP) * 100 : 0)}%` }} />
+              </div>
             </div>
-            <div className="p-2.5 rounded-xl bg-white border border-gray-200 col-span-2 sm:col-span-1">
-              <span className="text-[10.5px] text-gray-500 font-semibold block">5. (=) EBITDA</span>
-              <span className="font-bold text-emerald-700 text-xs tabular-nums">{formatCOP(ebitdaCOP)}</span>
-              <span className="text-[10px] text-emerald-700 block mt-0.5 font-bold">{ebitdaMarginPercent.toFixed(1)}%</span>
+            <div className="bg-[#262930] rounded-xl p-3.5 flex flex-col items-center justify-center gap-1.5 text-center border-none col-span-2 sm:col-span-1">
+              <span className="text-[10.5px] text-[#B0B7C3] font-semibold block">5. (=) EBITDA</span>
+              <span className="font-bold text-[#6EE7B7] text-base tabular-nums">{formatCOP(ebitdaCOP)}</span>
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-[rgba(16,185,129,0.22)] text-[#6EE7B7] font-bold block">{ebitdaMarginPercent.toFixed(1)}%</span>
+              <div className="h-1.5 w-full rounded-full bg-[#3E4350] mt-1 overflow-hidden">
+                <div className="h-full bg-[#6EE7B7] rounded-full" style={{ width: `${Math.max(0, Math.min(100, ebitdaMarginPercent))}%` }} />
+              </div>
             </div>
           </div>
         </div>
@@ -582,12 +597,12 @@ export const DashboardModule: React.FC = () => {
                 align: 'right',
                 render: (p) => (
                   <span
-                    className={`text-[10.5px] font-semibold px-2.5 py-0.5 rounded-full ${
+                    className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 px-3 py-1 rounded-full text-xs font-semibold border-none ${
                       p.status === 'active'
-                        ? 'bg-blue-50 text-blue-700'
+                        ? 'bg-[rgba(37,99,235,0.28)] text-[#93C5FD]'
                         : p.status === 'in_closing'
-                        ? 'bg-purple-50 text-purple-700'
-                        : 'bg-gray-100 text-gray-600'
+                        ? 'bg-[rgba(139,92,246,0.28)] text-[#DDD6FE]'
+                        : 'bg-[#323640] text-[#E5E7EB]'
                     }`}
                   >
                     {p.status === 'active' ? 'En Ejecución' : p.status === 'in_closing' ? 'Cierre Técnico' : p.status}

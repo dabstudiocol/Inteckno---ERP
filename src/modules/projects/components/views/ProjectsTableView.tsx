@@ -124,7 +124,7 @@ export const ProjectsTableView: React.FC<ProjectsTableViewProps> = ({
                       allowCustomText={false}
                       isClearable={false}
                       compact={true}
-                      inputClassName={`py-1.5 px-3 rounded-full text-[11px] font-bold ${badge.color}`}
+                      inputClassName={`py-1.5 px-3 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 inline-flex items-center justify-center gap-1.5 ${badge.color}`}
                     />
                   </td>
                   <td className="py-3.5 px-4 text-right whitespace-nowrap">
@@ -132,7 +132,7 @@ export const ProjectsTableView: React.FC<ProjectsTableViewProps> = ({
                       <button
                         type="button"
                         onClick={() => onSelectProject(proj.id, 'costos')}
-                        className="px-2.5 py-1.5 rounded-xl bg-[rgba(37,99,235,0.14)] hover:bg-[rgba(37,99,235,0.22)] text-[#1E3A8A] text-[11px] font-bold transition-colors cursor-pointer border-none shrink-0"
+                        className="px-2.5 py-1.5 rounded-xl bg-[rgba(37,99,235,0.28)] hover:bg-[rgba(37,99,235,0.38)] text-[#93C5FD] text-[11px] font-bold transition-colors cursor-pointer border-none shrink-0"
                         title="Ver Matriz de Costos"
                       >
                         Matriz
