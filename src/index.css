@@ -14,46 +14,47 @@
     --font-sans: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
     --font-mono: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
 
-    /* PALETA OFICIAL FLAT-TRANSLUCENT (CERO BORDES, CERO SOMBRAS, CERO DEGRADADOS) */
+    /* PALETA OFICIAL FLAT-TRANSLUCENT CON MAYOR CONTRASTE (CERO BORDES, CERO SOMBRAS, CERO DEGRADADOS) */
     --bg-canvas: #FFFFFF;                              /* Fondo Base Principal */
-    --surface-1: rgba(15, 23, 42, 0.045);              /* Tarjetas principales, modales, sidebar */
-    --surface-2: rgba(15, 23, 42, 0.075);              /* Sub-tarjetas, inputs, buscadores, hover */
-    --surface-hover: rgba(15, 23, 42, 0.06);
+    --surface-1: rgba(15, 23, 42, 0.08);               /* Superficie Nivel 1: Tarjetas principales, modales, sidebar */
+    --surface-2: rgba(15, 23, 42, 0.13);               /* Superficie Nivel 2: Sub-tarjetas, inputs, buscadores */
+    --surface-3: rgba(15, 23, 42, 0.18);               /* Superficie Nivel 3: Hover de filas/botones y estados presionados */
+    --surface-hover: rgba(15, 23, 42, 0.12);
 
     /* Capas sólidas con transparencia funcional */
-    --tint-blue: rgba(37, 99, 235, 0.10);             /* Azul cobalto institucional translúcido */
-    --tint-blue-hover: rgba(37, 99, 235, 0.14);
-    --tint-blue-solid: rgba(37, 99, 235, 0.90);        /* CTA principal */
-    --tint-blue-solid-hover: rgba(29, 78, 216, 0.96);
-    --text-blue: #1D4ED8;
+    --tint-blue: rgba(37, 99, 235, 0.14);             /* Azul cobalto institucional translúcido */
+    --tint-blue-active: rgba(37, 99, 235, 0.22);      /* Tabs y botones activos */
+    --tint-blue-solid: rgba(37, 99, 235, 0.92);        /* CTA principal */
+    --tint-blue-solid-hover: rgba(29, 78, 216, 0.98);
+    --text-blue: #1E3A8A;
 
-    --tint-emerald: rgba(5, 150, 105, 0.11);          /* Éxito / cumplimiento */
-    --tint-emerald-hover: rgba(5, 150, 105, 0.16);
-    --text-emerald: #047857;
+    --tint-emerald: rgba(5, 150, 105, 0.15);          /* Éxito / cumplimiento */
+    --tint-emerald-hover: rgba(5, 150, 105, 0.22);
+    --text-emerald: #065F46;
 
-    --tint-amber: rgba(217, 119, 6, 0.12);            /* Alertas / atención */
-    --tint-amber-hover: rgba(217, 119, 6, 0.18);
-    --text-amber: #B45309;
+    --tint-amber: rgba(217, 119, 6, 0.16);            /* Alertas / atención */
+    --tint-amber-hover: rgba(217, 119, 6, 0.24);
+    --text-amber: #92400E;
 
-    --tint-coral: rgba(220, 38, 38, 0.10);            /* Crítico / eliminar */
-    --tint-coral-hover: rgba(220, 38, 38, 0.15);
-    --text-coral: #B91C1C;
+    --tint-coral: rgba(220, 38, 38, 0.14);            /* Crítico / eliminar */
+    --tint-coral-hover: rgba(220, 38, 38, 0.22);
+    --text-coral: #991B1B;
 
-    --tint-purple: rgba(124, 58, 237, 0.10);          /* IA LUC-IA-NA */
-    --tint-purple-hover: rgba(124, 58, 237, 0.15);
-    --text-purple: #6D28D9;
+    --tint-purple: rgba(124, 58, 237, 0.14);          /* IA LUC-IA-NA */
+    --tint-purple-hover: rgba(124, 58, 237, 0.22);
+    --text-purple: #5B21B6;
 
     /* Textos con alto contraste WCAG AAA */
     --text-primary: #0F172A;                          /* Títulos y datos principales */
-    --text-secondary: #475569;                        /* Etiquetas y subtítulos */
+    --text-secondary: #475569;                        /* Etiquetas, metadatos y subtítulos */
     --text-muted: #64748B;                            /* Textos secundarios pasivos */
-    --text-placeholder: #94A3B8;
+    --text-placeholder: #64748B;
 
     /* Variables de compatibilidad global mapeadas al sistema Flat */
     --app-bg: #FFFFFF;
-    --bg-surface: rgba(15, 23, 42, 0.045);
-    --bg-sidebar: rgba(15, 23, 42, 0.04);
-    --bg-surface-muted: rgba(15, 23, 42, 0.05);
+    --bg-surface: rgba(15, 23, 42, 0.08);
+    --bg-sidebar: rgba(15, 23, 42, 0.06);
+    --bg-surface-muted: rgba(15, 23, 42, 0.10);
     --border-subtle: transparent;
     --border-muted: transparent;
   }
@@ -108,11 +109,13 @@
 }
 
 /* ==========================================================================
-   ESCUDO GLOBAL: CERO BORDES, CERO SOMBRAS, CERO DEGRADADOS
+   ESCUDO GLOBAL REFORZADO: CERO BORDES, CERO SOMBRAS, CERO DEGRADADOS
    ========================================================================== */
 
-/* 1. Anular todas las sombras globales */
-[class*="shadow"] {
+/* 1. Anular absolutamente todos los bordes en toda la interfaz */
+*, *::before, *::after {
+  border-width: 0 !important;
+  border-style: none !important;
   box-shadow: none !important;
 }
 
@@ -129,21 +132,54 @@
   background-image: none !important;
 }
 
-/* 3. Anular bordes pesados en tarjetas, modales y tablas */
-.card,
-[class*="rounded-"],
-table, thead, tbody, tr, th, td {
-  border-color: transparent !important;
+/* 3. Evitar divisores de Tailwind */
+[class*="divide-y"] > * + *,
+[class*="divide-x"] > * + * {
+  border-top-width: 0 !important;
+  border-bottom-width: 0 !important;
+  border-left-width: 0 !important;
+  border-right-width: 0 !important;
 }
 
-/* Excepciones permitidas: bordes de enfoque de accesibilidad únicamente */
-input:focus-visible,
-select:focus-visible,
-textarea:focus-visible,
-button:focus-visible,
-[role="button"]:focus-visible {
-  outline: 2px solid rgba(37, 99, 235, 0.6) !important;
-  outline-offset: 1px !important;
+/* 4. Anular anillas (ring) residuales */
+[class*="ring-"] {
+  --tw-ring-shadow: none !important;
+  box-shadow: none !important;
+}
+
+/* 5. Excepción de accesibilidad por teclado exclusivamente con outline */
+:focus-visible {
+  outline: 2px solid rgba(37, 99, 235, 0.45) !important;
+  outline-offset: 2px !important;
+}
+
+/* ==========================================================================
+   ESTADOS ACTIVOS / PRESIONADOS / SELECCIONADOS (PROHIBIDO VOLVERSE BLANCO)
+   ========================================================================== */
+
+/* Tabs, filtros y botones en estado activo */
+button[aria-selected="true"],
+button[data-state="active"],
+.tab-active,
+.pill-active,
+.nav-pill-active {
+  background-color: rgba(37, 99, 235, 0.20) !important;
+  color: #1E3A8A !important;
+  font-weight: 700 !important;
+}
+
+button[aria-selected="true"] svg,
+button[data-state="active"] svg,
+.tab-active svg,
+.pill-active svg,
+.nav-pill-active svg {
+  color: #1E3A8A !important;
+}
+
+/* Botones secundarios al hacer clic / presionar */
+button:active:not(.btn-cta-blue) {
+  background-color: rgba(15, 23, 42, 0.20) !important;
+  color: #0F172A !important;
 }
 
 /* ==========================================================================
@@ -153,7 +189,7 @@ button:focus-visible,
 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
 textarea,
 select {
-  background-color: rgba(15, 23, 42, 0.055) !important;
+  background-color: rgba(15, 23, 42, 0.08) !important;
   color: #0F172A !important;
   border: none !important;
   border-radius: 12px !important;
@@ -164,20 +200,19 @@ select {
 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):hover,
 textarea:hover,
 select:hover {
-  background-color: rgba(15, 23, 42, 0.08) !important;
+  background-color: rgba(15, 23, 42, 0.12) !important;
 }
 
 input:focus,
 textarea:focus,
 select:focus {
-  background-color: rgba(15, 23, 42, 0.085) !important;
+  background-color: rgba(15, 23, 42, 0.14) !important;
   outline: none !important;
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.3) !important;
 }
 
 input::placeholder,
 textarea::placeholder {
-  color: #94A3B8 !important;
+  color: #64748B !important;
 }
 
 select option {
@@ -199,7 +234,7 @@ table {
 thead tr,
 table thead tr,
 main thead tr {
-  background-color: rgba(37, 99, 235, 0.10) !important;
+  background-color: rgba(37, 99, 235, 0.14) !important;
   border: none !important;
 }
 
@@ -228,13 +263,13 @@ thead th:last-child {
 }
 
 tbody tr {
-  background-color: rgba(15, 23, 42, 0.025) !important;
+  background-color: rgba(15, 23, 42, 0.04) !important;
   border: none !important;
   transition: background-color 0.15s ease;
 }
 
 tbody tr:hover {
-  background-color: rgba(37, 99, 235, 0.06) !important;
+  background-color: rgba(37, 99, 235, 0.09) !important;
 }
 
 tbody td:first-child {
@@ -258,7 +293,7 @@ td {
    ========================================================================== */
 
 .btn-cta-blue {
-  background-color: rgba(37, 99, 235, 0.90) !important;
+  background-color: rgba(37, 99, 235, 0.92) !important;
   color: #FFFFFF !important;
   font-weight: 600 !important;
   border: none !important;
@@ -267,19 +302,27 @@ td {
 }
 
 .btn-cta-blue:hover {
-  background-color: rgba(29, 78, 216, 0.96) !important;
+  background-color: rgba(29, 78, 216, 0.98) !important;
+}
+
+.btn-cta-blue:active {
+  background-color: rgba(30, 58, 138, 1) !important;
 }
 
 .btn-soft-blue {
-  background-color: rgba(37, 99, 235, 0.10) !important;
-  color: #1D4ED8 !important;
+  background-color: rgba(37, 99, 235, 0.14) !important;
+  color: #1E3A8A !important;
   font-weight: 600 !important;
   border: none !important;
   border-radius: 9999px !important;
 }
 
 .btn-soft-blue:hover {
-  background-color: rgba(37, 99, 235, 0.15) !important;
+  background-color: rgba(37, 99, 235, 0.20) !important;
+}
+
+.btn-soft-blue:active {
+  background-color: rgba(37, 99, 235, 0.26) !important;
 }
 
 /* Transiciones fluidas */
@@ -301,10 +344,10 @@ button,
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(15, 23, 42, 0.12);
+  background: rgba(15, 23, 42, 0.15);
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(15, 23, 42, 0.22);
+  background: rgba(15, 23, 42, 0.25);
 }

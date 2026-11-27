@@ -222,7 +222,7 @@ export const CreatableSelect: React.FC<CreatableSelectProps> = ({
       )}
 
       {/* Input de búsqueda / escritura interactiva */}
-      <div className="relative flex items-center">
+      <div className="relative flex items-center w-full">
         <input
           ref={inputRef}
           type="text"
@@ -240,12 +240,12 @@ export const CreatableSelect: React.FC<CreatableSelectProps> = ({
             setIsOpen(true);
           }}
           placeholder={placeholder}
-          className={`w-full py-2 pl-3 !pr-12 rounded-xl bg-[#EBF2FA] text-[#0F172A] text-xs font-bold focus:bg-[#DCEBFA] focus:outline-hidden transition-all truncate ${
+          className={`w-full py-2 pl-3 !pr-16 rounded-xl bg-[rgba(15,23,42,0.08)] text-[#0F172A] text-xs font-semibold focus:bg-[rgba(15,23,42,0.12)] focus:outline-hidden transition-all truncate border-none ${
             disabled ? 'opacity-60 cursor-not-allowed' : 'cursor-text'
           } ${inputClassName}`}
         />
 
-        <div className="absolute right-1.5 flex items-center gap-0.5 z-10">
+        <div className="absolute right-2 flex items-center gap-1.5 z-10 shrink-0 pointer-events-auto">
           {(displayLabel || searchTerm) && !disabled && isClearable && (
             <button
               type="button"
@@ -262,9 +262,9 @@ export const CreatableSelect: React.FC<CreatableSelectProps> = ({
                 inputRef.current?.focus();
               }}
               title="Limpiar y ver todas las opciones"
-              className="w-5 h-5 rounded-full flex items-center justify-center shrink-0 aspect-square text-[#475569] hover:text-white hover:bg-rose-600 transition-colors cursor-pointer"
+              className="w-[18px] h-[18px] rounded-full flex items-center justify-center shrink-0 aspect-square bg-[rgba(220,38,38,0.14)] text-[#991B1B] hover:bg-rose-600 hover:text-white transition-colors cursor-pointer border-none"
             >
-              <X size={12} />
+              <X size={10} />
             </button>
           )}
 
@@ -280,7 +280,7 @@ export const CreatableSelect: React.FC<CreatableSelectProps> = ({
                 inputRef.current?.focus();
               }
             }}
-            className="p-1 rounded-md text-[#0284C7] hover:text-white hover:bg-[#0284C7] transition-all duration-200 cursor-pointer"
+            className="p-1 rounded-md text-[#2563EB] hover:text-[#1D4ED8] transition-colors cursor-pointer shrink-0 border-none flex items-center justify-center"
           >
             <ChevronDown
               size={13}

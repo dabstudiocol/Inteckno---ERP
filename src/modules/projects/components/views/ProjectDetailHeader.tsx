@@ -1,11 +1,11 @@
 import React from 'react';
 import {
   ArrowLeft,
-  DollarSign,
   Edit,
-  FolderKanban,
   Info,
+  FolderKanban,
   Settings,
+  DollarSign,
   Trash2,
 } from 'lucide-react';
 import { Project, WBSTask } from '../../../../types';
@@ -58,125 +58,188 @@ export const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
       ? 'Archivado'
       : selectedProject.status;
 
+  const plannedBudget =
+    calculateProjectFinancials(selectedProject, projectTasks).plannedCostPV ||
+    selectedProject.budgetPV ||
+    0;
+
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
-        <div className="flex items-center gap-3 min-w-0">
-          <button
-            type="button"
-            onClick={onBack}
-            className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition-colors cursor-pointer shrink-0"
-            title="Volver al listado de proyectos"
-          >
-            <ArrowLeft className="w-5 h-5" />
-          </button>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-mono text-xs font-bold text-[#00668F] bg-blue-50 dark:bg-blue-950/40 px-2 py-0.5 rounded">
-                {selectedProject.code}
-              </span>
-              {(!(selectedProject as any).items || (selectedProject as any).items.length === 0) && (
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
-                  Matriz ID: MC-{selectedProject.code}
+    <div className="space-y-4 w-full">
+      {/* Tarjeta Cabecera del Proyecto Full-Width Flat-Translucent */}
+      <div className="w-full bg-[rgba(15,23,42,0.08)] p-5 rounded-2xl border-none space-y-4">
+        
+        {/* Fila Superior: Identificación + Acciones Principales y Presupuesto */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 w-full">
+          
+          {/* Identificación y Título */}
+          <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
+            <button
+              type="button"
+              onClick={onBack}
+              className="p-2.5 rounded-xl bg-[rgba(15,23,42,0.08)] hover:bg-[rgba(15,23,42,0.14)] text-[#0F172A] transition-colors cursor-pointer shrink-0 border-none"
+              title="Volver al listado de proyectos"
+            >
+              <ArrowLeft className="w-5 h-5" />
+            </button>
+
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-xs font-bold text-[#1D4ED8] bg-[rgba(37,99,235,0.14)] px-2.5 py-0.5 rounded-full border-none">
+                  {selectedProject.code}
                 </span>
-              )}
-              {selectedProject.currency && (
-                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">
-                  {selectedProject.currency}
-                </span>
-              )}
-              {selectedProject.contractCode && (
-                <span className="text-[10px] font-mono font-medium px-2 py-0.5 rounded bg-slate-100 text-slate-700">
-                  Contrato: {selectedProject.contractCode}
-                </span>
-              )}
-              {selectedProject.quoteCode && (
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-50 text-amber-800">
-                  Cotización: {selectedProject.quoteCode}
-                </span>
-              )}
-              <h1 className="text-lg font-bold text-slate-900 dark:text-slate-100 truncate">
-                {selectedProject.name}
-              </h1>
-              <div className="w-44">
-                <CreatableSelect
-                  value={statusLabel}
-                  onChange={(val) => {
-                    if (val === 'En ejecución') onUpdateProject({ status: 'active' });
-                    else if (val === 'En ajustes') onUpdateProject({ status: 'in_adjustments' });
-                    else if (val === 'En espera (En pausa)') onUpdateProject({ status: 'on_hold' });
-                    else if (val === 'Cancelado') onUpdateProject({ status: 'cancelled' });
-                    else if (val === 'Cerrado / Finalizado') onUpdateProject({ status: 'completed' });
-                    else if (val === 'Archivado') onUpdateProject({ status: 'archived' });
-                  }}
-                  options={[
-                    'En ejecución',
-                    'En ajustes',
-                    'En espera (En pausa)',
-                    'Cancelado',
-                    'Cerrado / Finalizado',
-                    'Archivado',
-                  ]}
-                  placeholder="Estado..."
-                  allowCustomText={false}
-                  inputClassName={`text-[11px] font-semibold py-1 px-2.5 rounded-full border ${getStatusBadge(selectedProject.status).color}`}
-                />
+
+                {(!(selectedProject as any).items || (selectedProject as any).items.length === 0) && (
+                  <span className="px-2.5 py-0.5 rounded-full text-[10.5px] font-bold bg-[rgba(124,58,237,0.14)] text-[#5B21B6] border-none">
+                    Matriz ID: MC-{selectedProject.code}
+                  </span>
+                )}
+
+                {selectedProject.currency && (
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[rgba(5,150,105,0.14)] text-[#065F46] border-none">
+                    {selectedProject.currency}
+                  </span>
+                )}
+
+                {selectedProject.contractCode && (
+                  <span className="text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-[rgba(15,23,42,0.08)] text-[#475569] border-none">
+                    Contrato: {selectedProject.contractCode}
+                  </span>
+                )}
+
+                {selectedProject.quoteCode && (
+                  <span className="text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-[rgba(217,119,6,0.14)] text-[#92400E] border-none">
+                    Cotización: {selectedProject.quoteCode}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                <h1 className="text-xl font-bold text-[#0F172A] truncate">
+                  {selectedProject.name}
+                </h1>
+
+                <div className="w-48 shrink-0">
+                  <CreatableSelect
+                    value={statusLabel}
+                    onChange={(val) => {
+                      if (val === 'En ejecución') onUpdateProject({ status: 'active' });
+                      else if (val === 'En ajustes') onUpdateProject({ status: 'in_adjustments' });
+                      else if (val === 'En espera (En pausa)') onUpdateProject({ status: 'on_hold' });
+                      else if (val === 'Cancelado') onUpdateProject({ status: 'cancelled' });
+                      else if (val === 'Cerrado / Finalizado') onUpdateProject({ status: 'completed' });
+                      else if (val === 'Archivado') onUpdateProject({ status: 'archived' });
+                    }}
+                    options={[
+                      'En ejecución',
+                      'En ajustes',
+                      'En espera (En pausa)',
+                      'Cancelado',
+                      'Cerrado / Finalizado',
+                      'Archivado',
+                    ]}
+                    placeholder="Estado..."
+                    allowCustomText={false}
+                    inputClassName="text-[11.5px] font-bold py-1.5 px-3 rounded-full border-none bg-[rgba(37,99,235,0.14)] text-[#1E3A8A]"
+                  />
+                </div>
               </div>
             </div>
-            <p className="text-xs text-slate-500 mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span>Cliente: <strong className="text-slate-700 dark:text-slate-300">{selectedProject.clientName}</strong></span>
-              {selectedProject.location && <span>• Ubicación: <strong className="text-slate-700 dark:text-slate-300">{selectedProject.location}</strong></span>}
-              <span>• Categoría: <strong className="text-slate-700 dark:text-slate-300">{projectCategory}</strong></span>
-              <span>• Servicio: <strong className="text-slate-700 dark:text-slate-300">{selectedProject.serviceId || selectedProject.serviceType}</strong></span>
-              <span>• Líder: <strong className="text-slate-700 dark:text-slate-300">{selectedProject.supervisorName || 'Sin asignar'}</strong></span>
-            </p>
+          </div>
+
+          {/* Bloque Presupuesto y Botones de Acción */}
+          <div className="flex flex-wrap items-center justify-end gap-2.5 shrink-0">
+            <div className="text-right px-3 py-1.5 rounded-xl bg-[rgba(15,23,42,0.06)] border-none">
+              <span className="text-[10px] text-[#64748B] block uppercase font-bold tracking-wider">Presupuesto Planificado</span>
+              <span className="text-sm sm:text-base font-bold text-[#0F172A] tabular-nums">
+                {formatCOP(plannedBudget)}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={onEditProject}
+              className="px-3 py-2 rounded-xl bg-[rgba(37,99,235,0.14)] hover:bg-[rgba(37,99,235,0.22)] text-[#1E3A8A] flex items-center gap-1.5 text-xs font-semibold cursor-pointer border-none"
+            >
+              <Edit className="w-4 h-4" />
+              <span>Editar Proyecto</span>
+            </button>
+            <button
+              type="button"
+              onClick={onOpenDetail}
+              className="px-3 py-2 rounded-xl bg-[rgba(15,23,42,0.08)] hover:bg-[rgba(15,23,42,0.14)] text-[#0F172A] flex items-center gap-1.5 text-xs font-semibold cursor-pointer border-none"
+            >
+              <Info className="w-4 h-4 text-[#2563EB]" />
+              <span>Ficha Detalle</span>
+            </button>
+            <button
+              type="button"
+              onClick={onOpenTemplates}
+              className="px-3 py-2 rounded-xl bg-[rgba(15,23,42,0.08)] hover:bg-[rgba(15,23,42,0.14)] text-[#0F172A] flex items-center gap-1.5 text-xs font-semibold cursor-pointer border-none"
+            >
+              <FolderKanban className="w-4 h-4 text-[#2563EB]" />
+              <span>Plantillas WBS</span>
+            </button>
+            <button
+              type="button"
+              onClick={onOpenConfig}
+              className="p-2 rounded-xl bg-[rgba(15,23,42,0.08)] hover:bg-[rgba(15,23,42,0.14)] text-[#475569] flex items-center gap-1.5 text-xs font-semibold cursor-pointer border-none"
+              title="Configuración de Módulo"
+            >
+              <Settings className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={onOpenHistoricalCost}
+              className="px-3 py-2 rounded-xl bg-[rgba(217,119,6,0.14)] hover:bg-[rgba(217,119,6,0.22)] text-[#92400E] flex items-center gap-1.5 text-xs font-semibold cursor-pointer border-none"
+            >
+              <DollarSign className="w-4 h-4" />
+              <span>Saldo Histórico</span>
+            </button>
+            <button
+              type="button"
+              onClick={onDeleteProject}
+              className="p-2 rounded-xl bg-[rgba(220,38,38,0.12)] hover:bg-[rgba(220,38,38,0.20)] text-[#991B1B] flex items-center gap-1.5 text-xs font-semibold cursor-pointer border-none"
+              title="Archivar Proyecto"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <div className="text-right hidden sm:block mr-1">
-            <span className="text-[10px] text-slate-400 block uppercase font-medium">Presupuesto Planificado</span>
-            <span className="text-sm font-semibold text-slate-800 dark:text-slate-200">
-              {formatCOP(
-                calculateProjectFinancials(selectedProject, projectTasks).plannedCostPV ||
-                  selectedProject.budgetPV ||
-                  0
-              )}
-            </span>
+        {/* Fila Inferior de Metadatos en Grid de 5 Columnas Iguales */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 pt-2 border-none">
+          <div className="bg-[rgba(15,23,42,0.06)] p-2.5 rounded-xl border-none">
+            <span className="text-[10px] font-bold text-[#64748B] uppercase tracking-wider block">Cliente</span>
+            <p className="text-xs font-bold text-[#0F172A] truncate mt-0.5">{selectedProject.clientName || 'Sin registrar'}</p>
           </div>
-
-          <button type="button" onClick={onEditProject} className="p-2 rounded-lg border border-[#00668F]/30 bg-blue-50/50 hover:bg-blue-100/60 text-[#00668F] flex items-center gap-1.5 text-xs font-semibold">
-            <Edit className="w-4 h-4" />
-            <span className="hidden md:inline">Editar Proyecto</span>
-          </button>
-          <button type="button" onClick={onOpenDetail} className="p-2 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600 flex items-center gap-1.5 text-xs font-semibold">
-            <Info className="w-4 h-4 text-[#00668F]" />
-            <span className="hidden md:inline">Ficha Detalle</span>
-          </button>
-          <button type="button" onClick={onOpenTemplates} className="p-2 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600 flex items-center gap-1.5 text-xs font-semibold cursor-pointer">
-            <FolderKanban className="w-4 h-4 text-[#00668F]" />
-            <span className="hidden lg:inline">Plantillas WBS</span>
-          </button>
-          <button type="button" onClick={onOpenConfig} className="p-2 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600 flex items-center gap-1.5 text-xs font-semibold">
-            <Settings className="w-4 h-4 text-slate-500" />
-            <span className="hidden lg:inline">Configuración</span>
-          </button>
-          <button type="button" onClick={onOpenHistoricalCost} className="p-2 rounded-lg border border-amber-200 hover:bg-amber-50 text-amber-700 flex items-center gap-1.5 text-xs font-semibold cursor-pointer">
-            <DollarSign className="w-4 h-4" />
-            <span className="hidden md:inline">Saldo Histórico</span>
-          </button>
-          <button type="button" onClick={onDeleteProject} className="p-2 rounded-lg border border-rose-200 hover:bg-rose-50 text-rose-600 flex items-center gap-1.5 text-xs font-semibold">
-            <Trash2 className="w-4 h-4" />
-            <span className="hidden md:inline">Archivar</span>
-          </button>
+          <div className="bg-[rgba(15,23,42,0.06)] p-2.5 rounded-xl border-none">
+            <span className="text-[10px] font-bold text-[#64748B] uppercase tracking-wider block">Ubicación</span>
+            <p className="text-xs font-bold text-[#0F172A] truncate mt-0.5">{selectedProject.location || 'Colombia'}</p>
+          </div>
+          <div className="bg-[rgba(15,23,42,0.06)] p-2.5 rounded-xl border-none">
+            <span className="text-[10px] font-bold text-[#64748B] uppercase tracking-wider block">Categoría</span>
+            <p className="text-xs font-bold text-[#0F172A] truncate mt-0.5">{projectCategory || 'General'}</p>
+          </div>
+          <div className="bg-[rgba(15,23,42,0.06)] p-2.5 rounded-xl border-none">
+            <span className="text-[10px] font-bold text-[#64748B] uppercase tracking-wider block">Servicio</span>
+            <p className="text-xs font-bold text-[#0F172A] truncate mt-0.5">{selectedProject.serviceId || selectedProject.serviceType || 'STC Especializado'}</p>
+          </div>
+          <div className="bg-[rgba(15,23,42,0.06)] p-2.5 rounded-xl border-none col-span-2 sm:col-span-1">
+            <span className="text-[10px] font-bold text-[#64748B] uppercase tracking-wider block">Líder</span>
+            <p className="text-xs font-bold text-[#0F172A] truncate mt-0.5">{selectedProject.supervisorName || 'Sin asignar'}</p>
+          </div>
         </div>
+
       </div>
 
-      <EntityCommentsPanel
-        entityType="project"
-        entityId={selectedProject.id}
-        title="Bitácora y Comentarios del Proyecto"
-      />
+      {/* Bitácora y Comentarios en Todo el Ancho */}
+      <div className="w-full">
+        <EntityCommentsPanel
+          entityType="project"
+          entityId={selectedProject.id}
+          title="Bitácora y Comentarios del Proyecto"
+        />
+      </div>
     </div>
   );
 };

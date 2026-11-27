@@ -325,25 +325,25 @@ export const CrmPipelineBoard: React.FC<CrmPipelineBoardProps> = ({
                           draggedOppId === opp.id ? 'opacity-40 scale-95 ring-2 ring-[#00668F]' : ''
                         }`}
                       >
-                        <div className="flex items-center justify-between gap-1 mb-1.5">
-                          <div className="flex items-center gap-1 min-w-0 flex-1">
-                            <span title="Arrastrar para mover de etapa" className="text-gray-400 group-hover:text-[#00668F] transition-colors shrink-0 cursor-grab">
+                        <div className="flex items-center justify-between gap-1.5 mb-1.5 w-full">
+                          <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
+                            <span title="Arrastrar para mover de etapa" className="text-gray-400 group-hover:text-[#2563EB] transition-colors shrink-0 cursor-grab">
                               <GripVertical size={13} />
                             </span>
-                            <span className="font-bold text-[#00668F] text-[10.5px] whitespace-nowrap tracking-tight shrink-0">
+                            <span className="font-bold text-[#1E3A8A] text-[11px] whitespace-nowrap tracking-tight shrink-0">
                               {opp.code}
                             </span>
                             <span
-                              className="bg-slate-100 px-1.5 py-0.5 rounded text-[8.5px] font-semibold text-gray-600 truncate max-w-[55px]"
+                              className="bg-[rgba(15,23,42,0.06)] px-1.5 py-0.5 rounded text-[8.5px] font-semibold text-gray-700 truncate max-w-[55px] shrink-0"
                               title={opp.country}
                             >
                               {opp.country}
                             </span>
                           </div>
 
-                          <div className="flex items-center gap-1 shrink-0">
+                          <div className="flex items-center gap-1 shrink-0 ml-auto">
                             <span
-                              className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[8.5px] font-bold border ${colorClass}`}
+                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[8.5px] font-bold bg-[rgba(217,119,6,0.14)] text-[#92400E] shrink-0 border-none"
                               title={`Deal Score IA: ${score}%\n${opp.aiDealScoreDetails || ds.details}`}
                             >
                               <Sparkles size={8.5} />
@@ -357,7 +357,7 @@ export const CrmPipelineBoard: React.FC<CrmPipelineBoardProps> = ({
                                 onSelectOppToEdit(opp);
                               }}
                               title="Gestionar Oportunidad (Consola Integral)"
-                              className="p-1 rounded-md text-gray-400 hover:text-[#00668F] hover:bg-sky-50 transition-colors cursor-pointer shrink-0"
+                              className="p-1 rounded-md text-gray-400 hover:text-[#2563EB] hover:bg-[rgba(37,99,235,0.10)] transition-colors cursor-pointer shrink-0 border-none"
                             >
                               <Pencil size={11} />
                             </button>
@@ -368,7 +368,7 @@ export const CrmPipelineBoard: React.FC<CrmPipelineBoardProps> = ({
                                 onRequestDelete(opp);
                               }}
                               title="Eliminar Oportunidad"
-                              className="p-1 rounded-md text-gray-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer shrink-0"
+                              className="p-1 rounded-md text-gray-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer shrink-0 border-none"
                             >
                               <Trash2 size={11} />
                             </button>

@@ -93,16 +93,16 @@ export const CrmContactsDirectory: React.FC<CrmContactsDirectoryProps> = ({
               </div>
 
               {cnt.notes && (
-                <p className="text-[11px] text-gray-500 italic pl-2 border-l-2 border-[#00668F] line-clamp-2">
+                <div className="text-[11px] text-[#475569] italic p-2 rounded-xl bg-[rgba(15,23,42,0.06)] line-clamp-2 border-none">
                   "{cnt.notes}"
-                </p>
+                </div>
               )}
             </div>
 
-            <div className="pt-2 flex items-center gap-1.5">
+            <div className="pt-2 flex items-center gap-1.5 border-none">
               <button
                 onClick={() => onEditContact(cnt)}
-                className="flex-1 flex items-center justify-center gap-1.5 px-2.5 py-2 bg-[#00668F]/10 hover:bg-[#00668F] text-[#00668F] hover:text-white rounded-xl text-xs font-bold transition-all cursor-pointer group shadow-2xs truncate"
+                className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 bg-[rgba(37,99,235,0.14)] hover:bg-[rgba(37,99,235,0.22)] text-[#1E3A8A] rounded-xl text-xs font-bold transition-all cursor-pointer group truncate border-none"
               >
                 <Maximize2 size={13} className="shrink-0 transition-transform group-hover:scale-110" />
                 <span className="truncate">Ver Ficha</span>
@@ -110,7 +110,7 @@ export const CrmContactsDirectory: React.FC<CrmContactsDirectoryProps> = ({
               <button
                 onClick={() => onCreateOppForContact(cnt)}
                 title={`Crear nueva oportunidad para ${cnt.company || cnt.name}`}
-                className="flex items-center justify-center gap-1 px-2.5 py-2 bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white rounded-xl text-xs font-bold transition-all cursor-pointer shadow-2xs"
+                className="flex items-center justify-center gap-1 px-3 py-2 bg-[rgba(5,150,105,0.15)] hover:bg-[rgba(5,150,105,0.24)] text-[#065F46] rounded-xl text-xs font-bold transition-all cursor-pointer border-none"
               >
                 <Plus size={13} className="shrink-0" />
                 <span className="hidden sm:inline">Oportunidad</span>
@@ -118,14 +118,14 @@ export const CrmContactsDirectory: React.FC<CrmContactsDirectoryProps> = ({
               <button
                 onClick={() => onEditContact(cnt)}
                 title="Editar Ficha"
-                className="p-2 rounded-xl text-gray-400 hover:text-[#00668F] hover:bg-sky-50 transition-colors cursor-pointer border border-gray-200"
+                className="p-2 rounded-xl text-gray-500 hover:text-[#1E3A8A] hover:bg-[rgba(37,99,235,0.10)] transition-colors cursor-pointer border-none"
               >
                 <Pencil size={13} />
               </button>
               <button
                 onClick={() => onDeleteContact(cnt)}
                 title="Eliminar Contacto"
-                className="p-2 rounded-xl text-gray-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer border border-gray-200"
+                className="p-2 rounded-xl text-gray-500 hover:text-[#991B1B] hover:bg-[rgba(220,38,38,0.10)] transition-colors cursor-pointer border-none"
               >
                 <Trash2 size={13} />
               </button>

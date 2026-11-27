@@ -28,18 +28,18 @@ export const ProjectsGanttView: React.FC<ProjectsGanttViewProps> = ({
           <div
             key={proj.id}
             onClick={() => onOpenProjectWbs(proj.id)}
-            className="p-3.5 border border-slate-200 dark:border-slate-800 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/60 cursor-pointer transition-all shadow-xs group"
+            className="p-4 bg-[rgba(15,23,42,0.08)] rounded-2xl hover:bg-[rgba(15,23,42,0.12)] cursor-pointer transition-all border-none space-y-3 group"
           >
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between text-xs mb-2 gap-2">
-              <div className="flex items-center gap-2">
-                <span className="font-mono font-bold text-[#00668F] bg-sky-50 dark:bg-sky-950/60 px-2 py-0.5 rounded-md">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between text-xs gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="font-bold text-[#1E3A8A] bg-[rgba(37,99,235,0.14)] px-2.5 py-0.5 rounded-full text-xs">
                   {proj.code}
                 </span>
-                <span className="font-bold text-slate-800 dark:text-slate-100">{proj.name}</span>
-                <span className="text-slate-400">({proj.clientName})</span>
+                <span className="font-bold text-[#0F172A] text-sm">{proj.name}</span>
+                <span className="text-[#475569] font-medium">({proj.clientName})</span>
               </div>
-              <div className="flex items-center gap-2">
-                <span className="text-[11px] text-slate-500">
+              <div className="flex items-center gap-2.5 shrink-0">
+                <span className="text-[11.5px] text-[#475569] font-semibold tabular-nums">
                   {proj.startDate || 'Sin fecha'} → {proj.endDate || 'Sin fecha'}
                 </span>
                 <button
@@ -48,16 +48,16 @@ export const ProjectsGanttView: React.FC<ProjectsGanttViewProps> = ({
                     e.stopPropagation();
                     onOpenProjectWbs(proj.id);
                   }}
-                  className="px-2.5 py-1 rounded-lg bg-[#00668F] hover:bg-[#005073] text-white text-[11px] font-bold transition-all shadow-2xs"
+                  className="px-3 py-1.5 rounded-full bg-[rgba(37,99,235,0.92)] hover:bg-[rgba(29,78,216,0.98)] text-white text-[11px] font-bold transition-all border-none cursor-pointer"
                 >
                   Abrir WBS / Gantt →
                 </button>
               </div>
             </div>
 
-            <div className="w-full bg-slate-100 dark:bg-slate-800 h-2.5 rounded-full overflow-hidden">
+            <div className="w-full bg-[rgba(15,23,42,0.14)] h-2 rounded-full overflow-hidden">
               <div
-                className="bg-[#00668F] h-2.5 rounded-full transition-all"
+                className="bg-[rgba(37,99,235,0.88)] h-2 rounded-full transition-all"
                 style={{
                   width: `${Math.min(
                     proj.budgetPV > 0 ? Math.round(((proj.earnedValueEV || 0) / proj.budgetPV) * 100) : 15,

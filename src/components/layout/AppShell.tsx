@@ -775,7 +775,7 @@ export const AppShell: React.FC<AppShellProps> = ({
 
                   {/* Submódulos Contextuales del Hub Activo */}
                   {!isSidebarCollapsed && isHubActive && hub.subModules.length > 1 && (
-                    <div className="pl-3 pr-1 py-1 space-y-0.5 animate-in fade-in-50 duration-200 border-l-2 border-gray-200 ml-4 my-1">
+                    <div className="pl-2 pr-1 py-1 space-y-0.5 animate-in fade-in-50 duration-200 bg-[rgba(15,23,42,0.04)] rounded-xl ml-2 my-1 border-none">
                       {hub.subModules.map((sub) => {
                         const SubIcon = sub.icon;
                         const isSubActive = activeModuleId === sub.id;
