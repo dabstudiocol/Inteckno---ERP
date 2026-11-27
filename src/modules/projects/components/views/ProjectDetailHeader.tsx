@@ -113,8 +113,8 @@ export const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
                 )}
               </div>
 
-              <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-                <h1 className="text-xl font-bold text-[#0F172A] truncate">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-3 pt-0.5">
+                <h1 className="text-xl sm:text-2xl font-bold text-[#0F172A] whitespace-normal break-words leading-snug">
                   {selectedProject.name}
                 </h1>
 
@@ -139,7 +139,7 @@ export const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
                     ]}
                     placeholder="Estado..."
                     allowCustomText={false}
-                    inputClassName="text-[11.5px] font-bold py-1.5 px-3 rounded-full border-none bg-[rgba(37,99,235,0.14)] text-[#1E3A8A]"
+                    inputClassName="text-[11.5px] font-bold py-1.5 px-3 rounded-full border-none bg-[rgba(37,99,235,0.16)] text-[#1E3A8A]"
                   />
                 </div>
               </div>

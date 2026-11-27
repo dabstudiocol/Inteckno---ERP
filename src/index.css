@@ -14,47 +14,47 @@
     --font-sans: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
     --font-mono: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
 
-    /* PALETA OFICIAL FLAT-TRANSLUCENT CON MAYOR CONTRASTE (CERO BORDES, CERO SOMBRAS, CERO DEGRADADOS) */
+    /* PALETA OFICIAL FLAT-TRANSLUCENT (SUPERFICIES MÁS OSCURAS 0.11 / 0.16 / 0.23 PARA MAYOR CONTRASTE) */
     --bg-canvas: #FFFFFF;                              /* Fondo Base Principal */
-    --surface-1: rgba(15, 23, 42, 0.08);               /* Superficie Nivel 1: Tarjetas principales, modales, sidebar */
-    --surface-2: rgba(15, 23, 42, 0.13);               /* Superficie Nivel 2: Sub-tarjetas, inputs, buscadores */
-    --surface-3: rgba(15, 23, 42, 0.18);               /* Superficie Nivel 3: Hover de filas/botones y estados presionados */
-    --surface-hover: rgba(15, 23, 42, 0.12);
+    --surface-1: rgba(15, 23, 42, 0.11);               /* Superficie Nivel 1: Sidebar, Tarjetas principales, Modales */
+    --surface-2: rgba(15, 23, 42, 0.16);               /* Superficie Nivel 2: Sub-tarjetas, Inputs, Selects, Buscadores */
+    --surface-3: rgba(15, 23, 42, 0.23);               /* Superficie Nivel 3: Hover de filas/botones y estados activos */
+    --surface-hover: rgba(15, 23, 42, 0.18);
 
     /* Capas sólidas con transparencia funcional */
-    --tint-blue: rgba(37, 99, 235, 0.14);             /* Azul cobalto institucional translúcido */
-    --tint-blue-active: rgba(37, 99, 235, 0.22);      /* Tabs y botones activos */
+    --tint-blue: rgba(37, 99, 235, 0.16);             /* Azul cobalto institucional translúcido */
+    --tint-blue-active: rgba(37, 99, 235, 0.26);      /* Tabs y botones activos */
     --tint-blue-solid: rgba(37, 99, 235, 0.92);        /* CTA principal */
-    --tint-blue-solid-hover: rgba(29, 78, 216, 0.98);
+    --tint-blue-solid-hover: rgba(29, 78, 216, 1);
     --text-blue: #1E3A8A;
 
-    --tint-emerald: rgba(5, 150, 105, 0.15);          /* Éxito / cumplimiento */
-    --tint-emerald-hover: rgba(5, 150, 105, 0.22);
+    --tint-emerald: rgba(5, 150, 105, 0.17);          /* Éxito / cumplimiento */
+    --tint-emerald-hover: rgba(5, 150, 105, 0.25);
     --text-emerald: #065F46;
 
-    --tint-amber: rgba(217, 119, 6, 0.16);            /* Alertas / atención */
-    --tint-amber-hover: rgba(217, 119, 6, 0.24);
+    --tint-amber: rgba(217, 119, 6, 0.18);            /* Alertas / atención */
+    --tint-amber-hover: rgba(217, 119, 6, 0.26);
     --text-amber: #92400E;
 
-    --tint-coral: rgba(220, 38, 38, 0.14);            /* Crítico / eliminar */
-    --tint-coral-hover: rgba(220, 38, 38, 0.22);
+    --tint-coral: rgba(220, 38, 38, 0.16);            /* Crítico / eliminar */
+    --tint-coral-hover: rgba(220, 38, 38, 0.24);
     --text-coral: #991B1B;
 
-    --tint-purple: rgba(124, 58, 237, 0.14);          /* IA LUC-IA-NA */
-    --tint-purple-hover: rgba(124, 58, 237, 0.22);
+    --tint-purple: rgba(124, 58, 237, 0.16);          /* IA LUC-IA-NA */
+    --tint-purple-hover: rgba(124, 58, 237, 0.24);
     --text-purple: #5B21B6;
 
     /* Textos con alto contraste WCAG AAA */
     --text-primary: #0F172A;                          /* Títulos y datos principales */
-    --text-secondary: #475569;                        /* Etiquetas, metadatos y subtítulos */
-    --text-muted: #64748B;                            /* Textos secundarios pasivos */
+    --text-secondary: #334155;                        /* Etiquetas, metadatos y subtítulos */
+    --text-muted: #475569;                            /* Textos secundarios pasivos */
     --text-placeholder: #64748B;
 
     /* Variables de compatibilidad global mapeadas al sistema Flat */
     --app-bg: #FFFFFF;
-    --bg-surface: rgba(15, 23, 42, 0.08);
-    --bg-sidebar: rgba(15, 23, 42, 0.06);
-    --bg-surface-muted: rgba(15, 23, 42, 0.10);
+    --bg-surface: rgba(15, 23, 42, 0.11);
+    --bg-sidebar: rgba(15, 23, 42, 0.11);
+    --bg-surface-muted: rgba(15, 23, 42, 0.16);
     --border-subtle: transparent;
     --border-muted: transparent;
   }
@@ -154,6 +154,27 @@
 }
 
 /* ==========================================================================
+   MAPEO DE CLASES NEUTRAS DE TAILWIND A SUPERFICIES MÁS OSCURAS SOBRE BLANCO
+   ========================================================================== */
+.bg-slate-50,
+.bg-gray-50,
+.bg-zinc-50 {
+  background-color: rgba(15, 23, 42, 0.11) !important;
+}
+
+.bg-slate-100,
+.bg-gray-100,
+.bg-zinc-100 {
+  background-color: rgba(15, 23, 42, 0.16) !important;
+}
+
+.bg-slate-200,
+.bg-gray-200,
+.bg-zinc-200 {
+  background-color: rgba(15, 23, 42, 0.23) !important;
+}
+
+/* ==========================================================================
    ESTADOS ACTIVOS / PRESIONADOS / SELECCIONADOS (PROHIBIDO VOLVERSE BLANCO)
    ========================================================================== */
 
@@ -163,7 +184,7 @@ button[data-state="active"],
 .tab-active,
 .pill-active,
 .nav-pill-active {
-  background-color: rgba(37, 99, 235, 0.20) !important;
+  background-color: rgba(37, 99, 235, 0.22) !important;
   color: #1E3A8A !important;
   font-weight: 700 !important;
 }
@@ -178,7 +199,7 @@ button[data-state="active"] svg,
 
 /* Botones secundarios al hacer clic / presionar */
 button:active:not(.btn-cta-blue) {
-  background-color: rgba(15, 23, 42, 0.20) !important;
+  background-color: rgba(15, 23, 42, 0.23) !important;
   color: #0F172A !important;
 }
 
@@ -189,10 +210,10 @@ button:active:not(.btn-cta-blue) {
 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
 textarea,
 select {
-  background-color: rgba(15, 23, 42, 0.08) !important;
+  background-color: rgba(15, 23, 42, 0.16) !important;
   color: #0F172A !important;
   border: none !important;
-  border-radius: 12px !important;
+  border-radius: 14px !important;
   font-size: 13px !important;
   transition: background-color 0.15s ease;
 }
@@ -200,13 +221,13 @@ select {
 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):hover,
 textarea:hover,
 select:hover {
-  background-color: rgba(15, 23, 42, 0.12) !important;
+  background-color: rgba(15, 23, 42, 0.20) !important;
 }
 
 input:focus,
 textarea:focus,
 select:focus {
-  background-color: rgba(15, 23, 42, 0.14) !important;
+  background-color: rgba(15, 23, 42, 0.23) !important;
   outline: none !important;
 }
 
@@ -234,7 +255,7 @@ table {
 thead tr,
 table thead tr,
 main thead tr {
-  background-color: rgba(37, 99, 235, 0.14) !important;
+  background-color: rgba(37, 99, 235, 0.16) !important;
   border: none !important;
 }
 
@@ -263,13 +284,13 @@ thead th:last-child {
 }
 
 tbody tr {
-  background-color: rgba(15, 23, 42, 0.04) !important;
+  background-color: rgba(15, 23, 42, 0.08) !important;
   border: none !important;
   transition: background-color 0.15s ease;
 }
 
 tbody tr:hover {
-  background-color: rgba(37, 99, 235, 0.09) !important;
+  background-color: rgba(37, 99, 235, 0.12) !important;
 }
 
 tbody td:first-child {
@@ -302,7 +323,7 @@ td {
 }
 
 .btn-cta-blue:hover {
-  background-color: rgba(29, 78, 216, 0.98) !important;
+  background-color: rgba(29, 78, 216, 1) !important;
 }
 
 .btn-cta-blue:active {
@@ -310,7 +331,7 @@ td {
 }
 
 .btn-soft-blue {
-  background-color: rgba(37, 99, 235, 0.14) !important;
+  background-color: rgba(37, 99, 235, 0.16) !important;
   color: #1E3A8A !important;
   font-weight: 600 !important;
   border: none !important;
@@ -318,11 +339,11 @@ td {
 }
 
 .btn-soft-blue:hover {
-  background-color: rgba(37, 99, 235, 0.20) !important;
+  background-color: rgba(37, 99, 235, 0.22) !important;
 }
 
 .btn-soft-blue:active {
-  background-color: rgba(37, 99, 235, 0.26) !important;
+  background-color: rgba(37, 99, 235, 0.28) !important;
 }
 
 /* Transiciones fluidas */
@@ -344,10 +365,10 @@ button,
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(15, 23, 42, 0.15);
+  background: rgba(15, 23, 42, 0.18);
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(15, 23, 42, 0.25);
+  background: rgba(15, 23, 42, 0.28);
 }

@@ -585,42 +585,45 @@ export const AppShell: React.FC<AppShellProps> = ({
       {/* BARRA LATERAL RETRÁCTIL / REACTIVA FLAT-TRANSLUCENT */}
       {/* ========================================================================= */}
       <aside
-        className={`bg-[rgba(15,23,42,0.035)] border-none flex flex-col justify-between shrink-0 select-none transition-all duration-300 ease-in-out fixed inset-y-0 left-0 z-50 md:relative md:translate-x-0 overflow-hidden ${
+        className={`bg-[rgba(15,23,42,0.11)] border-none flex flex-col justify-between shrink-0 select-none transition-all duration-300 ease-in-out fixed inset-y-0 left-0 z-50 md:relative md:translate-x-0 overflow-hidden ${
           isMobileDrawerOpen ? 'translate-x-0 w-72' : '-translate-x-full md:translate-x-0'
-        } ${isSidebarCollapsed ? 'md:w-20' : 'md:w-68 lg:w-72'}`}
+        } ${isSidebarCollapsed ? 'md:w-20' : 'md:w-72 lg:w-72'}`}
       >
         {/* Parte Superior: Marca Inteckno y Perfil Activo */}
         <div className="flex flex-col h-full overflow-hidden">
           
-          {/* Logo y Encabezado de la Empresa */}
+          {/* Logo y Encabezado de la Empresa - Centrado Grande */}
           {(!isSidebarCollapsed || isMobileDrawerOpen) ? (
-            <div className="px-5 py-4 flex items-center justify-between min-h-[80px] bg-transparent border-none">
-              <div className="flex-1 flex items-center justify-start min-w-0 relative">
-                <img src="/inteckno-icon.png" alt="Inteckno" className="h-10 w-auto max-w-[160px] object-contain" />
-                <span className="ml-2.5 flex h-2.5 w-2.5 relative" title="Conexión reactiva en tiempo real">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
-                </span>
-              </div>
+            <div className="px-5 pt-6 pb-4 flex flex-col items-center justify-center bg-transparent border-none w-full relative">
+              {/* Botón Cerrar Drawer en Móvil */}
+              {isMobileDrawerOpen && (
+                <button
+                  type="button"
+                  onClick={() => setIsMobileDrawerOpen(false)}
+                  title="Cerrar menú móvil"
+                  className="md:hidden absolute top-4 right-4 text-gray-500 hover:text-gray-900 transition-colors p-2 rounded-xl bg-[rgba(15,23,42,0.10)] cursor-pointer border-none"
+                >
+                  <X size={18} />
+                </button>
+              )}
 
-              <div className="flex items-center gap-1 shrink-0">
-                {/* Botón Cerrar Drawer en Móvil */}
-                {isMobileDrawerOpen && (
-                  <button
-                    type="button"
-                    onClick={() => setIsMobileDrawerOpen(false)}
-                    title="Cerrar menú móvil"
-                    className="md:hidden text-gray-500 hover:text-gray-900 transition-colors p-2 rounded-xl bg-[rgba(15,23,42,0.06)] hover:bg-[rgba(15,23,42,0.10)] cursor-pointer border-none"
-                  >
-                    <X size={18} />
-                  </button>
-                )}
+              <div className="flex flex-col items-center justify-center w-full space-y-2">
+                <img
+                  src="/inteckno-icon.png"
+                  alt="Inteckno"
+                  className="h-16 sm:h-20 w-auto max-w-[210px] object-contain transition-transform duration-300 hover:scale-105"
+                />
+                
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[rgba(5,150,105,0.15)] text-[#065F46] text-[11px] font-semibold border-none">
+                  <span className="w-2 h-2 rounded-full bg-[#059669] animate-pulse" />
+                  <span>En línea</span>
+                </div>
               </div>
             </div>
           ) : (
             <div className="p-3 flex items-center justify-center min-h-[80px] bg-transparent border-none">
               <div
-                className="h-11 w-11 rounded-2xl bg-[rgba(15,23,42,0.05)] p-1.5 flex items-center justify-center shrink-0 transition-transform hover:scale-105 cursor-pointer border-none"
+                className="h-12 w-12 rounded-2xl bg-[rgba(15,23,42,0.10)] p-1.5 flex items-center justify-center shrink-0 transition-transform hover:scale-105 cursor-pointer border-none"
                 onClick={() => setIsSidebarCollapsed(false)}
                 title="Expandir panel lateral INTECKNO"
               >
@@ -631,7 +634,7 @@ export const AppShell: React.FC<AppShellProps> = ({
 
           {/* Tarjeta del Usuario Estilizada */}
           {(!isSidebarCollapsed || isMobileDrawerOpen) ? (
-            <div className="p-3 mx-4 mt-1 rounded-2xl bg-[rgba(15,23,42,0.045)] border-none flex items-center justify-between gap-2.5 group">
+            <div className="p-3 mx-4 mt-1 rounded-2xl bg-[rgba(15,23,42,0.08)] border-none flex items-center justify-between gap-2.5 group">
               <button
                 type="button"
                 onClick={() => {
@@ -730,16 +733,16 @@ export const AppShell: React.FC<AppShellProps> = ({
                       setIsMobileDrawerOpen(false);
                     }}
                     title={hub.label}
-                    className={`w-full text-left rounded-xl transition-all cursor-pointer group flex items-center relative ${
+                    className={`w-full text-left rounded-2xl transition-all cursor-pointer group flex items-center relative border-none ${
                       isSidebarCollapsed ? 'p-3 justify-center' : 'px-3.5 py-2.5 justify-between'
                     } ${
                       isHubActive
-                        ? 'bg-[#18181B] text-white font-bold shadow-xs'
-                        : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100 font-medium'
+                        ? 'bg-[rgba(37,99,235,0.22)] text-[#1E3A8A] font-bold'
+                        : 'text-[#475569] hover:text-[#0F172A] hover:bg-[rgba(15,23,42,0.12)] font-semibold'
                     }`}
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <div className={`relative shrink-0 flex items-center justify-center w-7 h-7 rounded-lg ${isHubActive ? 'bg-white/10 text-[#E5F972]' : 'bg-gray-100 text-gray-600 group-hover:text-gray-900'}`}>
+                      <div className={`relative shrink-0 flex items-center justify-center w-7 h-7 rounded-xl ${isHubActive ? 'bg-[rgba(37,99,235,0.20)] text-[#1E3A8A]' : 'bg-[rgba(15,23,42,0.10)] text-[#475569] group-hover:text-[#0F172A]'}`}>
                         <HubIcon
                           size={15}
                           className="shrink-0 transition-colors"
@@ -751,20 +754,20 @@ export const AppShell: React.FC<AppShellProps> = ({
                         )}
                       </div>
                       {!isSidebarCollapsed && (
-                        <span className={`truncate text-xs font-semibold ${isHubActive ? 'text-white' : 'text-gray-800'}`}>{hub.label}</span>
+                        <span className={`text-[12.5px] font-semibold leading-snug whitespace-normal break-words ${isHubActive ? 'text-[#1E3A8A] font-bold' : 'text-[#334155]'}`}>{hub.label}</span>
                       )}
                     </div>
 
                     {!isSidebarCollapsed && (
-                      <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="flex items-center gap-1.5 shrink-0 ml-1">
                         {hub.id === 'empresa' && unreadChatCount > 0 && (
                           <span className="px-2 py-0.5 rounded-full font-bold text-[9.5px] bg-amber-100 text-amber-800">
                             {unreadChatCount}
                           </span>
                         )}
                         <span
-                          className={`text-[10px] px-2 py-0.5 rounded-full transition-colors font-semibold ${
-                            isHubActive ? 'bg-white/20 text-white' : 'bg-gray-100 text-gray-500'
+                          className={`text-[10px] px-2 py-0.5 rounded-full transition-colors font-bold ${
+                            isHubActive ? 'bg-[rgba(37,99,235,0.25)] text-[#1E3A8A]' : 'bg-[rgba(15,23,42,0.12)] text-[#475569]'
                           }`}
                         >
                           {hub.subModules.length}
