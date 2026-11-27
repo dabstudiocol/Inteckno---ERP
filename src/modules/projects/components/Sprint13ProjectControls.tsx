@@ -267,24 +267,24 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
               Sin ITEMS presupuestados en este proyecto.
             </p>
           ) : (
-            <table className="w-full text-xs table-fixed">
+            <table className="w-full min-w-[700px] text-xs border-collapse border-none">
               <thead>
-                <tr className="bg-[#0B1E38] text-white">
-                  <th className="text-left p-2.5">ITEM</th>
-                  <th className="text-right p-2.5">Presupuestado</th>
-                  <th className="text-right p-2.5">Comprometido (OC)</th>
-                  <th className="text-right p-2.5">Ejecutado Real</th>
-                  <th className="text-right p-2.5">Disponible</th>
+                <tr className="bg-[rgba(37,99,235,0.16)] text-[#1E3A8A] rounded-xl border-none">
+                  <th className="text-left p-3 min-w-[200px] whitespace-nowrap font-bold uppercase tracking-wider rounded-l-xl">ITEM</th>
+                  <th className="text-right p-3 whitespace-nowrap font-bold uppercase tracking-wider">Presupuestado</th>
+                  <th className="text-right p-3 whitespace-nowrap font-bold uppercase tracking-wider">Comprometido (OC)</th>
+                  <th className="text-right p-3 whitespace-nowrap font-bold uppercase tracking-wider">Ejecutado Real</th>
+                  <th className="text-right p-3 whitespace-nowrap font-bold uppercase tracking-wider rounded-r-xl">Disponible</th>
                 </tr>
               </thead>
               <tbody>
                 {threeWayRows.map((r) => (
-                  <tr key={r.code} className="border-b border-slate-100">
-                    <td className="p-2.5 font-bold text-slate-800">{r.code} — {r.name}</td>
-                    <td className="p-2.5 text-right">{formatCOP(r.budgeted)}</td>
-                    <td className="p-2.5 text-right">{formatCOP(r.committed)}</td>
-                    <td className="p-2.5 text-right">{formatCOP(r.executed)}</td>
-                    <td className={`p-2.5 text-right font-extrabold ${r.overBudget ? 'text-red-600' : 'text-emerald-700'}`}>
+                  <tr key={r.code} className="bg-[rgba(15,23,42,0.06)] hover:bg-[rgba(37,99,235,0.10)] transition-colors rounded-xl border-none">
+                    <td className="p-3 font-bold text-[#0F172A] rounded-l-xl">{r.code} — {r.name}</td>
+                    <td className="p-3 text-right tabular-nums font-semibold text-[#0F172A]">{formatCOP(r.budgeted)}</td>
+                    <td className="p-3 text-right tabular-nums font-semibold text-[#0F172A]">{formatCOP(r.committed)}</td>
+                    <td className="p-3 text-right tabular-nums font-semibold text-[#0F172A]">{formatCOP(r.executed)}</td>
+                    <td className={`p-3 text-right tabular-nums font-bold rounded-r-xl ${r.overBudget ? 'text-[#991B1B] bg-[rgba(220,38,38,0.12)]' : 'text-[#065F46] bg-[rgba(5,150,105,0.14)]'}`}>
                       {r.overBudget ? `BLOQUEADO (${formatCOP(r.available)})` : formatCOP(r.available)}
                     </td>
                   </tr>

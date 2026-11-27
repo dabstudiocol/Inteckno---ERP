@@ -577,7 +577,7 @@ export const AppShell: React.FC<AppShellProps> = ({
       {isMobileDrawerOpen && (
         <div
           onClick={() => setIsMobileDrawerOpen(false)}
-          className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs z-40 md:hidden animate-in fade-in duration-200"
+          className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 md:hidden animate-in fade-in duration-200"
         />
       )}
 
@@ -585,7 +585,7 @@ export const AppShell: React.FC<AppShellProps> = ({
       {/* BARRA LATERAL RETRÁCTIL / REACTIVA FLAT-TRANSLUCENT */}
       {/* ========================================================================= */}
       <aside
-        className={`bg-[rgba(15,23,42,0.11)] border-none flex flex-col justify-between shrink-0 select-none transition-all duration-300 ease-in-out fixed inset-y-0 left-0 z-50 md:relative md:translate-x-0 overflow-hidden ${
+        className={`bg-[#E6EAF0] md:bg-[rgba(15,23,42,0.11)] border-none flex flex-col justify-between shrink-0 select-none transition-all duration-300 ease-in-out fixed inset-y-0 left-0 z-50 md:relative md:translate-x-0 overflow-hidden shadow-2xl md:shadow-none ${
           isMobileDrawerOpen ? 'translate-x-0 w-72' : '-translate-x-full md:translate-x-0'
         } ${isSidebarCollapsed ? 'md:w-20' : 'md:w-72 lg:w-72'}`}
       >
@@ -601,7 +601,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                   type="button"
                   onClick={() => setIsMobileDrawerOpen(false)}
                   title="Cerrar menú móvil"
-                  className="md:hidden absolute top-4 right-4 text-gray-500 hover:text-gray-900 transition-colors p-2 rounded-xl bg-[rgba(15,23,42,0.10)] cursor-pointer border-none"
+                  className="md:hidden absolute top-4 right-4 text-[#0F172A] hover:bg-[rgba(15,23,42,0.18)] transition-colors p-2 rounded-full bg-[#CBD5E1] cursor-pointer border-none flex items-center justify-center w-9 h-9"
                 >
                   <X size={18} />
                 </button>
@@ -611,10 +611,10 @@ export const AppShell: React.FC<AppShellProps> = ({
                 <img
                   src="/inteckno-icon.png"
                   alt="Inteckno"
-                  className="h-16 sm:h-20 w-auto max-w-[210px] object-contain transition-transform duration-300 hover:scale-105"
+                  className="h-14 sm:h-20 w-auto max-w-[210px] object-contain transition-transform duration-300 hover:scale-105"
                 />
                 
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[rgba(5,150,105,0.15)] text-[#065F46] text-[11px] font-semibold border-none">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[rgba(5,150,105,0.18)] text-[#065F46] text-[11px] font-bold border-none">
                   <span className="w-2 h-2 rounded-full bg-[#059669] animate-pulse" />
                   <span>En línea</span>
                 </div>
@@ -634,7 +634,7 @@ export const AppShell: React.FC<AppShellProps> = ({
 
           {/* Tarjeta del Usuario Estilizada */}
           {(!isSidebarCollapsed || isMobileDrawerOpen) ? (
-            <div className="p-3 mx-4 mt-1 rounded-2xl bg-[rgba(15,23,42,0.08)] border-none flex items-center justify-between gap-2.5 group">
+            <div className="p-3 mx-4 mt-1 rounded-2xl bg-[rgba(15,23,42,0.10)] border-none flex items-center justify-between gap-2.5 group">
               <button
                 type="button"
                 onClick={() => {
@@ -778,7 +778,7 @@ export const AppShell: React.FC<AppShellProps> = ({
 
                   {/* Submódulos Contextuales del Hub Activo */}
                   {!isSidebarCollapsed && isHubActive && hub.subModules.length > 1 && (
-                    <div className="pl-2 pr-1 py-1 space-y-0.5 animate-in fade-in-50 duration-200 bg-[rgba(15,23,42,0.04)] rounded-xl ml-2 my-1 border-none">
+                    <div className="pl-2 pr-1 py-1 space-y-0.5 animate-in fade-in-50 duration-200 bg-[rgba(15,23,42,0.06)] rounded-xl ml-2 my-1 border-none">
                       {hub.subModules.map((sub) => {
                         const SubIcon = sub.icon;
                         const isSubActive = activeModuleId === sub.id;
@@ -791,16 +791,16 @@ export const AppShell: React.FC<AppShellProps> = ({
                               setIsMobileDrawerOpen(false);
                             }}
                             title={sub.description}
-                            className={`w-full text-left px-3 py-1.5 rounded-lg text-[12px] transition-all flex items-center justify-between cursor-pointer ${
+                            className={`w-full text-left px-3 py-1.5 rounded-lg text-[12px] transition-all flex items-center justify-between cursor-pointer border-none ${
                               isSubActive
-                                ? 'bg-gray-100 text-[#111827] font-bold'
-                                : 'text-gray-500 hover:text-gray-900 hover:bg-gray-50 font-normal'
+                                ? 'bg-[rgba(37,99,235,0.92)] text-white font-bold'
+                                : 'text-[#475569] hover:text-[#0F172A] hover:bg-[rgba(15,23,42,0.10)] font-medium'
                             }`}
                           >
                             <div className="flex items-center gap-2 min-w-0">
                               <SubIcon
                                 size={14}
-                                className={isSubActive ? 'text-[#18181B] shrink-0' : 'text-gray-400 shrink-0'}
+                                className={isSubActive ? 'text-white shrink-0' : 'text-[#64748B] shrink-0'}
                               />
                               <span className="truncate">{sub.label}</span>
                             </div>
@@ -827,18 +827,18 @@ export const AppShell: React.FC<AppShellProps> = ({
                     setActiveModule('usuarios-ti');
                     setIsMobileDrawerOpen(false);
                   }}
-                  className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all flex items-center justify-between cursor-pointer ${
+                  className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all flex items-center justify-between cursor-pointer border-none ${
                     activeModuleId === 'usuarios-ti'
-                      ? 'bg-[#18181B] text-white'
-                      : 'bg-gray-50 text-gray-700 hover:bg-gray-100'
+                      ? 'bg-[rgba(37,99,235,0.22)] text-[#1E3A8A] font-bold'
+                      : 'bg-[rgba(15,23,42,0.08)] text-[#334155] hover:bg-[rgba(15,23,42,0.14)]'
                   }`}
                 >
                   <div className="flex items-center gap-2.5">
-                    <Shield size={15} className={activeModuleId === 'usuarios-ti' ? 'text-[#E5F972]' : 'text-gray-600'} />
+                    <Shield size={15} className={activeModuleId === 'usuarios-ti' ? 'text-[#1E3A8A]' : 'text-[#475569]'} />
                     <span>Administración TI</span>
                   </div>
-                  <span className={`text-[9px] px-2 py-0.5 rounded-full font-bold ${
-                    activeModuleId === 'usuarios-ti' ? 'bg-white/20 text-white' : 'bg-gray-200 text-gray-600'
+                  <span className={`text-[9px] px-2 py-0.5 rounded-full font-bold border-none ${
+                    activeModuleId === 'usuarios-ti' ? 'bg-[rgba(37,99,235,0.25)] text-[#1E3A8A]' : 'bg-[rgba(15,23,42,0.14)] text-[#475569]'
                   }`}>
                     ADMIN
                   </span>
@@ -848,7 +848,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           </nav>
 
           {/* Pie de la Barra Lateral */}
-          <div className="p-3.5 bg-gray-50 border-t border-[#E5E7EB] text-[11px] text-gray-500 space-y-2">
+          <div className="p-3.5 bg-transparent border-none text-[11px] text-[#475569] space-y-2">
             {isMobileDrawerOpen && (
               <button
                 type="button"
@@ -856,13 +856,13 @@ export const AppShell: React.FC<AppShellProps> = ({
                   setIsMobileDrawerOpen(false);
                   setIsCustomizeShortcutsOpen(true);
                 }}
-                className="md:hidden w-full flex items-center justify-between px-3.5 py-2 rounded-xl bg-white border border-gray-200 hover:bg-gray-100 text-gray-700 transition-colors cursor-pointer active:scale-95"
+                className="md:hidden w-full flex items-center justify-between px-3.5 py-2 rounded-xl bg-[rgba(15,23,42,0.10)] hover:bg-[rgba(15,23,42,0.16)] text-[#0F172A] transition-colors cursor-pointer active:scale-95 border-none"
               >
                 <span className="flex items-center gap-2 font-semibold text-xs">
                   <Smartphone size={14} />
                   <span>Personalizar barra móvil</span>
                 </span>
-                <span className="text-[10px] bg-gray-100 px-2 py-0.5 rounded-full text-gray-600 font-mono">
+                <span className="text-[10px] bg-[rgba(15,23,42,0.14)] px-2 py-0.5 rounded-full text-[#0F172A] font-bold border-none">
                   {mobileShortcuts.length}/4
                 </span>
               </button>

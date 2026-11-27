@@ -711,7 +711,7 @@ export const LucianaFloatingWidget: React.FC<LucianaFloatingWidgetProps> = ({
   return (
     <>
       {/* BOTÓN FLOTANTE CIRCULAR (Posicionado por encima de la barra inferior móvil en pantallas pequeñas) */}
-      <div className={`fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] right-4 md:bottom-6 md:right-6 z-40 touch-manipulation ${isOpen ? 'hidden md:block' : 'block'}`}>
+      <div className={`fixed bottom-20 right-4 md:bottom-6 md:right-6 z-40 touch-manipulation ${isOpen ? 'hidden md:block' : 'block'}`}>
         <button
           type="button"
           onClick={() => setIsOpen(!isOpen)}
@@ -720,7 +720,7 @@ export const LucianaFloatingWidget: React.FC<LucianaFloatingWidgetProps> = ({
           className={`relative group w-12 h-12 sm:w-[50px] sm:h-[50px] rounded-full flex items-center justify-center transition-all duration-300 shadow-lg cursor-pointer select-none active:scale-95 ${
             isOpen
               ? 'bg-slate-800 text-white rotate-90 scale-95 shadow-md'
-              : 'bg-[#00668F] hover:bg-[#005073] hover:scale-105 active:scale-95 text-white ring-2 ring-white/60 dark:ring-slate-800/80 shadow-[#00668F]/30 hover:shadow-xl hover:shadow-[#00668F]/40'
+              : 'bg-[rgba(37,99,235,0.92)] hover:bg-[rgba(29,78,216,1)] active:scale-95 text-white'
           }`}
         >
           {isOpen ? (
