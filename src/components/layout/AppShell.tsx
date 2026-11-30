@@ -1148,7 +1148,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             dismissChatToast();
             markChatAsRead(activeChatToast.channelId, currentUser.id);
           }}
-          className="fixed bottom-24 sm:bottom-28 right-3 sm:right-6 z-50 max-w-sm sm:max-w-md w-[calc(100vw-1.5rem)] sm:w-[calc(100vw-3rem)] bg-white/98 backdrop-blur-md shadow-xl rounded-xl p-3.5 sm:p-4 transition-all animate-in slide-in-from-bottom-5 duration-300 hover:shadow-emerald-500/15 cursor-pointer group select-none"
+          className="fixed bottom-24 sm:bottom-28 right-3 sm:right-6 z-50 max-w-sm sm:max-w-md w-[calc(100vw-1.5rem)] sm:w-[calc(100vw-3rem)] bg-[#262930] text-[#E5E7EB] rounded-2xl p-3.5 sm:p-4 transition-all animate-in slide-in-from-bottom-5 duration-300 border-none shadow-none cursor-pointer group select-none"
         >
           <div className="flex items-start gap-3">
             {/* Avatar del Emisor */}
@@ -1214,7 +1214,7 @@ export const AppShell: React.FC<AppShellProps> = ({
       {activeCalendarToast && (
         <div
           role="alert"
-          className="fixed bottom-24 sm:bottom-28 right-3 sm:right-6 z-50 max-w-sm sm:max-w-md w-[calc(100vw-1.5rem)] sm:w-[calc(100vw-3rem)] bg-white/98 backdrop-blur-md shadow-xl rounded-xl p-3.5 sm:p-4 transition-all animate-in slide-in-from-bottom-5 duration-300 select-none"
+          className="fixed bottom-24 sm:bottom-28 right-3 sm:right-6 z-50 max-w-sm sm:max-w-md w-[calc(100vw-1.5rem)] sm:w-[calc(100vw-3rem)] bg-[#262930] text-[#E5E7EB] rounded-2xl p-3.5 sm:p-4 transition-all animate-in slide-in-from-bottom-5 duration-300 border-none shadow-none select-none"
         >
           <div className="flex items-start gap-3">
             <div className="w-10 h-10 rounded-xl bg-[#00668F] text-white flex items-center justify-center shrink-0 shadow-xs relative">
@@ -1301,21 +1301,21 @@ export const AppShell: React.FC<AppShellProps> = ({
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/70 backdrop-blur-xs animate-in fade-in duration-200">
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl overflow-hidden flex flex-col max-h-[85vh] animate-in slide-in-from-bottom duration-300 shadow-xl"
+            className="bg-[#262930] text-[#E5E7EB] w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl overflow-hidden flex flex-col max-h-[85vh] animate-in slide-in-from-bottom duration-300 border-none shadow-none"
           >
-            <div className="p-4 flex items-center justify-between">
+            <div className="p-4 flex items-center justify-between border-b border-white/5">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-sky-50 text-[#00668F] flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-lg bg-[#323640] text-[#93C5FD] flex items-center justify-center shrink-0">
                   <Smartphone size={18} />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">Personalizar Barra Móvil</h3>
-                  <p className="text-[11px] text-slate-500">Selecciona hasta 4 accesos rápidos ({mobileShortcuts.length}/4)</p>
+                  <h3 className="text-sm font-bold text-white">Personalizar Barra Móvil</h3>
+                  <p className="text-[11px] text-[#A1A7B3]">Selecciona hasta 4 accesos rápidos ({mobileShortcuts.length}/4)</p>
                 </div>
               </div>
               <button
                 onClick={() => setIsCustomizeShortcutsOpen(false)}
-                className="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer"
+                className="w-8 h-8 rounded-lg text-[#A1A7B3] hover:text-white hover:bg-[#323640] flex items-center justify-center transition-colors cursor-pointer"
               >
                 <X size={18} />
               </button>
@@ -1393,21 +1393,21 @@ export const AppShell: React.FC<AppShellProps> = ({
       {/* Modal de Configuración y Ajuste Rápido de TRM Oficial Colombia */}
       {isTrmModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden">
-            <div className="px-5 py-4 bg-[#003650] text-white flex items-center justify-between">
+          <div className="bg-[#262930] text-[#E5E7EB] rounded-2xl max-w-md w-full border-none shadow-none overflow-hidden">
+            <div className="px-5 py-4 bg-[#323640] text-white flex items-center justify-between border-none">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center">
+                <div className="w-8 h-8 rounded-lg bg-[#262930] flex items-center justify-center">
                   <DollarSign size={18} className="text-emerald-400" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold">Tasa Representativa del Mercado (TRM)</h3>
-                  <p className="text-[11px] text-slate-300">Moneda oficial del ERP: COP (Pesos Colombianos)</p>
+                  <h3 className="text-sm font-bold text-white">Tasa Representativa del Mercado (TRM)</h3>
+                  <p className="text-[11px] text-[#A1A7B3]">Moneda oficial del ERP: COP (Pesos Colombianos)</p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setIsTrmModalOpen(false)}
-                className="text-white/70 hover:text-white p-1 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
+                className="text-[#A1A7B3] hover:text-white p-1 rounded-lg hover:bg-[#3E4350] transition-colors cursor-pointer"
               >
                 <X size={18} />
               </button>

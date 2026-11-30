@@ -89,7 +89,7 @@ const ChatAudioPlayer: React.FC<{ url: string; duration?: number }> = ({ url, du
   };
 
   return (
-    <div className="flex items-center gap-2 p-2 rounded-xl bg-white/20 dark:bg-black/20 text-xs">
+    <div className="flex items-center gap-2.5 p-2 rounded-xl bg-[rgba(24,26,31,0.38)] text-xs border-none">
       <audio
         ref={audioRef}
         src={url}
@@ -100,12 +100,12 @@ const ChatAudioPlayer: React.FC<{ url: string; duration?: number }> = ({ url, du
       <button
         type="button"
         onClick={togglePlay}
-        className="w-7 h-7 rounded-full bg-white text-[#00668F] flex items-center justify-center cursor-pointer shadow-xs hover:scale-105 transition-transform shrink-0"
+        className="w-7 h-7 rounded-full bg-[#FFFFFF] text-[#19679E] flex items-center justify-center cursor-pointer shadow-none hover:scale-105 transition-transform shrink-0"
       >
         {isPlaying ? <Pause size={13} /> : <Play size={13} className="ml-0.5" />}
       </button>
       <div className="flex-1 min-w-0">
-        <div className="h-1.5 w-full bg-white/30 rounded-full overflow-hidden">
+        <div className="h-1.5 w-full bg-white/20 rounded-full overflow-hidden">
           <div
             className={`h-full bg-white rounded-full ${
               isPlaying ? 'w-full transition-all duration-3000' : 'w-1/3'
@@ -113,7 +113,7 @@ const ChatAudioPlayer: React.FC<{ url: string; duration?: number }> = ({ url, du
           />
         </div>
       </div>
-      <span className="text-[10px] opacity-80 font-mono shrink-0">
+      <span className="text-[10px] text-[#E5E7EB] tabular-nums font-medium shrink-0">
         {duration
           ? `${Math.floor(duration / 60)}:${String(duration % 60).padStart(2, '0')}`
           : 'Nota de voz'}
@@ -752,24 +752,24 @@ export const LucianaFloatingWidget: React.FC<LucianaFloatingWidgetProps> = ({
       {isOpen && (
         <div
           onPaste={handlePaste}
-          className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] right-3 left-3 sm:left-auto sm:right-6 md:bottom-24 z-50 w-auto sm:w-[410px] h-[550px] max-h-[calc(100dvh-6.5rem)] bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200/90 dark:border-slate-800 flex flex-col overflow-hidden animate-in zoom-in-95 duration-200"
+          className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] right-3 left-3 sm:left-auto sm:right-6 md:bottom-24 z-50 w-auto sm:w-[410px] h-[550px] max-h-[calc(100dvh-6.5rem)] bg-[#1E2026] text-[#FFFFFF] rounded-3xl shadow-none border-none flex flex-col overflow-hidden animate-in zoom-in-95 duration-200"
         >
           {/* HEADER DEL CHAT */}
-          <div className="p-3.5 bg-[#00668F] text-white flex items-center justify-between shrink-0 shadow-xs">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-2xl bg-white/15 backdrop-blur-xs flex items-center justify-center shrink-0 border border-white/20">
+          <div className="p-3.5 bg-[#323640] text-white flex items-center justify-between shrink-0 border-none shadow-none">
+            <div className="flex items-center gap-2.5 min-w-0 pr-2 flex-1">
+              <div className="w-9 h-9 rounded-2xl bg-[#1E2026] flex items-center justify-center shrink-0 border-none">
                 <MargaritaIcon size={22} petalColor="#FFFFFF" centerColor="#F59E0B" />
               </div>
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5">
-                  <h3 className="font-black text-sm tracking-tight text-white truncate">LUC-IA-NA</h3>
-                  <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-white/20 text-white font-bold shrink-0">
+                  <h3 className="font-bold text-sm tracking-tight text-[#FFFFFF] truncate">LUC-IA-NA</h3>
+                  <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-[rgba(139,92,246,0.28)] text-[#DDD6FE] font-semibold shrink-0">
                     Control ERP
                   </span>
                 </div>
-                <p className="text-[10.5px] text-sky-100/90 truncate flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block animate-pulse" />
-                  <span>{activeModuleTitle ? `En: ${activeModuleTitle}` : 'En línea para ayudarte'}</span>
+                <p className="text-[10.5px] text-[#B0B7C3] truncate min-w-0 flex-1 flex items-center gap-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block animate-pulse shrink-0" />
+                  <span className="truncate">{activeModuleTitle ? `En: ${activeModuleTitle}` : 'En línea para ayudarte'}</span>
                 </p>
               </div>
             </div>
@@ -779,7 +779,7 @@ export const LucianaFloatingWidget: React.FC<LucianaFloatingWidgetProps> = ({
                 type="button"
                 onClick={handleClearHistory}
                 title="Reiniciar conversación"
-                className="w-8 h-8 rounded-xl hover:bg-white/15 text-white/80 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                className="w-8 h-8 rounded-xl bg-[#3E4350] hover:bg-[#4B5262] text-[#FFFFFF] flex items-center justify-center transition-colors cursor-pointer border-none shadow-none"
               >
                 <RotateCcw size={14} />
               </button>
@@ -787,7 +787,7 @@ export const LucianaFloatingWidget: React.FC<LucianaFloatingWidgetProps> = ({
                 type="button"
                 onClick={() => setIsOpen(false)}
                 title="Minimizar ventana"
-                className="w-8 h-8 rounded-xl hover:bg-white/15 text-white/80 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                className="w-8 h-8 rounded-xl bg-[#3E4350] hover:bg-[#4B5262] text-[#FFFFFF] flex items-center justify-center transition-colors cursor-pointer border-none shadow-none"
               >
                 <Minimize2 size={15} />
               </button>
@@ -795,7 +795,7 @@ export const LucianaFloatingWidget: React.FC<LucianaFloatingWidgetProps> = ({
           </div>
 
           {/* CUERPO DE MENSAJES CON SCROLL */}
-          <div className="flex-1 p-3.5 overflow-y-auto space-y-3 bg-slate-50/70 dark:bg-slate-950/40 text-xs">
+          <div className="flex-1 p-3.5 overflow-y-auto space-y-3 bg-[#262930] text-xs">
             {messages.map((msg) => {
               const isUser = msg.sender === 'user';
 
@@ -806,16 +806,16 @@ export const LucianaFloatingWidget: React.FC<LucianaFloatingWidgetProps> = ({
                 >
                   <div className="flex items-end gap-1.5 max-w-[88%]">
                     {!isUser && (
-                      <div className="w-6 h-6 rounded-full aspect-square bg-[#00668F] text-white flex items-center justify-center shrink-0 mb-0.5 shadow-2xs">
+                      <div className="w-6 h-6 rounded-full aspect-square bg-[#323640] text-white flex items-center justify-center shrink-0 mb-0.5 shadow-none border-none">
                         <MargaritaIcon size={14} petalColor="#FFFFFF" centerColor="#F59E0B" />
                       </div>
                     )}
 
                     <div
-                      className={`p-3 rounded-2xl text-xs leading-relaxed space-y-2 relative group shadow-2xs ${
+                      className={`p-3 rounded-2xl text-xs leading-relaxed space-y-2 relative group shadow-none border-none ${
                         isUser
-                          ? 'bg-[#00668F] text-white rounded-br-xs'
-                          : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-bl-xs border border-slate-200/70 dark:border-slate-700/80 shadow-xs'
+                          ? 'bg-[#19679E] text-[#FFFFFF] rounded-br-xs'
+                          : 'bg-[#323640] text-[#F3F4F6] rounded-bl-xs'
                       }`}
                     >
                       {/* Nota de voz si el mensaje contiene audio */}
@@ -958,9 +958,9 @@ export const LucianaFloatingWidget: React.FC<LucianaFloatingWidgetProps> = ({
                                         }
                                         target="_blank"
                                         rel="noreferrer"
-                                        className="py-1 px-2 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 font-bold text-[10px] flex items-center gap-1 transition-colors cursor-pointer shadow-2xs"
+                                        className="py-1 px-2.5 rounded-lg bg-[#3E4350] hover:bg-[#4B5262] text-white font-bold text-[10px] flex items-center gap-1.5 transition-colors cursor-pointer border-none shadow-none"
                                       >
-                                        <Globe size={10} className="text-[#0078D4]" />
+                                        <Globe size={10} className="text-[#93C5FD]" />
                                         <span>Abrir en Outlook</span>
                                         <ExternalLink size={8} />
                                       </a>
@@ -977,11 +977,11 @@ export const LucianaFloatingWidget: React.FC<LucianaFloatingWidgetProps> = ({
                         <button
                           type="button"
                           onClick={() => handleCopyText(msg.id, msg.text)}
-                          className="absolute -bottom-2 right-2 p-1 rounded-md bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-500 hover:text-slate-800 dark:hover:text-white opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer shadow-2xs"
+                          className="absolute -bottom-2 right-2 p-1.5 rounded-lg bg-[#3E4350] hover:bg-[#4B5262] text-[#E5E7EB] opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer border-none shadow-none"
                           title="Copiar respuesta"
                         >
                           {copiedId === msg.id ? (
-                            <Check size={11} className="text-emerald-600" />
+                            <Check size={11} className="text-emerald-400" />
                           ) : (
                             <Copy size={11} />
                           )}
@@ -990,7 +990,7 @@ export const LucianaFloatingWidget: React.FC<LucianaFloatingWidgetProps> = ({
                     </div>
                   </div>
 
-                  <span className="text-[9.5px] text-slate-400 dark:text-slate-500 px-1 font-mono">
+                  <span className="text-[9.5px] text-[#949BA8] px-1 font-mono">
                     {msg.timestamp}
                   </span>
                 </div>
@@ -999,13 +999,13 @@ export const LucianaFloatingWidget: React.FC<LucianaFloatingWidgetProps> = ({
 
             {isLoading && (
               <div className="flex items-end gap-1.5">
-                <div className="w-6 h-6 rounded-full bg-[#00668F] text-white flex items-center justify-center shrink-0 mb-0.5">
+                <div className="w-6 h-6 rounded-full bg-[#323640] text-white flex items-center justify-center shrink-0 mb-0.5 border-none shadow-none">
                   <MargaritaIcon size={14} petalColor="#FFFFFF" centerColor="#F59E0B" />
                 </div>
-                <div className="p-3 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 text-slate-500 text-xs flex items-center gap-2 shadow-2xs">
+                <div className="p-3 rounded-2xl bg-[#323640] text-[#E5E7EB] text-xs flex items-center gap-2 border-none shadow-none">
                   <MargaritaIcon
                     size={15}
-                    petalColor="#00668F"
+                    petalColor="#FFFFFF"
                     centerColor="#F59E0B"
                     className="animate-spin"
                   />
@@ -1018,15 +1018,15 @@ export const LucianaFloatingWidget: React.FC<LucianaFloatingWidgetProps> = ({
           </div>
 
           {/* SUGERENCIAS RÁPIDAS (PILLS) */}
-          <div className="p-2 bg-slate-100/70 dark:bg-slate-800/40 border-t border-slate-200/60 dark:border-slate-800 shrink-0">
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+          <div className="px-3 py-2 bg-[#262930] border-none shrink-0">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-thin">
               {quickPills.map((pill) => (
                 <button
                   key={pill.label}
                   type="button"
                   onClick={() => handleSendTextMessage(pill.question)}
                   disabled={isLoading}
-                  className="px-2.5 py-1 rounded-xl bg-white dark:bg-slate-800 text-[10.5px] font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:border-[#00668F] hover:text-[#00668F] transition-colors whitespace-nowrap cursor-pointer shadow-2xs shrink-0 disabled:opacity-50"
+                  className="px-3.5 py-1.5 rounded-full bg-[#323640] hover:bg-[#3E4350] text-[11px] font-semibold text-[#93C5FD] transition-colors whitespace-nowrap cursor-pointer border-none shadow-none shrink-0 disabled:opacity-50"
                 >
                   {pill.label}
                 </button>
@@ -1036,24 +1036,24 @@ export const LucianaFloatingWidget: React.FC<LucianaFloatingWidgetProps> = ({
 
           {/* VISTA PREVIA DE ARCHIVO ADJUNTO PENDIENTE */}
           {pendingAttachment && (
-            <div className="px-3 py-1.5 bg-amber-50 dark:bg-amber-950/40 border-t border-amber-200/80 dark:border-amber-800 flex items-center justify-between gap-2 shrink-0 animate-in fade-in">
+            <div className="px-3 py-1.5 bg-[rgba(245,158,11,0.22)] border-none flex items-center justify-between gap-2 shrink-0 animate-in fade-in">
               <div className="flex items-center gap-2 min-w-0">
                 {pendingAttachment.type.startsWith('image/') ? (
-                  <ImageIcon size={15} className="text-amber-600 shrink-0" />
+                  <ImageIcon size={15} className="text-[#FCD34D] shrink-0" />
                 ) : (
-                  <FileText size={15} className="text-amber-600 shrink-0" />
+                  <FileText size={15} className="text-[#FCD34D] shrink-0" />
                 )}
-                <span className="text-[11px] font-bold text-amber-900 dark:text-amber-200 truncate">
+                <span className="text-[11px] font-bold text-[#FDE68A] truncate">
                   {pendingAttachment.name}
                 </span>
-                <span className="text-[10px] text-amber-700 dark:text-amber-400 shrink-0">
+                <span className="text-[10px] text-[#FCD34D] shrink-0">
                   ({pendingAttachment.size})
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setPendingAttachment(null)}
-                className="w-5 h-5 rounded-full bg-amber-200/70 hover:bg-amber-300 text-amber-900 flex items-center justify-center cursor-pointer"
+                className="w-5 h-5 rounded-full bg-[#323640] hover:bg-[#3E4350] text-[#FFFFFF] flex items-center justify-center cursor-pointer border-none shadow-none"
                 title="Quitar archivo"
               >
                 <X size={12} />
@@ -1062,7 +1062,7 @@ export const LucianaFloatingWidget: React.FC<LucianaFloatingWidgetProps> = ({
           )}
 
           {/* INPUT DE ENVÍO / BARRA MULTIMODAL CON GRABACIÓN DE AUDIO */}
-          <div className="p-2.5 bg-white dark:bg-slate-900 border-t border-slate-200/80 dark:border-slate-800 shrink-0">
+          <div className="px-3.5 py-3 bg-[#1E2026] flex items-center gap-2 shrink-0 border-none">
             {/* Input oculto para subir archivos */}
             <input
               ref={fileInputRef}
@@ -1074,24 +1074,24 @@ export const LucianaFloatingWidget: React.FC<LucianaFloatingWidgetProps> = ({
 
             {/* MODO 1: GRABACIÓN DE AUDIO ACTIVA */}
             {isRecording ? (
-              <div className="flex items-center justify-between gap-2 p-1.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 animate-in fade-in">
+              <div className="flex-1 flex items-center justify-between gap-2 p-1.5 rounded-2xl bg-[#323640] border-none animate-in fade-in">
                 <div className="flex items-center gap-2 pl-2">
-                  <span className={`w-3 h-3 rounded-full bg-rose-600 ${isPaused ? '' : 'animate-ping'}`} />
-                  <span className="font-mono text-xs font-bold text-rose-700 dark:text-rose-300">
+                  <span className={`w-3 h-3 rounded-full bg-rose-500 ${isPaused ? '' : 'animate-ping'}`} />
+                  <span className="font-mono text-xs font-bold text-white tabular-nums">
                     {Math.floor(recordingSeconds / 60)}:
                     {String(recordingSeconds % 60).padStart(2, '0')}
                   </span>
-                  <span className="text-[10.5px] text-rose-600 dark:text-rose-400 font-medium hidden sm:inline">
+                  <span className="text-[10.5px] text-[#E5E7EB] font-medium hidden sm:inline">
                     {isPaused ? '(Pausado)' : 'Grabando audio...'}
                   </span>
                 </div>
 
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-1.5">
                   {/* Pausar / Continuar */}
                   <button
                     type="button"
                     onClick={togglePauseRecording}
-                    className="p-1.5 rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 transition-colors cursor-pointer shadow-2xs"
+                    className="p-1.5 rounded-lg bg-[#3E4350] hover:bg-[#4B5262] text-white transition-colors cursor-pointer border-none shadow-none"
                     title={isPaused ? 'Continuar grabación' : 'Pausar grabación'}
                   >
                     {isPaused ? <Play size={14} /> : <Pause size={14} />}
@@ -1101,7 +1101,7 @@ export const LucianaFloatingWidget: React.FC<LucianaFloatingWidgetProps> = ({
                   <button
                     type="button"
                     onClick={cancelRecording}
-                    className="p-1.5 rounded-lg bg-white dark:bg-slate-800 text-rose-600 hover:bg-rose-100 transition-colors cursor-pointer shadow-2xs"
+                    className="p-1.5 rounded-lg bg-[#3E4350] hover:bg-rose-900/60 text-rose-400 transition-colors cursor-pointer border-none shadow-none"
                     title="Descartar audio"
                   >
                     <Trash2 size={14} />
@@ -1111,7 +1111,7 @@ export const LucianaFloatingWidget: React.FC<LucianaFloatingWidgetProps> = ({
                   <button
                     type="button"
                     onClick={finishAndSendAudio}
-                    className="py-1 px-2.5 rounded-lg bg-[#00668F] hover:bg-[#005073] text-white text-xs font-bold flex items-center gap-1 cursor-pointer shadow-xs transition-transform active:scale-95"
+                    className="py-1.5 px-3 rounded-xl bg-[#19679E] hover:bg-[#1E78B8] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-none transition-transform active:scale-95 border-none"
                     title="Enviar nota de voz"
                   >
                     <Send size={12} />
@@ -1126,14 +1126,14 @@ export const LucianaFloatingWidget: React.FC<LucianaFloatingWidgetProps> = ({
                   e.preventDefault();
                   handleSendTextMessage();
                 }}
-                className="flex items-center gap-1.5"
+                className="flex-1 flex items-center gap-2"
               >
                 {/* Botón Adjuntar Archivo o Imagen */}
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
                   title="Adjuntar imagen, foto o documento PDF (También puedes pegar con Ctrl+V)"
-                  className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                  className="w-9 h-9 rounded-full bg-[#323640] hover:bg-[#3E4350] text-[#E5E7EB] flex items-center justify-center transition-colors cursor-pointer shrink-0 border-none shadow-none"
                 >
                   <Paperclip size={16} />
                 </button>
@@ -1146,7 +1146,7 @@ export const LucianaFloatingWidget: React.FC<LucianaFloatingWidgetProps> = ({
                   onChange={(e) => setInputMessage(e.target.value)}
                   placeholder="Escribe o pide lo que sea a LUC-IA-NA..."
                   disabled={isLoading}
-                  className="flex-1 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 text-xs focus:bg-white dark:focus:bg-slate-900 border border-transparent focus:border-[#00668F] outline-none transition-all placeholder:text-slate-400"
+                  className="flex-1 px-4 py-2.5 rounded-full bg-[#323640] focus:bg-[#3E4350] text-[#FFFFFF] placeholder:text-[#949BA8] text-xs outline-none transition-all border-none shadow-none"
                 />
 
                 {/* Botón Grabar Nota de Voz */}
@@ -1155,7 +1155,7 @@ export const LucianaFloatingWidget: React.FC<LucianaFloatingWidgetProps> = ({
                   onClick={startRecordingAudio}
                   disabled={isLoading}
                   title="Grabar nota de voz"
-                  className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center transition-colors cursor-pointer shrink-0 disabled:opacity-40"
+                  className="w-9 h-9 rounded-full bg-[#323640] hover:bg-[#3E4350] text-[#E5E7EB] flex items-center justify-center transition-colors cursor-pointer shrink-0 disabled:opacity-40 border-none shadow-none"
                 >
                   <Mic size={16} />
                 </button>
@@ -1164,7 +1164,7 @@ export const LucianaFloatingWidget: React.FC<LucianaFloatingWidgetProps> = ({
                 <button
                   type="submit"
                   disabled={(!inputMessage.trim() && !pendingAttachment) || isLoading}
-                  className="w-9 h-9 rounded-xl bg-[#00668F] hover:bg-[#005073] text-white flex items-center justify-center disabled:opacity-40 cursor-pointer shadow-xs transition-transform active:scale-95 shrink-0"
+                  className="w-9 h-9 rounded-full bg-[#19679E] hover:bg-[#1E78B8] text-[#FFFFFF] flex items-center justify-center disabled:opacity-40 cursor-pointer shadow-none transition-transform active:scale-95 shrink-0 border-none"
                   title="Enviar solicitud"
                 >
                   <Send size={14} />

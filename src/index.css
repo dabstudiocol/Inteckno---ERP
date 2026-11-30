@@ -174,13 +174,14 @@
    ESCUDO UNIVERSAL TEMA OSCURO CARBÓN (#181A1F / #1E2026 / #262930 / #323640 / #3E4350)
    ========================================================================== */
 
-/* Toda tarjeta o contenedor dentro de main, modales, drawers y vistas de módulo
+/* Toda tarjeta o contenedor dentro de body, #root, main, modales, drawers, widgets flotantes y vistas de módulo
    que tenga cualquier variante de bg-white, bg-slate-50, etc. se convierte
    a Superficie Nivel 2 (#262930) para integrarse al lienzo #181A1F */
-main [class*="bg-white"]:not(.surface-canvas):not(.bg-canvas-white):not(.surface-inner):not(input):not(select):not(textarea):not(button.btn-pure-white):not([data-allow-white="true"]),
-[role="dialog"] [class*="bg-white"]:not(.surface-canvas):not(.bg-canvas-white):not(.surface-inner):not(input):not(select):not(textarea):not(button.btn-pure-white):not([data-allow-white="true"]),
-.app-module-container [class*="bg-white"]:not(.surface-canvas):not(.bg-canvas-white):not(.surface-inner):not(input):not(select):not(textarea):not(button.btn-pure-white):not([data-allow-white="true"]),
-aside [class*="bg-white"]:not(.surface-canvas):not(.bg-canvas-white):not(.surface-inner):not(input):not(select):not(textarea):not(button.btn-pure-white):not([data-allow-white="true"]),
+body [class*="bg-white"]:not(.surface-canvas):not(.bg-canvas-white):not(.surface-inner):not(input):not(select):not(textarea):not(button.btn-pure-white):not([data-allow-white="true"]):not([class*="bg-[#E7FA70]"]):not([class*="bg-[#DDFF55]"]):not([class*="bg-[#E5F972]"]),
+[role="dialog"] [class*="bg-white"]:not(.surface-canvas):not(.bg-canvas-white):not(.surface-inner):not(input):not(select):not(textarea):not(button.btn-pure-white):not([data-allow-white="true"]):not([class*="bg-[#E7FA70]"]):not([class*="bg-[#DDFF55]"]):not([class*="bg-[#E5F972]"]),
+.fixed [class*="bg-white"]:not(.surface-canvas):not(.bg-canvas-white):not(.surface-inner):not(input):not(select):not(textarea):not(button.btn-pure-white):not([data-allow-white="true"]):not([class*="bg-[#E7FA70]"]):not([class*="bg-[#DDFF55]"]):not([class*="bg-[#E5F972]"]),
+.app-module-container [class*="bg-white"]:not(.surface-canvas):not(.bg-canvas-white):not(.surface-inner):not(input):not(select):not(textarea):not(button.btn-pure-white):not([data-allow-white="true"]):not([class*="bg-[#E7FA70]"]):not([class*="bg-[#DDFF55]"]):not([class*="bg-[#E5F972]"]),
+aside [class*="bg-white"]:not(.surface-canvas):not(.bg-canvas-white):not(.surface-inner):not(input):not(select):not(textarea):not(button.btn-pure-white):not([data-allow-white="true"]):not([class*="bg-[#E7FA70]"]):not([class*="bg-[#DDFF55]"]):not([class*="bg-[#E5F972]"]),
 div[class*="bg-[rgba(15,23,42"] {
   background-color: #262930 !important;
 }
