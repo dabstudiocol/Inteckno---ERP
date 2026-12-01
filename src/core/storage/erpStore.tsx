@@ -1760,9 +1760,11 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const auth = getFirebaseAuth();
       const fbEmail = (fbEmailInput || '').toLowerCase().trim();
 
-      // 1. Sincronizar Custom Claims server-side (/api/v1/auth/sync-claims) y refrescar ID Token antes de consultar Firestore
+      // 1. Sincronizar Custom Claims server-side (/api/v1/auth/sync-claims) con timeout de 6s y refrescar ID Token
       let serverSyncedUser: User | null = null;
       if (auth?.currentUser) {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 6000);
         try {
           const token = await auth.currentUser.getIdToken();
           const syncRes = await fetch('/api/v1/auth/sync-claims', {
@@ -1772,6 +1774,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               Authorization: `Bearer ${token}`,
             },
             body: JSON.stringify({ email: fbEmail }),
+            signal: controller.signal,
           });
           if (syncRes.ok) {
             const syncBody = await syncRes.json().catch(() => null);
@@ -1782,6 +1785,8 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           }
         } catch (err) {
           reportSyncError('erpStore:syncClaims', err);
+        } finally {
+          clearTimeout(timeoutId);
         }
       }
 

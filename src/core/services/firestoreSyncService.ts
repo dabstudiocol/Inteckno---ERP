@@ -174,19 +174,34 @@ export async function loadUserByEmailFromCloud(email: string): Promise<User | nu
   const db = getFirebaseDb();
   if (!db) return null;
   try {
-    // 1. Consultar perfil real en colección users
+    // 1. Consultar perfil real por UID de Firebase Auth si coincide el usuario actual
+    const auth = getFirebaseAuth();
+    const fbUser = auth?.currentUser;
+    if (fbUser && fbUser.email?.toLowerCase().trim() === cleanEmail) {
+      const byUidSnap = await getDoc(doc(db, 'users', fbUser.uid)).catch(() => null);
+      if (byUidSnap && byUidSnap.exists()) {
+        const raw = { ...(byUidSnap.data() as Record<string, unknown>) };
+        delete raw.password;
+        const u = raw as unknown as User & { isDeleted?: boolean };
+        if (!u.isDeleted && (u.id || byUidSnap.id)) {
+          return { ...u, id: u.id || byUidSnap.id };
+        }
+      }
+    }
+
+    // 2. Consultar perfil real por email en colección users
     const q = query(collection(db, 'users'), where('email', '==', cleanEmail), limit(1));
     const snap = await getDocs(q);
     if (!snap.empty) {
       const raw = { ...(snap.docs[0].data() as Record<string, unknown>) };
       delete raw.password;
       const u = raw as unknown as User & { isDeleted?: boolean };
-      if (!u.isDeleted && u.id) return u;
+      if (!u.isDeleted && (u.id || snap.docs[0].id)) {
+        return { ...u, id: u.id || snap.docs[0].id };
+      }
     }
 
-    // 2. Fallback determinista por Custom Claims de Firebase Auth y user_roles_by_email (cero correos quemados)
-    const auth = getFirebaseAuth();
-    const fbUser = auth?.currentUser;
+    // 3. Fallback determinista por Custom Claims de Firebase Auth y user_roles_by_email (cero correos quemados)
     if (fbUser && fbUser.email?.toLowerCase().trim() === cleanEmail) {
       const [tokenResult, roleSnap] = await Promise.all([
         fbUser.getIdTokenResult().catch(() => null),

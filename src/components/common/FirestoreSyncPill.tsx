@@ -15,23 +15,23 @@ export const FirestoreSyncPill: React.FC<FirestoreSyncPillProps> = ({
   compact = false,
   className = '',
 }) => {
-  const { isOnline, hasPendingWrites, fromCache } = useFirestoreSyncStatus();
+  const { isOnline, hasPendingWrites } = useFirestoreSyncStatus();
 
-  const isOffline = !isOnline || fromCache;
-  const isSyncing = !isOffline && hasPendingWrites;
+  const isOffline = !isOnline;
+  const isSyncing = isOnline && hasPendingWrites;
 
   if (isOffline) {
     return (
       <span
         role="status"
         aria-live="polite"
-        title="Sin conexión con el servidor o leyendo desde caché local IndexedDB. Los cambios se sincronizarán al recuperar red."
+        title="Sin conexión a internet. Los cambios locales se guardan en IndexedDB y se sincronizarán al recuperar red."
         className={`inline-flex items-center gap-1.5 rounded-full bg-[rgba(245,158,11,0.28)] text-[#FCD34D] font-semibold whitespace-nowrap shrink-0 border-none shadow-none ${
           compact ? 'px-2.5 py-1 text-[11px]' : 'px-3 py-1.5 text-xs'
         } ${className}`}
       >
         <WifiOff size={compact ? 12 : 13} className="shrink-0" />
-        <span>Guardado localmente (Offline)</span>
+        <span>Modo Campo Offline</span>
       </span>
     );
   }
