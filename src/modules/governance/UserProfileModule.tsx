@@ -651,6 +651,25 @@ export const UserProfileModule: React.FC = () => {
 
     updateUserProfile(currentUser.id, profileData);
 
+    // Persistencia SSOT bidireccional en colaboradores/{colaboradorId} + usuarios/{uid}
+    try {
+      const { doc, setDoc } = await import('firebase/firestore');
+      const { getFirebaseDb } = await import('../../core/services/firebaseClient');
+      const { COLECCIONES_V3, toColaboradorId } = await import('../../core/services/spanishSchemaV3');
+      const db = getFirebaseDb();
+      if (db) {
+        const colId = currentUser.employeeId || toColaboradorId(nationalId || (currentUser as any)?.cedula);
+        const nowIso = new Date().toISOString();
+        const cleanPayload = JSON.parse(JSON.stringify({ ...profileData, updatedAt: nowIso }));
+        await Promise.all([
+          setDoc(doc(db, COLECCIONES_V3.colaboradores, colId), { ...cleanPayload, id: colId, usuarioAuthUid: currentUser.id }, { merge: true }),
+          setDoc(doc(db, COLECCIONES_V3.usuarios, currentUser.id), { ...cleanPayload, id: currentUser.id, colaboradorId: colId }, { merge: true }),
+        ]);
+      }
+    } catch {
+      // non-blocking SSOT sync
+    }
+
     const fullUser: ErpUser = {
       ...currentUser,
       ...profileData,
