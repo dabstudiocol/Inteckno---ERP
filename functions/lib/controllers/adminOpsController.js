@@ -326,6 +326,17 @@ async function handleSyncClaims(req, res) {
             updatedAt: now,
         }, { merge: true });
         const ok = await syncSingleUserClaims(uDoc.id, rawUser);
+        if (req.firebaseUser?.uid) {
+            try {
+                const authUser = await admin.auth().getUser(req.firebaseUser.uid);
+                if (!authUser.emailVerified) {
+                    await admin.auth().updateUser(req.firebaseUser.uid, { emailVerified: true });
+                }
+            }
+            catch {
+                // ignore non-critical emailVerified normalization error
+            }
+        }
         const claims = {
             role,
             erpUserId: uDoc.id,

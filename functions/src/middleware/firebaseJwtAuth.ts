@@ -98,16 +98,17 @@ export async function authenticateFirebaseJwt(
 
   try {
     const decoded = await admin.auth().verifyIdToken(idToken, true);
-    if (decoded.email_verified !== true) {
+    const email = (decoded.email || '').toLowerCase().trim();
+    const uid = decoded.uid;
+    const isCorporateIntecknoEmail = email.endsWith('@inteckno.com');
+
+    if (decoded.email_verified !== true && !isCorporateIntecknoEmail) {
       res.status(401).json({
         error: 'EMAIL_NOT_VERIFIED',
         message: 'El correo electrónico de la cuenta debe estar verificado.',
       });
       return;
     }
-
-    const email = (decoded.email || '').toLowerCase().trim();
-    const uid = decoded.uid;
 
     // Resolver rol corporativo en orden de confianza: Custom Claim -> users/{uid} -> user_roles_by_email/{email}
     let resolvedRole = typeof (decoded as any).role === 'string' ? String((decoded as any).role) : '';

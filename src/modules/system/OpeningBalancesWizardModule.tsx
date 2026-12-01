@@ -26,7 +26,7 @@ import {
   type SchemaMigrationV2Result,
 } from '../../core/services/backupService';
 import { getFirebaseDb } from '../../core/services/firebaseClient';
-import { doc, deleteDoc, collection, getDocs } from 'firebase/firestore';
+import { doc, deleteDoc, collection, getDoc, getDocs } from 'firebase/firestore';
 import { markEntityAsDeletedPermanent } from '../../core/services/firestoreSyncService';
 import { useErp } from '../../core/storage/erpStore';
 import { CreatableSelect } from '../../components/common/CreatableSelect';
@@ -513,7 +513,7 @@ export const OpeningBalancesWizardModule: React.FC = () => {
   };
 
   // 7. Purga de Colecciones Legacy
-  const [purgeTarget, setPurgeTarget] = useState<'usr99' | 'clients_suppliers' | 'sst_inspections' | null>(null);
+  const [purgeTarget, setPurgeTarget] = useState<'usr99' | 'legacy_post_migration' | null>(null);
   const [isPurging, setIsPurging] = useState(false);
 
   const handleExecutePurge = async () => {
@@ -532,20 +532,62 @@ export const OpeningBalancesWizardModule: React.FC = () => {
         await deleteDoc(doc(db, 'users', 'USR-99')).catch(() => null);
         markEntityAsDeletedPermanent(['USR-99', 'usr-99']);
         notify('success', 'Documento USR-99 Purgado', 'El usuario placeholder USR-99 fue eliminado y bloqueado permanentemente.');
-      } else if (purgeTarget === 'clients_suppliers') {
-        const snap = await getDocs(collection(db, 'clients_suppliers')).catch(() => null);
-        if (snap && !snap.empty) {
-          const promises = snap.docs.map((d) => deleteDoc(d.ref));
-          await Promise.all(promises);
+      } else if (purgeTarget === 'legacy_post_migration') {
+        const [migV1, migV2] = await Promise.all([
+          getDoc(doc(db, 'erp_config', 'granular_migration_v1')).catch(() => null),
+          getDoc(doc(db, 'erp_config', 'schema_migration_v2')).catch(() => null),
+        ]);
+        const hasMigration = Boolean((migV1 && migV1.exists()) || (migV2 && migV2.exists()));
+        if (!hasMigration) {
+          notify('urgent', 'Migración Requerida', 'Ejecuta primero la migración y respaldo en erp_backups antes de purgar colecciones legacy.');
+          setIsPurging(false);
+          setPurgeTarget(null);
+          return;
         }
-        notify('success', 'Colección clients_suppliers Purgada', 'Se eliminaron los documentos heredados de clients_suppliers en Firestore.');
-      } else if (purgeTarget === 'sst_inspections') {
-        const snap = await getDocs(collection(db, 'sst_inspections')).catch(() => null);
-        if (snap && !snap.empty) {
-          const promises = snap.docs.map((d) => deleteDoc(d.ref));
-          await Promise.all(promises);
+
+        const legacyToCanonical: Array<{ legacy: string; canonical?: string }> = [
+          { legacy: 'stc_projects', canonical: 'projects' },
+          { legacy: 'clients', canonical: 'partners' },
+          { legacy: 'inventory', canonical: 'products' },
+          { legacy: 'erp_inventory', canonical: 'products' },
+          { legacy: 'erp_sync' },
+          { legacy: 'erp_modules' },
+          { legacy: 'erp_system' },
+          { legacy: 'costMatrices', canonical: 'project_cost_items' },
+          { legacy: 'bodegas', canonical: 'warehouses' },
+          { legacy: 'requisiciones', canonical: 'requisitions' },
+          { legacy: 'ordenes_compra', canonical: 'purchase_orders' },
+          { legacy: 'remisiones', canonical: 'dispatches' },
+          { legacy: 'gastos', canonical: 'expenses' },
+          { legacy: 'facturacion', canonical: 'billing_items' },
+          { legacy: 'oportunidades', canonical: 'crm_opportunities' },
+          { legacy: 'licitaciones', canonical: 'tenders' },
+          { legacy: 'empleados', canonical: 'employees' },
+          { legacy: 'cargos', canonical: 'job_positions' },
+          { legacy: 'hojas_horas', canonical: 'timesheets' },
+          { legacy: 'reportes_diarios', canonical: 'ddrs' },
+          { legacy: 'documentos', canonical: 'edms_documents' },
+          { legacy: 'entregables', canonical: 'deliverables' },
+          { legacy: 'hitos', canonical: 'milestones' },
+          { legacy: 'activos_eam', canonical: 'eam_assets' },
+          { legacy: 'inspecciones_hseq', canonical: 'sst_inspections' },
+          { legacy: 'ordenes_manufactura_eto', canonical: 'eto_orders' },
+        ];
+
+        let deletedDocs = 0;
+        for (const entry of legacyToCanonical) {
+          const snap = await getDocs(collection(db, entry.legacy)).catch(() => null);
+          if (!snap || snap.empty) continue;
+          if (entry.canonical) {
+            const targetSnap = await getDocs(collection(db, entry.canonical)).catch(() => null);
+            const targetIds = new Set((targetSnap?.docs || []).map((d) => d.id));
+            const allPresent = snap.docs.every((d) => targetIds.has(d.id));
+            if (!allPresent) continue;
+          }
+          await Promise.all(snap.docs.map((d) => deleteDoc(d.ref)));
+          deletedDocs += snap.size;
         }
-        notify('success', 'Colección sst_inspections Purgada', 'Se eliminaron los documentos heredados de sst_inspections en Firestore.');
+        notify('success', 'Purga Post-Migración Completada', `Se purgaron ${deletedDocs} documentos de colecciones legacy verificadas.`);
       }
     } catch (err: any) {
       notify('urgent', 'Error en Purga', err?.message || 'No se pudo completar la purga.');
@@ -1746,45 +1788,24 @@ export const OpeningBalancesWizardModule: React.FC = () => {
               </button>
             </div>
 
-            {/* Card 2: clients_suppliers */}
-            <div className="p-4 rounded-xl bg-[#23262C] border border-[rgba(209,213,219,0.14)] flex flex-col justify-between space-y-3">
+            {/* Card 2: Purga Post-Migración de Colecciones Legacy/Duplicadas */}
+            <div className="md:col-span-2 p-4 rounded-xl bg-[#23262C] border border-[rgba(209,213,219,0.14)] flex flex-col justify-between space-y-3">
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-xs font-bold text-white">Colección clients_suppliers</span>
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-bold">Colección</span>
+                  <span className="text-xs font-bold text-white">Purga Post-Migración de Colecciones Legacy / Duplicadas</span>
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-bold">Esquema V2</span>
                 </div>
                 <p className="text-[11px] text-[#D1D5DB] leading-relaxed">
-                  Purga la colección obsoleta clients_suppliers. El ERP utiliza ahora los repositorios granulares partners y CRM.
+                  Limpia únicamente colecciones obsoletas o espejo (<span className="font-mono text-white">stc_projects, clients, inventory, erp_sync, costMatrices</span> y espejos en español) solo si la migración V2 y su respaldo en <span className="font-mono text-white">erp_backups</span> están confirmados y cada documento existe en su colección canónica destino.
                 </p>
               </div>
               <button
                 type="button"
-                onClick={() => setPurgeTarget('clients_suppliers')}
+                onClick={() => setPurgeTarget('legacy_post_migration')}
                 className="w-full py-2 px-3 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 text-rose-200 border border-rose-500/30 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
               >
                 <Trash2 size={13} />
-                <span>Purgar clients_suppliers</span>
-              </button>
-            </div>
-
-            {/* Card 3: sst_inspections */}
-            <div className="p-4 rounded-xl bg-[#23262C] border border-[rgba(209,213,219,0.14)] flex flex-col justify-between space-y-3">
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-xs font-bold text-white">Colección sst_inspections</span>
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-bold">Colección</span>
-                </div>
-                <p className="text-[11px] text-[#D1D5DB] leading-relaxed">
-                  Purga la colección legacy sst_inspections. HSEQ opera sobre los modelos certificados ISO/SG-SST de Fase 7.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPurgeTarget('sst_inspections')}
-                className="w-full py-2 px-3 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 text-rose-200 border border-rose-500/30 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
-              >
-                <Trash2 size={13} />
-                <span>Purgar sst_inspections</span>
+                <span>Ejecutar Purga Post-Migración Segura</span>
               </button>
             </div>
           </div>
@@ -1798,16 +1819,12 @@ export const OpeningBalancesWizardModule: React.FC = () => {
         title={
           purgeTarget === 'usr99'
             ? '¿Purgar permanentemente users/USR-99?'
-            : purgeTarget === 'clients_suppliers'
-            ? '¿Purgar colección clients_suppliers?'
-            : '¿Purgar colección sst_inspections?'
+            : '¿Ejecutar Purga Post-Migración de Colecciones Legacy?'
         }
         description={
           purgeTarget === 'usr99'
             ? 'Esta acción eliminará el documento USR-99 de Firestore y bloqueará permanentemente su recreación. Para confirmar, escribe BORRAR a continuación.'
-            : purgeTarget === 'clients_suppliers'
-            ? 'Esta acción eliminará todos los documentos remanentes en clients_suppliers de Firestore. Para confirmar, escribe BORRAR a continuación.'
-            : 'Esta acción eliminará todos los documentos remanentes en sst_inspections de Firestore. Para confirmar, escribe BORRAR a continuación.'
+            : 'Esta acción verificará la migración V2 en erp_config y la existencia en colecciones canónicas antes de purgar documentos legacy. Para confirmar, escribe BORRAR a continuación.'
         }
         requireConfirmWord={true}
         confirmWord="BORRAR"

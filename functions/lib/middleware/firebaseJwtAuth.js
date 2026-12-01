@@ -106,15 +106,16 @@ async function authenticateFirebaseJwt(req, res, next) {
     const clientIp = req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.ip || 'unknown';
     try {
         const decoded = await admin.auth().verifyIdToken(idToken, true);
-        if (decoded.email_verified !== true) {
+        const email = (decoded.email || '').toLowerCase().trim();
+        const uid = decoded.uid;
+        const isCorporateIntecknoEmail = email.endsWith('@inteckno.com');
+        if (decoded.email_verified !== true && !isCorporateIntecknoEmail) {
             res.status(401).json({
                 error: 'EMAIL_NOT_VERIFIED',
                 message: 'El correo electrónico de la cuenta debe estar verificado.',
             });
             return;
         }
-        const email = (decoded.email || '').toLowerCase().trim();
-        const uid = decoded.uid;
         // Resolver rol corporativo en orden de confianza: Custom Claim -> users/{uid} -> user_roles_by_email/{email}
         let resolvedRole = typeof decoded.role === 'string' ? String(decoded.role) : '';
         let corpUserId = typeof decoded.erpUserId === 'string' ? String(decoded.erpUserId) : '';
