@@ -7,6 +7,8 @@ import {
   toSaldoInventarioId,
   toReadableSeqId,
   mergeUsuarioYColaborador,
+  colaboradorFromFirestore,
+  colaboradorToFirestore,
 } from '../src/core/services/spanishSchemaV3';
 
 describe('Esquema Canónico en Español V3 & SSOT', () => {
@@ -60,5 +62,45 @@ describe('Esquema Canónico en Español V3 & SSOT', () => {
     expect(merged.birthDate).toBe('2004-01-29');
     expect(merged.bloodType).toBe('A+');
     expect(merged.photoUrl).toBe('https://example.com/foto.jpg');
+  });
+
+  it('hidrata colaboradores 100% en español y serializa sin duplicar claves en inglés', () => {
+    const rawEs = {
+      id: 'COL-1034986228',
+      usuarioAuthUid: 'lQdysxk9MbfhAauTsEf2eBEOK8T2',
+      cedula: '1034986228',
+      nombre: 'Sistemas Inteckno',
+      correo: 'sistemas@inteckno.com',
+      telefono: '+57 3207871541',
+      fotoUrl: 'data:image/jpeg;base64,/9j/4AAQ',
+      colorAvatar: '#E7FA70',
+      direccion: 'Calle 24 Sur #38-40',
+      ciudad: 'Medellín, Antioquia',
+      fechaNacimiento: '2004-01-29',
+      grupoSanguineo: 'A+',
+      contactoEmergenciaNombre: 'Luis Fernando Hurtado',
+      contactoEmergenciaTelefono: '+57 300 999 0000',
+      cargo: 'Administrador de Sistemas & TI',
+      area: 'Sistemas y Tecnología',
+      tipoContrato: 'medio_tiempo',
+      salario: 1200000,
+    };
+
+    const uiEmp = colaboradorFromFirestore('COL-1034986228', rawEs);
+    expect(uiEmp.name).toBe('Sistemas Inteckno');
+    expect(uiEmp.photoUrl).toBe('data:image/jpeg;base64,/9j/4AAQ');
+    expect(uiEmp.birthDate).toBe('2004-01-29');
+    expect(uiEmp.bloodType).toBe('A+');
+
+    const merged = mergeUsuarioYColaborador({ id: 'lQdysxk9MbfhAauTsEf2eBEOK8T2', colaboradorId: 'COL-1034986228' }, uiEmp);
+    expect(merged.name).toBe('Sistemas Inteckno');
+    expect(merged.photoUrl).toBe('data:image/jpeg;base64,/9j/4AAQ');
+    expect(merged.address).toBe('Calle 24 Sur #38-40');
+
+    const serialized = colaboradorToFirestore(uiEmp);
+    expect(serialized.nombre).toBe('Sistemas Inteckno');
+    expect(serialized.fotoUrl).toBe('data:image/jpeg;base64,/9j/4AAQ');
+    expect((serialized as any).name).toBeUndefined();
+    expect((serialized as any).photoUrl).toBeUndefined();
   });
 });

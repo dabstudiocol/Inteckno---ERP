@@ -116,3 +116,77 @@ export function mergeUsuarioYColaborador(
     accountStatus: (usuario.estadoCuenta || usuario.accountStatus || 'activa') as User['accountStatus'],
   };
 }
+
+export function firstNonEmpty(...values: unknown[]): string {
+  for (const v of values) {
+    if (typeof v === 'string' && v.trim() !== '') return v.trim();
+  }
+  return '';
+}
+
+export function colaboradorFromFirestore(id: string, raw: Record<string, unknown>): Record<string, any> {
+  const nombre = firstNonEmpty(raw.nombre, raw.name, 'Sistemas Inteckno');
+  const fotoUrl = firstNonEmpty(raw.fotoUrl, raw.photoUrl);
+  return {
+    ...raw,
+    id: firstNonEmpty(raw.id, id),
+    userId: firstNonEmpty(raw.usuarioAuthUid, raw.userId),
+    documentId: firstNonEmpty(raw.cedula, raw.nationalId, raw.documentId),
+    cedula: firstNonEmpty(raw.cedula, raw.nationalId, raw.documentId),
+    name: nombre,
+    nombre,
+    email: firstNonEmpty(raw.correo, raw.email).toLowerCase(),
+    phone: firstNonEmpty(raw.telefono, raw.phone),
+    photoUrl: fotoUrl || undefined,
+    fotoUrl: fotoUrl || undefined,
+    avatarColor: firstNonEmpty(raw.colorAvatar, raw.avatarColor, '#E7FA70'),
+    address: firstNonEmpty(raw.direccion, raw.address),
+    city: firstNonEmpty(raw.ciudad, raw.city),
+    birthDate: firstNonEmpty(raw.fechaNacimiento, raw.birthDate),
+    bloodType: firstNonEmpty(raw.grupoSanguineo, raw.bloodType),
+    position: firstNonEmpty(raw.cargo, raw.position),
+    role: firstNonEmpty(raw.cargo, raw.role, raw.position),
+    department: firstNonEmpty(raw.area, raw.department, 'Sistemas y Tecnología'),
+    contractType: firstNonEmpty(raw.tipoContrato, raw.contractType, 'indefinido'),
+    monthlyBaseSalary: Number(raw.salario ?? raw.monthlyBaseSalary ?? raw.baseSalaryCOP ?? 0),
+    emergencyContact: firstNonEmpty(raw.contactoEmergenciaNombre, raw.emergencyContact, raw.emergencyContactName),
+    emergencyPhone: firstNonEmpty(raw.contactoEmergenciaTelefono, raw.emergencyPhone, raw.emergencyContactPhone),
+    canWorkHeights: Boolean(raw.trabajoAlturas ?? raw.canWorkHeights),
+    hseqStatus: firstNonEmpty(raw.estadoHseq, raw.hseqStatus, 'vigente'),
+    hseqExpiresAt: firstNonEmpty(raw.venceHseq, raw.hseqExpiresAt),
+    certifications: Array.isArray(raw.certificaciones) ? raw.certificaciones : (Array.isArray(raw.certifications) ? raw.certifications : []),
+    competencies: Array.isArray(raw.competencias) ? raw.competencias : (Array.isArray(raw.competencies) ? raw.competencies : []),
+    status: raw.activo === false ? 'Inactivo' : 'Activo',
+  };
+}
+
+export function colaboradorToFirestore(emp: Record<string, any>): Record<string, unknown> {
+  const colId = firstNonEmpty(emp.id, toColaboradorId(emp.cedula || emp.nationalId || emp.documentId));
+  return {
+    id: colId,
+    usuarioAuthUid: firstNonEmpty(emp.usuarioAuthUid, emp.userId),
+    cedula: firstNonEmpty(emp.cedula, emp.nationalId, emp.documentId),
+    nombre: firstNonEmpty(emp.nombre, emp.name),
+    correo: firstNonEmpty(emp.correo, emp.email).toLowerCase(),
+    telefono: firstNonEmpty(emp.telefono, emp.phone),
+    fotoUrl: firstNonEmpty(emp.fotoUrl, emp.photoUrl),
+    colorAvatar: firstNonEmpty(emp.colorAvatar, emp.avatarColor, '#E7FA70'),
+    direccion: firstNonEmpty(emp.direccion, emp.address),
+    ciudad: firstNonEmpty(emp.ciudad, emp.city),
+    fechaNacimiento: firstNonEmpty(emp.fechaNacimiento, emp.birthDate),
+    grupoSanguineo: firstNonEmpty(emp.grupoSanguineo, emp.bloodType),
+    cargo: firstNonEmpty(emp.cargo, emp.position, emp.role),
+    area: firstNonEmpty(emp.area, emp.department),
+    tipoContrato: firstNonEmpty(emp.tipoContrato, emp.contractType),
+    salario: Number(emp.salario ?? emp.monthlyBaseSalary ?? 0),
+    contactoEmergenciaNombre: firstNonEmpty(emp.contactoEmergenciaNombre, emp.emergencyContactName, emp.emergencyContact),
+    contactoEmergenciaTelefono: firstNonEmpty(emp.contactoEmergenciaTelefono, emp.emergencyContactPhone, emp.emergencyPhone),
+    trabajoAlturas: Boolean(emp.trabajoAlturas ?? emp.canWorkHeights),
+    estadoHseq: firstNonEmpty(emp.estadoHseq, emp.hseqStatus, 'vigente'),
+    venceHseq: firstNonEmpty(emp.venceHseq, emp.hseqExpiresAt),
+    certificaciones: Array.isArray(emp.certificaciones) ? emp.certificaciones : (Array.isArray(emp.certifications) ? emp.certifications : []),
+    competencias: Array.isArray(emp.competencias) ? emp.competencias : (Array.isArray(emp.competencies) ? emp.competencies : []),
+    activo: emp.activo !== false && emp.status !== 'Inactivo',
+    actualizadoEn: new Date().toISOString(),
+  };
+}
