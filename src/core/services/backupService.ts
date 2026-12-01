@@ -7,6 +7,7 @@
 
 import { collection, getDocs, query, orderBy, limit } from 'firebase/firestore';
 import { getFirebaseAuth, getFirebaseDb } from './firebaseClient';
+import { COLECCIONES_V3 } from './spanishSchemaV3';
 import { saveStateToIdb, loadStateFromIdb } from '../storage/idbStorage';
 
 export interface DataBackupSnapshot {
@@ -78,7 +79,7 @@ export async function getLatestBackups(limitCount = 10): Promise<DataBackupSnaps
   const db = getFirebaseDb();
   if (db) {
     try {
-      const colRef = collection(db, 'erp_backups');
+      const colRef = collection(db, COLECCIONES_V3.respaldosErp);
       const q = query(colRef, orderBy('timestamp', 'desc'), limit(limitCount));
       const snaps = await getDocs(q);
       const list: DataBackupSnapshot[] = [];

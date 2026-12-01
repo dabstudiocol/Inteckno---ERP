@@ -27,7 +27,7 @@ import {
 } from './firebaseClient';
 import { createSystemBackup } from './backupService';
 import { stripUndefinedDeep } from './firestoreClient';
-import { COLECCIONES_V3 } from './spanishSchemaV3';
+import { COLECCIONES_V3, SUBCOLECCIONES_PROYECTO_V3 } from './spanishSchemaV3';
 
 export const GRANULAR_COLLECTIONS = {
   // Proyectos & Finanzas
@@ -85,9 +85,9 @@ export const PROJECT_SUBCOLLECTIONS = {
   deliverables: 'deliverables',
   trainingAttendees: 'training_attendees',
   wbsTasks: 'wbs_tasks',
-  costItems: 'cost_items',
-  changeOrders: 'change_orders',
-  ebomItems: 'ebom_items',
+  costItems: SUBCOLECCIONES_PROYECTO_V3.partidasCosto,
+  changeOrders: SUBCOLECCIONES_PROYECTO_V3.otrosies,
+  ebomItems: SUBCOLECCIONES_PROYECTO_V3.listaMateriales,
   engineeringRevisions: 'engineering_revisions',
   risks: 'risks',
 } as const;

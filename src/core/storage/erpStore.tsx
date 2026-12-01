@@ -1884,8 +1884,9 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               const { getFirebaseDb } = await import('../services/firebaseClient');
               const db = getFirebaseDb();
               if (db) {
-                await setDoc(doc(db, 'users', uid), JSON.parse(JSON.stringify(fallbackUser)), { merge: true });
-                await setDoc(doc(db, 'user_roles_by_email', fbEmail.toLowerCase()), {
+                const { COLECCIONES_V3 } = await import('../services/spanishSchemaV3');
+                await setDoc(doc(db, COLECCIONES_V3.usuarios, uid), JSON.parse(JSON.stringify(fallbackUser)), { merge: true });
+                await setDoc(doc(db, COLECCIONES_V3.rolesPorCorreo, fbEmail.toLowerCase()), {
                   role: fallbackRole,
                   userId: uid,
                   email: fbEmail.toLowerCase(),

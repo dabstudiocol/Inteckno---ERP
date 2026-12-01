@@ -1,5 +1,6 @@
 import { collection, addDoc, getDocs, query, orderBy, limit, onSnapshot, Unsubscribe } from 'firebase/firestore';
 import { getFirebaseDb } from './firebaseClient';
+import { COLECCIONES_V3 } from './spanishSchemaV3';
 import { AuditLogEntry } from '../../types';
 
 // Caché reactiva en memoria sincronizada con Cloud Firestore (Cero localStorage primario ni semillas mock)
@@ -25,7 +26,7 @@ export async function loadAuditLogsFromCloud(limitCount = 200): Promise<AuditLog
   const db = getFirebaseDb();
   if (!db) return getAuditLogs();
   try {
-    const q = query(collection(db, 'audit_logs'), orderBy('timestamp', 'desc'), limit(limitCount));
+    const q = query(collection(db, COLECCIONES_V3.auditoriaErp), orderBy('timestamp', 'desc'), limit(limitCount));
     const snap = await getDocs(q);
     const loaded: AuditLogEntry[] = [];
     snap.forEach((d) => {
@@ -56,7 +57,7 @@ export function subscribeToAuditLogs(
     };
   }
   try {
-    const q = query(collection(db, 'audit_logs'), orderBy('timestamp', 'desc'), limit(limitCount));
+    const q = query(collection(db, COLECCIONES_V3.auditoriaErp), orderBy('timestamp', 'desc'), limit(limitCount));
     const unsub = onSnapshot(
       q,
       (snap) => {
@@ -101,7 +102,7 @@ export async function recordAuditEvent(
   try {
     const db = getFirebaseDb();
     if (db) {
-      const colRef = collection(db, 'audit_logs');
+      const colRef = collection(db, COLECCIONES_V3.auditoriaErp);
       const cleanEntry = JSON.parse(JSON.stringify(newEntry));
       await addDoc(colRef, {
         ...cleanEntry,
