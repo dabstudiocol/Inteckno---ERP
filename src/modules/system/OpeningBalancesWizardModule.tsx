@@ -657,41 +657,64 @@ export const OpeningBalancesWizardModule: React.FC = () => {
     }
   };
 
-  const [isRunningMigrationV3, setIsRunningMigrationV3] = useState(false);
-  const [migrationV3Counts, setMigrationV3Counts] = useState<Record<string, number> | null>(null);
+  const [englishPendingCount, setEnglishPendingCount] = useState<number | null>(null);
+  const [isPurgingEnglish, setIsPurgingEnglish] = useState(false);
 
-  const handleRunMigrationV3 = async (dryRun: boolean) => {
-    setIsRunningMigrationV3(true);
+  const checkEnglishPendingCount = async () => {
     try {
       const { getFirebaseAuth } = await import('../../core/services/firebaseClient');
       const token = await getFirebaseAuth()?.currentUser?.getIdToken().catch(() => null);
-      const resp = await fetch('/api/v1/admin/migrate-to-spanish-v3', {
+      const resp = await fetch('/api/v1/admin/purge-english-legacy', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
-        body: JSON.stringify({ dryRun }),
+        body: JSON.stringify({ dryRun: true }),
+      });
+      const data = await resp.json().catch(() => null);
+      if (resp.ok && data?.ok) {
+        setEnglishPendingCount(Number(data.pendingCount || 0));
+      } else {
+        setEnglishPendingCount(0);
+      }
+    } catch {
+      setEnglishPendingCount(0);
+    }
+  };
+
+  useEffect(() => {
+    void checkEnglishPendingCount();
+  }, []);
+
+  const handlePurgeEnglishLegacy = async () => {
+    setIsPurgingEnglish(true);
+    try {
+      const { getFirebaseAuth } = await import('../../core/services/firebaseClient');
+      const token = await getFirebaseAuth()?.currentUser?.getIdToken().catch(() => null);
+      const resp = await fetch('/api/v1/admin/purge-english-legacy', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ dryRun: false }),
       });
       const data = await resp.json().catch(() => ({ ok: false, error: 'Respuesta inválida' }));
       if (resp.ok && data.ok) {
-        setMigrationV3Counts(data.counts || null);
-        notify(
-          'success',
-          dryRun ? 'Simulación Español V3 Completada' : 'Migración a Español V3 Completada',
-          dryRun
-            ? `Dry Run V3 listo (${Object.keys(data.counts || {}).length} colecciones auditadas).`
-            : `Base de datos migrada a Español V3 con respaldo ${data.backupId}.`
-        );
+        setEnglishPendingCount(Number(data.pendingCount || 0));
+        notify('success', 'Depuración Completada', `Se depuraron ${data.deletedCount || 0} documentos de colecciones antiguas en inglés.`);
       } else {
-        notify('urgent', 'Error en Migración Español V3', data.error || 'No se pudo completar la migración V3.');
+        notify('urgent', 'Error en Depuración', data.error || 'No se pudo completar la depuración.');
       }
     } catch (err: any) {
-      notify('urgent', 'Error en Migración Español V3', err?.message || 'Error de red.');
+      notify('urgent', 'Error en Depuración', err?.message || 'Error de red.');
     } finally {
-      setIsRunningMigrationV3(false);
+      setIsPurgingEnglish(false);
+      setPurgeTarget(null);
     }
   };
+  const [migrationV3Counts, setMigrationV3Counts] = useState<Record<string, number> | null>(null);
 
   const handleRunMigrationV2 = async (dryRun: boolean) => {
     setIsRunningMigration(true);
@@ -1721,14 +1744,19 @@ export const OpeningBalancesWizardModule: React.FC = () => {
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 flex-wrap">
                     <h3 className="text-base font-bold text-[#FFFFFF]">
-                      Migración & Consolidación de Esquema Español V3
+                      Respaldo de Seguridad en la Nube
                     </h3>
                     <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[rgba(16,185,129,0.22)] text-[#6EE7B7] whitespace-nowrap">
-                      Idempotente • Zero-Loss
+                      respaldos_erp • Zero-Loss
                     </span>
                   </div>
                   <p className="text-xs text-[#D1D5DB] mt-1.5 leading-relaxed max-w-4xl">
-                    Respalda automáticamente en <code className="text-[#FFFFFF]">respaldos_erp</code> / <code className="text-[#FFFFFF]">erp_backups</code>, consolida y deduplica <code className="text-[#FFFFFF]">usuarios</code> + <code className="text-[#FFFFFF]">colaboradores</code> con IDs legibles, traslada todas las colecciones al Esquema Español V3 y reconcilia inventario + Custom Claims.
+                    Genera instantáneas completas de seguridad en <code className="text-[#FFFFFF]">respaldos_erp</code> antes de realizar operaciones administrativas o auditorías de datos.
+                    {englishPendingCount !== null && englishPendingCount > 0 && (
+                      <span className="block mt-1 text-[#FCD34D] font-semibold">
+                        Colecciones antiguas en inglés pendientes por depurar: {englishPendingCount} documentos.
+                      </span>
+                    )}
                   </p>
                 </div>
               </div>
@@ -1737,52 +1765,24 @@ export const OpeningBalancesWizardModule: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleCreateCloudBackup}
-                  disabled={isCreatingCloudBackup || isRunningMigration}
-                  className="px-3.5 py-2 rounded-full bg-[#323640] hover:bg-[#3E4350] text-[#FCD34D] text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 border-none shadow-none"
+                  disabled={isCreatingCloudBackup}
+                  className="px-4 py-2 rounded-full bg-[#323640] hover:bg-[#3E4350] text-[#FCD34D] text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 border-none shadow-none"
                 >
                   <HardDriveDownload size={14} className={isCreatingCloudBackup ? 'animate-pulse' : ''} />
-                  <span>{isCreatingCloudBackup ? 'Respaldando...' : 'Respaldo Cloud'}</span>
+                  <span>{isCreatingCloudBackup ? 'Respaldando...' : 'Crear Respaldo Cloud'}</span>
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => handleRunMigrationV2(true)}
-                  disabled={isRunningMigration}
-                  className="px-3.5 py-2 rounded-full bg-[#323640] hover:bg-[#3E4350] text-[#93C5FD] text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 border-none shadow-none"
-                >
-                  <RefreshCw size={14} className={isRunningMigration ? 'animate-spin' : ''} />
-                  <span>Simular Conteo (Dry Run)</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleRunMigrationV2(false)}
-                  disabled={isRunningMigration}
-                  className="px-4 py-2 rounded-full bg-[#19679E] hover:bg-[#1E78B8] text-[#FFFFFF] text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 border-none shadow-none"
-                >
-                  <Play size={14} />
-                  <span>{isRunningMigration ? 'Ejecutando...' : 'Ejecutar Migración Segura'}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleRunMigrationV3(true)}
-                  disabled={isRunningMigrationV3}
-                  className="px-3.5 py-2 rounded-full bg-[#323640] hover:bg-[#3E4350] text-[#6EE7B7] text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 border-none shadow-none"
-                >
-                  <RefreshCw size={14} className={isRunningMigrationV3 ? 'animate-spin' : ''} />
-                  <span>Simular Migración Español V3 (Dry Run)</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleRunMigrationV3(false)}
-                  disabled={isRunningMigrationV3}
-                  className="px-4 py-2 rounded-full bg-[#059669] hover:bg-[#10B981] text-[#FFFFFF] text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 border-none shadow-none"
-                >
-                  <Play size={14} />
-                  <span>{isRunningMigrationV3 ? 'Migrando V3...' : 'Migrar Base de Datos a Español V3'}</span>
-                </button>
+                {englishPendingCount !== null && englishPendingCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setPurgeTarget('legacy_post_migration')}
+                    disabled={isPurgingEnglish}
+                    className="px-4 py-2 rounded-full bg-[#DC2626] hover:bg-[#EF4444] text-[#FFFFFF] text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 border-none shadow-none"
+                  >
+                    <Trash2 size={14} />
+                    <span>Depurar Colecciones Antiguas en Inglés ({englishPendingCount})</span>
+                  </button>
+                )}
               </div>
             </div>
 
@@ -1951,7 +1951,7 @@ export const OpeningBalancesWizardModule: React.FC = () => {
         confirmWord="BORRAR"
         confirmText="Purgar en Firestore"
         isLoading={isPurging}
-        onConfirm={handleExecutePurge}
+        onConfirm={purgeTarget === 'legacy_post_migration' ? handlePurgeEnglishLegacy : handleExecutePurge}
         onCancel={() => setPurgeTarget(null)}
       />
     </div>

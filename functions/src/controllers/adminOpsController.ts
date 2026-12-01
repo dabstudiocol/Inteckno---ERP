@@ -1016,3 +1016,101 @@ export async function handleMigrateToSpanishV3(req: Request, res: Response): Pro
     res.status(500).json({ ok: false, error: err?.message || 'Error interno en migración V3.' });
   }
 }
+
+/**
+ * POST /api/v1/admin/purge-english-legacy
+ * Cuenta o depura de forma segura las colecciones antiguas en inglés tras confirmar migración V3.
+ */
+export async function handlePurgeEnglishLegacy(req: Request, res: Response): Promise<void> {
+  if (!req.firebaseUser || !ADMIN_CLAIM_ROLES.has(req.firebaseUser.role)) {
+    res.status(403).json({ ok: false, error: 'FORBIDDEN_ADMIN_REQUIRED' });
+    return;
+  }
+
+  const dryRun = Boolean(req.body?.dryRun);
+  const db = admin.firestore();
+  const now = new Date().toISOString();
+
+  try {
+    const migV3Snap = await db.collection('configuracion_erp').doc('migracion_espanol_v3').get();
+    if (!migV3Snap.exists || migV3Snap.data()?.completed !== true) {
+      res.status(400).json({
+        ok: false,
+        error: 'La migración Español V3 (configuracion_erp/migracion_espanol_v3) no está confirmada aún.',
+      });
+      return;
+    }
+
+    const englishToSpanish: Array<{ legacy: string; canonical?: string }> = [
+      { legacy: 'users', canonical: 'usuarios' },
+      { legacy: 'user_roles_by_email', canonical: 'roles_por_correo' },
+      { legacy: 'employees', canonical: 'colaboradores' },
+      { legacy: 'partners', canonical: 'terceros' },
+      { legacy: 'clients_suppliers', canonical: 'terceros' },
+      { legacy: 'projects', canonical: 'proyectos' },
+      { legacy: 'erp_products', canonical: 'productos' },
+      { legacy: 'stock_balances', canonical: 'saldos_inventario' },
+      { legacy: 'warehouses', canonical: 'bodegas' },
+      { legacy: 'kardex_movements', canonical: 'movimientos_kardex' },
+      { legacy: 'purchase_orders', canonical: 'ordenes_compra' },
+      { legacy: 'requisitions', canonical: 'requisiciones' },
+      { legacy: 'remissions', canonical: 'remisiones' },
+      { legacy: 'financial_movements', canonical: 'movimientos_financieros' },
+      { legacy: 'sst_inspections', canonical: 'inspecciones_sst' },
+      { legacy: 'fixed_assets', canonical: 'activos_fijos' },
+      { legacy: 'job_positions', canonical: 'cargos' },
+      { legacy: 'timesheets', canonical: 'registro_horas' },
+      { legacy: 'todos', canonical: 'tareas_pendientes' },
+      { legacy: 'opportunities', canonical: 'oportunidades' },
+      { legacy: 'erp_config' },
+      { legacy: 'erp_backups' },
+    ];
+
+    let pendingCount = 0;
+    let deletedCount = 0;
+    const byCollection: Record<string, number> = {};
+
+    for (const item of englishToSpanish) {
+      const snap = await db.collection(item.legacy).get().catch(() => null);
+      if (!snap || snap.empty) continue;
+      byCollection[item.legacy] = snap.size;
+      pendingCount += snap.size;
+
+      if (!dryRun) {
+        if (item.canonical) {
+          const targetSnap = await db.collection(item.canonical).get().catch(() => null);
+          const targetIds = new Set((targetSnap?.docs || []).map((d) => d.id));
+          const allMigrated = snap.docs.every((d) => targetIds.has(d.id) || item.legacy === 'employees');
+          if (!allMigrated) continue;
+        }
+        const batch = db.batch();
+        snap.docs.forEach((d) => batch.delete(d.ref));
+        await batch.commit();
+        deletedCount += snap.size;
+      }
+    }
+
+    if (!dryRun && deletedCount > 0) {
+      await db.collection('configuracion_erp').doc('migracion_espanol_v3').set(
+        {
+          coleccionesInglesPurgadas: true,
+          purgedAt: now,
+          purgedBy: req.firebaseUser.email,
+          deletedCount,
+        },
+        { merge: true }
+      );
+    }
+
+    res.status(200).json({
+      ok: true,
+      dryRun,
+      pendingCount: dryRun ? pendingCount : Math.max(0, pendingCount - deletedCount),
+      deletedCount,
+      byCollection,
+    });
+  } catch (err: any) {
+    console.error('[PurgeEnglishLegacy] Error:', err);
+    res.status(500).json({ ok: false, error: err?.message || 'Error interno depurando colecciones en inglés.' });
+  }
+}
