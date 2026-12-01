@@ -1070,6 +1070,18 @@ export async function handlePurgeEnglishLegacy(req: Request, res: Response): Pro
     let deletedCount = 0;
     const byCollection: Record<string, number> = {};
 
+    const commitRefsInChunks = async (refs: admin.firestore.DocumentReference[], chunkSize: number): Promise<number> => {
+      let committed = 0;
+      for (let i = 0; i < refs.length; i += chunkSize) {
+        const slice = refs.slice(i, i + chunkSize);
+        const batch = db.batch();
+        slice.forEach((ref) => batch.delete(ref));
+        await batch.commit();
+        committed += slice.length;
+      }
+      return committed;
+    };
+
     for (const item of englishToSpanish) {
       const snap = await db.collection(item.legacy).get().catch(() => null);
       if (!snap || snap.empty) continue;
@@ -1083,10 +1095,22 @@ export async function handlePurgeEnglishLegacy(req: Request, res: Response): Pro
           const allMigrated = snap.docs.every((d) => targetIds.has(d.id) || item.legacy === 'employees');
           if (!allMigrated) continue;
         }
-        const batch = db.batch();
-        snap.docs.forEach((d) => batch.delete(d.ref));
-        await batch.commit();
-        deletedCount += snap.size;
+        if (item.legacy === 'projects') {
+          const subRefs: admin.firestore.DocumentReference[] = [];
+          for (const pDoc of snap.docs) {
+            for (const subCol of ['cost_items', 'change_orders', 'ebom_items']) {
+              const subSnap = await pDoc.ref.collection(subCol).get().catch(() => null);
+              if (subSnap && !subSnap.empty) {
+                subSnap.docs.forEach((sd) => subRefs.push(sd.ref));
+              }
+            }
+          }
+          if (subRefs.length > 0) {
+            await commitRefsInChunks(subRefs, 150);
+          }
+        }
+        const chunkSize = item.legacy === 'erp_backups' ? 20 : 150;
+        deletedCount += await commitRefsInChunks(snap.docs.map((d) => d.ref), chunkSize);
       }
     }
 
