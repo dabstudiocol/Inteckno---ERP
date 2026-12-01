@@ -558,7 +558,8 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const profilePromise = loadUserByEmailFromCloud(authEmail)
         .then((cloudProfile) => {
           if (!isMounted || !cloudProfile) return null;
-          if (cloudProfile.isActive === false || cloudProfile.accountStatus === 'desactivada') {
+          if (cloudProfile.isActive === false || cloudProfile.accountStatus === 'desactivada' || (cloudProfile.accountStatus as string) === 'suspendida') {
+            console.warn('[AUTH-GUARD] Cerrando sesión: perfil desactivado o suspendido en Firestore.', { email: authEmail });
             if (auth) signOut(auth).catch((e) => console.warn('[Auth] Error al cerrar sesión desactivada:', e));
             setState((prev) => ({ ...prev, isAuthenticated: false }));
             return null;
@@ -1809,10 +1810,12 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         state.users.find((u) => u.email?.toLowerCase().trim() === fbEmail);
 
       if (!rawMatched) {
+        const msg = 'Cuenta autenticada en Firebase Auth, pero sin perfil corporativo en Inteckno ERP. Solicite alta a TI o Talento Humano.';
+        console.warn('[AUTH-GUARD] Cerrando sesión:', msg, { email: fbEmail });
         if (auth) await signOut(auth).catch((err) => reportSyncError('erpStore', err));
         return {
           success: false,
-          error: 'Cuenta autenticada en Firebase Auth, pero sin perfil corporativo en Inteckno ERP. Solicite alta a TI o Talento Humano.',
+          error: msg,
         };
       }
 
