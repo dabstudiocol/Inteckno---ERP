@@ -206,14 +206,80 @@ export async function handleSyncClaims(req: Request, res: Response): Promise<voi
       return;
     }
 
-    const snap = await db.collection('users').where('email', '==', targetEmail).limit(1).get();
-    if (snap.empty) {
+    let uDoc: admin.firestore.DocumentSnapshot | null = null;
+    if (req.firebaseUser?.uid && targetEmail === callerEmail) {
+      const byUid = await db.collection('users').doc(req.firebaseUser.uid).get();
+      if (byUid.exists) uDoc = byUid;
+    }
+
+    if (!uDoc) {
+      const snap = await db.collection('users').where('email', '==', targetEmail).limit(1).get();
+      if (!snap.empty) uDoc = snap.docs[0];
+    }
+
+    // Auto-reparación segura para superadmin si aún no existe en `users`
+    if (!uDoc && targetEmail === 'sistemas@inteckno.com' && req.firebaseUser?.uid) {
+      const now = new Date().toISOString();
+      const adminDoc = {
+        id: req.firebaseUser.uid,
+        authUid: req.firebaseUser.uid,
+        name: 'Administrador de Sistemas & TI',
+        email: targetEmail,
+        role: 'admin_sistemas',
+        roleLabel: 'Administrador de Sistemas & TI',
+        department: 'Sistemas & TI',
+        phone: '',
+        avatar: 'SI',
+        avatarColor: '#E7FA70',
+        isActive: true,
+        accountStatus: 'activa',
+        competencies: ['Seguridad TI & RBAC', 'Cloud Firestore', 'Administración Sistemas'],
+        hseqStatus: 'valid',
+        hseqExpiresAt: '2030-12-31',
+        canWorkHeights: false,
+        createdAt: now,
+        updatedAt: now,
+      };
+      await db.collection('users').doc(req.firebaseUser.uid).set(adminDoc, { merge: true });
+      uDoc = await db.collection('users').doc(req.firebaseUser.uid).get();
+    }
+
+    if (!uDoc || !uDoc.exists) {
       res.status(404).json({ ok: false, error: 'Usuario no encontrado en colección users.' });
       return;
     }
-    const uDoc = snap.docs[0];
-    const ok = await syncSingleUserClaims(uDoc.id, uDoc.data());
-    res.status(200).json({ ok, userId: uDoc.id, role: uDoc.data().role });
+
+    const rawUser = { ...(uDoc.data() as Record<string, unknown>) };
+    delete rawUser.password;
+    const role = String(rawUser.role || 'tecnico_stc');
+    const active = rawUser.isActive !== false && rawUser.accountStatus !== 'desactivada' && rawUser.isDeleted !== true;
+    const now = new Date().toISOString();
+
+    await db.collection('user_roles_by_email').doc(targetEmail).set(
+      {
+        email: targetEmail,
+        role,
+        userId: uDoc.id,
+        active,
+        updatedAt: now,
+      },
+      { merge: true }
+    );
+
+    const ok = await syncSingleUserClaims(uDoc.id, rawUser);
+    const claims = {
+      role,
+      erpUserId: uDoc.id,
+      active,
+      admin: ADMIN_CLAIM_ROLES.has(role),
+    };
+    res.status(200).json({
+      ok,
+      userId: uDoc.id,
+      role,
+      claims,
+      user: { ...rawUser, id: String(rawUser.id || uDoc.id) },
+    });
   } catch (err) {
     console.error('[SyncClaims] Error:', err);
     res.status(500).json({ ok: false, error: 'Error sincronizando Custom Claims.' });

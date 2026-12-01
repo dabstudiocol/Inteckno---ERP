@@ -1759,10 +1759,37 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     async (fbEmailInput: string): Promise<{ success: boolean; user?: User; error?: string }> => {
       const auth = getFirebaseAuth();
       const fbEmail = (fbEmailInput || '').toLowerCase().trim();
+
+      // 1. Sincronizar Custom Claims server-side (/api/v1/auth/sync-claims) y refrescar ID Token antes de consultar Firestore
+      let serverSyncedUser: User | null = null;
+      if (auth?.currentUser) {
+        try {
+          const token = await auth.currentUser.getIdToken();
+          const syncRes = await fetch('/api/v1/auth/sync-claims', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({ email: fbEmail }),
+          });
+          if (syncRes.ok) {
+            const syncBody = await syncRes.json().catch(() => null);
+            if (syncBody?.ok && syncBody?.user) {
+              serverSyncedUser = syncBody.user as User;
+            }
+            await auth.currentUser.getIdToken(true);
+          }
+        } catch (err) {
+          reportSyncError('erpStore:syncClaims', err);
+        }
+      }
+
       await syncFirebaseAuthRoleClaims().catch((err) => reportSyncError('erpStore', err));
       const cloudUser = await loadUserByEmailFromCloud(fbEmail);
       const matchedUser =
         cloudUser ||
+        serverSyncedUser ||
         state.users.find((u) => u.email?.toLowerCase().trim() === fbEmail);
 
       if (!matchedUser) {
