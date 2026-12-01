@@ -197,6 +197,13 @@ export const LoginView: React.FC = () => {
                     className="w-full px-4 py-2.5 bg-[#31353F] focus:bg-[#3B404C] text-[#F3F4F6] font-mono text-center tracking-[0.4em] font-bold text-lg rounded-2xl placeholder:text-[#6E7480] focus:outline-none border-none transition-all"
                   />
                 </div>
+                {typeof sessionStorage !== 'undefined' && sessionStorage.getItem('inteckno_last_auth_exit') && (
+                  <div className="p-3 rounded-xl bg-[rgba(239,68,68,0.18)] text-[#FCA5A5] text-xs font-medium leading-relaxed">
+                    <span className="font-bold block mb-0.5">Diagnóstico de sesión:</span>
+                    {sessionStorage.getItem('inteckno_last_auth_exit')}
+                  </div>
+                )}
+
                 <button
                   type="submit"
                   disabled={isLoading || totpCode.length !== 6}
@@ -273,6 +280,13 @@ export const LoginView: React.FC = () => {
                   </div>
                 </div>
 
+                {typeof sessionStorage !== 'undefined' && sessionStorage.getItem('inteckno_last_auth_exit') && (
+                  <div className="p-3 rounded-xl bg-[rgba(239,68,68,0.18)] text-[#FCA5A5] text-xs font-medium leading-relaxed">
+                    <span className="font-bold block mb-0.5">Diagnóstico de sesión:</span>
+                    {sessionStorage.getItem('inteckno_last_auth_exit')}
+                  </div>
+                )}
+
                 <button
                   type="submit"
                   disabled={isLoading}
@@ -307,7 +321,8 @@ export const LoginView: React.FC = () => {
 
       {/* Footer Compacto de Una Sola Línea */}
       <footer className="w-full shrink-0 text-center text-[11px] text-[#6E7480] py-1 border-none font-medium">
-        INTECKNO S.A.S. • Especialistas en Sistemas de Transporte por Cable • NIT: 900.XXX.XXX • Medellín, Colombia
+        INTECKNO S.A.S. • Especialistas en Sistemas de Transporte por Cable • Medellín, Colombia •{' '}
+        <span className="text-[#9CA3AF] font-mono">Build: 2026.12.01-AUTH-FIX</span>
       </footer>
     </div>
   );

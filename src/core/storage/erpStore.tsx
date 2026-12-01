@@ -514,6 +514,16 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const deletedChatIdsRef = useRef<Set<string>>(new Set<string>());
   // Suscriptor perezoso por dominio activo (evita abrir 22 listeners globales al iniciar sesión)
   const ensureDomainSubscribedRef = useRef<((domain: ErpDomainSliceKey) => void) | null>(null);
+  // Caja negra de cierre de sesión: registra motivo exacto en consola y sessionStorage
+  const recordAuthExit = (reason: string) => {
+    console.error('[AUTH-EXIT]', reason, new Error().stack);
+    try {
+      if (typeof sessionStorage !== 'undefined') {
+        sessionStorage.setItem('inteckno_last_auth_exit', reason);
+      }
+    } catch {}
+  };
+
   // Evita que getIdToken(true) / onAuthStateChanged pisen currentUser durante completeFirebaseSession
   const isCompletingSessionRef = useRef(false);
 
@@ -559,7 +569,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         .then((cloudProfile) => {
           if (!isMounted || !cloudProfile) return null;
           if (cloudProfile.isActive === false || cloudProfile.accountStatus === 'desactivada' || (cloudProfile.accountStatus as string) === 'suspendida') {
-            console.warn('[AUTH-GUARD] Cerrando sesión: perfil desactivado o suspendido en Firestore.', { email: authEmail });
+            recordAuthExit(`Perfil desactivado o suspendido en Firestore (${authEmail}).`);
             if (auth) signOut(auth).catch((e) => console.warn('[Auth] Error al cerrar sesión desactivada:', e));
             setState((prev) => ({ ...prev, isAuthenticated: false }));
             return null;
@@ -1323,6 +1333,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ? onAuthStateChanged(auth, (fbUser) => {
           if (!isMounted) return;
           if (!fbUser || !fbUser.email) {
+            recordAuthExit('onAuthStateChanged recibió fbUser=null (sesión Firebase Auth cerrada o expirada).');
             lastSyncedEmail = null;
             if (cleanupActiveSync) {
               cleanupActiveSync();
@@ -1811,7 +1822,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       if (!rawMatched) {
         const msg = 'Cuenta autenticada en Firebase Auth, pero sin perfil corporativo en Inteckno ERP. Solicite alta a TI o Talento Humano.';
-        console.warn('[AUTH-GUARD] Cerrando sesión:', msg, { email: fbEmail });
+        recordAuthExit(msg);
         if (auth) await signOut(auth).catch((err) => reportSyncError('erpStore', err));
         return {
           success: false,
