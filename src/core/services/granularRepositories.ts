@@ -27,41 +27,42 @@ import {
 } from './firebaseClient';
 import { createSystemBackup } from './backupService';
 import { stripUndefinedDeep } from './firestoreClient';
+import { COLECCIONES_V3 } from './spanishSchemaV3';
 
 export const GRANULAR_COLLECTIONS = {
   // Proyectos & Finanzas
-  projects: 'projects',
+  projects: COLECCIONES_V3.proyectos,
   tasks: 'tasks',
   milestones: 'milestones',
   // Abastecimiento & Inventario Unificado
-  purchaseOrders: 'purchase_orders',
-  requisitions: 'requisitions',
+  purchaseOrders: COLECCIONES_V3.ordenesCompra,
+  requisitions: COLECCIONES_V3.requisiciones,
   equipment: 'equipment',
-  partners: 'clients_suppliers',
+  partners: COLECCIONES_V3.terceros,
   inventoryWriteOffs: 'inventory_writeoffs',
-  products: 'erp_products',
-  kardex: 'erp_kardex',
+  products: COLECCIONES_V3.productos,
+  kardex: COLECCIONES_V3.movimientosKardex,
   // Operaciones de Campo & EAM
-  timesheets: 'timesheets',
+  timesheets: COLECCIONES_V3.registroHoras,
   expenses: 'expenses',
   ddrs: 'ddrs',
-  remissions: 'remissions',
+  remissions: COLECCIONES_V3.remisiones,
   workOrders: 'work_orders',
   // Talento Humano & HSEQ
-  employees: 'employees',
+  employees: COLECCIONES_V3.colaboradores,
   novelties: 'novelties',
-  sstInspections: 'sst_inspections',
-  jobPositions: 'job_positions',
+  sstInspections: COLECCIONES_V3.inspeccionesSst,
+  jobPositions: COLECCIONES_V3.cargos,
   candidates: 'candidates',
   payrollRuns: 'payroll_runs',
   contractSettlements: 'contract_settlements',
   internationalAssignments: 'international_assignments',
   // Comercial & Internacional
-  opportunities: 'opportunities',
+  opportunities: COLECCIONES_V3.oportunidades,
   contacts: 'contacts',
   leads: 'leads',
   // Productividad & EDMS
-  todos: 'todos',
+  todos: COLECCIONES_V3.tareasPendientes,
   calendarEvents: 'calendar_events',
   documents: 'documents',
   documentFolders: 'document_folders',
@@ -72,7 +73,7 @@ export const GRANULAR_COLLECTIONS = {
   dianPayroll: 'dian_payroll',
   // Sistema & Transaccional
   counters: 'counters',
-  erpConfig: 'erp_config',
+  erpConfig: COLECCIONES_V3.configuracionErp,
   radarOpportunities: 'radar_opportunities',
   inventoryReservations: 'inventory_reservations',
   quotes: 'quotes',
