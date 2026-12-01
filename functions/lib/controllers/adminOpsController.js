@@ -41,6 +41,7 @@ exports.recomputeProjectAggregatesAdmin = recomputeProjectAggregatesAdmin;
 exports.handleMigrateSchemaV2 = handleMigrateSchemaV2;
 exports.handleMigrateToSpanishV3 = handleMigrateToSpanishV3;
 exports.handlePurgeEnglishLegacy = handlePurgeEnglishLegacy;
+exports.handleSanitizeSpanishV3 = handleSanitizeSpanishV3;
 const admin = __importStar(require("firebase-admin"));
 const zod_1 = require("zod");
 const ADMIN_CLAIM_ROLES = new Set([
@@ -1049,6 +1050,114 @@ async function handlePurgeEnglishLegacy(req, res) {
     catch (err) {
         console.error('[PurgeEnglishLegacy] Error:', err);
         res.status(500).json({ ok: false, error: err?.message || 'Error interno depurando colecciones en inglés.' });
+    }
+}
+/**
+ * POST /api/v1/admin/sanitize-spanish-v3
+ * Saneamiento total de Firestore: respaldo, consolidación en español sin duplicados y recursiveDelete de colecciones legacy.
+ */
+async function handleSanitizeSpanishV3(req, res) {
+    if (!req.firebaseUser || !ADMIN_CLAIM_ROLES.has(req.firebaseUser.role)) {
+        res.status(403).json({ ok: false, error: 'FORBIDDEN_ADMIN_REQUIRED' });
+        return;
+    }
+    const db = admin.firestore();
+    const now = new Date().toISOString();
+    try {
+        // 1. Respaldo en respaldos_erp
+        const { backupId } = await createAdminBackupSnapshot({
+            actorUid: req.firebaseUser.uid,
+            actorEmail: req.firebaseUser.email,
+            module: 'saneamiento_total_v3',
+            description: 'Respaldo previo a saneamiento total a Esquema V3 en Español',
+            trigger: 'pre_migration_v2',
+        });
+        const bckDoc = await db.collection('erp_backups').doc(backupId).get();
+        if (bckDoc.exists) {
+            await db.collection('respaldos_erp').doc(`pre_saneamiento_total_v3_${Date.now()}`).set(bckDoc.data() || {});
+        }
+        // 2. Consolidar auxiliares en español
+        const auxMoves = [
+            { from: 'counters', to: 'configuracion_erp', docKey: 'consecutivos' },
+            { from: 'erp_system', to: 'configuracion_erp', docKey: 'sistema' },
+            { from: 'erp_module_configs', to: 'configuracion_erp', docKey: 'modulos' },
+            { from: 'exchange_rates', to: 'configuracion_erp', docKey: 'tasas_cambio' },
+            { from: 'contacts', to: 'terceros' },
+            { from: 'equipment', to: 'activos_fijos' },
+            { from: 'chat_messages', to: 'mensajes_chat' },
+            { from: 'document_folders', to: 'carpetas_documentos' },
+            { from: 'ai_audit_log', to: 'ia_auditoria' },
+            { from: 'ai_quotas', to: 'ia_cuotas' },
+            { from: 'ai_idempotency_keys', to: 'ia_idempotencia' },
+        ];
+        for (const mv of auxMoves) {
+            const snap = await db.collection(mv.from).get().catch(() => null);
+            if (!snap || snap.empty)
+                continue;
+            if (mv.docKey) {
+                const merged = { actualizadoEn: now };
+                snap.docs.forEach((d) => { merged[d.id] = d.data(); });
+                await db.collection(mv.to).doc(mv.docKey).set(merged, { merge: true });
+            }
+            else {
+                const batch = db.batch();
+                snap.docs.forEach((d) => {
+                    batch.set(db.collection(mv.to).doc(d.id), { ...d.data(), actualizadoEn: now }, { merge: true });
+                });
+                await batch.commit();
+            }
+        }
+        // 3. Reescribir usuarios/{uid} limpio en español sin duplicar campos personales
+        const usuariosSnap = await db.collection('usuarios').get().catch(() => null);
+        for (const uDoc of usuariosSnap?.docs || []) {
+            const u = uDoc.data() || {};
+            const cleanUsuario = {
+                uid: uDoc.id,
+                codigoUsuario: String(u.codigoUsuario || 'USR-001'),
+                colaboradorId: String(u.colaboradorId || ''),
+                correo: String(u.correo || u.email || '').toLowerCase().trim(),
+                rol: String(u.rol || u.role || 'tecnico_stc'),
+                rolEtiqueta: String(u.rolEtiqueta || u.roleLabel || ''),
+                estadoCuenta: String(u.estadoCuenta || u.accountStatus || 'activa'),
+                activo: u.activo !== false && u.isActive !== false,
+                creadoEn: String(u.creadoEn || u.createdAt || now),
+                actualizadoEn: now,
+            };
+            await db.collection('usuarios').doc(uDoc.id).set(cleanUsuario);
+        }
+        // 4. Eliminación recursiva de todas las colecciones legacy en inglés/duplicadas
+        const legacyCollections = [
+            'projects', 'users', 'user_roles_by_email', 'employees', 'user_directory', 'career_profiles',
+            'partners', 'clients_suppliers', 'contacts', 'erp_products', 'stock_balances', 'warehouses',
+            'kardex_movements', 'erp_kardex', 'purchase_orders', 'requisitions', 'remissions',
+            'financial_movements', 'sst_inspections', 'fixed_assets', 'equipment', 'job_positions',
+            'timesheets', 'todos', 'opportunities', 'erp_config', 'erp_backups', 'audit_logs',
+            'counters', 'erp_system', 'erp_module_configs', 'exchange_rates', 'chat_messages',
+            'document_folders', 'ai_audit_log', 'ai_quotas', 'ai_idempotency_keys',
+        ];
+        let deletedCollections = 0;
+        for (const colName of legacyCollections) {
+            const colRef = db.collection(colName);
+            const check = await colRef.limit(1).get().catch(() => null);
+            if (check && !check.empty) {
+                await db.recursiveDelete(colRef);
+                deletedCollections += 1;
+            }
+        }
+        await db.collection('configuracion_erp').doc('migracion_espanol_v3').set({
+            id: 'migracion_espanol_v3',
+            completed: true,
+            saneamientoTotalV3: true,
+            coleccionesInglesPurgadas: true,
+            deletedCollections,
+            verifiedAt: now,
+            executedBy: req.firebaseUser.email,
+        }, { merge: true });
+        res.status(200).json({ ok: true, backupId, deletedCollections, verifiedAt: now });
+    }
+    catch (err) {
+        console.error('[SanitizeSpanishV3] Error:', err);
+        res.status(500).json({ ok: false, error: err?.message || 'Error interno en saneamiento total V3.' });
     }
 }
 //# sourceMappingURL=adminOpsController.js.map

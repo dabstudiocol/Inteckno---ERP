@@ -133,6 +133,7 @@ app.post('/api/v1/admin/create-backup', firebaseJwtAuth_1.authenticateFirebaseJw
 app.post('/api/v1/admin/migrate-schema-v2', firebaseJwtAuth_1.authenticateFirebaseJwt, adminOpsController_1.handleMigrateSchemaV2);
 app.post('/api/v1/admin/migrate-to-spanish-v3', firebaseJwtAuth_1.authenticateFirebaseJwt, adminOpsController_1.handleMigrateToSpanishV3);
 app.post('/api/v1/admin/purge-english-legacy', firebaseJwtAuth_1.authenticateFirebaseJwt, adminOpsController_1.handlePurgeEnglishLegacy);
+app.post('/api/v1/admin/sanitize-spanish-v3', firebaseJwtAuth_1.authenticateFirebaseJwt, adminOpsController_1.handleSanitizeSpanishV3);
 // Mount AI Gateway strictly under `/api/v1/ai`
 app.use('/api/v1/ai', aiRoutes_1.aiRouter);
 /**

@@ -1752,11 +1752,6 @@ export const OpeningBalancesWizardModule: React.FC = () => {
                   </div>
                   <p className="text-xs text-[#D1D5DB] mt-1.5 leading-relaxed max-w-4xl">
                     Genera instantáneas completas de seguridad en <code className="text-[#FFFFFF]">respaldos_erp</code> antes de realizar operaciones administrativas o auditorías de datos.
-                    {englishPendingCount !== null && englishPendingCount > 0 && (
-                      <span className="block mt-1 text-[#FCD34D] font-semibold">
-                        Colecciones antiguas en inglés pendientes por depurar: {englishPendingCount} documentos.
-                      </span>
-                    )}
                   </p>
                 </div>
               </div>
@@ -1771,18 +1766,6 @@ export const OpeningBalancesWizardModule: React.FC = () => {
                   <HardDriveDownload size={14} className={isCreatingCloudBackup ? 'animate-pulse' : ''} />
                   <span>{isCreatingCloudBackup ? 'Respaldando...' : 'Crear Respaldo Cloud'}</span>
                 </button>
-
-                {englishPendingCount !== null && englishPendingCount > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setPurgeTarget('legacy_post_migration')}
-                    disabled={isPurgingEnglish}
-                    className="px-4 py-2 rounded-full bg-[#DC2626] hover:bg-[#EF4444] text-[#FFFFFF] text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 border-none shadow-none"
-                  >
-                    <Trash2 size={14} />
-                    <span>Depurar Colecciones Antiguas en Inglés ({englishPendingCount})</span>
-                  </button>
-                )}
               </div>
             </div>
 

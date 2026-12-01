@@ -14,6 +14,7 @@ import {
   handleMigrateSchemaV2,
   handleMigrateToSpanishV3,
   handlePurgeEnglishLegacy,
+  handleSanitizeSpanishV3,
 } from './controllers/adminOpsController';
 export {
   syncUserCustomClaims,
@@ -117,6 +118,7 @@ app.post('/api/v1/admin/create-backup', authenticateFirebaseJwt, handleCreateBac
 app.post('/api/v1/admin/migrate-schema-v2', authenticateFirebaseJwt, handleMigrateSchemaV2);
 app.post('/api/v1/admin/migrate-to-spanish-v3', authenticateFirebaseJwt, handleMigrateToSpanishV3);
 app.post('/api/v1/admin/purge-english-legacy', authenticateFirebaseJwt, handlePurgeEnglishLegacy);
+app.post('/api/v1/admin/sanitize-spanish-v3', authenticateFirebaseJwt, handleSanitizeSpanishV3);
 
 // Mount AI Gateway strictly under `/api/v1/ai`
 app.use('/api/v1/ai', aiRouter);

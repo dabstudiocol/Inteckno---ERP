@@ -1340,5 +1340,10 @@ service cloud.firestore {
     match /configuracion_erp/{clave} { allow read: if hasErpAccess(); allow write: if isAdmin(); }
     match /respaldos_erp/{respaldoId} { allow read, write: if isAdmin(); }
     match /auditoria_erp/{eventoId} { allow read: if isAdmin() || isHR(); allow create: if hasErpAccess(); allow update, delete: if false; }
+    match /mensajes_chat/{msgId} { allow read, write: if hasErpAccess(); }
+    match /carpetas_documentos/{carpetaId} { allow read, write: if hasErpAccess(); }
+    match /ia_auditoria/{logId} { allow read: if isAdmin(); allow write: if false; }
+    match /ia_cuotas/{quotaId} { allow read: if isAdmin(); allow write: if false; }
+    match /ia_idempotencia/{idemId} { allow read, write: if false; }
   }
 }

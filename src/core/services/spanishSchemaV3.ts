@@ -69,7 +69,7 @@ export const toReadableSeqId = (prefix: string, year: number, seq: number, pad =
  * para construir el perfil activo en sesión sin duplicar filas en Talento Humano.
  */
 export function mergeUsuarioYColaborador(
-  usuario: Partial<User> & { colaboradorId?: string; codigoUsuario?: string },
+  usuario: Partial<User> & { colaboradorId?: string; codigoUsuario?: string; correo?: string; rol?: string; rolEtiqueta?: string; estadoCuenta?: string; activo?: boolean },
   colaborador?: Record<string, any> & { fotoUrl?: string; photoUrl?: string; cedula?: string }
 ): User {
   const pickStr = (...vals: Array<string | undefined | null>): string => {
@@ -79,34 +79,40 @@ export function mergeUsuarioYColaborador(
     return '';
   };
 
-  const name = pickStr(colaborador?.name, usuario.name, 'Usuario Inteckno');
-  const photoUrl = pickStr(colaborador?.photoUrl, colaborador?.fotoUrl, usuario.photoUrl);
+  const name = pickStr(colaborador?.nombre, colaborador?.name, usuario.name, 'Usuario Inteckno');
+  const photoUrl = pickStr(colaborador?.fotoUrl, colaborador?.photoUrl, usuario.photoUrl);
 
   return {
     ...(usuario as User),
-    id: pickStr(usuario.id, colaborador?.userId, 'USR-001'),
+    id: pickStr(usuario.id, (usuario as any).uid, colaborador?.usuarioAuthUid, colaborador?.userId, 'USR-001'),
     name,
-    email: pickStr(usuario.email, colaborador?.email).toLowerCase(),
-    role: (usuario.role || 'tecnico_stc') as User['role'],
-    roleLabel: pickStr(usuario.roleLabel, colaborador?.position, String(usuario.role || 'Colaborador Inteckno')),
-    position: pickStr(usuario.position, colaborador?.position),
-    department: pickStr(colaborador?.department, usuario.department, 'Operaciones'),
-    phone: pickStr(colaborador?.phone, usuario.phone),
+    email: pickStr(usuario.correo, usuario.email, colaborador?.correo, colaborador?.email).toLowerCase(),
+    role: (usuario.rol || usuario.role || 'tecnico_stc') as User['role'],
+    roleLabel: pickStr(usuario.rolEtiqueta, usuario.roleLabel, colaborador?.cargo, colaborador?.position, String(usuario.rol || usuario.role || 'Colaborador Inteckno')),
+    position: pickStr(colaborador?.cargo, colaborador?.position, usuario.position),
+    department: pickStr(colaborador?.area, colaborador?.department, usuario.department, 'Operaciones'),
+    phone: pickStr(colaborador?.telefono, colaborador?.phone, usuario.phone),
     photoUrl: photoUrl || undefined,
     avatar: pickStr(usuario.avatar, name.slice(0, 2).toUpperCase(), 'US'),
-    avatarColor: pickStr(usuario.avatarColor, '#19679E'),
-    nationalId: pickStr(usuario.nationalId, colaborador?.cedula),
-    birthDate: pickStr(usuario.birthDate, (colaborador as any)?.birthDate) || undefined,
-    bloodType: pickStr(usuario.bloodType, (colaborador as any)?.bloodType) || undefined,
-    address: pickStr(usuario.address, (colaborador as any)?.address) || undefined,
-    city: pickStr(usuario.city, (colaborador as any)?.city) || undefined,
-    employeeId: pickStr(usuario.employeeId, usuario.colaboradorId, colaborador?.id) || undefined,
-    competencies: Array.isArray(usuario.competencies) && usuario.competencies.length > 0 ? usuario.competencies : [],
-    hseqStatus: usuario.hseqStatus || 'valid',
-    hseqExpiresAt: usuario.hseqExpiresAt || '',
-    canWorkHeights: Boolean(usuario.canWorkHeights ?? colaborador?.canWorkHeights),
-    certifications: Array.isArray(usuario.certifications) ? usuario.certifications : [],
-    isActive: usuario.isActive !== false && colaborador?.status !== 'Inactivo',
-    accountStatus: usuario.accountStatus || 'activa',
+    avatarColor: pickStr(colaborador?.colorAvatar, usuario.avatarColor, '#19679E'),
+    nationalId: pickStr(colaborador?.cedula, usuario.nationalId),
+    birthDate: pickStr(colaborador?.fechaNacimiento, (colaborador as any)?.birthDate, usuario.birthDate) || undefined,
+    bloodType: pickStr(colaborador?.grupoSanguineo, (colaborador as any)?.bloodType, usuario.bloodType) || undefined,
+    address: pickStr(colaborador?.direccion, (colaborador as any)?.address, usuario.address) || undefined,
+    city: pickStr(colaborador?.ciudad, (colaborador as any)?.city, usuario.city) || undefined,
+    emergencyContactName: pickStr(colaborador?.contactoEmergenciaNombre, colaborador?.emergencyContactName, usuario.emergencyContactName) || undefined,
+    emergencyContactPhone: pickStr(colaborador?.contactoEmergenciaTelefono, colaborador?.emergencyContactPhone, usuario.emergencyContactPhone) || undefined,
+    employeeId: pickStr(usuario.colaboradorId, usuario.employeeId, colaborador?.id) || undefined,
+    competencies: Array.isArray(colaborador?.competencias) && colaborador.competencias.length > 0
+      ? colaborador.competencias
+      : Array.isArray(usuario.competencies) ? usuario.competencies : [],
+    hseqStatus: (colaborador?.estadoHseq || usuario.hseqStatus || 'valid') as User['hseqStatus'],
+    hseqExpiresAt: pickStr(colaborador?.venceHseq, usuario.hseqExpiresAt),
+    canWorkHeights: Boolean(colaborador?.trabajoAlturas ?? usuario.canWorkHeights ?? colaborador?.canWorkHeights),
+    certifications: Array.isArray(colaborador?.certificaciones)
+      ? colaborador.certificaciones
+      : Array.isArray(usuario.certifications) ? usuario.certifications : [],
+    isActive: usuario.activo !== false && usuario.isActive !== false && colaborador?.activo !== false && colaborador?.status !== 'Inactivo',
+    accountStatus: (usuario.estadoCuenta || usuario.accountStatus || 'activa') as User['accountStatus'],
   };
 }

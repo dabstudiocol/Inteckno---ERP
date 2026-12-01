@@ -651,7 +651,7 @@ export const UserProfileModule: React.FC = () => {
 
     updateUserProfile(currentUser.id, profileData);
 
-    // Persistencia SSOT bidireccional en colaboradores/{colaboradorId} + usuarios/{uid}
+    // Persistencia SSOT bidireccional en español: datos personales en colaboradores/{colaboradorId}, solo acceso en usuarios/{uid}
     try {
       const { doc, setDoc } = await import('firebase/firestore');
       const { getFirebaseDb } = await import('../../core/services/firebaseClient');
@@ -660,10 +660,32 @@ export const UserProfileModule: React.FC = () => {
       if (db) {
         const colId = currentUser.employeeId || toColaboradorId(nationalId || (currentUser as any)?.cedula);
         const nowIso = new Date().toISOString();
-        const cleanPayload = JSON.parse(JSON.stringify({ ...profileData, updatedAt: nowIso }));
+        const colaboradorPayload = JSON.parse(JSON.stringify({
+          id: colId,
+          usuarioAuthUid: currentUser.id,
+          cedula: nationalId,
+          nombre: name,
+          correo: email.toLowerCase().trim(),
+          telefono: phone,
+          fotoUrl: photoUrl || undefined,
+          colorAvatar: avatarColor,
+          direccion: address,
+          ciudad: city,
+          fechaNacimiento: birthDate,
+          grupoSanguineo: bloodType,
+          contactoEmergenciaNombre: emergencyContactName,
+          contactoEmergenciaTelefono: emergencyContactPhone,
+          actualizadoEn: nowIso,
+        }));
+        const usuarioPayload = JSON.parse(JSON.stringify({
+          uid: currentUser.id,
+          colaboradorId: colId,
+          correo: email.toLowerCase().trim(),
+          actualizadoEn: nowIso,
+        }));
         await Promise.all([
-          setDoc(doc(db, COLECCIONES_V3.colaboradores, colId), { ...cleanPayload, id: colId, usuarioAuthUid: currentUser.id }, { merge: true }),
-          setDoc(doc(db, COLECCIONES_V3.usuarios, currentUser.id), { ...cleanPayload, id: currentUser.id, colaboradorId: colId }, { merge: true }),
+          setDoc(doc(db, COLECCIONES_V3.colaboradores, colId), colaboradorPayload, { merge: true }),
+          setDoc(doc(db, COLECCIONES_V3.usuarios, currentUser.id), usuarioPayload, { merge: true }),
         ]);
       }
     } catch {
