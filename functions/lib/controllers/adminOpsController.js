@@ -1126,6 +1126,66 @@ async function handleSanitizeSpanishV3(req, res) {
             };
             await db.collection('usuarios').doc(uDoc.id).set(cleanUsuario);
         }
+        // 3b. Restaurar perfil completo + fotoUrl desde respaldos_erp hacia colaboradores/COL-1034986228 y usuarios/{uid}
+        const respaldosSnap = await db.collection('respaldos_erp').orderBy('createdAt', 'desc').limit(10).get().catch(() => null);
+        let restoredColData = {};
+        for (const rDoc of respaldosSnap?.docs || []) {
+            const rData = rDoc.data() || {};
+            const candidates = [
+                ...(Array.isArray(rData.users) ? rData.users : []),
+                ...(Array.isArray(rData.usuarios) ? rData.usuarios : []),
+                ...(Array.isArray(rData.employees) ? rData.employees : []),
+                ...(Array.isArray(rData.colaboradores) ? rData.colaboradores : []),
+            ];
+            for (const c of candidates) {
+                const em = String(c.email || c.correo || '').toLowerCase().trim();
+                const ced = String(c.nationalId || c.cedula || c.documentId || '').trim();
+                const id = String(c.id || c.uid || '').trim();
+                if (em === 'sistemas@inteckno.com' || ced === '1034986228' || id === 'lQdysxk9MbfhAauTsEf2eBEOK8T2') {
+                    Object.entries(c).forEach(([k, v]) => {
+                        if (v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && v.length === 0)) {
+                            if (!restoredColData[k])
+                                restoredColData[k] = v;
+                        }
+                    });
+                }
+            }
+        }
+        const adminUid = 'lQdysxk9MbfhAauTsEf2eBEOK8T2';
+        const foto = String(restoredColData.fotoUrl || restoredColData.photoUrl || '');
+        await db.collection('colaboradores').doc('COL-1034986228').set({
+            id: 'COL-1034986228',
+            usuarioAuthUid: adminUid,
+            cedula: '1034986228',
+            nombre: String(restoredColData.nombre || restoredColData.name || 'Sistemas Inteckno'),
+            correo: 'sistemas@inteckno.com',
+            telefono: String(restoredColData.telefono || restoredColData.phone || ''),
+            ...(foto ? { fotoUrl: foto, photoUrl: foto } : {}),
+            colorAvatar: String(restoredColData.colorAvatar || restoredColData.avatarColor || '#19679E'),
+            direccion: String(restoredColData.direccion || restoredColData.address || ''),
+            ciudad: String(restoredColData.ciudad || restoredColData.city || ''),
+            fechaNacimiento: String(restoredColData.fechaNacimiento || restoredColData.birthDate || ''),
+            grupoSanguineo: String(restoredColData.grupoSanguineo || restoredColData.bloodType || ''),
+            cargo: 'Administrador de Sistemas & TI',
+            area: 'Sistemas y Tecnología',
+            tipoContrato: 'medio_tiempo',
+            salario: 1200000,
+            contactoEmergenciaNombre: String(restoredColData.contactoEmergenciaNombre || restoredColData.emergencyContactName || ''),
+            contactoEmergenciaTelefono: String(restoredColData.contactoEmergenciaTelefono || restoredColData.emergencyContactPhone || ''),
+            activo: true,
+            actualizadoEn: now,
+        }, { merge: true });
+        await db.collection('usuarios').doc(adminUid).set({
+            uid: adminUid,
+            codigoUsuario: 'USR-001',
+            colaboradorId: 'COL-1034986228',
+            correo: 'sistemas@inteckno.com',
+            rol: 'admin_sistemas',
+            rolEtiqueta: 'Administrador de Sistemas & TI',
+            estadoCuenta: 'activa',
+            activo: true,
+            actualizadoEn: now,
+        }, { merge: true });
         // 4. Eliminación recursiva de todas las colecciones legacy en inglés/duplicadas
         const legacyCollections = [
             'projects', 'users', 'user_roles_by_email', 'employees', 'user_directory', 'career_profiles',

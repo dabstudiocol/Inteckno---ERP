@@ -59,7 +59,7 @@ export async function syncUserToCloud(user: User): Promise<boolean> {
   if (!db || !user?.id) return false;
 
   try {
-    const userRef = doc(db, 'users', user.id);
+    const userRef = doc(db, 'usuarios', user.id);
 
     // Construct clean, schema-compliant user payload
     const payload: Partial<User> = {
@@ -148,7 +148,7 @@ export async function syncUserRoleIndexToCloud(
   if (!db || !cleanEmail || !role) return false;
   try {
     await setDoc(
-      doc(db, 'user_roles_by_email', cleanEmail),
+      doc(db, 'roles_por_correo', cleanEmail),
       {
         email: cleanEmail,
         role,
@@ -180,10 +180,10 @@ export async function loadUserByEmailFromCloud(email: string): Promise<User | nu
 
     // 1. Consultar en paralelo: doc por UID + docs por email (minúsculas y original)
     const [byUidSnap, snapLower, snapTrimmed] = await Promise.all([
-      isCurrentAuthUser && fbUser ? getDoc(doc(db, 'users', fbUser.uid)).catch(() => null) : Promise.resolve(null),
-      getDocs(query(collection(db, 'users'), where('email', '==', cleanEmail))).catch(() => null),
+      isCurrentAuthUser && fbUser ? getDoc(doc(db, 'usuarios', fbUser.uid)).catch(() => null) : Promise.resolve(null),
+      getDocs(query(collection(db, 'usuarios'), where('email', '==', cleanEmail))).catch(() => null),
       email.trim() !== cleanEmail
-        ? getDocs(query(collection(db, 'users'), where('email', '==', email.trim()))).catch(() => null)
+        ? getDocs(query(collection(db, 'usuarios'), where('email', '==', email.trim()))).catch(() => null)
         : Promise.resolve(null),
     ]);
 
@@ -256,7 +256,7 @@ export async function loadUserByEmailFromCloud(email: string): Promise<User | nu
       // Si el stub por UID no tenía photoUrl/position y la fusión aportó datos reales, persistir en users/{uid}
       if (isCurrentAuthUser && fbUser && (!base.photoUrl && merged.photoUrl || !base.position && merged.position)) {
         setDoc(
-          doc(db, 'users', fbUser.uid),
+          doc(db, 'usuarios', fbUser.uid),
           stripUndefinedDeep({ ...merged, authUid: fbUser.uid, updatedAt: new Date().toISOString() }),
           { merge: true }
         ).catch(() => {});
@@ -269,7 +269,7 @@ export async function loadUserByEmailFromCloud(email: string): Promise<User | nu
     if (fbUser && fbUser.email?.toLowerCase().trim() === cleanEmail) {
       const [tokenResult, roleSnap] = await Promise.all([
         fbUser.getIdTokenResult().catch(() => null),
-        getDoc(doc(db, 'user_roles_by_email', cleanEmail)).catch(() => null),
+        getDoc(doc(db, 'roles_por_correo', cleanEmail)).catch(() => null),
       ]);
       const roleData = roleSnap?.exists() ? roleSnap.data() : null;
       const isBootstrapAdmin = cleanEmail === 'sistemas@inteckno.com';
@@ -307,12 +307,12 @@ export async function loadUserByEmailFromCloud(email: string): Promise<User | nu
 
         // Auto-reparar ficha en Firestore para sesiones posteriores
         setDoc(
-          doc(db, 'users', fbUser.uid),
+          doc(db, 'usuarios', fbUser.uid),
           stripUndefinedDeep({ ...repairedUser, authUid: fbUser.uid, updatedAt: now }),
           { merge: true }
         ).catch(() => {});
         setDoc(
-          doc(db, 'user_roles_by_email', cleanEmail),
+          doc(db, 'roles_por_correo', cleanEmail),
           stripUndefinedDeep({ email: cleanEmail, role: resolvedRole, userId: erpUserId, active: true, updatedAt: now }),
           { merge: true }
         ).catch(() => {});
@@ -477,7 +477,7 @@ export async function loadUsersFromCloud(): Promise<User[]> {
       }
     } catch (err) { reportSyncError('firestoreSyncService', err); }
 
-    const usersCol = query(collection(db, 'users'), limit(300));
+    const usersCol = query(collection(db, 'usuarios'), limit(300));
     const snap = await getDocs(usersCol);
     const users: User[] = [];
     snap.forEach((d) => {
@@ -562,7 +562,7 @@ export function subscribeToCloudUsers(
   if (!db) return null;
 
   try {
-    const targetColName = userRole && FULL_USERS_READ_ROLES.has(userRole) ? 'users' : 'user_directory';
+    const targetColName = userRole && FULL_USERS_READ_ROLES.has(userRole) ? 'usuarios' : 'colaboradores';
     const usersCol = query(collection(db, targetColName), limit(300));
     const sourceKey = `cloudUsers:${targetColName}`;
     const unsub = onSnapshot(
