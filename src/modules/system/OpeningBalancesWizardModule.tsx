@@ -558,9 +558,10 @@ export const OpeningBalancesWizardModule: React.FC = () => {
         setUsr99Clean(true);
         notify('success', 'Documento USR-99 Purgado', 'El usuario placeholder USR-99 fue eliminado y bloqueado permanentemente.');
       } else if (purgeTarget === 'legacy_post_migration') {
-        const [migV1, migV2, backupsSnap] = await Promise.all([
+        const [migV1, migV2, migV3, backupsSnap] = await Promise.all([
           getDoc(doc(db, 'erp_config', 'granular_migration_v1')).catch(() => null),
           getDoc(doc(db, 'erp_config', 'schema_migration_v2')).catch(() => null),
+          getDoc(doc(db, 'configuracion_erp', 'migracion_espanol_v3')).catch(() => null),
           getDocs(collection(db, 'erp_backups')).catch(() => null),
         ]);
         const hasPreMigrationBackup = Boolean(
@@ -568,8 +569,10 @@ export const OpeningBalancesWizardModule: React.FC = () => {
         );
         const hasMigration = Boolean(
           migrationReport !== null ||
+          migrationV3Counts !== null ||
           (migV1 && migV1.exists()) ||
           (migV2 && migV2.exists()) ||
+          (migV3 && migV3.exists()) ||
           hasPreMigrationBackup
         );
         if (!hasMigration) {
@@ -1712,28 +1715,28 @@ export const OpeningBalancesWizardModule: React.FC = () => {
       {activeTab === 'purga-legacy' && (
         <div className="space-y-5">
           {/* TARJETA DARK CHARCOAL: MIGRACIÓN & CONSOLIDACIÓN DE ESQUEMA FIRESTORE V2 */}
-          <div className="bg-[#262930] rounded-2xl p-5 sm:p-6 space-y-5 text-[#E5E7EB] border-none shadow-none">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="bg-[#21252B] rounded-2xl p-5 sm:p-6 space-y-5 text-[#E5E7EB] border-none shadow-none font-sans">
+            <div className="flex flex-col gap-4">
               <div className="flex items-start gap-3">
                 <div className="w-10 h-10 rounded-xl bg-[rgba(25,103,158,0.24)] text-[#93C5FD] flex items-center justify-center shrink-0">
                   <Database size={18} />
                 </div>
-                <div>
+                <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 flex-wrap">
                     <h3 className="text-base font-bold text-[#FFFFFF]">
-                      Migración & Consolidación de Esquema Firestore v2
+                      Migración & Consolidación de Esquema Español V3
                     </h3>
                     <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[rgba(16,185,129,0.22)] text-[#6EE7B7] whitespace-nowrap">
-                      Idempotente · Zero-Loss
+                      Idempotente • Zero-Loss
                     </span>
                   </div>
-                  <p className="text-xs text-[#A1A7B3] mt-1 leading-relaxed">
-                    Respalda automáticamente en <code className="text-[#E5E7EB]">erp_backups</code>, consolida colecciones duplicadas hacia las canónicas en inglés, extrae subcolecciones de proyecto (<code className="text-[#E5E7EB]">cost_items</code>, <code className="text-[#E5E7EB]">change_orders</code>, <code className="text-[#E5E7EB]">ebom_items</code>), recalcula agregados EVM y reconcilia inventario + Custom Claims.
+                  <p className="text-xs text-[#D1D5DB] mt-1.5 leading-relaxed max-w-4xl">
+                    Respalda automáticamente en <code className="text-[#FFFFFF]">respaldos_erp</code> / <code className="text-[#FFFFFF]">erp_backups</code>, consolida y deduplica <code className="text-[#FFFFFF]">usuarios</code> + <code className="text-[#FFFFFF]">colaboradores</code> con IDs legibles, traslada todas las colecciones al Esquema Español V3 y reconcilia inventario + Custom Claims.
                   </p>
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2.5">
                 <button
                   type="button"
                   onClick={handleCreateCloudBackup}
