@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { getStoredTRM } from '../services/trmService';
-import { mergeUsuarioYColaborador } from '../services/spanishSchemaV3';
+import { mergeUsuarioYColaborador, colaboradorFromFirestore } from '../services/spanishSchemaV3';
 import { getProjectTaxRate } from '../services/taxService';
 import { getLaborRates } from '../services/moduleConfigService';
 import { reconcileProjectAnalyticalCosts, applyProjectCostEntry } from '../services/projectFinancialEngine';
@@ -681,9 +681,12 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                   const empMatch = (prev.employees || []).find(
                     (emp) =>
                       (best.employeeId && emp.id === best.employeeId) ||
-                      (best.email && emp.email && emp.email.toLowerCase().trim() === best.email.toLowerCase().trim())
+                      ((best as any).colaboradorId && emp.id === (best as any).colaboradorId) ||
+                      (best.id && (emp.userId === best.id || (emp as any).usuarioAuthUid === best.id)) ||
+                      (best.email && emp.email && emp.email.toLowerCase().trim() === best.email.toLowerCase().trim()) ||
+                      (best.nationalId && (emp.documentId === best.nationalId || (emp as any).cedula === best.nationalId))
                   );
-                  return mergeUsuarioYColaborador({ ...curr, ...best }, empMatch);
+                  return mergeUsuarioYColaborador({ ...curr, ...best }, empMatch ? colaboradorFromFirestore(empMatch.id, empMatch as any) : undefined);
                 })(),
               };
             });

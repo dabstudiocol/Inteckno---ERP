@@ -1,4 +1,5 @@
 import { reportSyncError } from './syncErrorReporter';
+import { colaboradorFromFirestore } from './spanishSchemaV3';
 /**
  * CLOUD FIRESTORE SYNCHRONIZATION SERVICE FOR INTECKNO ERP
  * - Keeps user profiles, chat messages, and corporate records synchronized across users in real-time.
@@ -1048,7 +1049,7 @@ export async function loadAllModulesFromCloud(
       remissions: remissionsList || [],
     },
     hr: {
-      employees: employeesList || [],
+      employees: ((employeesList || []) as any[]).map((e) => colaboradorFromFirestore(String(e?.id || ''), e || {})) as any,
       novelties: noveltiesList || [],
       sstInspections: sstList || [],
       jobPositions: jobPositionsList || [],

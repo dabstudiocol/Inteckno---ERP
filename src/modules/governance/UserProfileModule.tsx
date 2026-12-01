@@ -655,12 +655,12 @@ export const UserProfileModule: React.FC = () => {
     try {
       const { doc, setDoc } = await import('firebase/firestore');
       const { getFirebaseDb } = await import('../../core/services/firebaseClient');
-      const { COLECCIONES_V3, toColaboradorId } = await import('../../core/services/spanishSchemaV3');
+      const { COLECCIONES_V3, colaboradorToFirestore, toColaboradorId } = await import('../../core/services/spanishSchemaV3');
       const db = getFirebaseDb();
       if (db) {
         const colId = currentUser.employeeId || toColaboradorId(nationalId || (currentUser as any)?.cedula);
         const nowIso = new Date().toISOString();
-        const colaboradorPayload = JSON.parse(JSON.stringify({
+        const colaboradorPayload = JSON.parse(JSON.stringify(colaboradorToFirestore({
           id: colId,
           usuarioAuthUid: currentUser.id,
           cedula: nationalId,
@@ -675,8 +675,7 @@ export const UserProfileModule: React.FC = () => {
           grupoSanguineo: bloodType,
           contactoEmergenciaNombre: emergencyContactName,
           contactoEmergenciaTelefono: emergencyContactPhone,
-          actualizadoEn: nowIso,
-        }));
+        })));
         const usuarioPayload = JSON.parse(JSON.stringify({
           uid: currentUser.id,
           colaboradorId: colId,
