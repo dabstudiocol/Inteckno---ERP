@@ -74,7 +74,11 @@ service cloud.firestore {
 
     // Canonical named RBAC helpers
     function isComplianceOfficer() { return isAuthenticated() && rawRole() == 'oficial_cumplimiento'; }
-    function isAdmin() { return hasRole(['admin_sistemas','gerente_general','gerente_administrativa']); }
+    function isAdmin() {
+      return ('admin' in request.auth.token && request.auth.token.admin == true)
+        || (hasAuthEmail() && request.auth.token.email.lower() == 'sistemas@inteckno.com')
+        || hasRole(['admin_sistemas','gerente_general','gerente_administrativa']);
+    }
     function isManager() { return hasRole(['admin_sistemas','gerente_general','gerente_administrativa','gerente_proyectos','lider_proyectos','coord_compras','coord_comercial']); }
     function isHR() { return hasRole(['admin_sistemas','gerente_general','gerente_administrativa','coord_talento_humano','auxiliar_talento_humano']); }
     function isAccountingRole() { return hasRole(['admin_sistemas','gerente_general','gerente_administrativa','contador_externo','tesoreria']); }
@@ -321,8 +325,12 @@ service cloud.firestore {
     match /users/{userId} {
       allow read: if isHR() || isSelfErpUser(userId) || (hasAuthEmail() && resource.data.email == request.auth.token.email);
       allow create: if isAuthenticated() && (
-        isAdmin() || (isValidUser(request.resource.data) && request.resource.data.id == userId && rawRole() == 'coord_talento_humano'
+        isAdmin()
+        || (isValidUser(request.resource.data) && request.resource.data.id == userId && rawRole() == 'coord_talento_humano'
           && !(request.resource.data.role in ['admin_sistemas','gerente_general','gerente_administrativa']))
+        || (hasAuthEmail() && userId == request.auth.uid && request.resource.data.id == userId
+          && request.resource.data.email is string && request.resource.data.email.lower() == request.auth.token.email.lower()
+          && isValidRole(request.resource.data.role) && getUserRole() == request.resource.data.role)
       );
       allow update: if isAuthenticated() && (
         isAdmin() || (isValidUser(request.resource.data) && request.resource.data.id == resource.data.id

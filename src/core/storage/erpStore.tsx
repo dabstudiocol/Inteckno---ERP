@@ -1828,7 +1828,65 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         serverSyncedUser ||
         state.users.find((u) => u.email?.toLowerCase().trim() === fbEmail);
 
-      if (!rawMatched) {
+      let resolvedRawMatched = rawMatched;
+      if (!resolvedRawMatched && (fbEmail === 'sistemas@inteckno.com' || auth?.currentUser)) {
+        let tokenRole: string | undefined;
+        try {
+          const tokenRes = auth?.currentUser ? await auth.currentUser.getIdTokenResult() : null;
+          const claimRole = tokenRes?.claims?.role;
+          if (typeof claimRole === 'string' && claimRole.trim()) {
+            tokenRole = claimRole.trim();
+          }
+        } catch {
+          // ignore token claim read errors
+        }
+
+        if (fbEmail === 'sistemas@inteckno.com' || tokenRole) {
+          const uid = auth?.currentUser?.uid || `usr_${Date.now()}`;
+          const fallbackRole = (fbEmail === 'sistemas@inteckno.com' ? 'admin_sistemas' : tokenRole) as User['role'];
+          const fallbackUser: User = {
+            id: uid,
+            name: fbEmail === 'sistemas@inteckno.com' ? 'Sistemas Inteckno' : (auth?.currentUser?.displayName || fbEmail.split('@')[0] || 'Usuario Inteckno'),
+            email: fbEmail,
+            role: fallbackRole,
+            roleLabel: fallbackRole === 'admin_sistemas' ? 'Administrador de Sistemas & TI' : String(fallbackRole),
+            department: fbEmail === 'sistemas@inteckno.com' ? 'TI & Sistemas' : 'Operaciones',
+            avatar: '',
+            avatarColor: '#19679E',
+            phone: '',
+            competencies: [],
+            hseqStatus: 'valid',
+            hseqExpiresAt: '',
+            canWorkHeights: false,
+            certifications: [],
+            isActive: true,
+            accountStatus: 'activa',
+          };
+          resolvedRawMatched = fallbackUser;
+
+          // Persistencia no bloqueante en Firestore para reparar el perfil en segundo plano
+          void (async () => {
+            try {
+              const { doc, setDoc } = await import('firebase/firestore');
+              const { getFirebaseDb } = await import('../services/firebaseClient');
+              const db = getFirebaseDb();
+              if (db) {
+                await setDoc(doc(db, 'users', uid), JSON.parse(JSON.stringify(fallbackUser)), { merge: true });
+                await setDoc(doc(db, 'user_roles_by_email', fbEmail.toLowerCase()), {
+                  role: fallbackRole,
+                  userId: uid,
+                  email: fbEmail.toLowerCase(),
+                  updatedAt: new Date().toISOString(),
+                }, { merge: true });
+              }
+            } catch (err) {
+              reportSyncError('erpStore:autoProvisionProfile', err);
+            }
+          })();
+        }
+      }
+
+      if (!resolvedRawMatched) {
         const msg = 'Cuenta autenticada en Firebase Auth, pero sin perfil corporativo en Inteckno ERP. Solicite alta a TI o Talento Humano.';
         recordAuthExit(msg);
         if (auth) await signOut(auth).catch((err) => reportSyncError('erpStore', err));
@@ -1839,13 +1897,13 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
 
       const matchedUser: User = {
-        ...rawMatched,
+        ...resolvedRawMatched,
         roleLabel:
-          !rawMatched.roleLabel || rawMatched.roleLabel === 'Verificando sesión...'
-            ? rawMatched.role === 'admin_sistemas'
+          !resolvedRawMatched.roleLabel || resolvedRawMatched.roleLabel === 'Verificando sesión...'
+            ? resolvedRawMatched.role === 'admin_sistemas'
               ? 'Administrador de Sistemas & TI'
-              : String(rawMatched.role || 'Colaborador Inteckno')
-            : rawMatched.roleLabel,
+              : String(resolvedRawMatched.role || 'Colaborador Inteckno')
+            : resolvedRawMatched.roleLabel,
       };
 
       if (matchedUser.isActive === false || matchedUser.accountStatus === 'desactivada') {
@@ -1856,6 +1914,12 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         };
       }
 
+      try {
+        sessionStorage.removeItem('inteckno_last_auth_exit');
+        sessionStorage.removeItem('inteckno_auth_exit_trace');
+      } catch {
+        // ignore storage errors
+      }
       const targetModule = matchedUser?.preferences?.defaultLandingModule || 'proyectos';
       setState((prev) => {
         const exists = prev.users.some((u) => u.id === matchedUser.id || u.email?.toLowerCase().trim() === fbEmail);

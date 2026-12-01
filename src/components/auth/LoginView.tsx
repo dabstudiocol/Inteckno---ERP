@@ -143,7 +143,7 @@ export const LoginView: React.FC = () => {
   return (
     <div className="h-dvh w-screen overflow-hidden bg-[#181A1F] text-[#F3F4F6] flex flex-col justify-between items-center px-4 py-3 sm:py-4 font-sans antialiased selection:bg-[#19679E]/40 selection:text-white select-none">
       {/* Header Superior Centrado Minimalista */}
-      <header className="w-full relative flex items-center justify-center shrink-0 pt-1 pb-1">
+      <header className="w-full relative flex items-center justify-center shrink-0 pt-3 pb-1">
         {/* Píldora Centrada: ERP CORPORATIVO */}
         <div className="px-5 py-1.5 rounded-full bg-[#262930] text-[#93C5FD] text-xs sm:text-sm font-bold tracking-[0.18em] uppercase border-none text-center">
           ERP CORPORATIVO
@@ -371,7 +371,7 @@ export const LoginView: React.FC = () => {
       {/* Footer Compacto de Una Sola Línea */}
       <footer className="w-full shrink-0 text-center text-[11px] text-[#6E7480] py-1 border-none font-medium">
         INTECKNO S.A.S. • Especialistas en Sistemas de Transporte por Cable • Medellín, Colombia •{' '}
-        <span className="text-[#9CA3AF] font-mono">Build: 2026.12.01-AUTH-FIX-3</span>
+        <span className="text-[#9CA3AF] font-mono">Build: 2026.12.01-AUTH-FIX-4</span>
       </footer>
     </div>
   );
