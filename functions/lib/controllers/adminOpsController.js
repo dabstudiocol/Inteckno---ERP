@@ -997,7 +997,17 @@ async function handlePurgeEnglishLegacy(req, res) {
             byCollection[item.legacy] = snap.size;
             pendingCount += snap.size;
             if (!dryRun) {
-                if (item.canonical) {
+                if (item.legacy === 'warehouses') {
+                    const targetSnap = await db.collection('bodegas').limit(1).get().catch(() => null);
+                    if (!targetSnap || targetSnap.empty) {
+                        const copyBatch = db.batch();
+                        snap.docs.forEach((d) => {
+                            copyBatch.set(db.collection('bodegas').doc(d.id), { ...d.data(), migratedAt: now }, { merge: true });
+                        });
+                        await copyBatch.commit();
+                    }
+                }
+                else if (item.canonical && !['users', 'user_roles_by_email', 'projects'].includes(item.legacy)) {
                     const targetSnap = await db.collection(item.canonical).limit(1).get().catch(() => null);
                     if (!targetSnap || targetSnap.empty)
                         continue;
