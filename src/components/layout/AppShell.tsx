@@ -37,6 +37,7 @@ import { SpotlightModal } from '../ui/SpotlightModal';
 import { UniversalModuleConfigModal } from '../common/UniversalModuleConfigModal';
 import { UserLoginAlertsModal } from '../common/UserLoginAlertsModal';
 import { UndoRedoConfirmModal } from '../common/UndoRedoConfirmModal';
+import { FirestoreSyncPill } from '../common/FirestoreSyncPill';
 import { UserUndoAction } from '../../core/services/undoRedoService';
 import { getUserAccessibleAreas, ALL_AREAS, MODULE_ICONS, getUserAccessibleHubs, getHubForModule, getEffectiveModulePermission, useRbacSync, SYSTEM_HUBS, SystemHub } from '../../core/auth/rbac';
 import { AreaId } from '../../types';
@@ -948,6 +949,9 @@ export const AppShell: React.FC<AppShellProps> = ({
 
           {/* Acciones y Herramientas en Cápsulas */}
           <div className="flex items-center gap-2 sm:gap-2.5">
+            {/* Indicador de Sincronización y Caché Offline Firestore */}
+            <FirestoreSyncPill compact className="hidden md:inline-flex" />
+
             {/* TRM Oficial Colombia en Vivo */}
             {showTrmBadge && (() => {
               const fallbackTrm = isUsingFallbackTRM();

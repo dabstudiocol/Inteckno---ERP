@@ -15,6 +15,7 @@ import {
   appendReturnToExcelEntradas,
 } from '../../services/m365Sync';
 import { createSystemBackup } from '../../services/backupService';
+import { awardOpportunityAtomic } from '../../services/atomicDomainTransactions';
 import { undoRedoService } from '../../services/undoRedoService';
 import {
   GRANULAR_COLLECTIONS,
@@ -432,6 +433,51 @@ export function createCommercialActions(deps: ErpSliceDeps) {
         milestones: [...initialMilestones, ...prev.milestones],
         activeModuleId: 'proyectos',
       }));
+
+      // Transacción Atómica T1: Oportunidad -> Contrato + Proyecto + WBS + Costos + Hitos + Audit Logs
+      const actor = deps.getState().currentUser;
+      const matchedDdId = options?.dueDiligenceRecords?.find(
+        (r) =>
+          (newProject.clientId && (r.entityId === newProject.clientId || r.entityDocument === newProject.clientId)) ||
+          (newProject.clientNit && (r.entityId === newProject.clientNit || r.entityDocument === newProject.clientNit))
+      )?.id;
+
+      awardOpportunityAtomic({
+        opportunityId: oppId,
+        project: newProject as unknown as Record<string, unknown> & { id: string; code?: string; name: string; budgetPV?: number; contractAmount?: number },
+        wbsTasks: standardTasks as unknown as Array<Record<string, unknown> & { id: string; plannedHours?: number }>,
+        costItems: ((newProject as any).costMatrix || []).map((ci: any, idx: number) => ({
+          ...ci,
+          id: ci.id || `ci-${projectId}-${idx + 1}`,
+          itemCode: ci.itemCode || ci.code || `ITEM-${idx + 1}`,
+          costType: ci.costType === 'indirecto' ? 'indirecto' : 'directo',
+          plannedTotal: Number(ci.plannedTotal || ci.budgetedCost || 0),
+        })),
+        milestones: initialMilestones as unknown as Array<Record<string, unknown> & { id: string }>,
+        dueDiligenceDocId: matchedDdId,
+        actorId: actor?.id || 'system',
+        actorName: actor?.name || 'Sistema Inteckno',
+      })
+        .then((res) => {
+          if (!res.ok) {
+            reportSyncError('commercialSlice:T1', new Error(res.userMessage));
+            return;
+          }
+          if (res.data.projectCode && res.data.projectCode !== projectCode) {
+            deps.setState((prev) => ({
+              ...prev,
+              projects: prev.projects.map((p) =>
+                p.id === projectId
+                  ? { ...p, code: res.data.projectCode, costCenter: res.data.projectCode }
+                  : p
+              ),
+              milestones: prev.milestones.map((m) =>
+                m.projectId === projectId ? { ...m, projectCode: res.data.projectCode } : m
+              ),
+            }));
+          }
+        })
+        .catch((err) => reportSyncError('commercialSlice:T1', err));
 
       // Agente Guardián: Respaldo continuo al adjudicar proyecto (Regla 14)
       createSystemBackup(

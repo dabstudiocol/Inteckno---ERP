@@ -21,6 +21,7 @@ import { TelefericoPermitType } from '../../../../types/ProjectSchema';
 import { MedicalAptitude, WorkPermit, WorkerCertification } from '../../../../types/hseq';
 import { ConfirmDeleteModal } from '../../../../components/common/ConfirmDeleteModal';
 import { DetailModal } from '../../../../components/common/DetailModal';
+import { FirestoreSyncPill } from '../../../../components/common/FirestoreSyncPill';
 import { TabHseqPermitModal } from './TabHseqPermitModal';
 import { useErp } from '../../../../core/storage/erpStore';
 import { subscribeGranularCollection } from '../../../../core/services/bloqueB2Repositories';
@@ -296,15 +297,11 @@ export const TabHseqOffline: React.FC<TabHseqOfflineProps> = ({ project }) => {
             {isOnline ? <Wifi className="w-5 h-5" /> : <WifiOff className="w-5 h-5" />}
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-sm font-semibold text-white">
                 {isOnline ? 'Conexión a la Nube Activa' : 'Modo Sin Conexión Activo (Trabajo en Campo)'}
               </span>
-              <span className={`inline-flex px-2 py-0.5 text-xs rounded-full font-medium ${
-                isOnline ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300' : 'bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300'
-              }`}>
-                {isOnline ? 'En línea' : 'Almacenamiento Local'}
-              </span>
+              <FirestoreSyncPill compact />
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               {isOnline 

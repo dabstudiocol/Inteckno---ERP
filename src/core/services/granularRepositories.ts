@@ -20,7 +20,11 @@ import {
   writeBatch,
   Unsubscribe,
 } from 'firebase/firestore';
-import { getFirebaseDb } from './firebaseClient';
+import {
+  getFirebaseDb,
+  reportSnapshotSyncMeta,
+  clearSnapshotSyncMeta,
+} from './firebaseClient';
 import { createSystemBackup } from './backupService';
 import { stripUndefinedDeep } from './firestoreClient';
 
@@ -69,13 +73,22 @@ export const GRANULAR_COLLECTIONS = {
   // Sistema & Transaccional
   counters: 'counters',
   erpConfig: 'erp_config',
-  erpSystem: 'erp_system',
+  radarOpportunities: 'radar_opportunities',
+  inventoryReservations: 'inventory_reservations',
+  quotes: 'quotes',
+  bankTransactions: 'bank_transactions',
+  aiProposals: 'ai_proposals',
 } as const;
 
 export const PROJECT_SUBCOLLECTIONS = {
   deliverables: 'deliverables',
   trainingAttendees: 'training_attendees',
   wbsTasks: 'wbs_tasks',
+  costItems: 'cost_items',
+  changeOrders: 'change_orders',
+  ebomItems: 'ebom_items',
+  engineeringRevisions: 'engineering_revisions',
+  risks: 'risks',
 } as const;
 
 // Caché de hashes por colección e ID para escrituras delta mínimas ($0 USD en ítems sin cambio)
@@ -145,13 +158,21 @@ export function subscribeToGranularCollection<T extends { id?: string }>(
   if (!db) return null;
   try {
     const colRef = collection(db, collectionName);
+    const cap = Math.max(1, Math.min(options?.maxDocs || 250, 1000));
     const q = options?.orderByField
-      ? query(colRef, orderBy(options.orderByField, 'desc'), limit(options.maxDocs || 1500))
-      : query(colRef, limit(options?.maxDocs || 1500));
+      ? query(colRef, orderBy(options.orderByField, 'desc'), limit(cap))
+      : query(colRef, limit(cap));
+    const sourceKey = `repo:${collectionName}`;
 
-    return onSnapshot(
+    const unsub = onSnapshot(
       q,
+      { includeMetadataChanges: true },
       (snap) => {
+        reportSnapshotSyncMeta(sourceKey, {
+          hasPendingWrites: snap.metadata.hasPendingWrites,
+          fromCache: snap.metadata.fromCache,
+        });
+
         // Evitar eco inmediato generado por este mismo cliente (<350ms)
         const lastWrite = lastCollectionSyncAt[collectionName] || 0;
         if (snap.metadata.hasPendingWrites && Date.now() - lastWrite < 1500) {
@@ -192,6 +213,10 @@ export function subscribeToGranularCollection<T extends { id?: string }>(
         console.warn(`[GranularRepo] Error listener ${collectionName}:`, err);
       }
     );
+    return () => {
+      unsub();
+      clearSnapshotSyncMeta(sourceKey);
+    };
   } catch (err) {
     console.warn(`[GranularRepo] Error suscribiendo ${collectionName}:`, err);
     return null;
@@ -715,7 +740,7 @@ export async function migrateLegacyMegaDocsToGranular(actorId = 'system'): Promi
 
     if (delSnap && delSnap.exists() && Array.isArray(delSnap.data()?.deletedIds)) {
       await setDoc(
-        doc(db, GRANULAR_COLLECTIONS.erpSystem, 'deleted_registry'),
+        doc(db, GRANULAR_COLLECTIONS.erpConfig, 'deleted_registry'),
         {
           id: 'deleted_registry',
           deletedIds: delSnap.data()!.deletedIds,

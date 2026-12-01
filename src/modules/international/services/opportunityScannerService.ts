@@ -1,5 +1,6 @@
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { collection, doc, getDocs, limit, query } from 'firebase/firestore';
 import { getFirebaseDb } from '../../../core/services/firebaseClient';
+import { runFirestoreBatch, stripUndefinedDeep } from '../../../core/services/firestoreClient';
 import { GlobalOpportunity } from '../types';
 import { proxyGeminiFetch, isAiProxyAuthenticated } from '../../../core/services/aiProxyClient';
 import { getStoredTRM } from '../../../core/services/trmService';
@@ -578,13 +579,13 @@ export function getStoredOpportunities(): GlobalOpportunity[] {
     radarCloudHydrated = true;
     const db = getFirebaseDb();
     if (db) {
-      getDoc(doc(db, 'erp_system', 'radar_opportunities'))
+      getDocs(query(collection(db, 'radar_opportunities'), limit(200)))
         .then((snap) => {
-          if (snap.exists()) {
-            const items = snap.data()?.items;
-            if (Array.isArray(items) && items.length > 0) {
-              inMemoryRadarOpportunities = items;
-            }
+          const items = snap.docs
+            .map((d) => ({ id: d.id, ...(d.data() as Record<string, unknown>) }) as GlobalOpportunity & { dismissed?: boolean })
+            .filter((item) => !item.dismissed);
+          if (items.length > 0) {
+            inMemoryRadarOpportunities = items;
           }
         })
         .catch(() => {});
@@ -598,18 +599,25 @@ export function saveOpportunities(opportunities: GlobalOpportunity[]) {
   inMemoryRadarOpportunities = opportunities;
   const db = getFirebaseDb();
   if (!db) return;
-  setDoc(
-    doc(db, 'erp_system', 'radar_opportunities'),
-    JSON.parse(
-      JSON.stringify({
-        id: 'radar_opportunities',
-        items: opportunities.slice(0, 150),
-        updatedAt: new Date().toISOString(),
-      })
-    ),
-    { merge: true }
-  ).catch((e) => {
-    console.warn('Error guardando oportunidades en Firestore:', e);
+  const now = new Date().toISOString();
+  const capped = opportunities.slice(0, 150);
+  runFirestoreBatch('radar:saveOpportunities', (batch) => {
+    for (const opp of capped) {
+      const ref = doc(db, 'radar_opportunities', opp.id);
+      batch.set(
+        ref,
+        stripUndefinedDeep({
+          ...opp,
+          id: opp.id,
+          dismissed: false,
+          status: opp.status || 'active',
+          updatedAt: now,
+        }),
+        { merge: true }
+      );
+    }
+  }).catch((e) => {
+    console.warn('Error guardando oportunidades en radar_opportunities:', e);
   });
 }
 

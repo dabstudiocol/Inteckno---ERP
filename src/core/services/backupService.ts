@@ -6,7 +6,7 @@
  */
 
 import { collection, getDocs, query, orderBy, limit } from 'firebase/firestore';
-import { getFirebaseDb } from './firebaseClient';
+import { getFirebaseAuth, getFirebaseDb } from './firebaseClient';
 import { saveStateToIdb, loadStateFromIdb } from '../storage/idbStorage';
 
 export interface DataBackupSnapshot {
@@ -107,4 +107,93 @@ export async function getLatestBackups(limitCount = 10): Promise<DataBackupSnaps
   } catch {}
 
   return results;
+}
+
+export interface CloudBackupResult {
+  ok: boolean;
+  backupId?: string;
+  totalDocs?: number;
+  collectionCounts?: Record<string, number>;
+  error?: string;
+}
+
+/**
+ * Solicita a la Cloud Function protegida (`POST /api/v1/admin/create-backup`)
+ * la creación de un snapshot completo en `erp_backups` vía Admin SDK.
+ */
+export async function createCloudAdminBackup(
+  module = 'full_erp',
+  description = 'Respaldo integral ejecutado desde Gobierno TI'
+): Promise<CloudBackupResult> {
+  const auth = getFirebaseAuth();
+  const current = auth?.currentUser;
+  if (!current) {
+    return { ok: false, error: 'Sesión Firebase Auth no disponible.' };
+  }
+  try {
+    const idToken = await current.getIdToken();
+    const res = await fetch('/api/v1/admin/create-backup', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${idToken}`,
+      },
+      body: JSON.stringify({ module, description }),
+    });
+    const body = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+    if (!res.ok || !body?.ok) {
+      return { ok: false, error: body?.error || `Error HTTP ${res.status}` };
+    }
+    return body as CloudBackupResult;
+  } catch (err: any) {
+    return { ok: false, error: err?.message || 'Error de red al invocar respaldo en la nube.' };
+  }
+}
+
+export interface SchemaMigrationV2Result {
+  ok: boolean;
+  dryRun?: boolean;
+  backupId?: string | null;
+  executedAt?: string;
+  summary?: {
+    totalConsolidated: number;
+    projectsScanned: number;
+    extractedCostItems: number;
+    extractedChangeOrders: number;
+    extractedEbomItems: number;
+    stockReconciledCount: number;
+    claimsSynced: number;
+  };
+  detailByMapping?: Record<string, number>;
+  error?: string;
+}
+
+/**
+ * Invoca la Cloud Function idempotente `POST /api/v1/admin/migrate-schema-v2`
+ * (protegida exclusivamente para `admin_sistemas`) con soporte de simulación (`dryRun`).
+ */
+export async function runSchemaMigrationV2(dryRun: boolean): Promise<SchemaMigrationV2Result> {
+  const auth = getFirebaseAuth();
+  const current = auth?.currentUser;
+  if (!current) {
+    return { ok: false, error: 'Sesión Firebase Auth no disponible.' };
+  }
+  try {
+    const idToken = await current.getIdToken();
+    const res = await fetch('/api/v1/admin/migrate-schema-v2', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${idToken}`,
+      },
+      body: JSON.stringify({ dryRun }),
+    });
+    const body = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+    if (!res.ok || !body?.ok) {
+      return { ok: false, error: body?.error || `Error HTTP ${res.status}` };
+    }
+    return body as SchemaMigrationV2Result;
+  } catch (err: any) {
+    return { ok: false, error: err?.message || 'Error de red ejecutando migración v2.' };
+  }
 }

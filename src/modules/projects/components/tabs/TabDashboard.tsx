@@ -33,6 +33,7 @@ import { Project, WBSTask } from '../../../../types';
 import { formatCOP, formatUSD } from '../../../../core/services/trmService';
 import { calculateProjectFinancials } from '../../../../core/services/projectFinancialEngine';
 import { useErp } from '../../../../core/storage/erpStore';
+import { FirestoreSyncPill } from '../../../../components/common/FirestoreSyncPill';
 
 export interface DailyOperationalReport {
   id: string;
@@ -209,9 +210,12 @@ export const TabDashboard: React.FC<TabDashboardProps> = ({
                 </p>
               </div>
             </div>
-            <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-sky-100 text-[#00668F]">
-              {project.code}
-            </span>
+            <div className="flex items-center gap-2 flex-wrap justify-end">
+              <FirestoreSyncPill compact />
+              <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-[#323640] text-[#93C5FD]">
+                {project.code}
+              </span>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">

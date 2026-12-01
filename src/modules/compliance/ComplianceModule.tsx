@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ShieldCheck, Scale } from 'lucide-react';
 import { subscribeGranularCollection } from '../../core/services/bloqueB2Repositories';
+import { subscribeComplianceDueDiligenceShared } from '../../core/storage/slices/cloudGranularSync';
 import type {
   ArcoRequestRecord,
   DueDiligenceRecord,
@@ -21,7 +22,7 @@ export const ComplianceModule: React.FC = () => {
     const unsubConsents = subscribeGranularCollection<PrivacyConsentRecord>('privacy_consents', setConsents);
     const unsubArco = subscribeGranularCollection<ArcoRequestRecord>('arco_requests', setArcoRequests);
     const unsubInc = subscribeGranularCollection<PrivacyIncidentRecord>('privacy_incidents', setIncidents);
-    const unsubDd = subscribeGranularCollection<DueDiligenceRecord>('compliance_due_diligence', setDueDiligence);
+    const unsubDd = subscribeComplianceDueDiligenceShared(setDueDiligence);
     return () => {
       unsubConsents();
       unsubArco();

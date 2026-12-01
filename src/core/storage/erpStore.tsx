@@ -115,6 +115,7 @@ import {
   unmarkEntityAsDeletedPermanent,
   isEntityDeletedPermanent,
 } from '../services/firestoreSyncService';
+import { resolveDomainsForModule, type ErpDomainSliceKey } from './slices/cloudGranularSync';
 import { getMultiFactorResolver, onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import {
   getFirebaseAuth,
@@ -378,8 +379,8 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             name: u.name || '',
             nationalId: u.nationalId || (u as any)?.cedula || '',
             email: u.email || '',
-            role: (u.email === 'sistemas@inteckno.com' ? 'admin_sistemas' : (u.role || 'tecnico_stc')) as User['role'],
-            roleLabel: u.email === 'sistemas@inteckno.com' ? 'Administrador de Sistemas & TI' : (u.roleLabel || ''),
+            role: (u.role || 'tecnico_stc') as User['role'],
+            roleLabel: u.roleLabel || '',
             department: u.department || 'Ingeniería y Proyectos',
             bloodType: u.bloodType || 'O+',
             photoUrl: u.photoUrl || '',
@@ -511,13 +512,12 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Registro en memoria de IDs de mensajes eliminados (la nube guarda el estado definitivo)
   const deletedChatIdsRef = useRef<Set<string>>(new Set<string>());
+  // Suscriptor perezoso por dominio activo (evita abrir 22 listeners globales al iniciar sesión)
+  const ensureDomainSubscribedRef = useRef<((domain: ErpDomainSliceKey) => void) | null>(null);
 
   // Cargar datos durables desde IndexedDB y suscribirse a Cloud Firestore en tiempo real
   useEffect(() => {
     let isMounted = true;
-
-    // Desbloquear y limpiar tombstone accidental de la cuenta de Sistemas Inteckno
-    unmarkEntityAsDeletedPermanent(['sistemas@inteckno.com', 'usr-99', 'emp-usr-99', 'sistemas']);
 
     // Zero-Trust Auth Gate: Solo inicia carga y listeners de Firestore tras sesión válida en Firebase Auth
     const auth = getFirebaseAuth();
@@ -1142,151 +1142,177 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       });
     });
 
-    // 5. Suscribirse a Abastecimiento, Compras y Requisiciones en tiempo real (Fusión Protectora No Destructiva - Regla 14)
-    const unsubProcurement = subscribeToCloudModule('procurement', (data) => {
-      if (!isMounted || !data) return;
-      remoteModuleFlagsRef.current['procurement'] = true;
-      setState((prev) => {
-        const nextPOs = Array.isArray(data.purchaseOrders)
-          ? mergeEntitiesNonDestructive(data.purchaseOrders, prev.purchaseOrders)
-          : prev.purchaseOrders;
-        const nextReqs = Array.isArray(data.requisitions)
-          ? mergeEntitiesNonDestructive(data.requisitions, prev.requisitions)
-          : prev.requisitions;
-        const currentTrm = getStoredTRM();
-        const reconciledProjects = prev.projects.map((p) =>
-          recalculateProjectEvm(
-            reconcileProjectAnalyticalCosts(p, {
+    // 5..8 Suscripción Perezosa por Dominio Activo (evita tormenta de 22 listeners al iniciar sesión)
+    const activeDomainUnsubs = new Map<string, () => void>();
+
+    const ensureDomainSubscribed = (domain: ErpDomainSliceKey) => {
+      if (!isMounted || domain === 'projects' || activeDomainUnsubs.has(domain)) return;
+
+      if (domain === 'procurement') {
+        const unsubProcurement = subscribeToCloudModule('procurement', (data) => {
+          if (!isMounted || !data) return;
+          remoteModuleFlagsRef.current['procurement'] = true;
+          setState((prev) => {
+            const nextPOs = Array.isArray(data.purchaseOrders)
+              ? mergeEntitiesNonDestructive(data.purchaseOrders, prev.purchaseOrders)
+              : prev.purchaseOrders;
+            const nextReqs = Array.isArray(data.requisitions)
+              ? mergeEntitiesNonDestructive(data.requisitions, prev.requisitions)
+              : prev.requisitions;
+            const currentTrm = getStoredTRM();
+            const reconciledProjects = prev.projects.map((p) =>
+              recalculateProjectEvm(
+                reconcileProjectAnalyticalCosts(p, {
+                  purchaseOrders: nextPOs,
+                  expenses: prev.expenses,
+                  timesheets: prev.timesheets,
+                  remissions: prev.remissions,
+                  trm: currentTrm,
+                })
+              )
+            );
+            return {
+              ...prev,
+              projects: reconciledProjects,
               purchaseOrders: nextPOs,
-              expenses: prev.expenses,
-              timesheets: prev.timesheets,
-              remissions: prev.remissions,
-              trm: currentTrm,
-            })
-          )
-        );
-        return {
-          ...prev,
-          projects: reconciledProjects,
-          purchaseOrders: nextPOs,
-          requisitions: nextReqs,
-          equipment: Array.isArray(data.equipment) && data.equipment.length > 0 ? mergeEntitiesNonDestructive(data.equipment, prev.equipment) : prev.equipment,
-          partners: Array.isArray(data.partners) && data.partners.length > 0 ? mergeEntitiesNonDestructive(data.partners, prev.partners) : prev.partners,
-          inventoryAuditLogs: Array.isArray(data.inventoryAuditLogs) ? data.inventoryAuditLogs : prev.inventoryAuditLogs,
-          inventoryWriteOffs: Array.isArray(data.inventoryWriteOffs) ? data.inventoryWriteOffs : prev.inventoryWriteOffs,
-        };
-      });
-    });
+              requisitions: nextReqs,
+              equipment: Array.isArray(data.equipment) && data.equipment.length > 0 ? mergeEntitiesNonDestructive(data.equipment, prev.equipment) : prev.equipment,
+              partners: Array.isArray(data.partners) && data.partners.length > 0 ? mergeEntitiesNonDestructive(data.partners, prev.partners) : prev.partners,
+              inventoryAuditLogs: Array.isArray(data.inventoryAuditLogs) ? data.inventoryAuditLogs : prev.inventoryAuditLogs,
+              inventoryWriteOffs: Array.isArray(data.inventoryWriteOffs) ? data.inventoryWriteOffs : prev.inventoryWriteOffs,
+            };
+          });
+        });
 
-    // 5.1 Suscribirse al Catálogo de Inventario en Cloud Firestore (particionado por lotes seguros)
-    const unsubInventory = subscribeToCloudInventory((remoteProducts) => {
-      if (!isMounted || !Array.isArray(remoteProducts)) return;
-      setState((prev) => ({
-        ...prev,
-        products: mergeEntitiesNonDestructive(remoteProducts, prev.products),
-      }));
-    });
+        const unsubInventory = subscribeToCloudInventory((remoteProducts) => {
+          if (!isMounted || !Array.isArray(remoteProducts)) return;
+          setState((prev) => ({
+            ...prev,
+            products: mergeEntitiesNonDestructive(remoteProducts, prev.products),
+          }));
+        });
 
-    const unsubKardex = subscribeToCloudKardex((remoteLogs) => {
-      if (!isMounted || !Array.isArray(remoteLogs)) return;
-      setState((prev) => {
-        const existingIds = new Set(prev.inventoryAuditLogs.map((l) => l.id));
-        const toAdd = remoteLogs.filter((l) => !existingIds.has(l.id));
-        if (toAdd.length === 0) return prev;
-        return {
-          ...prev,
-          inventoryAuditLogs: [...toAdd, ...prev.inventoryAuditLogs],
-        };
-      });
-    });
+        const unsubKardex = subscribeToCloudKardex((remoteLogs) => {
+          if (!isMounted || !Array.isArray(remoteLogs)) return;
+          setState((prev) => {
+            const existingIds = new Set(prev.inventoryAuditLogs.map((l) => l.id));
+            const toAdd = remoteLogs.filter((l) => !existingIds.has(l.id));
+            if (toAdd.length === 0) return prev;
+            return {
+              ...prev,
+              inventoryAuditLogs: [...toAdd, ...prev.inventoryAuditLogs],
+            };
+          });
+        });
 
-    // 5.2 Suscribirse a Talento Humano & SST en Cloud Firestore
-    const unsubHr = subscribeToCloudModule('hr', (data) => {
-      if (!isMounted || !data) return;
-      remoteModuleFlagsRef.current['hr'] = true;
-      setState((prev) => ({
-        ...prev,
-        employees: Array.isArray(data.employees) && data.employees.length > 0
-          ? mergeEntitiesNonDestructive(data.employees, prev.employees)
-          : prev.employees.filter((x: any) => !isEntityDeletedPermanent(x?.id, x?.email) && !isEntityDeletedPermanent(x?.userId)),
-        novelties: Array.isArray(data.novelties) ? mergeEntitiesNonDestructive(data.novelties, prev.novelties) : prev.novelties,
-        sstInspections: Array.isArray(data.sstInspections) ? mergeEntitiesNonDestructive(data.sstInspections, prev.sstInspections) : prev.sstInspections,
-        jobPositions: Array.isArray(data.jobPositions) && data.jobPositions.length > 0 ? mergeEntitiesNonDestructive(data.jobPositions, prev.jobPositions) : prev.jobPositions,
-        candidates: Array.isArray(data.candidates) ? mergeEntitiesNonDestructive(data.candidates, prev.candidates) : prev.candidates,
-      }));
-    });
+        activeDomainUnsubs.set('procurement', () => {
+          if (unsubProcurement) unsubProcurement();
+          if (unsubInventory) unsubInventory();
+          if (unsubKardex) unsubKardex();
+        });
+        return;
+      }
 
-    // 6. Suscribirse a Operaciones en Campo (Horas, Gastos, DDRs, Remisiones) en tiempo real
-    const unsubOperations = subscribeToCloudModule('operations', (data) => {
-      if (!isMounted || !data) return;
-      remoteModuleFlagsRef.current['operations'] = true;
-      setState((prev) => {
-        const nextTimesheets = Array.isArray(data.timesheets) ? mergeEntitiesNonDestructive(data.timesheets, prev.timesheets) : prev.timesheets;
-        const nextExpenses = Array.isArray(data.expenses) ? mergeEntitiesNonDestructive(data.expenses, prev.expenses) : prev.expenses;
-        const nextRemissions = Array.isArray(data.remissions) ? mergeEntitiesNonDestructive(data.remissions, prev.remissions) : prev.remissions;
-        const currentTrm = getStoredTRM();
-        const reconciledProjects = prev.projects.map((p) =>
-          recalculateProjectEvm(
-            reconcileProjectAnalyticalCosts(p, {
-              purchaseOrders: prev.purchaseOrders,
-              expenses: nextExpenses,
+      if (domain === 'hr') {
+        const unsubHr = subscribeToCloudModule('hr', (data) => {
+          if (!isMounted || !data) return;
+          remoteModuleFlagsRef.current['hr'] = true;
+          setState((prev) => ({
+            ...prev,
+            employees: Array.isArray(data.employees) && data.employees.length > 0
+              ? mergeEntitiesNonDestructive(data.employees, prev.employees)
+              : prev.employees.filter((x: any) => !isEntityDeletedPermanent(x?.id, x?.email) && !isEntityDeletedPermanent(x?.userId)),
+            novelties: Array.isArray(data.novelties) ? mergeEntitiesNonDestructive(data.novelties, prev.novelties) : prev.novelties,
+            sstInspections: Array.isArray(data.sstInspections) ? mergeEntitiesNonDestructive(data.sstInspections, prev.sstInspections) : prev.sstInspections,
+            jobPositions: Array.isArray(data.jobPositions) && data.jobPositions.length > 0 ? mergeEntitiesNonDestructive(data.jobPositions, prev.jobPositions) : prev.jobPositions,
+            candidates: Array.isArray(data.candidates) ? mergeEntitiesNonDestructive(data.candidates, prev.candidates) : prev.candidates,
+          }));
+        });
+        if (unsubHr) activeDomainUnsubs.set('hr', unsubHr);
+        return;
+      }
+
+      if (domain === 'operations') {
+        const unsubOperations = subscribeToCloudModule('operations', (data) => {
+          if (!isMounted || !data) return;
+          remoteModuleFlagsRef.current['operations'] = true;
+          setState((prev) => {
+            const nextTimesheets = Array.isArray(data.timesheets) ? mergeEntitiesNonDestructive(data.timesheets, prev.timesheets) : prev.timesheets;
+            const nextExpenses = Array.isArray(data.expenses) ? mergeEntitiesNonDestructive(data.expenses, prev.expenses) : prev.expenses;
+            const nextRemissions = Array.isArray(data.remissions) ? mergeEntitiesNonDestructive(data.remissions, prev.remissions) : prev.remissions;
+            const currentTrm = getStoredTRM();
+            const reconciledProjects = prev.projects.map((p) =>
+              recalculateProjectEvm(
+                reconcileProjectAnalyticalCosts(p, {
+                  purchaseOrders: prev.purchaseOrders,
+                  expenses: nextExpenses,
+                  timesheets: nextTimesheets,
+                  remissions: nextRemissions,
+                  trm: currentTrm,
+                })
+              )
+            );
+            return {
+              ...prev,
+              projects: reconciledProjects,
               timesheets: nextTimesheets,
+              expenses: nextExpenses,
+              ddrs: Array.isArray(data.ddrs) ? mergeEntitiesNonDestructive(data.ddrs, prev.ddrs) : prev.ddrs,
               remissions: nextRemissions,
-              trm: currentTrm,
-            })
-          )
-        );
-        return {
-          ...prev,
-          projects: reconciledProjects,
-          timesheets: nextTimesheets,
-          expenses: nextExpenses,
-          ddrs: Array.isArray(data.ddrs) ? mergeEntitiesNonDestructive(data.ddrs, prev.ddrs) : prev.ddrs,
-          remissions: nextRemissions,
-        };
-      });
-    });
+            };
+          });
+        });
+        if (unsubOperations) activeDomainUnsubs.set('operations', unsubOperations);
+        return;
+      }
 
-    // 7. Suscribirse a Comercial (CRM, Oportunidades, Contactos) en tiempo real
-    const unsubCommercial = subscribeToCloudModule('commercial', (data) => {
-      if (!isMounted || !data) return;
-      remoteModuleFlagsRef.current['commercial'] = true;
-      setState((prev) => ({
-        ...prev,
-        opportunities: Array.isArray(data.opportunities) ? mergeEntitiesNonDestructive(data.opportunities, prev.opportunities) : prev.opportunities,
-        contacts: Array.isArray(data.contacts) && data.contacts.length > 0 ? mergeEntitiesNonDestructive(data.contacts, prev.contacts) : prev.contacts,
-        leads: Array.isArray(data.leads) ? mergeEntitiesNonDestructive(data.leads, prev.leads) : prev.leads,
-      }));
-    });
+      if (domain === 'commercial') {
+        const unsubCommercial = subscribeToCloudModule('commercial', (data) => {
+          if (!isMounted || !data) return;
+          remoteModuleFlagsRef.current['commercial'] = true;
+          setState((prev) => ({
+            ...prev,
+            opportunities: Array.isArray(data.opportunities) ? mergeEntitiesNonDestructive(data.opportunities, prev.opportunities) : prev.opportunities,
+            contacts: Array.isArray(data.contacts) && data.contacts.length > 0 ? mergeEntitiesNonDestructive(data.contacts, prev.contacts) : prev.contacts,
+            leads: Array.isArray(data.leads) ? mergeEntitiesNonDestructive(data.leads, prev.leads) : prev.leads,
+          }));
+        });
+        if (unsubCommercial) activeDomainUnsubs.set('commercial', unsubCommercial);
+        return;
+      }
 
-    // 8. Suscribirse a Productividad (Tareas To-Do, Calendario, Documentos, Canales de Chat) en tiempo real
-    const unsubProductivity = subscribeToCloudModule('productivity', (data) => {
-      if (!isMounted || !data) return;
-      remoteModuleFlagsRef.current['productivity'] = true;
-      setState((prev) => ({
-        ...prev,
-        todos: Array.isArray(data.todos) ? mergeEntitiesNonDestructive(data.todos, prev.todos) : prev.todos,
-        calendarEvents: Array.isArray(data.calendarEvents) ? mergeEntitiesNonDestructive(data.calendarEvents, prev.calendarEvents) : prev.calendarEvents,
-        documents: Array.isArray(data.documents) ? mergeEntitiesNonDestructive(data.documents, prev.documents) : prev.documents,
-        chatGroups: Array.isArray(data.chatGroups) && data.chatGroups.length > 0
-          ? sanitizeAndFilterChatGroups(data.chatGroups, prev.projects, true)
-          : sanitizeAndFilterChatGroups(prev.chatGroups, prev.projects, true),
-      }));
-    });
+      if (domain === 'productivity') {
+        const unsubProductivity = subscribeToCloudModule('productivity', (data) => {
+          if (!isMounted || !data) return;
+          remoteModuleFlagsRef.current['productivity'] = true;
+          setState((prev) => ({
+            ...prev,
+            todos: Array.isArray(data.todos) ? mergeEntitiesNonDestructive(data.todos, prev.todos) : prev.todos,
+            calendarEvents: Array.isArray(data.calendarEvents) ? mergeEntitiesNonDestructive(data.calendarEvents, prev.calendarEvents) : prev.calendarEvents,
+            documents: Array.isArray(data.documents) ? mergeEntitiesNonDestructive(data.documents, prev.documents) : prev.documents,
+            chatGroups: Array.isArray(data.chatGroups) && data.chatGroups.length > 0
+              ? sanitizeAndFilterChatGroups(data.chatGroups, prev.projects, true)
+              : sanitizeAndFilterChatGroups(prev.chatGroups, prev.projects, true),
+          }));
+        });
+        if (unsubProductivity) activeDomainUnsubs.set('productivity', unsubProductivity);
+      }
+    };
+
+    ensureDomainSubscribedRef.current = ensureDomainSubscribed;
+    resolveDomainsForModule(stateRef.current.activeModuleId || 'proyectos').forEach(ensureDomainSubscribed);
 
       cleanupActiveSync = () => {
+        ensureDomainSubscribedRef.current = null;
         if (unsubRbac) unsubRbac();
         if (unsubAudit) unsubAudit();
         if (unsubUsers) unsubUsers();
         if (unsubChat) unsubChat();
         if (unsubProjects) unsubProjects();
-        if (unsubProcurement) unsubProcurement();
-        if (unsubInventory) unsubInventory();
-        if (unsubKardex) unsubKardex();
-        if (unsubHr) unsubHr();
-        if (unsubOperations) unsubOperations();
-        if (unsubCommercial) unsubCommercial();
-        if (unsubProductivity) unsubProductivity();
+        activeDomainUnsubs.forEach((unsubFn) => {
+          try { unsubFn(); } catch {}
+        });
+        activeDomainUnsubs.clear();
       };
     };
 
@@ -1310,25 +1336,48 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           }
 
           const cleanEmail = fbUser.email.toLowerCase().trim();
+          fbUser
+            .getIdTokenResult()
+            .then((tokenRes) => {
+              const claimRole = tokenRes?.claims?.role as User['role'] | undefined;
+              const claimErpUserId = tokenRes?.claims?.erpUserId as string | undefined;
+              if (!claimRole) return;
+              setState((prev) => {
+                if (prev.currentUser?.email?.toLowerCase().trim() !== cleanEmail) return prev;
+                if (prev.currentUser.role === claimRole && (!claimErpUserId || prev.currentUser.id === claimErpUserId)) {
+                  return prev;
+                }
+                return {
+                  ...prev,
+                  currentUser: {
+                    ...prev.currentUser,
+                    id: claimErpUserId || prev.currentUser.id,
+                    role: claimRole,
+                  },
+                };
+              });
+            })
+            .catch(() => {});
+
           setState((prev) => {
             const localMatch = prev.users.find((u) => u.email?.toLowerCase().trim() === cleanEmail);
             if (localMatch && (localMatch.isActive === false || localMatch.accountStatus === 'desactivada')) {
               return prev;
             }
-            const isAdminEmail = cleanEmail === 'sistemas@inteckno.com';
             const nextUser =
               localMatch ||
-              (prev.currentUser?.id !== 'guest' && !isAdminEmail
+              (prev.currentUser?.id !== 'guest' && prev.currentUser?.email?.toLowerCase().trim() === cleanEmail
                 ? prev.currentUser
                 : {
                     ...prev.currentUser,
-                    id: isAdminEmail ? 'USR-SISTEMAS' : prev.currentUser?.id || 'usr-auth',
-                    name: fbUser.displayName || (isAdminEmail ? 'Administrador de Sistemas & TI' : cleanEmail.split('@')[0]) || 'Usuario Inteckno',
+                    id: prev.currentUser?.id && prev.currentUser.id !== 'guest' ? prev.currentUser.id : fbUser.uid,
+                    authUid: fbUser.uid,
+                    name: fbUser.displayName || cleanEmail.split('@')[0] || 'Usuario Inteckno',
                     email: cleanEmail,
-                    role: isAdminEmail ? 'admin_sistemas' : (prev.currentUser?.role || 'tecnico_stc'),
-                    roleLabel: isAdminEmail ? 'Administrador de Sistemas & TI' : (prev.currentUser?.roleLabel || 'Colaborador Inteckno'),
+                    role: (prev.currentUser?.role || 'tecnico_stc') as User['role'],
+                    roleLabel: prev.currentUser?.roleLabel || 'Colaborador Inteckno',
                     isActive: true,
-                    accountStatus: 'activa',
+                    accountStatus: 'activa' as const,
                   });
             const targetModule = prev.isAuthenticated
               ? prev.activeModuleId
@@ -1358,6 +1407,13 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (cleanupActiveSync) cleanupActiveSync();
     };
   }, []);
+
+  // Suscripción perezosa por módulo activo (lazy domain sync)
+  useEffect(() => {
+    if (!state.isAuthenticated || !ensureDomainSubscribedRef.current) return;
+    const domains = resolveDomainsForModule(state.activeModuleId || 'proyectos');
+    domains.forEach((d) => ensureDomainSubscribedRef.current?.(d));
+  }, [state.activeModuleId, state.isAuthenticated]);
 
   // Drenado seguro de acciones offline al iniciar sesión autenticada y al reconectar
   useEffect(() => {
@@ -2090,8 +2146,11 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const deleteUserAccount = useCallback((userId: string) => {
     setState((prev) => {
       const targetUser = prev.users.find((u) => u.id === userId);
-      if (targetUser?.email?.toLowerCase().trim() === 'sistemas@inteckno.com' || userId === 'USR-99') {
-        notify('warning', 'Acción Protegida', 'La cuenta raíz de Administrador de Sistemas no puede ser eliminada.');
+      const activeAdminsCount = prev.users.filter(
+        (u) => u.role === 'admin_sistemas' && u.isActive !== false && u.accountStatus !== 'desactivada'
+      ).length;
+      if (targetUser?.role === 'admin_sistemas' && activeAdminsCount <= 1) {
+        notify('warning', 'Acción Protegida', 'No se puede eliminar la última cuenta activa con rol Administrador de Sistemas.');
         return prev;
       }
       const targetEmail = targetUser?.email?.toLowerCase().trim();

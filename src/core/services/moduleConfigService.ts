@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
-import { doc, setDoc, collection, onSnapshot } from 'firebase/firestore';
-import { getFirebaseDb } from './firebaseClient';
+import { doc, setDoc, collection, onSnapshot, query, limit } from 'firebase/firestore';
+import { getFirebaseDb, reportSnapshotSyncMeta } from './firebaseClient';
 import { ExpenseCategory } from '../../types';
 
 export interface CatalogItem {
@@ -1373,8 +1373,12 @@ export function initModuleConfigsCloudSync(): void {
   hasInitializedCloudConfigs = true;
 
   try {
-    const colRef = collection(db, 'erp_module_configs');
-    onSnapshot(colRef, (snapshot) => {
+    const q = query(collection(db, 'erp_module_configs'), limit(100));
+    onSnapshot(q, { includeMetadataChanges: true }, (snapshot) => {
+      reportSnapshotSyncMeta('moduleConfigs', {
+        hasPendingWrites: snapshot.metadata.hasPendingWrites,
+        fromCache: snapshot.metadata.fromCache,
+      });
       snapshot.docChanges().forEach((change) => {
         if (change.type === 'added' || change.type === 'modified') {
           const docData = change.doc.data();
@@ -1914,9 +1918,6 @@ export function saveInitialConsecutives(config: InitialConsecutivesConfig): void
   };
   try {
     localStorage.setItem(CONSECUTIVES_STORAGE_KEY, JSON.stringify(clean));
-    const db = getFirebaseDb();
-    if (db) {
-      setDoc(doc(db, 'erp_config', 'consecutives'), clean, { merge: true }).catch(() => {});
-    }
+    // T8: Los consecutivos oficiales en Firestore se gestionan exclusivamente vía counters/{OC|REM|SOL}
   } catch {}
 }

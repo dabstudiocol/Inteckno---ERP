@@ -41,6 +41,13 @@
           }
         },
         {
+          "source": "/api/v1/admin/**",
+          "function": {
+            "functionId": "aiApi",
+            "region": "us-central1"
+          }
+        },
+        {
           "source": "**",
           "destination": "/index.html"
         }
@@ -123,6 +130,13 @@
           }
         },
         {
+          "source": "/api/v1/admin/**",
+          "function": {
+            "functionId": "aiApi",
+            "region": "us-central1"
+          }
+        },
+        {
           "source": "**",
           "destination": "/index.html"
         }
@@ -199,6 +213,13 @@
         },
         {
           "source": "/api/v1/auth/**",
+          "function": {
+            "functionId": "aiApi",
+            "region": "us-central1"
+          }
+        },
+        {
+          "source": "/api/v1/admin/**",
           "function": {
             "functionId": "aiApi",
             "region": "us-central1"

@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import { useErp } from '../../core/storage/erpStore';
 import { EntityCommentsPanel } from '../../components/common/EntityCommentsPanel';
-import { subscribeGranularCollection } from '../../core/services/bloqueB2Repositories';
+import { subscribeComplianceDueDiligenceShared } from '../../core/storage/slices/cloudGranularSync';
 import { checkThirdPartyCompliance } from '../../core/services/complianceGateService';
 import { INTECKNO_COMPANY_INFO } from '../../core/config/intecknoCompanyInfo';
 import type { DueDiligenceRecord } from '../../types/compliance';
@@ -137,10 +137,7 @@ export const ContractsAndRupSection: React.FC = () => {
 
   useEffect(() => {
     const unsub = subscribeToContractsCloud((list) => setContracts(list));
-    const unsubDd = subscribeGranularCollection<DueDiligenceRecord>(
-      'compliance_due_diligence',
-      (list) => setDueDiligenceRecords(list)
-    );
+    const unsubDd = subscribeComplianceDueDiligenceShared((list) => setDueDiligenceRecords(list));
     loadRupProfileFromCloud().then(setRupProfile).catch((err) => console.warn('[Contracts] Error cargando RUP:', err));
     loadTenderAddendumsFromCloud().then(setTenderLogs).catch((err) => console.warn('[Contracts] Error cargando adendas:', err));
     return () => {

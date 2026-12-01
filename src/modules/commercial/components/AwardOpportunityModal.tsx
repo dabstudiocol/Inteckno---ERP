@@ -18,7 +18,7 @@ import {
 import { Opportunity, Partner, CRMContact, User, Project, ProjectOfferBudget } from '../../../types';
 import type { DueDiligenceRecord } from '../../../types/compliance';
 import { useErp } from '../../../core/storage/erpStore';
-import { subscribeGranularCollection } from '../../../core/services/bloqueB2Repositories';
+import { subscribeComplianceDueDiligenceShared } from '../../../core/storage/slices/cloudGranularSync';
 import { getNextAtomicConsecutive } from '../../../core/services/granularRepositories';
 import { checkThirdPartyCompliance } from '../../../core/services/complianceGateService';
 import { formatCOP, formatUSD, getStoredTRM } from '../../../core/services/trmService';
@@ -93,10 +93,7 @@ export const AwardOpportunityModal: React.FC<AwardOpportunityModalProps> = ({
   const [dueDiligenceRecords, setDueDiligenceRecords] = useState<DueDiligenceRecord[]>([]);
 
   useEffect(() => {
-    const unsub = subscribeGranularCollection<DueDiligenceRecord>(
-      'compliance_due_diligence',
-      (items) => setDueDiligenceRecords(items)
-    );
+    const unsub = subscribeComplianceDueDiligenceShared((items) => setDueDiligenceRecords(items));
     return () => unsub();
   }, []);
   // Buscar coincidencia en el maestro de partners o contactos para auto-rellenar NIT

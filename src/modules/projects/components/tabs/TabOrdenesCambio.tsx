@@ -19,6 +19,7 @@ import { useErp } from '../../../../core/storage/erpStore';
 import { ConfirmDeleteModal } from '../../../../components/common/ConfirmDeleteModal';
 import { DetailModal } from '../../../../components/common/DetailModal';
 import { EntityCommentsPanel } from '../../../../components/common/EntityCommentsPanel';
+import { approveChangeOrderAtomic } from '../../../../core/services/atomicDomainTransactions';
 
 const ALLOWED_SOD_ROLES = new Set([
   'admin_sistemas',
@@ -164,12 +165,36 @@ export const TabOrdenesCambio: React.FC<TabOrdenesCambioProps> = ({
     setApproveDate(new Date().toISOString().split('T')[0]);
   };
 
-  const handleConfirmApproveOrder = (e: React.FormEvent) => {
+  const handleConfirmApproveOrder = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!approveTargetId || !canApproveChangeOrder) return;
     const act = approveActNo.trim();
     if (!act || !approveDate) {
       setMsg({ text: 'Debe ingresar el número de acta y la fecha de aprobación.', type: 'error' });
+      return;
+    }
+
+    const originalOrder = orders.find((o) => o.id === approveTargetId);
+    if (!originalOrder) return;
+
+    // Transacción Atómica T6: change_orders + project.contractAmount/aggregates + contracts + cost_items + milestones + audit_logs
+    const txRes = await approveChangeOrderAtomic({
+      projectId: project.id,
+      changeOrderId: originalOrder.id,
+      code: originalOrder.orderNumber || originalOrder.id,
+      title: originalOrder.title,
+      amountDeltaCOP: Number(originalOrder.amountAddedCOP || 0),
+      daysAdded: Number(originalOrder.daysAdded || 0),
+      approvedByClientActNo: act,
+      approvalDate: approveDate,
+      contractId: (project as any).contractId,
+      createMilestone: Number(originalOrder.amountAddedCOP || 0) > 0,
+      actorId: currentUser?.id || 'system',
+      actorName: currentUser?.name || 'Dirección de Proyectos',
+    });
+
+    if (!txRes.ok && !txRes.retryable) {
+      setMsg({ text: txRes.userMessage, type: 'error' });
       return;
     }
 
@@ -215,7 +240,7 @@ export const TabOrdenesCambio: React.FC<TabOrdenesCambioProps> = ({
 
     setApproveTargetId(null);
     setApproveActNo('');
-    setMsg({ text: 'Orden aprobada exitosamente y presupuesto base ajustado.', type: 'success' });
+    setMsg({ text: 'Orden de cambio aprobada atómicamente en Firestore y presupuesto base ajustado.', type: 'success' });
   };
 
   const totalAdditionalCOP = orders

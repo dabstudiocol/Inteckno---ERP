@@ -15,8 +15,16 @@ import {
   ShieldCheck,
   Calendar,
   Trash2,
+  RefreshCw,
+  HardDriveDownload,
+  Play,
 } from 'lucide-react';
 import { ConfirmDeleteModal } from '../../components/common/ConfirmDeleteModal';
+import {
+  createCloudAdminBackup,
+  runSchemaMigrationV2,
+  type SchemaMigrationV2Result,
+} from '../../core/services/backupService';
 import { getFirebaseDb } from '../../core/services/firebaseClient';
 import { doc, deleteDoc, collection, getDocs } from 'firebase/firestore';
 import { markEntityAsDeletedPermanent } from '../../core/services/firestoreSyncService';
@@ -544,6 +552,52 @@ export const OpeningBalancesWizardModule: React.FC = () => {
     } finally {
       setIsPurging(false);
       setPurgeTarget(null);
+    }
+  };
+
+  const [isRunningMigration, setIsRunningMigration] = useState(false);
+  const [isCreatingCloudBackup, setIsCreatingCloudBackup] = useState(false);
+  const [migrationReport, setMigrationReport] = useState<SchemaMigrationV2Result | null>(null);
+
+  const handleCreateCloudBackup = async () => {
+    setIsCreatingCloudBackup(true);
+    try {
+      const res = await createCloudAdminBackup(
+        'full_erp',
+        'Respaldo integral manual desde Gobierno TI (Admin SDK)'
+      );
+      if (res.ok) {
+        notify(
+          'success',
+          'Respaldo Cloud Completado',
+          `Snapshot ${res.backupId} guardado en erp_backups (${res.totalDocs || 0} documentos respaldados).`
+        );
+      } else {
+        notify('urgent', 'Error en Respaldo Cloud', res.error || 'No se pudo generar el respaldo.');
+      }
+    } finally {
+      setIsCreatingCloudBackup(false);
+    }
+  };
+
+  const handleRunMigrationV2 = async (dryRun: boolean) => {
+    setIsRunningMigration(true);
+    try {
+      const res = await runSchemaMigrationV2(dryRun);
+      setMigrationReport(res);
+      if (res.ok) {
+        notify(
+          'success',
+          dryRun ? 'Simulación Dry Run Completada' : 'Migración Esquema v2 Completada',
+          dryRun
+            ? `Se detectaron ${res.summary?.totalConsolidated || 0} documentos a consolidar y ${res.summary?.projectsScanned || 0} proyectos auditados.`
+            : `Migración segura finalizada con respaldo previo ${res.backupId}.`
+        );
+      } else {
+        notify('urgent', 'Error en Migración v2', res.error || 'No se pudo completar la operación.');
+      }
+    } finally {
+      setIsRunningMigration(false);
     }
   };
 
@@ -1541,10 +1595,121 @@ export const OpeningBalancesWizardModule: React.FC = () => {
         </div>
       )}
 
-      {/* TAB 7: PURGA DE COLECCIONES LEGACY */}
+      {/* TAB 7: MIGRACIÓN ESQUEMA V2, RESPALDO CLOUD Y PURGA LEGACY */}
       {activeTab === 'purga-legacy' && (
-        <div className="bg-[#3A3F47] rounded-2xl border border-[rgba(209,213,219,0.14)] p-5 shadow-xs space-y-4 text-white">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[rgba(209,213,219,0.14)] pb-4">
+        <div className="space-y-5">
+          {/* TARJETA DARK CHARCOAL: MIGRACIÓN & CONSOLIDACIÓN DE ESQUEMA FIRESTORE V2 */}
+          <div className="bg-[#262930] rounded-2xl p-5 sm:p-6 space-y-5 text-[#E5E7EB] border-none shadow-none">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-xl bg-[rgba(25,103,158,0.24)] text-[#93C5FD] flex items-center justify-center shrink-0">
+                  <Database size={18} />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="text-base font-bold text-[#FFFFFF]">
+                      Migración & Consolidación de Esquema Firestore v2
+                    </h3>
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[rgba(16,185,129,0.22)] text-[#6EE7B7] whitespace-nowrap">
+                      Idempotente · Zero-Loss
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#A1A7B3] mt-1 leading-relaxed">
+                    Respalda automáticamente en <code className="text-[#E5E7EB]">erp_backups</code>, consolida colecciones duplicadas hacia las canónicas en inglés, extrae subcolecciones de proyecto (<code className="text-[#E5E7EB]">cost_items</code>, <code className="text-[#E5E7EB]">change_orders</code>, <code className="text-[#E5E7EB]">ebom_items</code>), recalcula agregados EVM y reconcilia inventario + Custom Claims.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleCreateCloudBackup}
+                  disabled={isCreatingCloudBackup || isRunningMigration}
+                  className="px-3.5 py-2 rounded-full bg-[#323640] hover:bg-[#3E4350] text-[#FCD34D] text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 border-none shadow-none"
+                >
+                  <HardDriveDownload size={14} className={isCreatingCloudBackup ? 'animate-pulse' : ''} />
+                  <span>{isCreatingCloudBackup ? 'Respaldando...' : 'Respaldo Cloud'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleRunMigrationV2(true)}
+                  disabled={isRunningMigration}
+                  className="px-3.5 py-2 rounded-full bg-[#323640] hover:bg-[#3E4350] text-[#93C5FD] text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 border-none shadow-none"
+                >
+                  <RefreshCw size={14} className={isRunningMigration ? 'animate-spin' : ''} />
+                  <span>Simular Conteo (Dry Run)</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleRunMigrationV2(false)}
+                  disabled={isRunningMigration}
+                  className="px-4 py-2 rounded-full bg-[#19679E] hover:bg-[#1E78B8] text-[#FFFFFF] text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 border-none shadow-none"
+                >
+                  <Play size={14} />
+                  <span>{isRunningMigration ? 'Ejecutando...' : 'Ejecutar Migración Segura'}</span>
+                </button>
+              </div>
+            </div>
+
+            {migrationReport?.ok && migrationReport.summary && (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <span className="text-xs font-semibold text-[#FFFFFF]">
+                    {migrationReport.dryRun
+                      ? 'Resultado de Simulación (Dry Run — sin escrituras)'
+                      : `Migración v2 Verificada · Respaldo: ${migrationReport.backupId || 'N/D'}`}
+                  </span>
+                  <span className="text-[11px] text-[#A1A7B3] tabular-nums">
+                    {migrationReport.executedAt ? new Date(migrationReport.executedAt).toLocaleString('es-CO') : ''}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+                  <div className="p-3.5 rounded-2xl bg-[#323640]">
+                    <div className="text-[10.5px] font-semibold text-[#A1A7B3] uppercase">Consolidados</div>
+                    <div className="text-xl font-bold text-[#FFFFFF] tabular-nums mt-1">
+                      {migrationReport.summary.totalConsolidated}
+                    </div>
+                  </div>
+                  <div className="p-3.5 rounded-2xl bg-[#323640]">
+                    <div className="text-[10.5px] font-semibold text-[#A1A7B3] uppercase">Proyectos</div>
+                    <div className="text-xl font-bold text-[#FFFFFF] tabular-nums mt-1">
+                      {migrationReport.summary.projectsScanned}
+                    </div>
+                  </div>
+                  <div className="p-3.5 rounded-2xl bg-[#323640]">
+                    <div className="text-[10.5px] font-semibold text-[#A1A7B3] uppercase">Cost Items</div>
+                    <div className="text-xl font-bold text-[#6EE7B7] tabular-nums mt-1">
+                      {migrationReport.summary.extractedCostItems}
+                    </div>
+                  </div>
+                  <div className="p-3.5 rounded-2xl bg-[#323640]">
+                    <div className="text-[10.5px] font-semibold text-[#A1A7B3] uppercase">Otrosíes</div>
+                    <div className="text-xl font-bold text-[#93C5FD] tabular-nums mt-1">
+                      {migrationReport.summary.extractedChangeOrders}
+                    </div>
+                  </div>
+                  <div className="p-3.5 rounded-2xl bg-[#323640]">
+                    <div className="text-[10.5px] font-semibold text-[#A1A7B3] uppercase">Stock Reconcil.</div>
+                    <div className="text-xl font-bold text-[#FCD34D] tabular-nums mt-1">
+                      {migrationReport.summary.stockReconciledCount}
+                    </div>
+                  </div>
+                  <div className="p-3.5 rounded-2xl bg-[#323640]">
+                    <div className="text-[10.5px] font-semibold text-[#A1A7B3] uppercase">Claims Auth</div>
+                    <div className="text-xl font-bold text-[#6EE7B7] tabular-nums mt-1">
+                      {migrationReport.summary.claimsSynced}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="bg-[#262930] rounded-2xl p-5 space-y-4 text-white border-none shadow-none">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3">
             <div>
               <h3 className="text-sm font-extrabold text-white flex items-center gap-2">
                 <Trash2 size={16} className="text-[#DDFF55]" />
@@ -1622,6 +1787,7 @@ export const OpeningBalancesWizardModule: React.FC = () => {
                 <span>Purgar sst_inspections</span>
               </button>
             </div>
+          </div>
           </div>
         </div>
       )}

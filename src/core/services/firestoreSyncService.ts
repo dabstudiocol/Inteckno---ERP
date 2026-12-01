@@ -21,7 +21,12 @@ import {
   Unsubscribe,
   runTransaction,
 } from 'firebase/firestore';
-import { getFirebaseDb } from './firebaseClient';
+import {
+  getFirebaseDb,
+  getFirebaseAuth,
+  reportSnapshotSyncMeta,
+  clearSnapshotSyncMeta,
+} from './firebaseClient';
 import { stripUndefinedDeep } from './firestoreClient';
 import {
   syncDomainSliceGranular,
@@ -166,57 +171,10 @@ export async function loadUserByEmailFromCloud(email: string): Promise<User | nu
   const cleanEmail = email?.toLowerCase().trim();
   if (!cleanEmail) return null;
 
-  // Desbloqueo prioritario para cuenta administradora de sistemas
-  if (cleanEmail === 'sistemas@inteckno.com') {
-    const adminUser: User = {
-      id: 'USR-SISTEMAS',
-      name: 'Administrador de Sistemas & TI',
-      email: 'sistemas@inteckno.com',
-      role: 'admin_sistemas',
-      roleLabel: 'Administrador de Sistemas & TI',
-      department: 'Sistemas & TI',
-      phone: '',
-      avatar: 'SI',
-      avatarColor: '#DDFF55',
-      isActive: true,
-      accountStatus: 'activa',
-      competencies: ['Seguridad TI & RBAC', 'Cloud Firestore', 'Administración Sistemas'],
-      hseqStatus: 'valid',
-      hseqExpiresAt: '2030-12-31',
-      canWorkHeights: false,
-    };
-
-    // Intentar leer datos adicionales de Firestore si existen
-    const db = getFirebaseDb();
-    if (db) {
-      try {
-        const q = query(collection(db, 'users'), where('email', '==', cleanEmail), limit(1));
-        const snap = await getDocs(q);
-        if (!snap.empty) {
-          const raw = { ...(snap.docs[0].data() as Record<string, unknown>) };
-          delete raw.password;
-          const u = raw as unknown as User & { isDeleted?: boolean };
-          if (!u.isDeleted && u.id) {
-            return {
-              ...adminUser,
-              ...u,
-              role: 'admin_sistemas',
-              roleLabel: 'Administrador de Sistemas & TI',
-              isActive: true,
-              accountStatus: 'activa',
-            };
-          }
-        }
-      } catch (err) {
-        console.warn('[FirestoreSync] Error consultando admin en Firestore:', err);
-      }
-    }
-    return adminUser;
-  }
-
   const db = getFirebaseDb();
   if (!db) return null;
   try {
+    // 1. Consultar perfil real en colección users
     const q = query(collection(db, 'users'), where('email', '==', cleanEmail), limit(1));
     const snap = await getDocs(q);
     if (!snap.empty) {
@@ -224,6 +182,42 @@ export async function loadUserByEmailFromCloud(email: string): Promise<User | nu
       delete raw.password;
       const u = raw as unknown as User & { isDeleted?: boolean };
       if (!u.isDeleted && u.id) return u;
+    }
+
+    // 2. Fallback determinista por Custom Claims de Firebase Auth y user_roles_by_email (cero correos quemados)
+    const auth = getFirebaseAuth();
+    const fbUser = auth?.currentUser;
+    if (fbUser && fbUser.email?.toLowerCase().trim() === cleanEmail) {
+      const [tokenResult, roleSnap] = await Promise.all([
+        fbUser.getIdTokenResult().catch(() => null),
+        getDoc(doc(db, 'user_roles_by_email', cleanEmail)).catch(() => null),
+      ]);
+      const roleData = roleSnap?.exists() ? roleSnap.data() : null;
+      const resolvedRole = (
+        (tokenResult?.claims?.role as UserRole | undefined) ||
+        (roleData?.role as UserRole | undefined)
+      );
+      if (resolvedRole && tokenResult?.claims?.active !== false && roleData?.active !== false) {
+        const erpUserId =
+          String(tokenResult?.claims?.erpUserId || roleData?.userId || fbUser.uid);
+        return {
+          id: erpUserId,
+          name: fbUser.displayName || String(roleData?.name || cleanEmail.split('@')[0]),
+          email: cleanEmail,
+          role: resolvedRole,
+          roleLabel: String(roleData?.roleLabel || resolvedRole),
+          department: String(roleData?.department || 'Operaciones'),
+          phone: '',
+          avatar: (fbUser.displayName || cleanEmail).slice(0, 2).toUpperCase(),
+          avatarColor: '#19679E',
+          isActive: true,
+          accountStatus: 'activa',
+          competencies: [],
+          hseqStatus: 'valid',
+          hseqExpiresAt: '2030-12-31',
+          canWorkHeights: false,
+        };
+      }
     }
     return null;
   } catch (err) {
@@ -240,7 +234,7 @@ let legacyDeletedImported = false;
 function persistDeletedIdsToCloud(list: string[]): void {
   const db = getFirebaseDb();
   if (!db) return;
-  const regRef = doc(db, GRANULAR_COLLECTIONS.erpSystem, 'deleted_registry');
+  const regRef = doc(db, GRANULAR_COLLECTIONS.erpConfig, 'deleted_registry');
   setDoc(
     regRef,
     { id: 'deleted_registry', deletedIds: list, updatedAt: new Date().toISOString() },
@@ -320,16 +314,7 @@ export function unmarkEntityAsDeletedPermanent(idsOrEmails: (string | undefined)
   }
 }
 
-const PROTECTED_SYSTEM_IDENTIFIERS = new Set([
-  'sistemas@inteckno.com',
-  'usr-99',
-  'emp-usr-99',
-  'sistemas',
-]);
-
 export function isEntityDeletedPermanent(id?: string, email?: string): boolean {
-  if (id && PROTECTED_SYSTEM_IDENTIFIERS.has(id.toLowerCase().trim())) return false;
-  if (email && PROTECTED_SYSTEM_IDENTIFIERS.has(email.toLowerCase().trim())) return false;
   const set = getDeletedEntityIds();
   if (id && (set.has(id) || set.has(id.toLowerCase()))) return true;
   if (email && (set.has(email) || set.has(email.toLowerCase().trim()))) return true;
@@ -380,12 +365,9 @@ export async function loadUsersFromCloud(): Promise<User[]> {
   if (!db) return [];
 
   try {
-    // Sincronizar primero el registro global de eliminados si existe en la nube
+    // Sincronizar primero el registro global de eliminados en erp_config/deleted_registry
     try {
-      let regSnap = await getDoc(doc(db, GRANULAR_COLLECTIONS.erpSystem, 'deleted_registry'));
-      if (!regSnap.exists()) {
-        regSnap = await getDoc(doc(db, 'erp_modules', 'deleted_registry'));
-      }
+      const regSnap = await getDoc(doc(db, GRANULAR_COLLECTIONS.erpConfig, 'deleted_registry'));
       if (regSnap.exists()) {
         const cloudDeleted = regSnap.data()?.deletedIds;
         if (Array.isArray(cloudDeleted) && cloudDeleted.length > 0) {
@@ -394,7 +376,7 @@ export async function loadUsersFromCloud(): Promise<User[]> {
       }
     } catch (err) { reportSyncError('firestoreSyncService', err); }
 
-    const usersCol = collection(db, 'users');
+    const usersCol = query(collection(db, 'users'), limit(300));
     const snap = await getDocs(usersCol);
     const users: User[] = [];
     snap.forEach((d) => {
@@ -480,10 +462,16 @@ export function subscribeToCloudUsers(
 
   try {
     const targetColName = userRole && FULL_USERS_READ_ROLES.has(userRole) ? 'users' : 'user_directory';
-    const usersCol = collection(db, targetColName);
-    return onSnapshot(
+    const usersCol = query(collection(db, targetColName), limit(300));
+    const sourceKey = `cloudUsers:${targetColName}`;
+    const unsub = onSnapshot(
       usersCol,
+      { includeMetadataChanges: true },
       (snap) => {
+        reportSnapshotSyncMeta(sourceKey, {
+          hasPendingWrites: snap.metadata.hasPendingWrites,
+          fromCache: snap.metadata.fromCache,
+        });
         const users: User[] = [];
         const removedIds: string[] = [];
 
@@ -518,6 +506,10 @@ export function subscribeToCloudUsers(
         console.warn(`[FirestoreSync] Listener error on ${targetColName}:`, error);
       }
     );
+    return () => {
+      unsub();
+      clearSnapshotSyncMeta(sourceKey);
+    };
   } catch (err) {
     console.warn('[FirestoreSync] Error configurando suscripción a usuarios:', err);
     return null;
@@ -674,7 +666,7 @@ export async function syncModuleToCloud(
       return true;
     }
 
-    const modRef = doc(db, GRANULAR_COLLECTIONS.erpSystem, moduleKey);
+    const modRef = doc(db, GRANULAR_COLLECTIONS.erpConfig, moduleKey);
     const now = new Date().toISOString();
     lastLocalWriteTimestamps[moduleKey] = now;
     lastSyncedModuleHashes[moduleKey] = serialized;
@@ -711,7 +703,7 @@ export function subscribeToCloudModule(
   if (!db) return null;
 
   try {
-    const modRef = doc(db, GRANULAR_COLLECTIONS.erpSystem, moduleKey);
+    const modRef = doc(db, GRANULAR_COLLECTIONS.erpConfig, moduleKey);
     return onSnapshot(
       modRef,
       (snap) => {
@@ -743,7 +735,7 @@ export async function loadModuleFromCloud(moduleKey: ErpModuleKey): Promise<Reco
   if (!db) return null;
 
   try {
-    const sysRef = doc(db, GRANULAR_COLLECTIONS.erpSystem, moduleKey);
+    const sysRef = doc(db, GRANULAR_COLLECTIONS.erpConfig, moduleKey);
     const sysSnap = await getDoc(sysRef);
     if (sysSnap.exists()) {
       return sysSnap.data() || null;

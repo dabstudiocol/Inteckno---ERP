@@ -2,7 +2,7 @@ import { getStoredTRM } from '../../services/trmService';
 import { applyProjectCostEntry } from '../../services/projectFinancialEngine';
 import { calculateStockReceipt, detectPrecisionEquipmentForCalib } from '../../services/procurementOperationsService';
 import { reconcileStockReceipt, resolveUnitCostCOP } from '../../services/inventoryCostEngine';
-import { recordKardexAndStockAtomic } from '../../services/bloqueB2Repositories';
+import { receivePurchaseOrderAtomic } from '../../services/atomicDomainTransactions';
 import { domainEventBus } from '../../events/eventBus';
 import { syncProductChangeToExcelOnline, appendReturnToExcelEntradas } from '../../services/m365Sync';
 import { createSystemBackup } from '../../services/backupService';
@@ -91,28 +91,50 @@ export function createProcurementStockActions(deps: ErpSliceDeps) {
       };
     });
 
+    // Transacción Atómica T3: Recepción OC + erp_products + stock_balances + erp_kardex + requisitions + proyectos
+    const activeTrmFull = getStoredTRM();
+    const actorFull = deps.getState().currentUser;
+    const atomicLinesFull = (po.items || [])
+      .filter((it) => Number(it.qty || 0) > 0)
+      .map((it) => {
+        const prod = deps.getState().products.find((p) => p.id === it.productId || p.sku === it.sku);
+        return {
+          productId: prod?.id || it.productId || `PRD-${it.sku}`,
+          sku: it.sku,
+          name: prod?.name || it.name || it.sku,
+          receivedQty: Number(it.qty) || 0,
+          unitCostCOP: resolveUnitCostCOP({
+            currency: po.currency,
+            unitPriceCOP: it.unitPriceCOP,
+            unitPriceUSD: it.unitPriceUSD,
+            trm: activeTrmFull,
+          }),
+          itemCode: it.itemCode || po.itemCode,
+          costMatrixItemId: it.costMatrixItemId || po.costMatrixItemId,
+        };
+      });
+
+    if (atomicLinesFull.length > 0) {
+      receivePurchaseOrderAtomic({
+        poId: po.id,
+        warehouseId: 'wh-central',
+        lines: atomicLinesFull,
+        qualityStatus: 'Conforme',
+        invoiceNumber: (po as any).invoiceNumber,
+        actorId: actorFull?.id || 'system',
+        actorName: actorFull?.name || 'Recepción Bodega ITK',
+      })
+        .then((res) => {
+          if (!res.ok) reportSyncError('procurementStockActions:T3', new Error(res.userMessage));
+        })
+        .catch((err) => reportSyncError('procurementStockActions:T3', err));
+    }
+
     for (const poItem of po.items) {
       const prod = deps.getState().products.find((p) => p.id === poItem.productId || p.sku === poItem.sku);
       const qty = Number(poItem.qty) || 0;
       const prevStock = prod?.realStock || 0;
       const newStock = prevStock + qty;
-      const prodId = prod?.id || poItem.productId || `PRD-${poItem.sku}`;
-      const prodName = prod?.name || poItem.name || poItem.sku;
-
-      deps.recordInventoryAuditLog({
-        productId: prodId,
-        productSku: poItem.sku,
-        productName: prodName,
-        userId: deps.getState().currentUser?.id || 'USR-001',
-        userName: deps.getState().currentUser?.name || 'Recepción Bodega ITK',
-        userEmail: deps.getState().currentUser?.email || 'almacen@inteckno.com',
-        source: 'erp_web',
-        previousStock: prevStock,
-        newStock,
-        delta: qty,
-        reason: `Ingreso por Orden de Compra ${po.orderNumber} (Proveedor: ${po.supplierName})`,
-        projectCode: po.projectCode,
-      });
       syncProductChangeToExcelOnline(poItem.sku, newStock).catch((err) => reportSyncError('procurementSlice', err));
     }
 
@@ -216,7 +238,7 @@ export function createProcurementStockActions(deps: ErpSliceDeps) {
 
     const currentUser = deps.getState().currentUser;
     const allNextProducts = [...updatedProducts, ...newProductsToAdd];
-    itemsForEngine.forEach((it) => {
+    const atomicPartialLines = itemsForEngine.map((it) => {
       const prodAfter = allNextProducts.find((p) => p.sku === it.sku);
       const unitCost = prodAfter?.costPriceCOP || resolveUnitCostCOP({
         currency: po.currency,
@@ -224,19 +246,32 @@ export function createProcurementStockActions(deps: ErpSliceDeps) {
         unitPriceUSD: it.unitPriceUSD,
         trm: activeTrm,
       });
-      recordKardexAndStockAtomic({
-        warehouseId,
+      return {
+        productId: prodAfter?.id || it.productId || `PRD-${it.sku}`,
         sku: it.sku,
-        productId: prodAfter?.id || it.productId,
-        productName: it.name || it.sku,
-        deltaQty: it.qty,
-        unitCost,
-        type: 'RECEPCION_OC',
-        referenceId: metadata?.guideNumber ? `${po.orderNumber} / ${metadata.guideNumber}` : po.orderNumber,
-        actorName: metadata?.receivedBy || currentUser?.name || 'Almacenista',
-        actorUserId: currentUser?.id,
-      }).catch((err) => reportSyncError('procurementSlice', err));
+        name: it.name || it.sku,
+        receivedQty: it.qty,
+        unitCostCOP: unitCost,
+      };
     });
+
+    if (atomicPartialLines.length > 0) {
+      receivePurchaseOrderAtomic({
+        poId: po.id,
+        warehouseId,
+        lines: atomicPartialLines,
+        qualityStatus: metadata?.qualityStatus || 'Conforme',
+        guideNumber: metadata?.guideNumber,
+        invoiceNumber: metadata?.invoiceNumber,
+        notes: metadata?.notes,
+        actorId: currentUser?.id || 'system',
+        actorName: metadata?.receivedBy || currentUser?.name || 'Almacenista',
+      })
+        .then((res) => {
+          if (!res.ok) reportSyncError('procurementStockActions:T3Partial', new Error(res.userMessage));
+        })
+        .catch((err) => reportSyncError('procurementStockActions:T3Partial', err));
+    }
 
     deps.setState((prev) => {
       const updatedPoItems = po.items.map((it) => {

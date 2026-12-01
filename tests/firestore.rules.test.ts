@@ -480,13 +480,16 @@ describe('Inteckno ERP Zero-Trust Firestore Rules (OLA 1A)', () => {
     );
   });
 
-  it('blocks create and update on legacy projects/{projectId}/wbs_tasks/{taskId}', async () => {
+  it('enforces Project-Centric schema validation on projects/{projectId}/wbs_tasks/{taskId}', async () => {
     await testEnv.withSecurityRulesDisabled(async (ctx) => {
       const db = ctx.firestore();
       await setDoc(doc(db, 'projects', 'PRJ-01', 'wbs_tasks', 'TSK-OLD'), {
         id: 'TSK-OLD',
         projectId: 'PRJ-01',
-        name: 'Tarea Legacy',
+        name: 'Tarea Existente',
+        plannedHours: 10,
+        actualHours: 2,
+        progressPct: 20,
       });
     });
 
@@ -494,46 +497,98 @@ describe('Inteckno ERP Zero-Trust Firestore Rules (OLA 1A)', () => {
     const admDb = adminContext().firestore();
 
     await assertSucceeds(getDoc(doc(techDb, 'projects', 'PRJ-01', 'wbs_tasks', 'TSK-OLD')));
-    await assertFails(
+    await assertSucceeds(
       setDoc(doc(admDb, 'projects', 'PRJ-01', 'wbs_tasks', 'TSK-NEW'), {
         id: 'TSK-NEW',
         projectId: 'PRJ-01',
-        name: 'Nueva Tarea Subcolección',
+        name: 'Nueva Tarea WBS Subcolección',
+        plannedHours: 24,
+        actualHours: 0,
+        progressPct: 0,
       })
     );
     await assertFails(
-      updateDoc(doc(admDb, 'projects', 'PRJ-01', 'wbs_tasks', 'TSK-OLD'), {
-        name: 'Modificada',
+      setDoc(doc(admDb, 'projects', 'PRJ-01', 'wbs_tasks', 'TSK-BAD'), {
+        id: 'TSK-BAD',
+        projectId: 'PRJ-OTHER',
+        name: 'ProjectId Mismatch',
+        plannedHours: -5,
+        actualHours: 0,
+        progressPct: 150,
       })
     );
   });
 
-  it('requires non-empty string projectId and valid schema on costMatrices', async () => {
+  it('blocks legacy collections (costMatrices, stc_projects, clients, erp_system, Spanish mirrors)', async () => {
+    const admDb = adminContext().firestore();
     const mgrDb = managerContext().firestore();
 
-    await assertFails(
-      setDoc(doc(mgrDb, 'costMatrices', 'MAT-NO-PID'), {
-        items: [],
-      })
-    );
-    await assertFails(
-      setDoc(doc(mgrDb, 'costMatrices', 'MAT-EMPTY-PID'), {
-        projectId: '',
-        items: [],
-      })
-    );
-    await assertFails(
-      setDoc(doc(mgrDb, 'costMatrices', 'MAT-BAD-ITEMS'), {
-        projectId: 'PRJ-01',
-        items: 'not-a-list',
-      })
-    );
+    await assertFails(setDoc(doc(mgrDb, 'costMatrices', 'MAT-OK'), { projectId: 'PRJ-01', items: [] }));
+    await assertFails(setDoc(doc(admDb, 'stc_projects', 'STC-1'), { id: 'STC-1', name: 'Legacy' }));
+    await assertFails(setDoc(doc(admDb, 'clients', 'CL-1'), { id: 'CL-1', name: 'Legacy' }));
+    await assertFails(setDoc(doc(admDb, 'erp_system', 'radar_opportunities'), { items: [] }));
+    await assertFails(setDoc(doc(admDb, 'cajas_menores', 'CM-1'), { id: 'CM-1' }));
+    await assertFails(setDoc(doc(admDb, 'bodegas', 'BOD-1'), { id: 'BOD-1' }));
+  });
+
+  it('freezes purchase_orders items and amounts after gmApproved == true and blocks HSEQ from dian_payroll', async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, 'purchase_orders', 'PO-LOCKED'), {
+        id: 'PO-LOCKED',
+        orderNumber: 'OC-2026-0099',
+        supplierId: 'SUP-01',
+        createdByUserId: 'USR-05',
+        gmApproved: true,
+        status: 'approved',
+        totalAmountCOP: 5000000,
+        totalAmountUSD: 1200,
+        items: [{ sku: 'CAB-01', qty: 2, unitPriceCOP: 2500000 }],
+      });
+      await setDoc(doc(db, 'dian_payroll', 'PAY-01'), {
+        id: 'PAY-01',
+        employeeId: 'EMP-01',
+        dianStatus: 'transmitido',
+        netPayCOP: 4500000,
+      });
+    });
+
+    const mgrDb = managerContext().firestore();
+    const hseqDb = testEnv.authenticatedContext('auth-hseq-payroll', {
+      email: 'hseq-pay@inteckno.com',
+      email_verified: true,
+      role: 'hseq',
+      active: true,
+      erpUserId: 'USR-HSEQ',
+    }).firestore();
+
+    // Post-approval immutability: cannot alter totalAmountCOP or revert gmApproved
+    await assertFails(updateDoc(doc(mgrDb, 'purchase_orders', 'PO-LOCKED'), { totalAmountCOP: 9999999 }));
+    await assertFails(updateDoc(doc(mgrDb, 'purchase_orders', 'PO-LOCKED'), { gmApproved: false }));
+    // Controlled logistics receipt transition IS allowed
     await assertSucceeds(
-      setDoc(doc(mgrDb, 'costMatrices', 'MAT-OK'), {
-        projectId: 'PRJ-01',
-        items: [{ id: 'ROW-1', description: 'Cable', plannedCost: 1000000 }],
+      updateDoc(doc(mgrDb, 'purchase_orders', 'PO-LOCKED'), {
+        status: 'received',
+        deliveryStatus: 'entregado',
+        physicalReceiptDone: true,
+        updatedAt: new Date().toISOString(),
       })
     );
+
+    // HSEQ must be strictly blocked from reading dian_payroll
+    await assertFails(getDoc(doc(hseqDb, 'dian_payroll', 'PAY-01')));
+
+    // Audit logs are strictly append-only (no update/delete)
+    const admDb = adminContext().firestore();
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'audit_logs', 'LOG-IMMUTABLE'), {
+        id: 'LOG-IMMUTABLE',
+        action: 'TEST',
+        performedByUserId: 'USR-01',
+      });
+    });
+    await assertFails(updateDoc(doc(admDb, 'audit_logs', 'LOG-IMMUTABLE'), { action: 'TAMPERED' }));
+    await assertFails(deleteDoc(doc(admDb, 'audit_logs', 'LOG-IMMUTABLE')));
   });
 
   it('enforces RBAC and isBaseGranularEntity on cable_inspections (EN 12927)', async () => {

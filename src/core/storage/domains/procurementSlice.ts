@@ -16,6 +16,7 @@ import { reportSyncError } from '../../services/syncErrorReporter';
 import { recordAuditEvent } from '../../services/auditService';
 import { saveStateToIdb } from '../idbStorage';
 import { checkThirdPartyCompliance } from '../../services/complianceGateService';
+import { approvePurchaseOrderAtomic } from '../../services/atomicDomainTransactions';
 import { createProcurementStockActions } from './procurementStockActions';
 import { createProcurementSupportActions } from './procurementSupportActions';
 import type { DueDiligenceRecord } from '../../../types/compliance';
@@ -403,33 +404,32 @@ export function createProcurementActions(deps: ErpSliceDeps) {
       gmApprovedAt: approvedAt,
     };
 
-    deps.setState((prev) => {
-      const nextPOs = prev.purchaseOrders.map((po) => (po.id === poId ? updatedPo : po));
-      syncModuleToCloud('procurement', {
-        purchaseOrders: nextPOs,
-        requisitions: prev.requisitions,
-        equipment: prev.equipment,
-        partners: prev.partners,
-        inventoryAuditLogs: prev.inventoryAuditLogs,
-        inventoryWriteOffs: prev.inventoryWriteOffs,
-      }, currentUser.id).catch((err) => reportSyncError('procurementSlice', err));
-      return { ...prev, purchaseOrders: nextPOs };
-    });
+    deps.setState((prev) => ({
+      ...prev,
+      purchaseOrders: prev.purchaseOrders.map((po) => (po.id === poId ? updatedPo : po)),
+    }));
 
-    upsertGranularDoc(GRANULAR_COLLECTIONS.purchaseOrders, updatedPo, currentUser.id).catch((err) =>
-      reportSyncError('procurementSlice', err)
-    );
-
-    recordAuditEvent({
-      action: 'po_approved',
-      module: 'compras',
-      performedByUserId: currentUser.id,
-      performedByName: currentUser.name,
-      targetEntityId: targetPo.orderNumber || poId,
-      details: `Visto Bueno de Gerencia General concedido por ${currentUser.name} para la orden ${targetPo.orderNumber || poId} por USD $${(targetPo.totalAmountUSD || 0).toLocaleString()}.`,
-      previousValue: targetPo.status || 'pending_gm_approval',
-      newValue: 'approved',
-    }).catch((err) => reportSyncError('procurementSlice', err));
+    // Transacción Atómica T2: Aprobación GM + Compromiso en Proyecto + Cost Item + Audit Log (sin doble escritura)
+    approvePurchaseOrderAtomic({
+      poId,
+      actorId: currentUser.id,
+      actorName: currentUser.name,
+      costItemId: targetPo.costMatrixItemId,
+    })
+      .then((res) => {
+        if (!res.ok) {
+          reportSyncError('procurementSlice:T2', new Error(res.userMessage));
+          // Reversión optimista en caso de rechazo de reglas/SoD en servidor
+          if (!res.retryable) {
+            deps.setState((prev) => ({
+              ...prev,
+              purchaseOrders: prev.purchaseOrders.map((po) => (po.id === poId ? targetPo : po)),
+            }));
+            deps.notify('urgent', 'Error al Aprobar OC', res.userMessage);
+          }
+        }
+      })
+      .catch((err) => reportSyncError('procurementSlice:T2', err));
 
     deps.notify('success', 'Visto Bueno Concedido', `La orden de compra fue autorizada por ${currentUser.name}.`);
   };

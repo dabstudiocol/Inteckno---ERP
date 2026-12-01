@@ -14,6 +14,7 @@ import {
 import { markEntityAsDeletedPermanent } from '../../services/firestoreSyncService';
 import { reportSyncError } from '../../services/syncErrorReporter';
 import { recordAuditEvent } from '../../services/auditService';
+import { approveTimesheetAtomic, approveExpenseAtomic } from '../../services/atomicDomainTransactions';
 import { createRemissionsActions } from './remissionsActions';
 import type { ErpSliceDeps } from '../erpStoreTypes';
 import type {
@@ -276,6 +277,22 @@ export function createOperationsActions(deps: ErpSliceDeps) {
 
   const approveTimesheet =
     (id: string) => {
+      const stateBefore = deps.getState();
+      const targetTsBefore = stateBefore.timesheets.find((t) => t.id === id);
+      const actor = stateBefore.currentUser;
+      if (!targetTsBefore || targetTsBefore.status === 'approved') return;
+      if (!actor?.id) {
+        deps.notify('urgent', 'Sesión Requerida', 'Debe iniciar sesión con un usuario autenticado para aprobar horas.');
+        return;
+      }
+      if (targetTsBefore.userId && targetTsBefore.userId === actor.id && actor.role !== 'admin_sistemas' && actor.role !== 'gerente_general') {
+        deps.notify('urgent', 'Segregación de Funciones (Maker-Checker)', 'No puedes aprobar tus propias horas radicadas.');
+        return;
+      }
+
+      let computedHourlyRateCOP = targetTsBefore.hourlyRateCOP || 0;
+      let computedLaborCOP = targetTsBefore.totalCostCOP || 0;
+
       deps.setState((prev) => {
         const targetTs = prev.timesheets.find((t) => t.id === id);
         if (!targetTs) return prev;
@@ -294,6 +311,8 @@ export function createOperationsActions(deps: ErpSliceDeps) {
         if (!hourlyRateCOP && employeeRecord?.baseSalaryCOP && employeeRecord.baseSalaryCOP > 0) {
           hourlyRateCOP = Math.round((employeeRecord.baseSalaryCOP * LABOR_BURDEN_FACTOR) / MONTHLY_LEGAL_HOURS);
         }
+        computedHourlyRateCOP = hourlyRateCOP;
+        computedLaborCOP = targetTs.totalCostCOP || ((targetTs.hours || 0) * hourlyRateCOP);
 
         // FASE 3: Desacoplamiento de Hojas de Horas hacia applyProjectCostEntry
         const updatedProjects = prev.projects.map((prj) => {
@@ -380,6 +399,25 @@ export function createOperationsActions(deps: ErpSliceDeps) {
           tasks: updatedTasks,
         };
       });
+      // Transacción Atómica T5 (Timesheet): timesheets + wbs_tasks + cost_items + project.aggregates + audit_logs
+      approveTimesheetAtomic({
+        timesheetId: id,
+        projectId: targetTsBefore.projectId,
+        taskId: targetTsBefore.taskId,
+        hours: targetTsBefore.hours || 0,
+        hourlyRateCOP: computedHourlyRateCOP,
+        totalCostCOP: computedLaborCOP,
+        workerUserId: targetTsBefore.userId,
+        workerName: targetTsBefore.userName,
+        date: targetTsBefore.date,
+        approverId: actor.id,
+        approverName: actor.name,
+      })
+        .then((res) => {
+          if (!res.ok) reportSyncError('operationsSlice:T5Timesheet', new Error(res.userMessage));
+        })
+        .catch((err) => reportSyncError('operationsSlice:T5Timesheet', err));
+
       // Publicación en EventBus persistente de dominio
       const targetTs = deps.getState().timesheets.find((t) => t.id === id);
       if (targetTs) {
@@ -459,10 +497,19 @@ export function createOperationsActions(deps: ErpSliceDeps) {
     (id: string) => {
       const exp = deps.getState().expenses.find((e) => e.id === id);
       const currentActor = deps.getState().currentUser;
-      if (exp && currentActor && exp.userId === currentActor.id && currentActor.role !== 'gerente_general') {
+      if (!currentActor?.id) {
+        deps.notify('urgent', 'Sesión Requerida', 'Debe iniciar sesión con un usuario autenticado para legalizar gastos.');
+        return;
+      }
+      if (exp && exp.userId === currentActor.id && currentActor.role !== 'gerente_general') {
         deps.notify('urgent', 'Violación SoD', 'Quien radicó el gasto no puede auto-legalizarlo.');
         return;
       }
+
+      const approverId = currentActor.id;
+      const approverName = currentActor.name;
+      const amountCOPForTx = exp ? convertCurrencyToCOP(exp.amount || 0, exp.currency) : 0;
+
       deps.setState((prev) => {
         const targetExp = prev.expenses.find((e) => e.id === id);
         if (!targetExp) return prev;
@@ -500,7 +547,7 @@ export function createOperationsActions(deps: ErpSliceDeps) {
                 costType: 'directo',
                 date: targetExp.date || new Date().toISOString().split('T')[0],
                 invoiceNumber: targetExp.invoiceNumber || '',
-                observations: `Radicado por ${targetExp.userName}. Aprobado por contabilidad (${currentUserName}).`,
+                observations: `Radicado por ${targetExp.userName}. Aprobado por contabilidad (${approverName}).`,
               });
               return res.project;
             }
@@ -508,15 +555,13 @@ export function createOperationsActions(deps: ErpSliceDeps) {
           });
         }
 
-        const currentUserId = deps.getState().currentUser?.id || 'USR-04';
-        const currentUserName = deps.getState().currentUser?.name || 'Clemencia García (USR-04)';
         return {
           ...prev,
-          expenses: prev.expenses.map((e) => (e.id === id ? { 
-            ...e, 
+          expenses: prev.expenses.map((e) => (e.id === id ? {
+            ...e,
             status: 'approved',
-            approvedBy: currentUserId,
-            approvedByName: currentUserName,
+            approvedBy: approverId,
+            approvedByName: approverName,
             approvedAt: new Date().toISOString(),
             costMatrixInjected: true,
           } : e)),
@@ -524,19 +569,22 @@ export function createOperationsActions(deps: ErpSliceDeps) {
         };
       });
 
-      // Huella Digital: Aprobación Contable de Gasto
-      const approverId = deps.getState().currentUser?.id || 'USR-04';
-      const approverName = deps.getState().currentUser?.name || 'Clemencia García (USR-04)';
-      recordAuditEvent({
-        action: 'expense_approved',
-        module: 'gastos',
-        performedByUserId: approverId,
-        performedByName: approverName,
-        targetEntityId: id,
-        details: `Aprobación y legalización contable de gasto ${id} por ${exp?.currency || 'COP'} ${(exp?.amount || 0).toLocaleString()} ejecutada por ${approverName}.`,
-        previousValue: 'pending',
-        newValue: 'approved',
-      }).catch((err) => reportSyncError('operationsSlice', err));
+      // Transacción Atómica T5 (Expense): expenses + cost_items + project.aggregates + audit_logs + validación período contable
+      approveExpenseAtomic({
+        expenseId: id,
+        projectId: exp?.projectId,
+        amountCOP: exp?.movementType === 'deposito' ? 0 : amountCOPForTx,
+        submitterUserId: exp?.userId,
+        submitterName: exp?.userName,
+        description: exp?.description,
+        date: exp?.date,
+        approverId,
+        approverName,
+      })
+        .then((res) => {
+          if (!res.ok) reportSyncError('operationsSlice:T5Expense', new Error(res.userMessage));
+        })
+        .catch((err) => reportSyncError('operationsSlice:T5Expense', err));
 
       if (exp && exp.movementType !== 'deposito') {
         const expCop = convertCurrencyToCOP(exp.amount || 0, exp.currency);

@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { Partner, Project } from '../../../types';
 import type { DueDiligenceRecord } from '../../../types/compliance';
-import { subscribeGranularCollection } from '../../../core/services/bloqueB2Repositories';
+import { subscribeComplianceDueDiligenceShared } from '../../../core/storage/slices/cloudGranularSync';
 import { checkThirdPartyCompliance } from '../../../core/services/complianceGateService';
 import { useErp } from '../../../core/storage/erpStore';
 import { formatCOP, formatUSD } from '../../../core/services/trmService';
@@ -61,10 +61,7 @@ export const QuoteComparisonModal: React.FC<Props> = ({
 
   useEffect(() => {
     if (!isOpen) return;
-    const unsub = subscribeGranularCollection<DueDiligenceRecord>(
-      'compliance_due_diligence',
-      setDueDiligenceRecords
-    );
+    const unsub = subscribeComplianceDueDiligenceShared(setDueDiligenceRecords);
     return () => unsub();
   }, [isOpen]);
 

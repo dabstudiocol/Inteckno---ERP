@@ -23,7 +23,7 @@ import {
 } from 'lucide-react';
 import { PurchaseOrder, Partner, Project } from '../../../types';
 import type { DueDiligenceRecord } from '../../../types/compliance';
-import { subscribeGranularCollection } from '../../../core/services/bloqueB2Repositories';
+import { subscribeComplianceDueDiligenceShared } from '../../../core/storage/slices/cloudGranularSync';
 import { useErp } from '../../../core/storage/erpStore';
 import { formatCOP, formatUSD } from '../../../core/services/trmService';
 import { PoDetailFinancesTab } from './PoDetailFinancesTab';
@@ -53,10 +53,7 @@ export const PurchaseOrderDetailDrawer: React.FC<Props> = ({
   const [dueDiligenceRecords, setDueDiligenceRecords] = useState<DueDiligenceRecord[]>([]);
 
   useEffect(() => {
-    const unsub = subscribeGranularCollection<DueDiligenceRecord>(
-      'compliance_due_diligence',
-      setDueDiligenceRecords
-    );
+    const unsub = subscribeComplianceDueDiligenceShared(setDueDiligenceRecords);
     return () => unsub();
   }, []);
 

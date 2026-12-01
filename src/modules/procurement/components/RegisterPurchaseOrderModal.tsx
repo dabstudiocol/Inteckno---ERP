@@ -3,7 +3,7 @@ import { useActiveCurrencies, useModuleCatalog } from '../../../core/services/mo
 import { ConfirmDeleteModal } from '../../../components/common/ConfirmDeleteModal';
 import { PurchaseOrder, Partner, Product, Project, InternalRequisition } from '../../../types';
 import type { DueDiligenceRecord } from '../../../types/compliance';
-import { subscribeGranularCollection } from '../../../core/services/bloqueB2Repositories';
+import { subscribeComplianceDueDiligenceShared } from '../../../core/storage/slices/cloudGranularSync';
 import { checkThirdPartyCompliance } from '../../../core/services/complianceGateService';
 import { formatCOP } from '../../../core/services/trmService';
 import { useErp } from '../../../core/storage/erpStore';
@@ -59,10 +59,7 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
 
   useEffect(() => {
     if (!isOpen) return;
-    const unsub = subscribeGranularCollection<DueDiligenceRecord>(
-      'compliance_due_diligence',
-      setDueDiligenceRecords
-    );
+    const unsub = subscribeComplianceDueDiligenceShared(setDueDiligenceRecords);
     return () => unsub();
   }, [isOpen]);
   const staffNames = React.useMemo(() => {

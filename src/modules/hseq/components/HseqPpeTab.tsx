@@ -2,8 +2,8 @@ import React, { useState, useMemo, useEffect } from 'react';
 import {
   subscribeGranularCollection,
   saveGranularRecord,
-  recordKardexAndStockAtomic,
 } from '../../../core/services/bloqueB2Repositories';
+import { deliverPpeAtomic } from '../../../core/services/atomicDomainTransactions';
 import { HardHat, Shirt, FileCheck2, AlertTriangle, CheckCircle2, Plus } from 'lucide-react';
 import { useErp } from '../../../core/storage/erpStore';
 import { Warehouse } from '../../../types';
@@ -165,44 +165,35 @@ export const HseqPpeTab: React.FC = () => {
     const actId = `ppe-${Date.now()}`;
     setSubmitting(true);
     try {
-      // Orden transaccional estricto: primero descontar inventario atómicamente
-      await recordKardexAndStockAtomic({
+      // Transacción Atómica T7: erp_products + stock_balances + erp_kardex + ppe_deliveries + audit_logs
+      const res = await deliverPpeAtomic({
+        actId,
         warehouseId: actWarehouseId,
-        sku: selectedProduct.sku,
         productId: selectedProduct.id,
+        sku: selectedProduct.sku,
         productName: selectedProduct.name,
-        deltaQty: -actQty,
-        type: 'ENTREGA_DOTACION_EPP',
-        referenceId: actId,
-        actorName: currentUser?.name || 'Coordinador HSEQ',
-        actorUserId: currentUser?.id,
-      });
-
-      const next: PpeDeliveryAct = {
-        id: actId,
+        quantity: actQty,
         employeeId: actEmpId,
         employeeName: actEmpName.trim(),
         category: actCat,
-        itemName: `${selectedProduct.sku} - ${selectedProduct.name} (x${actQty})`,
-        ...(actSerial.trim() ? { serial: actSerial.trim() } : {}),
+        serial: actSerial.trim() || undefined,
         lifeMonths: actLife || 12,
         deliveredAt: new Date().toISOString().slice(0, 10),
-        signatureConfirmed: true,
-      };
-      await saveGranularRecord(
-        'ppe_deliveries',
-        next,
-        currentUser?.name || 'Coordinador HSEQ',
-        'ENTREGA_DOTACION_EPP',
-        currentUser?.id
-      );
+        actorId: currentUser?.id || 'system',
+        actorName: currentUser?.name || 'Coordinador HSEQ',
+      });
+
+      if (!res.ok) {
+        notify('urgent', 'Bloqueo Inventario EPP', res.userMessage);
+        return;
+      }
 
       setActEmpId('');
       setActEmpName('');
       setActProductId('');
       setActQty(1);
       setActSerial('');
-      notify('success', 'Acta EPP / Dotación', 'Stock descontado en Kardex y acta firmada en la nube.');
+      notify('success', 'Acta EPP / Dotación', 'Stock descontado atómicamente en inventario/Kardex y acta firmada en la nube.');
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Error descontando inventario para entrega de EPP.';
       notify('urgent', 'Bloqueo Inventario EPP', msg);
