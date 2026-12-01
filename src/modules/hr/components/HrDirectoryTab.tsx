@@ -75,7 +75,13 @@ export const HrDirectoryTab: React.FC = () => {
 
   const filteredEmployees = useMemo(() => {
     const q = empSearch.trim().toLowerCase();
+    const seen = new Set<string>();
     return employees.filter((e) => {
+      const dedupKey = (e.documentId || e.email || e.id || '').trim().toLowerCase();
+      if (dedupKey) {
+        if (seen.has(dedupKey)) return false;
+        seen.add(dedupKey);
+      }
       const matchSearch =
         !q ||
         e.name.toLowerCase().includes(q) ||

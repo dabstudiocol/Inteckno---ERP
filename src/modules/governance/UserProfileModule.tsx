@@ -335,9 +335,9 @@ export const UserProfileModule: React.FC = () => {
   const [nationalId, setNationalId] = useState(currentUser?.nationalId || (currentUser as any)?.cedula || '');
   const [email, setEmail] = useState(currentUser?.email || '');
   const [phone, setPhone] = useState(currentUser?.phone || '');
-  const [birthDate, setBirthDate] = useState(currentUser?.birthDate || '1990-01-01');
-  const [bloodType, setBloodType] = useState(currentUser?.bloodType || 'O+');
-  const [city, setCity] = useState(currentUser?.city || 'Medellín, Antioquia');
+  const [birthDate, setBirthDate] = useState(currentUser?.birthDate || '');
+  const [bloodType, setBloodType] = useState(currentUser?.bloodType || '');
+  const [city, setCity] = useState(currentUser?.city || '');
   const [address, setAddress] = useState(currentUser?.address || '');
   const [emergencyContactName, setEmergencyContactName] = useState(currentUser?.emergencyContactName || '');
   const [emergencyContactPhone, setEmergencyContactPhone] = useState(currentUser?.emergencyContactPhone || '');
@@ -527,9 +527,9 @@ export const UserProfileModule: React.FC = () => {
       setNationalId(currentUser.nationalId || (currentUser as any)?.cedula || '');
       setEmail(currentUser.email || '');
       setPhone(currentUser.phone || '');
-      setBirthDate(currentUser.birthDate || '1990-01-01');
-      setBloodType(currentUser.bloodType || 'O+');
-      setCity(currentUser.city || 'Medellín, Antioquia');
+      setBirthDate(currentUser.birthDate || '');
+      setBloodType(currentUser.bloodType || '');
+      setCity(currentUser.city || '');
       setAddress(currentUser.address || '');
       setEmergencyContactName(currentUser.emergencyContactName || '');
       setEmergencyContactPhone(currentUser.emergencyContactPhone || '');
