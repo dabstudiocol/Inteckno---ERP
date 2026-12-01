@@ -514,12 +514,20 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const deletedChatIdsRef = useRef<Set<string>>(new Set<string>());
   // Suscriptor perezoso por dominio activo (evita abrir 22 listeners globales al iniciar sesión)
   const ensureDomainSubscribedRef = useRef<((domain: ErpDomainSliceKey) => void) | null>(null);
-  // Caja negra de cierre de sesión: registra motivo exacto en consola y sessionStorage
+  // Caja negra cronológica de cierre de sesión: guarda historial sin sobrescribir el primer evento
   const recordAuthExit = (reason: string) => {
     console.error('[AUTH-EXIT]', reason, new Error().stack);
     try {
       if (typeof sessionStorage !== 'undefined') {
-        sessionStorage.setItem('inteckno_last_auth_exit', reason);
+        const nowTime = new Date().toLocaleTimeString('es-CO', { hour12: false });
+        const entry = `[${nowTime}] ${reason}`;
+        const prevRaw = sessionStorage.getItem('inteckno_auth_exit_trace');
+        const prevList: string[] = prevRaw ? JSON.parse(prevRaw) : [];
+        const nextList = [...(Array.isArray(prevList) ? prevList : []), entry].slice(-5);
+        sessionStorage.setItem('inteckno_auth_exit_trace', JSON.stringify(nextList));
+        if (!sessionStorage.getItem('inteckno_last_auth_exit')) {
+          sessionStorage.setItem('inteckno_last_auth_exit', reason);
+        }
       }
     } catch {}
   };
