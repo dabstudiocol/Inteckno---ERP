@@ -1253,32 +1253,52 @@ export async function handleSanitizeSpanishV3(req: Request, res: Response): Prom
     }
 
     const adminUid = 'lQdysxk9MbfhAauTsEf2eBEOK8T2';
-    const foto = String(restoredColData.fotoUrl || restoredColData.photoUrl || '');
-    await db.collection('colaboradores').doc('COL-1034986228').set(
-      {
-        id: 'COL-1034986228',
-        usuarioAuthUid: adminUid,
-        cedula: '1034986228',
-        nombre: String(restoredColData.nombre || restoredColData.name || 'Sistemas Inteckno'),
-        correo: 'sistemas@inteckno.com',
-        telefono: String(restoredColData.telefono || restoredColData.phone || ''),
-        ...(foto ? { fotoUrl: foto, photoUrl: foto } : {}),
-        colorAvatar: String(restoredColData.colorAvatar || restoredColData.avatarColor || '#19679E'),
-        direccion: String(restoredColData.direccion || restoredColData.address || ''),
-        ciudad: String(restoredColData.ciudad || restoredColData.city || ''),
-        fechaNacimiento: String(restoredColData.fechaNacimiento || restoredColData.birthDate || ''),
-        grupoSanguineo: String(restoredColData.grupoSanguineo || restoredColData.bloodType || ''),
-        cargo: 'Administrador de Sistemas & TI',
-        area: 'Sistemas y Tecnología',
-        tipoContrato: 'medio_tiempo',
-        salario: 1200000,
-        contactoEmergenciaNombre: String(restoredColData.contactoEmergenciaNombre || restoredColData.emergencyContactName || ''),
-        contactoEmergenciaTelefono: String(restoredColData.contactoEmergenciaTelefono || restoredColData.emergencyContactPhone || ''),
-        activo: true,
-        actualizadoEn: now,
+    const existingColSnap = await db.collection('colaboradores').doc('COL-1034986228').get().catch(() => null);
+    const existingCol = existingColSnap?.exists ? (existingColSnap.data() as Record<string, unknown>) : {};
+    const firstNonEmpty = (...vals: unknown[]): string => {
+      for (const v of vals) {
+        if (typeof v === 'string' && v.trim() !== '') return v.trim();
+      }
+      return '';
+    };
+    const foto = firstNonEmpty(existingCol.fotoUrl, existingCol.photoUrl, restoredColData.fotoUrl, restoredColData.photoUrl);
+    const cleanColaboradorDoc = {
+      id: 'COL-1034986228',
+      usuarioAuthUid: adminUid,
+      cedula: '1034986228',
+      nombre: firstNonEmpty(existingCol.nombre, existingCol.name, restoredColData.nombre, restoredColData.name, 'Sistemas Inteckno'),
+      correo: 'sistemas@inteckno.com',
+      telefono: firstNonEmpty(existingCol.telefono, existingCol.phone, restoredColData.telefono, restoredColData.phone),
+      fotoUrl: foto,
+      colorAvatar: firstNonEmpty(existingCol.colorAvatar, existingCol.avatarColor, restoredColData.colorAvatar, restoredColData.avatarColor, '#E7FA70'),
+      direccion: firstNonEmpty(existingCol.direccion, existingCol.address, restoredColData.direccion, restoredColData.address),
+      ciudad: firstNonEmpty(existingCol.ciudad, existingCol.city, restoredColData.ciudad, restoredColData.city),
+      fechaNacimiento: firstNonEmpty(existingCol.fechaNacimiento, existingCol.birthDate, restoredColData.fechaNacimiento, restoredColData.birthDate),
+      grupoSanguineo: firstNonEmpty(existingCol.grupoSanguineo, existingCol.bloodType, restoredColData.grupoSanguineo, restoredColData.bloodType),
+      cargo: 'Administrador de Sistemas & TI',
+      area: 'Sistemas y Tecnología',
+      tipoContrato: 'medio_tiempo',
+      salario: 1200000,
+      factorPrestacional: 1.52,
+      contactoEmergenciaNombre: firstNonEmpty(existingCol.contactoEmergenciaNombre, existingCol.emergencyContact, existingCol.emergencyContactName, restoredColData.contactoEmergenciaNombre, restoredColData.emergencyContact, restoredColData.emergencyContactName),
+      contactoEmergenciaTelefono: firstNonEmpty(existingCol.contactoEmergenciaTelefono, existingCol.emergencyPhone, existingCol.emergencyContactPhone, restoredColData.contactoEmergenciaTelefono, restoredColData.emergencyPhone, restoredColData.emergencyContactPhone),
+      trabajoAlturas: Boolean(existingCol.trabajoAlturas ?? existingCol.canWorkHeights ?? false),
+      estadoHseq: 'vigente',
+      venceHseq: '2030-12-31',
+      examenMedicoEstado: 'vigente',
+      examenMedicoVence: '2027-12-31',
+      certificaciones: Array.isArray(existingCol.certificaciones) ? existingCol.certificaciones : (Array.isArray(existingCol.certifications) ? existingCol.certifications : []),
+      competencias: ['Seguridad TI & RBAC', 'ERP Cloud Master', 'Gestión de Identidades'],
+      consentimientoDatos: {
+        aceptado: true,
+        fechaAceptacion: '2026-01-15T08:00:00Z',
+        versionPolitica: 'v2026.1 - Ley 1581 de 2012',
       },
-      { merge: true }
-    );
+      activo: true,
+      creadoEn: firstNonEmpty(existingCol.creadoEn, existingCol.createdAt, '2026-12-01T18:34:05.803Z'),
+      actualizadoEn: now,
+    };
+    await db.collection('colaboradores').doc('COL-1034986228').set(cleanColaboradorDoc);
     await db.collection('usuarios').doc(adminUid).set(
       {
         uid: adminUid,
