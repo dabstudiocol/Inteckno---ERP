@@ -908,6 +908,82 @@ export async function handleMigrateToSpanishV3(req: Request, res: Response): Pro
     ];
 
     const counts: Record<string, number> = {};
+
+    // Paso 2: Fusión y deduplicación SSOT de colaborador/usuario
+    const [usersSnap, employeesSnap, backupsSnap] = await Promise.all([
+      db.collection('users').get().catch(() => null),
+      db.collection('employees').get().catch(() => null),
+      db.collection('erp_backups').orderBy('createdAt', 'desc').limit(1).get().catch(() => null),
+    ]);
+    const latestBackupUsers: Array<Record<string, unknown>> =
+      backupsSnap && !backupsSnap.empty && Array.isArray(backupsSnap.docs[0].data()?.users)
+        ? (backupsSnap.docs[0].data().users as Array<Record<string, unknown>>)
+        : [];
+
+    let colaboradoresMigrados = 0;
+    let usuariosMigrados = 0;
+    const seenColIds = new Set<string>();
+
+    for (const uDoc of usersSnap?.docs || []) {
+      const uData = { ...(uDoc.data() as Record<string, unknown>) };
+      delete uData.password;
+      const emailLower = String(uData.email || '').toLowerCase().trim();
+      const empMatch = (employeesSnap?.docs || []).find((e) => {
+        const ed = e.data() || {};
+        return (
+          (uData.nationalId && String(ed.cedula || ed.nationalId || '') === String(uData.nationalId)) ||
+          (emailLower && String(ed.email || '').toLowerCase().trim() === emailLower)
+        );
+      });
+      const empData = empMatch ? (empMatch.data() as Record<string, unknown>) : {};
+      const backupMatch = latestBackupUsers.find(
+        (bu) => String(bu.email || '').toLowerCase().trim() === emailLower || bu.id === uDoc.id
+      );
+
+      const cedulaRaw = String(empData.cedula || empData.nationalId || uData.nationalId || '').replace(/[^0-9A-Za-z]/g, '');
+      const colId = cedulaRaw ? `COL-${cedulaRaw}` : `COL-${uDoc.id}`;
+      const photoUrl = String(empData.photoUrl || uData.photoUrl || backupMatch?.photoUrl || '');
+
+      if (!dryRun && !seenColIds.has(colId)) {
+        seenColIds.add(colId);
+        await db.collection('colaboradores').doc(colId).set(
+          {
+            ...uData,
+            ...empData,
+            id: colId,
+            cedula: cedulaRaw || String(uData.nationalId || ''),
+            correo: emailLower,
+            email: emailLower,
+            fotoUrl: photoUrl || undefined,
+            photoUrl: photoUrl || undefined,
+            usuarioAuthUid: uDoc.id,
+            updatedAt: now,
+          },
+          { merge: true }
+        );
+        colaboradoresMigrados += 1;
+      }
+
+      if (!dryRun) {
+        await db.collection('usuarios').doc(uDoc.id).set(
+          {
+            ...uData,
+            id: uDoc.id,
+            colaboradorId: colId,
+            correo: emailLower,
+            email: emailLower,
+            photoUrl: photoUrl || undefined,
+            updatedAt: now,
+          },
+          { merge: true }
+        );
+        usuariosMigrados += 1;
+      }
+    }
+    counts.colaboradores = dryRun ? (usersSnap?.size || 0) : colaboradoresMigrados;
+    counts.usuarios = dryRun ? (usersSnap?.size || 0) : usuariosMigrados;
+
+    // Paso 3: Traslado a colecciones en español
     for (const m of collectionMap) {
       const snap = await db.collection(m.from).get().catch(() => null);
       counts[m.to] = snap?.size || 0;

@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { getStoredTRM } from '../services/trmService';
+import { mergeUsuarioYColaborador } from '../services/spanishSchemaV3';
 import { getProjectTaxRate } from '../services/taxService';
 import { getLaborRates } from '../services/moduleConfigService';
 import { reconcileProjectAnalyticalCosts, applyProjectCostEntry } from '../services/projectFinancialEngine';
@@ -677,15 +678,12 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                     : undefined;
                   const best = byId || byEmail;
                   if (!best) return curr;
-                  return {
-                    ...curr,
-                    ...best,
-                    photoUrl: best.photoUrl || curr.photoUrl,
-                    position: best.position || curr.position,
-                    department: best.department || curr.department,
-                    phone: best.phone || curr.phone,
-                    professionalProfile: best.professionalProfile || curr.professionalProfile,
-                  };
+                  const empMatch = (prev.employees || []).find(
+                    (emp) =>
+                      (best.employeeId && emp.id === best.employeeId) ||
+                      (best.email && emp.email && emp.email.toLowerCase().trim() === best.email.toLowerCase().trim())
+                  );
+                  return mergeUsuarioYColaborador({ ...curr, ...best }, empMatch);
                 })(),
               };
             });

@@ -657,6 +657,42 @@ export const OpeningBalancesWizardModule: React.FC = () => {
     }
   };
 
+  const [isRunningMigrationV3, setIsRunningMigrationV3] = useState(false);
+  const [migrationV3Counts, setMigrationV3Counts] = useState<Record<string, number> | null>(null);
+
+  const handleRunMigrationV3 = async (dryRun: boolean) => {
+    setIsRunningMigrationV3(true);
+    try {
+      const { getFirebaseAuth } = await import('../../core/services/firebaseClient');
+      const token = await getFirebaseAuth()?.currentUser?.getIdToken().catch(() => null);
+      const resp = await fetch('/api/v1/admin/migrate-to-spanish-v3', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ dryRun }),
+      });
+      const data = await resp.json().catch(() => ({ ok: false, error: 'Respuesta inválida' }));
+      if (resp.ok && data.ok) {
+        setMigrationV3Counts(data.counts || null);
+        notify(
+          'success',
+          dryRun ? 'Simulación Español V3 Completada' : 'Migración a Español V3 Completada',
+          dryRun
+            ? `Dry Run V3 listo (${Object.keys(data.counts || {}).length} colecciones auditadas).`
+            : `Base de datos migrada a Español V3 con respaldo ${data.backupId}.`
+        );
+      } else {
+        notify('urgent', 'Error en Migración Español V3', data.error || 'No se pudo completar la migración V3.');
+      }
+    } catch (err: any) {
+      notify('urgent', 'Error en Migración Español V3', err?.message || 'Error de red.');
+    } finally {
+      setIsRunningMigrationV3(false);
+    }
+  };
+
   const handleRunMigrationV2 = async (dryRun: boolean) => {
     setIsRunningMigration(true);
     try {
@@ -1727,8 +1763,44 @@ export const OpeningBalancesWizardModule: React.FC = () => {
                   <Play size={14} />
                   <span>{isRunningMigration ? 'Ejecutando...' : 'Ejecutar Migración Segura'}</span>
                 </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleRunMigrationV3(true)}
+                  disabled={isRunningMigrationV3}
+                  className="px-3.5 py-2 rounded-full bg-[#323640] hover:bg-[#3E4350] text-[#6EE7B7] text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 border-none shadow-none"
+                >
+                  <RefreshCw size={14} className={isRunningMigrationV3 ? 'animate-spin' : ''} />
+                  <span>Simular Migración Español V3 (Dry Run)</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleRunMigrationV3(false)}
+                  disabled={isRunningMigrationV3}
+                  className="px-4 py-2 rounded-full bg-[#059669] hover:bg-[#10B981] text-[#FFFFFF] text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 border-none shadow-none"
+                >
+                  <Play size={14} />
+                  <span>{isRunningMigrationV3 ? 'Migrando V3...' : 'Migrar Base de Datos a Español V3'}</span>
+                </button>
               </div>
             </div>
+
+            {migrationV3Counts && (
+              <div className="p-3 rounded-xl bg-[#23262C] border border-[rgba(16,185,129,0.25)]">
+                <div className="text-[11px] font-bold text-[#6EE7B7] mb-2">
+                  Conteo Esquema Español V3 ({Object.keys(migrationV3Counts).length} colecciones)
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+                  {Object.entries(migrationV3Counts).map(([col, count]) => (
+                    <div key={col} className="flex items-center justify-between px-2 py-1 rounded-lg bg-[#1B1E24]">
+                      <span className="font-mono text-[#D1D5DB] truncate">{col}</span>
+                      <span className="font-bold text-[#FFFFFF]">{count}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {migrationReport?.ok && migrationReport.summary && (
               <div className="space-y-3">
