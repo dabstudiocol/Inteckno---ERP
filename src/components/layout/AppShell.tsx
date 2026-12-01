@@ -646,18 +646,23 @@ export const AppShell: React.FC<AppShellProps> = ({
                 className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer hover:opacity-95 transition-opacity"
                 title="Configurar y ver mi perfil / MFA"
               >
-                {currentUser.photoUrl ? (
+                {currentUser.photoUrl || (currentUser.avatar && (currentUser.avatar.startsWith('http') || currentUser.avatar.startsWith('data:'))) ? (
                   <img
-                    src={currentUser.photoUrl}
+                    src={currentUser.photoUrl || currentUser.avatar}
                     alt={currentUser.name}
-                    className="w-9 h-9 rounded-full object-cover shrink-0 ring-1 ring-gray-700"
+                    className="w-10 h-10 rounded-full object-cover shrink-0 ring-1 ring-gray-700"
                   />
                 ) : (
                   <div
-                    className="w-9 h-9 rounded-full text-[#18181B] text-xs font-black flex items-center justify-center shrink-0 ring-1 ring-black/5"
-                    style={{ backgroundColor: currentUser.avatarColor || '#E5F972' }}
+                    className="w-10 h-10 rounded-full bg-[#19679E] text-[#FFFFFF] text-sm font-bold flex items-center justify-center shrink-0"
                   >
-                    {currentUser.avatar}
+                    {(currentUser.name || 'US')
+                      .trim()
+                      .split(/\s+/)
+                      .slice(0, 2)
+                      .map((p) => p[0] || '')
+                      .join('')
+                      .toUpperCase() || 'US'}
                   </div>
                 )}
                 <div className="min-w-0 flex-1">
@@ -667,9 +672,14 @@ export const AppShell: React.FC<AppShellProps> = ({
                   >
                     {currentUser.name}
                   </div>
-                  <div className="text-[11px] font-medium text-[#9CA3AF] truncate mt-0.5" title={currentUser.roleLabel}>
-                    {currentUser.roleLabel}
+                  <div className="text-[11px] font-medium text-[#9CA3AF] truncate mt-0.5" title={currentUser.position || currentUser.roleLabel}>
+                    {currentUser.position || currentUser.roleLabel}
                   </div>
+                  {(currentUser.email || currentUser.department) && (
+                    <div className="text-[10px] text-[#6E7480] truncate" title={currentUser.email || currentUser.department}>
+                      {currentUser.email || currentUser.department}
+                    </div>
+                  )}
                 </div>
               </button>
 
@@ -690,18 +700,23 @@ export const AppShell: React.FC<AppShellProps> = ({
                 className="cursor-pointer"
                 title={`${currentUser.name} • Ver mi perfil`}
               >
-                {currentUser.photoUrl ? (
+                {currentUser.photoUrl || (currentUser.avatar && (currentUser.avatar.startsWith('http') || currentUser.avatar.startsWith('data:'))) ? (
                   <img
-                    src={currentUser.photoUrl}
+                    src={currentUser.photoUrl || currentUser.avatar}
                     alt={currentUser.name}
-                    className="w-9 h-9 rounded-2xl object-cover"
+                    className="w-10 h-10 rounded-full object-cover shrink-0"
                   />
                 ) : (
                   <div
-                    className="w-9 h-9 rounded-2xl text-[#23262C] text-xs font-black flex items-center justify-center"
-                    style={{ backgroundColor: currentUser.avatarColor || '#DDFF55' }}
+                    className="w-10 h-10 rounded-full bg-[#19679E] text-[#FFFFFF] text-sm font-bold flex items-center justify-center shrink-0"
                   >
-                    {currentUser.avatar}
+                    {(currentUser.name || 'US')
+                      .trim()
+                      .split(/\s+/)
+                      .slice(0, 2)
+                      .map((p) => p[0] || '')
+                      .join('')
+                      .toUpperCase() || 'US'}
                   </div>
                 )}
               </button>

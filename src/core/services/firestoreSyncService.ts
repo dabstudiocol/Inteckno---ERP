@@ -174,33 +174,95 @@ export async function loadUserByEmailFromCloud(email: string): Promise<User | nu
   const db = getFirebaseDb();
   if (!db) return null;
   try {
-    // 1. Consultar perfil real por UID de Firebase Auth si coincide el usuario actual
     const auth = getFirebaseAuth();
     const fbUser = auth?.currentUser;
-    if (fbUser && fbUser.email?.toLowerCase().trim() === cleanEmail) {
-      const byUidSnap = await getDoc(doc(db, 'users', fbUser.uid)).catch(() => null);
-      if (byUidSnap && byUidSnap.exists()) {
-        const raw = { ...(byUidSnap.data() as Record<string, unknown>) };
-        delete raw.password;
-        const u = raw as unknown as User & { isDeleted?: boolean };
-        if (!u.isDeleted && (u.id || byUidSnap.id)) {
-          return { ...u, id: u.id || byUidSnap.id };
-        }
-      }
-    }
+    const isCurrentAuthUser = Boolean(fbUser && fbUser.email?.toLowerCase().trim() === cleanEmail);
 
-    // 2. Consultar perfil real por email en colección users (minúsculas o tal cual)
-    let snap = await getDocs(query(collection(db, 'users'), where('email', '==', cleanEmail), limit(1)));
-    if (snap.empty && email.trim() !== cleanEmail) {
-      snap = await getDocs(query(collection(db, 'users'), where('email', '==', email.trim()), limit(1)));
+    // 1. Consultar en paralelo: doc por UID + docs por email (minúsculas y original)
+    const [byUidSnap, snapLower, snapTrimmed] = await Promise.all([
+      isCurrentAuthUser && fbUser ? getDoc(doc(db, 'users', fbUser.uid)).catch(() => null) : Promise.resolve(null),
+      getDocs(query(collection(db, 'users'), where('email', '==', cleanEmail))).catch(() => null),
+      email.trim() !== cleanEmail
+        ? getDocs(query(collection(db, 'users'), where('email', '==', email.trim()))).catch(() => null)
+        : Promise.resolve(null),
+    ]);
+
+    const candidateDocs: Array<{ id: string; data: Record<string, unknown> }> = [];
+    const seenIds = new Set<string>();
+    const pushDoc = (id: string, data: Record<string, unknown> | undefined) => {
+      if (!data || seenIds.has(id)) return;
+      const clean = { ...data };
+      delete clean.password;
+      if ((clean as { isDeleted?: boolean }).isDeleted) return;
+      seenIds.add(id);
+      candidateDocs.push({ id, data: clean });
+    };
+
+    if (byUidSnap && byUidSnap.exists()) {
+      pushDoc(byUidSnap.id, byUidSnap.data() as Record<string, unknown>);
     }
-    if (!snap.empty) {
-      const raw = { ...(snap.docs[0].data() as Record<string, unknown>) };
-      delete raw.password;
-      const u = raw as unknown as User & { isDeleted?: boolean };
-      if (!u.isDeleted && (u.id || snap.docs[0].id)) {
-        return { ...u, id: u.id || snap.docs[0].id };
+    snapLower?.docs.forEach((d) => pushDoc(d.id, d.data() as Record<string, unknown>));
+    snapTrimmed?.docs.forEach((d) => pushDoc(d.id, d.data() as Record<string, unknown>));
+
+    if (candidateDocs.length > 0) {
+      const uidDoc = isCurrentAuthUser && fbUser ? candidateDocs.find((d) => d.id === fbUser.uid) : undefined;
+      const richDoc =
+        candidateDocs.find((d) => Boolean(d.data.photoUrl) || Boolean(d.data.position) || Boolean(d.data.professionalProfile)) ||
+        candidateDocs.find((d) => d.id !== fbUser?.uid) ||
+        candidateDocs[0];
+
+      const base = uidDoc?.data || {};
+      const hist = richDoc?.data || {};
+      const pick = <T,>(a: T | undefined, b: T | undefined): T | undefined => {
+        if (typeof a === 'string') return (a.trim() ? a : b) as T | undefined;
+        if (Array.isArray(a)) return (a.length > 0 ? a : b) as T | undefined;
+        return a !== undefined && a !== null ? a : b;
+      };
+
+      const merged: User = {
+        ...(hist as unknown as User),
+        ...(base as unknown as User),
+        id: (isCurrentAuthUser && fbUser ? fbUser.uid : undefined) || String(base.id || hist.id || richDoc.id),
+        email: cleanEmail,
+        name: String(pick(hist.name as string, base.name as string) || 'Usuario Inteckno'),
+        role: (base.role || hist.role || (cleanEmail === 'sistemas@inteckno.com' ? 'admin_sistemas' : 'tecnico_stc')) as UserRole,
+        roleLabel: String(pick(base.roleLabel as string, hist.roleLabel as string) || ''),
+        position: pick(hist.position as string, base.position as string),
+        department: String(pick(hist.department as string, base.department as string) || ''),
+        departmentId: pick(hist.departmentId as string, base.departmentId as string),
+        phone: String(pick(hist.phone as string, base.phone as string) || ''),
+        photoUrl: pick(hist.photoUrl as string, base.photoUrl as string),
+        avatar: String(pick(hist.avatar as string, base.avatar as string) || ''),
+        birthDate: pick(hist.birthDate as string, base.birthDate as string),
+        bloodType: pick(hist.bloodType as string, base.bloodType as string),
+        address: pick(hist.address as string, base.address as string),
+        city: pick(hist.city as string, base.city as string),
+        nationalId: pick(hist.nationalId as string, base.nationalId as string),
+        employeeId: pick(hist.employeeId as string, base.employeeId as string),
+        jobPositionId: pick(hist.jobPositionId as string, base.jobPositionId as string),
+        linkedInUrl: pick(hist.linkedInUrl as string, base.linkedInUrl as string),
+        emergencyContactName: pick(hist.emergencyContactName as string, base.emergencyContactName as string),
+        emergencyContactPhone: pick(hist.emergencyContactPhone as string, base.emergencyContactPhone as string),
+        competencies: (pick(hist.competencies as string[], base.competencies as string[]) || []) as string[],
+        verifiedSkills: pick(hist.verifiedSkills as User['verifiedSkills'], base.verifiedSkills as User['verifiedSkills']),
+        certifications: (pick(hist.certifications as User['certifications'], base.certifications as User['certifications']) || []) as User['certifications'],
+        professionalProfile: pick(hist.professionalProfile as User['professionalProfile'], base.professionalProfile as User['professionalProfile']),
+        jobPosition: pick(hist.jobPosition as User['jobPosition'], base.jobPosition as User['jobPosition']),
+        preferences: pick(hist.preferences as User['preferences'], base.preferences as User['preferences']),
+        isActive: base.isActive !== false && hist.isActive !== false,
+        accountStatus: (base.accountStatus || hist.accountStatus || 'activa') as User['accountStatus'],
+      };
+
+      // Si el stub por UID no tenía photoUrl/position y la fusión aportó datos reales, persistir en users/{uid}
+      if (isCurrentAuthUser && fbUser && (!base.photoUrl && merged.photoUrl || !base.position && merged.position)) {
+        setDoc(
+          doc(db, 'users', fbUser.uid),
+          stripUndefinedDeep({ ...merged, authUid: fbUser.uid, updatedAt: new Date().toISOString() }),
+          { merge: true }
+        ).catch(() => {});
       }
+
+      return merged;
     }
 
     // 3. Fallback determinista por Custom Claims de Firebase Auth, user_roles_by_email o superadmin bootstrap

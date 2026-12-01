@@ -668,10 +668,25 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                     !isEntityDeletedPermanent(emp.id, emp.email) &&
                     !isEntityDeletedPermanent(emp.userId)
                 ),
-                currentUser:
-                  (prev.currentUser?.id && mergedUsers.find((u) => u.id === prev.currentUser?.id)) ||
-                  prev.currentUser ||
-                  mergedUsers[0],
+                currentUser: (() => {
+                  const curr = prev.currentUser;
+                  if (!curr) return mergedUsers[0];
+                  const byId = curr.id ? mergedUsers.find((u) => u.id === curr.id) : undefined;
+                  const byEmail = curr.email
+                    ? mergedUsers.find((u) => u.email?.toLowerCase().trim() === curr.email?.toLowerCase().trim() && (u.photoUrl || u.position))
+                    : undefined;
+                  const best = byId || byEmail;
+                  if (!best) return curr;
+                  return {
+                    ...curr,
+                    ...best,
+                    photoUrl: best.photoUrl || curr.photoUrl,
+                    position: best.position || curr.position,
+                    department: best.department || curr.department,
+                    phone: best.phone || curr.phone,
+                    professionalProfile: best.professionalProfile || curr.professionalProfile,
+                  };
+                })(),
               };
             });
           }, cloudProfile.role);

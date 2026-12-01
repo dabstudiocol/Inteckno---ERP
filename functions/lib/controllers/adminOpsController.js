@@ -223,34 +223,71 @@ async function handleSyncClaims(req, res) {
             res.status(403).json({ ok: false, error: 'Solo admin_sistemas puede sincronizar claims de otro usuario.' });
             return;
         }
-        let uDoc = null;
-        if (req.firebaseUser?.uid && targetEmail === callerEmail) {
-            const byUid = await db.collection('users').doc(req.firebaseUser.uid).get();
-            if (byUid.exists)
-                uDoc = byUid;
+        const byUid = req.firebaseUser?.uid && targetEmail === callerEmail
+            ? await db.collection('users').doc(req.firebaseUser.uid).get()
+            : null;
+        const byEmailSnap = await db.collection('users').where('email', '==', targetEmail).get();
+        const allDocs = [];
+        if (byUid?.exists)
+            allDocs.push(byUid);
+        for (const d of byEmailSnap.docs) {
+            if (!allDocs.some((existing) => existing.id === d.id)) {
+                allDocs.push(d);
+            }
         }
-        if (!uDoc) {
-            const snap = await db.collection('users').where('email', '==', targetEmail).limit(1).get();
-            if (!snap.empty)
-                uDoc = snap.docs[0];
+        let uDoc = byUid?.exists ? byUid : (allDocs[0] || null);
+        let mergedRichData = {};
+        if (allDocs.length > 0) {
+            const richDoc = allDocs.find((d) => {
+                const data = d.data() || {};
+                return Boolean(data.photoUrl || data.position || data.professionalProfile);
+            });
+            if (richDoc) {
+                mergedRichData = { ...(richDoc.data() || {}) };
+                delete mergedRichData.password;
+            }
+        }
+        // Si ningún doc en users tiene photoUrl, revisar el snapshot más reciente de erp_backups
+        if (!mergedRichData.photoUrl) {
+            try {
+                const backupSnap = await db.collection('erp_backups').orderBy('createdAt', 'desc').limit(1).get();
+                if (!backupSnap.empty) {
+                    const bData = backupSnap.docs[0].data() || {};
+                    const backupUsers = Array.isArray(bData.users) ? bData.users : [];
+                    const foundBackup = backupUsers.find((bu) => String(bu.email || '').toLowerCase().trim() === targetEmail || (req.firebaseUser?.uid && bu.id === req.firebaseUser.uid));
+                    if (foundBackup) {
+                        mergedRichData = { ...foundBackup, ...mergedRichData };
+                        if (!mergedRichData.photoUrl && foundBackup.photoUrl)
+                            mergedRichData.photoUrl = foundBackup.photoUrl;
+                        if (!mergedRichData.position && foundBackup.position)
+                            mergedRichData.position = foundBackup.position;
+                        if (!mergedRichData.professionalProfile && foundBackup.professionalProfile)
+                            mergedRichData.professionalProfile = foundBackup.professionalProfile;
+                    }
+                }
+            }
+            catch {
+                // ignore backup lookup failure
+            }
         }
         // Auto-reparación segura para superadmin si aún no existe en `users`
         if (!uDoc && targetEmail === 'sistemas@inteckno.com' && req.firebaseUser?.uid) {
             const now = new Date().toISOString();
             const adminDoc = {
+                ...mergedRichData,
                 id: req.firebaseUser.uid,
                 authUid: req.firebaseUser.uid,
-                name: 'Administrador de Sistemas & TI',
+                name: String(mergedRichData.name || 'Sistemas Inteckno'),
                 email: targetEmail,
                 role: 'admin_sistemas',
-                roleLabel: 'Administrador de Sistemas & TI',
-                department: 'Sistemas & TI',
-                phone: '',
-                avatar: 'SI',
-                avatarColor: '#E7FA70',
+                roleLabel: String(mergedRichData.roleLabel || 'Administrador de Sistemas & TI'),
+                department: String(mergedRichData.department || 'Sistemas & TI'),
+                phone: String(mergedRichData.phone || ''),
+                avatar: String(mergedRichData.avatar || 'SI'),
+                avatarColor: String(mergedRichData.avatarColor || '#19679E'),
                 isActive: true,
                 accountStatus: 'activa',
-                competencies: ['Seguridad TI & RBAC', 'Cloud Firestore', 'Administración Sistemas'],
+                competencies: Array.isArray(mergedRichData.competencies) ? mergedRichData.competencies : ['Seguridad TI & RBAC', 'Cloud Firestore', 'Administración Sistemas'],
                 hseqStatus: 'valid',
                 hseqExpiresAt: '2030-12-31',
                 canWorkHeights: false,
@@ -259,6 +296,18 @@ async function handleSyncClaims(req, res) {
             };
             await db.collection('users').doc(req.firebaseUser.uid).set(adminDoc, { merge: true });
             uDoc = await db.collection('users').doc(req.firebaseUser.uid).get();
+        }
+        else if (uDoc && uDoc.exists && req.firebaseUser?.uid && targetEmail === callerEmail) {
+            const currentData = uDoc.data() || {};
+            if ((!currentData.photoUrl && mergedRichData.photoUrl) || (!currentData.position && mergedRichData.position)) {
+                await db.collection('users').doc(uDoc.id).set({
+                    ...mergedRichData,
+                    id: uDoc.id,
+                    email: targetEmail,
+                    updatedAt: new Date().toISOString(),
+                }, { merge: true });
+                uDoc = await db.collection('users').doc(uDoc.id).get();
+            }
         }
         if (!uDoc || !uDoc.exists) {
             res.status(404).json({ ok: false, error: 'Usuario no encontrado en colección users.' });
