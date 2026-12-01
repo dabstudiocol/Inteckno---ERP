@@ -1084,6 +1084,7 @@ async function handleSanitizeSpanishV3(req, res) {
             { from: 'exchange_rates', to: 'configuracion_erp', docKey: 'tasas_cambio' },
             { from: 'contacts', to: 'terceros' },
             { from: 'equipment', to: 'activos_fijos' },
+            { from: 'erp_kardex', to: 'movimientos_kardex' },
             { from: 'chat_messages', to: 'mensajes_chat' },
             { from: 'document_folders', to: 'carpetas_documentos' },
             { from: 'ai_audit_log', to: 'ia_auditoria' },

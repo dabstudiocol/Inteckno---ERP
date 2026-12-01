@@ -66,19 +66,8 @@ export async function handleRevokeUser(req: Request, res: Response): Promise<voi
 
     const targetEmail = (cleanEmail || userRecord.email || '').trim().toLowerCase();
 
-    if (parsed.data.userId) {
-      await db.collection('user_directory').doc(parsed.data.userId).set(statusPatch, { merge: true });
-    } else if (targetEmail) {
-      const snap = await db
-        .collection('user_directory')
-        .where('email', '==', targetEmail)
-        .limit(5)
-        .get();
-      await Promise.all(snap.docs.map((d) => d.ref.set(statusPatch, { merge: true })));
-    }
-
     if (targetEmail) {
-      await db.collection('user_roles_by_email').doc(targetEmail).set(statusPatch, { merge: true });
+      await db.collection('roles_por_correo').doc(targetEmail).set(statusPatch, { merge: true });
     }
 
     res.status(200).json({

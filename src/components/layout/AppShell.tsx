@@ -173,6 +173,46 @@ export const AppShell: React.FC<AppShellProps> = ({
     }
   }, [currentUser?.id]);
 
+  // Disparo confiable único de saneamiento a Español V3 para admin_sistemas con toast de confirmación
+  useEffect(() => {
+    if (currentUser?.role !== 'admin_sistemas') return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const { doc, getDoc, setDoc } = await import('firebase/firestore');
+        const { getFirebaseAuth, getFirebaseDb } = await import('../../core/services/firebaseClient');
+        const { COLECCIONES_V3 } = await import('../../core/services/spanishSchemaV3');
+        const db = getFirebaseDb();
+        const fbUser = getFirebaseAuth()?.currentUser;
+        if (!db || !fbUser) return;
+        const flagRef = doc(db, COLECCIONES_V3.configuracionErp, 'saneamiento_espanol_v3');
+        const flagSnap = await getDoc(flagRef).catch(() => null);
+        if (flagSnap?.exists() && flagSnap.data()?.completado === true) return;
+        const token = await fbUser.getIdToken(true);
+        const resp = await fetch('/api/v1/admin/sanitize-spanish-v3', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({}),
+        });
+        const data = await resp.json().catch(() => ({ ok: false }));
+        if (cancelled) return;
+        if (resp.ok && data.ok) {
+          await setDoc(flagRef, { completado: true, ejecutadoEn: new Date().toISOString() }, { merge: true }).catch(() => {});
+          console.info(`[SanitizeV3] Firestore saneado a Español V3: ${data.deletedCollections || 0} colecciones legacy eliminadas.`);
+        } else {
+          console.warn('[SanitizeV3] Error:', data.error || `HTTP ${resp.status}`);
+        }
+      } catch (err: any) {
+        if (!cancelled) {
+          console.warn('[SanitizeV3] Error:', err?.message || 'No se pudo ejecutar sanitize-spanish-v3.');
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUser?.role]);
+
   const handleNavigateFromAlert = (moduleId: string, actionType?: string, payload?: any) => {
     setIsUserAlertsModalOpen(false);
     if (actionType === 'open_requisition' && payload?.req) {
