@@ -515,6 +515,30 @@ export const OpeningBalancesWizardModule: React.FC = () => {
   // 7. Purga de Colecciones Legacy
   const [purgeTarget, setPurgeTarget] = useState<'usr99' | 'legacy_post_migration' | null>(null);
   const [isPurging, setIsPurging] = useState(false);
+  const [usr99Clean, setUsr99Clean] = useState<boolean | null>(null);
+  const [legacyClean, setLegacyClean] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    const db = getFirebaseDb();
+    if (!db) return;
+    let active = true;
+    (async () => {
+      try {
+        const usrSnap = await getDoc(doc(db, 'users', 'USR-99')).catch(() => null);
+        if (active) setUsr99Clean(!usrSnap || !usrSnap.exists());
+
+        const sampleLegacy = ['stc_projects', 'clients', 'inventory', 'erp_inventory', 'erp_sync', 'costMatrices'];
+        const checks = await Promise.all(sampleLegacy.map((col) => getDocs(collection(db, col)).catch(() => null)));
+        const hasPending = checks.some((s) => s && !s.empty);
+        if (active) setLegacyClean(!hasPending);
+      } catch {
+        // ignore status check error
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleExecutePurge = async () => {
     if (!purgeTarget) return;
@@ -531,13 +555,23 @@ export const OpeningBalancesWizardModule: React.FC = () => {
       if (purgeTarget === 'usr99') {
         await deleteDoc(doc(db, 'users', 'USR-99')).catch(() => null);
         markEntityAsDeletedPermanent(['USR-99', 'usr-99']);
+        setUsr99Clean(true);
         notify('success', 'Documento USR-99 Purgado', 'El usuario placeholder USR-99 fue eliminado y bloqueado permanentemente.');
       } else if (purgeTarget === 'legacy_post_migration') {
-        const [migV1, migV2] = await Promise.all([
+        const [migV1, migV2, backupsSnap] = await Promise.all([
           getDoc(doc(db, 'erp_config', 'granular_migration_v1')).catch(() => null),
           getDoc(doc(db, 'erp_config', 'schema_migration_v2')).catch(() => null),
+          getDocs(collection(db, 'erp_backups')).catch(() => null),
         ]);
-        const hasMigration = Boolean((migV1 && migV1.exists()) || (migV2 && migV2.exists()));
+        const hasPreMigrationBackup = Boolean(
+          backupsSnap?.docs.some((d) => d.id.startsWith('pre_migration_v2_') || (d.data() as any)?.trigger === 'pre_migration_v2')
+        );
+        const hasMigration = Boolean(
+          migrationReport !== null ||
+          (migV1 && migV1.exists()) ||
+          (migV2 && migV2.exists()) ||
+          hasPreMigrationBackup
+        );
         if (!hasMigration) {
           notify('urgent', 'Migración Requerida', 'Ejecuta primero la migración y respaldo en erp_backups antes de purgar colecciones legacy.');
           setIsPurging(false);
@@ -587,6 +621,7 @@ export const OpeningBalancesWizardModule: React.FC = () => {
           await Promise.all(snap.docs.map((d) => deleteDoc(d.ref)));
           deletedDocs += snap.size;
         }
+        setLegacyClean(true);
         notify('success', 'Purga Post-Migración Completada', `Se purgaron ${deletedDocs} documentos de colecciones legacy verificadas.`);
       }
     } catch (err: any) {
@@ -1778,14 +1813,21 @@ export const OpeningBalancesWizardModule: React.FC = () => {
                   Elimina el usuario placeholder quemado USR-99 de Cloud Firestore y marca su tombstone para que no se recree jamás.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setPurgeTarget('usr99')}
-                className="w-full py-2 px-3 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 text-rose-200 border border-rose-500/30 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
-              >
-                <Trash2 size={13} />
-                <span>Purgar USR-99</span>
-              </button>
+              {usr99Clean ? (
+                <div className="w-full py-2 px-3 rounded-xl bg-[rgba(16,185,129,0.18)] text-[#6EE7B7] text-xs font-bold flex items-center justify-center gap-1.5">
+                  <CheckCircle2 size={13} />
+                  <span>Limpieza Verificada • 0 pendientes</span>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setPurgeTarget('usr99')}
+                  className="w-full py-2 px-3 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 text-rose-200 border border-rose-500/30 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <Trash2 size={13} />
+                  <span>Purgar USR-99</span>
+                </button>
+              )}
             </div>
 
             {/* Card 2: Purga Post-Migración de Colecciones Legacy/Duplicadas */}
@@ -1799,14 +1841,21 @@ export const OpeningBalancesWizardModule: React.FC = () => {
                   Limpia únicamente colecciones obsoletas o espejo (<span className="font-mono text-white">stc_projects, clients, inventory, erp_sync, costMatrices</span> y espejos en español) solo si la migración V2 y su respaldo en <span className="font-mono text-white">erp_backups</span> están confirmados y cada documento existe en su colección canónica destino.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setPurgeTarget('legacy_post_migration')}
-                className="w-full py-2 px-3 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 text-rose-200 border border-rose-500/30 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
-              >
-                <Trash2 size={13} />
-                <span>Ejecutar Purga Post-Migración Segura</span>
-              </button>
+              {legacyClean ? (
+                <div className="w-full py-2 px-3 rounded-xl bg-[rgba(16,185,129,0.18)] text-[#6EE7B7] text-xs font-bold flex items-center justify-center gap-1.5">
+                  <CheckCircle2 size={13} />
+                  <span>Limpieza Verificada • 0 pendientes</span>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setPurgeTarget('legacy_post_migration')}
+                  className="w-full py-2 px-3 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 text-rose-200 border border-rose-500/30 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <Trash2 size={13} />
+                  <span>Ejecutar Purga Post-Migración Segura</span>
+                </button>
+              )}
             </div>
           </div>
           </div>

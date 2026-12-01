@@ -115,29 +115,29 @@ export const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/65 backdrop-blur-sm animate-fadeIn"
+      className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fadeIn font-sans"
       onClick={handleCancel}
     >
       <div
-        className="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-md overflow-hidden animate-scaleIn"
+        className="bg-[#21252B] rounded-3xl w-full max-w-md overflow-hidden animate-scaleIn"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header con advertencia de seguridad */}
-        <div className="p-5 flex items-start gap-3.5 bg-rose-50/80 dark:bg-rose-950/30">
-          <div className="p-2.5 rounded-2xl bg-rose-100 dark:bg-rose-900/50 text-rose-600 dark:text-rose-400 shrink-0">
+        <div className="p-5 flex items-start gap-3.5 bg-[#282C34]">
+          <div className="p-2.5 rounded-2xl bg-[rgba(239,68,68,0.20)] text-[#FCA5A5] shrink-0">
             <AlertTriangle className="w-5 h-5" />
           </div>
           <div className="flex-1 min-w-0 pr-2">
             <div className="flex items-center gap-1.5">
-              <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-rose-200/80 text-rose-900">
-                Protocolo de Seguridad Crítica
+              <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#7F1D1D] text-[#FEE2E2]">
+                PROTOCOLO DE SEGURIDAD CRÍTICA
               </span>
             </div>
-            <h3 className="text-base font-extrabold text-rose-950 dark:text-rose-200 truncate mt-1">
+            <h3 className="text-base font-bold text-[#FFFFFF] leading-snug line-clamp-2 mt-1.5">
               {title}
             </h3>
             {itemName && (
-              <p className="text-xs font-mono font-bold text-rose-700 dark:text-rose-300 truncate mt-0.5">
+              <p className="text-xs font-mono font-bold text-[#FCA5A5] truncate mt-0.5">
                 «{itemName}»
               </p>
             )}
@@ -145,7 +145,7 @@ export const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
           <button
             type="button"
             onClick={handleCancel}
-            className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-white/80 transition-colors cursor-pointer"
+            className="p-1.5 rounded-xl text-[#D1D5DB] hover:text-[#FFFFFF] hover:bg-[#323842] transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -153,23 +153,23 @@ export const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
 
         {/* Contenido / Triple Validación */}
         <div className="p-5 space-y-4">
-          <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+          <p className="text-xs text-[#D1D5DB] leading-relaxed">
             {resolvedDescription}
           </p>
 
           {/* PASO 1: Escribir palabra BORRAR */}
           {requireConfirmWord && (
-            <div className="space-y-2 p-3.5 rounded-2xl bg-[#EEF3F9] dark:bg-slate-800/60">
+            <div className="space-y-2 p-3.5 rounded-2xl bg-[#282C34]">
               <div className="flex items-center justify-between gap-2">
-                <label className="text-[11px] font-bold text-slate-700 dark:text-slate-200 block">
+                <label className="text-[11px] font-semibold text-[#F3F4F6] block">
                   1. Escribe{' '}
-                  <span className="font-mono font-extrabold text-rose-600 bg-rose-100/90 px-1.5 py-0.5 rounded-md">
+                  <span className="font-mono font-bold text-[#FCA5A5] bg-[rgba(239,68,68,0.22)] px-1.5 py-0.5 rounded-md">
                     {confirmWord}
                   </span>{' '}
                   para desbloquear:
                 </label>
                 {isWordMatch && (
-                  <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">
+                  <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#6EE7B7] bg-[rgba(16,185,129,0.20)] px-2 py-0.5 rounded-full">
                     <CheckCircle2 className="w-3 h-3" /> Validado
                   </span>
                 )}
@@ -179,7 +179,7 @@ export const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
                 value={typedWord}
                 onChange={(e) => setTypedWord(e.target.value)}
                 placeholder={`Escribe ${confirmWord} aquí...`}
-                className="w-full px-3.5 py-2.5 text-xs font-mono font-extrabold rounded-xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none uppercase tracking-widest"
+                className="w-full px-3.5 py-2.5 text-xs font-mono font-bold rounded-xl bg-[#1B1E24] text-[#FFFFFF] placeholder:text-[#9CA3AF] focus:outline-none uppercase tracking-widest"
                 autoFocus
               />
             </div>
@@ -187,10 +187,10 @@ export const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
 
           {/* PASO 2: Casilla de Confirmación Consciente */}
           <label
-            className={`flex items-start gap-3 p-3.5 rounded-2xl transition-all select-none ${
+            className={`flex items-start gap-3 p-3.5 rounded-2xl transition-all select-none bg-[#282C34] ${
               isWordMatch
-                ? 'bg-rose-50/70 hover:bg-rose-50 cursor-pointer'
-                : 'bg-slate-100/70 opacity-60 cursor-not-allowed'
+                ? 'hover:bg-[#2F343E] cursor-pointer'
+                : 'opacity-65 cursor-not-allowed'
             }`}
           >
             <input
@@ -203,10 +203,10 @@ export const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
                   stopHold();
                 }
               }}
-              className="mt-0.5 w-4 h-4 rounded accent-rose-600 cursor-pointer shrink-0"
+              className="mt-0.5 w-4 h-4 rounded accent-[#EF4444] cursor-pointer shrink-0"
             />
-            <div className="text-[11px] leading-snug text-slate-700 dark:text-slate-300">
-              <span className="font-extrabold text-rose-950 dark:text-rose-200 block">
+            <div className="text-[11px] leading-snug text-[#D1D5DB]">
+              <span className="font-semibold text-[#FCA5A5] block">
                 2. Confirmación de eliminación irreversible
               </span>
               <span>
@@ -218,23 +218,19 @@ export const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
           {/* PASO 3: Instrucción de Mantener Presionado + Barra de Progreso Visual */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between text-[11px]">
-              <span className="font-bold text-slate-600 flex items-center gap-1">
-                <ShieldAlert className="w-3.5 h-3.5 text-rose-600" />
+              <span className="font-semibold text-[#F3F4F6] flex items-center gap-1">
+                <ShieldAlert className="w-3.5 h-3.5 text-[#FCA5A5]" />
                 <span>3. Mantén presionado el botón rojo durante 2 segundos:</span>
               </span>
-              <span
-                className={`font-mono font-extrabold ${
-                  holdProgress > 0 ? 'text-rose-600' : 'text-slate-400'
-                }`}
-              >
+              <span className="font-mono font-bold text-[#FFFFFF]">
                 {holdProgress}%
               </span>
             </div>
 
             {/* Barra de carga independiente de alta visibilidad */}
-            <div className="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden">
+            <div className="w-full h-2.5 rounded-full bg-[#282C34] overflow-hidden">
               <div
-                className="h-full bg-gradient-to-r from-rose-500 via-red-600 to-rose-700 transition-none rounded-full"
+                className="h-full bg-[#EF4444] transition-none rounded-full"
                 style={{ width: `${holdProgress}%` }}
               />
             </div>
@@ -242,7 +238,7 @@ export const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
         </div>
 
         {/* Acciones: Cancelar + Botón Hold-to-Delete con Carga Interna */}
-        <div className="p-4 bg-slate-50/90 dark:bg-slate-900/80 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5">
+        <div className="p-4 bg-[#21252B] flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5">
           <button
             type="button"
             onClick={() => {
@@ -250,7 +246,7 @@ export const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
               handleCancel();
             }}
             disabled={isLoading}
-            className="w-full sm:w-auto px-4 py-2.5 text-xs font-bold rounded-2xl text-slate-700 dark:text-slate-300 bg-slate-200/70 hover:bg-slate-300/80 transition-colors text-center cursor-pointer"
+            className="w-full sm:w-auto px-4 py-2.5 text-xs font-semibold rounded-2xl text-[#F3F4F6] bg-[#323842] hover:bg-[#3E4552] transition-colors text-center cursor-pointer"
           >
             {cancelText}
           </button>
@@ -265,16 +261,16 @@ export const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
             onTouchEnd={stopHold}
             onTouchCancel={stopHold}
             onContextMenu={(e) => e.preventDefault()}
-            className={`relative overflow-hidden w-full sm:w-auto min-w-[215px] px-5 py-2.5 text-xs font-extrabold rounded-2xl text-white flex items-center justify-center gap-2 transition-all select-none ${
+            className={`relative overflow-hidden w-full sm:w-auto min-w-[215px] px-5 py-2.5 text-xs rounded-2xl flex items-center justify-center gap-2 transition-all select-none ${
               isReadyToHold
-                ? 'bg-rose-600 hover:bg-rose-700 cursor-pointer active:scale-[0.99]'
-                : 'bg-slate-300 text-slate-500 opacity-60 cursor-not-allowed'
+                ? 'bg-[#DC2626] hover:bg-[#EF4444] text-[#FFFFFF] font-bold cursor-pointer active:scale-[0.99]'
+                : 'bg-[#2C313A] text-[#CBD5E1] font-semibold cursor-not-allowed'
             }`}
           >
             {/* Relleno animado de carga mientras se mantiene presionado */}
             {holdProgress > 0 && (
               <span
-                className="absolute inset-y-0 left-0 bg-rose-900/55 pointer-events-none transition-none"
+                className="absolute inset-y-0 left-0 bg-[#991B1B]/60 pointer-events-none transition-none"
                 style={{ width: `${holdProgress}%` }}
               />
             )}
