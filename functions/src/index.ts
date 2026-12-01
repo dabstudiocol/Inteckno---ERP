@@ -12,6 +12,7 @@ import {
   handleSyncClaims,
   handleCreateBackup,
   handleMigrateSchemaV2,
+  handleMigrateToSpanishV3,
 } from './controllers/adminOpsController';
 export {
   syncUserCustomClaims,
@@ -113,6 +114,7 @@ app.post('/api/v1/auth/sync-claims', authenticateFirebaseJwt, handleSyncClaims);
 // Endpoints administrativos protegidos: Respaldos en erp_backups y Migración Esquema v2
 app.post('/api/v1/admin/create-backup', authenticateFirebaseJwt, handleCreateBackup);
 app.post('/api/v1/admin/migrate-schema-v2', authenticateFirebaseJwt, handleMigrateSchemaV2);
+app.post('/api/v1/admin/migrate-to-spanish-v3', authenticateFirebaseJwt, handleMigrateToSpanishV3);
 
 // Mount AI Gateway strictly under `/api/v1/ai`
 app.use('/api/v1/ai', aiRouter);

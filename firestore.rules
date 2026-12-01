@@ -1295,5 +1295,50 @@ service cloud.firestore {
     match /ai_api_keys/{keyHash} { allow read, write: if false; }
     match /ai_idempotency_keys/{idemId} { allow read, write: if false; }
     match /ai_quotas/{quotaId} { allow read, write: if false; }
+
+    // -------------------------------------------------------------------------
+    // 22. ESQUEMA CANÓNICO EN ESPAÑOL (V3) — SSOT E IDS LEGIBLES
+    // -------------------------------------------------------------------------
+    match /colaboradores/{colaboradorId} {
+      allow read: if hasErpAccess();
+      allow create, update: if isHR() || isAdmin() || (isAuthenticated() && request.resource.data.get('usuarioAuthUid', '') == request.auth.uid);
+      allow delete: if isAdmin();
+    }
+    match /usuarios/{uid} {
+      allow read: if isHR() || isAdmin() || isSelfErpUser(uid) || (hasAuthEmail() && resource.data.get('correo', resource.data.get('email', '')) == request.auth.token.email);
+      allow create, update: if isAdmin() || (isAuthenticated() && uid == request.auth.uid);
+      allow delete: if isAdmin();
+    }
+    match /roles_por_correo/{correo} {
+      allow read: if isAuthenticated() && (isAdmin() || (hasAuthEmail() && request.auth.token.email.lower() == correo));
+      allow write: if isAdmin();
+    }
+    match /cargos/{cargoId} { allow read: if hasErpAccess(); allow write: if isHR() || isAdmin(); }
+    match /terceros/{terceroId} { allow read: if hasErpAccess(); allow write: if hasErpAccess(); }
+    match /oportunidades/{oportunidadId} { allow read, write: if hasErpAccess(); }
+    match /cotizaciones/{cotizacionId} { allow read, write: if hasErpAccess(); }
+    match /contratos/{contratoId} { allow read, write: if hasErpAccess(); }
+    match /proyectos/{proyectoId} {
+      allow read, write: if hasErpAccess();
+      match /partidas_costo/{partidaId} { allow read, write: if hasErpAccess(); }
+      match /otrosies/{otrosiId} { allow read, write: if hasErpAccess(); }
+      match /lista_materiales/{itemId} { allow read, write: if hasErpAccess(); }
+      match /bitacora_obra/{registroId} { allow read, write: if hasErpAccess(); }
+    }
+    match /registro_horas/{registroId} { allow read, write: if hasErpAccess(); }
+    match /productos/{sku} { allow read, write: if hasErpAccess(); }
+    match /bodegas/{bodegaId} { allow read, write: if hasErpAccess(); }
+    match /saldos_inventario/{saldoId} { allow read, write: if hasErpAccess(); }
+    match /movimientos_kardex/{movimientoId} { allow read, create: if hasErpAccess(); allow update, delete: if isAdmin(); }
+    match /requisiciones/{requisicionId} { allow read, write: if hasErpAccess(); }
+    match /ordenes_compra/{ordenId} { allow read, write: if hasErpAccess(); }
+    match /remisiones/{remisionId} { allow read, write: if hasErpAccess(); }
+    match /movimientos_financieros/{movId} { allow read, write: if hasErpAccess(); }
+    match /activos_fijos/{activoId} { allow read, write: if hasErpAccess(); }
+    match /inspecciones_sst/{inspeccionId} { allow read, write: if hasErpAccess(); }
+    match /tareas_pendientes/{tareaId} { allow read, write: if hasErpAccess(); }
+    match /configuracion_erp/{clave} { allow read: if hasErpAccess(); allow write: if isAdmin(); }
+    match /respaldos_erp/{respaldoId} { allow read, write: if isAdmin(); }
+    match /auditoria_erp/{eventoId} { allow read: if isAdmin() || isHR(); allow create: if hasErpAccess(); allow update, delete: if false; }
   }
 }

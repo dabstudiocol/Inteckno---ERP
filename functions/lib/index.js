@@ -131,6 +131,7 @@ app.post('/api/v1/auth/sync-claims', firebaseJwtAuth_1.authenticateFirebaseJwt, 
 // Endpoints administrativos protegidos: Respaldos en erp_backups y Migración Esquema v2
 app.post('/api/v1/admin/create-backup', firebaseJwtAuth_1.authenticateFirebaseJwt, adminOpsController_1.handleCreateBackup);
 app.post('/api/v1/admin/migrate-schema-v2', firebaseJwtAuth_1.authenticateFirebaseJwt, adminOpsController_1.handleMigrateSchemaV2);
+app.post('/api/v1/admin/migrate-to-spanish-v3', firebaseJwtAuth_1.authenticateFirebaseJwt, adminOpsController_1.handleMigrateToSpanishV3);
 // Mount AI Gateway strictly under `/api/v1/ai`
 app.use('/api/v1/ai', aiRoutes_1.aiRouter);
 /**
