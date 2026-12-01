@@ -514,6 +514,8 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const deletedChatIdsRef = useRef<Set<string>>(new Set<string>());
   // Suscriptor perezoso por dominio activo (evita abrir 22 listeners globales al iniciar sesión)
   const ensureDomainSubscribedRef = useRef<((domain: ErpDomainSliceKey) => void) | null>(null);
+  // Evita que getIdToken(true) / onAuthStateChanged pisen currentUser durante completeFirebaseSession
+  const isCompletingSessionRef = useRef(false);
 
   // Cargar datos durables desde IndexedDB y suscribirse a Cloud Firestore en tiempo real
   useEffect(() => {
@@ -1360,6 +1362,13 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             .catch(() => {});
 
           setState((prev) => {
+            if (
+              isCompletingSessionRef.current &&
+              prev.currentUser?.email?.toLowerCase().trim() === cleanEmail &&
+              prev.currentUser?.roleLabel !== 'Verificando sesión...'
+            ) {
+              return prev;
+            }
             const localMatch = prev.users.find((u) => u.email?.toLowerCase().trim() === cleanEmail);
             if (localMatch && (localMatch.isActive === false || localMatch.accountStatus === 'desactivada')) {
               return prev;
@@ -1759,6 +1768,8 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     async (fbEmailInput: string): Promise<{ success: boolean; user?: User; error?: string }> => {
       const auth = getFirebaseAuth();
       const fbEmail = (fbEmailInput || '').toLowerCase().trim();
+      isCompletingSessionRef.current = true;
+      try {
 
       // 1. Sincronizar Custom Claims server-side (/api/v1/auth/sync-claims) con timeout de 6s y refrescar ID Token
       let serverSyncedUser: User | null = null;
@@ -1792,18 +1803,28 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       await syncFirebaseAuthRoleClaims().catch((err) => reportSyncError('erpStore', err));
       const cloudUser = await loadUserByEmailFromCloud(fbEmail);
-      const matchedUser =
+      const rawMatched =
         cloudUser ||
         serverSyncedUser ||
         state.users.find((u) => u.email?.toLowerCase().trim() === fbEmail);
 
-      if (!matchedUser) {
+      if (!rawMatched) {
         if (auth) await signOut(auth).catch((err) => reportSyncError('erpStore', err));
         return {
           success: false,
           error: 'Cuenta autenticada en Firebase Auth, pero sin perfil corporativo en Inteckno ERP. Solicite alta a TI o Talento Humano.',
         };
       }
+
+      const matchedUser: User = {
+        ...rawMatched,
+        roleLabel:
+          !rawMatched.roleLabel || rawMatched.roleLabel === 'Verificando sesión...'
+            ? rawMatched.role === 'admin_sistemas'
+              ? 'Administrador de Sistemas & TI'
+              : String(rawMatched.role || 'Colaborador Inteckno')
+            : rawMatched.roleLabel,
+      };
 
       if (matchedUser.isActive === false || matchedUser.accountStatus === 'desactivada') {
         if (auth) await signOut(auth).catch((err) => reportSyncError('erpStore', err));
@@ -1848,6 +1869,9 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }).catch((err) => reportSyncError('erpStore', err));
 
       return { success: true, user: matchedUser };
+      } finally {
+        isCompletingSessionRef.current = false;
+      }
     },
     [state.users]
   );

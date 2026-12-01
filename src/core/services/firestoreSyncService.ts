@@ -189,9 +189,11 @@ export async function loadUserByEmailFromCloud(email: string): Promise<User | nu
       }
     }
 
-    // 2. Consultar perfil real por email en colección users
-    const q = query(collection(db, 'users'), where('email', '==', cleanEmail), limit(1));
-    const snap = await getDocs(q);
+    // 2. Consultar perfil real por email en colección users (minúsculas o tal cual)
+    let snap = await getDocs(query(collection(db, 'users'), where('email', '==', cleanEmail), limit(1)));
+    if (snap.empty && email.trim() !== cleanEmail) {
+      snap = await getDocs(query(collection(db, 'users'), where('email', '==', email.trim()), limit(1)));
+    }
     if (!snap.empty) {
       const raw = { ...(snap.docs[0].data() as Record<string, unknown>) };
       delete raw.password;
@@ -201,30 +203,38 @@ export async function loadUserByEmailFromCloud(email: string): Promise<User | nu
       }
     }
 
-    // 3. Fallback determinista por Custom Claims de Firebase Auth y user_roles_by_email (cero correos quemados)
+    // 3. Fallback determinista por Custom Claims de Firebase Auth, user_roles_by_email o superadmin bootstrap
     if (fbUser && fbUser.email?.toLowerCase().trim() === cleanEmail) {
       const [tokenResult, roleSnap] = await Promise.all([
         fbUser.getIdTokenResult().catch(() => null),
         getDoc(doc(db, 'user_roles_by_email', cleanEmail)).catch(() => null),
       ]);
       const roleData = roleSnap?.exists() ? roleSnap.data() : null;
+      const isBootstrapAdmin = cleanEmail === 'sistemas@inteckno.com';
       const resolvedRole = (
         (tokenResult?.claims?.role as UserRole | undefined) ||
-        (roleData?.role as UserRole | undefined)
+        (roleData?.role as UserRole | undefined) ||
+        (isBootstrapAdmin ? ('admin_sistemas' as UserRole) : undefined)
       );
       if (resolvedRole && tokenResult?.claims?.active !== false && roleData?.active !== false) {
-        const erpUserId =
-          String(tokenResult?.claims?.erpUserId || roleData?.userId || fbUser.uid);
-        return {
+        const erpUserId = isBootstrapAdmin
+          ? fbUser.uid
+          : String(tokenResult?.claims?.erpUserId || roleData?.userId || fbUser.uid);
+        const now = new Date().toISOString();
+        const repairedUser: User = {
           id: erpUserId,
-          name: fbUser.displayName || String(roleData?.name || cleanEmail.split('@')[0]),
+          name: isBootstrapAdmin
+            ? 'Sistemas Inteckno'
+            : fbUser.displayName || String(roleData?.name || cleanEmail.split('@')[0]),
           email: cleanEmail,
           role: resolvedRole,
-          roleLabel: String(roleData?.roleLabel || resolvedRole),
-          department: String(roleData?.department || 'Operaciones'),
+          roleLabel: isBootstrapAdmin
+            ? 'Administrador de Sistemas & TI'
+            : String(roleData?.roleLabel || resolvedRole),
+          department: isBootstrapAdmin ? 'Sistemas & TI' : String(roleData?.department || 'Operaciones'),
           phone: '',
-          avatar: (fbUser.displayName || cleanEmail).slice(0, 2).toUpperCase(),
-          avatarColor: '#19679E',
+          avatar: isBootstrapAdmin ? 'SI' : (fbUser.displayName || cleanEmail).slice(0, 2).toUpperCase(),
+          avatarColor: '#E7FA70',
           isActive: true,
           accountStatus: 'activa',
           competencies: [],
@@ -232,6 +242,20 @@ export async function loadUserByEmailFromCloud(email: string): Promise<User | nu
           hseqExpiresAt: '2030-12-31',
           canWorkHeights: false,
         };
+
+        // Auto-reparar ficha en Firestore para sesiones posteriores
+        setDoc(
+          doc(db, 'users', fbUser.uid),
+          stripUndefinedDeep({ ...repairedUser, authUid: fbUser.uid, updatedAt: now }),
+          { merge: true }
+        ).catch(() => {});
+        setDoc(
+          doc(db, 'user_roles_by_email', cleanEmail),
+          stripUndefinedDeep({ email: cleanEmail, role: resolvedRole, userId: erpUserId, active: true, updatedAt: now }),
+          { merge: true }
+        ).catch(() => {});
+
+        return repairedUser;
       }
     }
     return null;
