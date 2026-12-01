@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Lock,
   Mail,
@@ -11,9 +11,10 @@ import {
 import { MultiFactorResolver, TotpMultiFactorGenerator } from 'firebase/auth';
 import { useErp } from '../../core/storage/erpStore';
 import { getUserAccessibleAreas } from '../../core/auth/rbac';
+import { getFirebaseAuth } from '../../core/services/firebaseClient';
 
 export const LoginView: React.FC = () => {
-  const { authenticate, completeMfaSignIn, sendPasswordReset, setActiveModule } = useErp();
+  const { authenticate, completeMfaSignIn, sendPasswordReset, setActiveModule, isAuthenticated, currentUser } = useErp();
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -22,6 +23,18 @@ export const LoginView: React.FC = () => {
   const [resetMessage, setResetMessage] = useState('');
   const [mfaResolver, setMfaResolver] = useState<MultiFactorResolver | null>(null);
   const [totpCode, setTotpCode] = useState('');
+  const [mountDiagnostic, setMountDiagnostic] = useState('');
+
+  useEffect(() => {
+    const auth = getFirebaseAuth();
+    const fbUser = auth?.currentUser;
+    if (fbUser) {
+      const lastExit = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('inteckno_last_auth_exit') : null;
+      setMountDiagnostic(
+        `Firebase Auth activo (${fbUser.email || fbUser.uid}), pero LoginView se montó con isAuthenticated=${String(isAuthenticated)}, currentUser=${currentUser?.id || 'null'}${lastExit ? `, motivo=${lastExit}` : ''}.`
+      );
+    }
+  }, [isAuthenticated, currentUser?.id]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -201,10 +214,12 @@ export const LoginView: React.FC = () => {
                     className="w-full px-4 py-2.5 bg-[#31353F] focus:bg-[#3B404C] text-[#F3F4F6] font-mono text-center tracking-[0.4em] font-bold text-lg rounded-2xl placeholder:text-[#6E7480] focus:outline-none border-none transition-all"
                   />
                 </div>
-                {typeof sessionStorage !== 'undefined' &&
-                  (sessionStorage.getItem('inteckno_auth_exit_trace') || sessionStorage.getItem('inteckno_last_auth_exit')) && (
+                {(mountDiagnostic ||
+                  (typeof sessionStorage !== 'undefined' &&
+                    (sessionStorage.getItem('inteckno_auth_exit_trace') || sessionStorage.getItem('inteckno_last_auth_exit')))) && (
                     <div className="p-3 rounded-xl bg-[rgba(239,68,68,0.18)] text-[#FCA5A5] text-xs font-medium leading-relaxed space-y-1">
                       <span className="font-bold block">Diagnóstico de sesión:</span>
+                      {mountDiagnostic && <div className="font-mono text-[11px]">{mountDiagnostic}</div>}
                       {(() => {
                         try {
                           const rawTrace = sessionStorage.getItem('inteckno_auth_exit_trace');
@@ -298,10 +313,12 @@ export const LoginView: React.FC = () => {
                   </div>
                 </div>
 
-                {typeof sessionStorage !== 'undefined' &&
-                  (sessionStorage.getItem('inteckno_auth_exit_trace') || sessionStorage.getItem('inteckno_last_auth_exit')) && (
+                {(mountDiagnostic ||
+                  (typeof sessionStorage !== 'undefined' &&
+                    (sessionStorage.getItem('inteckno_auth_exit_trace') || sessionStorage.getItem('inteckno_last_auth_exit')))) && (
                     <div className="p-3 rounded-xl bg-[rgba(239,68,68,0.18)] text-[#FCA5A5] text-xs font-medium leading-relaxed space-y-1">
                       <span className="font-bold block">Diagnóstico de sesión:</span>
+                      {mountDiagnostic && <div className="font-mono text-[11px]">{mountDiagnostic}</div>}
                       {(() => {
                         try {
                           const rawTrace = sessionStorage.getItem('inteckno_auth_exit_trace');
@@ -354,7 +371,7 @@ export const LoginView: React.FC = () => {
       {/* Footer Compacto de Una Sola Línea */}
       <footer className="w-full shrink-0 text-center text-[11px] text-[#6E7480] py-1 border-none font-medium">
         INTECKNO S.A.S. • Especialistas en Sistemas de Transporte por Cable • Medellín, Colombia •{' '}
-        <span className="text-[#9CA3AF] font-mono">Build: 2026.12.01-AUTH-FIX-2</span>
+        <span className="text-[#9CA3AF] font-mono">Build: 2026.12.01-AUTH-FIX-3</span>
       </footer>
     </div>
   );
