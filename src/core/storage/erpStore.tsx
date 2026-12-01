@@ -1934,6 +1934,34 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       } catch {
         // ignore storage errors
       }
+
+      // Auto-ejecución silenciosa única de saneamiento Español V3 para admin_sistemas
+      if (matchedUser.role === 'admin_sistemas' && auth?.currentUser) {
+        void (async () => {
+          try {
+            const { doc, getDoc, setDoc } = await import('firebase/firestore');
+            const { getFirebaseDb } = await import('../services/firebaseClient');
+            const { COLECCIONES_V3 } = await import('../services/spanishSchemaV3');
+            const db = getFirebaseDb();
+            if (!db) return;
+            const flagRef = doc(db, COLECCIONES_V3.configuracionErp, 'saneamiento_espanol_v3');
+            const flagSnap = await getDoc(flagRef).catch(() => null);
+            if (flagSnap?.exists() && flagSnap.data()?.completado === true) return;
+            const token = await auth.currentUser?.getIdToken().catch(() => null);
+            if (!token) return;
+            const resp = await fetch('/api/v1/admin/sanitize-spanish-v3', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+              body: JSON.stringify({}),
+            });
+            if (resp.ok) {
+              await setDoc(flagRef, { completado: true, ejecutadoEn: new Date().toISOString() }, { merge: true }).catch(() => {});
+            }
+          } catch {
+            // non-blocking auto-sanitize
+          }
+        })();
+      }
       const targetModule = matchedUser?.preferences?.defaultLandingModule || 'proyectos';
       setState((prev) => {
         const exists = prev.users.some((u) => u.id === matchedUser.id || u.email?.toLowerCase().trim() === fbEmail);

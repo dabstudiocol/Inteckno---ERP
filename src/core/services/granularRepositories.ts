@@ -65,7 +65,7 @@ export const GRANULAR_COLLECTIONS = {
   todos: COLECCIONES_V3.tareasPendientes,
   calendarEvents: 'calendar_events',
   documents: 'documents',
-  documentFolders: 'document_folders',
+  documentFolders: 'carpetas_documentos',
   chatGroups: 'chat_groups',
   // Fiscal DIAN
   dianInvoices: 'dian_invoices',

@@ -625,7 +625,7 @@ export async function syncChatMessageToCloud(message: ChatMessage): Promise<bool
   if (!db || !message?.id) return false;
 
   try {
-    const msgRef = doc(db, 'chat_messages', message.id);
+    const msgRef = doc(db, 'mensajes_chat', message.id);
     const payload: Partial<ChatMessage> = {
       id: message.id,
       channel: message.channel,
@@ -673,7 +673,7 @@ export async function deleteChatMessageFromCloud(messageId: string): Promise<boo
   if (!db || !messageId) return false;
 
   try {
-    const msgRef = doc(db, 'chat_messages', messageId);
+    const msgRef = doc(db, 'mensajes_chat', messageId);
     await setDoc(msgRef, { isDeleted: true, text: '' }, { merge: true }).catch((err) => reportSyncError('firestoreSyncService', err));
     await deleteDoc(msgRef);
     return true;
@@ -693,7 +693,7 @@ export function subscribeToCloudChatMessages(
   if (!db) return null;
 
   try {
-    const chatCol = collection(db, 'chat_messages');
+    const chatCol = collection(db, 'mensajes_chat');
     const q = query(chatCol, orderBy('timestamp', 'desc'), limit(150));
 
     return onSnapshot(

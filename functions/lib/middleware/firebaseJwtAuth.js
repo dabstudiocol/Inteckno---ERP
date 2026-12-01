@@ -212,7 +212,7 @@ async function checkAndConsumeDailyAiQuota(user) {
     const db = admin.firestore();
     const limit = getDailyQuotaLimitForRole(user.role);
     const dateKey = getTodayQuotaDateKey();
-    const docRef = db.collection('ai_quotas').doc(`${user.uid}_${dateKey}`);
+    const docRef = db.collection('ia_cuotas').doc(`${user.uid}_${dateKey}`);
     try {
         const result = await db.runTransaction(async (tx) => {
             const snap = await tx.get(docRef);
@@ -244,7 +244,7 @@ async function readDailyAiQuotaUsage(user) {
     const limit = getDailyQuotaLimitForRole(user.role);
     const dateKey = getTodayQuotaDateKey();
     try {
-        const snap = await db.collection('ai_quotas').doc(`${user.uid}_${dateKey}`).get();
+        const snap = await db.collection('ia_cuotas').doc(`${user.uid}_${dateKey}`).get();
         const used = snap.exists ? Number(snap.data()?.count || 0) : 0;
         return { used, limit };
     }

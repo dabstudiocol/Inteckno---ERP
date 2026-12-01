@@ -754,7 +754,6 @@ export const OpeningBalancesWizardModule: React.FC = () => {
     { id: 'rrhh', label: '4. Vacaciones & Dotación/EPP', icon: Users },
     { id: 'cartera', label: '5. Cartera CxC / CxP', icon: Wallet },
     { id: 'calibracion', label: '6. Calibraciones', icon: Scale },
-    { id: 'purga-legacy', label: '7. Purga de Colecciones Legacy', icon: ShieldCheck },
   ];
 
   return (
