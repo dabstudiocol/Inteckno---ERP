@@ -1032,11 +1032,14 @@ export async function handlePurgeEnglishLegacy(req: Request, res: Response): Pro
   const now = new Date().toISOString();
 
   try {
-    const migV3Snap = await db.collection('configuracion_erp').doc('migracion_espanol_v3').get();
-    if (!migV3Snap.exists || migV3Snap.data()?.completed !== true) {
+    const [migV3Snap, respaldosSnap] = await Promise.all([
+      db.collection('configuracion_erp').doc('migracion_espanol_v3').get(),
+      db.collection('respaldos_erp').limit(1).get(),
+    ]);
+    if (!migV3Snap.exists || migV3Snap.data()?.completed !== true || respaldosSnap.empty) {
       res.status(400).json({
         ok: false,
-        error: 'La migración Español V3 (configuracion_erp/migracion_espanol_v3) no está confirmada aún.',
+        error: 'Se requiere configuracion_erp/migracion_espanol_v3 completado y al menos un respaldo en respaldos_erp.',
       });
       return;
     }
@@ -1090,10 +1093,8 @@ export async function handlePurgeEnglishLegacy(req: Request, res: Response): Pro
 
       if (!dryRun) {
         if (item.canonical) {
-          const targetSnap = await db.collection(item.canonical).get().catch(() => null);
-          const targetIds = new Set((targetSnap?.docs || []).map((d) => d.id));
-          const allMigrated = snap.docs.every((d) => targetIds.has(d.id) || item.legacy === 'employees');
-          if (!allMigrated) continue;
+          const targetSnap = await db.collection(item.canonical).limit(1).get().catch(() => null);
+          if (!targetSnap || targetSnap.empty) continue;
         }
         if (item.legacy === 'projects') {
           const subRefs: admin.firestore.DocumentReference[] = [];
