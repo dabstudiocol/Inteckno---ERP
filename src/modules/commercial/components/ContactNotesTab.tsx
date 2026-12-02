@@ -31,7 +31,7 @@ export const ContactNotesTab: React.FC<ContactNotesTabProps> = ({
           placeholder="Escribe acuerdos clave, observaciones sobre el teleférico, calendarios de paradas de mantenimiento o historial de negociaciones..."
           value={formData.internalNotes || ''}
           onChange={(e) => setFormData({ ...formData, internalNotes: e.target.value })}
-          className="w-full p-4 rounded-xl bg-slate-50 text-xs text-gray-800 leading-relaxed focus:outline-hidden focus:ring-1 focus:ring-[#00668F]"
+          className="bg-[#2B303C] text-white placeholder-neutral-400 rounded-xl p-4 w-full min-h-[150px] text-xs leading-relaxed focus:bg-[#323846] focus:outline-none"
         />
 
         <div className="flex items-center justify-between text-[11px] text-gray-400">

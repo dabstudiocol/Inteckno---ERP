@@ -63,11 +63,14 @@ export const ContactSalesPurchasesTab: React.FC<ContactSalesPurchasesTabProps> =
   const catalogPaymentTerms = useModuleCatalog('crm', 'paymentTerms');
   const catalogPaymentMethods = useModuleCatalog('crm', 'paymentMethods');
 
-  const linkedOpps = opportunities.filter(
-    (o) =>
-      o.clientId === formData.id ||
-      o.clientName.toLowerCase() === (formData.company || formData.name).toLowerCase()
-  );
+  const linkedOpps = (opportunities || []).filter((o: any) => {
+    const fId = String(formData.id || '').trim();
+    const oTercero = String(o.terceroId || o.clientId || '').trim();
+    const oContacto = String(o.contactoId || o.contactId || '').trim();
+    const oName = String(o.clienteNombre || o.clientName || '').trim().toLowerCase();
+    const fName = String((formData as any).nombre || (formData as any).razonSocial || formData.company || formData.name || '').trim().toLowerCase();
+    return (fId && (oTercero === fId || oContacto === fId)) || (fName && oName && oName === fName);
+  });
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
