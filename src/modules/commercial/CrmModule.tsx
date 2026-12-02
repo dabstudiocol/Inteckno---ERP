@@ -351,17 +351,17 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
     setOppPreviousStage(null);
   };
 
-  const filteredContacts = contacts.filter((cnt) => {
+  const filteredContacts = (partners as any[]).filter((cnt) => {
     if (!searchQuery) return true;
     const q = searchQuery.toLowerCase();
     return (
-      cnt.name.toLowerCase().includes(q) ||
-      cnt.company.toLowerCase().includes(q) ||
-      cnt.stcSystem.toLowerCase().includes(q) ||
-      (cnt.nit && cnt.nit.toLowerCase().includes(q)) ||
-      (cnt.dunsId && cnt.dunsId.toLowerCase().includes(q)) ||
-      (cnt.tags && cnt.tags.some((t) => t.toLowerCase().includes(q))) ||
-      (cnt.salesPurchases?.industry && cnt.salesPurchases.industry.toLowerCase().includes(q))
+      String(cnt.contactoPrincipal || cnt.name || '').toLowerCase().includes(q) ||
+      String(cnt.nombre || cnt.razonSocial || cnt.company || '').toLowerCase().includes(q) ||
+      String(cnt.sistemaStc || cnt.stcSystem || cnt.tipoSistema || '').toLowerCase().includes(q) ||
+      String(cnt.nit || cnt.taxId || '').toLowerCase().includes(q) ||
+      String(cnt.duns || cnt.dunsId || '').toLowerCase().includes(q) ||
+      (Array.isArray(cnt.etiquetas || cnt.tags) && (cnt.etiquetas || cnt.tags).some((t: string) => String(t).toLowerCase().includes(q))) ||
+      String(cnt.industria || cnt.salesPurchases?.industry || '').toLowerCase().includes(q)
     );
   });
 
