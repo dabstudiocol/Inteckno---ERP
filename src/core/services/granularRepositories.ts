@@ -197,9 +197,7 @@ async function consolidateLegacyTerceros(
       groups.set(key, bucket);
     }
 
-    const batch = writeBatch(db);
     const idRedirects = new Map<string, string>();
-    let hasOps = false;
 
     for (const [, group] of groups) {
       const hasLegacy = group.some((g) => g.id.startsWith('PARTNER-') || g.id.startsWith('CNT-'));
@@ -224,36 +222,46 @@ async function consolidateLegacyTerceros(
       merged.id = targetId;
       merged.codigo = targetId;
       const cleanPayload = stripUndefinedDeep(terceroToFirestore(merged));
-      batch.set(doc(db, COLECCIONES_V3.terceros, targetId), cleanPayload);
-      hasOps = true;
+      try {
+        await setDoc(doc(db, COLECCIONES_V3.terceros, targetId), cleanPayload, { merge: true });
+      } catch (err) {
+        console.error(`[GranularRepo] Error guardando tercero consolidado ${targetId}:`, err);
+      }
 
-      for (const g of group) {
+      for (const g of sortedGroup) {
         if (g.id !== targetId) {
-          batch.delete(doc(db, COLECCIONES_V3.terceros, g.id));
+          try {
+            await deleteDoc(doc(db, COLECCIONES_V3.terceros, g.id));
+          } catch (err) {
+            console.error(`[GranularRepo] Error eliminando tercero legacy ${g.id}:`, err);
+          }
         }
       }
     }
 
     if (idRedirects.size > 0) {
-      const oppsSnap = await getDocs(collection(db, COLECCIONES_V3.oportunidades)).catch(() => null);
-      for (const oDoc of oppsSnap?.docs || []) {
-        const oData = oDoc.data() as Record<string, unknown>;
-        const oldTerceroId = String(oData.terceroId || oData.clientId || '');
-        const oldContactoId = String(oData.contactoId || oData.contactId || '');
-        const nextTerceroId = idRedirects.get(oldTerceroId) || idRedirects.get(oldContactoId);
-        if (nextTerceroId) {
-          batch.update(doc(db, COLECCIONES_V3.oportunidades, oDoc.id), {
-            terceroId: nextTerceroId,
-            contactoId: nextTerceroId,
-            actualizadoEn: new Date().toISOString(),
-          });
-          hasOps = true;
+      try {
+        const oppsSnap = await getDocs(collection(db, COLECCIONES_V3.oportunidades));
+        for (const oDoc of oppsSnap.docs) {
+          const oData = oDoc.data() as Record<string, unknown>;
+          const oldTerceroId = String(oData.terceroId || oData.clientId || '');
+          const oldContactoId = String(oData.contactoId || oData.contactId || '');
+          const nextTerceroId = idRedirects.get(oldTerceroId) || idRedirects.get(oldContactoId);
+          if (nextTerceroId) {
+            await setDoc(
+              doc(db, COLECCIONES_V3.oportunidades, oDoc.id),
+              {
+                terceroId: nextTerceroId,
+                contactoId: nextTerceroId,
+                actualizadoEn: new Date().toISOString(),
+              },
+              { merge: true }
+            );
+          }
         }
+      } catch (err) {
+        console.error('[GranularRepo] Error redirigiendo oportunidades legacy:', err);
       }
-    }
-
-    if (hasOps) {
-      await batch.commit();
     }
   } catch (err) {
     console.error('[GranularRepo] Error consolidando terceros legacy con writeBatch:', err);

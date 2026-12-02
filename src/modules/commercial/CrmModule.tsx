@@ -393,6 +393,7 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
             const updAny = updatedContact as any;
             if (matchedTercero || updatedContact.id.startsWith('TER-')) {
               updatePartner(updatedContact.id, {
+                ...updAny,
                 name: updatedContact.company,
                 nombre: updatedContact.company,
                 razonSocial: updatedContact.company,
@@ -400,8 +401,10 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
                 taxId: updatedContact.nit,
                 country: updatedContact.country,
                 pais: updatedContact.country,
-                cableType: updAny.cableType || '',
-                tipoSistema: updAny.cableType || '',
+                cableType: updAny.sistemaStc || updAny.stcSystem || updAny.cableType || '',
+                tipoSistema: updAny.sistemaStc || updAny.stcSystem || updAny.cableType || '',
+                sistemaStc: updAny.sistemaStc || updAny.stcSystem || updAny.cableType || '',
+                stcSystem: updAny.sistemaStc || updAny.stcSystem || updAny.cableType || '',
                 contact: updatedContact.name,
                 contactoPrincipal: updatedContact.name,
                 contactoCargo: updatedContact.role,
