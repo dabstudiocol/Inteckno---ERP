@@ -68,6 +68,11 @@ export const CrmContactsDirectory: React.FC<CrmContactsDirectoryProps> = ({
                   <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#31353F] text-[#A1A7B3] border-none">
                     {countryLabel}
                   </span>
+                  {c.tipo === 'persona' && (
+                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#0284C7]/20 text-[#38BDF8] border-none">
+                      {c.empresaVinculadaNombre ? `Persona • ${c.empresaVinculadaNombre}` : 'Persona'}
+                    </span>
+                  )}
                   {cnt.dianBilling?.isLargeTaxpayer && (
                     <span className="text-[9px] font-black px-2 py-0.5 rounded-full bg-[rgba(217,130,43,0.24)] text-[#FBBF24] border-none">
                       ★ Gran Contribuyente

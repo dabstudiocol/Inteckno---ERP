@@ -248,10 +248,12 @@ export function resolveCatalogLabel(val: unknown, fallback = ''): string {
   return CATALOG_CODE_LABELS[s] || s;
 }
 
-export function normalizeTerceroTipo(val: unknown): 'cliente' | 'proveedor' | 'ambos' {
+export function normalizeTerceroTipo(val: unknown): 'cliente' | 'proveedor' | 'ambos' | 'aliado' | 'persona' {
   const s = String(val || 'cliente').trim().toLowerCase();
   if (s === 'supplier' || s === 'vendor' || s === 'proveedor') return 'proveedor';
   if (s === 'both' || s === 'ambos') return 'ambos';
+  if (s === 'aliado' || s === 'partner') return 'aliado';
+  if (s === 'persona' || s === 'person' || s === 'contacto') return 'persona';
   return 'cliente';
 }
 
@@ -316,6 +318,8 @@ export function terceroFromFirestore(id: string, raw: Record<string, unknown>): 
     },
     aliadosVinculados: Array.isArray(raw.aliadosVinculados ?? raw.linkedContactIds) ? (raw.aliadosVinculados ?? raw.linkedContactIds) : [],
     linkedContactIds: Array.isArray(raw.aliadosVinculados ?? raw.linkedContactIds) ? (raw.aliadosVinculados ?? raw.linkedContactIds) : [],
+    empresaVinculadaId: firstNonEmpty(raw.empresaVinculadaId),
+    empresaVinculadaNombre: firstNonEmpty(raw.empresaVinculadaNombre),
     notasInternas: firstNonEmpty(raw.notasInternas, raw.notes),
     comentarios: Array.isArray(raw.comentarios ?? raw.comments) ? (raw.comentarios ?? raw.comments) : [],
     nombreComercialDian: firstNonEmpty(raw.nombreComercialDian),
@@ -408,6 +412,8 @@ export function terceroToFirestore(partner: Record<string, any>): Record<string,
     aliadosVinculados: Array.isArray(partner.aliadosVinculados ?? partner.linkedContactIds)
       ? (partner.aliadosVinculados ?? partner.linkedContactIds)
       : [],
+    empresaVinculadaId: firstNonEmpty(partner.empresaVinculadaId),
+    empresaVinculadaNombre: firstNonEmpty(partner.empresaVinculadaNombre),
     notasInternas: firstNonEmpty(partner.notasInternas, partner.internalNotes, partner.notes),
     comentarios: Array.isArray(partner.comentarios ?? partner.comments) ? (partner.comentarios ?? partner.comments) : [],
     nombreComercialDian: firstNonEmpty(partner.nombreComercialDian, partner.dianBilling?.commercialName),
