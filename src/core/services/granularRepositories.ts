@@ -150,6 +150,77 @@ export async function loadGranularCollection<T extends { id?: string }>(
 /**
  * Suscripción en tiempo real a una colección granular de Cloud Firestore
  */
+let legacyTercerosConsolidated = false;
+
+async function consolidateLegacyTerceros(
+  db: NonNullable<ReturnType<typeof getFirebaseDb>>,
+  rawDocs: Array<{ id: string; data: Record<string, unknown> }>
+): Promise<void> {
+  if (legacyTercerosConsolidated) return;
+  const legacyDocs = rawDocs.filter((d) => d.id.startsWith('PARTNER-') || d.id.startsWith('CNT-'));
+  if (legacyDocs.length === 0) return;
+  legacyTercerosConsolidated = true;
+
+  try {
+    const groups = new Map<string, Array<{ id: string; data: Record<string, unknown> }>>();
+    for (const item of legacyDocs) {
+      const nameKey = String(item.data.nombre || item.data.razonSocial || item.data.name || item.id)
+        .trim()
+        .toLowerCase();
+      const bucket = groups.get(nameKey) || [];
+      bucket.push(item);
+      groups.set(nameKey, bucket);
+    }
+
+    const idRedirects = new Map<string, string>();
+    for (const [, group] of groups) {
+      const primary = group.find((g) => g.id.startsWith('PARTNER-')) || group[0];
+      const targetId = `TER-${primary.id.replace(/^(PARTNER-|CNT-)/, '')}`;
+
+      const merged: Record<string, any> = { id: targetId };
+      for (const g of group) {
+        idRedirects.set(g.id, targetId);
+        for (const [k, v] of Object.entries(g.data)) {
+          if (v !== undefined && v !== null && v !== '' && (!Array.isArray(v) || v.length > 0)) {
+            if (!merged[k] || (Array.isArray(merged[k]) && merged[k].length === 0)) {
+              merged[k] = v;
+            }
+          }
+        }
+      }
+      merged.id = targetId;
+      merged.codigo = targetId;
+      const cleanPayload = stripUndefinedDeep(terceroToFirestore(merged));
+      await setDoc(doc(db, COLECCIONES_V3.terceros, targetId), cleanPayload, { merge: true });
+
+      for (const g of group) {
+        if (g.id !== targetId) {
+          await deleteDoc(doc(db, COLECCIONES_V3.terceros, g.id)).catch(() => {});
+        }
+      }
+    }
+
+    if (idRedirects.size > 0) {
+      const oppsSnap = await getDocs(collection(db, COLECCIONES_V3.oportunidades)).catch(() => null);
+      for (const oDoc of oppsSnap?.docs || []) {
+        const oData = oDoc.data() as Record<string, unknown>;
+        const oldTerceroId = String(oData.terceroId || oData.clientId || '');
+        const oldContactoId = String(oData.contactoId || oData.contactId || '');
+        const nextTerceroId = idRedirects.get(oldTerceroId) || idRedirects.get(oldContactoId);
+        if (nextTerceroId) {
+          await setDoc(
+            doc(db, COLECCIONES_V3.oportunidades, oDoc.id),
+            { terceroId: nextTerceroId, contactoId: nextTerceroId, actualizadoEn: new Date().toISOString() },
+            { merge: true }
+          ).catch(() => {});
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('[GranularRepo] Error consolidando terceros legacy:', err);
+  }
+}
+
 export function subscribeToGranularCollection<T extends { id?: string }>(
   collectionName: string,
   onUpdate: (items: T[], removedIds: string[]) => void,
@@ -191,6 +262,7 @@ export function subscribeToGranularCollection<T extends { id?: string }>(
           }
         });
 
+        const rawDocsForConsolidation: Array<{ id: string; data: Record<string, unknown> }> = [];
         snap.forEach((d) => {
           const data = d.data() as T & { isDeleted?: boolean };
           if (!data || data.isDeleted) {
@@ -198,6 +270,9 @@ export function subscribeToGranularCollection<T extends { id?: string }>(
             return;
           }
           const baseNormalized = { ...data, id: data.id || d.id } as Record<string, unknown>;
+          if (collectionName === COLECCIONES_V3.terceros && (d.id.startsWith('PARTNER-') || d.id.startsWith('CNT-'))) {
+            rawDocsForConsolidation.push({ id: d.id, data: baseNormalized });
+          }
           const normalized = (
             collectionName === COLECCIONES_V3.oportunidades
               ? oportunidadFromFirestore(d.id, baseNormalized)
@@ -211,6 +286,10 @@ export function subscribeToGranularCollection<T extends { id?: string }>(
             hashBucket[d.id] = JSON.stringify(normalized);
           } catch {}
         });
+
+        if (rawDocsForConsolidation.length > 0) {
+          void consolidateLegacyTerceros(db, rawDocsForConsolidation);
+        }
 
         lastSyncedHashes[collectionName] = hashBucket;
         if (snap.empty || items.length > 0 || removedIds.length > 0) {

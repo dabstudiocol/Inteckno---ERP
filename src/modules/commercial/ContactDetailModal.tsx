@@ -483,7 +483,7 @@ export const ContactDetailModal: React.FC<ContactDetailModalProps> = ({
           }`}
         >
           <Users size={14} className="shrink-0" />
-          <span className="truncate">Contactos ({formData.relatedContacts?.length || 0})</span>
+          <span className="truncate">Contactos ({formData.relatedContacts?.length || ((formData.name || formData.email || formData.phone) ? 1 : 0)})</span>
         </button>
 
         <button
