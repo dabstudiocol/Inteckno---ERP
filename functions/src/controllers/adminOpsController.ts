@@ -1342,7 +1342,8 @@ export async function handleSanitizeSpanishV3(req: Request, res: Response): Prom
       await db.collection('terceros').doc(tDoc.id).set(cleanTercero);
     }
 
-    // 3d. Inicializar configuracion_erp/catalogos de forma idempotente
+    // 3d. Inicializar configuracion_erp/catalogos de forma idempotente y purgar OPP-2026-003 si existe
+    await db.collection('oportunidades').doc('OPP-2026-003').delete().catch(() => {});
     const catalogosRef = db.collection('configuracion_erp').doc('catalogos');
     const catalogosSnap = await catalogosRef.get().catch(() => null);
     if (!catalogosSnap?.exists) {

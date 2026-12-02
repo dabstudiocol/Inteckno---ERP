@@ -50,10 +50,20 @@ export const ComercialApuSuite: React.FC = () => {
   const [newOppResponsableId, setNewOppResponsableId] = useState(currentUser?.employeeId || 'COL-1034986228');
   const [newOppValor, setNewOppValor] = useState<number>(0);
 
+  const [monedasCatalogo, setMonedasCatalogo] = useState<Array<{ codigo: string; nombre: string; simbolo: string; activa: boolean }>>([
+    { codigo: 'COP', nombre: 'Peso Colombiano', simbolo: '$', activa: true },
+    { codigo: 'USD', nombre: 'Dólar Estadounidense', simbolo: 'US$', activa: true },
+  ]);
+
   useEffect(() => {
     const db = getFirebaseDb();
     if (!db) return;
     const unsubs = [
+      onSnapshot(doc(db, COLECCIONES_V3.configuracionErp, 'catalogos'), (snap) => {
+        if (snap.exists() && Array.isArray(snap.data()?.monedas)) {
+          setMonedasCatalogo(snap.data()!.monedas);
+        }
+      }),
       onSnapshot(collection(db, COLECCIONES_V3.oportunidades), (snap) => {
         setOportunidades(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
       }),
@@ -316,9 +326,19 @@ export const ComercialApuSuite: React.FC = () => {
                 onChange={(e) => setNewOppResponsableId(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl bg-[#181A1F] text-xs text-[#FFFFFF] focus:outline-none"
               >
-                {employees.map((emp) => (
-                  <option key={emp.id} value={emp.id}>{emp.name}</option>
-                ))}
+                {(() => {
+                  const comerciales = employees.filter((emp) => {
+                    const txt = `${emp.department || ''} ${(emp as any).area || ''} ${emp.role || ''} ${(emp as any).cargo || ''}`
+                      .normalize('NFD')
+                      .replace(/[\u0300-\u036f]/g, '')
+                      .toLowerCase();
+                    return txt.includes('comercial') || txt.includes('ventas');
+                  });
+                  const list = comerciales.length > 0 ? comerciales : employees;
+                  return list.map((emp) => (
+                    <option key={emp.id} value={emp.id}>{emp.name}</option>
+                  ));
+                })()}
               </select>
             </div>
             <div>
