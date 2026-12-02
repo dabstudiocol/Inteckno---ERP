@@ -6,6 +6,7 @@ import {
   desplegarProyectoDesdeContrato,
   type PresupuestoApu,
 } from '../src/core/services/apuEngine';
+import { terceroFromFirestore, terceroToFirestore } from '../src/core/services/spanishSchemaV3';
 
 describe('Fase 11 — Motor Comercial APU/AIU, Propuestas Versionadas, Contratos y Conversión a Proyecto', () => {
   const baseCapitulos = [
@@ -133,5 +134,31 @@ describe('Fase 11 — Motor Comercial APU/AIU, Propuestas Versionadas, Contratos
     expect(listaMateriales).toHaveLength(1);
     expect(listaMateriales[0].productoId).toBe('PROD-001');
     expect(listaMateriales[0].cantidadRequerida).toBe(100);
+  });
+
+  it('(d) normaliza terceros bidireccionalmente en español sin claves en inglés ni migratedAt', () => {
+    const raw = {
+      id: 'CLI-88231',
+      name: 'Metro de Medellín',
+      nit: '890900123',
+      country: 'Colombia',
+      city: 'Medellín',
+      email: 'compras@metro.gov.co',
+      phone: '6044548888',
+      paymentTerms: '30 días',
+      isHomologatedLegal: true,
+      isHomologatedTechnical: true,
+      migratedAt: '2026-12-01T00:00:00Z',
+    };
+    const uiTercero = terceroFromFirestore('CLI-88231', raw);
+    expect(uiTercero.name).toBe('Metro de Medellín');
+    expect(uiTercero.city).toBe('Medellín');
+
+    const cleanEs = terceroToFirestore(uiTercero);
+    expect(cleanEs.nombre).toBe('Metro de Medellín');
+    expect(cleanEs.ciudad).toBe('Medellín');
+    expect(cleanEs.homologadoLegal).toBe(true);
+    expect((cleanEs as any).name).toBeUndefined();
+    expect((cleanEs as any).migratedAt).toBeUndefined();
   });
 });

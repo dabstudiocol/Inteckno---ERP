@@ -1314,6 +1314,34 @@ export async function handleSanitizeSpanishV3(req: Request, res: Response): Prom
       }
     );
 
+    // 3c. Normalizar terceros existentes a español puro (sin claves en inglés ni migratedAt)
+    const tercerosSnap = await db.collection('terceros').get().catch(() => null);
+    for (const tDoc of tercerosSnap?.docs || []) {
+      const t = (tDoc.data() || {}) as Record<string, unknown>;
+      const cleanTercero = {
+        id: firstNonEmpty(t.id, tDoc.id),
+        codigo: firstNonEmpty(t.codigo, t.code, tDoc.id),
+        tipo: firstNonEmpty(t.tipo, t.type, 'cliente'),
+        nombre: firstNonEmpty(t.nombre, t.name, 'Sin nombre'),
+        nit: firstNonEmpty(t.nit, t.taxId),
+        pais: firstNonEmpty(t.pais, t.country, 'Colombia'),
+        ciudad: firstNonEmpty(t.ciudad, t.city),
+        direccion: firstNonEmpty(t.direccion, t.address),
+        correo: firstNonEmpty(t.correo, t.email).toLowerCase(),
+        telefono: firstNonEmpty(t.telefono, t.phone),
+        contactoPrincipal: firstNonEmpty(t.contactoPrincipal, t.contactName),
+        criticidad: firstNonEmpty(t.criticidad, t.criticality, 'media'),
+        condicionesPagoId: firstNonEmpty(t.condicionesPagoId),
+        condicionesPago: firstNonEmpty(t.condicionesPago, t.paymentTerms, '30 días'),
+        homologadoLegal: Boolean(t.homologadoLegal ?? t.isHomologatedLegal),
+        homologadoTecnico: Boolean(t.homologadoTecnico ?? t.isHomologatedTechnical),
+        activo: t.activo !== false && t.isActive !== false,
+        creadoEn: firstNonEmpty(t.creadoEn, t.createdAt, now),
+        actualizadoEn: now,
+      };
+      await db.collection('terceros').doc(tDoc.id).set(cleanTercero);
+    }
+
     // 4. Eliminación recursiva de todas las colecciones legacy en inglés/duplicadas
     const legacyCollections = [
       'projects', 'users', 'user_roles_by_email', 'employees', 'user_directory', 'career_profiles',

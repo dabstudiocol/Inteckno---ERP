@@ -10,3 +10,5 @@
    - **`configuracion_erp`**: Centraliza parámetros, tasas de cambio (`tasas_cambio`) y consecutivos (`consecutivos`) sin colecciones sueltas.
 3. **Reactividad Real UI ⇄ Firestore:**
    - Ningún módulo puede congelar valores placeholder (`"Usuario Inteckno"`, `#00668F`, campos vacíos) cuando Firestore hidrata documentos asíncronos. Todo formulario y vista debe reaccionar en tiempo real a los cambios del store global (`erpStore.tsx`).
+4. **Cero Datos Mock / Semilla en `INITIAL_STATE` o UI:**
+   - Prohibido usar datos mock/semilla en `INITIAL_STATE` o UI; toda entidad y catálogo debe provenir exclusivamente de Firestore.

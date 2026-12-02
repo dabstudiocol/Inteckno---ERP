@@ -217,3 +217,62 @@ export function colaboradorToFirestore(emp: Record<string, any>): Record<string,
     actualizadoEn: new Date().toISOString(),
   };
 }
+
+export function terceroFromFirestore(id: string, raw: Record<string, unknown>): Record<string, any> {
+  const nombre = firstNonEmpty(raw.nombre, raw.name, 'Sin nombre');
+  return {
+    ...raw,
+    id: firstNonEmpty(raw.id, id),
+    codigo: firstNonEmpty(raw.codigo, raw.code, id),
+    type: firstNonEmpty(raw.tipo, raw.type, 'cliente'),
+    tipo: firstNonEmpty(raw.tipo, raw.type, 'cliente'),
+    name: nombre,
+    nombre,
+    nit: firstNonEmpty(raw.nit, raw.taxId),
+    country: firstNonEmpty(raw.pais, raw.country, 'Colombia'),
+    pais: firstNonEmpty(raw.pais, raw.country, 'Colombia'),
+    city: firstNonEmpty(raw.ciudad, raw.city),
+    ciudad: firstNonEmpty(raw.ciudad, raw.city),
+    address: firstNonEmpty(raw.direccion, raw.address),
+    direccion: firstNonEmpty(raw.direccion, raw.address),
+    email: firstNonEmpty(raw.correo, raw.email).toLowerCase(),
+    correo: firstNonEmpty(raw.correo, raw.email).toLowerCase(),
+    phone: firstNonEmpty(raw.telefono, raw.phone),
+    telefono: firstNonEmpty(raw.telefono, raw.phone),
+    contactName: firstNonEmpty(raw.contactoPrincipal, raw.contactName),
+    contactoPrincipal: firstNonEmpty(raw.contactoPrincipal, raw.contactName),
+    criticality: firstNonEmpty(raw.criticidad, raw.criticality, 'media'),
+    criticidad: firstNonEmpty(raw.criticidad, raw.criticality, 'media'),
+    paymentTerms: firstNonEmpty(raw.condicionesPago, raw.paymentTerms, '30 días'),
+    condicionesPago: firstNonEmpty(raw.condicionesPago, raw.paymentTerms, '30 días'),
+    isHomologatedLegal: Boolean(raw.homologadoLegal ?? raw.isHomologatedLegal),
+    isHomologatedTechnical: Boolean(raw.homologadoTecnico ?? raw.isHomologatedTechnical),
+    isActive: raw.activo !== false && raw.isActive !== false,
+  };
+}
+
+export function terceroToFirestore(partner: Record<string, any>): Record<string, unknown> {
+  const now = new Date().toISOString();
+  const id = firstNonEmpty(partner.id, toTerceroId(partner.nit || partner.taxId));
+  return {
+    id,
+    codigo: firstNonEmpty(partner.codigo, partner.code, id),
+    tipo: firstNonEmpty(partner.tipo, partner.type, 'cliente'),
+    nombre: firstNonEmpty(partner.nombre, partner.name),
+    nit: firstNonEmpty(partner.nit, partner.taxId),
+    pais: firstNonEmpty(partner.pais, partner.country, 'Colombia'),
+    ciudad: firstNonEmpty(partner.ciudad, partner.city),
+    direccion: firstNonEmpty(partner.direccion, partner.address),
+    correo: firstNonEmpty(partner.correo, partner.email).toLowerCase(),
+    telefono: firstNonEmpty(partner.telefono, partner.phone),
+    contactoPrincipal: firstNonEmpty(partner.contactoPrincipal, partner.contactName),
+    criticidad: firstNonEmpty(partner.criticidad, partner.criticality, 'media'),
+    condicionesPagoId: firstNonEmpty(partner.condicionesPagoId),
+    condicionesPago: firstNonEmpty(partner.condicionesPago, partner.paymentTerms, '30 días'),
+    homologadoLegal: Boolean(partner.homologadoLegal ?? partner.isHomologatedLegal),
+    homologadoTecnico: Boolean(partner.homologadoTecnico ?? partner.isHomologatedTechnical),
+    activo: partner.activo !== false && partner.isActive !== false,
+    creadoEn: firstNonEmpty(partner.creadoEn, partner.createdAt, now),
+    actualizadoEn: now,
+  };
+}
