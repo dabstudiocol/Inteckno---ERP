@@ -27,7 +27,7 @@ import {
 } from './firebaseClient';
 import { createSystemBackup } from './backupService';
 import { stripUndefinedDeep } from './firestoreClient';
-import { COLECCIONES_V3, SUBCOLECCIONES_PROYECTO_V3 } from './spanishSchemaV3';
+import { COLECCIONES_V3, SUBCOLECCIONES_PROYECTO_V3, oportunidadToFirestore, terceroToFirestore } from './spanishSchemaV3';
 
 export const GRANULAR_COLLECTIONS = {
   // Proyectos & Finanzas
@@ -206,7 +206,7 @@ export function subscribeToGranularCollection<T extends { id?: string }>(
         });
 
         lastSyncedHashes[collectionName] = hashBucket;
-        if (items.length > 0 || removedIds.length > 0) {
+        if (snap.empty || items.length > 0 || removedIds.length > 0) {
           onUpdate(items, removedIds);
         }
       },
@@ -251,8 +251,14 @@ export async function syncGranularCollection<T extends { id: string; _version?: 
       if (prevHashes[item.id] === serialized) {
         continue;
       }
+      const v3Payload =
+        collectionName === COLECCIONES_V3.oportunidades
+          ? oportunidadToFirestore(clean)
+          : collectionName === COLECCIONES_V3.terceros
+            ? terceroToFirestore(clean)
+            : clean;
       const nextPayload = {
-        ...clean,
+        ...v3Payload,
         _version: (typeof clean._version === 'number' ? clean._version : 0) + 1,
         _updatedAt: new Date().toISOString(),
         _updatedBy: userId || 'system',

@@ -298,7 +298,7 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
         (cleanNit && c.nit && c.nit.replace(/[^a-zA-Z0-9]/g, '').toLowerCase() === cleanNit) ||
         c.company.trim().toLowerCase() === cleanName
     );
-    const resolvedClientId = oppForm.clientId || matchedPartner?.id || matchedContact?.id || `CLI-${Date.now()}`;
+    const resolvedClientId = oppForm.clientId || matchedPartner?.id || matchedContact?.id || `TER-${Date.now()}`;
 
     createOpportunity({
       ...oppForm,
@@ -307,8 +307,8 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
       clientId: resolvedClientId,
       clientTaxId: oppForm.clientNit || matchedPartner?.taxId || matchedContact?.nit || undefined,
       clientNit: oppForm.clientNit || matchedPartner?.taxId || matchedContact?.nit || undefined,
-      assignedOwnerId: currentUser.id,
-      assignedOwnerName: currentUser.name,
+      assignedOwnerId: oppForm.responsableId || currentUser.id,
+      assignedOwnerName: oppForm.responsableNombre || currentUser.name,
     });
 
     setIsNewOppModalOpen(false);

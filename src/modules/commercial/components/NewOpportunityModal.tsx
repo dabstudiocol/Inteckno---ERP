@@ -1,8 +1,10 @@
-import React, { useState } from 'react';
-import { Briefcase, X } from 'lucide-react';
+import React, { useState, useMemo } from 'react';
+import { Briefcase, X, Check } from 'lucide-react';
 import { CreatableSelect } from '../../../components/common/CreatableSelect';
 import { getStoredTRM, convertUSDToCOP, formatCOP, formatUSD } from '../../../core/services/trmService';
 import { useModuleCatalog } from '../../../core/services/moduleConfigService';
+import { useErp } from '../../../core/storage/erpStore';
+import { syncContactToTercero } from '../utils/syncContactToTercero';
 import { OpportunityStage } from '../../../types';
 
 export interface NewOppFormState {
@@ -23,6 +25,8 @@ export interface NewOppFormState {
   technicalSpecs: string;
   leadSource: string;
   tags: string[];
+  responsableId?: string;
+  responsableNombre?: string;
 }
 
 const SUGGESTED_TAGS = [
@@ -73,7 +77,41 @@ export const NewOpportunityModal: React.FC<NewOpportunityModalProps> = ({
   onOpenConfig,
 }) => {
   const [newOppTagInput, setNewOppTagInput] = useState('');
+  const [contactSynced, setContactSynced] = useState(false);
   const currencyCatalog = useModuleCatalog('crm', 'currencies');
+  const { employees, partners, createPartner, updatePartner } = useErp();
+
+  const commercialEmployees = useMemo(() => {
+    const active = (employees || []).filter((e: any) => e.activo !== false && e.status !== 'inactive');
+    const commercial = active.filter((e: any) => {
+      const area = String(e.area || e.department || '').toLowerCase();
+      const cargo = String(e.cargo || e.role || e.position || '').toLowerCase();
+      return area.includes('comercial') || area.includes('ventas') || cargo.includes('comercial') || cargo.includes('ventas');
+    });
+    return commercial.length > 0 ? commercial : active;
+  }, [employees]);
+
+  const handleSyncContact = () => {
+    const resolvedId = syncContactToTercero({
+      clientId: oppForm.clientId,
+      clientName: oppForm.clientName,
+      clientNit: oppForm.clientNit,
+      contactName: oppForm.clientContactPerson,
+      contactPhone: oppForm.clientPhone,
+      contactEmail: oppForm.clientEmail,
+      country: oppForm.country,
+      cableType: oppForm.cableType,
+      partners,
+      createPartner,
+      updatePartner,
+    });
+    if (resolvedId) {
+      if (!oppForm.clientId) {
+        setOppForm((prev) => ({ ...prev, clientId: resolvedId }));
+      }
+      setContactSynced(true);
+    }
+  };
 
   if (!isOpen) return null;
 
@@ -179,9 +217,16 @@ export const NewOpportunityModal: React.FC<NewOpportunityModalProps> = ({
             </div>
 
             <div className="p-3 bg-slate-50 rounded-xl space-y-2">
-              <span className="text-[11px] font-bold text-[#00668F] uppercase tracking-wide block">
-                Información del Contacto (Sincronización Automática al Directorio)
-              </span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold text-[#00668F] uppercase tracking-wide block">
+                  Contacto Principal del Cliente
+                </span>
+                {contactSynced && (
+                  <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-600">
+                    <Check className="w-3 h-3" /> Contacto sincronizado en ficha del cliente
+                  </span>
+                )}
+              </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 items-start">
                 <div>
                   <label className="text-[11px] font-semibold text-gray-700 mb-0.5 min-h-[20px] flex items-center">
@@ -203,7 +248,8 @@ export const NewOpportunityModal: React.FC<NewOpportunityModalProps> = ({
                     type="text"
                     placeholder="Ej: Ing. Jorge Restrepo (Gerente de Mantenimiento)"
                     value={oppForm.clientContactPerson}
-                    onChange={(e) => setOppForm({ ...oppForm, clientContactPerson: e.target.value })}
+                    onChange={(e) => { setContactSynced(false); setOppForm({ ...oppForm, clientContactPerson: e.target.value }); }}
+                    onBlur={handleSyncContact}
                     className="w-full text-xs p-2 rounded-lg bg-white text-gray-800 focus:outline-hidden"
                   />
                 </div>
@@ -217,7 +263,8 @@ export const NewOpportunityModal: React.FC<NewOpportunityModalProps> = ({
                     type="text"
                     placeholder="+57 310 123 4567"
                     value={oppForm.clientPhone}
-                    onChange={(e) => setOppForm({ ...oppForm, clientPhone: e.target.value })}
+                    onChange={(e) => { setContactSynced(false); setOppForm({ ...oppForm, clientPhone: e.target.value }); }}
+                    onBlur={handleSyncContact}
                     className="w-full text-xs p-2 rounded-lg bg-white text-gray-800 focus:outline-hidden"
                   />
                 </div>
@@ -229,7 +276,8 @@ export const NewOpportunityModal: React.FC<NewOpportunityModalProps> = ({
                     type="email"
                     placeholder="jorge.restrepo@metro.gov.co"
                     value={oppForm.clientEmail}
-                    onChange={(e) => setOppForm({ ...oppForm, clientEmail: e.target.value })}
+                    onChange={(e) => { setContactSynced(false); setOppForm({ ...oppForm, clientEmail: e.target.value }); }}
+                    onBlur={handleSyncContact}
                     className="w-full text-xs p-2 rounded-lg bg-white text-gray-800 focus:outline-hidden"
                   />
                 </div>
@@ -306,17 +354,42 @@ export const NewOpportunityModal: React.FC<NewOpportunityModalProps> = ({
               </div>
             </div>
 
-            <div>
-              <CreatableSelect
-                label="Tipo de Sistema STC"
-                value={oppForm.cableType}
-                onChange={(val) => setOppForm({ ...oppForm, cableType: val })}
-                options={catalogCableTypes}
-                moduleId="crm"
-                catalogKey="cableTypes"
-                placeholder="Seleccionar o escribir tecnología STC..."
-                onOpenConfig={onOpenConfig}
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
+              <div>
+                <CreatableSelect
+                  label="Tipo de Sistema STC"
+                  value={oppForm.cableType}
+                  onChange={(val) => setOppForm({ ...oppForm, cableType: val })}
+                  options={catalogCableTypes}
+                  moduleId="crm"
+                  catalogKey="cableTypes"
+                  placeholder="Seleccionar o escribir tecnología STC..."
+                  onOpenConfig={onOpenConfig}
+                />
+              </div>
+              <div>
+                <label className="text-xs font-bold text-gray-700 mb-1 min-h-[22px] flex items-center">
+                  Responsable Comercial
+                </label>
+                <select
+                  value={oppForm.responsableId || commercialEmployees[0]?.id || 'COL-1034986228'}
+                  onChange={(e) => {
+                    const emp = commercialEmployees.find((em: any) => em.id === e.target.value);
+                    setOppForm({
+                      ...oppForm,
+                      responsableId: e.target.value,
+                      responsableNombre: emp ? emp.name : oppForm.responsableNombre,
+                    });
+                  }}
+                  className="w-full text-xs p-2.5 rounded-xl bg-slate-100 text-gray-800 font-medium focus:bg-white focus:outline-hidden"
+                >
+                  {commercialEmployees.map((emp: any) => (
+                    <option key={emp.id} value={emp.id}>
+                      {emp.name} {emp.cargo || emp.role ? `— ${emp.cargo || emp.role}` : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
 
             <div>

@@ -1309,9 +1309,15 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           remoteModuleFlagsRef.current['commercial'] = true;
           setState((prev) => ({
             ...prev,
-            opportunities: Array.isArray(data.opportunities) ? mergeEntitiesNonDestructive(data.opportunities, prev.opportunities) : prev.opportunities,
-            contacts: Array.isArray(data.contacts) && data.contacts.length > 0 ? mergeEntitiesNonDestructive(data.contacts, prev.contacts) : prev.contacts,
-            leads: Array.isArray(data.leads) ? mergeEntitiesNonDestructive(data.leads, prev.leads) : prev.leads,
+            opportunities: Array.isArray(data.opportunities)
+              ? (data.opportunities.length === 0 ? [] : mergeEntitiesNonDestructive(data.opportunities, prev.opportunities))
+              : prev.opportunities,
+            contacts: Array.isArray(data.contacts)
+              ? (data.contacts.length === 0 ? [] : mergeEntitiesNonDestructive(data.contacts, prev.contacts))
+              : prev.contacts,
+            leads: Array.isArray(data.leads)
+              ? (data.leads.length === 0 ? [] : mergeEntitiesNonDestructive(data.leads, prev.leads))
+              : prev.leads,
           }));
         });
         if (unsubCommercial) activeDomainUnsubs.set('commercial', unsubCommercial);
@@ -1324,9 +1330,15 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           remoteModuleFlagsRef.current['productivity'] = true;
           setState((prev) => ({
             ...prev,
-            todos: Array.isArray(data.todos) ? mergeEntitiesNonDestructive(data.todos, prev.todos) : prev.todos,
-            calendarEvents: Array.isArray(data.calendarEvents) ? mergeEntitiesNonDestructive(data.calendarEvents, prev.calendarEvents) : prev.calendarEvents,
-            documents: Array.isArray(data.documents) ? mergeEntitiesNonDestructive(data.documents, prev.documents) : prev.documents,
+            todos: Array.isArray(data.todos)
+              ? (data.todos.length === 0 ? [] : mergeEntitiesNonDestructive(data.todos, prev.todos))
+              : prev.todos,
+            calendarEvents: Array.isArray(data.calendarEvents)
+              ? (data.calendarEvents.length === 0 ? [] : mergeEntitiesNonDestructive(data.calendarEvents, prev.calendarEvents))
+              : prev.calendarEvents,
+            documents: Array.isArray(data.documents)
+              ? (data.documents.length === 0 ? [] : mergeEntitiesNonDestructive(data.documents, prev.documents))
+              : prev.documents,
             chatGroups: Array.isArray(data.chatGroups) && data.chatGroups.length > 0
               ? sanitizeAndFilterChatGroups(data.chatGroups, prev.projects, true)
               : sanitizeAndFilterChatGroups(prev.chatGroups, prev.projects, true),
