@@ -1316,6 +1316,8 @@ service cloud.firestore {
     match /cargos/{cargoId} { allow read: if hasErpAccess(); allow write: if isHR() || isAdmin(); }
     match /terceros/{terceroId} { allow read: if hasErpAccess(); allow write: if hasErpAccess(); }
     match /oportunidades/{oportunidadId} { allow read, write: if hasErpAccess(); }
+    match /presupuestos_apu/{presupuestoId} { allow read, write: if hasErpAccess(); }
+    match /propuestas_comerciales/{propuestaId} { allow read, write: if hasErpAccess(); }
     match /cotizaciones/{cotizacionId} { allow read, write: if hasErpAccess(); }
     match /contratos/{contratoId} { allow read, write: if hasErpAccess(); }
     match /proyectos/{proyectoId} {

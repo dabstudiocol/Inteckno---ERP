@@ -185,9 +185,9 @@ export const AppShell: React.FC<AppShellProps> = ({
         const db = getFirebaseDb();
         const fbUser = getFirebaseAuth()?.currentUser;
         if (!db || !fbUser) return;
-        const flagRef = doc(db, COLECCIONES_V3.configuracionErp, 'blindaje_usuarios_v3');
+        const flagRef = doc(db, COLECCIONES_V3.configuracionErp, 'estado_esquema_v3');
         const flagSnap = await getDoc(flagRef).catch(() => null);
-        if (flagSnap?.exists() && flagSnap.data()?.completado === true) return;
+        if (flagSnap?.exists() && flagSnap.data()?.compactado === true) return;
         const token = await fbUser.getIdToken(true);
         const resp = await fetch('/api/v1/admin/sanitize-spanish-v3', {
           method: 'POST',
@@ -197,7 +197,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         const data = await resp.json().catch(() => ({ ok: false }));
         if (cancelled) return;
         if (resp.ok && data.ok) {
-          await setDoc(flagRef, { completado: true, ejecutadoEn: new Date().toISOString() }, { merge: true }).catch(() => {});
+          await setDoc(flagRef, { completado: true, compactado: true, ejecutadoEn: new Date().toISOString() }, { merge: true }).catch(() => {});
           console.info(`[SanitizeV3] Firestore saneado a Español V3: ${data.deletedCollections || 0} colecciones legacy eliminadas.`);
         } else {
           console.warn('[SanitizeV3] Error:', data.error || `HTTP ${resp.status}`);

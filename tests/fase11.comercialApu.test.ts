@@ -1,0 +1,137 @@
+import { describe, it, expect } from 'vitest';
+import {
+  calcularPresupuestoApu,
+  generarPropuestaDesdeApu,
+  aprobarPropuestaAContrato,
+  desplegarProyectoDesdeContrato,
+  type PresupuestoApu,
+} from '../src/core/services/apuEngine';
+
+describe('Fase 11 — Motor Comercial APU/AIU, Propuestas Versionadas, Contratos y Conversión a Proyecto', () => {
+  const baseCapitulos = [
+    {
+      id: 'CAP-1',
+      codigo: '01',
+      nombre: 'Suministro e Instalación Cable Tractor',
+      items: [
+        {
+          id: 'IT-1',
+          codigo: '1.1',
+          descripcion: 'Cable de acero 28mm',
+          unidad: 'm',
+          cantidad: 100,
+          valorUnitario: 0,
+          valorTotal: 0,
+          insumos: [
+            { tipo: 'material' as const, referenciaId: 'PROD-001', descripcion: 'Cable 28mm', unidad: 'm', rendimiento: 1, valorUnitario: 50000, subtotal: 0 },
+            { tipo: 'mano_obra' as const, referenciaId: 'POS-001', descripcion: 'Técnico STC', unidad: 'h', rendimiento: 0.5, valorUnitario: 40000, subtotal: 0 },
+          ],
+        },
+      ],
+    },
+  ];
+
+  it('(a) calcula APU + AIU + IVA sobre utilidad y general sin errores de punto flotante', () => {
+    const resUtilidad = calcularPresupuestoApu({
+      capitulos: baseCapitulos,
+      administracionPct: 10,
+      imprevistosPct: 5,
+      utilidadPct: 10,
+      modalidadIva: 'sobre_utilidad_aiu',
+      ivaPct: 19,
+    });
+
+    // Costo directo: 100 * (50000 + 20000) = 7,000,000
+    expect(resUtilidad.costoDirectoTotal).toBe(7000000);
+    expect(resUtilidad.valorAdministracion).toBe(700000);
+    expect(resUtilidad.valorImprevistos).toBe(350000);
+    expect(resUtilidad.valorUtilidad).toBe(700000);
+    // IVA 19% sobre utilidad (700,000) = 133,000
+    expect(resUtilidad.valorIva).toBe(133000);
+    expect(resUtilidad.valorTotalOferta).toBe(8883000);
+
+    const resGeneral = calcularPresupuestoApu({
+      capitulos: baseCapitulos,
+      administracionPct: 10,
+      imprevistosPct: 5,
+      utilidadPct: 10,
+      modalidadIva: 'iva_general_19',
+      ivaPct: 19,
+    });
+    // Subtotal = 8,750,000 -> IVA 19% = 1,662,500 -> Total = 10,412,500
+    expect(resGeneral.valorIva).toBe(1662500);
+    expect(resGeneral.valorTotalOferta).toBe(10412500);
+  });
+
+  it('(b) genera propuestas con versionamiento incremental v1 -> v2', () => {
+    const calc = calcularPresupuestoApu({
+      capitulos: baseCapitulos,
+      administracionPct: 10,
+      imprevistosPct: 5,
+      utilidadPct: 10,
+      modalidadIva: 'sobre_utilidad_aiu',
+    });
+    const apu: PresupuestoApu = {
+      id: 'APU-2026-001',
+      codigo: 'APU-2026-001',
+      oportunidadId: 'OPP-2026-001',
+      terceroId: 'TER-900123456',
+      responsableId: 'COL-1034986228',
+      titulo: 'Mantenimiento Cable Tractor',
+      moneda: 'COP',
+      trmAplicada: 4200,
+      estado: 'aprobado',
+      ...calc,
+      modalidadIva: 'sobre_utilidad_aiu',
+      creadoEn: '2026-12-02T00:00:00Z',
+      actualizadoEn: '2026-12-02T00:00:00Z',
+    };
+
+    const v1 = generarPropuestaDesdeApu(apu, 1);
+    const v2 = generarPropuestaDesdeApu(apu, 2);
+    expect(v1.id).toBe('PROP-2026-001-v1');
+    expect(v1.etiquetaVersion).toBe('v1');
+    expect(v2.id).toBe('PROP-2026-001-v2');
+    expect(v2.etiquetaVersion).toBe('v2');
+  });
+
+  it('(c) ejecuta flujo completo Oportunidad -> APU -> Propuesta Aprobada -> Contrato -> Proyecto (PRY) + Partidas + BOM', () => {
+    const calc = calcularPresupuestoApu({
+      capitulos: baseCapitulos,
+      administracionPct: 10,
+      imprevistosPct: 5,
+      utilidadPct: 10,
+      modalidadIva: 'sobre_utilidad_aiu',
+    });
+    const apu: PresupuestoApu = {
+      id: 'APU-2026-001',
+      codigo: 'APU-2026-001',
+      oportunidadId: 'OPP-2026-001',
+      terceroId: 'TER-900123456',
+      responsableId: 'COL-1034986228',
+      titulo: 'Mantenimiento Cable Tractor',
+      moneda: 'COP',
+      trmAplicada: 4200,
+      estado: 'aprobado',
+      ...calc,
+      modalidadIva: 'sobre_utilidad_aiu',
+      creadoEn: '2026-12-02T00:00:00Z',
+      actualizadoEn: '2026-12-02T00:00:00Z',
+    };
+
+    const propuesta = generarPropuestaDesdeApu(apu, 1);
+    propuesta.estado = 'aprobada';
+    const contrato = aprobarPropuestaAContrato(propuesta, 'COL-1034986228', 1);
+    expect(contrato.id).toMatch(/^CTR-\d{4}-001$/);
+    expect(contrato.terceroId).toBe('TER-900123456');
+
+    const { proyecto, partidasCosto, listaMateriales } = desplegarProyectoDesdeContrato(contrato, apu, 1);
+    expect(proyecto.id).toMatch(/^PRY-\d{4}-001$/);
+    expect(proyecto.contratoId).toBe(contrato.id);
+    expect(partidasCosto).toHaveLength(1);
+    expect(partidasCosto[0].presupuestoBase).toBe(7000000);
+    expect(listaMateriales).toHaveLength(1);
+    expect(listaMateriales[0].productoId).toBe('PROD-001');
+    expect(listaMateriales[0].cantidadRequerida).toBe(100);
+  });
+});

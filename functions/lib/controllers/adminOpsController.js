@@ -1237,15 +1237,37 @@ async function handleSanitizeSpanishV3(req, res) {
                 deletedCollections += 1;
             }
         }
-        await db.collection('configuracion_erp').doc('migracion_espanol_v3').set({
-            id: 'migracion_espanol_v3',
-            completed: true,
+        const flagNames = [
+            'blindaje_usuarios_v3',
+            'cierre_esquema_espanol_v3',
+            'limpieza_projects_v3',
+            'migracion_espanol_v3',
+            'normalizacion_colaborador_v3',
+            'purga_projects_virtuales_v3',
+            'restauracion_perfil_v3',
+            'saneamiento_espanol_v3',
+        ];
+        const flagBatch = db.batch();
+        flagNames.forEach((fName) => flagBatch.delete(db.collection('configuracion_erp').doc(fName)));
+        flagBatch.set(db.collection('configuracion_erp').doc('estado_esquema_v3'), {
+            id: 'estado_esquema_v3',
+            completado: true,
+            compactado: true,
             saneamientoTotalV3: true,
             coleccionesInglesPurgadas: true,
             deletedCollections,
             verifiedAt: now,
             executedBy: req.firebaseUser.email,
         }, { merge: true });
+        await flagBatch.commit();
+        const sistemaRef = db.collection('configuracion_erp').doc('sistema');
+        const sistemaSnap = await sistemaRef.get().catch(() => null);
+        if (sistemaSnap?.exists && sistemaSnap.data()?.deleted_registry !== undefined) {
+            const sData = { ...(sistemaSnap.data() || {}) };
+            sData.registros_eliminados = sData.deleted_registry;
+            delete sData.deleted_registry;
+            await sistemaRef.set(sData);
+        }
         res.status(200).json({ ok: true, backupId, deletedCollections, verifiedAt: now });
     }
     catch (err) {

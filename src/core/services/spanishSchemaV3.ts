@@ -10,6 +10,8 @@ export const COLECCIONES_V3 = {
   cargos: 'cargos',
   terceros: 'terceros',
   oportunidades: 'oportunidades',
+  presupuestosApu: 'presupuestos_apu',
+  propuestasComerciales: 'propuestas_comerciales',
   cotizaciones: 'cotizaciones',
   contratos: 'contratos',
   proyectos: 'proyectos',
