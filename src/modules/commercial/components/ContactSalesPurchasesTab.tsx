@@ -99,7 +99,7 @@ export const ContactSalesPurchasesTab: React.FC<ContactSalesPurchasesTabProps> =
             className="px-3 py-1.5 bg-[#00668F] hover:bg-[#005073] text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all shadow-2xs cursor-pointer"
           >
             <Plus size={13} />
-            <span>+ Nueva Oportunidad</span>
+            <span>Nueva Oportunidad</span>
           </button>
         </div>
 

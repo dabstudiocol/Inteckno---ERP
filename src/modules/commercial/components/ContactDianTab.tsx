@@ -126,10 +126,10 @@ export const ContactDianTab: React.FC<ContactDianTabProps> = ({
               className="w-5 h-5 rounded text-[#00668F] focus:ring-[#00668F] cursor-pointer"
             />
             <div>
-              <span className="text-xs font-bold text-amber-950 block">
+              <span className="text-sm font-semibold text-[#F97316] block">
                 Calidad de Gran Contribuyente (DIAN - Código O-13)
               </span>
-              <span className="text-[11px] text-amber-900/80 block">
+              <span className="text-xs text-neutral-200 mt-0.5 block">
                 Aplica retención en la fuente especial según resolución oficial de la DIAN.
               </span>
             </div>
