@@ -181,6 +181,12 @@ describe('Fase 11 — Motor Comercial APU/AIU, Propuestas Versionadas, Contratos
     expect(uiOpp.clientName).toBe('Metro de Medellín');
     expect(uiOpp.estimatedValue).toBe(15000000);
     expect(uiOpp.currency).toBe('COP');
+    expect(Array.isArray(uiOpp.buyingCenter)).toBe(true);
+    expect(Array.isArray(uiOpp.comiteCliente)).toBe(true);
+
+    const movedOpp = { ...uiOpp, stage: 'propuesta' };
+    const movedEs = oportunidadToFirestore(movedOpp);
+    expect(movedEs.etapa).toBe('propuesta');
 
     const cleanOpp = oportunidadToFirestore(uiOpp);
     expect(cleanOpp.titulo).toBe('Inspección MRT');

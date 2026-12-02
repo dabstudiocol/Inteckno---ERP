@@ -69,11 +69,10 @@ export const OppBuyingCenterTab: React.FC<OppBuyingCenterTabProps> = ({
         };
 
   const clientFilter = (editingOpp.clientName || '').toLowerCase().trim();
-  const clientContacts = contacts.filter(
-    (c) =>
-      clientFilter &&
-      (c.company.toLowerCase().includes(clientFilter) || clientFilter.includes(c.company.toLowerCase()))
-  );
+  const clientContacts = (contacts || []).filter((c) => {
+    const companyName = (c.company ?? c.name ?? '').toLowerCase();
+    return Boolean(clientFilter && companyName && (companyName.includes(clientFilter) || clientFilter.includes(companyName)));
+  });
   const otherContacts = contacts.filter((c) => !clientContacts.includes(c));
 
   return (
