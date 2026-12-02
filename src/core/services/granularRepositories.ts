@@ -219,13 +219,15 @@ async function consolidateLegacyTerceros(
           }
         }
       }
-      merged.id = targetId;
-      merged.codigo = targetId;
-      const cleanPayload = stripUndefinedDeep(terceroToFirestore(merged));
-      try {
-        await setDoc(doc(db, COLECCIONES_V3.terceros, targetId), cleanPayload, { merge: true });
-      } catch (err) {
-        console.error(`[GranularRepo] Error guardando tercero consolidado ${targetId}:`, err);
+      if (!existingTer) {
+        merged.id = targetId;
+        merged.codigo = targetId;
+        const cleanPayload = stripUndefinedDeep(terceroToFirestore(merged));
+        try {
+          await setDoc(doc(db, COLECCIONES_V3.terceros, targetId), cleanPayload, { merge: true });
+        } catch (err) {
+          console.error(`[GranularRepo] Error guardando tercero consolidado ${targetId}:`, err);
+        }
       }
 
       for (const g of sortedGroup) {

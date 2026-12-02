@@ -166,23 +166,23 @@ export const ContactDetailModal: React.FC<ContactDetailModalProps> = ({
   };
 
   return (
-    <div className="bg-white rounded-2xl shadow-sm flex flex-col min-h-[600px] overflow-hidden">
-      <div className="bg-[#00668F] text-white px-6 py-4 shrink-0 flex items-center justify-between gap-4">
+    <div className="bg-[#0F1117] text-neutral-100 rounded-2xl flex flex-col min-h-[600px] overflow-hidden">
+      <div className="bg-[#161922] text-white px-6 py-5 shrink-0 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
           <button
             onClick={onClose}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-black/15 hover:bg-black/25 text-white text-xs font-bold transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#252B3B] hover:bg-[#2F364A] text-neutral-100 text-xs font-bold transition-colors cursor-pointer"
             title="Volver al Directorio"
           >
             <ArrowLeft size={16} />
             <span className="hidden sm:inline">Volver</span>
           </button>
-          <div className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center text-white shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-[#0284C7]/20 flex items-center justify-center text-[#38BDF8] shrink-0">
             <User size={20} />
           </div>
           <div className="min-w-0">
-            <span className="text-[10px] font-bold uppercase tracking-widest text-sky-200 block">
-              Ficha de Contacto
+            <span className="text-[10px] font-bold uppercase tracking-widest text-[#38BDF8] block">
+              Ficha de Tercero • {formData.id}
             </span>
             <h2 className="text-lg sm:text-xl font-bold text-white truncate">
               {formData.name || formData.company || 'Nuevo Contacto'}
