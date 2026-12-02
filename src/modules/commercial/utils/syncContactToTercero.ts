@@ -44,8 +44,8 @@ export function syncContactToTercero({
   const existing = partners.find(
     (p) =>
       (clientId && p.id === clientId) ||
-      (cleanNit && p.taxId && p.taxId.replace(/[^a-zA-Z0-9]/g, '').toLowerCase() === cleanNit) ||
-      p.name.trim().toLowerCase() === cleanName
+      (cleanNit && (p.taxId || p.nit) && String(p.taxId || p.nit).replace(/[^a-zA-Z0-9]/g, '').toLowerCase() === cleanNit) ||
+      String(p.name || p.nombre || '').trim().toLowerCase() === cleanName
   );
 
   const contactEntry = {

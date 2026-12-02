@@ -174,7 +174,7 @@ export const NewOpportunityModal: React.FC<NewOpportunityModalProps> = ({
                   value={oppForm.clientName}
                   onChange={(val) => {
                     const match = combinedClientOptions.find(
-                      (c) => c.name.toLowerCase() === val.toLowerCase() || c.id === val
+                      (c) => (c.name ?? '').toLowerCase() === (val ?? '').toLowerCase() || c.id === val
                     );
                     if (match) {
                       setOppForm({

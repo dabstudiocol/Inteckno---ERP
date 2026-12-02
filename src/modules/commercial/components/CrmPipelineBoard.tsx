@@ -237,9 +237,9 @@ export const CrmPipelineBoard: React.FC<CrmPipelineBoardProps> = ({
           const oppsInStage = activeOpportunities.filter((o) => {
             const matchStage = o.stage === stg.id;
             const matchSearch =
-              o.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-              o.clientName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-              (o.clientContactPerson && o.clientContactPerson.toLowerCase().includes(searchQuery.toLowerCase()));
+              (o.title ?? '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+              (o.clientName ?? '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+              (o.clientContactPerson ?? '').toLowerCase().includes(searchQuery.toLowerCase());
             return matchStage && matchSearch;
           });
 

@@ -101,7 +101,7 @@ export const OppGeneralTab: React.FC<OppGeneralTabProps> = ({
             required
             value={editingOpp.clientName}
             onChange={(val) => {
-              const match = contacts.find((c) => c.company.toLowerCase() === val.toLowerCase());
+              const match = contacts.find((c) => (c.company ?? c.name ?? '').toLowerCase() === (val ?? '').toLowerCase());
               if (match) {
                 setEditingOpp({
                   ...editingOpp,

@@ -59,7 +59,7 @@ export const GRANULAR_COLLECTIONS = {
   internationalAssignments: 'international_assignments',
   // Comercial & Internacional
   opportunities: COLECCIONES_V3.oportunidades,
-  contacts: 'contacts',
+  contacts: COLECCIONES_V3.terceros,
   leads: 'leads',
   // Productividad & EDMS
   todos: COLECCIONES_V3.tareasPendientes,
