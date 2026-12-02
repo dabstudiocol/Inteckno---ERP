@@ -167,6 +167,24 @@ export function colaboradorFromFirestore(id: string, raw: Record<string, unknown
   };
 }
 
+export function usuarioAccesoToFirestore(user: Record<string, any>): Record<string, unknown> {
+  const now = new Date().toISOString();
+  const uid = firstNonEmpty(user.uid, user.id);
+  const colId = firstNonEmpty(user.colaboradorId, user.employeeId, toColaboradorId(user.cedula || user.nationalId));
+  return {
+    uid,
+    codigoUsuario: firstNonEmpty(user.codigoUsuario, 'USR-001'),
+    colaboradorId: colId,
+    correo: firstNonEmpty(user.correo, user.email).toLowerCase(),
+    rol: firstNonEmpty(user.rol, user.role, 'tecnico_stc'),
+    rolEtiqueta: firstNonEmpty(user.rolEtiqueta, user.roleLabel, 'Colaborador Inteckno'),
+    estadoCuenta: firstNonEmpty(user.estadoCuenta, user.accountStatus, 'activa'),
+    activo: user.activo !== false && user.isActive !== false,
+    creadoEn: firstNonEmpty(user.creadoEn, user.createdAt, now),
+    actualizadoEn: now,
+  };
+}
+
 export function colaboradorToFirestore(emp: Record<string, any>): Record<string, unknown> {
   const colId = firstNonEmpty(emp.id, toColaboradorId(emp.cedula || emp.nationalId || emp.documentId));
   return {

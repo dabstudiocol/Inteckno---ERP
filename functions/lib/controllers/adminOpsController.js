@@ -1166,7 +1166,7 @@ async function handleSanitizeSpanishV3(req, res) {
             id: 'COL-1034986228',
             usuarioAuthUid: adminUid,
             cedula: '1034986228',
-            nombre: firstNonEmpty(existingCol.nombre, existingCol.name, restoredColData.nombre, restoredColData.name, 'Sistemas Inteckno'),
+            nombre: 'David Hurtado',
             correo: 'sistemas@inteckno.com',
             telefono: firstNonEmpty(existingCol.telefono, existingCol.phone, restoredColData.telefono, restoredColData.phone),
             fotoUrl: foto,
@@ -1208,8 +1208,9 @@ async function handleSanitizeSpanishV3(req, res) {
             rolEtiqueta: 'Administrador de Sistemas & TI',
             estadoCuenta: 'activa',
             activo: true,
+            creadoEn: '2026-12-01T18:34:05.803Z',
             actualizadoEn: now,
-        }, { merge: true });
+        });
         // 4. Eliminación recursiva de todas las colecciones legacy en inglés/duplicadas
         const legacyCollections = [
             'projects', 'users', 'user_roles_by_email', 'employees', 'user_directory', 'career_profiles',

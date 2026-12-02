@@ -655,11 +655,10 @@ export const UserProfileModule: React.FC = () => {
     try {
       const { doc, setDoc } = await import('firebase/firestore');
       const { getFirebaseDb } = await import('../../core/services/firebaseClient');
-      const { COLECCIONES_V3, colaboradorToFirestore, toColaboradorId } = await import('../../core/services/spanishSchemaV3');
+      const { COLECCIONES_V3, colaboradorToFirestore, usuarioAccesoToFirestore, toColaboradorId } = await import('../../core/services/spanishSchemaV3');
       const db = getFirebaseDb();
       if (db) {
         const colId = currentUser.employeeId || toColaboradorId(nationalId || (currentUser as any)?.cedula);
-        const nowIso = new Date().toISOString();
         const colaboradorPayload = JSON.parse(JSON.stringify(colaboradorToFirestore({
           id: colId,
           usuarioAuthUid: currentUser.id,
@@ -676,15 +675,15 @@ export const UserProfileModule: React.FC = () => {
           contactoEmergenciaNombre: emergencyContactName,
           contactoEmergenciaTelefono: emergencyContactPhone,
         })));
-        const usuarioPayload = JSON.parse(JSON.stringify({
+        const usuarioPayload = JSON.parse(JSON.stringify(usuarioAccesoToFirestore({
+          ...currentUser,
           uid: currentUser.id,
           colaboradorId: colId,
           correo: email.toLowerCase().trim(),
-          actualizadoEn: nowIso,
-        }));
+        })));
         await Promise.all([
           setDoc(doc(db, COLECCIONES_V3.colaboradores, colId), colaboradorPayload, { merge: true }),
-          setDoc(doc(db, COLECCIONES_V3.usuarios, currentUser.id), usuarioPayload, { merge: true }),
+          setDoc(doc(db, COLECCIONES_V3.usuarios, currentUser.id), usuarioPayload),
         ]);
       }
     } catch {
