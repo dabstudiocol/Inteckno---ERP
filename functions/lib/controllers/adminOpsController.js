@@ -1211,22 +1211,54 @@ async function handleSanitizeSpanishV3(req, res) {
             creadoEn: '2026-12-01T18:34:05.803Z',
             actualizadoEn: now,
         });
-        // 3c. Normalizar terceros existentes a español puro (sin claves en inglés ni migratedAt)
+        // 3c. Normalizar terceros existentes a español puro (sin claves en inglés ni PARTNER-/CNT-)
+        const catalogCodeLabels = {
+            'cy-1': 'Colombia',
+            'cy-2': 'Ecuador',
+            'cy-3': 'Perú',
+            'cy-4': 'México',
+            'cy-5': 'Chile',
+            'cy-6': 'Bolivia',
+            'ct-1': 'Teleférico Urbano',
+            'ct-2': 'Telecabina Desembragable',
+            'ct-3': 'Funicular',
+            'ct-4': 'Telesilla',
+            'ct-5': 'Cablevía Agrícola / Industrial',
+        };
         const tercerosSnap = await db.collection('terceros').get().catch(() => null);
         for (const tDoc of tercerosSnap?.docs || []) {
             const t = (tDoc.data() || {});
+            const rawTipo = firstNonEmpty(t.tipo, t.type, 'cliente').toLowerCase();
+            const tipo = rawTipo === 'supplier' || rawTipo === 'vendor' || rawTipo === 'proveedor'
+                ? 'proveedor'
+                : rawTipo === 'both' || rawTipo === 'ambos'
+                    ? 'ambos'
+                    : 'cliente';
+            const rawPais = firstNonEmpty(t.pais, t.country, 'Colombia');
+            const pais = catalogCodeLabels[rawPais] || rawPais;
+            const rawSistema = firstNonEmpty(t.tipoSistema, t.cableType);
+            const tipoSistema = catalogCodeLabels[rawSistema] || rawSistema;
+            const targetId = tDoc.id.startsWith('PARTNER-') || tDoc.id.startsWith('CNT-')
+                ? `TER-${tDoc.id.replace(/^(PARTNER-|CNT-)/, '')}`
+                : tDoc.id;
             const cleanTercero = {
-                id: firstNonEmpty(t.id, tDoc.id),
-                codigo: firstNonEmpty(t.codigo, t.code, tDoc.id),
-                tipo: firstNonEmpty(t.tipo, t.type, 'cliente'),
-                nombre: firstNonEmpty(t.nombre, t.name, 'Sin nombre'),
+                id: targetId,
+                codigo: firstNonEmpty(t.codigo, t.code, targetId),
+                tipo,
+                nombre: firstNonEmpty(t.nombre, t.razonSocial, t.name, 'Sin nombre'),
+                razonSocial: firstNonEmpty(t.razonSocial, t.nombre, t.name, 'Sin nombre'),
                 nit: firstNonEmpty(t.nit, t.taxId),
-                pais: firstNonEmpty(t.pais, t.country, 'Colombia'),
+                pais,
                 ciudad: firstNonEmpty(t.ciudad, t.city),
                 direccion: firstNonEmpty(t.direccion, t.address),
-                correo: firstNonEmpty(t.correo, t.email).toLowerCase(),
-                telefono: firstNonEmpty(t.telefono, t.phone),
-                contactoPrincipal: firstNonEmpty(t.contactoPrincipal, t.contactName),
+                tipoSistema,
+                correo: firstNonEmpty(t.correo, t.contactoCorreo, t.email).toLowerCase(),
+                telefono: firstNonEmpty(t.telefono, t.contactoTelefono, t.phone),
+                contactoPrincipal: firstNonEmpty(t.contactoPrincipal, t.contact, t.contactName),
+                contactoCargo: firstNonEmpty(t.contactoCargo, t.contactRole),
+                contactoTelefono: firstNonEmpty(t.contactoTelefono, t.telefono, t.phone),
+                contactoCorreo: firstNonEmpty(t.contactoCorreo, t.correo, t.email).toLowerCase(),
+                contactos: Array.isArray(t.contactos) ? t.contactos : [],
                 criticidad: firstNonEmpty(t.criticidad, t.criticality, 'media'),
                 condicionesPagoId: firstNonEmpty(t.condicionesPagoId),
                 condicionesPago: firstNonEmpty(t.condicionesPago, t.paymentTerms, '30 días'),
@@ -1236,7 +1268,10 @@ async function handleSanitizeSpanishV3(req, res) {
                 creadoEn: firstNonEmpty(t.creadoEn, t.createdAt, now),
                 actualizadoEn: now,
             };
-            await db.collection('terceros').doc(tDoc.id).set(cleanTercero);
+            await db.collection('terceros').doc(targetId).set(cleanTercero);
+            if (targetId !== tDoc.id) {
+                await db.collection('terceros').doc(tDoc.id).delete();
+            }
         }
         // 3d. Inicializar configuracion_erp/catalogos de forma idempotente y purgar oportunidades de prueba
         for (const oldOppId of ['OPP-2026-003', 'OPP-1794403286326', 'OPP-1795012059276', 'OPP-1795027974365', 'OPP-1795931327004']) {

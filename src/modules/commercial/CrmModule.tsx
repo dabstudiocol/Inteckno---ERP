@@ -52,6 +52,7 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
     currentUser,
     users,
     projects,
+    updatePartner,
     activeModuleId,
     setActiveModule,
     notify,
@@ -365,15 +366,55 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
   });
 
   if (activeTab === 'contactos' && editingContact) {
+    const matchedTercero = partners.find((p) => p.id === editingContact.id) as any;
+    const editAny = editingContact as any;
+    const hydratedContact = matchedTercero
+      ? {
+          ...editingContact,
+          id: matchedTercero.id,
+          company: matchedTercero.nombre || matchedTercero.name || editingContact.company,
+          name: matchedTercero.contactoPrincipal || matchedTercero.contact || editingContact.name || '',
+          role: matchedTercero.contactoCargo || editingContact.role || '',
+          email: matchedTercero.contactoCorreo || matchedTercero.correo || matchedTercero.email || editingContact.email || '',
+          phone: matchedTercero.contactoTelefono || matchedTercero.telefono || matchedTercero.phone || editingContact.phone || '',
+          nit: matchedTercero.nit || matchedTercero.taxId || editingContact.nit || '',
+          cableType: matchedTercero.tipoSistema || matchedTercero.cableType || editAny.cableType || '',
+          country: matchedTercero.pais || matchedTercero.country || editingContact.country || 'Colombia',
+        }
+      : editingContact;
     return (
       <div className="space-y-4">
         <ContactDetailModal
-          contact={editingContact}
+          contact={hydratedContact}
           allContacts={contacts}
           erpUsers={users}
           onClose={() => setEditingContact(null)}
           onSave={(updatedContact) => {
-            updateContact(updatedContact.id, updatedContact);
+            const updAny = updatedContact as any;
+            if (matchedTercero || updatedContact.id.startsWith('TER-')) {
+              updatePartner(updatedContact.id, {
+                name: updatedContact.company,
+                nombre: updatedContact.company,
+                razonSocial: updatedContact.company,
+                nit: updatedContact.nit,
+                taxId: updatedContact.nit,
+                country: updatedContact.country,
+                pais: updatedContact.country,
+                cableType: updAny.cableType || '',
+                tipoSistema: updAny.cableType || '',
+                contact: updatedContact.name,
+                contactoPrincipal: updatedContact.name,
+                contactoCargo: updatedContact.role,
+                email: updatedContact.email,
+                correo: updatedContact.email,
+                contactoCorreo: updatedContact.email,
+                phone: updatedContact.phone,
+                telefono: updatedContact.phone,
+                contactoTelefono: updatedContact.phone,
+              } as any);
+            } else {
+              updateContact(updatedContact.id, updatedContact);
+            }
             setEditingContact(null);
           }}
         />

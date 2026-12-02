@@ -218,54 +218,123 @@ export function colaboradorToFirestore(emp: Record<string, any>): Record<string,
   };
 }
 
+const CATALOG_CODE_LABELS: Record<string, string> = {
+  'cy-1': 'Colombia',
+  'cy-2': 'Ecuador',
+  'cy-3': 'Perú',
+  'cy-4': 'México',
+  'cy-5': 'Chile',
+  'cy-6': 'Bolivia',
+  'ct-1': 'Teleférico Urbano',
+  'ct-2': 'Telecabina Desembragable',
+  'ct-3': 'Funicular',
+  'ct-4': 'Telesilla',
+  'ct-5': 'Cablevía Agrícola / Industrial',
+};
+
+export function resolveCatalogLabel(val: unknown, fallback = ''): string {
+  const s = typeof val === 'string' ? val.trim() : '';
+  if (!s) return fallback;
+  return CATALOG_CODE_LABELS[s] || s;
+}
+
+export function normalizeTerceroTipo(val: unknown): 'cliente' | 'proveedor' | 'ambos' {
+  const s = String(val || 'cliente').trim().toLowerCase();
+  if (s === 'supplier' || s === 'vendor' || s === 'proveedor') return 'proveedor';
+  if (s === 'both' || s === 'ambos') return 'ambos';
+  return 'cliente';
+}
+
 export function terceroFromFirestore(id: string, raw: Record<string, unknown>): Record<string, any> {
-  const nombre = firstNonEmpty(raw.nombre, raw.name, 'Sin nombre');
+  const nombre = firstNonEmpty(raw.nombre, raw.razonSocial, raw.name, 'Sin nombre');
+  const tipo = normalizeTerceroTipo(raw.tipo ?? raw.type);
+  const pais = resolveCatalogLabel(firstNonEmpty(raw.pais, raw.country, 'Colombia'), 'Colombia');
+  const tipoSistema = resolveCatalogLabel(firstNonEmpty(raw.tipoSistema, raw.cableType));
+  const correo = firstNonEmpty(raw.correo, raw.contactoCorreo, raw.email).toLowerCase();
+  const telefono = firstNonEmpty(raw.telefono, raw.contactoTelefono, raw.phone);
+  const contactoPrincipal = firstNonEmpty(raw.contactoPrincipal, raw.contact, raw.contactName);
+  const contactoCargo = firstNonEmpty(raw.contactoCargo, raw.contactRole);
+  const contactoTelefono = firstNonEmpty(raw.contactoTelefono, raw.telefono, raw.phone);
+  const contactoCorreo = firstNonEmpty(raw.contactoCorreo, raw.correo, raw.email).toLowerCase();
+  const contactos = Array.isArray(raw.contactos) ? raw.contactos : [];
   return {
     ...raw,
     id: firstNonEmpty(raw.id, id),
     codigo: firstNonEmpty(raw.codigo, raw.code, id),
-    type: firstNonEmpty(raw.tipo, raw.type, 'cliente'),
-    tipo: firstNonEmpty(raw.tipo, raw.type, 'cliente'),
+    type: tipo,
+    tipo,
     name: nombre,
     nombre,
+    razonSocial: firstNonEmpty(raw.razonSocial, nombre),
     nit: firstNonEmpty(raw.nit, raw.taxId),
-    country: firstNonEmpty(raw.pais, raw.country, 'Colombia'),
-    pais: firstNonEmpty(raw.pais, raw.country, 'Colombia'),
+    taxId: firstNonEmpty(raw.nit, raw.taxId),
+    country: pais,
+    pais,
     city: firstNonEmpty(raw.ciudad, raw.city),
     ciudad: firstNonEmpty(raw.ciudad, raw.city),
     address: firstNonEmpty(raw.direccion, raw.address),
     direccion: firstNonEmpty(raw.direccion, raw.address),
-    email: firstNonEmpty(raw.correo, raw.email).toLowerCase(),
-    correo: firstNonEmpty(raw.correo, raw.email).toLowerCase(),
-    phone: firstNonEmpty(raw.telefono, raw.phone),
-    telefono: firstNonEmpty(raw.telefono, raw.phone),
-    contactName: firstNonEmpty(raw.contactoPrincipal, raw.contactName),
-    contactoPrincipal: firstNonEmpty(raw.contactoPrincipal, raw.contactName),
+    cableType: tipoSistema,
+    tipoSistema,
+    website: firstNonEmpty(raw.sitioWeb, raw.website),
+    sitioWeb: firstNonEmpty(raw.sitioWeb, raw.website),
+    email: correo,
+    correo,
+    phone: telefono,
+    telefono,
+    contact: contactoPrincipal,
+    contactName: contactoPrincipal,
+    contactoPrincipal,
+    contactoCargo,
+    contactoTelefono,
+    contactoCorreo,
+    contactos,
     criticality: firstNonEmpty(raw.criticidad, raw.criticality, 'media'),
     criticidad: firstNonEmpty(raw.criticidad, raw.criticality, 'media'),
     paymentTerms: firstNonEmpty(raw.condicionesPago, raw.paymentTerms, '30 días'),
     condicionesPago: firstNonEmpty(raw.condicionesPago, raw.paymentTerms, '30 días'),
     isHomologatedLegal: Boolean(raw.homologadoLegal ?? raw.isHomologatedLegal),
+    homologadoLegal: Boolean(raw.homologadoLegal ?? raw.isHomologatedLegal),
     isHomologatedTechnical: Boolean(raw.homologadoTecnico ?? raw.isHomologatedTechnical),
+    homologadoTecnico: Boolean(raw.homologadoTecnico ?? raw.isHomologatedTechnical),
     isActive: raw.activo !== false && raw.isActive !== false,
+    activo: raw.activo !== false && raw.isActive !== false,
   };
 }
 
 export function terceroToFirestore(partner: Record<string, any>): Record<string, unknown> {
   const now = new Date().toISOString();
-  const id = firstNonEmpty(partner.id, toTerceroId(partner.nit || partner.taxId));
+  const rawId = firstNonEmpty(partner.id);
+  const id = rawId && !rawId.startsWith('PARTNER-') && !rawId.startsWith('CNT-')
+    ? rawId
+    : toTerceroId(partner.nit || partner.taxId || rawId);
+  const nombre = firstNonEmpty(partner.nombre, partner.razonSocial, partner.name);
+  const pais = resolveCatalogLabel(firstNonEmpty(partner.pais, partner.country, 'Colombia'), 'Colombia');
+  const tipoSistema = resolveCatalogLabel(firstNonEmpty(partner.tipoSistema, partner.cableType));
+  const contactoPrincipal = firstNonEmpty(partner.contactoPrincipal, partner.contact, partner.contactName);
+  const contactoCargo = firstNonEmpty(partner.contactoCargo, partner.contactRole);
+  const contactoTelefono = firstNonEmpty(partner.contactoTelefono, partner.telefono, partner.phone);
+  const contactoCorreo = firstNonEmpty(partner.contactoCorreo, partner.correo, partner.email).toLowerCase();
+  const contactos = Array.isArray(partner.contactos) ? partner.contactos : [];
   return {
     id,
     codigo: firstNonEmpty(partner.codigo, partner.code, id),
-    tipo: firstNonEmpty(partner.tipo, partner.type, 'cliente'),
-    nombre: firstNonEmpty(partner.nombre, partner.name),
+    tipo: normalizeTerceroTipo(partner.tipo ?? partner.type),
+    nombre,
+    razonSocial: firstNonEmpty(partner.razonSocial, nombre),
     nit: firstNonEmpty(partner.nit, partner.taxId),
-    pais: firstNonEmpty(partner.pais, partner.country, 'Colombia'),
+    pais,
     ciudad: firstNonEmpty(partner.ciudad, partner.city),
     direccion: firstNonEmpty(partner.direccion, partner.address),
-    correo: firstNonEmpty(partner.correo, partner.email).toLowerCase(),
-    telefono: firstNonEmpty(partner.telefono, partner.phone),
-    contactoPrincipal: firstNonEmpty(partner.contactoPrincipal, partner.contactName),
+    tipoSistema,
+    sitioWeb: firstNonEmpty(partner.sitioWeb, partner.website),
+    correo: firstNonEmpty(partner.correo, contactoCorreo, partner.email).toLowerCase(),
+    telefono: firstNonEmpty(partner.telefono, contactoTelefono, partner.phone),
+    contactoPrincipal,
+    contactoCargo,
+    contactoTelefono,
+    contactoCorreo,
+    contactos,
     criticidad: firstNonEmpty(partner.criticidad, partner.criticality, 'media'),
     condicionesPagoId: firstNonEmpty(partner.condicionesPagoId),
     condicionesPago: firstNonEmpty(partner.condicionesPago, partner.paymentTerms, '30 días'),
