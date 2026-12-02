@@ -225,7 +225,7 @@ export const CreatableSelect: React.FC<CreatableSelectProps> = ({
 
       {/* Input de búsqueda / escritura interactiva con layout flex unificado sin solapamientos */}
       <div
-        className={`flex items-center justify-between gap-1.5 w-full min-h-[44px] rounded-xl bg-[#2B303C] hover:bg-[#323846] transition-all px-3.5 py-1 text-white border-none ${
+        className={`flex items-center justify-between gap-1.5 w-full min-h-[44px] rounded-xl bg-[#323846] hover:bg-[#3A4152] transition-all px-3.5 py-1 text-white border-none ${
           disabled ? 'opacity-60 cursor-not-allowed' : 'cursor-text'
         } ${inputClassName}`}
         onClick={() => {

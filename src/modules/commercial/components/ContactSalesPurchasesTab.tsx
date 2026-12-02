@@ -2,6 +2,7 @@ import React from 'react';
 import { Briefcase, Plus, ArrowRight, CreditCard } from 'lucide-react';
 import { CreatableSelect } from '../../../components/common/CreatableSelect';
 import { useModuleCatalog } from '../../../core/services/moduleConfigService';
+import { useErp } from '../../../core/storage/erpStore';
 import { CRMContact, Opportunity, User as ErpUser } from '../../../types';
 
 const INDUSTRIES_PRESETS = [
@@ -59,6 +60,7 @@ export const ContactSalesPurchasesTab: React.FC<ContactSalesPurchasesTabProps> =
   onClose,
   navigateWithContext,
 }) => {
+  const { employees } = useErp();
   const catalogCurrencies = useModuleCatalog('crm', 'currencies');
   const catalogPaymentTerms = useModuleCatalog('crm', 'paymentTerms');
   const catalogPaymentMethods = useModuleCatalog('crm', 'paymentMethods');
@@ -155,21 +157,30 @@ export const ContactSalesPurchasesTab: React.FC<ContactSalesPurchasesTabProps> =
           <div>
             <CreatableSelect
               label="Vendedor Asignado"
-              value={formData.salesPurchases?.assignedSalespersonName || ''}
+              value={formData.salesPurchases?.assignedSalespersonName || (formData as any).vendedorAsignadoNombre || ''}
               onChange={(val) => {
-                const user = erpUsers.find((u) => u.name.toLowerCase() === val.toLowerCase() || u.id === val);
+                const activeEmps = (employees || []).filter((e: any) => e.activo !== false);
+                const pool = activeEmps.length > 0 ? activeEmps : erpUsers;
+                const user = pool.find((u: any) => String(u.name || u.nombre || '').toLowerCase() === (val || '').toLowerCase() || u.id === val);
+                const resolvedName = (user as any)?.name || (user as any)?.nombre || val;
+                const resolvedId = user?.id || val;
                 setFormData({
                   ...formData,
+                  vendedorAsignadoId: resolvedId,
+                  vendedorAsignadoNombre: resolvedName,
                   salesPurchases: {
                     ...formData.salesPurchases,
-                    assignedSalespersonId: user?.id || val,
-                    assignedSalespersonName: user?.name || val,
+                    assignedSalespersonId: resolvedId,
+                    assignedSalespersonName: resolvedName,
                   },
-                });
+                } as any);
               }}
-              options={erpUsers.map((u) => ({
+              options={((employees || []).filter((e: any) => e.activo !== false).length > 0
+                ? (employees || []).filter((e: any) => e.activo !== false)
+                : erpUsers
+              ).map((u: any) => ({
                 id: u.id,
-                name: u.name,
+                name: u.name || u.nombre,
                 code: u.role,
               }))}
               placeholder="Seleccionar o escribir vendedor..."

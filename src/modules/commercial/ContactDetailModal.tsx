@@ -193,7 +193,7 @@ export const ContactDetailModal: React.FC<ContactDetailModalProps> = ({
   };
 
   return (
-    <div className="bg-[#0F1117] text-neutral-100 rounded-2xl flex flex-col min-h-[600px] overflow-hidden">
+    <div className="bg-[#161920] text-neutral-100 rounded-2xl flex flex-col min-h-[600px] overflow-hidden">
       <div className="bg-[#161922] text-white px-6 py-5 shrink-0 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
           <button
