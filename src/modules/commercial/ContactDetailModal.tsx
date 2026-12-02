@@ -59,22 +59,22 @@ export const ContactDetailModal: React.FC<ContactDetailModalProps> = ({
     'contactos' | 'ventas_compras' | 'facturacion' | 'notas' | 'dian'
   >('contactos');
 
-  const [formData, setFormData] = useState<CRMContact>({
-    ...contact,
-    name: contact.name || '',
-    company: contact.company || '',
-    role: contact.role || '',
-    stcSystem: contact.stcSystem || '',
-    email: contact.email || '',
-    phone: contact.phone || '',
-    country: contact.country || 'Colombia',
-    notes: contact.notes || '',
-    tags: contact.tags || [],
-    nit: contact.nit || '',
-    dunsId: contact.dunsId || '',
-    website: contact.website || '',
-    relatedContacts: contact.relatedContacts || [],
-    linkedContactIds: contact.linkedContactIds || [],
+  const buildHydratedForm = (c: any): CRMContact => ({
+    ...c,
+    name: c.contactoPrincipal || c.name || '',
+    company: c.nombre || c.razonSocial || c.company || '',
+    role: c.contactoCargo || c.role || '',
+    stcSystem: c.sistemaStc || c.stcSystem || c.tipoSistema || c.cableType || '',
+    email: c.correo || c.contactoCorreo || c.email || '',
+    phone: c.telefono || c.contactoTelefono || c.phone || '',
+    country: c.pais || c.country || 'Colombia',
+    notes: c.notasInternas || c.notes || '',
+    tags: c.etiquetas || c.tags || [],
+    nit: c.nit || c.taxId || '',
+    dunsId: c.duns || c.dunsId || '',
+    website: c.sitioWeb || c.website || '',
+    relatedContacts: c.contactos || c.relatedContacts || [],
+    linkedContactIds: c.linkedContactIds || [],
     salesPurchases: {
       assignedSalespersonId: contact.salesPurchases?.assignedSalespersonId || erpUsers?.[0]?.id || '',
       assignedSalespersonName: contact.salesPurchases?.assignedSalespersonName || erpUsers?.[0]?.name || '',
@@ -102,6 +102,12 @@ export const ContactDetailModal: React.FC<ContactDetailModalProps> = ({
       commercialName: contact.dianBilling?.commercialName || contact.company || '',
     },
   });
+
+  const [formData, setFormData] = useState<CRMContact>(() => buildHydratedForm(contact));
+
+  React.useEffect(() => {
+    setFormData(buildHydratedForm(contact));
+  }, [contact]);
 
   const [newTagInput, setNewTagInput] = useState('');
   const [isEnriching, setIsEnriching] = useState(false);
@@ -154,13 +160,34 @@ export const ContactDetailModal: React.FC<ContactDetailModalProps> = ({
   };
 
   const handleSave = () => {
+    const f = formData as any;
     onSave({
-      ...formData,
-      sistemaStc: formData.stcSystem || '',
-      stcSystem: formData.stcSystem || '',
-      tipoSistema: formData.stcSystem || '',
-      nit: formData.nit || '',
-      taxId: formData.nit || '',
+      ...f,
+      nombre: f.company || '',
+      razonSocial: f.company || '',
+      company: f.company || '',
+      contactoPrincipal: f.name || '',
+      name: f.name || '',
+      contactoCargo: f.role || '',
+      role: f.role || '',
+      sistemaStc: f.stcSystem || '',
+      stcSystem: f.stcSystem || '',
+      tipoSistema: f.stcSystem || '',
+      correo: f.email || '',
+      email: f.email || '',
+      telefono: f.phone || '',
+      phone: f.phone || '',
+      pais: f.country || 'Colombia',
+      country: f.country || 'Colombia',
+      nit: f.nit || '',
+      taxId: f.nit || '',
+      duns: f.dunsId || '',
+      sitioWeb: f.website || '',
+      website: f.website || '',
+      etiquetas: f.tags || [],
+      tags: f.tags || [],
+      contactos: f.relatedContacts || [],
+      relatedContacts: f.relatedContacts || [],
     } as any);
     onClose();
   };

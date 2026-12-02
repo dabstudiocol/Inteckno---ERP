@@ -165,16 +165,12 @@ export async function loadGranularCollection<T extends { id?: string }>(
 /**
  * Suscripción en tiempo real a una colección granular de Cloud Firestore
  */
-let legacyTercerosConsolidated = false;
-
 async function consolidateLegacyTerceros(
   db: NonNullable<ReturnType<typeof getFirebaseDb>>,
   rawDocs: Array<{ id: string; data: Record<string, unknown> }>
 ): Promise<void> {
-  if (legacyTercerosConsolidated) return;
   const legacyDocs = rawDocs.filter((d) => d.id.startsWith('PARTNER-') || d.id.startsWith('CNT-'));
   if (legacyDocs.length === 0) return;
-  legacyTercerosConsolidated = true;
 
   try {
     const groups = new Map<string, Array<{ id: string; data: Record<string, unknown> }>>();
