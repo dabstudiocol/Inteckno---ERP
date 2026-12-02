@@ -350,37 +350,84 @@ export function terceroToFirestore(partner: Record<string, any>): Record<string,
 
 export function oportunidadFromFirestore(id: string, raw: Record<string, unknown>): Record<string, any> {
   const titulo = firstNonEmpty(raw.titulo, raw.title, 'Sin título');
+  const codigo = firstNonEmpty(raw.codigo, raw.code, id);
+  const terceroId = firstNonEmpty(raw.terceroId, raw.clientId);
+  const clienteNombre = firstNonEmpty(raw.clienteNombre, raw.clientName);
+  const clienteNit = firstNonEmpty(raw.clienteNit, raw.clientNit);
+  const contactoId = firstNonEmpty(raw.contactoId, raw.contactId);
+  const contactoNombre = firstNonEmpty(raw.contactoNombre, raw.clientContactPerson, raw.contactName);
+  const contactoCargo = firstNonEmpty(raw.contactoCargo, raw.contactRole);
+  const contactoTelefono = firstNonEmpty(raw.contactoTelefono, raw.clientPhone, raw.contactPhone);
+  const contactoCorreo = firstNonEmpty(raw.contactoCorreo, raw.clientEmail, raw.contactEmail);
+  const tipoSistema = resolveCatalogLabel(firstNonEmpty(raw.tipoSistema, raw.cableType, 'ingenieria_stc'));
+  const pais = resolveCatalogLabel(firstNonEmpty(raw.pais, raw.country, 'Colombia'), 'Colombia');
+  const moneda = firstNonEmpty(raw.moneda, raw.currency, 'COP');
+  const valorEstimado = Number(raw.valorEstimado ?? raw.estimatedValue ?? 0);
+  const valorEstimadoUsd = Number(raw.valorEstimadoUsd ?? raw.estimatedValueUSD ?? raw.estimatedValueUsd ?? 0);
+  const etapa = firstNonEmpty(raw.etapa, raw.stage, 'prospeccion');
+  const probabilidadCierre = Number(raw.probabilidadCierre ?? raw.probability ?? 20);
+  const fechaCierreEstimada = firstNonEmpty(raw.fechaCierreEstimada, raw.expectedCloseDate);
+  const responsableId = firstNonEmpty(raw.responsableId, raw.assignedOwnerId);
+  const responsableNombre = firstNonEmpty(raw.responsableNombre, raw.assignedOwnerName);
+  const origen = firstNonEmpty(raw.origen, raw.source, 'directo');
+  const notas = firstNonEmpty(raw.notas, raw.notes);
+  const creadoEn = firstNonEmpty(raw.creadoEn, raw.createdAt);
+  const actualizadoEn = firstNonEmpty(raw.actualizadoEn, raw.updatedAt);
+
   return {
     ...raw,
     id: firstNonEmpty(raw.id, id),
-    codigo: firstNonEmpty(raw.codigo, raw.code, id),
+    codigo,
+    code: codigo,
     titulo,
     title: titulo,
-    terceroId: firstNonEmpty(raw.terceroId, raw.clientId),
-    clientId: firstNonEmpty(raw.terceroId, raw.clientId),
-    clienteNombre: firstNonEmpty(raw.clienteNombre, raw.clientName),
-    clientName: firstNonEmpty(raw.clienteNombre, raw.clientName),
-    clienteNit: firstNonEmpty(raw.clienteNit, raw.clientNit),
-    contactoId: firstNonEmpty(raw.contactoId, raw.contactId),
-    contactoNombre: firstNonEmpty(raw.contactoNombre, raw.contactName),
-    contactoCargo: firstNonEmpty(raw.contactoCargo, raw.contactRole),
-    contactoTelefono: firstNonEmpty(raw.contactoTelefono, raw.contactPhone),
-    contactoCorreo: firstNonEmpty(raw.contactoCorreo, raw.contactEmail),
-    tipoSistema: firstNonEmpty(raw.tipoSistema, raw.cableType, 'ingenieria_stc'),
-    pais: firstNonEmpty(raw.pais, raw.country, 'Colombia'),
-    moneda: firstNonEmpty(raw.moneda, raw.currency, 'COP'),
-    currency: firstNonEmpty(raw.moneda, raw.currency, 'COP'),
-    valorEstimado: Number(raw.valorEstimado ?? raw.estimatedValue ?? 0),
-    estimatedValue: Number(raw.valorEstimado ?? raw.estimatedValue ?? 0),
-    valorEstimadoUsd: Number(raw.valorEstimadoUsd ?? raw.estimatedValueUsd ?? 0),
-    etapa: firstNonEmpty(raw.etapa, raw.stage, 'prospeccion'),
-    stage: firstNonEmpty(raw.etapa, raw.stage, 'prospeccion'),
-    probabilidadCierre: Number(raw.probabilidadCierre ?? raw.probability ?? 20),
-    fechaCierreEstimada: firstNonEmpty(raw.fechaCierreEstimada, raw.expectedCloseDate),
-    responsableId: firstNonEmpty(raw.responsableId, raw.assignedOwnerId),
-    responsableNombre: firstNonEmpty(raw.responsableNombre, raw.assignedOwnerName),
-    origen: firstNonEmpty(raw.origen, raw.source, 'directo'),
-    notas: firstNonEmpty(raw.notas, raw.notes),
+    terceroId,
+    clientId: terceroId,
+    clienteNombre,
+    clientName: clienteNombre,
+    clienteNit,
+    clientNit: clienteNit,
+    contactoId,
+    contactId: contactoId,
+    contactoNombre,
+    clientContactPerson: contactoNombre,
+    contactName: contactoNombre,
+    contactoCargo,
+    contactRole: contactoCargo,
+    contactoTelefono,
+    clientPhone: contactoTelefono,
+    contactPhone: contactoTelefono,
+    contactoCorreo,
+    clientEmail: contactoCorreo,
+    contactEmail: contactoCorreo,
+    tipoSistema,
+    cableType: tipoSistema,
+    pais,
+    country: pais,
+    moneda,
+    currency: moneda,
+    valorEstimado,
+    estimatedValue: valorEstimado,
+    valorEstimadoUsd,
+    estimatedValueUSD: valorEstimadoUsd,
+    etapa,
+    stage: etapa || 'prospeccion',
+    probabilidadCierre,
+    probability: probabilidadCierre,
+    fechaCierreEstimada,
+    expectedCloseDate: fechaCierreEstimada,
+    responsableId,
+    assignedOwnerId: responsableId,
+    responsableNombre,
+    assignedOwnerName: responsableNombre,
+    origen,
+    source: origen,
+    notas,
+    notes: notas,
+    creadoEn,
+    createdAt: creadoEn,
+    actualizadoEn,
+    updatedAt: actualizadoEn,
   };
 }
 

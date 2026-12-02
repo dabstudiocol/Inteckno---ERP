@@ -27,7 +27,7 @@ import {
 } from './firebaseClient';
 import { createSystemBackup } from './backupService';
 import { stripUndefinedDeep } from './firestoreClient';
-import { COLECCIONES_V3, SUBCOLECCIONES_PROYECTO_V3, oportunidadToFirestore, terceroToFirestore } from './spanishSchemaV3';
+import { COLECCIONES_V3, SUBCOLECCIONES_PROYECTO_V3, oportunidadFromFirestore, oportunidadToFirestore, terceroFromFirestore, terceroToFirestore } from './spanishSchemaV3';
 
 export const GRANULAR_COLLECTIONS = {
   // Proyectos & Finanzas
@@ -197,7 +197,14 @@ export function subscribeToGranularCollection<T extends { id?: string }>(
             removedIds.push(d.id);
             return;
           }
-          const normalized = { ...data, id: data.id || d.id } as T;
+          const baseNormalized = { ...data, id: data.id || d.id } as Record<string, unknown>;
+          const normalized = (
+            collectionName === COLECCIONES_V3.oportunidades
+              ? oportunidadFromFirestore(d.id, baseNormalized)
+              : collectionName === COLECCIONES_V3.terceros
+                ? terceroFromFirestore(d.id, baseNormalized)
+                : baseNormalized
+          ) as T;
           if ('password' in (normalized as any)) delete (normalized as any).password;
           items.push(normalized);
           try {

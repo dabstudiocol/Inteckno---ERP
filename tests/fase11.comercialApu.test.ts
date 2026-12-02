@@ -176,6 +176,11 @@ describe('Fase 11 — Motor Comercial APU/AIU, Propuestas Versionadas, Contratos
     const uiOpp = oportunidadFromFirestore('OPP-2026-001', raw);
     expect(uiOpp.titulo).toBe('Inspección MRT');
     expect(uiOpp.terceroId).toBe('TER-890900123');
+    expect(uiOpp.stage).toBe('prospeccion');
+    expect(uiOpp.title).toBe('Inspección MRT');
+    expect(uiOpp.clientName).toBe('Metro de Medellín');
+    expect(uiOpp.estimatedValue).toBe(15000000);
+    expect(uiOpp.currency).toBe('COP');
 
     const cleanOpp = oportunidadToFirestore(uiOpp);
     expect(cleanOpp.titulo).toBe('Inspección MRT');
