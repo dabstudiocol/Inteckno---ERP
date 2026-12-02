@@ -52,6 +52,7 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
     currentUser,
     users,
     projects,
+    createPartner,
     updatePartner,
     activeModuleId,
     setActiveModule,
@@ -316,11 +317,46 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
     setOppForm(INITIAL_OPP_FORM);
   };
 
-  const handleCreateContact = (e: React.FormEvent) => {
+  const handleCreateContact = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!contactForm.name || !contactForm.company) return;
+    const tipo = (contactForm as any).tipo || 'cliente';
+    const trimmedName = (contactForm.name || '').trim();
+    const trimmedCompany = (contactForm.company || '').trim();
 
-    createContact(contactForm);
+    if (tipo === 'persona' && !trimmedName) return;
+    if (tipo !== 'persona' && !trimmedCompany && !trimmedName) return;
+
+    const resolvedNombre =
+      tipo === 'persona'
+        ? trimmedName
+        : trimmedCompany || trimmedName;
+
+    await createPartner({
+      id: `TER-${Date.now()}`,
+      tipo,
+      type: tipo,
+      nombre: resolvedNombre,
+      name: resolvedNombre,
+      razonSocial: resolvedNombre,
+      contactoPrincipal: trimmedName,
+      contactoCargo: (contactForm.role || '').trim(),
+      correo: (contactForm.email || '').trim(),
+      contactoCorreo: (contactForm.email || '').trim(),
+      email: (contactForm.email || '').trim(),
+      telefono: (contactForm.phone || '').trim(),
+      contactoTelefono: (contactForm.phone || '').trim(),
+      phone: (contactForm.phone || '').trim(),
+      sistemaStc: (contactForm.stcSystem || '').trim(),
+      nit: (contactForm.nit || '').trim(),
+      duns: (contactForm.dunsId || '').trim(),
+      sitioWeb: (contactForm.website || '').trim(),
+      etiquetas: contactForm.tags || [],
+      empresaVinculadaId: (contactForm as any).empresaVinculadaId || '',
+      empresaVinculadaNombre: (contactForm as any).empresaVinculadaNombre || trimmedCompany,
+      pais: (contactForm.country || 'Colombia').trim(),
+      activo: true,
+    } as any);
+
     setIsNewContactModalOpen(false);
     setContactForm(INITIAL_CONTACT_FORM);
   };

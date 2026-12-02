@@ -71,9 +71,9 @@ export const ContactRelatedTab: React.FC<ContactRelatedTabProps> = ({
     setShowAddPersonForm(false);
   };
 
-  const handleRemoveRelatedPerson = (id: string) => {
+  const handleRemoveRelatedPerson = (index: number, _itemId?: string) => {
     setFormData((prev) => {
-      const updated = prev.relatedContacts?.filter((p) => p.id !== id) || [];
+      const updated = (prev.relatedContacts || []).filter((_, idx) => idx !== index);
       updatePartner(prev.id, { contactos: updated, relatedContacts: updated } as any);
       return {
         ...prev,
@@ -200,9 +200,9 @@ export const ContactRelatedTab: React.FC<ContactRelatedTabProps> = ({
       )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-        {(formData.relatedContacts || []).map((person) => (
+        {(formData.relatedContacts || []).map((person, index) => (
           <div
-            key={person.id}
+            key={person.id || index}
             className="bg-white p-4 rounded-2xl shadow-xs space-y-2 flex flex-col justify-between"
           >
             <div className="space-y-1">
@@ -217,7 +217,7 @@ export const ContactRelatedTab: React.FC<ContactRelatedTabProps> = ({
                 </div>
                 <button
                   type="button"
-                  onClick={() => handleRemoveRelatedPerson(person.id)}
+                  onClick={() => handleRemoveRelatedPerson(index, person.id)}
                   className="text-gray-400 hover:text-red-500 p-1 cursor-pointer shrink-0"
                   title="Eliminar contacto"
                 >

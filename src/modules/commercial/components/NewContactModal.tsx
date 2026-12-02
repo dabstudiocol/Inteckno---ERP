@@ -44,10 +44,31 @@ export const NewContactModal: React.FC<NewContactModalProps> = ({
   onSubmit,
 }) => {
   const [newContactTagInput, setNewContactTagInput] = useState('');
+  const [formError, setFormError] = useState('');
 
   const { partners } = useErp();
 
   if (!isOpen) return null;
+
+  const handleFormSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const tipo = (contactForm as any).tipo || 'cliente';
+    const trimmedName = (contactForm.name || '').trim();
+    const trimmedCompany = (contactForm.company || '').trim();
+
+    if (tipo === 'persona') {
+      if (!trimmedName) {
+        setFormError('Por favor ingresa el Nombre Completo.');
+        return;
+      }
+    } else if (!trimmedCompany && !trimmedName) {
+      setFormError('Por favor ingresa la Empresa / Operador o el Nombre Completo.');
+      return;
+    }
+
+    setFormError('');
+    onSubmit(e);
+  };
 
   const handleAddTag = (tagToAdd?: string) => {
     const tag = (tagToAdd || newContactTagInput).trim();
@@ -84,7 +105,7 @@ export const NewContactModal: React.FC<NewContactModalProps> = ({
           </button>
         </div>
 
-        <form onSubmit={onSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+        <form onSubmit={handleFormSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
           <div className="p-4 sm:p-5 overflow-y-auto flex-1 space-y-3">
             <div>
               <CreatableSelect
@@ -314,6 +335,11 @@ export const NewContactModal: React.FC<NewContactModalProps> = ({
             </div>
           </div>
 
+          {formError && (
+            <p className="text-orange-400 text-xs font-medium px-5 pt-2 bg-[#161920]">
+              {formError}
+            </p>
+          )}
           <div className="flex items-center justify-end gap-3 px-5 py-4 bg-[#161920] shrink-0">
             <button
               type="button"
