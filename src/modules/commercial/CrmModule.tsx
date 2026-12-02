@@ -366,8 +366,16 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
   });
 
   if (activeTab === 'contactos' && editingContact) {
-    const matchedTercero = partners.find((p) => p.id === editingContact.id) as any;
     const editAny = editingContact as any;
+    const editName = String(editAny.nombre || editAny.razonSocial || editAny.company || editAny.name || '').trim().toLowerCase();
+    const editEmail = String(editAny.correo || editAny.contactoCorreo || editAny.email || '').trim().toLowerCase();
+    const sortedPartners = [...partners].sort((a, b) => (String(a.id).startsWith('TER-') ? -1 : String(b.id).startsWith('TER-') ? 1 : 0));
+    const matchedTercero = sortedPartners.find((p: any) => {
+      if (p.id === editingContact.id) return true;
+      const pName = String(p.nombre || p.razonSocial || p.name || '').trim().toLowerCase();
+      const pEmail = String(p.correo || p.contactoCorreo || p.email || '').trim().toLowerCase();
+      return (editName && pName && pName === editName) || (editEmail && pEmail && pEmail === editEmail);
+    }) as any;
     const hydratedContact = matchedTercero
       ? {
           ...editingContact,

@@ -348,9 +348,14 @@ export function subscribeToGranularCollection<T extends { id?: string }>(
           void consolidateLegacyTerceros(db, rawDocsForConsolidation);
         }
 
+        const emittedItems =
+          collectionName === COLECCIONES_V3.terceros && items.some((it: any) => String(it.id || '').startsWith('TER-'))
+            ? items.filter((it: any) => !String(it.id || '').startsWith('CNT-') && !String(it.id || '').startsWith('PARTNER-'))
+            : items;
+
         lastSyncedHashes[collectionName] = hashBucket;
-        if (snap.empty || items.length > 0 || removedIds.length > 0) {
-          onUpdate(items, removedIds);
+        if (snap.empty || emittedItems.length > 0 || removedIds.length > 0) {
+          onUpdate(emittedItems, removedIds);
         }
       },
       (err) => {
@@ -389,6 +394,9 @@ export async function syncGranularCollection<T extends { id: string; _version?: 
 
     for (const item of items) {
       if (!item?.id) continue;
+      if (collectionName === COLECCIONES_V3.terceros && (item.id.startsWith('CNT-') || item.id.startsWith('PARTNER-'))) {
+        continue;
+      }
       const clean = sanitizePayload(item);
       const serialized = JSON.stringify(clean);
       if (prevHashes[item.id] === serialized) {
