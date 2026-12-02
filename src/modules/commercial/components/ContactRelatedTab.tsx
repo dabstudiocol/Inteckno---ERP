@@ -16,6 +16,7 @@ export const ContactRelatedTab: React.FC<ContactRelatedTabProps> = ({
 }) => {
   const { partners, createPartner, updatePartner } = useErp();
   const [showAddPersonForm, setShowAddPersonForm] = useState(false);
+  const [selectedAllyId, setSelectedAllyId] = useState('');
   const [newRelatedPerson, setNewRelatedPerson] = useState<Omit<RelatedContactPerson, 'id'>>({
     name: '',
     role: '',
@@ -235,36 +236,78 @@ export const ContactRelatedTab: React.FC<ContactRelatedTabProps> = ({
         <p className="text-xs text-gray-500">
           Asocia entidades que participan en compras conjuntas, convenios interadministrativos o licitaciones compartidas.
         </p>
-        <div className="flex items-center gap-2 flex-wrap">
-          {(partners || [])
-            .filter((c: any) => c.id !== formData.id)
-            .map((other: any) => {
-              const isLinked = formData.linkedContactIds?.includes(other.id);
-              const label = other.nombre || other.razonSocial || other.company || other.name || other.id;
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+          <div className="flex-1">
+            <CreatableSelect
+              value={selectedAllyId}
+              onChange={(val) => setSelectedAllyId(val)}
+              options={(partners || [])
+                .filter((p: any) => p.id !== formData.id && !(formData.linkedContactIds || []).includes(p.id))
+                .map((p: any) => ({
+                  id: p.id,
+                  name: String(p.nombre || p.razonSocial || p.contactoPrincipal || p.company || p.name || p.id).trim(),
+                  code: p.tipo === 'persona' ? 'Persona' : 'Empresa',
+                }))}
+              placeholder="Buscar empresa o persona del ERP para vincular..."
+              allowCustomText={false}
+              inputClassName="bg-[#323846]"
+            />
+          </div>
+          <button
+            type="button"
+            disabled={!selectedAllyId}
+            onClick={() => {
+              if (!selectedAllyId) return;
+              const current = formData.linkedContactIds || [];
+              if (current.includes(selectedAllyId)) return;
+              const updated = [...current, selectedAllyId];
+              setFormData({ ...formData, linkedContactIds: updated });
+              updatePartner(formData.id, { aliadosVinculados: updated, linkedContactIds: updated } as any);
+              setSelectedAllyId('');
+            }}
+            className="px-4 py-2.5 bg-[#0284C7] hover:bg-[#0369A1] disabled:opacity-50 text-white text-xs font-semibold rounded-xl transition-colors cursor-pointer shrink-0"
+          >
+            Vincular Aliado
+          </button>
+        </div>
+
+        {(formData.linkedContactIds || []).length === 0 ? (
+          <p className="text-xs text-neutral-400 italic">No hay aliados vinculados a esta entidad.</p>
+        ) : (
+          <div className="space-y-2 pt-1">
+            {(formData.linkedContactIds || []).map((linkedId) => {
+              const p = (partners || []).find((item: any) => item.id === linkedId) as any;
+              const displayName = p
+                ? String(p.nombre || p.razonSocial || p.contactoPrincipal || p.company || p.name || p.id).trim()
+                : linkedId;
+              const tipoLabel = p?.tipo === 'persona' ? 'Persona' : 'Empresa';
               return (
-                <button
-                  key={other.id}
-                  type="button"
-                  onClick={() => {
-                    const current = formData.linkedContactIds || [];
-                    const updated = isLinked
-                      ? current.filter((id) => id !== other.id)
-                      : [...current, other.id];
-                    setFormData({ ...formData, linkedContactIds: updated });
-                  }}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
-                    isLinked
-                      ? 'bg-sky-100 text-[#00668F]'
-                      : 'bg-slate-100 text-gray-600 hover:bg-slate-200'
-                  }`}
+                <div
+                  key={linkedId}
+                  className="flex items-center justify-between gap-3 bg-[#323846] rounded-xl px-3.5 py-2.5 text-xs"
                 >
-                  {isLinked ? <CheckSquare size={13} /> : <Square size={13} />}
-                  <span>{other.company}</span>
-                  <span className="text-[10px] text-gray-400">({other.country})</span>
-                </button>
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="font-semibold text-white truncate">{displayName}</span>
+                    <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#0284C7]/20 text-[#38BDF8] shrink-0">
+                      {tipoLabel}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const updated = (formData.linkedContactIds || []).filter((id) => id !== linkedId);
+                      setFormData({ ...formData, linkedContactIds: updated });
+                      updatePartner(formData.id, { aliadosVinculados: updated, linkedContactIds: updated } as any);
+                    }}
+                    className="text-rose-400 hover:text-rose-300 font-medium cursor-pointer shrink-0"
+                  >
+                    Desvincular
+                  </button>
+                </div>
               );
             })}
-        </div>
+          </div>
+        )}
       </div>
     </div>
   );

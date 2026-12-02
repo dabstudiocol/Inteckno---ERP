@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { Users, Plus, X } from 'lucide-react';
+import { CreatableSelect } from '../../../components/common/CreatableSelect';
+import { useErp } from '../../../core/storage/erpStore';
 
 export interface NewContactFormState {
   name: string;
@@ -43,6 +45,8 @@ export const NewContactModal: React.FC<NewContactModalProps> = ({
 }) => {
   const [newContactTagInput, setNewContactTagInput] = useState('');
 
+  const { partners } = useErp();
+
   if (!isOpen) return null;
 
   const handleAddTag = (tagToAdd?: string) => {
@@ -83,6 +87,24 @@ export const NewContactModal: React.FC<NewContactModalProps> = ({
         <form onSubmit={onSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
           <div className="p-4 sm:p-5 overflow-y-auto flex-1 space-y-3">
             <div>
+              <CreatableSelect
+                label="Tipo de Tercero"
+                value={(contactForm as any).tipo || 'cliente'}
+                onChange={(val) => setContactForm({ ...contactForm, tipo: val } as any)}
+                options={[
+                  { id: 'cliente', name: 'Cliente' },
+                  { id: 'proveedor', name: 'Proveedor' },
+                  { id: 'ambos', name: 'Cliente y Proveedor' },
+                  { id: 'aliado', name: 'Aliado / Contratista' },
+                  { id: 'persona', name: 'Persona' },
+                ]}
+                placeholder="Seleccionar tipo..."
+                allowCustomText={false}
+                inputClassName="bg-[#323846]"
+              />
+            </div>
+
+            <div>
               <label className="block text-xs font-bold text-gray-700 mb-1">Nombre Completo</label>
               <input
                 type="text"
@@ -95,14 +117,43 @@ export const NewContactModal: React.FC<NewContactModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">Empresa / Operador</label>
-              <input
-                type="text"
-                required
-                placeholder="Ej: Metrocable Medellín / Cablebús CDMX"
+              <CreatableSelect
+                label="Empresa / Operador"
                 value={contactForm.company}
-                onChange={(e) => setContactForm({ ...contactForm, company: e.target.value })}
-                className="w-full text-xs p-2.5 rounded-xl border border-gray-300 focus:outline-hidden focus:border-[#00668F]"
+                onChange={(val) => {
+                  const matched = (partners || []).find(
+                    (p: any) =>
+                      p.tipo !== 'persona' &&
+                      (p.id === val || String(p.nombre || p.razonSocial || p.name || '').toLowerCase() === (val || '').toLowerCase())
+                  ) as any;
+                  if (matched) {
+                    const companyName = matched.nombre || matched.razonSocial || matched.name || val;
+                    setContactForm({
+                      ...contactForm,
+                      company: companyName,
+                      stcSystem: contactForm.stcSystem || matched.sistemaStc || matched.stcSystem || matched.tipoSistema || '',
+                      nit: contactForm.nit || matched.nit || matched.taxId || '',
+                      dunsId: contactForm.dunsId || matched.duns || matched.dunsId || '',
+                      website: contactForm.website || matched.sitioWeb || matched.website || '',
+                      country: contactForm.country || matched.pais || matched.country || 'Colombia',
+                      ...((contactForm as any).tipo === 'persona'
+                        ? { empresaVinculadaId: matched.id, empresaVinculadaNombre: companyName }
+                        : {}),
+                    } as any);
+                  } else {
+                    setContactForm({ ...contactForm, company: val });
+                  }
+                }}
+                options={(partners || [])
+                  .filter((p: any) => p.tipo !== 'persona')
+                  .map((p: any) => ({
+                    id: p.id,
+                    name: String(p.nombre || p.razonSocial || p.name || p.id).trim(),
+                    code: p.nit || p.taxId || undefined,
+                  }))}
+                placeholder="Seleccionar o escribir empresa..."
+                allowCustomText={true}
+                inputClassName="bg-[#323846]"
               />
             </div>
 
