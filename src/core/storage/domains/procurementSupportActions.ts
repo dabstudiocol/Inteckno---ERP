@@ -126,10 +126,14 @@ export function createProcurementSupportActions(deps: ErpSliceDeps) {
     });
   };
 
-  const createPartner = (partnerData: Omit<Partner, 'id'>) => {
-    const newPartner: Partner = { ...partnerData, id: `PARTNER-${Date.now()}` };
+  const createPartner = (partnerData: Omit<Partner, 'id'> & { id?: string }) => {
+    const resolvedId = partnerData.id && !partnerData.id.startsWith('PARTNER-') && !partnerData.id.startsWith('CNT-')
+      ? partnerData.id
+      : `TER-${Date.now()}`;
+    const newPartner: Partner = { ...partnerData, id: resolvedId } as Partner;
     deps.setState((prev) => ({ ...prev, partners: [newPartner, ...prev.partners] }));
-    deps.notify('success', 'Proveedor Registrado', `${newPartner.name} ingresado a proveedores.`);
+    deps.notify('success', 'Tercero Registrado', `${(newPartner as any).nombre || newPartner.name} registrado en terceros.`);
+    return newPartner;
   };
 
   const updatePartner = (id: string, data: Partial<Partner>) => {
