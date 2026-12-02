@@ -418,6 +418,89 @@ export const ContactDetailModal: React.FC<ContactDetailModalProps> = ({
           </div>
         </div>
 
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div>
+            <label className="block text-xs font-bold text-neutral-200 mb-1">
+              Tipo de Tercero
+            </label>
+            <CreatableSelect
+              value={(formData as any).tipo || 'cliente'}
+              onChange={(val) => setFormData({ ...formData, tipo: val } as any)}
+              options={[
+                { id: 'cliente', name: 'Cliente' },
+                { id: 'proveedor', name: 'Proveedor' },
+                { id: 'ambos', name: 'Cliente y Proveedor' },
+                { id: 'aliado', name: 'Aliado / Contratista' },
+              ]}
+              placeholder="Tipo de tercero..."
+              allowCustomText={false}
+              inputClassName="bg-[#323846]"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-neutral-200 mb-1">
+              Ciudad
+            </label>
+            <input
+              type="text"
+              value={(formData as any).ciudad || ''}
+              onChange={(e) => setFormData({ ...formData, ciudad: e.target.value } as any)}
+              placeholder="Ej: Medellín / Envigado"
+              className="w-full text-xs p-2.5 h-11 rounded-xl bg-[#323846] text-white placeholder-neutral-400 focus:bg-[#3A4152] focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-neutral-200 mb-1">
+              Dirección Física
+            </label>
+            <input
+              type="text"
+              value={(formData as any).direccion || ''}
+              onChange={(e) => setFormData({ ...formData, direccion: e.target.value } as any)}
+              placeholder="Ej: Calle 44 # 46-001"
+              className="w-full text-xs p-2.5 h-11 rounded-xl bg-[#323846] text-white placeholder-neutral-400 focus:bg-[#3A4152] focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-neutral-200 mb-1">
+              Criticidad Operativa
+            </label>
+            <CreatableSelect
+              value={(formData as any).criticidad || 'media'}
+              onChange={(val) => setFormData({ ...formData, criticidad: val } as any)}
+              options={[
+                { id: 'alta', name: 'Alta' },
+                { id: 'media', name: 'Media' },
+                { id: 'baja', name: 'Baja' },
+              ]}
+              placeholder="Criticidad..."
+              allowCustomText={false}
+              inputClassName="bg-[#323846]"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <label className="flex items-center gap-3 bg-[#323846] rounded-xl px-4 py-3 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={Boolean((formData as any).homologadoLegal)}
+              onChange={(e) => setFormData({ ...formData, homologadoLegal: e.target.checked } as any)}
+              className="w-4 h-4 rounded accent-[#0284C7]"
+            />
+            <span className="text-xs font-semibold text-white">Homologación Legal</span>
+          </label>
+          <label className="flex items-center gap-3 bg-[#323846] rounded-xl px-4 py-3 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={Boolean((formData as any).homologadoTecnico)}
+              onChange={(e) => setFormData({ ...formData, homologadoTecnico: e.target.checked } as any)}
+              className="w-4 h-4 rounded accent-[#0284C7]"
+            />
+            <span className="text-xs font-semibold text-white">Homologación Técnica</span>
+          </label>
+        </div>
+
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
             <label className="block text-xs font-bold text-gray-700 mb-1">
