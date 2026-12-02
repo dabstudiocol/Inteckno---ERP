@@ -300,6 +300,13 @@ export function terceroFromFirestore(id: string, raw: Record<string, unknown>): 
     cuentasBancarias: Array.isArray(raw.cuentasBancarias ?? raw.bankAccounts) ? (raw.cuentasBancarias ?? raw.bankAccounts) : [],
     qrPagoUrl: firstNonEmpty(raw.qrPagoUrl, raw.paymentQrUrl),
     swiftRoutingId: firstNonEmpty(raw.swiftRoutingId),
+    billing: {
+      bankAccounts: Array.isArray(raw.cuentasBancarias ?? raw.bankAccounts) ? (raw.cuentasBancarias ?? raw.bankAccounts) : [],
+      paymentQrUrl: firstNonEmpty(raw.qrPagoUrl, raw.paymentQrUrl),
+      swiftRoutingId: firstNonEmpty(raw.swiftRoutingId),
+    },
+    aliadosVinculados: Array.isArray(raw.aliadosVinculados ?? raw.linkedContactIds) ? (raw.aliadosVinculados ?? raw.linkedContactIds) : [],
+    linkedContactIds: Array.isArray(raw.aliadosVinculados ?? raw.linkedContactIds) ? (raw.aliadosVinculados ?? raw.linkedContactIds) : [],
     notasInternas: firstNonEmpty(raw.notasInternas, raw.notes),
     comentarios: Array.isArray(raw.comentarios ?? raw.comments) ? (raw.comentarios ?? raw.comments) : [],
     nombreComercialDian: firstNonEmpty(raw.nombreComercialDian),
@@ -387,8 +394,11 @@ export function terceroToFirestore(partner: Record<string, any>): Record<string,
     cuentasBancarias: Array.isArray(partner.cuentasBancarias ?? partner.billing?.bankAccounts ?? partner.bankAccounts)
       ? (partner.cuentasBancarias ?? partner.billing?.bankAccounts ?? partner.bankAccounts)
       : [],
-    qrPagoUrl: firstNonEmpty(partner.qrPagoUrl, partner.paymentQrUrl),
-    swiftRoutingId: firstNonEmpty(partner.swiftRoutingId),
+    qrPagoUrl: firstNonEmpty(partner.qrPagoUrl, partner.billing?.paymentQrUrl, partner.paymentQrUrl),
+    swiftRoutingId: firstNonEmpty(partner.swiftRoutingId, partner.billing?.swiftRoutingId),
+    aliadosVinculados: Array.isArray(partner.aliadosVinculados ?? partner.linkedContactIds)
+      ? (partner.aliadosVinculados ?? partner.linkedContactIds)
+      : [],
     notasInternas: firstNonEmpty(partner.notasInternas, partner.internalNotes, partner.notes),
     comentarios: Array.isArray(partner.comentarios ?? partner.comments) ? (partner.comentarios ?? partner.comments) : [],
     nombreComercialDian: firstNonEmpty(partner.nombreComercialDian, partner.dianBilling?.commercialName),
