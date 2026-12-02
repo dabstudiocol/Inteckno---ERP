@@ -3323,10 +3323,26 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [state.chatGroups, state.projects]);
 
+  const resolvedCurrentUser = useMemo(() => {
+    const curr = state.currentUser;
+    if (!curr) return curr;
+    const empMatch = (state.employees || []).find(
+      (emp) =>
+        (curr.employeeId && emp.id === curr.employeeId) ||
+        ((curr as any).colaboradorId && emp.id === (curr as any).colaboradorId) ||
+        (curr.id && (emp.userId === curr.id || (emp as any).usuarioAuthUid === curr.id)) ||
+        (curr.email && emp.email && emp.email.toLowerCase().trim() === curr.email.toLowerCase().trim()) ||
+        (curr.nationalId && (emp.documentId === curr.nationalId || (emp as any).cedula === curr.nationalId))
+    );
+    if (!empMatch) return curr;
+    return mergeUsuarioYColaborador(curr, colaboradorFromFirestore(empMatch.id, empMatch as any));
+  }, [state.currentUser, state.employees]);
+
   return (
     <ErpContext.Provider
       value={{
         ...state,
+        currentUser: resolvedCurrentUser,
         ...domainActions,
         logout,
         authenticate,

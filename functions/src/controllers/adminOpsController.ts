@@ -1326,6 +1326,14 @@ export async function handleSanitizeSpanishV3(req: Request, res: Response): Prom
     ];
 
     let deletedCollections = 0;
+    const projectDocRefs = await db.collection('projects').listDocuments().catch(() => []);
+    for (const pRef of projectDocRefs) {
+      await db.recursiveDelete(pRef);
+    }
+    if (projectDocRefs.length > 0) {
+      deletedCollections += 1;
+    }
+
     for (const colName of legacyCollections) {
       const colRef = db.collection(colName);
       const check = await colRef.limit(1).get().catch(() => null);
