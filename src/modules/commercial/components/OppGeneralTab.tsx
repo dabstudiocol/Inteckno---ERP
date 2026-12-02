@@ -3,6 +3,8 @@ import { X } from 'lucide-react';
 import { CreatableSelect } from '../../../components/common/CreatableSelect';
 import { CRMContact, Opportunity, OpportunityStage } from '../../../types';
 import { getStoredTRM } from '../../../core/services/trmService';
+import { useModuleCatalog } from '../../../core/services/moduleConfigService';
+import { useErp } from '../../../core/storage/erpStore';
 import { CRM_STAGES } from './CrmPipelineBoard';
 import { OppDealScoreCard } from './OppDealScoreCard';
 
@@ -29,6 +31,7 @@ export const OppGeneralTab: React.FC<OppGeneralTabProps> = ({
   onOpenConfig,
   notify,
 }) => {
+  const { employees } = useErp();
   const [newEditTagInput, setNewEditTagInput] = useState('');
 
   const handleAddTag = (tagToAdd?: string) => {
@@ -138,11 +141,7 @@ export const OppGeneralTab: React.FC<OppGeneralTabProps> = ({
           <div>
             <label className="block text-xs font-bold text-gray-700 mb-1">Moneda</label>
             <CreatableSelect
-              options={[
-                { id: 'COP', name: 'COP ($ Pesos)' },
-                { id: 'USD', name: 'USD ($ Dólares)' },
-                { id: 'EUR', name: 'EUR (€ Euros)' },
-              ]}
+              options={useModuleCatalog('crm', 'currencies').map((c) => ({ id: c.code || c.id, name: `${c.code || c.id} (${c.name})` }))}
               value={editingOpp.currency || 'USD'}
               onChange={(val) => {
                 const newCurr = val as 'COP' | 'USD' | 'EUR';
@@ -214,12 +213,36 @@ export const OppGeneralTab: React.FC<OppGeneralTabProps> = ({
 
         <div>
           <label className="block text-xs font-bold text-gray-700 mb-1">Responsable Comercial</label>
-          <input
-            type="text"
-            value={editingOpp.assignedOwnerName}
-            onChange={(e) => setEditingOpp({ ...editingOpp, assignedOwnerName: e.target.value })}
+          <select
+            value={editingOpp.assignedOwnerId || ''}
+            onChange={(e) => {
+              const emp = (employees || []).find((x) => x.id === e.target.value);
+              setEditingOpp({
+                ...editingOpp,
+                assignedOwnerId: e.target.value,
+                assignedOwnerName: emp ? emp.name : editingOpp.assignedOwnerName,
+              });
+            }}
             className="w-full text-xs p-2.5 rounded-xl border border-gray-300 focus:outline-hidden focus:border-[#00668F]"
-          />
+          >
+            <option value="">Seleccionar responsable...</option>
+            {(() => {
+              const activeEmps = (employees || []).filter((e) => (e as any).isActive !== false && (e as any).status !== 'Inactivo');
+              const comerciales = activeEmps.filter((e) => {
+                const txt = `${e.department || ''} ${(e as any).area || ''} ${e.role || ''} ${(e as any).cargo || ''}`
+                  .normalize('NFD')
+                  .replace(/[\u0300-\u036f]/g, '')
+                  .toLowerCase();
+                return txt.includes('comercial') || txt.includes('ventas');
+              });
+              const list = comerciales.length > 0 ? comerciales : activeEmps;
+              return list.map((emp) => (
+                <option key={emp.id} value={emp.id}>
+                  {emp.name}
+                </option>
+              ));
+            })()}
+          </select>
         </div>
       </div>
 

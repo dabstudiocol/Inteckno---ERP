@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Briefcase, X } from 'lucide-react';
 import { CreatableSelect } from '../../../components/common/CreatableSelect';
 import { getStoredTRM, convertUSDToCOP, formatCOP, formatUSD } from '../../../core/services/trmService';
+import { useModuleCatalog } from '../../../core/services/moduleConfigService';
 import { OpportunityStage } from '../../../types';
 
 export interface NewOppFormState {
@@ -238,11 +239,7 @@ export const NewOpportunityModal: React.FC<NewOpportunityModalProps> = ({
               <div>
                 <label className="text-xs font-bold text-gray-700 mb-1 min-h-[22px] flex items-center">Moneda</label>
                 <CreatableSelect
-                  options={[
-                    { id: 'COP', name: 'COP ($ Pesos)' },
-                    { id: 'USD', name: 'USD ($ Dólares)' },
-                    { id: 'EUR', name: 'EUR (€ Euros)' },
-                  ]}
+                  options={useModuleCatalog('crm', 'currencies').map((c) => ({ id: c.code || c.id, name: `${c.code || c.id} (${c.name})` }))}
                   value={oppForm.currency || 'COP'}
                   onChange={(val) => {
                     const newCurr = val as 'COP' | 'USD' | 'EUR';

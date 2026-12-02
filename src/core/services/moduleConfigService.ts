@@ -1326,7 +1326,7 @@ export function saveModuleCatalogs(moduleId: string, config: ModuleConfigGroup):
     localStorage.setItem(`${STORAGE_PREFIX}${resolvedId.toUpperCase()}`, JSON.stringify(config));
     const db = getFirebaseDb();
     if (db) {
-      const cfgRef = doc(db, 'erp_module_configs', resolvedId.toUpperCase());
+      const cfgRef = doc(db, 'configuracion_erp', resolvedId.toUpperCase());
       const cleanPayload = JSON.parse(JSON.stringify(config));
       setDoc(cfgRef, {
         ...cleanPayload,
@@ -1373,7 +1373,7 @@ export function initModuleConfigsCloudSync(): void {
   hasInitializedCloudConfigs = true;
 
   try {
-    const q = query(collection(db, 'erp_module_configs'), limit(100));
+    const q = query(collection(db, 'configuracion_erp'), limit(100));
     onSnapshot(q, { includeMetadataChanges: true }, (snapshot) => {
       reportSnapshotSyncMeta('moduleConfigs', {
         hasPendingWrites: snapshot.metadata.hasPendingWrites,
