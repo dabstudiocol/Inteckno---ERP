@@ -1238,6 +1238,26 @@ async function handleSanitizeSpanishV3(req, res) {
             };
             await db.collection('terceros').doc(tDoc.id).set(cleanTercero);
         }
+        // 3d. Inicializar configuracion_erp/catalogos de forma idempotente
+        const catalogosRef = db.collection('configuracion_erp').doc('catalogos');
+        const catalogosSnap = await catalogosRef.get().catch(() => null);
+        if (!catalogosSnap?.exists) {
+            await catalogosRef.set({
+                monedas: [
+                    { codigo: 'COP', nombre: 'Peso Colombiano', simbolo: '$', activa: true },
+                    { codigo: 'USD', nombre: 'Dólar Estadounidense', simbolo: 'US$', activa: true },
+                    { codigo: 'EUR', nombre: 'Euro', simbolo: '€', activa: false },
+                    { codigo: 'MXN', nombre: 'Peso Mexicano', simbolo: 'MX$', activa: false },
+                    { codigo: 'PEN', nombre: 'Sol Peruano', simbolo: 'S/', activa: false },
+                    { codigo: 'CLP', nombre: 'Peso Chileno', simbolo: 'CLP$', activa: false },
+                    { codigo: 'ARS', nombre: 'Peso Argentino', simbolo: 'ARS$', activa: false },
+                    { codigo: 'JPY', nombre: 'Yen Japonés', simbolo: '¥', activa: false },
+                ],
+                paises: ['Colombia', 'Estados Unidos', 'México', 'Panamá', 'Perú', 'Chile', 'Ecuador'],
+                condicionesPago: ['Contado', 'Anticipo 50% / Saldo 50%', 'Crédito 15 días', 'Crédito 30 días', 'Crédito 45 días', 'Crédito 60 días'],
+                actualizadoEn: now,
+            });
+        }
         // 4. Eliminación recursiva de todas las colecciones legacy en inglés/duplicadas
         const legacyCollections = [
             'projects', 'users', 'user_roles_by_email', 'employees', 'user_directory', 'career_profiles',

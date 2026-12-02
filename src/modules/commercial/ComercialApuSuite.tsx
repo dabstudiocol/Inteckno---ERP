@@ -47,6 +47,7 @@ export const ComercialApuSuite: React.FC = () => {
   // Form nueva oportunidad
   const [newOppTitulo, setNewOppTitulo] = useState('');
   const [newOppTerceroId, setNewOppTerceroId] = useState('');
+  const [newOppResponsableId, setNewOppResponsableId] = useState(currentUser?.employeeId || 'COL-1034986228');
   const [newOppValor, setNewOppValor] = useState<number>(0);
 
   useEffect(() => {
@@ -90,7 +91,7 @@ export const ComercialApuSuite: React.FC = () => {
       codigo: id,
       titulo: newOppTitulo.trim(),
       terceroId: newOppTerceroId,
-      responsableId: currentUser?.employeeId || 'COL-1034986228',
+      responsableId: newOppResponsableId || currentUser?.employeeId || 'COL-1034986228',
       lineaNegocio: 'ingenieria_stc',
       etapa: 'prospeccion',
       probabilidad: 20,
@@ -305,6 +306,18 @@ export const ComercialApuSuite: React.FC = () => {
                 <option value="">Seleccionar tercero...</option>
                 {partners.map((p) => (
                   <option key={p.id} value={p.id}>{p.name}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="text-[11px] font-semibold text-[#D1D5DB] block mb-1">Responsable (colaboradores)</label>
+              <select
+                value={newOppResponsableId}
+                onChange={(e) => setNewOppResponsableId(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-[#181A1F] text-xs text-[#FFFFFF] focus:outline-none"
+              >
+                {employees.map((emp) => (
+                  <option key={emp.id} value={emp.id}>{emp.name}</option>
                 ))}
               </select>
             </div>
