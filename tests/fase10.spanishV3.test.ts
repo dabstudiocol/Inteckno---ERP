@@ -103,4 +103,29 @@ describe('Esquema Canónico en Español V3 & SSOT', () => {
     expect((serialized as any).name).toBeUndefined();
     expect((serialized as any).photoUrl).toBeUndefined();
   });
+
+  it('reemplaza placeholders ("Usuario Inteckno", "#00668F") por datos reales de colaboradores/COL-1034986228', () => {
+    const merged = mergeUsuarioYColaborador(
+      { id: 'lQdysxk9MbfhAauTsEf2eBEOK8T2', name: 'Usuario Inteckno', avatarColor: '#00668F', colaboradorId: 'COL-1034986228' },
+      {
+        id: 'COL-1034986228',
+        nombre: 'Sistemas Inteckno',
+        fotoUrl: 'data:image/jpeg;base64,/9j/4AAQ',
+        colorAvatar: '#E7FA70',
+        cedula: '1034986228',
+        telefono: '+57 3207871541',
+        fechaNacimiento: '2004-01-29',
+        grupoSanguineo: 'A+',
+        ciudad: 'Medellín, Antioquia',
+      }
+    );
+    expect(merged.name).toBe('Sistemas Inteckno');
+    expect(merged.avatarColor).toBe('#E7FA70');
+    expect(merged.photoUrl).toBe('data:image/jpeg;base64,/9j/4AAQ');
+    expect(merged.nationalId).toBe('1034986228');
+    expect(merged.phone).toBe('+57 3207871541');
+    expect(merged.birthDate).toBe('2004-01-29');
+    expect(merged.bloodType).toBe('A+');
+    expect(merged.city).toBe('Medellín, Antioquia');
+  });
 });

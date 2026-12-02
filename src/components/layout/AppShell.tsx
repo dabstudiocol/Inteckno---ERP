@@ -185,7 +185,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         const db = getFirebaseDb();
         const fbUser = getFirebaseAuth()?.currentUser;
         if (!db || !fbUser) return;
-        const flagRef = doc(db, COLECCIONES_V3.configuracionErp, 'limpieza_projects_v3');
+        const flagRef = doc(db, COLECCIONES_V3.configuracionErp, 'cierre_esquema_espanol_v3');
         const flagSnap = await getDoc(flagRef).catch(() => null);
         if (flagSnap?.exists() && flagSnap.data()?.completado === true) return;
         const token = await fbUser.getIdToken(true);

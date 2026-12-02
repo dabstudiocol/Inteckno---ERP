@@ -117,9 +117,16 @@ export function mergeUsuarioYColaborador(
   };
 }
 
+const PLACEHOLDER_VALUES = new Set(['usuario inteckno', 'usuario', 'sin nombre', '#00668f']);
+
 export function firstNonEmpty(...values: unknown[]): string {
   for (const v of values) {
-    if (typeof v === 'string' && v.trim() !== '') return v.trim();
+    if (typeof v === 'string') {
+      const trimmed = v.trim();
+      if (trimmed !== '' && !PLACEHOLDER_VALUES.has(trimmed.toLowerCase())) {
+        return trimmed;
+      }
+    }
   }
   return '';
 }

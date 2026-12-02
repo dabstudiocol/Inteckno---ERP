@@ -97,7 +97,7 @@ export async function saveDailyExchangeRate(
     const db = getFirebaseDb();
     if (!db || !date || !/^\d{4}-\d{2}-\d{2}$/.test(date) || rate < 2500) return;
     await setDoc(
-      doc(db, 'exchange_rates', date),
+      doc(db, 'configuracion_erp', 'tasas_cambio'),
       {
         id: date,
         date,
@@ -118,7 +118,7 @@ export async function getDailyExchangeRate(date: string): Promise<number | null>
   try {
     const db = getFirebaseDb();
     if (!db || !date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
-    const snap = await getDoc(doc(db, 'exchange_rates', date));
+    const snap = await getDoc(doc(db, 'configuracion_erp', 'tasas_cambio'));
     if (!snap.exists()) return null;
     const rate = Number(snap.data()?.rate);
     return rate >= 2500 && rate <= 7000 ? rate : null;
