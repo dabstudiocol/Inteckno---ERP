@@ -209,8 +209,9 @@ async function consolidateLegacyTerceros(
       const primaryLegacy = group.find((g) => g.id.startsWith('PARTNER-')) || group.find((g) => g.id.startsWith('CNT-')) || group[0];
       const targetId = existingTer ? existingTer.id : `TER-${primaryLegacy.id.replace(/^(PARTNER-|CNT-)/i, '')}`;
 
+      const sortedGroup = [...group].sort((a, b) => (a.id.startsWith('TER-') ? -1 : b.id.startsWith('TER-') ? 1 : 0));
       const merged: Record<string, any> = { id: targetId };
-      for (const g of group) {
+      for (const g of sortedGroup) {
         if (g.id !== targetId) idRedirects.set(g.id, targetId);
         for (const [k, v] of Object.entries(g.data)) {
           if (v !== undefined && v !== null && v !== '' && (!Array.isArray(v) || v.length > 0)) {

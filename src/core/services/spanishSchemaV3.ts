@@ -250,7 +250,7 @@ export function terceroFromFirestore(id: string, raw: Record<string, unknown>): 
   const nombre = firstNonEmpty(raw.nombre, raw.razonSocial, raw.name, 'Sin nombre');
   const tipo = normalizeTerceroTipo(raw.tipo ?? raw.type);
   const pais = resolveCatalogLabel(firstNonEmpty(raw.pais, raw.country, 'Colombia'), 'Colombia');
-  const tipoSistema = resolveCatalogLabel(firstNonEmpty(raw.tipoSistema, raw.cableType));
+  const tipoSistema = resolveCatalogLabel(firstNonEmpty(raw.sistemaStc, raw.stcSystem, raw.tipoSistema, raw.cableType, raw.systemType));
   const correo = firstNonEmpty(raw.correo, raw.contactoCorreo, raw.email).toLowerCase();
   const telefono = firstNonEmpty(raw.telefono, raw.contactoTelefono, raw.phone);
   const contactoPrincipal = firstNonEmpty(raw.contactoPrincipal, raw.contact, raw.contactName);
@@ -340,7 +340,7 @@ export function terceroToFirestore(partner: Record<string, any>): Record<string,
     : toTerceroId(partner.nit || partner.taxId || rawId);
   const nombre = firstNonEmpty(partner.nombre, partner.razonSocial, partner.name);
   const pais = resolveCatalogLabel(firstNonEmpty(partner.pais, partner.country, 'Colombia'), 'Colombia');
-  const tipoSistema = resolveCatalogLabel(firstNonEmpty(partner.tipoSistema, partner.cableType));
+  const tipoSistema = resolveCatalogLabel(firstNonEmpty(partner.sistemaStc, partner.stcSystem, partner.tipoSistema, partner.cableType, partner.systemType));
   const contactoPrincipal = firstNonEmpty(partner.contactoPrincipal, partner.contact, partner.contactName);
   const contactoCargo = firstNonEmpty(partner.contactoCargo, partner.contactRole);
   const contactoTelefono = firstNonEmpty(partner.contactoTelefono, partner.telefono, partner.phone);
@@ -348,7 +348,7 @@ export function terceroToFirestore(partner: Record<string, any>): Record<string,
   const contactos = Array.isArray(partner.contactos) ? partner.contactos : [];
   return {
     id,
-    codigo: firstNonEmpty(partner.codigo, partner.code, id),
+    codigo: id,
     tipo: normalizeTerceroTipo(partner.tipo ?? partner.type),
     nombre,
     razonSocial: firstNonEmpty(partner.razonSocial, nombre),

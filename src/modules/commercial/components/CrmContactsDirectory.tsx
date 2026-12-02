@@ -16,8 +16,11 @@ export const CrmContactsDirectory: React.FC<CrmContactsDirectoryProps> = ({
   onCreateOppForContact,
   onDeleteContact,
 }) => {
+  const sortedContacts = [...(contacts || [])].sort((a: any, b: any) =>
+    String(a.id || '').startsWith('TER-') ? -1 : String(b.id || '').startsWith('TER-') ? 1 : 0
+  );
   const uniqueContacts = Array.from(
-    (contacts || []).reduce((acc, item: any) => {
+    sortedContacts.reduce((acc, item: any) => {
       const nameKey = String(item.nombre || item.razonSocial || item.company || item.name || '').trim().toLowerCase();
       const emailKey = String(item.correo || item.contactoCorreo || item.email || '').trim().toLowerCase();
       const key = nameKey || emailKey || String(item.id || '').trim();

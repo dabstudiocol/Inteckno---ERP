@@ -154,7 +154,14 @@ export const ContactDetailModal: React.FC<ContactDetailModalProps> = ({
   };
 
   const handleSave = () => {
-    onSave(formData);
+    onSave({
+      ...formData,
+      sistemaStc: formData.stcSystem || '',
+      stcSystem: formData.stcSystem || '',
+      tipoSistema: formData.stcSystem || '',
+      nit: formData.nit || '',
+      taxId: formData.nit || '',
+    } as any);
     onClose();
   };
 
