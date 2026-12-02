@@ -1,5 +1,6 @@
 import React from 'react';
 import { Building2, ExternalLink, Maximize2, Plus, Pencil, Trash2 } from 'lucide-react';
+import { resolveCatalogLabel } from '../../../core/services/spanishSchemaV3';
 import { CRMContact } from '../../../types';
 
 interface CrmContactsDirectoryProps {
@@ -17,10 +18,21 @@ export const CrmContactsDirectory: React.FC<CrmContactsDirectoryProps> = ({
 }) => {
   const uniqueContacts = Array.from(
     (contacts || []).reduce((acc, item: any) => {
-      const idKey = String(item.id || '').trim();
-      const fallbackKey = `${String(item.nombre || item.razonSocial || item.company || item.name || '').trim().toLowerCase()}__${String(item.correo || item.contactoCorreo || item.email || '').trim().toLowerCase()}`;
-      const key = idKey || fallbackKey;
-      if (!acc.has(key)) acc.set(key, item);
+      const nameKey = String(item.nombre || item.razonSocial || item.company || item.name || '').trim().toLowerCase();
+      const emailKey = String(item.correo || item.contactoCorreo || item.email || '').trim().toLowerCase();
+      const key = nameKey || emailKey || String(item.id || '').trim();
+      const existing = acc.get(key) as any;
+      if (!existing) {
+        acc.set(key, item);
+      } else {
+        const merged: any = { ...existing };
+        for (const [k, v] of Object.entries(item)) {
+          if (v !== undefined && v !== null && v !== '' && (!merged[k] || merged[k] === '')) {
+            merged[k] = v;
+          }
+        }
+        acc.set(key, merged);
+      }
       return acc;
     }, new Map<string, CRMContact>()).values()
   );
@@ -33,7 +45,7 @@ export const CrmContactsDirectory: React.FC<CrmContactsDirectoryProps> = ({
           const titleLabel = c.nombre || c.razonSocial || c.company || c.name || c.correo || 'Cliente sin nombre';
           const subtitleLabel = c.contactoPrincipal || c.contactName || c.contactoCargo || c.role || 'Sin contacto principal';
           const companyLabel = c.razonSocial || c.nombre || c.company || 'Empresa sin nombre';
-          const countryLabel = c.pais || c.country || 'Colombia';
+          const countryLabel = resolveCatalogLabel(c.pais || c.country || 'Colombia', 'Colombia');
           return (
           <div
             key={cnt.id}

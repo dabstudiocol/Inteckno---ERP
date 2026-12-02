@@ -138,6 +138,7 @@ export function colaboradorFromFirestore(id: string, raw: Record<string, unknown
   const fotoUrl = firstNonEmpty(raw.fotoUrl, raw.photoUrl);
   return {
     ...raw,
+    _rawFirestoreId: id,
     id: firstNonEmpty(raw.id, id),
     userId: firstNonEmpty(raw.usuarioAuthUid, raw.userId),
     documentId: firstNonEmpty(raw.cedula, raw.nationalId, raw.documentId),
@@ -259,6 +260,7 @@ export function terceroFromFirestore(id: string, raw: Record<string, unknown>): 
   const contactos = Array.isArray(raw.contactos) ? raw.contactos : [];
   return {
     ...raw,
+    _rawFirestoreId: id,
     id: firstNonEmpty(raw.id, id),
     codigo: firstNonEmpty(raw.codigo, raw.code, id),
     type: tipo,
@@ -376,6 +378,7 @@ export function oportunidadFromFirestore(id: string, raw: Record<string, unknown
 
   return {
     ...raw,
+    _rawFirestoreId: id,
     id: firstNonEmpty(raw.id, id),
     codigo,
     code: codigo,

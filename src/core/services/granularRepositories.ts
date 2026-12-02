@@ -163,7 +163,7 @@ async function consolidateLegacyTerceros(
 
   try {
     const groups = new Map<string, Array<{ id: string; data: Record<string, unknown> }>>();
-    for (const item of legacyDocs) {
+    for (const item of rawDocs) {
       const emailKey = String(item.data.correo || item.data.contactoCorreo || item.data.email || '').trim().toLowerCase();
       const nameKey = String(item.data.nombre || item.data.razonSocial || item.data.name || '').trim().toLowerCase();
       const existingKey = Array.from(groups.keys()).find((k) => {
@@ -180,14 +180,21 @@ async function consolidateLegacyTerceros(
       groups.set(key, bucket);
     }
 
+    const batch = writeBatch(db);
     const idRedirects = new Map<string, string>();
+    let hasOps = false;
+
     for (const [, group] of groups) {
-      const primary = group.find((g) => g.id.startsWith('PARTNER-')) || group[0];
-      const targetId = `TER-${primary.id.replace(/^(PARTNER-|CNT-)/, '')}`;
+      const hasLegacy = group.some((g) => g.id.startsWith('PARTNER-') || g.id.startsWith('CNT-'));
+      if (!hasLegacy) continue;
+
+      const existingTer = group.find((g) => g.id.startsWith('TER-'));
+      const primaryLegacy = group.find((g) => g.id.startsWith('PARTNER-')) || group.find((g) => g.id.startsWith('CNT-')) || group[0];
+      const targetId = existingTer ? existingTer.id : `TER-${primaryLegacy.id.replace(/^(PARTNER-|CNT-)/i, '')}`;
 
       const merged: Record<string, any> = { id: targetId };
       for (const g of group) {
-        idRedirects.set(g.id, targetId);
+        if (g.id !== targetId) idRedirects.set(g.id, targetId);
         for (const [k, v] of Object.entries(g.data)) {
           if (v !== undefined && v !== null && v !== '' && (!Array.isArray(v) || v.length > 0)) {
             if (!merged[k] || (Array.isArray(merged[k]) && merged[k].length === 0)) {
@@ -199,11 +206,12 @@ async function consolidateLegacyTerceros(
       merged.id = targetId;
       merged.codigo = targetId;
       const cleanPayload = stripUndefinedDeep(terceroToFirestore(merged));
-      await setDoc(doc(db, COLECCIONES_V3.terceros, targetId), cleanPayload, { merge: true });
+      batch.set(doc(db, COLECCIONES_V3.terceros, targetId), cleanPayload);
+      hasOps = true;
 
       for (const g of group) {
         if (g.id !== targetId) {
-          await deleteDoc(doc(db, COLECCIONES_V3.terceros, g.id)).catch(() => {});
+          batch.delete(doc(db, COLECCIONES_V3.terceros, g.id));
         }
       }
     }
@@ -216,16 +224,21 @@ async function consolidateLegacyTerceros(
         const oldContactoId = String(oData.contactoId || oData.contactId || '');
         const nextTerceroId = idRedirects.get(oldTerceroId) || idRedirects.get(oldContactoId);
         if (nextTerceroId) {
-          await setDoc(
-            doc(db, COLECCIONES_V3.oportunidades, oDoc.id),
-            { terceroId: nextTerceroId, contactoId: nextTerceroId, actualizadoEn: new Date().toISOString() },
-            { merge: true }
-          ).catch(() => {});
+          batch.update(doc(db, COLECCIONES_V3.oportunidades, oDoc.id), {
+            terceroId: nextTerceroId,
+            contactoId: nextTerceroId,
+            actualizadoEn: new Date().toISOString(),
+          });
+          hasOps = true;
         }
       }
     }
+
+    if (hasOps) {
+      await batch.commit();
+    }
   } catch (err) {
-    console.warn('[GranularRepo] Error consolidando terceros legacy:', err);
+    console.error('[GranularRepo] Error consolidando terceros legacy con writeBatch:', err);
   }
 }
 
@@ -278,7 +291,7 @@ export function subscribeToGranularCollection<T extends { id?: string }>(
             return;
           }
           const baseNormalized = { ...data, id: data.id || d.id } as Record<string, unknown>;
-          if (collectionName === COLECCIONES_V3.terceros && (d.id.startsWith('PARTNER-') || d.id.startsWith('CNT-'))) {
+          if (collectionName === COLECCIONES_V3.terceros) {
             rawDocsForConsolidation.push({ id: d.id, data: baseNormalized });
           }
           const normalized = (
