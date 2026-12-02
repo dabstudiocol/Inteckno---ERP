@@ -1,0 +1,631 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Briefcase,
+  Calculator,
+  FileCheck2,
+  FileText,
+  FolderKanban,
+  Layers,
+  Plus,
+  Printer,
+  Rocket,
+  Trash2,
+} from 'lucide-react';
+import { collection, doc, onSnapshot, setDoc } from 'firebase/firestore';
+import { getFirebaseDb } from '../../core/services/firebaseClient';
+import { COLECCIONES_V3, SUBCOLECCIONES_PROYECTO_V3, toReadableSeqId } from '../../core/services/spanishSchemaV3';
+import {
+  aprobarPropuestaAContrato,
+  calcularPresupuestoApu,
+  desplegarProyectoDesdeContrato,
+  generarPropuestaDesdeApu,
+  type CapituloApu,
+  type ContratoComercial,
+  type ModalidadIvaApu,
+  type PresupuestoApu,
+  type PropuestaComercial,
+} from '../../core/services/apuEngine';
+import { useErp } from '../../core/storage/erpStore';
+
+type SubTab = 'pipeline' | 'apu' | 'propuestas' | 'contratos';
+
+const formatCOP = (v: number) =>
+  new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(Number(v) || 0);
+
+export const ComercialApuSuite: React.FC = () => {
+  const { partners, employees, products, jobPositions, currentUser, navigateWithContext, notify } = useErp();
+  const [subTab, setSubTab] = useState<SubTab>('pipeline');
+  const [oportunidades, setOportunidades] = useState<any[]>([]);
+  const [presupuestos, setPresupuestos] = useState<PresupuestoApu[]>([]);
+  const [propuestas, setPropuestas] = useState<PropuestaComercial[]>([]);
+  const [contratos, setContratos] = useState<ContratoComercial[]>([]);
+
+  const [selectedOppId, setSelectedOppId] = useState<string>('');
+  const [selectedApuId, setSelectedApuId] = useState<string>('');
+  const [selectedPropId, setSelectedPropId] = useState<string>('');
+
+  // Form nueva oportunidad
+  const [newOppTitulo, setNewOppTitulo] = useState('');
+  const [newOppTerceroId, setNewOppTerceroId] = useState('');
+  const [newOppValor, setNewOppValor] = useState<number>(0);
+
+  useEffect(() => {
+    const db = getFirebaseDb();
+    if (!db) return;
+    const unsubs = [
+      onSnapshot(collection(db, COLECCIONES_V3.oportunidades), (snap) => {
+        setOportunidades(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+      }),
+      onSnapshot(collection(db, COLECCIONES_V3.presupuestosApu), (snap) => {
+        setPresupuestos(snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) })));
+      }),
+      onSnapshot(collection(db, COLECCIONES_V3.propuestasComerciales), (snap) => {
+        setPropuestas(snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) })));
+      }),
+      onSnapshot(collection(db, COLECCIONES_V3.contratos), (snap) => {
+        setContratos(snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) })));
+      }),
+    ];
+    return () => unsubs.forEach((u) => u());
+  }, []);
+
+  const activeApu = useMemo(
+    () => presupuestos.find((p) => p.id === selectedApuId) || presupuestos[0] || null,
+    [presupuestos, selectedApuId]
+  );
+
+  const activeProp = useMemo(
+    () => propuestas.find((p) => p.id === selectedPropId) || propuestas[0] || null,
+    [propuestas, selectedPropId]
+  );
+
+  const handleCreateOportunidad = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const db = getFirebaseDb();
+    if (!db || !newOppTitulo.trim() || !newOppTerceroId) return;
+    const id = toReadableSeqId('OPP', new Date().getFullYear(), oportunidades.length + 1);
+    const now = new Date().toISOString();
+    const payload = {
+      id,
+      codigo: id,
+      titulo: newOppTitulo.trim(),
+      terceroId: newOppTerceroId,
+      responsableId: currentUser?.employeeId || 'COL-1034986228',
+      lineaNegocio: 'ingenieria_stc',
+      etapa: 'prospeccion',
+      probabilidad: 20,
+      valorEstimadoCOP: Number(newOppValor) || 0,
+      fechaCierreEstimada: now.slice(0, 10),
+      notasSeguimiento: [],
+      creadoEn: now,
+      actualizadoEn: now,
+    };
+    await setDoc(doc(db, COLECCIONES_V3.oportunidades, id), payload);
+    setNewOppTitulo('');
+    setNewOppValor(0);
+    setSelectedOppId(id);
+    notify?.('success', 'Oportunidad Creada', `Oportunidad ${id} registrada en ${COLECCIONES_V3.oportunidades}.`);
+  };
+
+  const handleCreateApuForOpp = async (opp: any) => {
+    const db = getFirebaseDb();
+    if (!db) return;
+    const id = toReadableSeqId('APU', new Date().getFullYear(), presupuestos.length + 1);
+    const now = new Date().toISOString();
+    const calc = calcularPresupuestoApu({
+      capitulos: [
+        {
+          id: 'CAP-1',
+          codigo: '01',
+          nombre: 'Suministros y Mano de Obra Técnica',
+          items: [
+            {
+              id: 'IT-1',
+              codigo: '1.1',
+              descripcion: opp.titulo || 'Servicio de Ingeniería STC',
+              unidad: 'gl',
+              cantidad: 1,
+              valorUnitario: 0,
+              valorTotal: 0,
+              insumos: [],
+            },
+          ],
+        },
+      ],
+      administracionPct: 10,
+      imprevistosPct: 5,
+      utilidadPct: 10,
+      modalidadIva: 'sobre_utilidad_aiu',
+      ivaPct: 19,
+    });
+    const apuDoc: PresupuestoApu = {
+      id,
+      codigo: id,
+      oportunidadId: opp.id,
+      terceroId: opp.terceroId || '',
+      responsableId: opp.responsableId || currentUser?.employeeId || 'COL-1034986228',
+      titulo: opp.titulo || 'Presupuesto APU',
+      moneda: 'COP',
+      trmAplicada: 4200,
+      estado: 'borrador',
+      ...calc,
+      administracionPct: 10,
+      imprevistosPct: 5,
+      utilidadPct: 10,
+      modalidadIva: 'sobre_utilidad_aiu',
+      creadoEn: now,
+      actualizadoEn: now,
+    };
+    await setDoc(doc(db, COLECCIONES_V3.presupuestosApu, id), apuDoc);
+    await setDoc(doc(db, COLECCIONES_V3.oportunidades, opp.id), { presupuestoActivoId: id, etapa: 'levantamiento_tecnico', actualizadoEn: now }, { merge: true });
+    setSelectedApuId(id);
+    setSubTab('apu');
+  };
+
+  const handleUpdateApu = async (
+    nextCapitulos: CapituloApu[],
+    adminPct: number,
+    impPct: number,
+    utilPct: number,
+    modalidadIva: ModalidadIvaApu
+  ) => {
+    if (!activeApu) return;
+    const db = getFirebaseDb();
+    if (!db) return;
+    const calc = calcularPresupuestoApu({
+      capitulos: nextCapitulos,
+      administracionPct: adminPct,
+      imprevistosPct: impPct,
+      utilidadPct: utilPct,
+      modalidadIva,
+      ivaPct: 19,
+    });
+    const updated: PresupuestoApu = {
+      ...activeApu,
+      ...calc,
+      administracionPct: adminPct,
+      imprevistosPct: impPct,
+      utilidadPct: utilPct,
+      modalidadIva,
+      actualizadoEn: new Date().toISOString(),
+    };
+    await setDoc(doc(db, COLECCIONES_V3.presupuestosApu, activeApu.id), updated, { merge: true });
+  };
+
+  const handleGenerarPropuesta = async () => {
+    if (!activeApu) return;
+    const db = getFirebaseDb();
+    if (!db) return;
+    const existingCount = propuestas.filter((p) => p.oportunidadId === activeApu.oportunidadId).length;
+    const prop = generarPropuestaDesdeApu(activeApu, existingCount + 1);
+    await setDoc(doc(db, COLECCIONES_V3.propuestasComerciales, prop.id), prop);
+    if (activeApu.oportunidadId) {
+      await setDoc(
+        doc(db, COLECCIONES_V3.oportunidades, activeApu.oportunidadId),
+        { propuestaActivaId: prop.id, etapa: 'cotizacion_apu', actualizadoEn: new Date().toISOString() },
+        { merge: true }
+      );
+    }
+    setSelectedPropId(prop.id);
+    setSubTab('propuestas');
+    notify?.('success', 'Propuesta Generada', `Propuesta ${prop.codigo} creada desde ${activeApu.codigo}.`);
+  };
+
+  const handleAprobarPropuesta = async (prop: PropuestaComercial) => {
+    const db = getFirebaseDb();
+    if (!db) return;
+    const now = new Date().toISOString();
+    const contrato = aprobarPropuestaAContrato(prop, currentUser?.employeeId || 'COL-1034986228', contratos.length + 1);
+    await setDoc(doc(db, COLECCIONES_V3.propuestasComerciales, prop.id), { estado: 'aprobada', fechaAprobacion: now, actualizadoEn: now }, { merge: true });
+    await setDoc(doc(db, COLECCIONES_V3.contratos, contrato.id), contrato);
+    if (prop.oportunidadId) {
+      await setDoc(
+        doc(db, COLECCIONES_V3.oportunidades, prop.oportunidadId),
+        { etapa: 'ganada', probabilidad: 100, contratoId: contrato.id, actualizadoEn: now },
+        { merge: true }
+      );
+    }
+    setSubTab('contratos');
+    notify?.('success', 'Contrato Generado', `Propuesta aprobada. Contrato ${contrato.codigo} creado.`);
+  };
+
+  const handleDesplegarProyecto = async (contrato: ContratoComercial) => {
+    const db = getFirebaseDb();
+    if (!db) return;
+    const apu = presupuestos.find((p) => p.id === contrato.presupuestoId);
+    if (!apu) return;
+    const { proyecto, partidasCosto, listaMateriales } = desplegarProyectoDesdeContrato(contrato, apu, contratos.length + 1);
+    await setDoc(doc(db, COLECCIONES_V3.proyectos, proyecto.id), proyecto);
+    await Promise.all([
+      ...partidasCosto.map((p) => setDoc(doc(db, COLECCIONES_V3.proyectos, proyecto.id, SUBCOLECCIONES_PROYECTO_V3.partidasCosto, p.id), p)),
+      ...listaMateriales.map((m) => setDoc(doc(db, COLECCIONES_V3.proyectos, proyecto.id, SUBCOLECCIONES_PROYECTO_V3.listaMateriales, m.id), m)),
+      setDoc(doc(db, COLECCIONES_V3.contratos, contrato.id), { proyectoId: proyecto.id, estado: 'en_ejecucion', actualizadoEn: new Date().toISOString() }, { merge: true }),
+    ]);
+    if (contrato.oportunidadId) {
+      await setDoc(doc(db, COLECCIONES_V3.oportunidades, contrato.oportunidadId), { proyectoId: proyecto.id, actualizadoEn: new Date().toISOString() }, { merge: true });
+    }
+    notify?.('success', 'Proyecto Desplegado', `Proyecto ${proyecto.id} creado con ${partidasCosto.length} partidas y ${listaMateriales.length} materiales.`);
+  };
+
+  const getTerceroNombre = (id: string) => partners.find((p) => p.id === id)?.name || id || 'Sin cliente';
+  const getColabNombre = (id: string) => employees.find((e) => e.id === id)?.name || id || 'Sin asignar';
+
+  return (
+    <div className="space-y-5 font-sans text-[#F3F4F6]">
+      {/* Navegación de las 4 vistas conectadas */}
+      <div className="flex flex-wrap items-center gap-2 bg-[#181A1F] p-2 rounded-2xl">
+        {[
+          { id: 'pipeline' as SubTab, label: '1. Pipeline CRM B2B', icon: Briefcase, count: oportunidades.length },
+          { id: 'apu' as SubTab, label: '2. Presupuestos APU / AIU', icon: Calculator, count: presupuestos.length },
+          { id: 'propuestas' as SubTab, label: '3. Propuestas Versionadas', icon: FileText, count: propuestas.length },
+          { id: 'contratos' as SubTab, label: '4. Contratos & Proyectos', icon: FileCheck2, count: contratos.length },
+        ].map((t) => {
+          const Icon = t.icon;
+          const active = subTab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setSubTab(t.id)}
+              className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 cursor-pointer transition-colors ${
+                active ? 'bg-[#0284C7] text-[#FFFFFF]' : 'bg-[#21252B] text-[#D1D5DB] hover:bg-[#282C34]'
+              }`}
+            >
+              <Icon size={14} />
+              <span>{t.label}</span>
+              <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-black/25">{t.count}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* 1. PIPELINE CRM B2B */}
+      {subTab === 'pipeline' && (
+        <div className="space-y-4">
+          <form onSubmit={handleCreateOportunidad} className="bg-[#21252B] p-4 rounded-2xl grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+            <div>
+              <label className="text-[11px] font-semibold text-[#D1D5DB] block mb-1">Título de Oportunidad</label>
+              <input
+                type="text"
+                value={newOppTitulo}
+                onChange={(e) => setNewOppTitulo(e.target.value)}
+                placeholder="Ej. Mantenimiento Cable Tractor..."
+                className="w-full px-3 py-2 rounded-xl bg-[#181A1F] text-xs text-[#FFFFFF] focus:outline-none"
+                required
+              />
+            </div>
+            <div>
+              <label className="text-[11px] font-semibold text-[#D1D5DB] block mb-1">Cliente (terceros)</label>
+              <select
+                value={newOppTerceroId}
+                onChange={(e) => setNewOppTerceroId(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-[#181A1F] text-xs text-[#FFFFFF] focus:outline-none"
+                required
+              >
+                <option value="">Seleccionar tercero...</option>
+                {partners.map((p) => (
+                  <option key={p.id} value={p.id}>{p.name}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="text-[11px] font-semibold text-[#D1D5DB] block mb-1">Valor Estimado (COP)</label>
+              <input
+                type="number"
+                value={newOppValor || ''}
+                onChange={(e) => setNewOppValor(Number(e.target.value))}
+                placeholder="0"
+                className="w-full px-3 py-2 rounded-xl bg-[#181A1F] text-xs text-[#FFFFFF] focus:outline-none"
+              />
+            </div>
+            <button
+              type="submit"
+              className="px-4 py-2 rounded-xl bg-[#F97316] hover:bg-[#EA580C] text-[#FFFFFF] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <Plus size={14} />
+              <span>Nueva Oportunidad</span>
+            </button>
+          </form>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            {oportunidades.map((opp) => (
+              <div key={opp.id} className="bg-[#21252B] p-4 rounded-2xl space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-mono font-bold text-[#93C5FD]">{opp.codigo || opp.id}</span>
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#282C34] text-[#F97316] font-semibold uppercase">
+                    {opp.etapa}
+                  </span>
+                </div>
+                <div className="text-sm font-bold text-[#FFFFFF]">{opp.titulo}</div>
+                <div className="text-xs text-[#D1D5DB]">{getTerceroNombre(opp.terceroId)}</div>
+                <div className="text-xs text-[#9CA3AF]">Responsable: {getColabNombre(opp.responsableId)}</div>
+                <div className="text-sm font-bold text-[#FFFFFF]">{formatCOP(opp.valorEstimadoCOP)}</div>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => (opp.presupuestoActivoId ? (setSelectedApuId(opp.presupuestoActivoId), setSubTab('apu')) : handleCreateApuForOpp(opp))}
+                    className="px-3 py-1.5 rounded-lg bg-[#0284C7] text-[#FFFFFF] text-[11px] font-semibold cursor-pointer"
+                  >
+                    {opp.presupuestoActivoId ? 'Abrir Presupuesto APU' : 'Crear Presupuesto APU'}
+                  </button>
+                  {opp.propuestaActivaId && (
+                    <button
+                      type="button"
+                      onClick={() => { setSelectedPropId(opp.propuestaActivaId); setSubTab('propuestas'); }}
+                      className="px-3 py-1.5 rounded-lg bg-[#282C34] text-[#F3F4F6] text-[11px] font-semibold cursor-pointer"
+                    >
+                      Ver Propuesta
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* 2. CONSTRUCTOR DE PRESUPUESTOS APU / AIU */}
+      {subTab === 'apu' && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div className="lg:col-span-2 bg-[#21252B] p-4 rounded-2xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-[#FFFFFF]">
+                {activeApu ? `${activeApu.codigo} — ${activeApu.titulo}` : 'Selecciona o crea un presupuesto desde Pipeline'}
+              </h3>
+            </div>
+            {activeApu && activeApu.capitulos.map((cap, cIdx) => (
+              <div key={cap.id} className="bg-[#181A1F] p-3.5 rounded-xl space-y-3">
+                <div className="text-xs font-bold text-[#93C5FD]">{cap.codigo}. {cap.nombre}</div>
+                {cap.items.map((it, iIdx) => (
+                  <div key={it.id} className="bg-[#21252B] p-3 rounded-xl space-y-2">
+                    <div className="flex items-center justify-between text-xs font-semibold text-[#FFFFFF]">
+                      <span>{it.codigo} {it.descripcion} ({it.cantidad} {it.unidad})</span>
+                      <span>{formatCOP(it.valorTotal)}</span>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <select
+                        onChange={(e) => {
+                          const prod = products.find((p) => p.id === e.target.value);
+                          if (!prod) return;
+                          const nextCaps = JSON.parse(JSON.stringify(activeApu.capitulos)) as CapituloApu[];
+                          nextCaps[cIdx].items[iIdx].insumos.push({
+                            tipo: 'material',
+                            referenciaId: prod.id,
+                            descripcion: prod.name,
+                            unidad: prod.unit || 'und',
+                            rendimiento: 1,
+                            valorUnitario: Number((prod as any).unitCost || (prod as any).cost || 0),
+                            subtotal: Number((prod as any).unitCost || (prod as any).cost || 0),
+                          });
+                          void handleUpdateApu(nextCaps, activeApu.administracionPct, activeApu.imprevistosPct, activeApu.utilidadPct, activeApu.modalidadIva);
+                          e.target.value = '';
+                        }}
+                        className="px-2.5 py-1.5 rounded-lg bg-[#181A1F] text-[11px] text-[#D1D5DB]"
+                      >
+                        <option value="">+ Agregar Material (productos)</option>
+                        {products.slice(0, 80).map((p) => (
+                          <option key={p.id} value={p.id}>{p.sku} — {p.name} ({formatCOP((p as any).unitCost || (p as any).cost || 0)})</option>
+                        ))}
+                      </select>
+                      <select
+                        onChange={(e) => {
+                          const pos = jobPositions.find((j) => j.id === e.target.value);
+                          if (!pos) return;
+                          const nextCaps = JSON.parse(JSON.stringify(activeApu.capitulos)) as CapituloApu[];
+                          const rate = Math.round((((pos as any).baseSalaryCOP || (pos as any).baseSalary || 1200000) * 1.52) / 210);
+                          nextCaps[cIdx].items[iIdx].insumos.push({
+                            tipo: 'mano_obra',
+                            referenciaId: pos.id,
+                            descripcion: pos.title,
+                            unidad: 'h',
+                            rendimiento: 1,
+                            valorUnitario: rate,
+                            subtotal: rate,
+                          });
+                          void handleUpdateApu(nextCaps, activeApu.administracionPct, activeApu.imprevistosPct, activeApu.utilidadPct, activeApu.modalidadIva);
+                          e.target.value = '';
+                        }}
+                        className="px-2.5 py-1.5 rounded-lg bg-[#181A1F] text-[11px] text-[#D1D5DB]"
+                      >
+                        <option value="">+ Agregar Mano de Obra (cargos)</option>
+                        {jobPositions.map((j) => (
+                          <option key={j.id} value={j.id}>{j.title}</option>
+                        ))}
+                      </select>
+                    </div>
+                    {it.insumos.map((ins, insIdx) => (
+                      <div key={insIdx} className="flex items-center justify-between text-[11px] text-[#D1D5DB] bg-[#181A1F] px-2.5 py-1.5 rounded-lg">
+                        <span>[{ins.tipo}] {ins.descripcion} ({ins.rendimiento} {ins.unidad} × {formatCOP(ins.valorUnitario)})</span>
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-[#FFFFFF]">{formatCOP(ins.subtotal)}</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const nextCaps = JSON.parse(JSON.stringify(activeApu.capitulos)) as CapituloApu[];
+                              nextCaps[cIdx].items[iIdx].insumos.splice(insIdx, 1);
+                              void handleUpdateApu(nextCaps, activeApu.administracionPct, activeApu.imprevistosPct, activeApu.utilidadPct, activeApu.modalidadIva);
+                            }}
+                            className="text-[#9CA3AF] hover:text-[#EF4444] cursor-pointer"
+                          >
+                            <Trash2 size={12} />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+
+          {/* Panel lateral financiero APU / AIU */}
+          {activeApu && (
+            <div className="bg-[#21252B] p-4 rounded-2xl space-y-3 h-fit">
+              <div className="text-xs font-bold text-[#FFFFFF] uppercase tracking-wider">Resumen AIU & IVA</div>
+              <div className="flex justify-between text-xs">
+                <span className="text-[#D1D5DB]">Costo Directo</span>
+                <span className="font-bold text-[#FFFFFF]">{formatCOP(activeApu.costoDirectoTotal)}</span>
+              </div>
+              <div className="grid grid-cols-3 gap-2 text-[11px]">
+                <div>
+                  <label className="text-[#9CA3AF] block">Admin %</label>
+                  <input
+                    type="number"
+                    value={activeApu.administracionPct}
+                    onChange={(e) => void handleUpdateApu(activeApu.capitulos, Number(e.target.value), activeApu.imprevistosPct, activeApu.utilidadPct, activeApu.modalidadIva)}
+                    className="w-full px-2 py-1 rounded-lg bg-[#181A1F] text-[#FFFFFF]"
+                  />
+                </div>
+                <div>
+                  <label className="text-[#9CA3AF] block">Imprev %</label>
+                  <input
+                    type="number"
+                    value={activeApu.imprevistosPct}
+                    onChange={(e) => void handleUpdateApu(activeApu.capitulos, activeApu.administracionPct, Number(e.target.value), activeApu.utilidadPct, activeApu.modalidadIva)}
+                    className="w-full px-2 py-1 rounded-lg bg-[#181A1F] text-[#FFFFFF]"
+                  />
+                </div>
+                <div>
+                  <label className="text-[#9CA3AF] block">Utilid %</label>
+                  <input
+                    type="number"
+                    value={activeApu.utilidadPct}
+                    onChange={(e) => void handleUpdateApu(activeApu.capitulos, activeApu.administracionPct, activeApu.imprevistosPct, Number(e.target.value), activeApu.modalidadIva)}
+                    className="w-full px-2 py-1 rounded-lg bg-[#181A1F] text-[#FFFFFF]"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="text-[11px] text-[#9CA3AF] block mb-1">Modalidad IVA</label>
+                <select
+                  value={activeApu.modalidadIva}
+                  onChange={(e) => void handleUpdateApu(activeApu.capitulos, activeApu.administracionPct, activeApu.imprevistosPct, activeApu.utilidadPct, e.target.value as ModalidadIvaApu)}
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#181A1F] text-xs text-[#FFFFFF]"
+                >
+                  <option value="sobre_utilidad_aiu">Sobre Utilidad AIU (19%)</option>
+                  <option value="iva_general_19">IVA General (19%)</option>
+                  <option value="exento">Exento (0%)</option>
+                </select>
+              </div>
+              <div className="flex justify-between text-xs pt-2 border-t border-white/10">
+                <span className="text-[#D1D5DB]">IVA</span>
+                <span className="font-bold text-[#FFFFFF]">{formatCOP(activeApu.valorIva)}</span>
+              </div>
+              <div className="flex justify-between text-sm font-bold">
+                <span className="text-[#F97316]">Total Oferta</span>
+                <span className="text-[#FFFFFF]">{formatCOP(activeApu.valorTotalOferta)}</span>
+              </div>
+              <button
+                type="button"
+                onClick={handleGenerarPropuesta}
+                className="w-full py-2.5 rounded-xl bg-[#F97316] hover:bg-[#EA580C] text-[#FFFFFF] text-xs font-bold cursor-pointer"
+              >
+                Generar Propuesta Versionada
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* 3. PROPUESTAS VERSIONADAS */}
+      {subTab === 'propuestas' && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div className="bg-[#21252B] p-4 rounded-2xl space-y-2">
+            <div className="text-xs font-bold text-[#FFFFFF] mb-2">Versiones de Propuesta</div>
+            {propuestas.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => setSelectedPropId(p.id)}
+                className={`w-full text-left p-3 rounded-xl cursor-pointer ${
+                  activeProp?.id === p.id ? 'bg-[#0284C7] text-[#FFFFFF]' : 'bg-[#181A1F] text-[#D1D5DB]'
+                }`}
+              >
+                <div className="flex justify-between text-xs font-bold">
+                  <span>{p.codigo}</span>
+                  <span>{p.etiquetaVersion}</span>
+                </div>
+                <div className="text-[11px] opacity-80 mt-0.5">{formatCOP(p.resumenEconomico.valorTotalOferta)} • {p.estado}</div>
+              </button>
+            ))}
+          </div>
+          {activeProp && (
+            <div className="lg:col-span-2 bg-[#21252B] p-5 rounded-2xl space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="text-sm font-bold text-[#FFFFFF]">{activeProp.codigo} ({activeProp.etiquetaVersion})</div>
+                  <div className="text-xs text-[#9CA3AF]">Cliente: {getTerceroNombre(activeProp.terceroId)}</div>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    className="px-3 py-1.5 rounded-xl bg-[#282C34] text-[#F3F4F6] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Printer size={13} />
+                    <span>Imprimir / PDF</span>
+                  </button>
+                  {activeProp.estado !== 'aprobada' && (
+                    <button
+                      type="button"
+                      onClick={() => void handleAprobarPropuesta(activeProp)}
+                      className="px-4 py-1.5 rounded-xl bg-[#F97316] hover:bg-[#EA580C] text-[#FFFFFF] text-xs font-bold cursor-pointer"
+                    >
+                      Aprobar Propuesta y Generar Contrato
+                    </button>
+                  )}
+                </div>
+              </div>
+              <div className="bg-[#181A1F] p-4 rounded-xl text-xs space-y-2">
+                <div className="font-bold text-[#93C5FD]">Alcance Técnico</div>
+                <p className="text-[#D1D5DB]">{activeProp.alcanceTecnico}</p>
+                <div className="flex justify-between pt-2 border-t border-white/10 font-bold text-sm">
+                  <span>Total Oferta Comercial</span>
+                  <span className="text-[#FFFFFF]">{formatCOP(activeProp.resumenEconomico.valorTotalOferta)}</span>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* 4. CONTRATOS & DESPLIEGUE A PROYECTOS */}
+      {subTab === 'contratos' && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {contratos.map((c) => (
+            <div key={c.id} className="bg-[#21252B] p-4 rounded-2xl space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-mono font-bold text-[#93C5FD]">{c.codigo}</span>
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#282C34] text-[#6EE7B7] font-bold uppercase">{c.estado}</span>
+              </div>
+              <div className="text-sm font-bold text-[#FFFFFF]">{c.objetoContractual}</div>
+              <div className="text-xs text-[#D1D5DB]">Cliente: {getTerceroNombre(c.terceroId)}</div>
+              <div className="text-sm font-bold text-[#F97316]">{formatCOP(c.valorTotal)}</div>
+              <div className="pt-1">
+                {c.proyectoId ? (
+                  <button
+                    type="button"
+                    onClick={() => navigateWithContext?.('proyectos', 'open_project', { projectId: c.proyectoId })}
+                    className="px-4 py-2 rounded-xl bg-[#0284C7] text-[#FFFFFF] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <FolderKanban size={14} />
+                    <span>Abrir Proyecto {c.proyectoId}</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => void handleDesplegarProyecto(c)}
+                    className="px-4 py-2 rounded-xl bg-[#F97316] hover:bg-[#EA580C] text-[#FFFFFF] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Rocket size={14} />
+                    <span>Crear y Desplegar Proyecto en Ejecución (PRY)</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};

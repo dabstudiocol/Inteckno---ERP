@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Plus, Search, FileText } from 'lucide-react';
 import { ContractsAndRupSection } from './ContractsAndRupSection';
-import { ApuAndGatesSection } from './ApuAndGatesSection';
+import { ComercialApuSuite } from './ComercialApuSuite';
 import { useErp } from '../../core/storage/erpStore';
 import {
   Opportunity,
@@ -448,7 +448,7 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
       </div>
 
       {activeTab === 'contratos' && <ContractsAndRupSection />}
-      {activeTab === 'apu' && <ApuAndGatesSection />}
+      {activeTab === 'apu' && <ComercialApuSuite />}
 
       {activeTab === 'pipeline' && (
         <CrmPipelineBoard
