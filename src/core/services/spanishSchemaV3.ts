@@ -367,7 +367,9 @@ export function terceroToFirestore(partner: Record<string, any>): Record<string,
   const contactoCargo = firstNonEmpty(partner.contactoCargo, partner.contactRole);
   const contactoTelefono = firstNonEmpty(partner.contactoTelefono, partner.telefono, partner.phone);
   const contactoCorreo = firstNonEmpty(partner.contactoCorreo, partner.correo, partner.email).toLowerCase();
-  const contactos = Array.isArray(partner.contactos) ? partner.contactos : [];
+  const contactos = Array.isArray(partner.contactos ?? partner.relatedContacts)
+    ? (partner.contactos ?? partner.relatedContacts)
+    : [];
   return {
     id,
     codigo: id,

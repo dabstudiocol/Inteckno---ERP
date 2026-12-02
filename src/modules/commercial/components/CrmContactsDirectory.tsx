@@ -18,13 +18,13 @@ const getTipoBadgeLabel = (tipo?: string): string => {
     case 'persona':
       return 'Persona';
     case 'proveedor':
-      return 'Proveedor';
+      return 'Empresa · Proveedor';
     case 'ambos':
-      return 'Cliente y Proveedor';
+      return 'Empresa · Cliente y Proveedor';
     case 'aliado':
-      return 'Aliado';
+      return 'Empresa · Aliado';
     default:
-      return 'Cliente';
+      return 'Empresa · Cliente';
   }
 };
 
@@ -72,7 +72,7 @@ export const CrmContactsDirectory: React.FC<CrmContactsDirectoryProps> = ({
           const subtitleLabel = isPersona
             ? linkedCompany && linkedCompany.toLowerCase() !== titleLabel.toLowerCase()
               ? linkedCompany
-              : 'Contacto Independiente'
+              : 'Persona Natural / Independiente'
             : primaryContact && primaryContact.toLowerCase() !== titleLabel.toLowerCase()
               ? primaryContact
               : 'Sin contacto principal';
@@ -82,7 +82,7 @@ export const CrmContactsDirectory: React.FC<CrmContactsDirectoryProps> = ({
           return (
           <div
             key={cnt.id}
-            className="bg-[#262930] p-5 sm:p-6 rounded-3xl transition-all space-y-4 flex flex-col justify-between border-none"
+            className="bg-[#262930] p-5 sm:p-6 rounded-3xl transition-all space-y-4 flex flex-col justify-between h-full border-none"
           >
             <div className="space-y-3">
               <div className="flex items-start justify-between gap-2">

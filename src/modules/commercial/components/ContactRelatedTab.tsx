@@ -84,7 +84,7 @@ export const ContactRelatedTab: React.FC<ContactRelatedTabProps> = ({
       isPrimary: newRelatedPerson.isPrimary,
     };
 
-    const currentList = (formData as any).contactos || formData.relatedContacts || [];
+    const currentList = (formData as any).contactos ?? formData.relatedContacts ?? [];
     const updatedContacts = [...currentList, newEntry];
     setFormData((prev: any) => ({
       ...prev,
@@ -106,11 +106,13 @@ export const ContactRelatedTab: React.FC<ContactRelatedTabProps> = ({
   };
 
   const handleRemoveRelatedPerson = (index: number, _itemId?: string) => {
-    setFormData((prev) => {
-      const updated = (prev.relatedContacts || []).filter((_, idx) => idx !== index);
+    setFormData((prev: any) => {
+      const list = prev.contactos ?? prev.relatedContacts ?? [];
+      const updated = list.filter((_: any, idx: number) => idx !== index);
       updatePartner(prev.id, { contactos: updated, relatedContacts: updated } as any);
       return {
         ...prev,
+        contactos: updated,
         relatedContacts: updated,
       };
     });
@@ -236,7 +238,7 @@ export const ContactRelatedTab: React.FC<ContactRelatedTabProps> = ({
       )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-        {(formData.relatedContacts || []).map((person, index) => (
+        {((formData as any).contactos ?? formData.relatedContacts ?? []).map((person: any, index: number) => (
           <div
             key={person.id || index}
             className="bg-white p-4 rounded-2xl shadow-xs space-y-2 flex flex-col justify-between"
