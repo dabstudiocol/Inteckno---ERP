@@ -72,10 +72,14 @@ export const ContactRelatedTab: React.FC<ContactRelatedTabProps> = ({
   };
 
   const handleRemoveRelatedPerson = (id: string) => {
-    setFormData((prev) => ({
-      ...prev,
-      relatedContacts: prev.relatedContacts?.filter((p) => p.id !== id) || [],
-    }));
+    setFormData((prev) => {
+      const updated = prev.relatedContacts?.filter((p) => p.id !== id) || [];
+      updatePartner(prev.id, { contactos: updated, relatedContacts: updated } as any);
+      return {
+        ...prev,
+        relatedContacts: updated,
+      };
+    });
   };
 
   return (

@@ -431,6 +431,7 @@ export const ContactDetailModal: React.FC<ContactDetailModalProps> = ({
                 { id: 'proveedor', name: 'Proveedor' },
                 { id: 'ambos', name: 'Cliente y Proveedor' },
                 { id: 'aliado', name: 'Aliado / Contratista' },
+                { id: 'persona', name: 'Persona' },
               ]}
               placeholder="Tipo de tercero..."
               allowCustomText={false}
