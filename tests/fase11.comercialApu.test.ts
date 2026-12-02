@@ -6,7 +6,7 @@ import {
   desplegarProyectoDesdeContrato,
   type PresupuestoApu,
 } from '../src/core/services/apuEngine';
-import { terceroFromFirestore, terceroToFirestore } from '../src/core/services/spanishSchemaV3';
+import { terceroFromFirestore, terceroToFirestore, oportunidadFromFirestore, oportunidadToFirestore } from '../src/core/services/spanishSchemaV3';
 
 describe('Fase 11 — Motor Comercial APU/AIU, Propuestas Versionadas, Contratos y Conversión a Proyecto', () => {
   const baseCapitulos = [
@@ -160,5 +160,27 @@ describe('Fase 11 — Motor Comercial APU/AIU, Propuestas Versionadas, Contratos
     expect(cleanEs.homologadoLegal).toBe(true);
     expect((cleanEs as any).name).toBeUndefined();
     expect((cleanEs as any).migratedAt).toBeUndefined();
+  });
+
+  it('(e) normaliza oportunidades bidireccionalmente en español sin claves en inglés', () => {
+    const raw = {
+      id: 'OPP-2026-001',
+      title: 'Inspección MRT',
+      clientId: 'TER-890900123',
+      clientName: 'Metro de Medellín',
+      assignedOwnerId: 'COL-1034986228',
+      assignedOwnerName: 'David Hurtado',
+      currency: 'COP',
+      estimatedValue: 15000000,
+    };
+    const uiOpp = oportunidadFromFirestore('OPP-2026-001', raw);
+    expect(uiOpp.titulo).toBe('Inspección MRT');
+    expect(uiOpp.terceroId).toBe('TER-890900123');
+
+    const cleanOpp = oportunidadToFirestore(uiOpp);
+    expect(cleanOpp.titulo).toBe('Inspección MRT');
+    expect(cleanOpp.responsableId).toBe('COL-1034986228');
+    expect((cleanOpp as any).assignedOwnerId).toBeUndefined();
+    expect((cleanOpp as any).clientName).toBeUndefined();
   });
 });

@@ -276,3 +276,71 @@ export function terceroToFirestore(partner: Record<string, any>): Record<string,
     actualizadoEn: now,
   };
 }
+
+export function oportunidadFromFirestore(id: string, raw: Record<string, unknown>): Record<string, any> {
+  const titulo = firstNonEmpty(raw.titulo, raw.title, 'Sin título');
+  return {
+    ...raw,
+    id: firstNonEmpty(raw.id, id),
+    codigo: firstNonEmpty(raw.codigo, raw.code, id),
+    titulo,
+    title: titulo,
+    terceroId: firstNonEmpty(raw.terceroId, raw.clientId),
+    clientId: firstNonEmpty(raw.terceroId, raw.clientId),
+    clienteNombre: firstNonEmpty(raw.clienteNombre, raw.clientName),
+    clientName: firstNonEmpty(raw.clienteNombre, raw.clientName),
+    clienteNit: firstNonEmpty(raw.clienteNit, raw.clientNit),
+    contactoId: firstNonEmpty(raw.contactoId, raw.contactId),
+    contactoNombre: firstNonEmpty(raw.contactoNombre, raw.contactName),
+    contactoCargo: firstNonEmpty(raw.contactoCargo, raw.contactRole),
+    contactoTelefono: firstNonEmpty(raw.contactoTelefono, raw.contactPhone),
+    contactoCorreo: firstNonEmpty(raw.contactoCorreo, raw.contactEmail),
+    tipoSistema: firstNonEmpty(raw.tipoSistema, raw.cableType, 'ingenieria_stc'),
+    pais: firstNonEmpty(raw.pais, raw.country, 'Colombia'),
+    moneda: firstNonEmpty(raw.moneda, raw.currency, 'COP'),
+    currency: firstNonEmpty(raw.moneda, raw.currency, 'COP'),
+    valorEstimado: Number(raw.valorEstimado ?? raw.estimatedValue ?? 0),
+    estimatedValue: Number(raw.valorEstimado ?? raw.estimatedValue ?? 0),
+    valorEstimadoUsd: Number(raw.valorEstimadoUsd ?? raw.estimatedValueUsd ?? 0),
+    etapa: firstNonEmpty(raw.etapa, raw.stage, 'prospeccion'),
+    stage: firstNonEmpty(raw.etapa, raw.stage, 'prospeccion'),
+    probabilidadCierre: Number(raw.probabilidadCierre ?? raw.probability ?? 20),
+    fechaCierreEstimada: firstNonEmpty(raw.fechaCierreEstimada, raw.expectedCloseDate),
+    responsableId: firstNonEmpty(raw.responsableId, raw.assignedOwnerId),
+    responsableNombre: firstNonEmpty(raw.responsableNombre, raw.assignedOwnerName),
+    origen: firstNonEmpty(raw.origen, raw.source, 'directo'),
+    notas: firstNonEmpty(raw.notas, raw.notes),
+  };
+}
+
+export function oportunidadToFirestore(opp: Record<string, any>): Record<string, unknown> {
+  const now = new Date().toISOString();
+  const id = firstNonEmpty(opp.id, toReadableSeqId('OPP', new Date().getFullYear(), 1));
+  return {
+    id,
+    codigo: firstNonEmpty(opp.codigo, opp.code, id),
+    titulo: firstNonEmpty(opp.titulo, opp.title),
+    terceroId: firstNonEmpty(opp.terceroId, opp.clientId),
+    clienteNombre: firstNonEmpty(opp.clienteNombre, opp.clientName),
+    clienteNit: firstNonEmpty(opp.clienteNit, opp.clientNit),
+    contactoId: firstNonEmpty(opp.contactoId, opp.contactId),
+    contactoNombre: firstNonEmpty(opp.contactoNombre, opp.contactName),
+    contactoCargo: firstNonEmpty(opp.contactoCargo, opp.contactRole),
+    contactoTelefono: firstNonEmpty(opp.contactoTelefono, opp.contactPhone),
+    contactoCorreo: firstNonEmpty(opp.contactoCorreo, opp.contactEmail),
+    tipoSistema: firstNonEmpty(opp.tipoSistema, opp.cableType, 'ingenieria_stc'),
+    pais: firstNonEmpty(opp.pais, opp.country, 'Colombia'),
+    moneda: firstNonEmpty(opp.moneda, opp.currency, 'COP'),
+    valorEstimado: Number(opp.valorEstimado ?? opp.estimatedValue ?? 0),
+    valorEstimadoUsd: Number(opp.valorEstimadoUsd ?? opp.estimatedValueUsd ?? 0),
+    etapa: firstNonEmpty(opp.etapa, opp.stage, 'prospeccion'),
+    probabilidadCierre: Number(opp.probabilidadCierre ?? opp.probability ?? 20),
+    fechaCierreEstimada: firstNonEmpty(opp.fechaCierreEstimada, opp.expectedCloseDate),
+    responsableId: firstNonEmpty(opp.responsableId, opp.assignedOwnerId),
+    responsableNombre: firstNonEmpty(opp.responsableNombre, opp.assignedOwnerName),
+    origen: firstNonEmpty(opp.origen, opp.source, 'directo'),
+    notas: firstNonEmpty(opp.notas, opp.notes),
+    creadoEn: firstNonEmpty(opp.creadoEn, opp.createdAt, now),
+    actualizadoEn: now,
+  };
+}

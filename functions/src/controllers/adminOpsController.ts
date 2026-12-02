@@ -1342,8 +1342,10 @@ export async function handleSanitizeSpanishV3(req: Request, res: Response): Prom
       await db.collection('terceros').doc(tDoc.id).set(cleanTercero);
     }
 
-    // 3d. Inicializar configuracion_erp/catalogos de forma idempotente y purgar OPP-2026-003 si existe
-    await db.collection('oportunidades').doc('OPP-2026-003').delete().catch(() => {});
+    // 3d. Inicializar configuracion_erp/catalogos de forma idempotente y purgar oportunidades de prueba
+    for (const oldOppId of ['OPP-2026-003', 'OPP-1794403286326', 'OPP-1795012059276', 'OPP-1795027974365', 'OPP-1795931327004']) {
+      await db.collection('oportunidades').doc(oldOppId).delete().catch(() => {});
+    }
     const catalogosRef = db.collection('configuracion_erp').doc('catalogos');
     const catalogosSnap = await catalogosRef.get().catch(() => null);
     if (!catalogosSnap?.exists) {

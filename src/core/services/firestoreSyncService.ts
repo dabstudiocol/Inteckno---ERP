@@ -1,5 +1,5 @@
 import { reportSyncError } from './syncErrorReporter';
-import { colaboradorFromFirestore, terceroFromFirestore } from './spanishSchemaV3';
+import { colaboradorFromFirestore, terceroFromFirestore, oportunidadFromFirestore } from './spanishSchemaV3';
 /**
  * CLOUD FIRESTORE SYNCHRONIZATION SERVICE FOR INTECKNO ERP
  * - Keeps user profiles, chat messages, and corporate records synchronized across users in real-time.
