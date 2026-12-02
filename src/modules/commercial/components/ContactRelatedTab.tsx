@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { Users, Plus, Trash2, Link2, CheckSquare, Square } from 'lucide-react';
+import { CreatableSelect } from '../../../components/common/CreatableSelect';
+import { useErp } from '../../../core/storage/erpStore';
 import { CRMContact, RelatedContactPerson } from '../../../types';
 
 interface ContactRelatedTabProps {
@@ -11,8 +13,8 @@ interface ContactRelatedTabProps {
 export const ContactRelatedTab: React.FC<ContactRelatedTabProps> = ({
   formData,
   setFormData,
-  allContacts,
 }) => {
+  const { partners, createPartner, updatePartner } = useErp();
   const [showAddPersonForm, setShowAddPersonForm] = useState(false);
   const [newRelatedPerson, setNewRelatedPerson] = useState<Omit<RelatedContactPerson, 'id'>>({
     name: '',
@@ -25,21 +27,46 @@ export const ContactRelatedTab: React.FC<ContactRelatedTabProps> = ({
   const handleAddRelatedPerson = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newRelatedPerson.name.trim()) return;
-    const person: RelatedContactPerson = {
+    const trimmedName = newRelatedPerson.name.trim();
+    const existingPartner = (partners || []).find(
+      (p: any) =>
+        p.id !== formData.id &&
+        String(p.contactoPrincipal || p.nombre || p.name || '').trim().toLowerCase() === trimmedName.toLowerCase()
+    ) as any;
+
+    const personTerceroId = existingPartner ? existingPartner.id : `TER-${Date.now()}`;
+    if (!existingPartner) {
+      createPartner({
+        id: personTerceroId,
+        tipo: 'persona',
+        type: 'persona',
+        nombre: trimmedName,
+        name: trimmedName,
+        razonSocial: trimmedName,
+        contactoPrincipal: trimmedName,
+        contactoCargo: newRelatedPerson.role.trim(),
+        correo: newRelatedPerson.email.trim(),
+        contactoCorreo: newRelatedPerson.email.trim(),
+        email: newRelatedPerson.email.trim(),
+        telefono: newRelatedPerson.phone.trim(),
+        contactoTelefono: newRelatedPerson.phone.trim(),
+        phone: newRelatedPerson.phone.trim(),
+        empresaVinculadaId: formData.id,
+        empresaVinculadaNombre: (formData as any).nombre || formData.company || '',
+        pais: (formData as any).pais || formData.country || 'Colombia',
+        activo: true,
+      } as any);
+    }
+
+    const newEntry: RelatedContactPerson = {
+      id: personTerceroId,
       ...newRelatedPerson,
-      id: `RC-${Date.now()}`,
+      name: trimmedName,
     };
-    setFormData((prev) => ({
-      ...prev,
-      relatedContacts: [...(prev.relatedContacts || []), person],
-    }));
-    setNewRelatedPerson({
-      name: '',
-      role: '',
-      email: '',
-      phone: '',
-      isPrimary: false,
-    });
+    const updatedContacts = [...(formData.relatedContacts || []), newEntry];
+    setFormData({ ...formData, relatedContacts: updatedContacts });
+    updatePartner(formData.id, { contactos: updatedContacts } as any);
+    setNewRelatedPerson({ name: '', role: '', email: '', phone: '', isPrimary: false });
     setShowAddPersonForm(false);
   };
 
@@ -82,14 +109,35 @@ export const ContactRelatedTab: React.FC<ContactRelatedTabProps> = ({
           </h4>
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
             <div>
-              <label className="block text-gray-700 font-semibold mb-1">Nombre Completo *</label>
-              <input
-                type="text"
-                required
-                placeholder="Ej: Ing. Jorge Restrepo"
+              <CreatableSelect
+                label="Nombre Completo *"
                 value={newRelatedPerson.name}
-                onChange={(e) => setNewRelatedPerson({ ...newRelatedPerson, name: e.target.value })}
-                className="w-full p-2 bg-slate-50 rounded-lg focus:outline-hidden focus:ring-1 focus:ring-[#00668F]"
+                onChange={(val) => {
+                  const matched = (partners || []).find(
+                    (p: any) => p.id !== formData.id && (p.id === val || String(p.nombre || p.name || '').toLowerCase() === (val || '').toLowerCase())
+                  ) as any;
+                  if (matched) {
+                    setNewRelatedPerson({
+                      ...newRelatedPerson,
+                      name: matched.contactoPrincipal || matched.nombre || matched.name || val,
+                      role: matched.contactoCargo || matched.role || newRelatedPerson.role,
+                      email: matched.correo || matched.contactoCorreo || matched.email || newRelatedPerson.email,
+                      phone: matched.telefono || matched.contactoTelefono || matched.phone || newRelatedPerson.phone,
+                    });
+                  } else {
+                    setNewRelatedPerson({ ...newRelatedPerson, name: val });
+                  }
+                }}
+                options={(partners || [])
+                  .filter((p: any) => p.id !== formData.id)
+                  .map((p: any) => ({
+                    id: p.id,
+                    name: p.contactoPrincipal || p.nombre || p.name || 'Sin nombre',
+                    code: p.tipo === 'persona' ? 'Persona' : 'Empresa',
+                  }))}
+                placeholder="Seleccionar o escribir nombre..."
+                allowCustomText={true}
+                inputClassName="bg-[#323846]"
               />
             </div>
             <div>
@@ -188,10 +236,11 @@ export const ContactRelatedTab: React.FC<ContactRelatedTabProps> = ({
           Asocia entidades que participan en compras conjuntas, convenios interadministrativos o licitaciones compartidas.
         </p>
         <div className="flex items-center gap-2 flex-wrap">
-          {(allContacts || [])
-            .filter((c) => c.id !== formData.id)
-            .map((other) => {
+          {(partners || [])
+            .filter((c: any) => c.id !== formData.id)
+            .map((other: any) => {
               const isLinked = formData.linkedContactIds?.includes(other.id);
+              const label = other.nombre || other.razonSocial || other.company || other.name || other.id;
               return (
                 <button
                   key={other.id}

@@ -188,7 +188,7 @@ export const NewContactModal: React.FC<NewContactModalProps> = ({
 
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <label className="block text-xs font-extrabold text-[#050C1A]">Etiquetas del Contacto</label>
+                <label className="block text-xs font-semibold text-neutral-200">Etiquetas del Contacto</label>
                 {contactForm.tags.length > 0 && (
                   <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-[#E0F2FE] text-[#0369A1]">
                     {contactForm.tags.length} asignada(s)
@@ -242,7 +242,7 @@ export const NewContactModal: React.FC<NewContactModalProps> = ({
               )}
 
               <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                <span className="text-[10.5px] text-[#334155] font-extrabold">Añadir rápido:</span>
+                <span className="text-xs text-neutral-300 font-medium">Añadir rápido:</span>
                 {SUGGESTED_CONTACT_TAGS.map((sug) => {
                   const isSelected = (contactForm.tags || []).includes(sug);
                   return (
@@ -250,10 +250,10 @@ export const NewContactModal: React.FC<NewContactModalProps> = ({
                       key={sug}
                       type="button"
                       onClick={() => (isSelected ? handleRemoveTag(sug) : handleAddTag(sug))}
-                      className={`text-[10.5px] px-2.5 py-1 rounded-full font-extrabold transition-all cursor-pointer ${
+                      className={`text-xs px-3 py-1.5 rounded-xl font-medium transition-colors cursor-pointer ${
                         isSelected
                           ? 'bg-[#0284C7] text-white'
-                          : 'bg-[#EBF2FA] hover:bg-[#0284C7] text-[#035388] hover:text-white'
+                          : 'bg-[#262B38] hover:bg-[#323846] text-neutral-200'
                       }`}
                     >
                       {isSelected ? `✓ ${sug}` : `+ ${sug}`}
@@ -264,17 +264,17 @@ export const NewContactModal: React.FC<NewContactModalProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2.5 px-5 py-3.5 bg-[#EBF2FA] shrink-0">
+          <div className="flex items-center justify-end gap-3 px-5 py-4 bg-[#161920] shrink-0">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2.5 text-xs font-extrabold text-[#050C1A] bg-white hover:bg-rose-600 hover:text-white rounded-2xl transition-all cursor-pointer"
+              className="px-5 py-2.5 text-xs font-medium text-neutral-200 bg-[#262B38] hover:bg-[#323846] rounded-xl transition-colors cursor-pointer"
             >
               Cancelar
             </button>
             <button
               type="submit"
-              className="px-5 py-2.5 text-xs font-black bg-[#0284C7] hover:bg-[#0369A1] text-white rounded-2xl transition-all cursor-pointer"
+              className="px-5 py-2.5 text-xs font-semibold bg-[#0284C7] hover:bg-[#0369A1] text-white rounded-xl transition-colors cursor-pointer"
             >
               Guardar Contacto
             </button>
