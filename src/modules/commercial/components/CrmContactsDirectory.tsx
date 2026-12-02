@@ -15,10 +15,26 @@ export const CrmContactsDirectory: React.FC<CrmContactsDirectoryProps> = ({
   onCreateOppForContact,
   onDeleteContact,
 }) => {
+  const uniqueContacts = Array.from(
+    (contacts || []).reduce((acc, item: any) => {
+      const idKey = String(item.id || '').trim();
+      const fallbackKey = `${String(item.nombre || item.razonSocial || item.company || item.name || '').trim().toLowerCase()}__${String(item.correo || item.contactoCorreo || item.email || '').trim().toLowerCase()}`;
+      const key = idKey || fallbackKey;
+      if (!acc.has(key)) acc.set(key, item);
+      return acc;
+    }, new Map<string, CRMContact>()).values()
+  );
+
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-        {contacts.map((cnt) => (
+        {uniqueContacts.map((cnt) => {
+          const c = cnt as any;
+          const titleLabel = c.nombre || c.razonSocial || c.company || c.name || c.correo || 'Cliente sin nombre';
+          const subtitleLabel = c.contactoPrincipal || c.contactName || c.contactoCargo || c.role || 'Sin contacto principal';
+          const companyLabel = c.razonSocial || c.nombre || c.company || 'Empresa sin nombre';
+          const countryLabel = c.pais || c.country || 'Colombia';
+          return (
           <div
             key={cnt.id}
             className="bg-[#262930] p-5 sm:p-6 rounded-3xl transition-all space-y-4 flex flex-col justify-between border-none"
@@ -26,16 +42,16 @@ export const CrmContactsDirectory: React.FC<CrmContactsDirectoryProps> = ({
             <div className="space-y-3">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0 flex-1">
-                  <h4 className="font-bold text-[#FFFFFF] text-sm truncate">{cnt.name}</h4>
-                  <p className="text-xs text-[#93C5FD] font-semibold truncate">{cnt.role}</p>
+                  <h4 className="font-bold text-[#FFFFFF] text-sm truncate">{titleLabel}</h4>
+                  <p className="text-xs text-[#93C5FD] font-semibold truncate">{subtitleLabel}</p>
                   <p className="text-xs text-[#E5E7EB] font-bold truncate flex items-center gap-1.5 mt-0.5">
                     <Building2 size={13} className="text-[#A1A7B3] shrink-0" />
-                    <span>{cnt.company}</span>
+                    <span>{companyLabel}</span>
                   </p>
                 </div>
                 <div className="flex flex-col items-end gap-1 shrink-0">
                   <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#31353F] text-[#A1A7B3] border-none">
-                    {cnt.country}
+                    {countryLabel}
                   </span>
                   {cnt.dianBilling?.isLargeTaxpayer && (
                     <span className="text-[9px] font-black px-2 py-0.5 rounded-full bg-[rgba(217,130,43,0.24)] text-[#FBBF24] border-none">
@@ -132,7 +148,8 @@ export const CrmContactsDirectory: React.FC<CrmContactsDirectoryProps> = ({
               </button>
             </div>
           </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

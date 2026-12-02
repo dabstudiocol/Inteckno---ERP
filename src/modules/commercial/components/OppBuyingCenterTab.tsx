@@ -157,16 +157,26 @@ export const OppBuyingCenterTab: React.FC<OppBuyingCenterTabProps> = ({
                 setSelectedContactIdForStakeholder(found ? found.id : '');
               }}
               options={[
-                ...clientContacts.map((cnt) => ({
-                  id: cnt.id,
-                  name: `${cnt.name} - ${cnt.role} (${cnt.company})`,
-                  code: 'Cliente',
-                })),
-                ...otherContacts.map((cnt) => ({
-                  id: cnt.id,
-                  name: `${cnt.name} - ${cnt.company} (${cnt.role})`,
-                  code: 'Otro',
-                })),
+                ...clientContacts.map((cnt: any) => {
+                  const nombrePersona = String(cnt.contactoPrincipal || cnt.nombre || cnt.name || cnt.razonSocial || cnt.company || 'Contacto sin nombre').trim();
+                  const cargoPersona = String(cnt.contactoCargo || cnt.cargo || cnt.role || 'Contacto Comercial').trim();
+                  const nombreEmpresa = String(cnt.razonSocial || cnt.nombre || cnt.company || 'Empresa sin nombre').trim();
+                  return {
+                    id: cnt.id,
+                    name: `${nombrePersona} — ${cargoPersona} (${nombreEmpresa})`,
+                    code: 'Cliente',
+                  };
+                }),
+                ...otherContacts.map((cnt: any) => {
+                  const nombrePersona = String(cnt.contactoPrincipal || cnt.nombre || cnt.name || cnt.razonSocial || cnt.company || 'Contacto sin nombre').trim();
+                  const cargoPersona = String(cnt.contactoCargo || cnt.cargo || cnt.role || 'Contacto Comercial').trim();
+                  const nombreEmpresa = String(cnt.razonSocial || cnt.nombre || cnt.company || 'Empresa sin nombre').trim();
+                  return {
+                    id: cnt.id,
+                    name: `${nombrePersona} — ${cargoPersona} (${nombreEmpresa})`,
+                    code: 'Otro',
+                  };
+                }),
               ]}
               placeholder="Seleccionar contacto del cliente..."
               allowCustomText={false}
