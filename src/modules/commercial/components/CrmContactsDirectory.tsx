@@ -18,13 +18,13 @@ const getTipoBadgeLabel = (tipo?: string): string => {
     case 'persona':
       return 'Persona';
     case 'proveedor':
-      return 'Empresa · Proveedor';
+      return 'Proveedor';
     case 'ambos':
-      return 'Empresa · Cliente y Proveedor';
+      return 'Cliente y Proveedor';
     case 'aliado':
-      return 'Empresa · Aliado';
+      return 'Aliado';
     default:
-      return 'Empresa · Cliente';
+      return 'Cliente';
   }
 };
 
@@ -71,12 +71,13 @@ export const CrmContactsDirectory: React.FC<CrmContactsDirectoryProps> = ({
           const primaryContact = firstNonEmpty(c.contactoPrincipal, c.name);
           const subtitleLabel = isPersona
             ? linkedCompany && linkedCompany.toLowerCase() !== titleLabel.toLowerCase()
-              ? linkedCompany
+              ? `Empresa: ${linkedCompany}`
               : 'Persona Natural / Independiente'
             : primaryContact && primaryContact.toLowerCase() !== titleLabel.toLowerCase()
-              ? primaryContact
+              ? `Contacto: ${primaryContact}`
               : 'Sin contacto principal';
-          const roleLabel = firstNonEmpty(c.contactoCargo, c.role, c.ciudad, 'Contacto Principal');
+          const rawCargo = firstNonEmpty(c.contactoCargo, c.role);
+          const roleLabel = rawCargo ? `Cargo: ${rawCargo}` : 'Sin cargo especificado';
           const countryLabel = resolveCatalogLabel(c.pais || c.country || 'Colombia', 'Colombia');
           const tipoBadgeLabel = getTipoBadgeLabel(c.tipo);
           return (
@@ -87,18 +88,22 @@ export const CrmContactsDirectory: React.FC<CrmContactsDirectoryProps> = ({
             <div className="space-y-3">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0 flex-1">
-                  <h4 className="font-bold text-[#FFFFFF] text-sm truncate">{titleLabel}</h4>
-                  <p className="text-xs text-[#93C5FD] font-semibold truncate">{subtitleLabel}</p>
-                  <p className="text-xs text-[#A1A7B3] font-medium truncate flex items-center gap-1.5 mt-0.5">
-                    <Building2 size={13} className="text-[#A1A7B3] shrink-0" />
+                  <h4 className="font-bold text-white text-base truncate">{titleLabel}</h4>
+                  <p className="text-xs text-sky-400 font-semibold truncate">{subtitleLabel}</p>
+                  <p className="text-xs text-neutral-400 font-medium truncate flex items-center gap-1.5 mt-0.5">
+                    <Building2 size={13} className="text-neutral-400 shrink-0" />
                     <span>{roleLabel}</span>
                   </p>
                 </div>
                 <div className="flex flex-col items-end gap-1 shrink-0">
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#31353F] text-[#A1A7B3] border-none">
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#262B38] text-neutral-300 border-none">
                     {countryLabel}
                   </span>
-                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#0284C7]/20 text-[#38BDF8] border-none">
+                  <span
+                    className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border-none ${
+                      isPersona ? 'bg-orange-500/15 text-orange-300' : 'bg-sky-500/15 text-sky-300'
+                    }`}
+                  >
                     {tipoBadgeLabel}
                   </span>
                   {cnt.dianBilling?.isLargeTaxpayer && (

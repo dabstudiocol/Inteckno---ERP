@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
 import { Users, Plus, Trash2, Link2, CheckSquare, Square } from 'lucide-react';
+import { doc, updateDoc } from 'firebase/firestore';
 import { CreatableSelect } from '../../../components/common/CreatableSelect';
+import { getFirebaseDb } from '../../../core/services/firebaseClient';
+import { COLECCIONES_V3 } from '../../../core/services/spanishSchemaV3';
 import { useErp } from '../../../core/storage/erpStore';
 import { CRMContact, RelatedContactPerson } from '../../../types';
 
@@ -21,6 +24,7 @@ export const ContactRelatedTab: React.FC<ContactRelatedTabProps> = ({
   const [showAddPersonForm, setShowAddPersonForm] = useState(false);
   const [selectedAllyId, setSelectedAllyId] = useState('');
   const [selectedPersonId, setSelectedPersonId] = useState('');
+  const [personFormError, setPersonFormError] = useState('');
   const [newRelatedPerson, setNewRelatedPerson] = useState<Omit<RelatedContactPerson, 'id'>>({
     name: '',
     role: '',
@@ -43,7 +47,11 @@ export const ContactRelatedTab: React.FC<ContactRelatedTabProps> = ({
     const resolvedName = selected
       ? firstNonEmpty(selected.nombre, selected.contactoPrincipal, selected.name, typedName)
       : typedName;
-    if (!resolvedName) return;
+    if (!resolvedName) {
+      setPersonFormError('Por favor ingresa o selecciona un Nombre Completo.');
+      return;
+    }
+    setPersonFormError('');
 
     const resolvedId = selected ? selected.id : `TER-${Date.now()}`;
     if (!selected) {
@@ -92,6 +100,14 @@ export const ContactRelatedTab: React.FC<ContactRelatedTabProps> = ({
       relatedContacts: updatedContacts,
     }));
     await updatePartner(formData.id, { contactos: updatedContacts, relatedContacts: updatedContacts } as any);
+    const db = getFirebaseDb();
+    if (db) {
+      await updateDoc(doc(db, COLECCIONES_V3.terceros, formData.id), {
+        contactos: updatedContacts,
+        actualizadoEn: new Date().toISOString(),
+        _updatedAt: new Date().toISOString(),
+      });
+    }
 
     if (selected && selected.tipo === 'persona' && !selected.empresaVinculadaId) {
       await updatePartner(selected.id, {
@@ -105,17 +121,23 @@ export const ContactRelatedTab: React.FC<ContactRelatedTabProps> = ({
     setShowAddPersonForm(false);
   };
 
-  const handleRemoveRelatedPerson = (index: number, _itemId?: string) => {
-    setFormData((prev: any) => {
-      const list = prev.contactos ?? prev.relatedContacts ?? [];
-      const updated = list.filter((_: any, idx: number) => idx !== index);
-      updatePartner(prev.id, { contactos: updated, relatedContacts: updated } as any);
-      return {
-        ...prev,
+  const handleRemoveRelatedPerson = async (index: number, _itemId?: string) => {
+    const currentList = (formData as any).contactos ?? formData.relatedContacts ?? [];
+    const updated = currentList.filter((_: any, idx: number) => idx !== index);
+    setFormData((prev: any) => ({
+      ...prev,
+      contactos: updated,
+      relatedContacts: updated,
+    }));
+    updatePartner(formData.id, { contactos: updated, relatedContacts: updated } as any);
+    const db = getFirebaseDb();
+    if (db) {
+      await updateDoc(doc(db, COLECCIONES_V3.terceros, formData.id), {
         contactos: updated,
-        relatedContacts: updated,
-      };
-    });
+        actualizadoEn: new Date().toISOString(),
+        _updatedAt: new Date().toISOString(),
+      });
+    }
   };
 
   return (
@@ -215,6 +237,9 @@ export const ContactRelatedTab: React.FC<ContactRelatedTabProps> = ({
             </div>
           </div>
 
+          {personFormError && (
+            <p className="text-orange-400 text-xs font-medium">{personFormError}</p>
+          )}
           <div className="flex items-center justify-between pt-2">
             <label className="flex items-center gap-2 text-xs text-gray-700 cursor-pointer">
               <input
@@ -255,7 +280,10 @@ export const ContactRelatedTab: React.FC<ContactRelatedTabProps> = ({
                 </div>
                 <button
                   type="button"
-                  onClick={() => handleRemoveRelatedPerson(index, person.id)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleRemoveRelatedPerson(index, person.id);
+                  }}
                   className="text-gray-400 hover:text-red-500 p-1 cursor-pointer shrink-0"
                   title="Eliminar contacto"
                 >
