@@ -56,9 +56,9 @@ export const CrmContactsDirectory: React.FC<CrmContactsDirectoryProps> = ({
                 <div className="min-w-0 flex-1">
                   <h4 className="font-bold text-[#FFFFFF] text-sm truncate">{titleLabel}</h4>
                   <p className="text-xs text-[#93C5FD] font-semibold truncate">{subtitleLabel}</p>
-                  <p className="text-xs text-[#E5E7EB] font-bold truncate flex items-center gap-1.5 mt-0.5">
+                  <p className="text-xs text-[#A1A7B3] font-medium truncate flex items-center gap-1.5 mt-0.5">
                     <Building2 size={13} className="text-[#A1A7B3] shrink-0" />
-                    <span>{companyLabel}</span>
+                    <span>{c.contactoCargo || c.role || c.ciudad || 'Contacto Principal'}</span>
                   </p>
                 </div>
                 <div className="flex flex-col items-end gap-1 shrink-0">
@@ -88,12 +88,10 @@ export const CrmContactsDirectory: React.FC<CrmContactsDirectoryProps> = ({
 
               {/* Bloque de datos fiscales y de contacto oscuro #31353F */}
               <div className="text-[11px] text-[#E5E7EB] bg-[#31353F] p-3.5 rounded-2xl space-y-1.5 border-none">
-                {cnt.nit && (
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-[#7C828E] font-medium">NIT / Tax ID:</span>
-                    <span className="font-mono font-bold text-[#FFFFFF]">{cnt.nit}</span>
-                  </div>
-                )}
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-[#7C828E] font-medium">NIT / Tax ID:</span>
+                  <span className="font-mono font-bold text-[#FFFFFF]">{c.nit || c.taxId || 'Sin NIT'}</span>
+                </div>
                 {cnt.dunsId && (
                   <div className="flex items-center justify-between">
                     <span className="text-[#7C828E] font-medium">DUNS:</span>
@@ -115,7 +113,7 @@ export const CrmContactsDirectory: React.FC<CrmContactsDirectoryProps> = ({
                   </div>
                 )}
                 <div className="pt-1.5 space-y-1 text-[#E5E7EB]">
-                  <div className="truncate">🚡 <span className="font-semibold text-[#FFFFFF]">{(cnt as any).tipoSistema || (cnt as any).cableType || (cnt as any).systemType || cnt.stcSystem || 'Sin sistema asignado'}</span></div>
+                  <div className="truncate">🚡 <span className="font-semibold text-[#FFFFFF]">{c.sistemaStc || c.tipoSistema || c.cableType || c.systemType || cnt.stcSystem || 'Sin sistema asignado'}</span></div>
                   <div className="truncate">✉️ <span className="text-[#E5E7EB]">{(cnt as any).correo || (cnt as any).contactoCorreo || cnt.email || 'Sin correo'}</span></div>
                   <div className="truncate">📞 <span className="text-[#E5E7EB]">{(cnt as any).telefono || (cnt as any).contactoTelefono || cnt.phone || 'Sin teléfono'}</span></div>
                 </div>
@@ -142,7 +140,7 @@ export const CrmContactsDirectory: React.FC<CrmContactsDirectoryProps> = ({
                 className="flex items-center justify-center gap-1 px-3 py-2 bg-[rgba(16,185,129,0.24)] hover:bg-[rgba(16,185,129,0.35)] text-[#34D399] rounded-2xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap border-none"
               >
                 <Plus size={13} className="shrink-0" />
-                <span className="whitespace-nowrap">+ Oportunidad</span>
+                <span className="whitespace-nowrap">Oportunidad</span>
               </button>
               <button
                 onClick={() => onEditContact(cnt)}

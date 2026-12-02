@@ -180,13 +180,15 @@ async function consolidateLegacyTerceros(
     const groups = new Map<string, Array<{ id: string; data: Record<string, unknown> }>>();
     for (const item of rawDocs) {
       const emailKey = String(item.data.correo || item.data.contactoCorreo || item.data.email || '').trim().toLowerCase();
+      const phoneKey = String(item.data.telefono || item.data.contactoTelefono || item.data.phone || '').replace(/\D/g, '');
       const nameKey = String(item.data.nombre || item.data.razonSocial || item.data.name || '').trim().toLowerCase();
       const existingKey = Array.from(groups.keys()).find((k) => {
         const groupItems = groups.get(k) || [];
         return groupItems.some((g) => {
           const gEmail = String(g.data.correo || g.data.contactoCorreo || g.data.email || '').trim().toLowerCase();
+          const gPhone = String(g.data.telefono || g.data.contactoTelefono || g.data.phone || '').replace(/\D/g, '');
           const gName = String(g.data.nombre || g.data.razonSocial || g.data.name || '').trim().toLowerCase();
-          return (emailKey && gEmail && emailKey === gEmail) || (nameKey && gName && nameKey === gName);
+          return (emailKey && gEmail && emailKey === gEmail) || (phoneKey && gPhone && phoneKey === gPhone) || (nameKey && gName && nameKey === gName);
         });
       });
       const key = existingKey || nameKey || emailKey || item.id;
