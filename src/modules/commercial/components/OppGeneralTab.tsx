@@ -32,6 +32,7 @@ export const OppGeneralTab: React.FC<OppGeneralTabProps> = ({
   notify,
 }) => {
   const { employees } = useErp();
+  const currencyCatalog = useModuleCatalog('crm', 'currencies');
   const [newEditTagInput, setNewEditTagInput] = useState('');
 
   const handleAddTag = (tagToAdd?: string) => {
@@ -141,7 +142,7 @@ export const OppGeneralTab: React.FC<OppGeneralTabProps> = ({
           <div>
             <label className="block text-xs font-bold text-gray-700 mb-1">Moneda</label>
             <CreatableSelect
-              options={useModuleCatalog('crm', 'currencies').map((c) => ({ id: c.code || c.id, name: `${c.code || c.id} (${c.name})` }))}
+              options={currencyCatalog.map((c) => ({ id: c.code || c.id, name: `${c.code || c.id} (${c.name})` }))}
               value={editingOpp.currency || 'USD'}
               onChange={(val) => {
                 const newCurr = val as 'COP' | 'USD' | 'EUR';

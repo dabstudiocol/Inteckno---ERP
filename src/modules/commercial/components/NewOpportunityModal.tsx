@@ -73,6 +73,7 @@ export const NewOpportunityModal: React.FC<NewOpportunityModalProps> = ({
   onOpenConfig,
 }) => {
   const [newOppTagInput, setNewOppTagInput] = useState('');
+  const currencyCatalog = useModuleCatalog('crm', 'currencies');
 
   if (!isOpen) return null;
 
@@ -239,7 +240,7 @@ export const NewOpportunityModal: React.FC<NewOpportunityModalProps> = ({
               <div>
                 <label className="text-xs font-bold text-gray-700 mb-1 min-h-[22px] flex items-center">Moneda</label>
                 <CreatableSelect
-                  options={useModuleCatalog('crm', 'currencies').map((c) => ({ id: c.code || c.id, name: `${c.code || c.id} (${c.name})` }))}
+                  options={currencyCatalog.map((c) => ({ id: c.code || c.id, name: `${c.code || c.id} (${c.name})` }))}
                   value={oppForm.currency || 'COP'}
                   onChange={(val) => {
                     const newCurr = val as 'COP' | 'USD' | 'EUR';
