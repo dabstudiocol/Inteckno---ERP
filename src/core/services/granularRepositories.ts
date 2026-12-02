@@ -27,7 +27,22 @@ import {
 } from './firebaseClient';
 import { createSystemBackup } from './backupService';
 import { stripUndefinedDeep } from './firestoreClient';
-import { COLECCIONES_V3, SUBCOLECCIONES_PROYECTO_V3, oportunidadFromFirestore, oportunidadToFirestore, terceroFromFirestore, terceroToFirestore } from './spanishSchemaV3';
+import {
+  COLECCIONES_V3,
+  SUBCOLECCIONES_PROYECTO_V3,
+  oportunidadFromFirestore,
+  oportunidadToFirestore,
+  terceroFromFirestore,
+  terceroToFirestore,
+  presupuestoApuFromFirestore,
+  presupuestoApuToFirestore,
+  propuestaFromFirestore,
+  propuestaToFirestore,
+  contratoFromFirestore,
+  contratoToFirestore,
+  proyectoFromFirestore,
+  proyectoToFirestore,
+} from './spanishSchemaV3';
 
 export const GRANULAR_COLLECTIONS = {
   // Proyectos & Finanzas
@@ -299,7 +314,15 @@ export function subscribeToGranularCollection<T extends { id?: string }>(
               ? oportunidadFromFirestore(d.id, baseNormalized)
               : collectionName === COLECCIONES_V3.terceros
                 ? terceroFromFirestore(d.id, baseNormalized)
-                : baseNormalized
+                : collectionName === COLECCIONES_V3.presupuestosApu
+                  ? presupuestoApuFromFirestore(d.id, baseNormalized)
+                  : collectionName === COLECCIONES_V3.propuestasComerciales
+                    ? propuestaFromFirestore(d.id, baseNormalized)
+                    : collectionName === COLECCIONES_V3.contratos
+                      ? contratoFromFirestore(d.id, baseNormalized)
+                      : collectionName === COLECCIONES_V3.proyectos
+                        ? proyectoFromFirestore(d.id, baseNormalized)
+                        : baseNormalized
           ) as T;
           if ('password' in (normalized as any)) delete (normalized as any).password;
           items.push(normalized);
@@ -363,7 +386,15 @@ export async function syncGranularCollection<T extends { id: string; _version?: 
           ? oportunidadToFirestore(clean)
           : collectionName === COLECCIONES_V3.terceros
             ? terceroToFirestore(clean)
-            : clean;
+            : collectionName === COLECCIONES_V3.presupuestosApu
+              ? presupuestoApuToFirestore(clean)
+              : collectionName === COLECCIONES_V3.propuestasComerciales
+                ? propuestaToFirestore(clean)
+                : collectionName === COLECCIONES_V3.contratos
+                  ? contratoToFirestore(clean)
+                  : collectionName === COLECCIONES_V3.proyectos
+                    ? proyectoToFirestore(clean)
+                    : clean;
       const nextPayload = {
         ...v3Payload,
         _version: (typeof clean._version === 'number' ? clean._version : 0) + 1,

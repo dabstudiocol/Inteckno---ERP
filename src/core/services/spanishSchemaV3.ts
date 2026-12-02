@@ -475,3 +475,207 @@ export function oportunidadToFirestore(opp: Record<string, any>): Record<string,
     actualizadoEn: now,
   };
 }
+
+// ============================================================================
+// MAPPERS ESPAÑOL V3: APU, PROPUESTAS, CONTRATOS Y PROYECTOS
+// ============================================================================
+
+function stripUndefined<T extends Record<string, unknown>>(obj: T): T {
+  return JSON.parse(JSON.stringify(obj));
+}
+
+export function presupuestoApuFromFirestore(id: string, raw: Record<string, unknown>): Record<string, any> {
+  const titulo = firstNonEmpty(raw.titulo, raw.title, 'Presupuesto APU');
+  return {
+    ...raw,
+    id: firstNonEmpty(raw.id, id),
+    codigo: firstNonEmpty(raw.codigo, raw.code, id),
+    titulo,
+    title: titulo,
+    oportunidadId: firstNonEmpty(raw.oportunidadId, raw.opportunityId),
+    terceroId: firstNonEmpty(raw.terceroId, raw.clientId),
+    clienteNombre: firstNonEmpty(raw.clienteNombre, raw.clientName),
+    moneda: firstNonEmpty(raw.moneda, raw.currency, 'COP'),
+    currency: firstNonEmpty(raw.moneda, raw.currency, 'COP'),
+    capitulos: Array.isArray(raw.capitulos) ? raw.capitulos : [],
+    subtotalCostoDirecto: Number(raw.subtotalCostoDirecto ?? 0),
+    totalPresupuesto: Number(raw.totalPresupuesto ?? 0),
+    estado: firstNonEmpty(raw.estado, raw.status, 'borrador'),
+    creadoEn: firstNonEmpty(raw.creadoEn, raw.createdAt),
+    actualizadoEn: firstNonEmpty(raw.actualizadoEn, raw.updatedAt),
+  };
+}
+
+export function presupuestoApuToFirestore(apu: Record<string, any>): Record<string, unknown> {
+  const now = new Date().toISOString();
+  const id = firstNonEmpty(apu.id, `APU-${Date.now()}`);
+  return stripUndefined({
+    id,
+    codigo: firstNonEmpty(apu.codigo, apu.code, id),
+    titulo: firstNonEmpty(apu.titulo, apu.title, 'Presupuesto APU'),
+    oportunidadId: firstNonEmpty(apu.oportunidadId, apu.opportunityId),
+    terceroId: firstNonEmpty(apu.terceroId, apu.clientId),
+    clienteNombre: firstNonEmpty(apu.clienteNombre, apu.clientName),
+    moneda: firstNonEmpty(apu.moneda, apu.currency, 'COP'),
+    capitulos: Array.isArray(apu.capitulos) ? apu.capitulos : [],
+    subtotalCostoDirecto: Number(apu.subtotalCostoDirecto ?? 0),
+    totalPresupuesto: Number(apu.totalPresupuesto ?? 0),
+    estado: firstNonEmpty(apu.estado, apu.status, 'borrador'),
+    creadoEn: firstNonEmpty(apu.creadoEn, apu.createdAt, now),
+    actualizadoEn: now,
+  });
+}
+
+export function propuestaFromFirestore(id: string, raw: Record<string, unknown>): Record<string, any> {
+  const titulo = firstNonEmpty(raw.titulo, raw.title, 'Propuesta Comercial');
+  return {
+    ...raw,
+    id: firstNonEmpty(raw.id, id),
+    codigo: firstNonEmpty(raw.codigo, raw.code, id),
+    titulo,
+    title: titulo,
+    oportunidadId: firstNonEmpty(raw.oportunidadId, raw.opportunityId),
+    presupuestoApuId: firstNonEmpty(raw.presupuestoApuId),
+    terceroId: firstNonEmpty(raw.terceroId, raw.clientId),
+    clienteNombre: firstNonEmpty(raw.clienteNombre, raw.clientName),
+    moneda: firstNonEmpty(raw.moneda, raw.currency, 'COP'),
+    valorTotal: Number(raw.valorTotal ?? raw.totalValue ?? 0),
+    version: Number(raw.version ?? 1),
+    estado: firstNonEmpty(raw.estado, raw.status, 'borrador'),
+    creadoEn: firstNonEmpty(raw.creadoEn, raw.createdAt),
+    actualizadoEn: firstNonEmpty(raw.actualizadoEn, raw.updatedAt),
+  };
+}
+
+export function propuestaToFirestore(prop: Record<string, any>): Record<string, unknown> {
+  const now = new Date().toISOString();
+  const id = firstNonEmpty(prop.id, `PROP-${Date.now()}`);
+  return stripUndefined({
+    id,
+    codigo: firstNonEmpty(prop.codigo, prop.code, id),
+    titulo: firstNonEmpty(prop.titulo, prop.title, 'Propuesta Comercial'),
+    oportunidadId: firstNonEmpty(prop.oportunidadId, prop.opportunityId),
+    presupuestoApuId: firstNonEmpty(prop.presupuestoApuId),
+    terceroId: firstNonEmpty(prop.terceroId, prop.clientId),
+    clienteNombre: firstNonEmpty(prop.clienteNombre, prop.clientName),
+    moneda: firstNonEmpty(prop.moneda, prop.currency, 'COP'),
+    valorTotal: Number(prop.valorTotal ?? prop.totalValue ?? 0),
+    version: Number(prop.version ?? 1),
+    estado: firstNonEmpty(prop.estado, prop.status, 'borrador'),
+    creadoEn: firstNonEmpty(prop.creadoEn, prop.createdAt, now),
+    actualizadoEn: now,
+  });
+}
+
+export function contratoFromFirestore(id: string, raw: Record<string, unknown>): Record<string, any> {
+  const titulo = firstNonEmpty(raw.titulo, raw.title, 'Contrato Comercial');
+  return {
+    ...raw,
+    id: firstNonEmpty(raw.id, id),
+    codigo: firstNonEmpty(raw.codigo, raw.code, id),
+    titulo,
+    title: titulo,
+    oportunidadId: firstNonEmpty(raw.oportunidadId, raw.opportunityId),
+    propuestaId: firstNonEmpty(raw.propuestaId),
+    presupuestoApuId: firstNonEmpty(raw.presupuestoApuId),
+    terceroId: firstNonEmpty(raw.terceroId, raw.clientId),
+    clienteNombre: firstNonEmpty(raw.clienteNombre, raw.clientName),
+    moneda: firstNonEmpty(raw.moneda, raw.currency, 'COP'),
+    valorContrato: Number(raw.valorContrato ?? raw.contractValue ?? 0),
+    estado: firstNonEmpty(raw.estado, raw.status, 'vigente'),
+    creadoEn: firstNonEmpty(raw.creadoEn, raw.createdAt),
+    actualizadoEn: firstNonEmpty(raw.actualizadoEn, raw.updatedAt),
+  };
+}
+
+export function contratoToFirestore(ctr: Record<string, any>): Record<string, unknown> {
+  const now = new Date().toISOString();
+  const id = firstNonEmpty(ctr.id, `CTR-${Date.now()}`);
+  return stripUndefined({
+    id,
+    codigo: firstNonEmpty(ctr.codigo, ctr.code, id),
+    titulo: firstNonEmpty(ctr.titulo, ctr.title, 'Contrato Comercial'),
+    oportunidadId: firstNonEmpty(ctr.oportunidadId, ctr.opportunityId),
+    propuestaId: firstNonEmpty(ctr.propuestaId),
+    presupuestoApuId: firstNonEmpty(ctr.presupuestoApuId),
+    terceroId: firstNonEmpty(ctr.terceroId, ctr.clientId),
+    clienteNombre: firstNonEmpty(ctr.clienteNombre, ctr.clientName),
+    moneda: firstNonEmpty(ctr.moneda, ctr.currency, 'COP'),
+    valorContrato: Number(ctr.valorContrato ?? ctr.contractValue ?? 0),
+    estado: firstNonEmpty(ctr.estado, ctr.status, 'vigente'),
+    creadoEn: firstNonEmpty(ctr.creadoEn, ctr.createdAt, now),
+    actualizadoEn: now,
+  });
+}
+
+export function proyectoFromFirestore(id: string, raw: Record<string, unknown>): Record<string, any> {
+  const nombre = firstNonEmpty(raw.nombre, raw.name, 'Proyecto Sin Nombre');
+  const codigo = firstNonEmpty(raw.codigo, raw.code, id);
+  const terceroId = firstNonEmpty(raw.terceroId, raw.clientId);
+  const clienteNombre = firstNonEmpty(raw.clienteNombre, raw.clientName);
+  const responsableId = firstNonEmpty(raw.responsableId, raw.managerId);
+  const responsableNombre = firstNonEmpty(raw.responsableNombre, raw.manager);
+  const moneda = firstNonEmpty(raw.moneda, raw.currency, 'COP');
+  const presupuesto = Number(raw.presupuesto ?? raw.budget ?? 0);
+  const estado = firstNonEmpty(raw.estado, raw.status, 'activo');
+  const pais = resolveCatalogLabel(firstNonEmpty(raw.pais, raw.country, 'Colombia'), 'Colombia');
+
+  return {
+    ...raw,
+    id: firstNonEmpty(raw.id, id),
+    codigo,
+    code: codigo,
+    nombre,
+    name: nombre,
+    terceroId,
+    clientId: terceroId,
+    clienteNombre,
+    clientName: clienteNombre,
+    responsableId,
+    managerId: responsableId,
+    responsableNombre,
+    manager: responsableNombre,
+    moneda,
+    currency: moneda,
+    presupuesto,
+    budget: presupuesto,
+    estado,
+    status: estado,
+    pais,
+    country: pais,
+    costMatrix: Array.isArray(raw.costMatrix ?? raw.partidasCosto) ? (raw.costMatrix ?? raw.partidasCosto) : [],
+    partidasCosto: Array.isArray(raw.partidasCosto ?? raw.costMatrix) ? (raw.partidasCosto ?? raw.costMatrix) : [],
+    bom: Array.isArray(raw.bom ?? raw.listaMateriales) ? (raw.bom ?? raw.listaMateriales) : [],
+    listaMateriales: Array.isArray(raw.listaMateriales ?? raw.bom) ? (raw.listaMateriales ?? raw.bom) : [],
+    wbsTasks: Array.isArray(raw.wbsTasks ?? raw.actividades) ? (raw.wbsTasks ?? raw.actividades) : [],
+    actividades: Array.isArray(raw.actividades ?? raw.wbsTasks) ? (raw.actividades ?? raw.wbsTasks) : [],
+    billingItems: Array.isArray(raw.billingItems ?? raw.hitosFacturacion) ? (raw.billingItems ?? raw.hitosFacturacion) : [],
+    hitosFacturacion: Array.isArray(raw.hitosFacturacion ?? raw.billingItems) ? (raw.hitosFacturacion ?? raw.billingItems) : [],
+  };
+}
+
+export function proyectoToFirestore(pry: Record<string, any>): Record<string, unknown> {
+  const now = new Date().toISOString();
+  const id = firstNonEmpty(pry.id, `PRY-${Date.now()}`);
+  return stripUndefined({
+    id,
+    codigo: firstNonEmpty(pry.codigo, pry.code, id),
+    nombre: firstNonEmpty(pry.nombre, pry.name, 'Proyecto Sin Nombre'),
+    terceroId: firstNonEmpty(pry.terceroId, pry.clientId),
+    clienteNombre: firstNonEmpty(pry.clienteNombre, pry.clientName),
+    responsableId: firstNonEmpty(pry.responsableId, pry.managerId),
+    responsableNombre: firstNonEmpty(pry.responsableNombre, pry.manager),
+    moneda: firstNonEmpty(pry.moneda, pry.currency, 'COP'),
+    presupuesto: Number(pry.presupuesto ?? pry.budget ?? 0),
+    estado: firstNonEmpty(pry.estado, pry.status, 'activo'),
+    pais: resolveCatalogLabel(firstNonEmpty(pry.pais, pry.country, 'Colombia'), 'Colombia'),
+    contratoId: firstNonEmpty(pry.contratoId, pry.contractId),
+    presupuestoApuId: firstNonEmpty(pry.presupuestoApuId),
+    partidasCosto: Array.isArray(pry.partidasCosto ?? pry.costMatrix) ? (pry.partidasCosto ?? pry.costMatrix) : [],
+    listaMateriales: Array.isArray(pry.listaMateriales ?? pry.bom) ? (pry.listaMateriales ?? pry.bom) : [],
+    actividades: Array.isArray(pry.actividades ?? pry.wbsTasks) ? (pry.actividades ?? pry.wbsTasks) : [],
+    hitosFacturacion: Array.isArray(pry.hitosFacturacion ?? pry.billingItems) ? (pry.hitosFacturacion ?? pry.billingItems) : [],
+    creadoEn: firstNonEmpty(pry.creadoEn, pry.createdAt, now),
+    actualizadoEn: now,
+  });
+}
