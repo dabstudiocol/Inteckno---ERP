@@ -90,35 +90,19 @@ export const CrmContactsDirectory: React.FC<CrmContactsDirectoryProps> = ({
               )}
 
               {/* Bloque de datos fiscales y de contacto oscuro #31353F */}
-              <div className="text-[11px] text-[#E5E7EB] bg-[#31353F] p-3.5 rounded-2xl space-y-1.5 border-none">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-[#7C828E] font-medium">NIT / Tax ID:</span>
-                  <span className="font-mono font-bold text-[#FFFFFF]">{c.nit || c.taxId || 'Sin NIT'}</span>
-                </div>
-                {cnt.dunsId && (
-                  <div className="flex items-center justify-between">
-                    <span className="text-[#7C828E] font-medium">DUNS:</span>
-                    <span className="font-mono font-bold text-[#FFFFFF]">{cnt.dunsId}</span>
-                  </div>
-                )}
-                {cnt.website && (
-                  <div className="flex items-center justify-between">
-                    <span className="text-[#7C828E] font-medium">Sitio Web:</span>
-                    <a
-                      href={cnt.website.startsWith('http') ? cnt.website : `https://${cnt.website}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-[#93C5FD] hover:underline font-semibold flex items-center gap-1 truncate max-w-[170px]"
-                    >
-                      <span>{cnt.website.replace(/^https?:\/\//, '')}</span>
-                      <ExternalLink size={10} />
-                    </a>
-                  </div>
-                )}
-                <div className="pt-1.5 space-y-1 text-[#E5E7EB]">
-                  <div className="truncate">🚡 <span className="font-semibold text-[#FFFFFF]">{c.sistemaStc || c.tipoSistema || c.cableType || c.systemType || cnt.stcSystem || 'Sin sistema asignado'}</span></div>
-                  <div className="truncate">✉️ <span className="text-[#E5E7EB]">{(cnt as any).correo || (cnt as any).contactoCorreo || cnt.email || 'Sin correo'}</span></div>
-                  <div className="truncate">📞 <span className="text-[#E5E7EB]">{(cnt as any).telefono || (cnt as any).contactoTelefono || cnt.phone || 'Sin teléfono'}</span></div>
+              <div className="bg-[#31353F] p-3.5 rounded-2xl border-none">
+                <div className="grid grid-cols-[92px_1fr] items-center gap-x-2 gap-y-2.5">
+                  <span className="text-neutral-400 text-xs font-medium">NIT / Tax ID:</span>
+                  <span className="text-white font-semibold text-sm truncate">{c.nit || c.taxId || 'Sin NIT'}</span>
+
+                  <span className="text-neutral-400 text-xs font-medium">STC:</span>
+                  <span className="text-white font-semibold text-sm truncate">{c.sistemaStc || c.stcSystem || c.tipoSistema || c.cableType || c.systemType || cnt.stcSystem || 'Sin sistema asignado'}</span>
+
+                  <span className="text-neutral-400 text-xs font-medium">Correo:</span>
+                  <span className="text-neutral-200 text-sm truncate">{c.correo || c.contactoCorreo || cnt.email || 'Sin correo'}</span>
+
+                  <span className="text-neutral-400 text-xs font-medium">Teléfono:</span>
+                  <span className="text-neutral-200 text-sm truncate">{c.telefono || c.contactoTelefono || cnt.phone || 'Sin teléfono'}</span>
                 </div>
               </div>
 
