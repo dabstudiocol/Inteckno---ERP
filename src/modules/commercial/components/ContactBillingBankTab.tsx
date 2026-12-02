@@ -104,7 +104,7 @@ export const ContactBillingBankTab: React.FC<ContactBillingBankTabProps> = ({
                     { id: 'banreservas', name: 'Banreservas', code: 'DOM' },
                   ]}
                   allowCustomText={true}
-                  inputClassName="bg-white"
+                  inputClassName="bg-[#323846]"
                 />
               </div>
               <div>

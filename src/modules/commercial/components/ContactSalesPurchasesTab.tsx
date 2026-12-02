@@ -185,7 +185,7 @@ export const ContactSalesPurchasesTab: React.FC<ContactSalesPurchasesTabProps> =
               }))}
               placeholder="Seleccionar o escribir vendedor..."
               allowCustomText={true}
-              inputClassName="bg-slate-50"
+              inputClassName="bg-[#323846]"
             />
           </div>
 
@@ -220,7 +220,7 @@ export const ContactSalesPurchasesTab: React.FC<ContactSalesPurchasesTabProps> =
               moduleId="crm"
               catalogKey="currencies"
               allowCustomText={true}
-              inputClassName="bg-slate-50"
+              inputClassName="bg-[#323846]"
             />
           </div>
 
@@ -246,7 +246,7 @@ export const ContactSalesPurchasesTab: React.FC<ContactSalesPurchasesTabProps> =
               moduleId="crm"
               catalogKey="paymentTerms"
               allowCustomText={true}
-              inputClassName="bg-slate-50"
+              inputClassName="bg-[#323846]"
             />
           </div>
 
@@ -278,7 +278,7 @@ export const ContactSalesPurchasesTab: React.FC<ContactSalesPurchasesTabProps> =
               moduleId="crm"
               catalogKey="paymentMethods"
               allowCustomText={true}
-              inputClassName="bg-slate-50"
+              inputClassName="bg-[#323846]"
             />
           </div>
 
@@ -302,7 +302,7 @@ export const ContactSalesPurchasesTab: React.FC<ContactSalesPurchasesTabProps> =
               }))}
               placeholder="Seleccionar Incoterm..."
               allowCustomText={true}
-              inputClassName="bg-slate-50"
+              inputClassName="bg-[#323846]"
             />
           </div>
 
@@ -361,7 +361,7 @@ export const ContactSalesPurchasesTab: React.FC<ContactSalesPurchasesTabProps> =
               moduleId="crm"
               catalogKey="paymentTerms"
               allowCustomText={true}
-              inputClassName="bg-slate-50"
+              inputClassName="bg-[#323846]"
             />
           </div>
 
@@ -391,7 +391,7 @@ export const ContactSalesPurchasesTab: React.FC<ContactSalesPurchasesTabProps> =
               moduleId="crm"
               catalogKey="paymentMethods"
               allowCustomText={true}
-              inputClassName="bg-slate-50"
+              inputClassName="bg-[#323846]"
             />
           </div>
         </div>
@@ -423,7 +423,7 @@ export const ContactSalesPurchasesTab: React.FC<ContactSalesPurchasesTabProps> =
               ]}
               placeholder="Seleccionar o escribir posición fiscal..."
               allowCustomText={true}
-              inputClassName="bg-slate-50"
+              inputClassName="bg-[#323846]"
             />
           </div>
 
@@ -461,7 +461,7 @@ export const ContactSalesPurchasesTab: React.FC<ContactSalesPurchasesTabProps> =
               options={INDUSTRIES_PRESETS.map((ind) => ({ id: ind, name: ind }))}
               placeholder="Seleccionar o escribir sector..."
               allowCustomText={true}
-              inputClassName="bg-slate-50"
+              inputClassName="bg-[#323846]"
             />
           </div>
         </div>

@@ -388,7 +388,7 @@ export const ContactDetailModal: React.FC<ContactDetailModalProps> = ({
               moduleId="crm"
               catalogKey="countries"
               allowCustomText={true}
-              inputClassName="bg-white"
+              inputClassName="bg-[#323846]"
             />
           </div>
         </div>
