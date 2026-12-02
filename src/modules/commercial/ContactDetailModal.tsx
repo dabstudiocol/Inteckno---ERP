@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useErp } from '../../core/storage/erpStore';
 import { useModuleCatalog } from '../../core/services/moduleConfigService';
+import { resolveCatalogLabel } from '../../core/services/spanishSchemaV3';
 import { CreatableSelect } from '../../components/common/CreatableSelect';
 import { EntityCommentsPanel } from '../../components/common/EntityCommentsPanel';
 import { CRMContact, User as ErpUser } from '../../types';
@@ -193,12 +194,12 @@ export const ContactDetailModal: React.FC<ContactDetailModalProps> = ({
       vendedorAsignadoId: f.vendedorAsignadoId || f.salesPurchases?.assignedSalespersonId || '',
       vendedorAsignadoNombre: f.vendedorAsignadoNombre || f.salesPurchases?.assignedSalespersonName || '',
       monedaListaPrecios: f.salesPurchases?.priceListCurrency || f.salesPurchases?.priceList || 'USD ($ - Dólar Estadounidense)',
-      condicionesPago: f.salesPurchases?.paymentTermsSales || f.salesPurchases?.paymentTerms || '30 días',
-      metodoPagoVentas: f.salesPurchases?.paymentMethodSales || f.salesPurchases?.paymentMethod || 'Transferencia Bancaria',
+      condicionesPago: resolveCatalogLabel(f.salesPurchases?.paymentTermsSales || f.salesPurchases?.paymentTerms || '30 días', '30 días'),
+      metodoPagoVentas: resolveCatalogLabel(f.salesPurchases?.paymentMethodSales || f.salesPurchases?.paymentMethod || 'Transferencia Bancaria'),
       incoterm: f.salesPurchases?.incoterm || 'DDP - Entregado Derechos Pagados',
       ubicacionIncoterm: f.salesPurchases?.incotermLocation || '',
-      condicionesPagoCompras: f.salesPurchases?.paymentTermsPurchases || f.salesPurchases?.purchasePaymentTerms || '30 días',
-      metodoPagoCompras: f.salesPurchases?.paymentMethodPurchases || f.salesPurchases?.purchasePaymentMethod || 'Transferencia Bancaria',
+      condicionesPagoCompras: resolveCatalogLabel(f.salesPurchases?.paymentTermsPurchases || f.salesPurchases?.purchasePaymentTerms || '30 días'),
+      metodoPagoCompras: resolveCatalogLabel(f.salesPurchases?.paymentMethodPurchases || f.salesPurchases?.purchasePaymentMethod || 'Transferencia Bancaria'),
       posicionFiscal: f.salesPurchases?.fiscalPosition || 'Régimen Ordinario / Común',
       referenciaInterna: f.salesPurchases?.internalReference || `REF-${f.id}`,
       industria: f.salesPurchases?.industry || 'Transporte por Cable / STC',
