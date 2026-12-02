@@ -87,9 +87,9 @@ export const CrmContactsDirectory: React.FC<CrmContactsDirectoryProps> = ({
                   </div>
                 )}
                 <div className="pt-1.5 space-y-1 text-[#E5E7EB]">
-                  <div className="truncate">🚡 <span className="font-semibold text-[#FFFFFF]">{cnt.stcSystem}</span></div>
-                  <div className="truncate">✉️ <span className="text-[#E5E7EB]">{cnt.email}</span></div>
-                  <div className="truncate">📞 <span className="text-[#E5E7EB]">{cnt.phone}</span></div>
+                  <div className="truncate">🚡 <span className="font-semibold text-[#FFFFFF]">{(cnt as any).tipoSistema || (cnt as any).cableType || (cnt as any).systemType || cnt.stcSystem || 'Sin sistema asignado'}</span></div>
+                  <div className="truncate">✉️ <span className="text-[#E5E7EB]">{(cnt as any).correo || (cnt as any).contactoCorreo || cnt.email || 'Sin correo'}</span></div>
+                  <div className="truncate">📞 <span className="text-[#E5E7EB]">{(cnt as any).telefono || (cnt as any).contactoTelefono || cnt.phone || 'Sin teléfono'}</span></div>
                 </div>
               </div>
 

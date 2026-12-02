@@ -164,12 +164,20 @@ async function consolidateLegacyTerceros(
   try {
     const groups = new Map<string, Array<{ id: string; data: Record<string, unknown> }>>();
     for (const item of legacyDocs) {
-      const nameKey = String(item.data.nombre || item.data.razonSocial || item.data.name || item.id)
-        .trim()
-        .toLowerCase();
-      const bucket = groups.get(nameKey) || [];
+      const emailKey = String(item.data.correo || item.data.contactoCorreo || item.data.email || '').trim().toLowerCase();
+      const nameKey = String(item.data.nombre || item.data.razonSocial || item.data.name || '').trim().toLowerCase();
+      const existingKey = Array.from(groups.keys()).find((k) => {
+        const groupItems = groups.get(k) || [];
+        return groupItems.some((g) => {
+          const gEmail = String(g.data.correo || g.data.contactoCorreo || g.data.email || '').trim().toLowerCase();
+          const gName = String(g.data.nombre || g.data.razonSocial || g.data.name || '').trim().toLowerCase();
+          return (emailKey && gEmail && emailKey === gEmail) || (nameKey && gName && nameKey === gName);
+        });
+      });
+      const key = existingKey || nameKey || emailKey || item.id;
+      const bucket = groups.get(key) || [];
       bucket.push(item);
-      groups.set(nameKey, bucket);
+      groups.set(key, bucket);
     }
 
     const idRedirects = new Map<string, string>();

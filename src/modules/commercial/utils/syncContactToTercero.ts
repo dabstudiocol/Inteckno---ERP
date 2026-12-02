@@ -40,12 +40,14 @@ export function syncContactToTercero({
 
   const cleanNit = (clientNit || '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
   const cleanName = trimmedName.toLowerCase();
+  const cleanEmail = trimmedEmail.toLowerCase();
 
   const existing = partners.find(
     (p) =>
       (clientId && p.id === clientId) ||
       (cleanNit && (p.taxId || p.nit) && String(p.taxId || p.nit).replace(/[^a-zA-Z0-9]/g, '').toLowerCase() === cleanNit) ||
-      String(p.name || p.nombre || '').trim().toLowerCase() === cleanName
+      (cleanEmail && String(p.correo || p.contactoCorreo || p.email || '').trim().toLowerCase() === cleanEmail) ||
+      String(p.nombre || p.razonSocial || p.name || '').trim().toLowerCase() === cleanName
   );
 
   const contactEntry = {
