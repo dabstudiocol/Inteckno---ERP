@@ -131,17 +131,16 @@ export const NewContactModal: React.FC<NewContactModalProps> = ({
                     setContactForm({
                       ...contactForm,
                       company: companyName,
-                      stcSystem: contactForm.stcSystem || matched.sistemaStc || matched.stcSystem || matched.tipoSistema || '',
-                      nit: contactForm.nit || matched.nit || matched.taxId || '',
-                      dunsId: contactForm.dunsId || matched.duns || matched.dunsId || '',
-                      website: contactForm.website || matched.sitioWeb || matched.website || '',
-                      country: contactForm.country || matched.pais || matched.country || 'Colombia',
-                      ...((contactForm as any).tipo === 'persona'
-                        ? { empresaVinculadaId: matched.id, empresaVinculadaNombre: companyName }
-                        : {}),
+                      empresaVinculadaId: matched.id,
+                      empresaVinculadaNombre: companyName,
                     } as any);
                   } else {
-                    setContactForm({ ...contactForm, company: val });
+                    setContactForm({
+                      ...contactForm,
+                      company: val,
+                      empresaVinculadaId: '',
+                      empresaVinculadaNombre: '',
+                    } as any);
                   }
                 }}
                 options={(partners || [])

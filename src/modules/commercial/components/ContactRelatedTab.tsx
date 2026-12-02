@@ -202,27 +202,27 @@ export const ContactRelatedTab: React.FC<ContactRelatedTabProps> = ({
             className="bg-white p-4 rounded-2xl shadow-xs space-y-2 flex flex-col justify-between"
           >
             <div className="space-y-1">
-              <div className="flex items-start justify-between gap-1">
-                <span className="text-xs font-bold text-gray-900">{person.name}</span>
-                {person.isPrimary && (
-                  <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">
-                    Principal
-                  </span>
-                )}
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+                  <span className="text-xs font-bold text-gray-900 truncate">{person.name}</span>
+                  {person.isPrimary && (
+                    <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 shrink-0">
+                      Principal
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleRemoveRelatedPerson(person.id)}
+                  className="text-gray-400 hover:text-red-500 p-1 cursor-pointer shrink-0"
+                  title="Eliminar contacto"
+                >
+                  <Trash2 size={13} />
+                </button>
               </div>
               {person.role && <p className="text-[11px] text-[#00668F] font-semibold">{person.role}</p>}
-              {person.email && <p className="text-[11px] text-gray-500">✉️ {person.email}</p>}
-              {person.phone && <p className="text-[11px] text-gray-500">📞 {person.phone}</p>}
-            </div>
-            <div className="pt-2 flex justify-end">
-              <button
-                type="button"
-                onClick={() => handleRemoveRelatedPerson(person.id)}
-                className="text-gray-400 hover:text-red-500 p-1 cursor-pointer"
-                title="Eliminar contacto"
-              >
-                <Trash2 size={13} />
-              </button>
+              {person.email && <p className="text-[11px] text-gray-500">{person.email}</p>}
+              {person.phone && <p className="text-[11px] text-gray-500">{person.phone}</p>}
             </div>
           </div>
         ))}
