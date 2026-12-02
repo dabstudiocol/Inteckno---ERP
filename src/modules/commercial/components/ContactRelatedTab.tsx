@@ -10,6 +10,9 @@ interface ContactRelatedTabProps {
   allContacts: CRMContact[];
 }
 
+const firstNonEmpty = (...vals: any[]): string =>
+  vals.find((v) => typeof v === 'string' && v.trim().length > 0)?.trim() || '';
+
 export const ContactRelatedTab: React.FC<ContactRelatedTabProps> = ({
   formData,
   setFormData,
@@ -17,6 +20,7 @@ export const ContactRelatedTab: React.FC<ContactRelatedTabProps> = ({
   const { partners, createPartner, updatePartner } = useErp();
   const [showAddPersonForm, setShowAddPersonForm] = useState(false);
   const [selectedAllyId, setSelectedAllyId] = useState('');
+  const [selectedPersonId, setSelectedPersonId] = useState('');
   const [newRelatedPerson, setNewRelatedPerson] = useState<Omit<RelatedContactPerson, 'id'>>({
     name: '',
     role: '',
@@ -25,26 +29,32 @@ export const ContactRelatedTab: React.FC<ContactRelatedTabProps> = ({
     isPrimary: false,
   });
 
-  const handleAddRelatedPerson = (e: React.FormEvent) => {
+  const handleAddRelatedPerson = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newRelatedPerson.name.trim()) return;
-    const trimmedName = newRelatedPerson.name.trim();
-    const existingPartner = (partners || []).find(
+    const typedName = newRelatedPerson.name.trim();
+    const selected = (partners || []).find(
       (p: any) =>
         p.id !== formData.id &&
-        String(p.contactoPrincipal || p.nombre || p.name || '').trim().toLowerCase() === trimmedName.toLowerCase()
+        ((selectedPersonId && p.id === selectedPersonId) ||
+          p.id === typedName ||
+          firstNonEmpty(p.nombre, p.contactoPrincipal, p.name).toLowerCase() === typedName.toLowerCase())
     ) as any;
 
-    const personTerceroId = existingPartner ? existingPartner.id : `TER-${Date.now()}`;
-    if (!existingPartner) {
-      createPartner({
-        id: personTerceroId,
+    const resolvedName = selected
+      ? firstNonEmpty(selected.nombre, selected.contactoPrincipal, selected.name, typedName)
+      : typedName;
+    if (!resolvedName) return;
+
+    const resolvedId = selected ? selected.id : `TER-${Date.now()}`;
+    if (!selected) {
+      await createPartner({
+        id: resolvedId,
         tipo: 'persona',
         type: 'persona',
-        nombre: trimmedName,
-        name: trimmedName,
-        razonSocial: trimmedName,
-        contactoPrincipal: trimmedName,
+        nombre: resolvedName,
+        name: resolvedName,
+        razonSocial: resolvedName,
+        contactoPrincipal: resolvedName,
         contactoCargo: newRelatedPerson.role.trim(),
         correo: newRelatedPerson.email.trim(),
         contactoCorreo: newRelatedPerson.email.trim(),
@@ -53,20 +63,44 @@ export const ContactRelatedTab: React.FC<ContactRelatedTabProps> = ({
         contactoTelefono: newRelatedPerson.phone.trim(),
         phone: newRelatedPerson.phone.trim(),
         empresaVinculadaId: formData.id,
-        empresaVinculadaNombre: (formData as any).nombre || formData.company || '',
+        empresaVinculadaNombre: (formData as any).nombre || (formData as any).razonSocial || formData.company || '',
         pais: (formData as any).pais || formData.country || 'Colombia',
         activo: true,
       } as any);
     }
 
-    const newEntry: RelatedContactPerson = {
-      id: personTerceroId,
-      ...newRelatedPerson,
-      name: trimmedName,
+    const newEntry: any = {
+      id: resolvedId,
+      terceroId: resolvedId,
+      nombre: resolvedName,
+      name: resolvedName,
+      cargo: newRelatedPerson.role.trim(),
+      role: newRelatedPerson.role.trim(),
+      correo: newRelatedPerson.email.trim(),
+      email: newRelatedPerson.email.trim(),
+      telefono: newRelatedPerson.phone.trim(),
+      phone: newRelatedPerson.phone.trim(),
+      esPrincipal: newRelatedPerson.isPrimary,
+      isPrimary: newRelatedPerson.isPrimary,
     };
-    const updatedContacts = [...(formData.relatedContacts || []), newEntry];
-    setFormData({ ...formData, relatedContacts: updatedContacts });
-    updatePartner(formData.id, { contactos: updatedContacts } as any);
+
+    const currentList = (formData as any).contactos || formData.relatedContacts || [];
+    const updatedContacts = [...currentList, newEntry];
+    setFormData((prev: any) => ({
+      ...prev,
+      contactos: updatedContacts,
+      relatedContacts: updatedContacts,
+    }));
+    await updatePartner(formData.id, { contactos: updatedContacts, relatedContacts: updatedContacts } as any);
+
+    if (selected && selected.tipo === 'persona' && !selected.empresaVinculadaId) {
+      await updatePartner(selected.id, {
+        empresaVinculadaId: formData.id,
+        empresaVinculadaNombre: (formData as any).nombre || (formData as any).razonSocial || formData.company || '',
+      } as any);
+    }
+
+    setSelectedPersonId('');
     setNewRelatedPerson({ name: '', role: '', email: '', phone: '', isPrimary: false });
     setShowAddPersonForm(false);
   };
@@ -122,14 +156,16 @@ export const ContactRelatedTab: React.FC<ContactRelatedTabProps> = ({
                     (p: any) => p.id !== formData.id && (p.id === val || String(p.nombre || p.name || '').toLowerCase() === (val || '').toLowerCase())
                   ) as any;
                   if (matched) {
+                    setSelectedPersonId(matched.id);
                     setNewRelatedPerson({
                       ...newRelatedPerson,
-                      name: matched.contactoPrincipal || matched.nombre || matched.name || val,
+                      name: firstNonEmpty(matched.nombre, matched.contactoPrincipal, matched.name, val),
                       role: matched.contactoCargo || matched.role || newRelatedPerson.role,
                       email: matched.correo || matched.contactoCorreo || matched.email || newRelatedPerson.email,
                       phone: matched.telefono || matched.contactoTelefono || matched.phone || newRelatedPerson.phone,
                     });
                   } else {
+                    setSelectedPersonId('');
                     setNewRelatedPerson({ ...newRelatedPerson, name: val });
                   }
                 }}

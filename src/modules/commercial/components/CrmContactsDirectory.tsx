@@ -10,6 +10,24 @@ interface CrmContactsDirectoryProps {
   onDeleteContact: (contact: CRMContact) => void;
 }
 
+const firstNonEmpty = (...vals: any[]): string =>
+  vals.find((v) => typeof v === 'string' && v.trim().length > 0)?.trim() || '';
+
+const getTipoBadgeLabel = (tipo?: string): string => {
+  switch (tipo) {
+    case 'persona':
+      return 'Persona';
+    case 'proveedor':
+      return 'Proveedor';
+    case 'ambos':
+      return 'Cliente y Proveedor';
+    case 'aliado':
+      return 'Aliado';
+    default:
+      return 'Cliente';
+  }
+};
+
 export const CrmContactsDirectory: React.FC<CrmContactsDirectoryProps> = ({
   contacts,
   onEditContact,
@@ -45,10 +63,22 @@ export const CrmContactsDirectory: React.FC<CrmContactsDirectoryProps> = ({
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
         {uniqueContacts.map((cnt) => {
           const c = cnt as any;
-          const titleLabel = c.nombre || c.razonSocial || c.company || c.name || c.correo || 'Cliente sin nombre';
-          const subtitleLabel = c.contactoPrincipal || c.contactName || c.contactoCargo || c.role || 'Sin contacto principal';
-          const companyLabel = c.razonSocial || c.nombre || c.company || 'Empresa sin nombre';
+          const isPersona = c.tipo === 'persona';
+          const titleLabel = isPersona
+            ? firstNonEmpty(c.nombre, c.contactoPrincipal, c.name, c.correo, 'Persona sin nombre')
+            : firstNonEmpty(c.nombre, c.razonSocial, c.company, c.name, c.correo, 'Cliente sin nombre');
+          const linkedCompany = firstNonEmpty(c.empresaVinculadaNombre, c.company);
+          const primaryContact = firstNonEmpty(c.contactoPrincipal, c.name);
+          const subtitleLabel = isPersona
+            ? linkedCompany && linkedCompany.toLowerCase() !== titleLabel.toLowerCase()
+              ? linkedCompany
+              : 'Contacto Independiente'
+            : primaryContact && primaryContact.toLowerCase() !== titleLabel.toLowerCase()
+              ? primaryContact
+              : 'Sin contacto principal';
+          const roleLabel = firstNonEmpty(c.contactoCargo, c.role, c.ciudad, 'Contacto Principal');
           const countryLabel = resolveCatalogLabel(c.pais || c.country || 'Colombia', 'Colombia');
+          const tipoBadgeLabel = getTipoBadgeLabel(c.tipo);
           return (
           <div
             key={cnt.id}
@@ -61,18 +91,16 @@ export const CrmContactsDirectory: React.FC<CrmContactsDirectoryProps> = ({
                   <p className="text-xs text-[#93C5FD] font-semibold truncate">{subtitleLabel}</p>
                   <p className="text-xs text-[#A1A7B3] font-medium truncate flex items-center gap-1.5 mt-0.5">
                     <Building2 size={13} className="text-[#A1A7B3] shrink-0" />
-                    <span>{c.contactoCargo || c.role || c.ciudad || 'Contacto Principal'}</span>
+                    <span>{roleLabel}</span>
                   </p>
                 </div>
                 <div className="flex flex-col items-end gap-1 shrink-0">
                   <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#31353F] text-[#A1A7B3] border-none">
                     {countryLabel}
                   </span>
-                  {c.tipo === 'persona' && (
-                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#0284C7]/20 text-[#38BDF8] border-none">
-                      {c.empresaVinculadaNombre ? `Persona • ${c.empresaVinculadaNombre}` : 'Persona'}
-                    </span>
-                  )}
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#0284C7]/20 text-[#38BDF8] border-none">
+                    {tipoBadgeLabel}
+                  </span>
                   {cnt.dianBilling?.isLargeTaxpayer && (
                     <span className="text-[9px] font-black px-2 py-0.5 rounded-full bg-[rgba(217,130,43,0.24)] text-[#FBBF24] border-none">
                       ★ Gran Contribuyente
