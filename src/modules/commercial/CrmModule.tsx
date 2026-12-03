@@ -286,7 +286,12 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
     const trm = currentTrm > 0 ? currentTrm : getStoredTRM();
     const isCop = oppForm.currency === 'COP';
     const numVal = Number(oppForm.estimatedValue) || 0;
-    const estUSD = isCop ? Math.round(numVal / trm) : numVal;
+    const estUSD =
+      Number(oppForm.estimatedValueUSD) > 0
+        ? Number(oppForm.estimatedValueUSD)
+        : isCop
+          ? Math.round(numVal / trm)
+          : numVal;
 
     const cleanStr = (v: unknown): string =>
       typeof v === 'string' ? v.trim() : v == null ? '' : String(v).trim();

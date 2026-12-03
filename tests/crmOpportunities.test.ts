@@ -3,6 +3,10 @@ import {
   oportunidadFromFirestore,
   oportunidadToFirestore,
 } from '../src/core/services/spanishSchemaV3';
+import {
+  buildFallbackSnapshot,
+  convertAmountWithRates,
+} from '../src/core/services/fxRatesService';
 
 describe('CRM Pipeline de Oportunidades (SSOT V3)', () => {
   it('genera ID OPO-... cuando no viene id y serializa sin campos undefined', () => {
@@ -87,5 +91,22 @@ describe('CRM Pipeline de Oportunidades (SSOT V3)', () => {
     expect('estimatedValue' in payload).toBe(false);
     expect('clientName' in payload).toBe(false);
     expect(JSON.stringify(payload)).not.toContain('undefined');
+  });
+
+  it('convierte 1 USD, 1 BOB, 1 BRL y 1 EUR a equivalentes COP y USD distintos según su tasa', () => {
+    const snapshot = buildFallbackSnapshot(4200);
+    const usd = convertAmountWithRates(1, 'USD', snapshot);
+    const bob = convertAmountWithRates(1, 'BOB', snapshot);
+    const brl = convertAmountWithRates(1, 'BRL', snapshot);
+    const eur = convertAmountWithRates(1, 'EUR', snapshot);
+
+    expect(usd.copEquivalent).toBe(4200);
+    expect(usd.usdEquivalent).toBe(1);
+    expect(bob.copEquivalent).not.toBe(usd.copEquivalent);
+    expect(brl.copEquivalent).not.toBe(usd.copEquivalent);
+    expect(eur.copEquivalent).not.toBe(usd.copEquivalent);
+    expect(bob.usdEquivalent).not.toBe(1);
+    expect(brl.usdEquivalent).not.toBe(1);
+    expect(eur.usdEquivalent).not.toBe(1);
   });
 });

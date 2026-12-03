@@ -1,7 +1,13 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Briefcase, X, Check } from 'lucide-react';
 import { CreatableSelect } from '../../../components/common/CreatableSelect';
-import { getStoredTRM, convertUSDToCOP, formatCOP, formatUSD } from '../../../core/services/trmService';
+import { getStoredTRM } from '../../../core/services/trmService';
+import {
+  buildFallbackSnapshot,
+  convertAmountWithRates,
+  fetchLiveRatesToCop,
+  FxRatesSnapshot,
+} from '../../../core/services/fxRatesService';
 import { useModuleCatalog } from '../../../core/services/moduleConfigService';
 import { useErp } from '../../../core/storage/erpStore';
 import { syncContactToTercero } from '../utils/syncContactToTercero';
@@ -90,6 +96,20 @@ export const NewOpportunityModal: React.FC<NewOpportunityModalProps> = ({
   const currencyCatalog = useModuleCatalog('crm', 'currencies');
   const { employees, partners, createPartner, updatePartner } = useErp();
   const [oppError, setOppError] = useState('');
+  const [fxRates, setFxRates] = useState<FxRatesSnapshot>(() =>
+    buildFallbackSnapshot(currentTrm > 0 ? currentTrm : getStoredTRM())
+  );
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+    fetchLiveRatesToCop(currentTrm > 0 ? currentTrm : getStoredTRM()).then((snap) => {
+      if (active) setFxRates(snap);
+    });
+    return () => {
+      active = false;
+    };
+  }, [isOpen, currentTrm]);
 
   const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -319,23 +339,27 @@ export const NewOpportunityModal: React.FC<NewOpportunityModalProps> = ({
               <div>
                 <label className="text-xs font-bold text-gray-700 mb-1 min-h-[22px] flex items-center">Moneda</label>
                 <CreatableSelect
-                  options={currencyCatalog.map((c) => ({ id: c.code || c.id, name: `${c.code || c.id} (${c.name})` }))}
+                  options={currencyCatalog.map((c) => {
+                    const code = String(c.code || c.id).toUpperCase();
+                    const rawName = String(c.name || code).trim();
+                    const cleanedName = rawName.toUpperCase().startsWith(code)
+                      ? rawName.slice(code.length).replace(/^[\s\-—(:]+/, '').replace(/\)$/, '').trim()
+                      : rawName;
+                    return {
+                      id: code,
+                      name: cleanedName ? `${code} — ${cleanedName}` : code,
+                    };
+                  })}
                   value={oppForm.currency || 'COP'}
                   onChange={(val) => {
-                    const newCurr = val as 'COP' | 'USD' | 'EUR';
-                    const trm = currentTrm > 0 ? currentTrm : getStoredTRM();
-                    let newVal = oppForm.estimatedValue;
-                    if (oppForm.currency === 'COP' && newCurr !== 'COP') {
-                      newVal = Math.round(oppForm.estimatedValue / trm);
-                    } else if (oppForm.currency !== 'COP' && newCurr === 'COP') {
-                      newVal = Math.round(oppForm.estimatedValue * trm);
-                    }
-                    const estUSD = newCurr === 'COP' ? Math.round(newVal / trm) : newVal;
+                    const newCurr = (val || 'COP').toUpperCase() as 'COP' | 'USD' | 'EUR';
+                    const newVal = Number(oppForm.estimatedValue) || 0;
+                    const { usdEquivalent } = convertAmountWithRates(newVal, newCurr, fxRates);
                     setOppForm({
                       ...oppForm,
                       currency: newCurr,
                       estimatedValue: newVal,
-                      estimatedValueUSD: estUSD,
+                      estimatedValueUSD: usdEquivalent,
                     });
                   }}
                   placeholder="Moneda..."
@@ -343,12 +367,19 @@ export const NewOpportunityModal: React.FC<NewOpportunityModalProps> = ({
               </div>
 
               <div>
-                <label className="text-xs font-bold text-gray-700 mb-1 min-h-[22px] flex items-center justify-between">
-                  <span>Valor ({oppForm.currency})</span>
-                  <span className="text-[10px] text-gray-400 font-normal">
-                    {oppForm.currency === 'COP'
-                      ? `≈ ${formatUSD(Math.round((oppForm.estimatedValue || 0) / (currentTrm || getStoredTRM())))}`
-                      : `≈ ${formatCOP(convertUSDToCOP(oppForm.estimatedValue || 0, currentTrm))}`}
+                <label className="text-xs font-bold text-gray-700 mb-1 min-h-[22px] flex items-center justify-between gap-2">
+                  <span>Valor ({oppForm.currency || 'COP'})</span>
+                  <span className="text-[10px] text-sky-400 font-medium truncate">
+                    {(() => {
+                      const curr = (oppForm.currency || 'COP').toUpperCase();
+                      if (curr === 'COP') return 'Moneda base COP';
+                      const { copEquivalent, rateToCop } = convertAmountWithRates(
+                        oppForm.estimatedValue || 0,
+                        curr,
+                        fxRates
+                      );
+                      return `≈ $ ${copEquivalent.toLocaleString('es-CO', { maximumFractionDigits: 0 })} COP · Tasa hoy: 1 ${curr} = $${rateToCop.toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} COP`;
+                    })()}
                   </span>
                 </label>
                 <input
@@ -359,12 +390,15 @@ export const NewOpportunityModal: React.FC<NewOpportunityModalProps> = ({
                   placeholder="0"
                   onChange={(e) => {
                     const val = Number(e.target.value);
-                    const trm = currentTrm > 0 ? currentTrm : getStoredTRM();
-                    const estUSD = oppForm.currency === 'COP' ? Math.round(val / trm) : val;
+                    const { usdEquivalent } = convertAmountWithRates(
+                      val,
+                      oppForm.currency || 'COP',
+                      fxRates
+                    );
                     setOppForm({
                       ...oppForm,
                       estimatedValue: val,
-                      estimatedValueUSD: estUSD,
+                      estimatedValueUSD: usdEquivalent,
                     });
                   }}
                   className="w-full text-xs p-2.5 rounded-xl bg-slate-100 text-gray-800 font-semibold focus:bg-white focus:outline-hidden"
