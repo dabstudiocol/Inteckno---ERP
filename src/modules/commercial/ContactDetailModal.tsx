@@ -111,7 +111,8 @@ export const ContactDetailModal: React.FC<ContactDetailModalProps> = ({
 
   React.useEffect(() => {
     setFormData(buildHydratedForm(contact));
-  }, [contact]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [contact.id]);
 
   const [newTagInput, setNewTagInput] = useState('');
   const [isEnriching, setIsEnriching] = useState(false);
@@ -165,8 +166,11 @@ export const ContactDetailModal: React.FC<ContactDetailModalProps> = ({
 
   const handleSave = () => {
     const f = formData as any;
+    const isPersona = f.tipo === 'persona';
     onSave({
       ...f,
+      empresaVinculadaId: isPersona ? (f.empresaVinculadaId || '') : '',
+      empresaVinculadaNombre: isPersona ? (f.empresaVinculadaNombre || '') : '',
       nombre: f.company || '',
       razonSocial: f.company || '',
       company: f.company || '',
@@ -426,7 +430,13 @@ export const ContactDetailModal: React.FC<ContactDetailModalProps> = ({
             </label>
             <CreatableSelect
               value={(formData as any).tipo || 'cliente'}
-              onChange={(val) => setFormData({ ...formData, tipo: val } as any)}
+              onChange={(val) =>
+                setFormData({
+                  ...formData,
+                  tipo: val,
+                  ...(val !== 'persona' ? { empresaVinculadaId: '', empresaVinculadaNombre: '' } : {}),
+                } as any)
+              }
               options={[
                 { id: 'cliente', name: 'Cliente' },
                 { id: 'proveedor', name: 'Proveedor' },

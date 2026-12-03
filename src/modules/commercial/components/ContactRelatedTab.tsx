@@ -16,6 +16,8 @@ interface ContactRelatedTabProps {
 const firstNonEmpty = (...vals: any[]): string =>
   vals.find((v) => typeof v === 'string' && v.trim().length > 0)?.trim() || '';
 
+const sanitizeForFirestore = <T,>(obj: T): T => JSON.parse(JSON.stringify(obj));
+
 export const ContactRelatedTab: React.FC<ContactRelatedTabProps> = ({
   formData,
   setFormData,
@@ -92,8 +94,12 @@ export const ContactRelatedTab: React.FC<ContactRelatedTabProps> = ({
       isPrimary: newRelatedPerson.isPrimary,
     };
 
-    const currentList = (formData as any).contactos ?? formData.relatedContacts ?? [];
-    const updatedContacts = [...currentList, newEntry];
+    const currentList = Array.isArray((formData as any).contactos)
+      ? (formData as any).contactos
+      : Array.isArray(formData.relatedContacts)
+        ? formData.relatedContacts
+        : [];
+    const updatedContacts = sanitizeForFirestore([...currentList, newEntry]);
     setFormData((prev: any) => ({
       ...prev,
       contactos: updatedContacts,
@@ -122,8 +128,12 @@ export const ContactRelatedTab: React.FC<ContactRelatedTabProps> = ({
   };
 
   const handleRemoveRelatedPerson = async (index: number, _itemId?: string) => {
-    const currentList = (formData as any).contactos ?? formData.relatedContacts ?? [];
-    const updated = currentList.filter((_: any, idx: number) => idx !== index);
+    const currentList = Array.isArray((formData as any).contactos)
+      ? (formData as any).contactos
+      : Array.isArray(formData.relatedContacts)
+        ? formData.relatedContacts
+        : [];
+    const updated = sanitizeForFirestore(currentList.filter((_: any, idx: number) => idx !== index));
     setFormData((prev: any) => ({
       ...prev,
       contactos: updated,
@@ -281,6 +291,7 @@ export const ContactRelatedTab: React.FC<ContactRelatedTabProps> = ({
                 <button
                   type="button"
                   onClick={(e) => {
+                    e.preventDefault();
                     e.stopPropagation();
                     handleRemoveRelatedPerson(index, person.id);
                   }}

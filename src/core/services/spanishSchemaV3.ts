@@ -370,10 +370,11 @@ export function terceroToFirestore(partner: Record<string, any>): Record<string,
   const contactos = Array.isArray(partner.contactos ?? partner.relatedContacts)
     ? (partner.contactos ?? partner.relatedContacts)
     : [];
+  const normalizedTipo = normalizeTerceroTipo(partner.tipo ?? partner.type);
   return {
     id,
     codigo: id,
-    tipo: normalizeTerceroTipo(partner.tipo ?? partner.type),
+    tipo: normalizedTipo,
     nombre,
     razonSocial: firstNonEmpty(partner.razonSocial, nombre),
     nit: firstNonEmpty(partner.nit, partner.taxId),
@@ -414,8 +415,8 @@ export function terceroToFirestore(partner: Record<string, any>): Record<string,
     aliadosVinculados: Array.isArray(partner.aliadosVinculados ?? partner.linkedContactIds)
       ? (partner.aliadosVinculados ?? partner.linkedContactIds)
       : [],
-    empresaVinculadaId: firstNonEmpty(partner.empresaVinculadaId),
-    empresaVinculadaNombre: firstNonEmpty(partner.empresaVinculadaNombre),
+    empresaVinculadaId: normalizedTipo === 'persona' ? firstNonEmpty(partner.empresaVinculadaId) : '',
+    empresaVinculadaNombre: normalizedTipo === 'persona' ? firstNonEmpty(partner.empresaVinculadaNombre) : '',
     notasInternas: firstNonEmpty(partner.notasInternas, partner.internalNotes, partner.notes),
     comentarios: Array.isArray(partner.comentarios ?? partner.comments) ? (partner.comentarios ?? partner.comments) : [],
     nombreComercialDian: firstNonEmpty(partner.nombreComercialDian, partner.dianBilling?.commercialName),
