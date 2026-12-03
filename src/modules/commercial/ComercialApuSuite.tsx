@@ -15,6 +15,7 @@ import { collection, deleteDoc, doc, onSnapshot, setDoc } from 'firebase/firesto
 import { getFirebaseDb } from '../../core/services/firebaseClient';
 import { INTECKNO_COMPANY_INFO } from '../../core/config/intecknoCompanyInfo';
 import { CreatableSelect } from '../../components/common/CreatableSelect';
+import { ConfirmDeleteModal } from '../../components/common/ConfirmDeleteModal';
 import { COLECCIONES_V3, SUBCOLECCIONES_PROYECTO_V3, toReadableSeqId } from '../../core/services/spanishSchemaV3';
 import {
   aprobarPropuestaAContrato,
@@ -45,6 +46,8 @@ export const ComercialApuSuite: React.FC = () => {
   const [selectedOppId, setSelectedOppId] = useState<string>('');
   const [selectedApuId, setSelectedApuId] = useState<string>('');
   const [selectedPropId, setSelectedPropId] = useState<string>('');
+  const [deleteTargetProp, setDeleteTargetProp] = useState<PropuestaComercial | null>(null);
+  const [deleteTargetContrato, setDeleteTargetContrato] = useState<ContratoComercial | null>(null);
 
   // Form nueva oportunidad
   const [newOppTitulo, setNewOppTitulo] = useState('');
@@ -359,11 +362,7 @@ export const ComercialApuSuite: React.FC = () => {
   <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:18px;">
     <div>
       <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
-        <svg viewBox="0 0 40 40" width="38" height="38"><rect width="40" height="40" rx="8" fill="#0284C7"/><path d="M11 28L20 11L29 28H24.5L20 19L15.5 28H11Z" fill="#fff"/><circle cx="20" cy="27" r="2.2" fill="#F97316"/></svg>
-        <div>
-          <div style="font-size:20px;font-weight:900;color:#0284C7;letter-spacing:0.5px;">INTECKNO</div>
-          <div style="font-size:9px;color:#475569;font-weight:700;">INGENIERÍA, TECNOLOGÍA Y CONOCIMIENTO</div>
-        </div>
+        <img src="${window.location.origin}/inteckno-logo-oc.png" alt="INTECKNO" style="height:56px;width:auto;object-fit:contain;" />
       </div>
       <div style="font-size:11px;line-height:1.45;color:#1e293b;">
         <div>NIT : ${INTECKNO_COMPANY_INFO.nit}</div>
@@ -903,8 +902,7 @@ export const ComercialApuSuite: React.FC = () => {
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
-                        const db = getFirebaseDb();
-                        if (db) void deleteDoc(doc(db, COLECCIONES_V3.propuestasComerciales, p.id));
+                        setDeleteTargetProp(p);
                       }}
                       className="p-1 rounded-lg hover:bg-rose-500/20 text-neutral-300 hover:text-rose-400 cursor-pointer"
                       title="Eliminar propuesta"
@@ -947,11 +945,7 @@ export const ComercialApuSuite: React.FC = () => {
               <div id="printable-proposal-sheet" className="bg-[#181A1F] p-5 rounded-xl text-xs space-y-4">
                 <div className="flex items-start justify-between border-b border-white/10 pb-3">
                   <div className="flex items-center gap-3">
-                    <svg viewBox="0 0 40 40" className="w-9 h-9 shrink-0" aria-label="Logo Inteckno">
-                      <rect width="40" height="40" rx="10" fill="#0284C7" />
-                      <path d="M11 28L20 11L29 28H24.5L20 19L15.5 28H11Z" fill="#FFFFFF" />
-                      <circle cx="20" cy="27" r="2.2" fill="#F97316" />
-                    </svg>
+                    <img src="/inteckno-logo-oc.png" alt="INTECKNO" className="h-14 w-auto object-contain shrink-0" />
                     <div>
                       <div className="font-black text-sm tracking-wide text-[#38BDF8]">{INTECKNO_COMPANY_INFO.legalName}</div>
                       <div className="text-[11px] text-[#9CA3AF]">NIT: {INTECKNO_COMPANY_INFO.nit} · {INTECKNO_COMPANY_INFO.address}</div>
@@ -1054,10 +1048,7 @@ export const ComercialApuSuite: React.FC = () => {
                     </span>
                     <button
                       type="button"
-                      onClick={() => {
-                        const db = getFirebaseDb();
-                        if (db) void deleteDoc(doc(db, COLECCIONES_V3.contratos, c.id));
-                      }}
+                      onClick={() => setDeleteTargetContrato(c)}
                       className="px-3 py-1.5 rounded-xl bg-[#262B38] hover:bg-rose-500/20 text-neutral-300 hover:text-rose-400 text-xs font-semibold flex items-center gap-1 cursor-pointer"
                     >
                       <Trash2 size={13} />
@@ -1079,6 +1070,35 @@ export const ComercialApuSuite: React.FC = () => {
           ))}
         </div>
       )}
+      <ConfirmDeleteModal
+        isOpen={Boolean(deleteTargetProp)}
+        title="Eliminar Propuesta Comercial"
+        message={`¿Seguro que deseas eliminar la propuesta ${deleteTargetProp?.codigo || ''} (${deleteTargetProp?.etiquetaVersion || ''})?`}
+        requireConfirmWord={true}
+        onCancel={() => setDeleteTargetProp(null)}
+        onConfirm={() => {
+          const db = getFirebaseDb();
+          if (db && deleteTargetProp) {
+            void deleteDoc(doc(db, COLECCIONES_V3.propuestasComerciales, deleteTargetProp.id));
+          }
+          setDeleteTargetProp(null);
+        }}
+      />
+
+      <ConfirmDeleteModal
+        isOpen={Boolean(deleteTargetContrato)}
+        title="Eliminar Contrato"
+        message={`¿Seguro que deseas eliminar el contrato ${deleteTargetContrato?.codigo || ''}?`}
+        requireConfirmWord={true}
+        onCancel={() => setDeleteTargetContrato(null)}
+        onConfirm={() => {
+          const db = getFirebaseDb();
+          if (db && deleteTargetContrato) {
+            void deleteDoc(doc(db, COLECCIONES_V3.contratos, deleteTargetContrato.id));
+          }
+          setDeleteTargetContrato(null);
+        }}
+      />
     </div>
   );
 };
