@@ -28,6 +28,25 @@ import { TabAsistentesCapacitacion } from './components/tabs/TabAsistentesCapaci
 import { TabCuadrilla } from './components/tabs/TabCuadrilla';
 import { INTECKNO_PORTFOLIO } from '../../core/config/portfolioCatalog';
 import { formatCOP, getStoredTRM } from '../../core/services/trmService';
+
+export const formatProjectStatus = (status?: string): string => {
+  switch (String(status || '').trim().toLowerCase()) {
+    case 'planificacion':
+    case 'kickoff':
+      return 'Inicio (Kickoff)';
+    case 'en_ejecucion':
+    case 'ejecucion':
+      return 'En ejecución';
+    case 'pausado':
+    case 'suspendido':
+      return 'En pausa';
+    case 'completado':
+    case 'cerrado':
+      return 'Cerrado';
+    default:
+      return status ? String(status) : 'Inicio (Kickoff)';
+  }
+};
 import { calculateProjectFinancials } from '../../core/services/projectFinancialEngine';
 import { computeTaskTimesheetHours } from '../../core/services/wbsCpmEngine';
 import { CreatableSelect } from '../../components/common/CreatableSelect';
