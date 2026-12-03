@@ -69,6 +69,9 @@ const firstNonEmpty = (...vals: any[]): string =>
 const cleanStr = (v: unknown): string =>
   typeof v === 'string' ? v.trim() : v == null ? '' : String(v).trim();
 
+const safeLower = (v: unknown): string =>
+  typeof v === 'string' ? v.toLowerCase() : v == null ? '' : String(v).toLowerCase();
+
 export const NewOpportunityModal: React.FC<NewOpportunityModalProps> = ({
   isOpen,
   oppForm,
@@ -195,7 +198,7 @@ export const NewOpportunityModal: React.FC<NewOpportunityModalProps> = ({
                   value={oppForm.clientName}
                   onChange={(val) => {
                     const match = combinedClientOptions.find(
-                      (c) => (c.name ?? '').toLowerCase() === (val ?? '').toLowerCase() || c.id === val
+                      (c) => safeLower(c.name) === safeLower(val) || c.id === val
                     );
                     if (match) {
                       const matchedPartner = (partners || []).find((p: any) => p.id === match.id) as any;

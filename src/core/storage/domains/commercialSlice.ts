@@ -1,4 +1,7 @@
 import { getStoredTRM } from '../../services/trmService';
+
+const safeLower = (v: unknown): string =>
+  typeof v === 'string' ? v.toLowerCase() : v == null ? '' : String(v).toLowerCase();
 import { checkThirdPartyCompliance } from '../../services/complianceGateService';
 import type { DueDiligenceRecord } from '../../../types/compliance';
 import { getProjectTaxRate } from '../../services/taxService';
@@ -113,7 +116,7 @@ export function buildAwardedProjectPayload(params: {
     clientName: customData?.clientName || opp.clientName,
     lineOfBusiness:
       (customData?.lineOfBusiness as any) ||
-      (opp.title.toLowerCase().includes('overhaul') ? 'Mantenimiento' : 'Montaje'),
+      (safeLower(opp.title).includes('overhaul') ? 'Mantenimiento' : 'Montaje'),
     serviceType: customData?.serviceType || opp.cableType,
     status: 'kickoff',
     startDate: customData?.startDate || new Date().toISOString().split('T')[0],
@@ -249,8 +252,8 @@ export function createCommercialActions(deps: ErpSliceDeps) {
 
       const contactExists = deps.getState().contacts.some(
         (c) =>
-          (clientEmail && c.email.toLowerCase() === clientEmail.toLowerCase()) ||
-          c.company.toLowerCase() === clientName.toLowerCase()
+          (clientEmail && safeLower(c.email) === safeLower(clientEmail)) ||
+          safeLower(c.company) === safeLower(clientName)
       );
 
       let newContact: CRMContact | null = null;
@@ -395,8 +398,8 @@ export function createCommercialActions(deps: ErpSliceDeps) {
       const targetFamilyName = (customData?.templateName || '').trim();
       const matchedTpl = targetFamilyName
         ? allTemplates.find((t) =>
-            t.title.toLowerCase().includes(targetFamilyName.toLowerCase()) ||
-            targetFamilyName.toLowerCase().includes(t.title.toLowerCase())
+            safeLower(t.title).includes(safeLower(targetFamilyName)) ||
+            safeLower(targetFamilyName).includes(safeLower(t.title))
           )
         : undefined;
 
