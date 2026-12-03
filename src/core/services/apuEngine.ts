@@ -424,6 +424,7 @@ export function buildApuProjectPayload(
 
   const offerItems: Array<{
     id: string;
+    rubroName: string;
     category: string;
     description: string;
     budgetPlanned: number;
@@ -505,16 +506,17 @@ export function buildApuProjectPayload(
     (cap.items || []).forEach((it) => {
       offerItems.push({
         id: it.id || `OFR-${offerItems.length + 1}`,
+        rubroName: 'Actividad / Suministro',
         category: 'Partida APU',
         description: `${it.codigo ? `${it.codigo} · ` : ''}${it.descripcion} (${it.cantidad} ${it.unidad})`,
-        budgetPlanned: round2(it.valorTotal),
+        budgetPlanned: Math.round(Number(it.valorTotal) || 0),
         hasIva: hasIvaItems,
       });
 
       (it.insumos || []).forEach((ins) => {
         const qty = round2((Number(ins.rendimiento) || 0) * (Number(it.cantidad) || 1));
-        const unitCost = round2(ins.valorUnitario);
-        const plannedTotal = round2(qty * unitCost);
+        const unitCost = Math.round(Number(ins.valorUnitario) || 0);
+        const plannedTotal = Math.round(qty * unitCost);
         const isMo = ins.tipo === 'mano_obra';
         const concept = isMo
           ? `${ins.cargoNombre || ins.descripcion}${ins.colaboradorNombre ? ` (${ins.colaboradorNombre})` : ''}`
@@ -562,33 +564,37 @@ export function buildApuProjectPayload(
   if (apu.valorAdministracion > 0) {
     offerItems.push({
       id: 'OFR-AIU-ADM',
+      rubroName: 'Administración AIU',
       category: 'AIU · Administración',
       description: `Administración (${apu.administracionPct}%)`,
-      budgetPlanned: round2(apu.valorAdministracion),
+      budgetPlanned: Math.round(Number(apu.valorAdministracion) || 0),
       hasIva: hasIvaItems,
     });
   }
   if (apu.valorImprevistos > 0) {
     offerItems.push({
       id: 'OFR-AIU-IMP',
+      rubroName: 'Imprevistos AIU',
       category: 'AIU · Imprevistos',
       description: `Imprevistos (${apu.imprevistosPct}%)`,
-      budgetPlanned: round2(apu.valorImprevistos),
+      budgetPlanned: Math.round(Number(apu.valorImprevistos) || 0),
       hasIva: hasIvaItems,
     });
   }
 
-  const totalBudgetedCost = round2(offerItems.reduce((acc, i) => acc + i.budgetPlanned, 0));
-  const totalBudgetedProfit = round2(apu.valorUtilidad);
-  const subtotal = round2(totalBudgetedCost + totalBudgetedProfit);
+  const totalBudgetedCost = Math.round(offerItems.reduce((acc, i) => acc + i.budgetPlanned, 0));
+  const totalBudgetedProfit = Math.round(Number(apu.valorUtilidad) || 0);
+  const subtotal = Math.round(totalBudgetedCost + totalBudgetedProfit);
+  const ivaAmount = Math.round(Number(apu.valorIva) || 0);
+  const grandTotalOffer = Math.round(Number(apu.valorTotalOferta) || subtotal + ivaAmount);
   const offerBudget = {
     items: offerItems,
     totalBudgetedCost,
     totalBudgetedProfit,
     profitHasIva,
     subtotal,
-    ivaAmount: round2(apu.valorIva),
-    grandTotalOffer: round2(apu.valorTotalOferta),
+    ivaAmount,
+    grandTotalOffer,
   };
 
   const proyectoPatch = stripUndefinedDeep({
@@ -603,11 +609,14 @@ export function buildApuProjectPayload(
     leaderId: responsableId,
     responsableNombre,
     leaderName: responsableNombre,
-    presupuestoPlanificado: round2(apu.valorTotalOferta),
-    presupuesto: round2(apu.valorTotalOferta),
-    budgetPV: round2(apu.valorTotalOferta),
-    contractAmount: round2(apu.valorTotalOferta),
-    presupuestoCostoDirecto: round2(apu.costoDirectoTotal),
+    leader: responsableNombre,
+    supervisorId: responsableId,
+    supervisorName: responsableNombre,
+    presupuestoPlanificado: grandTotalOffer,
+    presupuesto: grandTotalOffer,
+    budgetPV: grandTotalOffer,
+    contractAmount: grandTotalOffer,
+    presupuestoCostoDirecto: Math.round(Number(apu.costoDirectoTotal) || 0),
     offerBudget,
     projectItems,
     costMatrix,

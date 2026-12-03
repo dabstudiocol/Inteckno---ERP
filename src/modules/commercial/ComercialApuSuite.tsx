@@ -1109,18 +1109,35 @@ export const ComercialApuSuite: React.FC = () => {
                         </tr>
                       </thead>
                       <tbody>
-                        {activeProp.resumenEconomico.capitulosSnapshot.flatMap((cap) =>
-                          cap.items.map((it) => (
-                            <tr key={it.id} className="border-b border-white/5">
+                        {activeProp.resumenEconomico.capitulosSnapshot.flatMap((cap) => [
+                          <tr key={`cap-${cap.id}`} className="bg-[#262B38] font-bold text-[#38BDF8]">
+                            <td colSpan={6} className="py-1.5 px-2">{cap.codigo}. {cap.nombre}</td>
+                          </tr>,
+                          ...cap.items.flatMap((it) => [
+                            <tr key={it.id} className="border-b border-white/5 font-semibold text-white">
                               <td className="py-1.5 pr-2 font-mono">{it.codigo}</td>
                               <td className="py-1.5 pr-2">{it.descripcion}</td>
                               <td className="py-1.5 pr-2">{it.unidad}</td>
                               <td className="py-1.5 pr-2 text-right">{it.cantidad}</td>
                               <td className="py-1.5 pr-2 text-right">{formatCOP(it.valorUnitario)}</td>
-                              <td className="py-1.5 text-right font-semibold">{formatCOP(it.valorTotal)}</td>
-                            </tr>
-                          ))
-                        )}
+                              <td className="py-1.5 text-right">{formatCOP(it.valorTotal)}</td>
+                            </tr>,
+                            ...(it.insumos || []).map((ins, insIdx) => (
+                              <tr key={`${it.id}-ins-${insIdx}`} className="border-b border-white/5 text-[#9CA3AF] text-[10px]">
+                                <td className="py-1 pr-2"></td>
+                                <td className="py-1 pr-2 pl-4">
+                                  {ins.tipo === 'mano_obra'
+                                    ? `Mano de Obra · ${ins.cargoNombre || ins.descripcion}${ins.colaboradorNombre ? ` (${ins.colaboradorNombre})` : ''}`
+                                    : `Material · ${ins.descripcion}`}
+                                </td>
+                                <td className="py-1 pr-2">{ins.unidad}</td>
+                                <td className="py-1 pr-2 text-right">{ins.rendimiento}</td>
+                                <td className="py-1 pr-2 text-right">{formatCOP(ins.valorUnitario)}</td>
+                                <td className="py-1 text-right">{formatCOP(ins.subtotal)}</td>
+                              </tr>
+                            )),
+                          ]),
+                        ])}
                       </tbody>
                     </table>
                   </div>

@@ -43,25 +43,30 @@ export const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   onOpenHistoricalCost,
   onDeleteProject,
 }) => {
+  const rawStatus = String(selectedProject.status || (selectedProject as any).estado || '').toLowerCase();
   const statusLabel =
-    selectedProject.status === 'active'
+    rawStatus === 'active' || rawStatus === 'en_ejecucion' || rawStatus === 'ejecucion'
       ? 'En ejecución'
-      : selectedProject.status === 'in_adjustments'
+      : rawStatus === 'planificacion' || rawStatus === 'kickoff'
+      ? 'Inicio (Kickoff)'
+      : rawStatus === 'in_adjustments'
       ? 'En ajustes'
-      : selectedProject.status === 'on_hold'
-      ? 'En espera (En pausa)'
-      : selectedProject.status === 'cancelled'
+      : rawStatus === 'on_hold' || rawStatus === 'pausado'
+      ? 'En pausa'
+      : rawStatus === 'cancelled' || rawStatus === 'cancelado'
       ? 'Cancelado'
-      : selectedProject.status === 'completed'
-      ? 'Cerrado / Finalizado'
-      : selectedProject.status === 'archived'
+      : rawStatus === 'completed' || rawStatus === 'cerrado'
+      ? 'Cerrado'
+      : rawStatus === 'archived' || rawStatus === 'archivado'
       ? 'Archivado'
-      : selectedProject.status;
+      : selectedProject.status || 'En ejecución';
 
   const plannedBudget =
-    calculateProjectFinancials(selectedProject, projectTasks).plannedCostPV ||
-    selectedProject.budgetPV ||
-    0;
+    (selectedProject as any).presupuestoPlanificado ??
+    (selectedProject as any).presupuesto ??
+    (calculateProjectFinancials(selectedProject, projectTasks).plannedCostPV ||
+      selectedProject.budgetPV ||
+      0);
 
   return (
     <div className="space-y-4 w-full">
@@ -210,7 +215,7 @@ export const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 pt-2 border-none">
           <div className="bg-[#31353F] p-2.5 rounded-xl border-none">
             <span className="text-[10px] font-bold text-[#6E7480] uppercase tracking-wider block">Cliente</span>
-            <p className="text-xs font-bold text-[#F3F4F6] truncate mt-0.5">{selectedProject.clientName || 'Sin registrar'}</p>
+            <p className="text-xs font-bold text-[#F3F4F6] truncate mt-0.5">{(selectedProject as any).clienteNombre || selectedProject.clientName || 'Sin registrar'}</p>
           </div>
           <div className="bg-[#31353F] p-2.5 rounded-xl border-none">
             <span className="text-[10px] font-bold text-[#6E7480] uppercase tracking-wider block">Ubicación</span>
@@ -226,7 +231,7 @@ export const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
           </div>
           <div className="bg-[#31353F] p-2.5 rounded-xl border-none col-span-2 sm:col-span-1">
             <span className="text-[10px] font-bold text-[#6E7480] uppercase tracking-wider block">Líder</span>
-            <p className="text-xs font-bold text-[#F3F4F6] truncate mt-0.5">{selectedProject.supervisorName || 'Sin asignar'}</p>
+            <p className="text-xs font-bold text-[#F3F4F6] truncate mt-0.5">{(selectedProject as any).responsableNombre || (selectedProject as any).leader || selectedProject.supervisorName || 'Sin asignar'}</p>
           </div>
         </div>
 

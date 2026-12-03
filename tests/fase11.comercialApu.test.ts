@@ -457,10 +457,16 @@ describe('Fase 11 — Motor Comercial APU/AIU, Propuestas Versionadas, Contratos
     };
 
     const res = buildApuProjectPayload('PRY-2026-002', opp, fullApu);
-    expect(res.proyectoPatch.presupuestoPlanificado).toBe(fullApu.valorTotalOferta);
+    expect(res.proyectoPatch.presupuestoPlanificado).toBe(Math.round(fullApu.valorTotalOferta));
     expect(res.proyectoPatch.responsableNombre).toBe('David Hurtado');
+    expect(res.proyectoPatch.leader).toBe('David Hurtado');
+    expect(res.proyectoPatch.clienteNombre).toBe('EMPRESA PRUEBA');
     expect(res.offerBudget.items.length).toBe(3); // Partida + Admin + Imprevistos
-    expect(res.offerBudget.totalBudgetedProfit).toBe(fullApu.valorUtilidad);
+    expect(res.offerBudget.items[0].rubroName).toBe('Actividad / Suministro');
+    expect(res.offerBudget.items[0].hasIva).toBe(false);
+    expect(res.offerBudget.profitHasIva).toBe(true);
+    expect(res.offerBudget.totalBudgetedProfit).toBe(Math.round(fullApu.valorUtilidad));
+    expect(res.offerBudget.ivaAmount).toBe(Math.round(fullApu.valorIva));
     expect(res.projectItems.length).toBe(1);
     expect(res.projectItems[0].name).toBe('Suministros y Mano de Obra Técnica');
     expect(res.costMatrix.length).toBe(1);

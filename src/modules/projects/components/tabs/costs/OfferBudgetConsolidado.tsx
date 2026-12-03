@@ -146,7 +146,7 @@ export const OfferBudgetConsolidado: React.FC<OfferBudgetConsolidadoProps> = ({
                             type="text"
                             inputMode="numeric"
                             placeholder="0"
-                            value={formatThousands(row.budgetPlanned)}
+                            value={formatThousands(Math.round(Number(row.budgetPlanned) || 0))}
                             onChange={(e) => onUpdateItemValue(idx, parseThousands(e.target.value))}
                             className="w-full pl-6 pr-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-right font-mono font-bold text-xs text-slate-800 focus:bg-white focus:border-[#00668F] transition-all"
                           />
