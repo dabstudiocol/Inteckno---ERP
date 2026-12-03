@@ -701,7 +701,7 @@ button,
 @media print {
   @page {
     size: letter;
-    margin: 12mm;
+    margin: 0;
   }
   body * {
     visibility: hidden !important;
@@ -717,7 +717,7 @@ button,
     width: 100% !important;
     background: #ffffff !important;
     color: #111827 !important;
-    padding: 24px !important;
+    padding: 15mm !important;
     box-shadow: none !important;
   }
 }

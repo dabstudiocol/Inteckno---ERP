@@ -204,11 +204,17 @@ export const ComercialApuSuite: React.FC = () => {
     };
     await setDoc(doc(db, COLECCIONES_V3.presupuestosApu, activeApu.id), updated, { merge: true });
     if (activeApu.oportunidadId) {
+      const trm = activeApu.trmAplicada > 0 ? activeApu.trmAplicada : 4200;
+      const moneda = activeApu.moneda || 'COP';
+      const valorUsd = moneda === 'USD' ? calc.valorTotalOferta : Math.round(calc.valorTotalOferta / trm);
       await setDoc(
         doc(db, COLECCIONES_V3.oportunidades, activeApu.oportunidadId),
         {
+          moneda,
+          currency: moneda,
           valorEstimado: calc.valorTotalOferta,
           valorEstimadoCOP: calc.valorTotalOferta,
+          valorEstimadoUsd: valorUsd,
           actualizadoEn: updated.actualizadoEn,
         },
         { merge: true }
@@ -334,8 +340,15 @@ export const ComercialApuSuite: React.FC = () => {
               <div key={opp.id} className="bg-[#21252B] p-4 rounded-2xl space-y-2.5">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-mono font-bold text-[#93C5FD]">{opp.codigo || opp.id}</span>
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#282C34] text-[#F97316] font-semibold uppercase">
-                    {opp.etapa}
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#282C34] text-[#F97316] font-semibold">
+                    {(() => {
+                      const st = String(opp.etapa || '').toLowerCase();
+                      if (st === 'cotizacion_apu' || st === 'economic_offer') return 'Oferta Económica';
+                      if (st === 'levantamiento_tecnico' || st === 'technical_offer') return 'Oferta Técnica';
+                      if (st === 'ganada' || st === 'won') return 'Adjudicada';
+                      if (st === 'negociacion' || st === 'client_review') return 'Revisión Cliente';
+                      return 'Prospección';
+                    })()}
                   </span>
                 </div>
                 <div className="text-sm font-bold text-[#FFFFFF]">{opp.titulo}</div>
@@ -756,20 +769,18 @@ export const ComercialApuSuite: React.FC = () => {
                   <span>{p.codigo}</span>
                   <div className="flex items-center gap-1.5">
                     <span>{p.etiquetaVersion}</span>
-                    {((p.estado as string) === 'borrador' || (p.estado as string) === 'reemplazada') && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          const db = getFirebaseDb();
-                          if (db) void deleteDoc(doc(db, COLECCIONES_V3.propuestasComerciales, p.id));
-                        }}
-                        className="p-1 rounded-lg hover:bg-rose-500/20 text-neutral-300 hover:text-rose-400 cursor-pointer"
-                        title="Eliminar propuesta"
-                      >
-                        <Trash2 size={12} />
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        const db = getFirebaseDb();
+                        if (db) void deleteDoc(doc(db, COLECCIONES_V3.propuestasComerciales, p.id));
+                      }}
+                      className="p-1 rounded-lg hover:bg-rose-500/20 text-neutral-300 hover:text-rose-400 cursor-pointer"
+                      title="Eliminar propuesta"
+                    >
+                      <Trash2 size={12} />
+                    </button>
                   </div>
                 </div>
                 <div className="text-[11px] opacity-80 mt-0.5">{formatCOP(p.resumenEconomico.valorTotalOferta)} • {p.estado}</div>
@@ -805,10 +816,17 @@ export const ComercialApuSuite: React.FC = () => {
               </div>
               <div id="printable-proposal-sheet" className="bg-[#181A1F] p-5 rounded-xl text-xs space-y-4">
                 <div className="flex items-start justify-between border-b border-white/10 pb-3">
-                  <div>
-                    <div className="font-black text-sm tracking-wide text-[#38BDF8]">{INTECKNO_COMPANY_INFO.legalName}</div>
-                    <div className="text-[11px] text-[#9CA3AF]">NIT: {INTECKNO_COMPANY_INFO.nit} · {INTECKNO_COMPANY_INFO.address}</div>
-                    <div className="text-[11px] text-[#9CA3AF]">{INTECKNO_COMPANY_INFO.phone} · {INTECKNO_COMPANY_INFO.city}</div>
+                  <div className="flex items-center gap-3">
+                    <svg viewBox="0 0 40 40" className="w-9 h-9 shrink-0" aria-label="Logo Inteckno">
+                      <rect width="40" height="40" rx="10" fill="#0284C7" />
+                      <path d="M11 28L20 11L29 28H24.5L20 19L15.5 28H11Z" fill="#FFFFFF" />
+                      <circle cx="20" cy="27" r="2.2" fill="#F97316" />
+                    </svg>
+                    <div>
+                      <div className="font-black text-sm tracking-wide text-[#38BDF8]">{INTECKNO_COMPANY_INFO.legalName}</div>
+                      <div className="text-[11px] text-[#9CA3AF]">NIT: {INTECKNO_COMPANY_INFO.nit} · {INTECKNO_COMPANY_INFO.address}</div>
+                      <div className="text-[11px] text-[#9CA3AF]">{INTECKNO_COMPANY_INFO.phone} · {INTECKNO_COMPANY_INFO.city}</div>
+                    </div>
                   </div>
                   <div className="text-right text-[11px] text-[#9CA3AF]">
                     <div className="font-bold text-white uppercase">Propuesta Comercial</div>
@@ -882,7 +900,9 @@ export const ComercialApuSuite: React.FC = () => {
             <div key={c.id} className="bg-[#21252B] p-4 rounded-2xl space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-mono font-bold text-[#93C5FD]">{c.codigo}</span>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#282C34] text-[#6EE7B7] font-bold uppercase">{c.estado}</span>
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#282C34] text-[#6EE7B7] font-bold">
+                  {(c.estado as string) === 'en_ejecucion' ? 'En ejecución' : (c.estado as string) === 'proyecto_eliminado' ? 'Proyecto eliminado' : c.estado}
+                </span>
               </div>
               <div className="text-sm font-bold text-[#FFFFFF]">{c.objetoContractual}</div>
               <div className="text-xs text-[#D1D5DB]">Cliente: {getTerceroNombre(c.terceroId)}</div>

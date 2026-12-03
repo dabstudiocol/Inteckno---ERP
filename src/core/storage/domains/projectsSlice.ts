@@ -1,6 +1,6 @@
-import { collection, doc, getDocs, query, setDoc, where } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDocs, query, setDoc, where } from 'firebase/firestore';
 import { getFirebaseDb } from '../../services/firebaseClient';
-import { COLECCIONES_V3 } from '../../services/spanishSchemaV3';
+import { COLECCIONES_V3, SUBCOLECCIONES_PROYECTO_V3 } from '../../services/spanishSchemaV3';
 import { getStoredTRM } from '../../services/trmService';
 import { getProjectTaxRate } from '../../services/taxService';
 import { calculateAiuBreakdown } from '../../../modules/billing/services/taxColombiaEngine';
@@ -195,6 +195,12 @@ export function createProjectsActions(deps: ErpSliceDeps) {
       if (db) {
         const now = new Date().toISOString();
         Promise.all([
+          getDocs(collection(db, COLECCIONES_V3.proyectos, id, SUBCOLECCIONES_PROYECTO_V3.listaMateriales)).then((snap) =>
+            Promise.all(snap.docs.map((d) => deleteDoc(d.ref)))
+          ),
+          getDocs(collection(db, COLECCIONES_V3.proyectos, id, SUBCOLECCIONES_PROYECTO_V3.partidasCosto)).then((snap) =>
+            Promise.all(snap.docs.map((d) => deleteDoc(d.ref)))
+          ),
           getDocs(query(collection(db, COLECCIONES_V3.contratos), where('proyectoId', '==', id))).then((snap) =>
             Promise.all(
               snap.docs.map((d) =>
