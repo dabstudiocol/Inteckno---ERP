@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  calcularCostoHoraColaborador,
   calcularPresupuestoApu,
   generarPropuestaDesdeApu,
   aprobarPropuestaAContrato,
@@ -333,5 +334,55 @@ describe('Fase 11 — Motor Comercial APU/AIU, Propuestas Versionadas, Contratos
       ivaPct: 19,
     });
     expect(res.costoDirectoTotal).toBe(7200000);
+  });
+
+  it('(i) calcula tarifas horarias individuales por persona en el mismo cargo y recalcula Costo Directo, AIU e IVA', () => {
+    const cargo = { id: 'CAR-1', title: 'Técnico Especialista STC', baseSalaryCOP: 2100000 };
+    const colabA = { id: 'COL-1', nombre: 'Carlos Pérez', cargoId: 'CAR-1', salario: 2100000 };
+    const colabB = { id: 'COL-2', nombre: 'Ana Gómez', cargoId: 'CAR-1', salario: 4200000 };
+
+    const rateA = calcularCostoHoraColaborador(colabA, cargo);
+    const rateB = calcularCostoHoraColaborador(colabB, cargo);
+    const rateBase = calcularCostoHoraColaborador(null, cargo);
+
+    expect(rateA).toBe(15200);
+    expect(rateB).toBe(30400);
+    expect(rateB).toBeGreaterThan(rateA);
+    expect(rateBase).toBe(15200);
+
+    const makeApu = (rate: number) =>
+      calcularPresupuestoApu({
+        capitulos: [
+          {
+            id: 'CAP-1',
+            codigo: '01',
+            nombre: 'Mano de Obra',
+            items: [
+              {
+                id: 'IT-1',
+                codigo: '1.1',
+                descripcion: 'Inspección',
+                unidad: 'h',
+                cantidad: 10,
+                valorUnitario: 0,
+                valorTotal: 0,
+                insumos: [{ tipo: 'mano_obra', cargoId: 'CAR-1', cargoNombre: cargo.title, descripcion: cargo.title, unidad: 'h', rendimiento: 1, valorUnitario: rate, subtotal: 0 }],
+              },
+            ],
+          },
+        ],
+        administracionPct: 10,
+        imprevistosPct: 5,
+        utilidadPct: 10,
+        modalidadIva: 'sobre_utilidad_aiu',
+        ivaPct: 19,
+      });
+
+    const resA = makeApu(rateA);
+    const resB = makeApu(rateB);
+    expect(resA.costoDirectoTotal).toBe(152000);
+    expect(resB.costoDirectoTotal).toBe(304000);
+    expect(resB.valorUtilidad).toBe(30400);
+    expect(resB.valorIva).toBe(5776);
   });
 });

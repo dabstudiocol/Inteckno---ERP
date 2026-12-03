@@ -4,6 +4,10 @@ export type ModalidadIvaApu = 'sobre_utilidad_aiu' | 'iva_general_19' | 'exento'
 export interface InsumoApu {
   tipo: TipoInsumoApu;
   referenciaId?: string;
+  cargoId?: string;
+  cargoNombre?: string;
+  colaboradorId?: string;
+  colaboradorNombre?: string;
   descripcion: string;
   unidad: string;
   rendimiento: number;
@@ -115,6 +119,34 @@ export interface ContratoComercial {
 }
 
 const round2 = (n: number): number => Math.round((Number(n) || 0) * 100) / 100;
+
+export function calcularCostoHoraColaborador(colaborador: any, cargo?: any): number {
+  if (colaborador) {
+    const precalc = Number(colaborador.costoHora ?? colaborador.valorHora ?? colaborador.hourlyRate ?? 0);
+    if (precalc > 0) return Math.round(precalc);
+
+    const salario = Number(
+      colaborador.salarioBase ?? colaborador.salario ?? colaborador.monthlyBaseSalary ?? colaborador.salary ?? 0
+    );
+    if (salario > 0) {
+      const factor = Number(colaborador.customFactorPrestacional ?? colaborador.factorPrestacional ?? cargo?.factorPrestacional ?? 1.52) || 1.52;
+      const horasMes = Number(colaborador.horasMes ?? cargo?.horasMes ?? 210) || 210;
+      return Math.round((salario * factor) / horasMes);
+    }
+  }
+
+  if (cargo) {
+    const cargoRate = Number(cargo.costoHora ?? cargo.tarifaHora ?? cargo.valorHora ?? 0);
+    if (cargoRate > 0) return Math.round(cargoRate);
+
+    const cargoSalary = Number(cargo.baseSalaryCOP ?? cargo.baseSalary ?? cargo.salarioBase ?? cargo.salario ?? 0);
+    if (cargoSalary > 0) {
+      return Math.round((cargoSalary * 1.52) / 210);
+    }
+  }
+
+  return 0;
+}
 
 export function calcularPresupuestoApu(input: {
   capitulos: CapituloApu[];
@@ -326,5 +358,46 @@ export function desplegarProyectoDesdeContrato(
     });
   });
 
-  return { proyecto, partidasCosto, listaMateriales };
+  const staffingInicial: Array<{
+    id: string;
+    proyectoId: string;
+    cargoId: string;
+    cargoNombre: string;
+    colaboradorId?: string;
+    colaboradorNombre?: string;
+    horasEstimadas: number;
+    valorHora: number;
+  }> = [];
+
+  let staffSeq = 1;
+  apu.capitulos.forEach((cap) => {
+    cap.items.forEach((it) => {
+      it.insumos
+        .filter((ins) => ins.tipo === 'mano_obra')
+        .forEach((ins) => {
+          const entry: {
+            id: string;
+            proyectoId: string;
+            cargoId: string;
+            cargoNombre: string;
+            colaboradorId?: string;
+            colaboradorNombre?: string;
+            horasEstimadas: number;
+            valorHora: number;
+          } = {
+            id: `STF-${String(staffSeq++).padStart(3, '0')}`,
+            proyectoId,
+            cargoId: ins.cargoId || ins.referenciaId || '',
+            cargoNombre: ins.cargoNombre || ins.descripcion,
+            horasEstimadas: round2(ins.rendimiento * it.cantidad),
+            valorHora: ins.valorUnitario,
+          };
+          if (ins.colaboradorId) entry.colaboradorId = ins.colaboradorId;
+          if (ins.colaboradorNombre) entry.colaboradorNombre = ins.colaboradorNombre;
+          staffingInicial.push(entry);
+        });
+    });
+  });
+
+  return { proyecto, partidasCosto, listaMateriales, staffingInicial };
 }

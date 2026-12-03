@@ -19,6 +19,7 @@ import { ConfirmDeleteModal } from '../../components/common/ConfirmDeleteModal';
 import { COLECCIONES_V3, SUBCOLECCIONES_PROYECTO_V3, toReadableSeqId } from '../../core/services/spanishSchemaV3';
 import {
   aprobarPropuestaAContrato,
+  calcularCostoHoraColaborador,
   calcularPresupuestoApu,
   desplegarProyectoDesdeContrato,
   generarPropuestaDesdeApu,
@@ -50,6 +51,18 @@ export const ComercialApuSuite: React.FC = () => {
   const [deleteTargetContrato, setDeleteTargetContrato] = useState<ContratoComercial | null>(null);
   const [deleteTargetCapIdx, setDeleteTargetCapIdx] = useState<number | null>(null);
   const [deleteTargetItem, setDeleteTargetItem] = useState<{ cIdx: number; iIdx: number; label: string } | null>(null);
+  const [selectedCargoByItem, setSelectedCargoByItem] = useState<Record<string, string>>({});
+
+  const safeLower = (v: unknown) => String(v ?? '').trim().toLowerCase();
+  const getColaboradoresPorCargo = (cargo: any) => {
+    if (!cargo) return [];
+    const cargoTitle = safeLower(cargo.title || cargo.nombre);
+    return employees.filter((e: any) => {
+      if (e.status === 'Inactivo' || e.activo === false) return false;
+      const empCargo = safeLower(e.cargoNombre || e.cargo || e.position || e.role);
+      return (e.cargoId && e.cargoId === cargo.id) || (cargoTitle && empCargo === cargoTitle);
+    });
+  };
 
   // Form nueva oportunidad
   const [newOppTitulo, setNewOppTitulo] = useState('');
@@ -340,7 +353,11 @@ export const ComercialApuSuite: React.FC = () => {
               (ins) => `
             <tr style="color:#475569;font-size:11px;">
               <td style="padding:4px 8px;border:1px solid #e2e8f0;"></td>
-              <td style="padding:4px 8px 4px 22px;border:1px solid #e2e8f0;">${ins.tipo === 'mano_obra' ? 'Mano de Obra' : 'Material'} · ${ins.descripcion}</td>
+              <td style="padding:4px 8px 4px 22px;border:1px solid #e2e8f0;">${
+                ins.tipo === 'mano_obra'
+                  ? `Mano de Obra · ${ins.cargoNombre || ins.descripcion}${ins.colaboradorNombre ? ` (${ins.colaboradorNombre})` : ''}`
+                  : `Material · ${ins.descripcion}`
+              }</td>
               <td style="padding:4px 8px;border:1px solid #e2e8f0;text-align:center;">${ins.unidad}</td>
               <td style="padding:4px 8px;border:1px solid #e2e8f0;text-align:right;">${ins.rendimiento}</td>
               <td style="padding:4px 8px;border:1px solid #e2e8f0;text-align:right;">${formatCOP(ins.valorUnitario)}</td>
@@ -692,32 +709,76 @@ export const ComercialApuSuite: React.FC = () => {
                           inputClassName="bg-[#323846]"
                         />
                       </div>
-                      <div className="min-w-0">
+                      <div className="min-w-0 grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <CreatableSelect
-                          value=""
+                          value={selectedCargoByItem[it.id] || ''}
                           onChange={(val) => {
-                            const pos = jobPositions.find((j) => j.id === val);
-                            if (!pos) return;
-                            const nextCaps = JSON.parse(JSON.stringify(activeApu.capitulos)) as CapituloApu[];
-                            const rate = Math.round((((pos as any).baseSalaryCOP || (pos as any).baseSalary || 1200000) * 1.52) / 210);
-                            nextCaps[cIdx].items[iIdx].insumos.push({
-                              tipo: 'mano_obra',
-                              referenciaId: pos.id,
-                              descripcion: pos.title,
-                              unidad: 'h',
-                              rendimiento: 1,
-                              valorUnitario: rate,
-                              subtotal: rate,
-                            });
-                            void handleUpdateApu(nextCaps, activeApu.administracionPct, activeApu.imprevistosPct, activeApu.utilidadPct, activeApu.modalidadIva);
+                            setSelectedCargoByItem((prev) => ({ ...prev, [it.id]: val }));
                           }}
-                          options={jobPositions.map((j) => ({ id: j.id, name: j.title }))}
-                          placeholder="+ Agregar Mano de Obra (cargos)"
-                          inputClassName="bg-[#323846]"
+                          options={jobPositions.map((j) => {
+                            const count = getColaboradoresPorCargo(j).length;
+                            return { id: j.id, name: `${j.title} (${count} ${count === 1 ? 'persona' : 'personas'})` };
+                          })}
+                          placeholder="+ Seleccionar Cargo"
+                          inputClassName="bg-[#323846] hover:bg-[#3A4152] text-white rounded-xl"
                         />
+                        {(() => {
+                          const selCargoId = selectedCargoByItem[it.id] || '';
+                          const selCargo = jobPositions.find((j) => j.id === selCargoId);
+                          const linkedColabs = getColaboradoresPorCargo(selCargo);
+                          const tarifaCargo = calcularCostoHoraColaborador(null, selCargo);
+                          const personaOptions = selCargo
+                            ? [
+                                { id: '__BASE__', name: `Tarifa base del cargo (${formatCOP(tarifaCargo)}/h)` },
+                                ...linkedColabs.map((c: any) => ({
+                                  id: c.id,
+                                  name: `${c.name || c.nombre} · ${formatCOP(calcularCostoHoraColaborador(c, selCargo))}/h`,
+                                })),
+                              ]
+                            : [];
+                          return (
+                            <CreatableSelect
+                              value=""
+                              disabled={!selCargo}
+                              onChange={(val) => {
+                                if (!selCargo || !val) return;
+                                const isBase = val === '__BASE__';
+                                const colab = isBase ? null : linkedColabs.find((c: any) => c.id === val);
+                                const rate = calcularCostoHoraColaborador(colab, selCargo);
+                                const nextCaps = JSON.parse(JSON.stringify(activeApu.capitulos)) as CapituloApu[];
+                                const newInsumo: any = {
+                                  tipo: 'mano_obra',
+                                  referenciaId: selCargo.id,
+                                  cargoId: selCargo.id,
+                                  cargoNombre: selCargo.title,
+                                  descripcion: selCargo.title,
+                                  unidad: 'h',
+                                  rendimiento: 1,
+                                  valorUnitario: rate,
+                                  subtotal: rate,
+                                };
+                                if (colab) {
+                                  newInsumo.colaboradorId = colab.id;
+                                  newInsumo.colaboradorNombre = colab.name;
+                                }
+                                nextCaps[cIdx].items[iIdx].insumos.push(newInsumo);
+                                setSelectedCargoByItem((prev) => ({ ...prev, [it.id]: '' }));
+                                void handleUpdateApu(nextCaps, activeApu.administracionPct, activeApu.imprevistosPct, activeApu.utilidadPct, activeApu.modalidadIva);
+                              }}
+                              options={personaOptions}
+                              placeholder={selCargo ? 'Seleccionar Persona / Tarifa' : 'Elige un cargo primero'}
+                              inputClassName="bg-[#323846] hover:bg-[#3A4152] text-white rounded-xl"
+                            />
+                          );
+                        })()}
                       </div>
                     </div>
-                    {it.insumos.map((ins, insIdx) => (
+                    {it.insumos.map((ins, insIdx) => {
+                      const insCargo = ins.tipo === 'mano_obra'
+                        ? jobPositions.find((j) => j.id === (ins.cargoId || ins.referenciaId) || safeLower(j.title) === safeLower(ins.cargoNombre || ins.descripcion))
+                        : null;
+                      const insColabs = insCargo ? getColaboradoresPorCargo(insCargo) : [];
+                      return (
                       <div key={insIdx} className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#D1D5DB] bg-[#181A1F] px-2.5 py-1.5 rounded-lg">
                         <div className="flex items-center gap-2 min-w-0 flex-1">
                           <span
@@ -729,7 +790,47 @@ export const ComercialApuSuite: React.FC = () => {
                           >
                             {ins.tipo === 'mano_obra' ? 'Mano de Obra' : 'Material'}
                           </span>
-                          <span className="truncate">{ins.descripcion}</span>
+                          <div className="min-w-0 flex flex-col">
+                            <span className="truncate font-medium text-white">
+                              {ins.tipo === 'mano_obra' ? (ins.cargoNombre || ins.descripcion) : ins.descripcion}
+                            </span>
+                            {ins.tipo === 'mano_obra' && (
+                              <span className="text-xs text-sky-300 truncate">
+                                {ins.colaboradorNombre || 'Tarifa base del cargo'}
+                              </span>
+                            )}
+                          </div>
+                          {ins.tipo === 'mano_obra' && insColabs.length > 1 && (
+                            <select
+                              value={ins.colaboradorId || '__BASE__'}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                const isBase = val === '__BASE__';
+                                const colab = isBase ? null : insColabs.find((c: any) => c.id === val);
+                                const rate = calcularCostoHoraColaborador(colab, insCargo);
+                                const nextCaps = JSON.parse(JSON.stringify(activeApu.capitulos)) as CapituloApu[];
+                                const target = nextCaps[cIdx].items[iIdx].insumos[insIdx];
+                                target.valorUnitario = rate;
+                                if (colab) {
+                                  target.colaboradorId = colab.id;
+                                  target.colaboradorNombre = colab.name;
+                                } else {
+                                  delete target.colaboradorId;
+                                  delete target.colaboradorNombre;
+                                }
+                                void handleUpdateApu(nextCaps, activeApu.administracionPct, activeApu.imprevistosPct, activeApu.utilidadPct, activeApu.modalidadIva);
+                              }}
+                              className="bg-[#323846] hover:bg-[#3A4152] text-white text-[11px] rounded-xl px-2 py-1 focus:outline-none shrink-0"
+                              title="Cambiar persona asignada"
+                            >
+                              <option value="__BASE__">Tarifa base ({formatCOP(calcularCostoHoraColaborador(null, insCargo))}/h)</option>
+                              {insColabs.map((c: any) => (
+                                <option key={c.id} value={c.id}>
+                                  {c.name || c.nombre} ({formatCOP(calcularCostoHoraColaborador(c, insCargo))}/h)
+                                </option>
+                              ))}
+                            </select>
+                          )}
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
                           <input
@@ -774,7 +875,8 @@ export const ComercialApuSuite: React.FC = () => {
                           </button>
                         </div>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 ))}
               </div>
