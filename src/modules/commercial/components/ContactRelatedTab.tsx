@@ -47,7 +47,9 @@ export const ContactRelatedTab: React.FC<ContactRelatedTabProps> = ({
     ) as any;
 
     const resolvedName = selected
-      ? firstNonEmpty(selected.nombre, selected.contactoPrincipal, selected.name, typedName)
+      ? selected.tipo === 'persona'
+        ? firstNonEmpty(selected.contactoPrincipal, selected.name, selected.nombre, typedName)
+        : firstNonEmpty(selected.nombre, selected.contactoPrincipal, selected.name, typedName)
       : typedName;
     if (!resolvedName) {
       setPersonFormError('Por favor ingresa o selecciona un Nombre Completo.');
@@ -115,7 +117,15 @@ export const ContactRelatedTab: React.FC<ContactRelatedTabProps> = ({
       });
     }
 
-    if (selected && selected.tipo === 'persona' && !selected.empresaVinculadaId) {
+    const existingEmpresa = selected
+      ? firstNonEmpty(selected.empresaVinculadaNombre, selected.nombre, selected.company)
+      : '';
+    if (
+      selected &&
+      selected.tipo === 'persona' &&
+      !selected.empresaVinculadaId &&
+      (!existingEmpresa || existingEmpresa.toLowerCase() === resolvedName.toLowerCase())
+    ) {
       await updatePartner(selected.id, {
         empresaVinculadaId: formData.id,
         empresaVinculadaNombre: (formData as any).nombre || (formData as any).razonSocial || formData.company || '',
@@ -207,7 +217,10 @@ export const ContactRelatedTab: React.FC<ContactRelatedTabProps> = ({
                   .filter((p: any) => p.id !== formData.id)
                   .map((p: any) => ({
                     id: p.id,
-                    name: p.contactoPrincipal || p.nombre || p.name || 'Sin nombre',
+                    name:
+                      p.tipo === 'persona'
+                        ? firstNonEmpty(p.contactoPrincipal, p.name, p.nombre, 'Sin nombre')
+                        : firstNonEmpty(p.nombre, p.razonSocial, p.company, 'Sin nombre'),
                     code: p.tipo === 'persona' ? 'Persona' : 'Empresa',
                   }))}
                 placeholder="Seleccionar o escribir nombre..."

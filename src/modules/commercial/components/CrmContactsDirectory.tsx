@@ -65,9 +65,9 @@ export const CrmContactsDirectory: React.FC<CrmContactsDirectoryProps> = ({
           const c = cnt as any;
           const isPersona = c.tipo === 'persona';
           const titleLabel = isPersona
-            ? firstNonEmpty(c.nombre, c.contactoPrincipal, c.name, c.correo, 'Persona sin nombre')
-            : firstNonEmpty(c.nombre, c.razonSocial, c.company, c.name, c.correo, 'Cliente sin nombre');
-          const linkedCompany = firstNonEmpty(c.empresaVinculadaNombre, c.company);
+            ? firstNonEmpty(c.contactoPrincipal, c.name, c.nombre, c.correo, 'Persona sin nombre')
+            : firstNonEmpty(c.nombre, c.razonSocial, c.company, c.contactoPrincipal, c.name, c.correo, 'Cliente sin nombre');
+          const linkedCompany = firstNonEmpty(c.empresaVinculadaNombre, c.nombre, c.razonSocial, c.company);
           const primaryContact = firstNonEmpty(c.contactoPrincipal, c.name);
           const subtitleLabel = isPersona
             ? linkedCompany && linkedCompany.toLowerCase() !== titleLabel.toLowerCase()

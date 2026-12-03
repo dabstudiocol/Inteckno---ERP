@@ -69,4 +69,42 @@ describe('CRM Contactos Relacionados y Terceros (SSOT)', () => {
     expect(serialized.empresaVinculadaId).toBe('');
     expect(serialized.empresaVinculadaNombre).toBe('');
   });
+
+  it('resuelve título y subtítulo sin repetir nombres para persona y para empresa', () => {
+    const firstNonEmpty = (...vals: any[]): string =>
+      vals.find((v) => typeof v === 'string' && v.trim().length > 0)?.trim() || '';
+
+    const resolveHeader = (p: Record<string, any>) => {
+      const isPersona = p.tipo === 'persona';
+      const title = isPersona
+        ? firstNonEmpty(p.contactoPrincipal, p.name, p.nombre)
+        : firstNonEmpty(p.nombre, p.razonSocial, p.company, p.contactoPrincipal);
+      const linkedCompany = firstNonEmpty(p.empresaVinculadaNombre, p.nombre, p.razonSocial, p.company);
+      const primaryContact = firstNonEmpty(p.contactoPrincipal, p.name);
+      const subtitle = isPersona
+        ? linkedCompany && linkedCompany.toLowerCase() !== title.toLowerCase()
+          ? `Empresa: ${linkedCompany}`
+          : 'Persona Natural / Independiente'
+        : primaryContact && primaryContact.toLowerCase() !== title.toLowerCase()
+          ? `Contacto: ${primaryContact}`
+          : 'Sin contacto principal';
+      return { title, subtitle };
+    };
+
+    const personaHeader = resolveHeader({
+      tipo: 'persona',
+      contactoPrincipal: 'CONTACTO PRUEBA 2',
+      nombre: 'EMPRESA PRUEBA 2',
+    });
+    expect(personaHeader.title).toBe('CONTACTO PRUEBA 2');
+    expect(personaHeader.subtitle).toBe('Empresa: EMPRESA PRUEBA 2');
+
+    const empresaHeader = resolveHeader({
+      tipo: 'cliente',
+      nombre: 'EMPRESA PRUEBA',
+      contactoPrincipal: 'CONTACTO PRUEBA',
+    });
+    expect(empresaHeader.title).toBe('EMPRESA PRUEBA');
+    expect(empresaHeader.subtitle).toBe('Contacto: CONTACTO PRUEBA');
+  });
 });

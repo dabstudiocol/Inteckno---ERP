@@ -242,13 +242,22 @@ export const ContactDetailModal: React.FC<ContactDetailModalProps> = ({
               Ficha de Tercero • {formData.id}
             </span>
             <h2 className="text-lg sm:text-xl font-bold text-white truncate">
-              {formData.name || formData.company || 'Nuevo Contacto'}
+              {(formData as any).tipo === 'persona'
+                ? (formData.name || formData.company || 'Nuevo Contacto')
+                : (formData.company || formData.name || 'Nuevo Contacto')}
             </h2>
-            {formData.company && (
-              <span className="text-xs text-sky-100 block truncate">
-                {formData.company} {formData.role ? `• ${formData.role}` : ''}
-              </span>
-            )}
+            <span className="text-xs text-sky-100 block truncate">
+              {(formData as any).tipo === 'persona'
+                ? (((formData as any).empresaVinculadaNombre || formData.company) &&
+                  ((formData as any).empresaVinculadaNombre || formData.company).toLowerCase() !==
+                    (formData.name || '').toLowerCase()
+                    ? ((formData as any).empresaVinculadaNombre || formData.company)
+                    : 'Persona Natural / Independiente')
+                : (formData.name && formData.name.toLowerCase() !== (formData.company || '').toLowerCase()
+                    ? formData.name
+                    : 'Sin contacto principal')}{' '}
+              {formData.role ? `• ${formData.role}` : ''}
+            </span>
           </div>
         </div>
 
