@@ -65,4 +65,27 @@ describe('CRM Pipeline de Oportunidades (SSOT V3)', () => {
     expect(serialized.contactoNombre).toBe('CONTACTO PRUEBA');
     expect(JSON.stringify(serialized)).not.toContain('undefined');
   });
+
+  it('oportunidadToFirestore no incluye claves legacy en inglés ni falla con campos opcionales undefined', () => {
+    const cleanStr = (v: unknown): string =>
+      typeof v === 'string' ? v.trim() : v == null ? '' : String(v).trim();
+    expect(cleanStr(undefined)).toBe('');
+
+    const payload = oportunidadToFirestore({
+      title: 'Inspección Cable',
+      stage: 'prospeccion',
+      estimatedValue: 1000000,
+      clientName: 'EMPRESA PRUEBA',
+      source: undefined,
+      notes: undefined,
+      cableType: undefined,
+      expectedCloseDate: undefined,
+    });
+
+    expect('title' in payload).toBe(false);
+    expect('stage' in payload).toBe(false);
+    expect('estimatedValue' in payload).toBe(false);
+    expect('clientName' in payload).toBe(false);
+    expect(JSON.stringify(payload)).not.toContain('undefined');
+  });
 });

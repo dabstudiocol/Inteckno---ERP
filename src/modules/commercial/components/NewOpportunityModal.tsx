@@ -66,6 +66,9 @@ interface NewOpportunityModalProps {
 const firstNonEmpty = (...vals: any[]): string =>
   vals.find((v) => typeof v === 'string' && v.trim().length > 0)?.trim() || '';
 
+const cleanStr = (v: unknown): string =>
+  typeof v === 'string' ? v.trim() : v == null ? '' : String(v).trim();
+
 export const NewOpportunityModal: React.FC<NewOpportunityModalProps> = ({
   isOpen,
   oppForm,
@@ -87,7 +90,7 @@ export const NewOpportunityModal: React.FC<NewOpportunityModalProps> = ({
 
   const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!oppForm.title.trim() || !oppForm.clientName.trim()) {
+    if (!cleanStr(oppForm.title) || !cleanStr(oppForm.clientName)) {
       setOppError('Por favor ingresa el Título de la Oportunidad y selecciona o escribe un Cliente / Operador STC.');
       return;
     }

@@ -288,17 +288,19 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
     const numVal = Number(oppForm.estimatedValue) || 0;
     const estUSD = isCop ? Math.round(numVal / trm) : numVal;
 
-    const cleanNit = (oppForm.clientNit || '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
-    const cleanName = oppForm.clientName.trim().toLowerCase();
+    const cleanStr = (v: unknown): string =>
+      typeof v === 'string' ? v.trim() : v == null ? '' : String(v).trim();
+    const cleanNit = cleanStr(oppForm.clientNit).replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+    const cleanName = cleanStr(oppForm.clientName).toLowerCase();
     const matchedPartner = partners.find(
       (p) =>
-        (cleanNit && p.taxId && p.taxId.replace(/[^a-zA-Z0-9]/g, '').toLowerCase() === cleanNit) ||
-        p.name.trim().toLowerCase() === cleanName
+        (cleanNit && p.taxId && cleanStr(p.taxId).replace(/[^a-zA-Z0-9]/g, '').toLowerCase() === cleanNit) ||
+        cleanStr((p as any).nombre || (p as any).razonSocial || p.name).toLowerCase() === cleanName
     );
     const matchedContact = contacts.find(
       (c) =>
-        (cleanNit && c.nit && c.nit.replace(/[^a-zA-Z0-9]/g, '').toLowerCase() === cleanNit) ||
-        c.company.trim().toLowerCase() === cleanName
+        (cleanNit && c.nit && cleanStr(c.nit).replace(/[^a-zA-Z0-9]/g, '').toLowerCase() === cleanNit) ||
+        cleanStr(c.company || c.name).toLowerCase() === cleanName
     );
     const resolvedClientId = oppForm.clientId || matchedPartner?.id || matchedContact?.id || `TER-${Date.now()}`;
 
