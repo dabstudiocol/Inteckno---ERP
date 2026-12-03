@@ -767,6 +767,13 @@ export function proyectoFromFirestore(id: string, raw: Record<string, unknown>):
     actividades: Array.isArray(raw.actividades ?? raw.wbsTasks) ? (raw.actividades ?? raw.wbsTasks) : [],
     billingItems: Array.isArray(raw.billingItems ?? raw.hitosFacturacion) ? (raw.billingItems ?? raw.hitosFacturacion) : [],
     hitosFacturacion: Array.isArray(raw.hitosFacturacion ?? raw.billingItems) ? (raw.hitosFacturacion ?? raw.billingItems) : [],
+    ...(raw.offerBudget ? { offerBudget: raw.offerBudget } : {}),
+    ...(Array.isArray(raw.projectItems) ? { projectItems: raw.projectItems } : {}),
+    ...(raw.presupuestoPlanificado !== undefined ? { presupuestoPlanificado: Number(raw.presupuestoPlanificado) } : {}),
+    ...(raw.leader ? { leader: raw.leader } : {}),
+    ...(raw.leaderName ? { leaderName: raw.leaderName } : {}),
+    ...(raw.contactoNombre ? { contactoNombre: raw.contactoNombre } : {}),
+    ...(raw.clientContactPerson ? { clientContactPerson: raw.clientContactPerson } : {}),
   };
 }
 
@@ -791,6 +798,15 @@ export function proyectoToFirestore(pry: Record<string, any>): Record<string, un
     listaMateriales: Array.isArray(pry.listaMateriales ?? pry.bom) ? (pry.listaMateriales ?? pry.bom) : [],
     actividades: Array.isArray(pry.actividades ?? pry.wbsTasks) ? (pry.actividades ?? pry.wbsTasks) : [],
     hitosFacturacion: Array.isArray(pry.hitosFacturacion ?? pry.billingItems) ? (pry.hitosFacturacion ?? pry.billingItems) : [],
+    offerBudget: pry.offerBudget,
+    projectItems: Array.isArray(pry.projectItems) ? pry.projectItems : undefined,
+    presupuestoPlanificado: pry.presupuestoPlanificado !== undefined ? Number(pry.presupuestoPlanificado) : undefined,
+    budgetPV: pry.budgetPV !== undefined ? Number(pry.budgetPV) : undefined,
+    contractAmount: pry.contractAmount !== undefined ? Number(pry.contractAmount) : undefined,
+    leader: pry.leader,
+    leaderName: pry.leaderName,
+    contactoNombre: pry.contactoNombre,
+    clientContactPerson: pry.clientContactPerson,
     creadoEn: firstNonEmpty(pry.creadoEn, pry.createdAt, now),
     actualizadoEn: now,
   });

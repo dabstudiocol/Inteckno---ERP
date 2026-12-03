@@ -15,6 +15,7 @@ interface OfferBudgetConsolidadoProps {
   onUpdateItemValue: (index: number, val: number) => void;
   onToggleProfitIva: () => void;
   onUpdateProfit: (val: number) => void;
+  onSyncFromApu?: () => void;
 }
 
 export const OfferBudgetConsolidado: React.FC<OfferBudgetConsolidadoProps> = ({
@@ -28,6 +29,7 @@ export const OfferBudgetConsolidado: React.FC<OfferBudgetConsolidadoProps> = ({
   onUpdateItemValue,
   onToggleProfitIva,
   onUpdateProfit,
+  onSyncFromApu,
 }) => {
   return (
     <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden animate-in fade-in duration-150">
@@ -49,6 +51,15 @@ export const OfferBudgetConsolidado: React.FC<OfferBudgetConsolidadoProps> = ({
           <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-sky-100 text-[#00668F] font-mono">
             IVA {taxRateInfo.countryName}: {taxRateInfo.label}
           </span>
+          {onSyncFromApu && (
+            <button
+              type="button"
+              onClick={onSyncFromApu}
+              className="px-3 py-1.5 bg-[#323846] hover:bg-[#3A4152] text-white rounded-xl font-bold text-xs flex items-center gap-1.5 cursor-pointer transition-all"
+            >
+              <span>Sincronizar desde APU</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={onOpenAddModal}

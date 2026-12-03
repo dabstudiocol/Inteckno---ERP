@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
+import ReactDOM from 'react-dom';
 import { Info, ArrowRight, ShieldCheck, Database, User, Calendar } from 'lucide-react';
 
 export interface DataOriginTrace {
@@ -25,24 +26,31 @@ export const DataOriginTooltip: React.FC<DataOriginTooltipProps> = ({
   className = '',
 }) => {
   const [isOpen, setIsOpen] = useState(false);
+  const [coords, setCoords] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
+  const btnRef = useRef<HTMLButtonElement | null>(null);
 
-  const posClasses = {
-    top: 'bottom-full left-1/2 -translate-x-1/2 mb-2',
-    bottom: 'top-full left-0 mt-2 z-50',
-    left: 'right-full top-1/2 -translate-y-1/2 mr-2',
-    right: 'left-full top-1/2 -translate-y-1/2 ml-2',
-  }[position];
+  const openTooltip = () => {
+    if (btnRef.current) {
+      const rect = btnRef.current.getBoundingClientRect();
+      const left = Math.min(Math.max(8, rect.left), window.innerWidth - 296);
+      setCoords({ top: rect.bottom + 8, left });
+    }
+    setIsOpen(true);
+  };
 
   return (
     <div className={`relative inline-flex items-center ${className}`}>
       {children}
       <button
+        ref={btnRef}
         type="button"
         onClick={(e) => {
           e.stopPropagation();
-          setIsOpen(!isOpen);
+          if (isOpen) setIsOpen(false);
+          else openTooltip();
         }}
-        onMouseEnter={() => setIsOpen(true)}
+        onMouseEnter={openTooltip}
+        onFocus={openTooltip}
         onMouseLeave={() => setIsOpen(false)}
         aria-label="Ver Trazabilidad y Origen del Dato"
         className="ml-1 p-0.5 rounded-full text-gray-400 hover:text-blue-600 hover:bg-blue-50 transition-colors focus:outline-none cursor-pointer"
@@ -50,11 +58,11 @@ export const DataOriginTooltip: React.FC<DataOriginTooltipProps> = ({
         <Info size={13} className="shrink-0" />
       </button>
 
-      {isOpen && (
+      {isOpen && typeof document !== 'undefined' && ReactDOM.createPortal(
         <div
           role="tooltip"
-          className={`absolute z-50 w-72 p-3 bg-gray-900/95 backdrop-blur-md text-white text-xs rounded-xl shadow-xl border border-gray-800 transition-all pointer-events-none ${posClasses}`}
-          style={{ fontFamily: "'SF Pro Text', -apple-system, BlinkMacSystemFont, sans-serif" }}
+          className="fixed z-[9999] w-72 p-3 bg-gray-900/95 backdrop-blur-md text-white text-xs rounded-xl shadow-xl border border-gray-800 transition-all pointer-events-none"
+          style={{ top: coords.top, left: coords.left, fontFamily: "'SF Pro Text', -apple-system, BlinkMacSystemFont, sans-serif" }}
         >
           {/* Header */}
           <div className="flex items-center justify-between pb-2 mb-2 border-b border-gray-800">
@@ -111,7 +119,8 @@ export const DataOriginTooltip: React.FC<DataOriginTooltipProps> = ({
               )}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

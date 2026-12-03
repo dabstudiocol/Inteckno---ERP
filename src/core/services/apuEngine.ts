@@ -1,4 +1,4 @@
-import { collection, deleteDoc, doc, getDocs, setDoc } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDoc, getDocs, setDoc } from 'firebase/firestore';
 import { getFirebaseDb } from './firebaseClient';
 import { COLECCIONES_V3, SUBCOLECCIONES_PROYECTO_V3 } from './spanishSchemaV3';
 
@@ -634,8 +634,25 @@ export async function sincronizarApuHaciaProyecto(
   apu: PresupuestoApu,
   propuesta?: PropuestaComercial | null
 ) {
-  const payload = buildApuProjectPayload(proyectoId, oportunidad, apu, propuesta);
   const db = getFirebaseDb();
+  let oppEnriched = oportunidad ? { ...oportunidad } : {};
+  const terceroId = oppEnriched.terceroId || oppEnriched.clientId || apu.terceroId;
+  if (db && terceroId) {
+    try {
+      const terceroSnap = await getDoc(doc(db, COLECCIONES_V3.terceros, terceroId));
+      if (terceroSnap.exists()) {
+        const tData = terceroSnap.data() as any;
+        const empresaReal = tData?.razonSocial || tData?.nombre || tData?.company || tData?.name;
+        if (empresaReal) {
+          oppEnriched.empresaNombre = empresaReal;
+          oppEnriched.companyName = empresaReal;
+        }
+      }
+    } catch {
+      // Fallback a datos de la oportunidad
+    }
+  }
+  const payload = buildApuProjectPayload(proyectoId, oppEnriched, apu, propuesta);
   if (db) {
     const [oldPartidas, oldMateriales] = await Promise.all([
       getDocs(collection(db, COLECCIONES_V3.proyectos, proyectoId, SUBCOLECCIONES_PROYECTO_V3.partidasCosto)),
