@@ -97,20 +97,24 @@ export const AwardOpportunityModal: React.FC<AwardOpportunityModalProps> = ({
     return () => unsub();
   }, []);
   // Buscar coincidencia en el maestro de partners o contactos para auto-rellenar NIT
+  const safeLower = (v: unknown): string =>
+    typeof v === 'string' ? v.toLowerCase() : v == null ? '' : String(v).toLowerCase();
+  const clientLower = safeLower(opportunity.clientName);
+
   const foundPartner = partners.find(
     (p) =>
       p.id === opportunity.clientId ||
       (opportunity.clientTaxId && p.taxId === opportunity.clientTaxId) ||
       (opportunity.clientNit && p.taxId === opportunity.clientNit) ||
-      p.name.toLowerCase().includes(opportunity.clientName.toLowerCase()) ||
-      opportunity.clientName.toLowerCase().includes(p.name.toLowerCase())
+      (clientLower && safeLower(p.name).includes(clientLower)) ||
+      (safeLower(p.name) && clientLower.includes(safeLower(p.name)))
   );
 
   const foundContact = contacts.find(
     (c) =>
       c.id === opportunity.clientId ||
-      c.company.toLowerCase().includes(opportunity.clientName.toLowerCase()) ||
-      c.name.toLowerCase() === (opportunity.clientContactPerson || '').toLowerCase()
+      (clientLower && safeLower(c.company).includes(clientLower)) ||
+      safeLower(c.name) === safeLower(opportunity.clientContactPerson)
   );
 
   // 1. Datos básicos requeridos (arrastrados de la Oportunidad; el código del proyecto lo define el usuario)

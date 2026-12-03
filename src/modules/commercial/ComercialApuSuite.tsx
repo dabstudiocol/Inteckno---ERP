@@ -48,6 +48,8 @@ export const ComercialApuSuite: React.FC = () => {
   const [selectedPropId, setSelectedPropId] = useState<string>('');
   const [deleteTargetProp, setDeleteTargetProp] = useState<PropuestaComercial | null>(null);
   const [deleteTargetContrato, setDeleteTargetContrato] = useState<ContratoComercial | null>(null);
+  const [deleteTargetCapIdx, setDeleteTargetCapIdx] = useState<number | null>(null);
+  const [deleteTargetItem, setDeleteTargetItem] = useState<{ cIdx: number; iIdx: number; label: string } | null>(null);
 
   // Form nueva oportunidad
   const [newOppTitulo, setNewOppTitulo] = useState('');
@@ -310,33 +312,44 @@ export const ComercialApuSuite: React.FC = () => {
     const clienteNombre = getTerceroNombre(prop.terceroId);
     const clienteNit = cliente?.nit || cliente?.taxId || '—';
     const clienteContacto = cliente?.contactoPrincipal || cliente?.name || '—';
-    const capItems = (prop.resumenEconomico.capitulosSnapshot || []).flatMap((cap) =>
-      cap.items.map((it) => ({
-        codigo: it.codigo,
-        descripcion: it.descripcion,
-        unidad: it.unidad,
-        cantidad: it.cantidad,
-        valorUnitario: it.valorUnitario,
-        valorTotal: it.valorTotal,
-      }))
-    );
     const cd = prop.resumenEconomico.costoDirectoTotal || 0;
     const adminVal = Math.round(cd * ((prop.resumenEconomico.administracionPct || 0) / 100));
     const impVal = Math.round(cd * ((prop.resumenEconomico.imprevistosPct || 0) / 100));
     const utilVal = Math.round(cd * ((prop.resumenEconomico.utilidadPct || 0) / 100));
     const fecha = (prop.creadoEn || new Date().toISOString()).split('T')[0];
 
-    const rowsHtml = capItems
+    const rowsHtml = (prop.resumenEconomico.capitulosSnapshot || [])
       .map(
-        (it) => `
-        <tr>
-          <td style="padding:7px 8px;border:1px solid #cbd5e1;font-family:monospace;">${it.codigo}</td>
-          <td style="padding:7px 8px;border:1px solid #cbd5e1;">${it.descripcion}</td>
-          <td style="padding:7px 8px;border:1px solid #cbd5e1;text-align:center;">${it.unidad}</td>
-          <td style="padding:7px 8px;border:1px solid #cbd5e1;text-align:right;">${it.cantidad}</td>
-          <td style="padding:7px 8px;border:1px solid #cbd5e1;text-align:right;">${formatCOP(it.valorUnitario)}</td>
-          <td style="padding:7px 8px;border:1px solid #cbd5e1;text-align:right;font-weight:700;">${formatCOP(it.valorTotal)}</td>
-        </tr>`
+        (cap) => `
+        <tr style="background:#F1F5F9;font-weight:700;">
+          <td colspan="6" style="padding:7px 8px;border:1px solid #cbd5e1;color:#0F172A;">${cap.codigo}. ${cap.nombre}</td>
+        </tr>
+        ${cap.items
+          .map(
+            (it) => `
+          <tr>
+            <td style="padding:7px 8px;border:1px solid #cbd5e1;font-family:monospace;font-weight:700;">${it.codigo}</td>
+            <td style="padding:7px 8px;border:1px solid #cbd5e1;font-weight:600;">${it.descripcion}</td>
+            <td style="padding:7px 8px;border:1px solid #cbd5e1;text-align:center;">${it.unidad}</td>
+            <td style="padding:7px 8px;border:1px solid #cbd5e1;text-align:right;">${it.cantidad}</td>
+            <td style="padding:7px 8px;border:1px solid #cbd5e1;text-align:right;">${formatCOP(it.valorUnitario)}</td>
+            <td style="padding:7px 8px;border:1px solid #cbd5e1;text-align:right;font-weight:700;">${formatCOP(it.valorTotal)}</td>
+          </tr>
+          ${(it.insumos || [])
+            .map(
+              (ins) => `
+            <tr style="color:#475569;font-size:11px;">
+              <td style="padding:4px 8px;border:1px solid #e2e8f0;"></td>
+              <td style="padding:4px 8px 4px 22px;border:1px solid #e2e8f0;">${ins.tipo === 'mano_obra' ? 'Mano de Obra' : 'Material'} · ${ins.descripcion}</td>
+              <td style="padding:4px 8px;border:1px solid #e2e8f0;text-align:center;">${ins.unidad}</td>
+              <td style="padding:4px 8px;border:1px solid #e2e8f0;text-align:right;">${ins.rendimiento}</td>
+              <td style="padding:4px 8px;border:1px solid #e2e8f0;text-align:right;">${formatCOP(ins.valorUnitario)}</td>
+              <td style="padding:4px 8px;border:1px solid #e2e8f0;text-align:right;">${formatCOP(ins.subtotal)}</td>
+            </tr>`
+            )
+            .join('')}`
+          )
+          .join('')}`
       )
       .join('');
 
@@ -581,11 +594,7 @@ export const ComercialApuSuite: React.FC = () => {
                     {activeApu.capitulos.length > 1 && (
                       <button
                         type="button"
-                        onClick={() => {
-                          const nextCaps = JSON.parse(JSON.stringify(activeApu.capitulos)) as CapituloApu[];
-                          nextCaps.splice(cIdx, 1);
-                          void handleUpdateApu(nextCaps, activeApu.administracionPct, activeApu.imprevistosPct, activeApu.utilidadPct, activeApu.modalidadIva);
-                        }}
+                        onClick={() => setDeleteTargetCapIdx(cIdx)}
                         className="p-1.5 rounded-xl bg-[#262B38] hover:bg-rose-500/20 text-neutral-400 hover:text-rose-400 cursor-pointer"
                         title="Eliminar capítulo"
                       >
@@ -625,7 +634,7 @@ export const ComercialApuSuite: React.FC = () => {
                           className="w-20 bg-[#323846] text-white text-right text-xs px-2 py-1.5 rounded-xl focus:outline-none"
                           title="Cantidad"
                         />
-                        <div className="w-24">
+                        <div className="w-40">
                           <CreatableSelect
                             value={it.unidad || 'und'}
                             onChange={(val) => {
@@ -634,12 +643,12 @@ export const ComercialApuSuite: React.FC = () => {
                               void handleUpdateApu(nextCaps, activeApu.administracionPct, activeApu.imprevistosPct, activeApu.utilidadPct, activeApu.modalidadIva);
                             }}
                             options={[
-                              { id: 'gl', name: 'gl' },
-                              { id: 'und', name: 'und' },
-                              { id: 'm', name: 'm' },
-                              { id: 'm2', name: 'm2' },
-                              { id: 'kg', name: 'kg' },
-                              { id: 'h', name: 'h' },
+                              { id: 'gl', name: 'Global (gl)' },
+                              { id: 'und', name: 'Unidad (und)' },
+                              { id: 'm', name: 'Metro lineal (m)' },
+                              { id: 'm2', name: 'Metro cuadrado (m²)' },
+                              { id: 'kg', name: 'Kilogramo (kg)' },
+                              { id: 'h', name: 'Hora (h)' },
                             ]}
                             allowCustomText={true}
                             inputClassName="bg-[#323846]"
@@ -648,11 +657,7 @@ export const ComercialApuSuite: React.FC = () => {
                         <span className="min-w-[80px] text-right">{formatCOP(it.valorTotal)}</span>
                         <button
                           type="button"
-                          onClick={() => {
-                            const nextCaps = JSON.parse(JSON.stringify(activeApu.capitulos)) as CapituloApu[];
-                            nextCaps[cIdx].items.splice(iIdx, 1);
-                            void handleUpdateApu(nextCaps, activeApu.administracionPct, activeApu.imprevistosPct, activeApu.utilidadPct, activeApu.modalidadIva);
-                          }}
+                          onClick={() => setDeleteTargetItem({ cIdx, iIdx, label: `${it.codigo} ${it.descripcion}` })}
                           className="p-1.5 rounded-xl bg-[#262B38] hover:bg-rose-500/20 text-neutral-400 hover:text-rose-400 cursor-pointer"
                           title="Eliminar partida"
                         >
@@ -1097,6 +1102,37 @@ export const ComercialApuSuite: React.FC = () => {
             void deleteDoc(doc(db, COLECCIONES_V3.contratos, deleteTargetContrato.id));
           }
           setDeleteTargetContrato(null);
+        }}
+      />
+      <ConfirmDeleteModal
+        isOpen={deleteTargetCapIdx !== null}
+        title="Eliminar Capítulo APU"
+        message="¿Seguro que deseas eliminar este capítulo y todas sus partidas?"
+        requireConfirmWord={true}
+        onCancel={() => setDeleteTargetCapIdx(null)}
+        onConfirm={() => {
+          if (activeApu && deleteTargetCapIdx !== null) {
+            const nextCaps = JSON.parse(JSON.stringify(activeApu.capitulos)) as CapituloApu[];
+            nextCaps.splice(deleteTargetCapIdx, 1);
+            void handleUpdateApu(nextCaps, activeApu.administracionPct, activeApu.imprevistosPct, activeApu.utilidadPct, activeApu.modalidadIva);
+          }
+          setDeleteTargetCapIdx(null);
+        }}
+      />
+
+      <ConfirmDeleteModal
+        isOpen={Boolean(deleteTargetItem)}
+        title="Eliminar Partida APU"
+        message={`¿Seguro que deseas eliminar la partida ${deleteTargetItem?.label || ''}?`}
+        requireConfirmWord={true}
+        onCancel={() => setDeleteTargetItem(null)}
+        onConfirm={() => {
+          if (activeApu && deleteTargetItem) {
+            const nextCaps = JSON.parse(JSON.stringify(activeApu.capitulos)) as CapituloApu[];
+            nextCaps[deleteTargetItem.cIdx]?.items.splice(deleteTargetItem.iIdx, 1);
+            void handleUpdateApu(nextCaps, activeApu.administracionPct, activeApu.imprevistosPct, activeApu.utilidadPct, activeApu.modalidadIva);
+          }
+          setDeleteTargetItem(null);
         }}
       />
     </div>

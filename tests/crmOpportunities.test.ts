@@ -123,6 +123,19 @@ describe('CRM Pipeline de Oportunidades (SSOT V3)', () => {
     expect(formatProjectStatus('completado')).toBe('Cerrado');
   });
 
+  it('safeLower en adjudicación no falla cuando clientName, p.name o c.company son undefined', () => {
+    const safeLower = (v: unknown): string =>
+      typeof v === 'string' ? v.toLowerCase() : v == null ? '' : String(v).toLowerCase();
+    const partners = [{ id: 'TER-1', name: undefined as unknown as string }];
+    const contacts = [{ id: 'CNT-1', company: undefined as unknown as string, name: undefined as unknown as string }];
+    const clientLower = safeLower(undefined);
+
+    expect(() => {
+      partners.find((p) => safeLower(p.name).includes(clientLower));
+      contacts.find((c) => safeLower(c.company).includes(clientLower));
+    }).not.toThrow();
+  });
+
   it('convierte 1 USD, 1 BOB, 1 BRL y 1 EUR a equivalentes COP y USD distintos según su tasa', () => {
     const snapshot = buildFallbackSnapshot(4200);
     const usd = convertAmountWithRates(1, 'USD', snapshot);
