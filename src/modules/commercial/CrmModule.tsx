@@ -573,17 +573,25 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
           contacts={filteredContacts}
           onEditContact={setEditingContact}
           onCreateOppForContact={(cnt) => {
+            const c = cnt as any;
+            const isPersona = c.tipo === 'persona';
+            const resolvedClientName = isPersona
+              ? (c.contactoPrincipal || c.name || c.nombre || '')
+              : (c.nombre || c.razonSocial || c.company || c.name || '');
+            const resolvedContactPerson = isPersona
+              ? (c.contactoPrincipal || c.name || c.nombre || '')
+              : (c.contactoPrincipal || c.name || '');
             setOppForm((prev) => ({
               ...prev,
               title: '',
-              clientName: cnt.company || cnt.name,
+              clientName: resolvedClientName,
               clientId: cnt.id,
-              clientNit: cnt.nit || '',
-              clientContactPerson: cnt.name,
-              clientEmail: cnt.email || '',
-              clientPhone: cnt.phone || '',
-              country: cnt.country || '',
-              cableType: cnt.stcSystem || '',
+              clientNit: c.nit || '',
+              clientContactPerson: resolvedContactPerson,
+              clientEmail: c.correo || c.contactoCorreo || cnt.email || '',
+              clientPhone: c.telefono || c.contactoTelefono || cnt.phone || '',
+              country: c.pais || cnt.country || '',
+              cableType: c.sistemaStc || cnt.stcSystem || '',
               stage: 'qualification',
             }));
             setIsNewOppModalOpen(true);

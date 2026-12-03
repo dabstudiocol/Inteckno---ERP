@@ -63,6 +63,9 @@ interface NewOpportunityModalProps {
   onOpenConfig: () => void;
 }
 
+const firstNonEmpty = (...vals: any[]): string =>
+  vals.find((v) => typeof v === 'string' && v.trim().length > 0)?.trim() || '';
+
 export const NewOpportunityModal: React.FC<NewOpportunityModalProps> = ({
   isOpen,
   oppForm,
@@ -80,6 +83,21 @@ export const NewOpportunityModal: React.FC<NewOpportunityModalProps> = ({
   const [contactSynced, setContactSynced] = useState(false);
   const currencyCatalog = useModuleCatalog('crm', 'currencies');
   const { employees, partners, createPartner, updatePartner } = useErp();
+  const [oppError, setOppError] = useState('');
+
+  const handleFormSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!oppForm.title.trim() || !oppForm.clientName.trim()) {
+      setOppError('Por favor ingresa el Título de la Oportunidad y selecciona o escribe un Cliente / Operador STC.');
+      return;
+    }
+    setOppError('');
+    try {
+      await onSubmit(e);
+    } catch (err: any) {
+      setOppError(err?.message || 'Error al guardar la oportunidad en Firestore.');
+    }
+  };
 
   const commercialEmployees = useMemo(() => {
     const active = (employees || []).filter((e: any) => e.activo !== false && e.status !== 'inactive');
@@ -150,7 +168,7 @@ export const NewOpportunityModal: React.FC<NewOpportunityModalProps> = ({
           </button>
         </div>
 
-        <form onSubmit={onSubmit} className="flex-1 min-h-0 flex flex-col">
+        <form onSubmit={handleFormSubmit} className="flex-1 min-h-0 flex flex-col">
           <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3">
             <div>
               <label className="text-xs font-bold text-gray-700 mb-1 min-h-[22px] flex items-center">
@@ -177,12 +195,19 @@ export const NewOpportunityModal: React.FC<NewOpportunityModalProps> = ({
                       (c) => (c.name ?? '').toLowerCase() === (val ?? '').toLowerCase() || c.id === val
                     );
                     if (match) {
+                      const matchedPartner = (partners || []).find((p: any) => p.id === match.id) as any;
+                      const isPersona = matchedPartner?.tipo === 'persona';
+                      const resolvedContactPerson = matchedPartner
+                        ? isPersona
+                          ? firstNonEmpty(matchedPartner.contactoPrincipal, matchedPartner.name, matchedPartner.nombre)
+                          : firstNonEmpty(matchedPartner.contactoPrincipal, matchedPartner.name)
+                        : match.contact || '';
                       setOppForm({
                         ...oppForm,
                         clientId: match.id,
                         clientName: match.name,
                         clientNit: match.taxId || oppForm.clientNit,
-                        clientContactPerson: match.contact || oppForm.clientContactPerson,
+                        clientContactPerson: resolvedContactPerson || oppForm.clientContactPerson,
                         clientEmail: match.email || oppForm.clientEmail,
                         clientPhone: match.phone || oppForm.clientPhone,
                         country: match.country || oppForm.country,
@@ -482,6 +507,9 @@ export const NewOpportunityModal: React.FC<NewOpportunityModalProps> = ({
             </div>
           </div>
 
+          {oppError && (
+            <p className="text-orange-400 text-xs font-medium px-5 pt-2">{oppError}</p>
+          )}
           <div className="shrink-0 px-5 py-3 border-t border-gray-100 bg-gray-50/90 flex items-center justify-end gap-2">
             <button
               type="button"

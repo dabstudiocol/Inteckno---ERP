@@ -40,4 +40,29 @@ describe('CRM Pipeline de Oportunidades (SSOT V3)', () => {
     expect(hydrated.clientId).toBe('TER-2002');
     expect(hydrated.clientName).toBe('EMPRESA PRUEBA');
   });
+
+  it('separa clienteNombre y contactoNombre cuando el tercero preseleccionado es una empresa', () => {
+    const partner = {
+      id: 'TER-EMPRESA-99',
+      tipo: 'cliente',
+      nombre: 'EMPRESA PRUEBA',
+      contactoPrincipal: 'CONTACTO PRUEBA',
+    };
+    const isPersona = partner.tipo === 'persona';
+    const clienteNombre = isPersona ? partner.contactoPrincipal : partner.nombre;
+    const contactoNombre = partner.contactoPrincipal;
+
+    const serialized = oportunidadToFirestore({
+      title: 'Suministro Poleas STC',
+      terceroId: partner.id,
+      clienteNombre,
+      contactoNombre,
+      notes: undefined,
+    });
+
+    expect(serialized.terceroId).toBe('TER-EMPRESA-99');
+    expect(serialized.clienteNombre).toBe('EMPRESA PRUEBA');
+    expect(serialized.contactoNombre).toBe('CONTACTO PRUEBA');
+    expect(JSON.stringify(serialized)).not.toContain('undefined');
+  });
 });
