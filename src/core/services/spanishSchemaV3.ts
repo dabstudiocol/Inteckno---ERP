@@ -433,6 +433,35 @@ export function terceroToFirestore(partner: Record<string, any>): Record<string,
   };
 }
 
+const STAGE_NORMALIZATION_MAP: Record<string, string> = {
+  prospeccion: 'prospecting',
+  prospecting: 'prospecting',
+  calificacion: 'qualification',
+  qualification: 'qualification',
+  levantamiento_tecnico: 'technical_offer',
+  oferta_tecnica: 'technical_offer',
+  technical_offer: 'technical_offer',
+  cotizacion_apu: 'economic_offer',
+  oferta_economica: 'economic_offer',
+  propuesta_enviada: 'economic_offer',
+  economic_offer: 'economic_offer',
+  negociacion: 'client_review',
+  revision_cliente: 'client_review',
+  client_review: 'client_review',
+  ganada: 'won',
+  won: 'won',
+  perdida: 'lost',
+  lost: 'lost',
+  cancelada: 'lost',
+};
+
+export function normalizeOpportunityStage(rawStage: unknown): string {
+  const key = String(rawStage || 'prospecting')
+    .trim()
+    .toLowerCase();
+  return STAGE_NORMALIZATION_MAP[key] || 'prospecting';
+}
+
 export function oportunidadFromFirestore(id: string, raw: Record<string, unknown>): Record<string, any> {
   const titulo = firstNonEmpty(raw.titulo, raw.title, 'Sin título');
   const codigo = firstNonEmpty(raw.codigo, raw.code, id);
@@ -449,7 +478,7 @@ export function oportunidadFromFirestore(id: string, raw: Record<string, unknown
   const moneda = firstNonEmpty(raw.moneda, raw.currency, 'COP');
   const valorEstimado = Number(raw.valorEstimado ?? raw.estimatedValue ?? 0);
   const valorEstimadoUsd = Number(raw.valorEstimadoUsd ?? raw.estimatedValueUSD ?? raw.estimatedValueUsd ?? 0);
-  const etapa = firstNonEmpty(raw.etapa, raw.stage, 'prospeccion');
+  const etapa = normalizeOpportunityStage(firstNonEmpty(raw.etapa, raw.stage, 'prospecting'));
   const probabilidadCierre = Number(raw.probabilidadCierre ?? raw.probability ?? 20);
   const fechaCierreEstimada = firstNonEmpty(raw.fechaCierreEstimada, raw.expectedCloseDate);
   const responsableId = firstNonEmpty(raw.responsableId, raw.assignedOwnerId);

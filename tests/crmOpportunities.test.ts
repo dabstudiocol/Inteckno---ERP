@@ -38,8 +38,8 @@ describe('CRM Pipeline de Oportunidades (SSOT V3)', () => {
 
     const hydrated = oportunidadFromFirestore('OPO-2026-045', serialized);
     expect(hydrated.id).toBe('OPO-2026-045');
-    expect(hydrated.stage).toBe('propuesta_enviada');
-    expect(hydrated.etapa).toBe('propuesta_enviada');
+    expect(hydrated.stage).toBe('economic_offer');
+    expect(hydrated.etapa).toBe('economic_offer');
     expect(hydrated.terceroId).toBe('TER-2002');
     expect(hydrated.clientId).toBe('TER-2002');
     expect(hydrated.clientName).toBe('EMPRESA PRUEBA');
@@ -92,6 +92,20 @@ describe('CRM Pipeline de Oportunidades (SSOT V3)', () => {
     expect('clientName' in payload).toBe(false);
     expect('activities' in payload).toBe(false);
     expect(JSON.stringify(payload)).not.toContain('undefined');
+  });
+
+  it('normaliza etapas legacy como LEVANTAMIENTO_TECNICO hacia technical_offer y desconocidas a prospecting', () => {
+    const legacy = oportunidadFromFirestore('OPO-1', {
+      titulo: 'Prueba Etapa',
+      etapa: 'LEVANTAMIENTO_TECNICO',
+    });
+    expect(legacy.stage).toBe('technical_offer');
+
+    const unknown = oportunidadFromFirestore('OPO-2', {
+      titulo: 'Prueba Desconocida',
+      etapa: 'ETAPA_RARA',
+    });
+    expect(unknown.stage).toBe('prospecting');
   });
 
   it('convierte 1 USD, 1 BOB, 1 BRL y 1 EUR a equivalentes COP y USD distintos según su tasa', () => {

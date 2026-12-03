@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { collection, doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { getFirebaseDb } from '../../core/services/firebaseClient';
+import { INTECKNO_COMPANY_INFO } from '../../core/config/intecknoCompanyInfo';
 import { CreatableSelect } from '../../components/common/CreatableSelect';
 import { COLECCIONES_V3, SUBCOLECCIONES_PROYECTO_V3, toReadableSeqId } from '../../core/services/spanishSchemaV3';
 import {
@@ -631,6 +632,14 @@ export const ComercialApuSuite: React.FC = () => {
                   allowCustomText={false}
                   inputClassName="bg-[#323846]"
                 />
+                <div className="mt-2 bg-[#262B38] rounded-xl px-3 py-2 text-[11px] text-neutral-300">
+                  {activeApu.modalidadIva === 'sobre_utilidad_aiu' &&
+                    `Base gravable: Utilidad (${formatCOP(activeApu.valorUtilidad)}) · Régimen especial Art. 462-1 ET.`}
+                  {activeApu.modalidadIva === 'iva_general_19' &&
+                    `Base gravable: Subtotal antes de IVA (${formatCOP(activeApu.costoDirectoTotal + activeApu.valorAdministracion + activeApu.valorImprevistos + activeApu.valorUtilidad)}) · Régimen estándar suministros, fabricación e ingeniería.`}
+                  {activeApu.modalidadIva === 'exento' &&
+                    'Operación exenta de IVA (0%) · Exportación o Zona Franca.'}
+                </div>
               </div>
               <div className="flex justify-between text-xs pt-2 border-t border-white/10">
                 <span className="text-[#D1D5DB]">IVA</span>
@@ -701,22 +710,41 @@ export const ComercialApuSuite: React.FC = () => {
                   )}
                 </div>
               </div>
-              <div id="printable-proposal-sheet" className="bg-[#181A1F] p-4 rounded-xl text-xs space-y-3">
-                <div className="flex items-start justify-between border-b border-white/10 pb-2">
+              <div id="printable-proposal-sheet" className="bg-[#181A1F] p-5 rounded-xl text-xs space-y-4">
+                <div className="flex items-start justify-between border-b border-white/10 pb-3">
                   <div>
-                    <div className="font-black text-sm tracking-wide text-[#38BDF8]">INTECKNO INGENIERÍA S.A.S.</div>
-                    <div className="text-[11px] text-[#9CA3AF]">Propuesta Comercial: {activeProp.codigo} ({activeProp.etiquetaVersion})</div>
+                    <div className="font-black text-sm tracking-wide text-[#38BDF8]">{INTECKNO_COMPANY_INFO.legalName}</div>
+                    <div className="text-[11px] text-[#9CA3AF]">NIT: {INTECKNO_COMPANY_INFO.nit} · {INTECKNO_COMPANY_INFO.address}</div>
+                    <div className="text-[11px] text-[#9CA3AF]">{INTECKNO_COMPANY_INFO.phone} · {INTECKNO_COMPANY_INFO.city}</div>
                   </div>
                   <div className="text-right text-[11px] text-[#9CA3AF]">
-                    <div>Cliente: {getTerceroNombre(activeProp.terceroId)}</div>
-                    <div>Estado: {activeProp.estado}</div>
+                    <div className="font-bold text-white uppercase">Propuesta Comercial</div>
+                    <div>{activeProp.codigo} ({activeProp.etiquetaVersion})</div>
+                    <div>Validez: 30 días calendario · Estado: {activeProp.estado}</div>
                   </div>
                 </div>
-                <div className="font-bold text-[#93C5FD]">Alcance Técnico</div>
-                <p className="text-[#D1D5DB]">{activeProp.alcanceTecnico}</p>
-                <div className="flex justify-between pt-2 border-t border-white/10 font-bold text-sm">
-                  <span>Total Oferta Comercial</span>
-                  <span className="text-[#FFFFFF]">{formatCOP(activeProp.resumenEconomico.valorTotalOferta)}</span>
+                <div className="grid grid-cols-2 gap-3 text-[11px]">
+                  <div><span className="text-[#9CA3AF]">Cliente:</span> <span className="font-semibold text-white">{getTerceroNombre(activeProp.terceroId)}</span></div>
+                  <div className="text-right"><span className="text-[#9CA3AF]">Moneda:</span> <span className="font-semibold text-white">{(activeProp as any).moneda || 'COP'}</span></div>
+                </div>
+                <div>
+                  <div className="font-bold text-[#93C5FD] mb-1">Alcance Técnico</div>
+                  <p className="text-[#D1D5DB]">{activeProp.alcanceTecnico}</p>
+                </div>
+                <div className="space-y-1.5 pt-2 border-t border-white/10">
+                  <div className="flex justify-between"><span>Costo Directo</span><span>{formatCOP(activeProp.resumenEconomico.costoDirectoTotal)}</span></div>
+                  <div className="flex justify-between"><span>Administración ({activeProp.resumenEconomico.administracionPct}%)</span><span>{formatCOP(Math.round(activeProp.resumenEconomico.costoDirectoTotal * (activeProp.resumenEconomico.administracionPct / 100)))}</span></div>
+                  <div className="flex justify-between"><span>Imprevistos ({activeProp.resumenEconomico.imprevistosPct}%)</span><span>{formatCOP(Math.round(activeProp.resumenEconomico.costoDirectoTotal * (activeProp.resumenEconomico.imprevistosPct / 100)))}</span></div>
+                  <div className="flex justify-between"><span>Utilidad ({activeProp.resumenEconomico.utilidadPct}%)</span><span>{formatCOP(Math.round(activeProp.resumenEconomico.costoDirectoTotal * (activeProp.resumenEconomico.utilidadPct / 100)))}</span></div>
+                  <div className="flex justify-between"><span>IVA</span><span>{formatCOP(activeProp.resumenEconomico.valorIva)}</span></div>
+                  <div className="flex justify-between pt-2 border-t border-white/10 font-bold text-sm">
+                    <span>TOTAL OFERTA COMERCIAL</span>
+                    <span className="text-[#FFFFFF]">{formatCOP(activeProp.resumenEconomico.valorTotalOferta)}</span>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-6 pt-6 text-[11px] text-[#9CA3AF]">
+                  <div className="border-t border-white/10 pt-1">Elaborado por {INTECKNO_COMPANY_INFO.shortName}</div>
+                  <div className="border-t border-white/10 pt-1 text-right">Aprobado por {getTerceroNombre(activeProp.terceroId)}</div>
                 </div>
               </div>
             </div>

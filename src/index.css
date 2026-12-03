@@ -699,6 +699,10 @@ button,
 }
 
 @media print {
+  @page {
+    size: letter;
+    margin: 12mm;
+  }
   body * {
     visibility: hidden !important;
   }

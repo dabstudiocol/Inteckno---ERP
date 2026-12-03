@@ -176,7 +176,7 @@ describe('Fase 11 — Motor Comercial APU/AIU, Propuestas Versionadas, Contratos
     const uiOpp = oportunidadFromFirestore('OPP-2026-001', raw);
     expect(uiOpp.titulo).toBe('Inspección MRT');
     expect(uiOpp.terceroId).toBe('TER-890900123');
-    expect(uiOpp.stage).toBe('prospeccion');
+    expect(uiOpp.stage).toBe('prospecting');
     expect(uiOpp.title).toBe('Inspección MRT');
     expect(uiOpp.clientName).toBe('Metro de Medellín');
     expect(uiOpp.estimatedValue).toBe(15000000);
@@ -284,5 +284,22 @@ describe('Fase 11 — Motor Comercial APU/AIU, Propuestas Versionadas, Contratos
     expect(proyecto.presupuestoPlanificado).toBe(contrato.valorContratado);
     expect(proyecto.fechaInicio).toBe('2026-12-03');
     expect(proyecto.fechaFinEstimada).toBe('2027-01-15');
+  });
+
+  it('(i) calcula base gravable exacta en las 3 modalidades de IVA', () => {
+    const base = {
+      capitulos: baseCapitulos,
+      administracionPct: 10,
+      imprevistosPct: 5,
+      utilidadPct: 10,
+      ivaPct: 19,
+    };
+    const sobreUtilidad = calcularPresupuestoApu({ ...base, modalidadIva: 'sobre_utilidad_aiu' });
+    const general = calcularPresupuestoApu({ ...base, modalidadIva: 'iva_general_19' });
+    const exento = calcularPresupuestoApu({ ...base, modalidadIva: 'exento' });
+
+    expect(sobreUtilidad.valorIva).toBe(Math.round(sobreUtilidad.valorUtilidad * 0.19));
+    expect(general.valorIva).toBe(Math.round((general.costoDirectoTotal + general.valorAdministracion + general.valorImprevistos + general.valorUtilidad) * 0.19));
+    expect(exento.valorIva).toBe(0);
   });
 });
