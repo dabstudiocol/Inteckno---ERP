@@ -401,7 +401,7 @@ export const TabCostosPresupuesto: React.FC<TabCostosPresupuestoProps> = ({
         {[
           { id: 'dashboard_graficos', label: 'Panel Financiero & EVM', icon: PieChartIcon },
           { id: 'items_costos', label: `Carpetas ITEM & Costos (${allAvailableItems.length})`, icon: Folder },
-          { id: 'consolidado_oferta', label: `Consolidado de Oferta (${offerBudget.items.length})`, icon: FileSpreadsheet },
+          { id: 'consolidado_oferta', label: `Presupuesto (${offerBudget.items.length})`, icon: FileSpreadsheet },
         ].map((tab) => {
           const Icon = tab.icon;
           const active = activeMainView === tab.id;

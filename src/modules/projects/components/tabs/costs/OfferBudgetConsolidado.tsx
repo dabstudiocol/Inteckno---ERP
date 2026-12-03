@@ -38,11 +38,11 @@ export const OfferBudgetConsolidado: React.FC<OfferBudgetConsolidadoProps> = ({
               <FileSpreadsheet size={18} />
             </span>
             <h3 className="text-sm font-bold text-slate-900">
-              Consolidado de Oferta • Presupuesto Estimado Inicial
+              Presupuesto del Proyecto
             </h3>
           </div>
           <p className="text-[11px] text-slate-500 mt-0.5">
-            Estimación de oferta comercial previa a la creación de ITEMS y rubros reales de ejecución.
+            Desglose presupuestal aprobado desde oferta comercial y APU / AIU.
           </p>
         </div>
         <div className="flex items-center gap-2">

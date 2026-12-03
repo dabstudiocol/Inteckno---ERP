@@ -418,7 +418,19 @@ export function buildApuProjectPayload(
   const responsableId = oportunidad?.responsableId || apu.responsableId || '';
   const responsableNombre = oportunidad?.responsableNombre || oportunidad?.ownerName || '';
   const terceroId = oportunidad?.terceroId || oportunidad?.clientId || apu.terceroId || '';
-  const clienteNombre = oportunidad?.clienteNombre || oportunidad?.company || oportunidad?.clientName || '';
+  const contactName = String(oportunidad?.clientContactPerson || oportunidad?.contactoNombre || '').trim().toLowerCase();
+  const rawEmpresa =
+    oportunidad?.empresaNombre ||
+    oportunidad?.companyName ||
+    oportunidad?.razonSocial ||
+    oportunidad?.clienteNombre ||
+    oportunidad?.company ||
+    oportunidad?.clientName ||
+    '';
+  const clienteNombre =
+    contactName && String(rawEmpresa).trim().toLowerCase() === contactName
+      ? (oportunidad?.companyName || oportunidad?.empresaNombre || oportunidad?.clientName || '')
+      : rawEmpresa;
   const hasIvaItems = apu.modalidadIva === 'iva_general_19';
   const profitHasIva = apu.modalidadIva !== 'exento';
 
@@ -437,29 +449,12 @@ export function buildApuProjectPayload(
     name: string;
     description: string;
     createdAt: string;
+    directCosts: any[];
+    indirectCosts: any[];
+    invoices: any[];
   }> = [];
 
-  const costMatrix: Array<{
-    id: string;
-    itemId: string;
-    itemCode: string;
-    costType: 'directo' | 'indirecto';
-    category: string;
-    concept: string;
-    unit: string;
-    quantity: number;
-    unitCost: number;
-    plannedTotal: number;
-    budgetedCost: number;
-    actualCost: number;
-    hasIva: boolean;
-    ivaAmount: number;
-    grandTotal: number;
-    cargoId?: string;
-    cargoNombre?: string;
-    colaboradorId?: string;
-    colaboradorNombre?: string;
-  }> = [];
+  const costMatrix: any[] = [];
 
   const partidasCosto: Array<{
     id: string;
@@ -492,6 +487,9 @@ export function buildApuProjectPayload(
       name: cap.nombre,
       description: `Capítulo APU ${folderCode}: ${cap.nombre}`,
       createdAt: now,
+      directCosts: [],
+      indirectCosts: [],
+      invoices: [],
     });
 
     partidasCosto.push({
@@ -533,29 +531,6 @@ export function buildApuProjectPayload(
           budgetPlanned: plannedTotal,
           hasIva: hasIvaItems,
         });
-
-        const cmEntry: any = {
-          id: `CM-${proyectoId}-${costSeq++}`,
-          itemId: folderId,
-          itemCode: folderCode,
-          costType: 'directo' as const,
-          category: isMo ? 'mano_obra_itk' : 'materiales_directos',
-          concept,
-          unit: ins.unidad || (isMo ? 'h' : 'und'),
-          quantity: qty,
-          unitCost,
-          plannedTotal,
-          budgetedCost: plannedTotal,
-          actualCost: 0,
-          hasIva: false,
-          ivaAmount: 0,
-          grandTotal: plannedTotal,
-        };
-        if (ins.cargoId) cmEntry.cargoId = ins.cargoId;
-        if (ins.cargoNombre) cmEntry.cargoNombre = ins.cargoNombre;
-        if (ins.colaboradorId) cmEntry.colaboradorId = ins.colaboradorId;
-        if (ins.colaboradorNombre) cmEntry.colaboradorNombre = ins.colaboradorNombre;
-        costMatrix.push(cmEntry);
 
         if (ins.tipo === 'material') {
           const matEntry: any = {

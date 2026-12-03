@@ -452,6 +452,7 @@ describe('Fase 11 — Motor Comercial APU/AIU, Propuestas Versionadas, Contratos
       id: 'OPP-2026-003',
       terceroId: 'TER-001',
       clienteNombre: 'EMPRESA PRUEBA',
+      clientContactPerson: 'CONTACTO PRUEBA',
       responsableId: 'COL-99',
       responsableNombre: 'David Hurtado',
     };
@@ -472,8 +473,8 @@ describe('Fase 11 — Motor Comercial APU/AIU, Propuestas Versionadas, Contratos
     expect(res.offerBudget.ivaAmount).toBe(Math.round(fullApu.valorIva));
     expect(res.projectItems.length).toBe(1);
     expect(res.projectItems[0].name).toBe('Suministros y Mano de Obra Técnica');
-    expect(res.costMatrix.length).toBe(1);
-    expect(res.costMatrix[0].colaboradorNombre).toBe('Carlos Pérez');
+    expect(res.projectItems[0].directCosts).toEqual([]);
+    expect(res.costMatrix.length).toBe(0);
     expect(JSON.stringify(res)).not.toContain('undefined');
   });
 });
