@@ -1,0 +1,43 @@
+import { describe, expect, it } from 'vitest';
+import {
+  oportunidadFromFirestore,
+  oportunidadToFirestore,
+} from '../src/core/services/spanishSchemaV3';
+
+describe('CRM Pipeline de Oportunidades (SSOT V3)', () => {
+  it('genera ID OPO-... cuando no viene id y serializa sin campos undefined', () => {
+    const payload = oportunidadToFirestore({
+      title: 'Mantenimiento Teleférico Línea K',
+      clientId: 'TER-1001',
+      clientName: 'Metro de Medellín',
+      estimatedValue: 250000000,
+      stage: 'prospeccion',
+      notes: undefined,
+    });
+
+    expect(String(payload.id).startsWith('OPO-')).toBe(true);
+    expect(payload.terceroId).toBe('TER-1001');
+    expect(payload.clienteNombre).toBe('Metro de Medellín');
+    expect(payload.etapa).toBe('prospeccion');
+    expect(JSON.stringify(payload)).not.toContain('undefined');
+  });
+
+  it('conserva cambio de etapa y vinculación con terceroId en ida y vuelta Firestore', () => {
+    const serialized = oportunidadToFirestore({
+      id: 'OPO-2026-045',
+      titulo: 'Inspección MRT Cable Principal',
+      terceroId: 'TER-2002',
+      clienteNombre: 'EMPRESA PRUEBA',
+      etapa: 'propuesta_enviada',
+      probabilidadCierre: 60,
+    });
+
+    const hydrated = oportunidadFromFirestore('OPO-2026-045', serialized);
+    expect(hydrated.id).toBe('OPO-2026-045');
+    expect(hydrated.stage).toBe('propuesta_enviada');
+    expect(hydrated.etapa).toBe('propuesta_enviada');
+    expect(hydrated.terceroId).toBe('TER-2002');
+    expect(hydrated.clientId).toBe('TER-2002');
+    expect(hydrated.clientName).toBe('EMPRESA PRUEBA');
+  });
+});

@@ -237,7 +237,7 @@ export function createCommercialActions(deps: ErpSliceDeps) {
       const code = `OPP-2026-${String(deps.getState().opportunities.length + 1).padStart(3, '0')}`;
       const newOpp: Opportunity = {
         ...oppData,
-        id: `OPP-${Date.now()}`,
+        id: `OPO-${Date.now()}`,
         code,
         createdAt: new Date().toISOString().split('T')[0],
       };
@@ -526,10 +526,24 @@ export function createCommercialActions(deps: ErpSliceDeps) {
   // ============================================================================
 
   const updateOpportunity = (id: string, data: Partial<Opportunity>) => {
+    let updatedOpp: Opportunity | undefined;
     deps.setState((prev) => ({
       ...prev,
-      opportunities: prev.opportunities.map((o) => (o.id === id ? { ...o, ...data } : o)),
+      opportunities: prev.opportunities.map((o) => {
+        if (o.id === id) {
+          updatedOpp = { ...o, ...data };
+          return updatedOpp;
+        }
+        return o;
+      }),
     }));
+    if (updatedOpp) {
+      upsertGranularDoc(
+        GRANULAR_COLLECTIONS.opportunities,
+        updatedOpp,
+        deps.getState().currentUser?.id
+      ).catch((err) => reportSyncError('commercialSlice', err));
+    }
     deps.notify('success', 'Oportunidad Actualizada', 'Datos comerciales guardados.');
   };
 

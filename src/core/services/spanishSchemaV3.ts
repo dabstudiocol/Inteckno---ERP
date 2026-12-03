@@ -529,8 +529,8 @@ export function oportunidadFromFirestore(id: string, raw: Record<string, unknown
 
 export function oportunidadToFirestore(opp: Record<string, any>): Record<string, unknown> {
   const now = new Date().toISOString();
-  const id = firstNonEmpty(opp.id, toReadableSeqId('OPP', new Date().getFullYear(), 1));
-  return {
+  const id = firstNonEmpty(opp.id, toReadableSeqId('OPO', new Date().getFullYear(), 1));
+  return stripUndefined({
     id,
     codigo: firstNonEmpty(opp.codigo, opp.code, id),
     titulo: firstNonEmpty(opp.titulo, opp.title),
@@ -556,7 +556,7 @@ export function oportunidadToFirestore(opp: Record<string, any>): Record<string,
     notas: firstNonEmpty(opp.notas, opp.notes),
     creadoEn: firstNonEmpty(opp.creadoEn, opp.createdAt, now),
     actualizadoEn: now,
-  };
+  });
 }
 
 // ============================================================================
