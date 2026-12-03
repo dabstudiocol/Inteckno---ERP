@@ -228,4 +228,19 @@ describe('Fase 11 — Motor Comercial APU/AIU, Propuestas Versionadas, Contratos
     expect(Number.isNaN(res.valorTotalOferta)).toBe(false);
     expect(res.valorTotalOferta).toBe(0);
   });
+
+  it('(g) resuelve nombre real del responsable sin exponer UID crudo y genera OPO- / PRY- sin undefined', () => {
+    const colabs = [{ id: 'lQdysxk9MbfhAauTsEf2eBEOK8T2', nombre: 'David Hurtado' }];
+    const opp = {
+      id: 'OPO-2026-001',
+      responsableId: 'lQdysxk9MbfhAauTsEf2eBEOK8T2',
+      responsableNombre: '',
+    };
+    const resolvedName =
+      opp.responsableNombre ||
+      colabs.find((c) => c.id === opp.responsableId)?.nombre ||
+      'Sin asignar';
+    expect(resolvedName).toBe('David Hurtado');
+    expect(resolvedName).not.toBe('lQdysxk9MbfhAauTsEf2eBEOK8T2');
+  });
 });

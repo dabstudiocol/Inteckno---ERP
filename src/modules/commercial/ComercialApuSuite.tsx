@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { collection, doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { getFirebaseDb } from '../../core/services/firebaseClient';
+import { CreatableSelect } from '../../components/common/CreatableSelect';
 import { COLECCIONES_V3, SUBCOLECCIONES_PROYECTO_V3, toReadableSeqId } from '../../core/services/spanishSchemaV3';
 import {
   aprobarPropuestaAContrato,
@@ -307,26 +308,24 @@ export const ComercialApuSuite: React.FC = () => {
             </div>
             <div>
               <label className="text-[11px] font-semibold text-[#D1D5DB] block mb-1">Cliente (terceros)</label>
-              <select
+              <CreatableSelect
                 value={newOppTerceroId}
-                onChange={(e) => setNewOppTerceroId(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-[#181A1F] text-xs text-[#FFFFFF] focus:outline-none"
-                required
-              >
-                <option value="">Seleccionar tercero...</option>
-                {partners.map((p) => (
-                  <option key={p.id} value={p.id}>{p.name}</option>
-                ))}
-              </select>
+                onChange={(val) => setNewOppTerceroId(val)}
+                options={partners.map((p: any) => ({
+                  id: p.id,
+                  name: String(p.nombre || p.razonSocial || p.name || p.id),
+                }))}
+                placeholder="Seleccionar tercero..."
+                allowCustomText={false}
+                inputClassName="bg-[#323846]"
+              />
             </div>
             <div>
               <label className="text-[11px] font-semibold text-[#D1D5DB] block mb-1">Responsable (colaboradores)</label>
-              <select
+              <CreatableSelect
                 value={newOppResponsableId}
-                onChange={(e) => setNewOppResponsableId(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-[#181A1F] text-xs text-[#FFFFFF] focus:outline-none"
-              >
-                {(() => {
+                onChange={(val) => setNewOppResponsableId(val)}
+                options={(() => {
                   const comerciales = employees.filter((emp) => {
                     const txt = `${emp.department || ''} ${(emp as any).area || ''} ${emp.role || ''} ${(emp as any).cargo || ''}`
                       .normalize('NFD')
@@ -335,11 +334,12 @@ export const ComercialApuSuite: React.FC = () => {
                     return txt.includes('comercial') || txt.includes('ventas');
                   });
                   const list = comerciales.length > 0 ? comerciales : employees;
-                  return list.map((emp) => (
-                    <option key={emp.id} value={emp.id}>{emp.name}</option>
-                  ));
+                  return list.map((emp) => ({ id: emp.id, name: emp.name }));
                 })()}
-              </select>
+                placeholder="Seleccionar responsable..."
+                allowCustomText={false}
+                inputClassName="bg-[#323846]"
+              />
             </div>
             <div>
               <label className="text-[11px] font-semibold text-[#D1D5DB] block mb-1">Valor Estimado (COP)</label>
@@ -371,7 +371,9 @@ export const ComercialApuSuite: React.FC = () => {
                 </div>
                 <div className="text-sm font-bold text-[#FFFFFF]">{opp.titulo}</div>
                 <div className="text-xs text-[#D1D5DB]">{getTerceroNombre(opp.terceroId)}</div>
-                <div className="text-xs text-[#9CA3AF]">Responsable: {getColabNombre(opp.responsableId)}</div>
+                <div className="text-xs text-[#9CA3AF]">
+                  Responsable: {(opp as any).responsableNombre || (opp as any).assignedOwnerName || getColabNombre(opp.responsableId || (opp as any).assignedOwnerId)}
+                </div>
                 <div className="text-sm font-bold text-[#FFFFFF]">{formatCOP(opp.valorEstimadoCOP)}</div>
                 <div className="flex flex-wrap gap-2 pt-1">
                   <button
@@ -400,7 +402,7 @@ export const ComercialApuSuite: React.FC = () => {
       {/* 2. CONSTRUCTOR DE PRESUPUESTOS APU / AIU */}
       {subTab === 'apu' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          <div className="lg:col-span-2 bg-[#21252B] p-4 rounded-2xl space-y-4">
+          <div className="lg:col-span-2 min-w-0 overflow-hidden bg-[#21252B] p-4 rounded-2xl space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold text-[#FFFFFF]">
                 {activeApu ? `${activeApu.codigo} — ${activeApu.titulo}` : 'Selecciona o crea un presupuesto desde Pipeline'}
@@ -415,56 +417,57 @@ export const ComercialApuSuite: React.FC = () => {
                       <span>{it.codigo} {it.descripcion} ({it.cantidad} {it.unidad})</span>
                       <span>{formatCOP(it.valorTotal)}</span>
                     </div>
-                    <div className="flex flex-wrap gap-2">
-                      <select
-                        onChange={(e) => {
-                          const prod = products.find((p) => p.id === e.target.value);
-                          if (!prod) return;
-                          const nextCaps = JSON.parse(JSON.stringify(activeApu.capitulos)) as CapituloApu[];
-                          nextCaps[cIdx].items[iIdx].insumos.push({
-                            tipo: 'material',
-                            referenciaId: prod.id,
-                            descripcion: prod.name,
-                            unidad: prod.unit || 'und',
-                            rendimiento: 1,
-                            valorUnitario: Number((prod as any).unitCost || (prod as any).cost || 0),
-                            subtotal: Number((prod as any).unitCost || (prod as any).cost || 0),
-                          });
-                          void handleUpdateApu(nextCaps, activeApu.administracionPct, activeApu.imprevistosPct, activeApu.utilidadPct, activeApu.modalidadIva);
-                          e.target.value = '';
-                        }}
-                        className="px-2.5 py-1.5 rounded-lg bg-[#181A1F] text-[11px] text-[#D1D5DB]"
-                      >
-                        <option value="">+ Agregar Material (productos)</option>
-                        {products.slice(0, 80).map((p) => (
-                          <option key={p.id} value={p.id}>{p.sku} — {p.name} ({formatCOP((p as any).unitCost || (p as any).cost || 0)})</option>
-                        ))}
-                      </select>
-                      <select
-                        onChange={(e) => {
-                          const pos = jobPositions.find((j) => j.id === e.target.value);
-                          if (!pos) return;
-                          const nextCaps = JSON.parse(JSON.stringify(activeApu.capitulos)) as CapituloApu[];
-                          const rate = Math.round((((pos as any).baseSalaryCOP || (pos as any).baseSalary || 1200000) * 1.52) / 210);
-                          nextCaps[cIdx].items[iIdx].insumos.push({
-                            tipo: 'mano_obra',
-                            referenciaId: pos.id,
-                            descripcion: pos.title,
-                            unidad: 'h',
-                            rendimiento: 1,
-                            valorUnitario: rate,
-                            subtotal: rate,
-                          });
-                          void handleUpdateApu(nextCaps, activeApu.administracionPct, activeApu.imprevistosPct, activeApu.utilidadPct, activeApu.modalidadIva);
-                          e.target.value = '';
-                        }}
-                        className="px-2.5 py-1.5 rounded-lg bg-[#181A1F] text-[11px] text-[#D1D5DB]"
-                      >
-                        <option value="">+ Agregar Mano de Obra (cargos)</option>
-                        {jobPositions.map((j) => (
-                          <option key={j.id} value={j.id}>{j.title}</option>
-                        ))}
-                      </select>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 min-w-0">
+                      <div className="min-w-0">
+                        <CreatableSelect
+                          value=""
+                          onChange={(val) => {
+                            const prod = products.find((p) => p.id === val);
+                            if (!prod) return;
+                            const nextCaps = JSON.parse(JSON.stringify(activeApu.capitulos)) as CapituloApu[];
+                            nextCaps[cIdx].items[iIdx].insumos.push({
+                              tipo: 'material',
+                              referenciaId: prod.id,
+                              descripcion: prod.name,
+                              unidad: prod.unit || 'und',
+                              rendimiento: 1,
+                              valorUnitario: Number((prod as any).unitCost || (prod as any).cost || 0),
+                              subtotal: Number((prod as any).unitCost || (prod as any).cost || 0),
+                            });
+                            void handleUpdateApu(nextCaps, activeApu.administracionPct, activeApu.imprevistosPct, activeApu.utilidadPct, activeApu.modalidadIva);
+                          }}
+                          options={products.slice(0, 80).map((p) => ({
+                            id: p.id,
+                            name: `${p.sku} — ${p.name} (${formatCOP(Number((p as any).unitCost || (p as any).cost || 0))})`,
+                          }))}
+                          placeholder="+ Agregar Material (productos)"
+                          inputClassName="bg-[#323846]"
+                        />
+                      </div>
+                      <div className="min-w-0">
+                        <CreatableSelect
+                          value=""
+                          onChange={(val) => {
+                            const pos = jobPositions.find((j) => j.id === val);
+                            if (!pos) return;
+                            const nextCaps = JSON.parse(JSON.stringify(activeApu.capitulos)) as CapituloApu[];
+                            const rate = Math.round((((pos as any).baseSalaryCOP || (pos as any).baseSalary || 1200000) * 1.52) / 210);
+                            nextCaps[cIdx].items[iIdx].insumos.push({
+                              tipo: 'mano_obra',
+                              referenciaId: pos.id,
+                              descripcion: pos.title,
+                              unidad: 'h',
+                              rendimiento: 1,
+                              valorUnitario: rate,
+                              subtotal: rate,
+                            });
+                            void handleUpdateApu(nextCaps, activeApu.administracionPct, activeApu.imprevistosPct, activeApu.utilidadPct, activeApu.modalidadIva);
+                          }}
+                          options={jobPositions.map((j) => ({ id: j.id, name: j.title }))}
+                          placeholder="+ Agregar Mano de Obra (cargos)"
+                          inputClassName="bg-[#323846]"
+                        />
+                      </div>
                     </div>
                     {it.insumos.map((ins, insIdx) => (
                       <div key={insIdx} className="flex items-center justify-between text-[11px] text-[#D1D5DB] bg-[#181A1F] px-2.5 py-1.5 rounded-lg">
@@ -530,15 +533,17 @@ export const ComercialApuSuite: React.FC = () => {
               </div>
               <div>
                 <label className="text-[11px] text-[#9CA3AF] block mb-1">Modalidad IVA</label>
-                <select
+                <CreatableSelect
                   value={activeApu.modalidadIva}
-                  onChange={(e) => void handleUpdateApu(activeApu.capitulos, activeApu.administracionPct, activeApu.imprevistosPct, activeApu.utilidadPct, e.target.value as ModalidadIvaApu)}
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#181A1F] text-xs text-[#FFFFFF]"
-                >
-                  <option value="sobre_utilidad_aiu">Sobre Utilidad AIU (19%)</option>
-                  <option value="iva_general_19">IVA General (19%)</option>
-                  <option value="exento">Exento (0%)</option>
-                </select>
+                  onChange={(val) => void handleUpdateApu(activeApu.capitulos, activeApu.administracionPct, activeApu.imprevistosPct, activeApu.utilidadPct, val as ModalidadIvaApu)}
+                  options={[
+                    { id: 'sobre_utilidad_aiu', name: 'Sobre Utilidad AIU (19%)' },
+                    { id: 'iva_general_19', name: 'IVA General (19%)' },
+                    { id: 'exento', name: 'Exento (0%)' },
+                  ]}
+                  allowCustomText={false}
+                  inputClassName="bg-[#323846]"
+                />
               </div>
               <div className="flex justify-between text-xs pt-2 border-t border-white/10">
                 <span className="text-[#D1D5DB]">IVA</span>
@@ -609,7 +614,17 @@ export const ComercialApuSuite: React.FC = () => {
                   )}
                 </div>
               </div>
-              <div className="bg-[#181A1F] p-4 rounded-xl text-xs space-y-2">
+              <div id="printable-proposal-sheet" className="bg-[#181A1F] p-4 rounded-xl text-xs space-y-3">
+                <div className="flex items-start justify-between border-b border-white/10 pb-2">
+                  <div>
+                    <div className="font-black text-sm tracking-wide text-[#38BDF8]">INTECKNO INGENIERÍA S.A.S.</div>
+                    <div className="text-[11px] text-[#9CA3AF]">Propuesta Comercial: {activeProp.codigo} ({activeProp.etiquetaVersion})</div>
+                  </div>
+                  <div className="text-right text-[11px] text-[#9CA3AF]">
+                    <div>Cliente: {getTerceroNombre(activeProp.terceroId)}</div>
+                    <div>Estado: {activeProp.estado}</div>
+                  </div>
+                </div>
                 <div className="font-bold text-[#93C5FD]">Alcance Técnico</div>
                 <p className="text-[#D1D5DB]">{activeProp.alcanceTecnico}</p>
                 <div className="flex justify-between pt-2 border-t border-white/10 font-bold text-sm">
