@@ -1,3 +1,6 @@
+import { doc, deleteDoc } from 'firebase/firestore';
+import { getFirebaseDb } from '../../services/firebaseClient';
+import { COLECCIONES_V3 } from '../../services/spanishSchemaV3';
 import { getStoredTRM } from '../../services/trmService';
 
 const safeLower = (v: unknown): string =>
@@ -192,6 +195,10 @@ export function createCommercialActions(deps: ErpSliceDeps) {
         });
       }
       deleteGranularDoc(GRANULAR_COLLECTIONS.opportunities, id).catch((err) => reportSyncError('commercialSlice', err));
+      const db = getFirebaseDb();
+      if (db) {
+        deleteDoc(doc(db, COLECCIONES_V3.oportunidades, id)).catch((err) => reportSyncError('commercialSlice', err));
+      }
       deps.setState((prev) => ({
         ...prev,
         opportunities: prev.opportunities.filter((o) => o.id !== id),

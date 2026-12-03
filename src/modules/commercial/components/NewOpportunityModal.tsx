@@ -335,19 +335,27 @@ export const NewOpportunityModal: React.FC<NewOpportunityModalProps> = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-start">
-              <div>
-                <label className="text-xs font-bold text-gray-700 mb-1 min-h-[22px] flex items-center">Moneda</label>
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
+              <div className="md:col-span-5">
+                <label className="block text-xs font-semibold text-neutral-300 mb-1.5 whitespace-nowrap">
+                  Moneda
+                </label>
                 <CreatableSelect
                   options={currencyCatalog.map((c) => {
                     const code = String(c.code || c.id).toUpperCase();
-                    const rawName = String(c.name || code).trim();
-                    const cleanedName = rawName.toUpperCase().startsWith(code)
-                      ? rawName.slice(code.length).replace(/^[\s\-—(:]+/, '').replace(/\)$/, '').trim()
-                      : rawName;
+                    const CURRENCY_LABELS: Record<string, string> = {
+                      COP: 'COP ($) — Peso Colombiano',
+                      USD: 'USD ($) — Dólar Estadounidense',
+                      EUR: 'EUR (€) — Euro',
+                      BOB: 'BOB (Bs) — Boliviano',
+                      BRL: 'BRL (R$) — Real Brasileño',
+                      PEN: 'PEN (S/) — Sol Peruano',
+                      CLP: 'CLP ($) — Peso Chileno',
+                      MXN: 'MXN ($) — Peso Mexicano',
+                    };
                     return {
                       id: code,
-                      name: cleanedName ? `${code} — ${cleanedName}` : code,
+                      name: CURRENCY_LABELS[code] || `${code} — ${String(c.name || code).trim()}`,
                     };
                   })}
                   value={oppForm.currency || 'COP'}
@@ -363,24 +371,13 @@ export const NewOpportunityModal: React.FC<NewOpportunityModalProps> = ({
                     });
                   }}
                   placeholder="Moneda..."
+                  inputClassName="bg-[#323846] h-11"
                 />
               </div>
 
-              <div>
-                <label className="text-xs font-bold text-gray-700 mb-1 min-h-[22px] flex items-center justify-between gap-2">
-                  <span>Valor ({oppForm.currency || 'COP'})</span>
-                  <span className="text-[10px] text-sky-400 font-medium truncate">
-                    {(() => {
-                      const curr = (oppForm.currency || 'COP').toUpperCase();
-                      if (curr === 'COP') return 'Moneda base COP';
-                      const { copEquivalent, rateToCop } = convertAmountWithRates(
-                        oppForm.estimatedValue || 0,
-                        curr,
-                        fxRates
-                      );
-                      return `≈ $ ${copEquivalent.toLocaleString('es-CO', { maximumFractionDigits: 0 })} COP · Tasa hoy: 1 ${curr} = $${rateToCop.toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} COP`;
-                    })()}
-                  </span>
+              <div className="md:col-span-4">
+                <label className="block text-xs font-semibold text-neutral-300 mb-1.5 whitespace-nowrap">
+                  Valor ({oppForm.currency || 'COP'})
                 </label>
                 <input
                   type="number"
@@ -401,12 +398,12 @@ export const NewOpportunityModal: React.FC<NewOpportunityModalProps> = ({
                       estimatedValueUSD: usdEquivalent,
                     });
                   }}
-                  className="w-full text-xs p-2.5 rounded-xl bg-slate-100 text-gray-800 font-semibold focus:bg-white focus:outline-hidden"
+                  className="w-full h-11 text-xs px-3 rounded-xl bg-[#323846] hover:bg-[#3A4152] text-white placeholder-neutral-400 font-semibold focus:outline-hidden"
                 />
               </div>
 
-              <div>
-                <label className="text-xs font-bold text-gray-700 mb-1 min-h-[22px] flex items-center">
+              <div className="md:col-span-3">
+                <label className="block text-xs font-semibold text-neutral-300 mb-1.5 whitespace-nowrap">
                   Fecha Estimada de Cierre
                 </label>
                 <input
@@ -414,8 +411,38 @@ export const NewOpportunityModal: React.FC<NewOpportunityModalProps> = ({
                   required
                   value={oppForm.expectedCloseDate}
                   onChange={(e) => setOppForm({ ...oppForm, expectedCloseDate: e.target.value })}
-                  className="w-full text-xs p-2.5 rounded-xl bg-slate-100 text-gray-800 focus:bg-white focus:outline-hidden"
+                  className="w-full h-11 text-xs px-3 rounded-xl bg-[#323846] hover:bg-[#3A4152] text-white placeholder-neutral-400 focus:outline-hidden"
                 />
+              </div>
+
+              <div className="md:col-span-12 text-xs text-sky-400 flex flex-wrap items-center justify-between gap-2 bg-[#1E222B] rounded-xl px-3.5 py-2">
+                {(() => {
+                  const curr = (oppForm.currency || 'COP').toUpperCase();
+                  if (curr === 'COP') {
+                    return <span>Moneda base del ERP: Peso Colombiano (COP)</span>;
+                  }
+                  const { copEquivalent, rateToCop } = convertAmountWithRates(
+                    oppForm.estimatedValue || 0,
+                    curr,
+                    fxRates
+                  );
+                  return (
+                    <>
+                      <span>
+                        Equivalente estimado: ${' '}
+                        {copEquivalent.toLocaleString('es-CO', { maximumFractionDigits: 0 })} COP
+                      </span>
+                      <span>
+                        Tasa vigente: 1 {curr} = ${' '}
+                        {rateToCop.toLocaleString('es-CO', {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        })}{' '}
+                        COP
+                      </span>
+                    </>
+                  );
+                })()}
               </div>
             </div>
 

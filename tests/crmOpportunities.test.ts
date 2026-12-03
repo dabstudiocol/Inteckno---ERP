@@ -90,6 +90,7 @@ describe('CRM Pipeline de Oportunidades (SSOT V3)', () => {
     expect('stage' in payload).toBe(false);
     expect('estimatedValue' in payload).toBe(false);
     expect('clientName' in payload).toBe(false);
+    expect('activities' in payload).toBe(false);
     expect(JSON.stringify(payload)).not.toContain('undefined');
   });
 
