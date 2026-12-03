@@ -615,6 +615,7 @@ export function buildApuProjectPayload(
     offerBudget,
     projectItems,
     costMatrix,
+    partidasCosto: [],
     actualizadoEn: now,
   });
 

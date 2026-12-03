@@ -1,4 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { collection, getDocs, query, where } from 'firebase/firestore';
+import { getFirebaseDb } from '../../../../core/services/firebaseClient';
+import { COLECCIONES_V3 } from '../../../../core/services/spanishSchemaV3';
+import { sincronizarApuHaciaProyecto, type PresupuestoApu } from '../../../../core/services/apuEngine';
 import {
   FileSpreadsheet,
   Folder,
@@ -453,6 +457,44 @@ export const TabCostosPresupuesto: React.FC<TabCostosPresupuestoProps> = ({
           onUpdateItemValue={handleUpdateOfferBudgetValue}
           onToggleProfitIva={handleToggleOfferProfitIva}
           onUpdateProfit={handleUpdateOfferProfit}
+          onSyncFromApu={async () => {
+            try {
+              const db = getFirebaseDb();
+              if (!db) {
+                notify('warning', 'Sin conexión', 'No hay conexión activa con Firestore.');
+                return;
+              }
+              const oppId = (project as any).oportunidadId || (project as any).opportunityId || '';
+              let apuSnap = oppId
+                ? await getDocs(query(collection(db, COLECCIONES_V3.presupuestosApu), where('oportunidadId', '==', oppId)))
+                : null;
+              if (!apuSnap || apuSnap.empty) {
+                apuSnap = await getDocs(query(collection(db, COLECCIONES_V3.presupuestosApu), where('proyectoId', '==', project.id)));
+              }
+              if (!apuSnap || apuSnap.empty) {
+                notify('warning', 'APU no encontrado', 'No se encontró un presupuesto APU vinculado a este proyecto.');
+                return;
+              }
+              const apuDocs = apuSnap.docs
+                .map((d) => ({ id: d.id, ...(d.data() as any) } as PresupuestoApu))
+                .sort((a, b) => String(b.actualizadoEn || '').localeCompare(String(a.actualizadoEn || '')));
+              const apu = apuDocs[0];
+              let opp: any = null;
+              if (apu.oportunidadId) {
+                const oppSnap = await getDocs(query(collection(db, COLECCIONES_V3.oportunidades), where('id', '==', apu.oportunidadId)));
+                if (!oppSnap.empty) opp = { id: oppSnap.docs[0].id, ...oppSnap.docs[0].data() };
+              }
+              const payload = await sincronizarApuHaciaProyecto(project.id, opp, apu);
+              onUpdateProject(payload.proyectoPatch as any);
+              notify(
+                'success',
+                'Presupuesto sincronizado',
+                `Presupuesto sincronizado desde APU ($ ${Number(payload.proyectoPatch.presupuestoPlanificado || 0).toLocaleString('es-CO')})`
+              );
+            } catch (err: any) {
+              notify('urgent', 'Error al sincronizar APU', err?.message || 'No se pudo sincronizar el presupuesto desde APU.');
+            }
+          }}
         />
       ) : (
         <CostMatrixTables
