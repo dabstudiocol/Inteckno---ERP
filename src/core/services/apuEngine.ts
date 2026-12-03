@@ -1,4 +1,4 @@
-import { doc, setDoc } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDocs, setDoc } from 'firebase/firestore';
 import { getFirebaseDb } from './firebaseClient';
 import { COLECCIONES_V3, SUBCOLECCIONES_PROYECTO_V3 } from './spanishSchemaV3';
 
@@ -637,6 +637,14 @@ export async function sincronizarApuHaciaProyecto(
   const payload = buildApuProjectPayload(proyectoId, oportunidad, apu, propuesta);
   const db = getFirebaseDb();
   if (db) {
+    const [oldPartidas, oldMateriales] = await Promise.all([
+      getDocs(collection(db, COLECCIONES_V3.proyectos, proyectoId, SUBCOLECCIONES_PROYECTO_V3.partidasCosto)),
+      getDocs(collection(db, COLECCIONES_V3.proyectos, proyectoId, SUBCOLECCIONES_PROYECTO_V3.listaMateriales)),
+    ]);
+    await Promise.all([
+      ...oldPartidas.docs.map((d) => deleteDoc(d.ref)),
+      ...oldMateriales.docs.map((d) => deleteDoc(d.ref)),
+    ]);
     await setDoc(doc(db, COLECCIONES_V3.proyectos, proyectoId), payload.proyectoPatch, { merge: true });
     await Promise.all([
       ...payload.partidasCosto.map((p) =>

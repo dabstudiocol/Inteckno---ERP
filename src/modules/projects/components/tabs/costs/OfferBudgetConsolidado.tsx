@@ -67,7 +67,7 @@ export const OfferBudgetConsolidado: React.FC<OfferBudgetConsolidadoProps> = ({
             <col />
             <col className="w-32" />
             <col className="w-56" />
-            <col className="w-20" />
+            <col className="w-24" />
           </colgroup>
           <thead>
             <tr className="bg-[#0B1E38] text-white border-b border-slate-200 text-[10px] font-bold uppercase tracking-wider">
@@ -75,7 +75,7 @@ export const OfferBudgetConsolidado: React.FC<OfferBudgetConsolidadoProps> = ({
               <th className="py-3 px-4">Descripción</th>
               <th className="py-3 px-3 text-center">¿Aplica IVA?</th>
               <th className="py-3 px-4 text-right">Valor Presupuestado</th>
-              <th className="py-3 px-3 text-center">Acciones</th>
+              <th className="py-3 pr-4 pl-2 text-right min-w-[96px]">Acciones</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 font-sans">
