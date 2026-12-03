@@ -201,6 +201,7 @@ export function createProjectsActions(deps: ErpSliceDeps) {
           getDocs(collection(db, COLECCIONES_V3.proyectos, id, SUBCOLECCIONES_PROYECTO_V3.partidasCosto)).then((snap) =>
             Promise.all(snap.docs.map((d) => deleteDoc(d.ref)))
           ),
+          deleteDoc(doc(db, COLECCIONES_V3.proyectos, id)),
           getDocs(query(collection(db, COLECCIONES_V3.contratos), where('proyectoId', '==', id))).then((snap) =>
             Promise.all(
               snap.docs.map((d) =>

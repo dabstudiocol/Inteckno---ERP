@@ -4,6 +4,7 @@ import { Project, WBSTask } from '../../../../types';
 import { formatCOP } from '../../../../core/services/trmService';
 import { calculateProjectFinancials } from '../../../../core/services/projectFinancialEngine';
 import { CreatableSelect } from '../../../../components/common/CreatableSelect';
+import { formatProjectStatus } from '../../ProjectsModule';
 
 interface ProjectsTableViewProps {
   filteredProjects: Project[];
@@ -102,7 +103,7 @@ export const ProjectsTableView: React.FC<ProjectsTableViewProps> = ({
                         proj.status === 'cancelled' ? 'Cancelado' :
                         proj.status === 'completed' ? 'Cerrado / Finalizado' :
                         proj.status === 'archived' ? 'Archivado' :
-                        proj.status
+                        formatProjectStatus(proj.status || (proj as any).estado)
                       }
                       onChange={(val) => {
                         if (val === 'En ejecución') onUpdateProjectStatus(proj.id, 'active');
