@@ -8,6 +8,7 @@ import {
   Layers,
   Plus,
   Printer,
+  RefreshCw,
   Rocket,
   Trash2,
 } from 'lucide-react';
@@ -23,6 +24,7 @@ import {
   calcularPresupuestoApu,
   desplegarProyectoDesdeContrato,
   generarPropuestaDesdeApu,
+  sincronizarApuHaciaProyecto,
   type CapituloApu,
   type ContratoComercial,
   type ModalidadIvaApu,
@@ -37,7 +39,7 @@ const formatCOP = (v: number) =>
   new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(Number(v) || 0);
 
 export const ComercialApuSuite: React.FC = () => {
-  const { partners, employees, products, jobPositions, projects, currentUser, navigateWithContext, notify } = useErp();
+  const { partners, employees, products, jobPositions, projects, currentUser, navigateWithContext, notify, updateProject } = useErp();
   const [subTab, setSubTab] = useState<SubTab>('pipeline');
   const [oportunidades, setOportunidades] = useState<any[]>([]);
   const [presupuestos, setPresupuestos] = useState<PresupuestoApu[]>([]);
@@ -982,6 +984,26 @@ export const ComercialApuSuite: React.FC = () => {
               >
                 Generar Propuesta Versionada
               </button>
+              {(() => {
+                const oppVinculada = oportunidades.find((o) => o.id === activeApu.oportunidadId);
+                const linkedProjectId =
+                  oppVinculada?.awardedProjectId ||
+                  contratos.find((c) => c.oportunidadId === activeApu.oportunidadId && c.proyectoId)?.proyectoId;
+                if (!linkedProjectId) return null;
+                return (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const synced = await sincronizarApuHaciaProyecto(linkedProjectId, oppVinculada, activeApu);
+                      updateProject(linkedProjectId, synced.proyectoPatch as any);
+                      notify('success', 'Presupuesto Sincronizado', `Se volcó el APU/AIU hacia ${linkedProjectId}.`);
+                    }}
+                    className="w-full py-2.5 bg-[#0284C7] hover:bg-[#0369A1] text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <RefreshCw size={13} /> Sincronizar Presupuesto con Proyecto {linkedProjectId}
+                  </button>
+                );
+              })()}
             </div>
           )}
         </div>

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  buildApuProjectPayload,
   calcularCostoHoraColaborador,
   calcularPresupuestoApu,
   generarPropuestaDesdeApu,
@@ -384,5 +385,86 @@ describe('Fase 11 — Motor Comercial APU/AIU, Propuestas Versionadas, Contratos
     expect(resB.costoDirectoTotal).toBe(304000);
     expect(resB.valorUtilidad).toBe(30400);
     expect(resB.valorIva).toBe(5776);
+  });
+
+  it('(j) buildApuProjectPayload genera Consolidado de Oferta, Carpetas ITEM & Costos, presupuestoPlanificado y responsableNombre sin undefined', () => {
+    const apu = calcularPresupuestoApu({
+      capitulos: [
+        {
+          id: 'CAP-01',
+          codigo: '01',
+          nombre: 'Suministros y Mano de Obra Técnica',
+          items: [
+            {
+              id: 'IT-01',
+              codigo: '1.1',
+              descripcion: 'Inspección MRT',
+              unidad: 'gl',
+              cantidad: 1,
+              valorUnitario: 0,
+              valorTotal: 0,
+              insumos: [
+                {
+                  tipo: 'mano_obra',
+                  cargoId: 'CAR-1',
+                  cargoNombre: 'Técnico Especialista STC',
+                  colaboradorId: 'COL-1',
+                  colaboradorNombre: 'Carlos Pérez',
+                  descripcion: 'Técnico Especialista STC',
+                  unidad: 'h',
+                  rendimiento: 10,
+                  valorUnitario: 15200,
+                  subtotal: 0,
+                },
+              ],
+            },
+          ],
+        },
+      ],
+      administracionPct: 10,
+      imprevistosPct: 5,
+      utilidadPct: 10,
+      modalidadIva: 'sobre_utilidad_aiu',
+      ivaPct: 19,
+    });
+
+    const fullApu: PresupuestoApu = {
+      ...apu,
+      id: 'APU-2026-001',
+      codigo: 'APU-2026-001',
+      oportunidadId: 'OPP-2026-003',
+      terceroId: 'TER-001',
+      responsableId: 'COL-99',
+      titulo: 'Inspección Cable',
+      moneda: 'COP',
+      trmAplicada: 4000,
+      estado: 'aprobado',
+      administracionPct: 10,
+      imprevistosPct: 5,
+      utilidadPct: 10,
+      modalidadIva: 'sobre_utilidad_aiu',
+      ivaPct: 19,
+      creadoEn: '2026-12-03T00:00:00Z',
+      actualizadoEn: '2026-12-03T00:00:00Z',
+    };
+
+    const opp = {
+      id: 'OPP-2026-003',
+      terceroId: 'TER-001',
+      clienteNombre: 'EMPRESA PRUEBA',
+      responsableId: 'COL-99',
+      responsableNombre: 'David Hurtado',
+    };
+
+    const res = buildApuProjectPayload('PRY-2026-002', opp, fullApu);
+    expect(res.proyectoPatch.presupuestoPlanificado).toBe(fullApu.valorTotalOferta);
+    expect(res.proyectoPatch.responsableNombre).toBe('David Hurtado');
+    expect(res.offerBudget.items.length).toBe(3); // Partida + Admin + Imprevistos
+    expect(res.offerBudget.totalBudgetedProfit).toBe(fullApu.valorUtilidad);
+    expect(res.projectItems.length).toBe(1);
+    expect(res.projectItems[0].name).toBe('Suministros y Mano de Obra Técnica');
+    expect(res.costMatrix.length).toBe(1);
+    expect(res.costMatrix[0].colaboradorNombre).toBe('Carlos Pérez');
+    expect(JSON.stringify(res)).not.toContain('undefined');
   });
 });

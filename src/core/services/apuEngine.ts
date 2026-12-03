@@ -1,3 +1,7 @@
+import { doc, setDoc } from 'firebase/firestore';
+import { getFirebaseDb } from './firebaseClient';
+import { COLECCIONES_V3, SUBCOLECCIONES_PROYECTO_V3 } from './spanishSchemaV3';
+
 export type TipoInsumoApu = 'material' | 'mano_obra' | 'equipo_herramienta' | 'subcontrato';
 export type ModalidadIvaApu = 'sobre_utilidad_aiu' | 'iva_general_19' | 'exento';
 
@@ -400,4 +404,244 @@ export function desplegarProyectoDesdeContrato(
   });
 
   return { proyecto, partidasCosto, listaMateriales, staffingInicial };
+}
+
+const stripUndefinedDeep = <T>(obj: T): T => JSON.parse(JSON.stringify(obj));
+
+export function buildApuProjectPayload(
+  proyectoId: string,
+  oportunidad: any,
+  apu: PresupuestoApu,
+  propuesta?: PropuestaComercial | null
+) {
+  const now = new Date().toISOString();
+  const responsableId = oportunidad?.responsableId || apu.responsableId || '';
+  const responsableNombre = oportunidad?.responsableNombre || oportunidad?.ownerName || '';
+  const terceroId = oportunidad?.terceroId || oportunidad?.clientId || apu.terceroId || '';
+  const clienteNombre = oportunidad?.clienteNombre || oportunidad?.clientName || '';
+  const hasIvaItems = apu.modalidadIva === 'iva_general_19';
+  const profitHasIva = apu.modalidadIva !== 'exento';
+
+  const offerItems: Array<{
+    id: string;
+    category: string;
+    description: string;
+    budgetPlanned: number;
+    hasIva: boolean;
+  }> = [];
+
+  const projectItems: Array<{
+    id: string;
+    code: string;
+    name: string;
+    description: string;
+    createdAt: string;
+  }> = [];
+
+  const costMatrix: Array<{
+    id: string;
+    itemId: string;
+    itemCode: string;
+    costType: 'directo' | 'indirecto';
+    category: string;
+    concept: string;
+    unit: string;
+    quantity: number;
+    unitCost: number;
+    plannedTotal: number;
+    budgetedCost: number;
+    actualCost: number;
+    hasIva: boolean;
+    ivaAmount: number;
+    grandTotal: number;
+    cargoId?: string;
+    cargoNombre?: string;
+    colaboradorId?: string;
+    colaboradorNombre?: string;
+  }> = [];
+
+  const partidasCosto: Array<{
+    id: string;
+    proyectoId: string;
+    codigo: string;
+    nombre: string;
+    presupuestoBase: number;
+    costoReal: number;
+  }> = [];
+
+  const listaMateriales: Array<{
+    id: string;
+    proyectoId: string;
+    productoId?: string;
+    descripcion: string;
+    unidad: string;
+    cantidadRequerida: number;
+    valorUnitario: number;
+  }> = [];
+
+  let matSeq = 1;
+  let costSeq = 1;
+
+  (apu.capitulos || []).forEach((cap, capIdx) => {
+    const folderId = cap.id || `ITEM-${capIdx + 1}`;
+    const folderCode = cap.codigo || String(capIdx + 1).padStart(2, '0');
+    projectItems.push({
+      id: folderId,
+      code: folderCode,
+      name: cap.nombre,
+      description: `Capítulo APU ${folderCode}: ${cap.nombre}`,
+      createdAt: now,
+    });
+
+    partidasCosto.push({
+      id: `PTO-${String(capIdx + 1).padStart(3, '0')}`,
+      proyectoId,
+      codigo: folderCode,
+      nombre: cap.nombre,
+      presupuestoBase: round2((cap.items || []).reduce((acc, it) => acc + (Number(it.valorTotal) || 0), 0)),
+      costoReal: 0,
+    });
+
+    (cap.items || []).forEach((it) => {
+      offerItems.push({
+        id: it.id || `OFR-${offerItems.length + 1}`,
+        category: 'Partida APU',
+        description: `${it.codigo ? `${it.codigo} · ` : ''}${it.descripcion} (${it.cantidad} ${it.unidad})`,
+        budgetPlanned: round2(it.valorTotal),
+        hasIva: hasIvaItems,
+      });
+
+      (it.insumos || []).forEach((ins) => {
+        const qty = round2((Number(ins.rendimiento) || 0) * (Number(it.cantidad) || 1));
+        const unitCost = round2(ins.valorUnitario);
+        const plannedTotal = round2(qty * unitCost);
+        const isMo = ins.tipo === 'mano_obra';
+        const concept = isMo
+          ? `${ins.cargoNombre || ins.descripcion}${ins.colaboradorNombre ? ` (${ins.colaboradorNombre})` : ''}`
+          : ins.descripcion;
+
+        const cmEntry: any = {
+          id: `CM-${proyectoId}-${costSeq++}`,
+          itemId: folderId,
+          itemCode: folderCode,
+          costType: 'directo' as const,
+          category: isMo ? 'mano_obra_itk' : 'materiales_directos',
+          concept,
+          unit: ins.unidad || (isMo ? 'h' : 'und'),
+          quantity: qty,
+          unitCost,
+          plannedTotal,
+          budgetedCost: plannedTotal,
+          actualCost: 0,
+          hasIva: false,
+          ivaAmount: 0,
+          grandTotal: plannedTotal,
+        };
+        if (ins.cargoId) cmEntry.cargoId = ins.cargoId;
+        if (ins.cargoNombre) cmEntry.cargoNombre = ins.cargoNombre;
+        if (ins.colaboradorId) cmEntry.colaboradorId = ins.colaboradorId;
+        if (ins.colaboradorNombre) cmEntry.colaboradorNombre = ins.colaboradorNombre;
+        costMatrix.push(cmEntry);
+
+        if (ins.tipo === 'material') {
+          const matEntry: any = {
+            id: `EBOM-${String(matSeq++).padStart(3, '0')}`,
+            proyectoId,
+            descripcion: ins.descripcion,
+            unidad: ins.unidad,
+            cantidadRequerida: qty,
+            valorUnitario: unitCost,
+          };
+          if (ins.referenciaId) matEntry.productoId = ins.referenciaId;
+          listaMateriales.push(matEntry);
+        }
+      });
+    });
+  });
+
+  if (apu.valorAdministracion > 0) {
+    offerItems.push({
+      id: 'OFR-AIU-ADM',
+      category: 'AIU · Administración',
+      description: `Administración (${apu.administracionPct}%)`,
+      budgetPlanned: round2(apu.valorAdministracion),
+      hasIva: hasIvaItems,
+    });
+  }
+  if (apu.valorImprevistos > 0) {
+    offerItems.push({
+      id: 'OFR-AIU-IMP',
+      category: 'AIU · Imprevistos',
+      description: `Imprevistos (${apu.imprevistosPct}%)`,
+      budgetPlanned: round2(apu.valorImprevistos),
+      hasIva: hasIvaItems,
+    });
+  }
+
+  const totalBudgetedCost = round2(offerItems.reduce((acc, i) => acc + i.budgetPlanned, 0));
+  const totalBudgetedProfit = round2(apu.valorUtilidad);
+  const subtotal = round2(totalBudgetedCost + totalBudgetedProfit);
+  const offerBudget = {
+    items: offerItems,
+    totalBudgetedCost,
+    totalBudgetedProfit,
+    profitHasIva,
+    subtotal,
+    ivaAmount: round2(apu.valorIva),
+    grandTotalOffer: round2(apu.valorTotalOferta),
+  };
+
+  const proyectoPatch = stripUndefinedDeep({
+    presupuestoId: apu.id,
+    propuestaId: propuesta?.id || '',
+    oportunidadId: oportunidad?.id || apu.oportunidadId || '',
+    terceroId,
+    clientId: terceroId,
+    clienteNombre,
+    clientName: clienteNombre,
+    responsableId,
+    leaderId: responsableId,
+    responsableNombre,
+    leaderName: responsableNombre,
+    presupuestoPlanificado: round2(apu.valorTotalOferta),
+    presupuesto: round2(apu.valorTotalOferta),
+    budgetPV: round2(apu.valorTotalOferta),
+    contractAmount: round2(apu.valorTotalOferta),
+    presupuestoCostoDirecto: round2(apu.costoDirectoTotal),
+    offerBudget,
+    projectItems,
+    costMatrix,
+    actualizadoEn: now,
+  });
+
+  return stripUndefinedDeep({
+    proyectoPatch,
+    offerBudget,
+    projectItems,
+    costMatrix,
+    partidasCosto,
+    listaMateriales,
+  });
+}
+
+export async function sincronizarApuHaciaProyecto(
+  proyectoId: string,
+  oportunidad: any,
+  apu: PresupuestoApu,
+  propuesta?: PropuestaComercial | null
+) {
+  const payload = buildApuProjectPayload(proyectoId, oportunidad, apu, propuesta);
+  const db = getFirebaseDb();
+  if (db) {
+    await setDoc(doc(db, COLECCIONES_V3.proyectos, proyectoId), payload.proyectoPatch, { merge: true });
+    await Promise.all([
+      ...payload.partidasCosto.map((p) =>
+        setDoc(doc(db, COLECCIONES_V3.proyectos, proyectoId, SUBCOLECCIONES_PROYECTO_V3.partidasCosto, p.id), p, { merge: true })
+      ),
+      ...payload.listaMateriales.map((m) =>
+        setDoc(doc(db, COLECCIONES_V3.proyectos, proyectoId, SUBCOLECCIONES_PROYECTO_V3.listaMateriales, m.id), m, { merge: true })
+      ),
+    ]);
+  }
+  return payload;
 }

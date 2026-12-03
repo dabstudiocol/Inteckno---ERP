@@ -21,6 +21,8 @@ import {
   appendReturnToExcelEntradas,
 } from '../../services/m365Sync';
 import { createSystemBackup } from '../../services/backupService';
+import { collection, getDocs, query, where } from 'firebase/firestore';
+import { sincronizarApuHaciaProyecto, type PresupuestoApu } from '../../services/apuEngine';
 import { awardOpportunityAtomic } from '../../services/atomicDomainTransactions';
 import { undoRedoService } from '../../services/undoRedoService';
 import {
@@ -451,6 +453,42 @@ export function createCommercialActions(deps: ErpSliceDeps) {
           (newProject.clientId && (r.entityId === newProject.clientId || r.entityDocument === newProject.clientId)) ||
           (newProject.clientNit && (r.entityId === newProject.clientNit || r.entityDocument === newProject.clientNit))
       )?.id;
+
+      // Sincronizar automáticamente Presupuesto APU/AIU -> Consolidado de Oferta y Carpetas ITEM & Costos
+      const db = getFirebaseDb();
+      if (db) {
+        void (async () => {
+          try {
+            const apuSnap = await getDocs(
+              query(collection(db, COLECCIONES_V3.presupuestosApu), where('oportunidadId', '==', oppId))
+            );
+            if (!apuSnap.empty) {
+              const apuDoc = apuSnap.docs[0];
+              const apuData = { id: apuDoc.id, ...(apuDoc.data() as any) } as PresupuestoApu;
+              const synced = await sincronizarApuHaciaProyecto(projectId, opp, apuData);
+              deps.setState((prev) => ({
+                ...prev,
+                projects: prev.projects.map((p) =>
+                  p.id === projectId
+                    ? {
+                        ...p,
+                        budgetPV: synced.proyectoPatch.budgetPV,
+                        contractAmount: synced.proyectoPatch.contractAmount,
+                        leaderId: synced.proyectoPatch.leaderId || (p as any).leaderId,
+                        leaderName: synced.proyectoPatch.leaderName || (p as any).leaderName,
+                        offerBudget: synced.offerBudget as any,
+                        projectItems: synced.projectItems as any,
+                        costMatrix: synced.costMatrix as any,
+                      }
+                    : p
+                ),
+              }));
+            }
+          } catch {
+            // Silencioso si no hay APU previo
+          }
+        })();
+      }
 
       awardOpportunityAtomic({
         opportunityId: oppId,

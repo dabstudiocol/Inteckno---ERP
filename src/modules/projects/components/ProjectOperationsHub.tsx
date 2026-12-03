@@ -22,8 +22,8 @@ export const ProjectOperationsHub: React.FC<Props> = ({ project }) => {
   ] as const;
 
   return (
-    <div className="space-y-3">
-      <div className="bg-white rounded-2xl border border-slate-200 p-2 flex flex-wrap gap-1.5">
+    <div className="space-y-4">
+      <div className="bg-[#1E222B] rounded-2xl p-2 flex items-center gap-2 overflow-x-auto pb-1 whitespace-nowrap">
         {tabs.map((t) => {
           const Icon = t.icon;
           const active = activeHubTab === t.id;
@@ -32,10 +32,10 @@ export const ProjectOperationsHub: React.FC<Props> = ({ project }) => {
               key={t.id}
               type="button"
               onClick={() => setActiveHubTab(t.id)}
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shrink-0 ${
                 active
-                  ? 'bg-[#0B1E38] text-white shadow-xs'
-                  : 'text-slate-600 hover:bg-slate-100'
+                  ? 'bg-[#0284C7] text-white'
+                  : 'bg-[#323846] hover:bg-[#3A4152] text-neutral-300'
               }`}
             >
               <Icon size={14} />
@@ -47,54 +47,54 @@ export const ProjectOperationsHub: React.FC<Props> = ({ project }) => {
 
       {activeHubTab === 'epc' && <Sprint13ProjectControls project={project} />}
       {activeHubTab === 'ambiental' && (
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 flex flex-wrap items-center justify-between gap-4">
+        <div className="bg-[#1E222B] rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h4 className="text-sm font-extrabold text-[#0B1E38]">Gestión Ambiental SGI — ISO 14001 & RESPEL</h4>
-            <p className="text-xs text-slate-600 mt-1">
+            <h4 className="text-sm font-extrabold text-white">Gestión Ambiental SGI — ISO 14001 & RESPEL</h4>
+            <p className="text-xs text-neutral-400 mt-1">
               Gestiona manifiestos RESPEL, gestores autorizados, huella de carbono y aspectos ambientales del proyecto{' '}
-              <span className="font-bold text-[#00668F]">{project.code}</span> en el Centro Unificado HSEQ.
+              <span className="font-bold text-[#38BDF8]">{project.code}</span> en el Centro Unificado HSEQ.
             </p>
           </div>
           <button
             type="button"
             onClick={() => navigateWithContext('hseq', 'open_environmental', { projectId: project.id })}
-            className="px-4 py-2.5 bg-[#0B1E38] text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0"
+            className="px-4 py-2.5 bg-[#0284C7] hover:bg-[#0369A1] text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0"
           >
             Abrir Ambiental del Proyecto <ArrowUpRight size={14} />
           </button>
         </div>
       )}
       {activeHubTab === 'hseq' && (
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 flex flex-wrap items-center justify-between gap-4">
+        <div className="bg-[#1E222B] rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h4 className="text-sm font-extrabold text-[#0B1E38]">HSEQ, Permisos ARO & Calidad ISO 9001 (NC/CAPA)</h4>
-            <p className="text-xs text-slate-600 mt-1">
+            <h4 className="text-sm font-extrabold text-white">HSEQ, Permisos ARO & Calidad ISO 9001 (NC/CAPA)</h4>
+            <p className="text-xs text-neutral-400 mt-1">
               Administra permisos de alturas, no conformidades, acciones CAPA y auditorías del proyecto{' '}
-              <span className="font-bold text-[#00668F]">{project.code}</span> en el Centro Unificado HSEQ.
+              <span className="font-bold text-[#38BDF8]">{project.code}</span> en el Centro Unificado HSEQ.
             </p>
           </div>
           <button
             type="button"
             onClick={() => navigateWithContext('hseq', 'open_nc', { projectId: project.id })}
-            className="px-4 py-2.5 bg-[#0B1E38] text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0"
+            className="px-4 py-2.5 bg-[#0284C7] hover:bg-[#0369A1] text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0"
           >
             Abrir HSEQ & Calidad <ArrowUpRight size={14} />
           </button>
         </div>
       )}
       {activeHubTab === 'eam' && (
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 flex flex-wrap items-center justify-between gap-4">
+        <div className="bg-[#1E222B] rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h4 className="text-sm font-extrabold text-[#0B1E38]">Gestión Unificada EAM / CMMS, Cables EN 12927 y Metrología</h4>
-            <p className="text-xs text-slate-600 mt-1">
+            <h4 className="text-sm font-extrabold text-white">Gestión Unificada EAM / CMMS, Cables EN 12927 y Metrología</h4>
+            <p className="text-xs text-neutral-400 mt-1">
               Administra activos STC, planes preventivos, órdenes de trabajo e inspecciones de cable del proyecto{' '}
-              <span className="font-bold text-[#00668F]">{project.code}</span> en el módulo unificado de Operaciones EAM.
+              <span className="font-bold text-[#38BDF8]">{project.code}</span> en el módulo unificado de Operaciones EAM.
             </p>
           </div>
           <button
             type="button"
             onClick={() => navigateWithContext('eam-operaciones', 'filter_project', { projectId: project.id })}
-            className="px-4 py-2.5 bg-[#0B1E38] text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0"
+            className="px-4 py-2.5 bg-[#0284C7] hover:bg-[#0369A1] text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0"
           >
             Abrir EAM del Proyecto <ArrowUpRight size={14} />
           </button>
