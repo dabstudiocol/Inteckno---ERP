@@ -194,4 +194,38 @@ describe('Fase 11 — Motor Comercial APU/AIU, Propuestas Versionadas, Contratos
     expect((cleanOpp as any).assignedOwnerId).toBeUndefined();
     expect((cleanOpp as any).clientName).toBeUndefined();
   });
+
+  it('(f) calcula APU/AIU/IVA sin NaN cuando los porcentajes o cantidades están vacíos o undefined', () => {
+    const res = calcularPresupuestoApu({
+      capitulos: [
+        {
+          id: 'CAP-EMPTY',
+          codigo: '01',
+          nombre: 'Capítulo sin cantidades',
+          items: [
+            {
+              id: 'IT-EMPTY',
+              codigo: '1.1',
+              descripcion: 'Ítem vacío',
+              unidad: 'und',
+              cantidad: undefined as unknown as number,
+              valorUnitario: 0,
+              valorTotal: 0,
+              insumos: [],
+            },
+          ],
+        },
+      ],
+      administracionPct: undefined as unknown as number,
+      imprevistosPct: undefined as unknown as number,
+      utilidadPct: undefined as unknown as number,
+      modalidadIva: 'sobre_utilidad_aiu',
+      ivaPct: undefined as unknown as number,
+    });
+
+    expect(Number.isNaN(res.costoDirectoTotal)).toBe(false);
+    expect(Number.isNaN(res.valorIva)).toBe(false);
+    expect(Number.isNaN(res.valorTotalOferta)).toBe(false);
+    expect(res.valorTotalOferta).toBe(0);
+  });
 });
