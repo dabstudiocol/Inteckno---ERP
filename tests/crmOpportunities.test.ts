@@ -38,8 +38,8 @@ describe('CRM Pipeline de Oportunidades (SSOT V3)', () => {
 
     const hydrated = oportunidadFromFirestore('OPO-2026-045', serialized);
     expect(hydrated.id).toBe('OPO-2026-045');
-    expect(hydrated.stage).toBe('economic_offer');
-    expect(hydrated.etapa).toBe('economic_offer');
+    expect(hydrated.stage).toBe('economic_proposal');
+    expect(hydrated.etapa).toBe('economic_proposal');
     expect(hydrated.terceroId).toBe('TER-2002');
     expect(hydrated.clientId).toBe('TER-2002');
     expect(hydrated.clientName).toBe('EMPRESA PRUEBA');
@@ -94,12 +94,12 @@ describe('CRM Pipeline de Oportunidades (SSOT V3)', () => {
     expect(JSON.stringify(payload)).not.toContain('undefined');
   });
 
-  it('normaliza etapas legacy como LEVANTAMIENTO_TECNICO hacia technical_offer y desconocidas a prospecting', () => {
+  it('normaliza etapas legacy como LEVANTAMIENTO_TECNICO hacia technical_proposal y desconocidas a prospecting', () => {
     const legacy = oportunidadFromFirestore('OPO-1', {
       titulo: 'Prueba Etapa',
       etapa: 'LEVANTAMIENTO_TECNICO',
     });
-    expect(legacy.stage).toBe('technical_offer');
+    expect(legacy.stage).toBe('technical_proposal');
 
     const unknown = oportunidadFromFirestore('OPO-2', {
       titulo: 'Prueba Desconocida',
@@ -111,7 +111,7 @@ describe('CRM Pipeline de Oportunidades (SSOT V3)', () => {
       titulo: 'Prueba Cotizacion APU',
       etapa: 'COTIZACION_APU',
     });
-    expect(cotApu.stage).toBe('economic_offer');
+    expect(cotApu.stage).toBe('economic_proposal');
   });
 
   it('formatProjectStatus normaliza estados de proyecto a etiquetas limpias en español', async () => {
