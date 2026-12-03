@@ -35,6 +35,13 @@ export const ContactRelatedTab: React.FC<ContactRelatedTabProps> = ({
     isPrimary: false,
   });
 
+  const currentContacts: any[] =
+    Array.isArray((formData as any).contactos) && (formData as any).contactos.length > 0
+      ? (formData as any).contactos
+      : Array.isArray(formData.relatedContacts)
+        ? formData.relatedContacts
+        : [];
+
   const handleAddRelatedPerson = async (e: React.FormEvent) => {
     e.preventDefault();
     const typedName = newRelatedPerson.name.trim();
@@ -96,12 +103,8 @@ export const ContactRelatedTab: React.FC<ContactRelatedTabProps> = ({
       isPrimary: newRelatedPerson.isPrimary,
     };
 
-    const currentList = Array.isArray((formData as any).contactos)
-      ? (formData as any).contactos
-      : Array.isArray(formData.relatedContacts)
-        ? formData.relatedContacts
-        : [];
-    const updatedContacts = sanitizeForFirestore([...currentList, newEntry]);
+    const updatedContacts = sanitizeForFirestore([...currentContacts, newEntry]);
+    const now = new Date().toISOString();
     setFormData((prev: any) => ({
       ...prev,
       contactos: updatedContacts,
@@ -112,24 +115,10 @@ export const ContactRelatedTab: React.FC<ContactRelatedTabProps> = ({
     if (db) {
       await updateDoc(doc(db, COLECCIONES_V3.terceros, formData.id), {
         contactos: updatedContacts,
-        actualizadoEn: new Date().toISOString(),
-        _updatedAt: new Date().toISOString(),
+        relatedContacts: updatedContacts,
+        actualizadoEn: now,
+        _updatedAt: now,
       });
-    }
-
-    const existingEmpresa = selected
-      ? firstNonEmpty(selected.empresaVinculadaNombre, selected.nombre, selected.company)
-      : '';
-    if (
-      selected &&
-      selected.tipo === 'persona' &&
-      !selected.empresaVinculadaId &&
-      (!existingEmpresa || existingEmpresa.toLowerCase() === resolvedName.toLowerCase())
-    ) {
-      await updatePartner(selected.id, {
-        empresaVinculadaId: formData.id,
-        empresaVinculadaNombre: (formData as any).nombre || (formData as any).razonSocial || formData.company || '',
-      } as any);
     }
 
     setSelectedPersonId('');
@@ -138,24 +127,21 @@ export const ContactRelatedTab: React.FC<ContactRelatedTabProps> = ({
   };
 
   const handleRemoveRelatedPerson = async (index: number, _itemId?: string) => {
-    const currentList = Array.isArray((formData as any).contactos)
-      ? (formData as any).contactos
-      : Array.isArray(formData.relatedContacts)
-        ? formData.relatedContacts
-        : [];
-    const updated = sanitizeForFirestore(currentList.filter((_: any, idx: number) => idx !== index));
+    const updated = sanitizeForFirestore(currentContacts.filter((_: any, idx: number) => idx !== index));
+    const now = new Date().toISOString();
     setFormData((prev: any) => ({
       ...prev,
       contactos: updated,
       relatedContacts: updated,
     }));
-    updatePartner(formData.id, { contactos: updated, relatedContacts: updated } as any);
+    await updatePartner(formData.id, { contactos: updated, relatedContacts: updated } as any);
     const db = getFirebaseDb();
     if (db) {
       await updateDoc(doc(db, COLECCIONES_V3.terceros, formData.id), {
         contactos: updated,
-        actualizadoEn: new Date().toISOString(),
-        _updatedAt: new Date().toISOString(),
+        relatedContacts: updated,
+        actualizadoEn: now,
+        _updatedAt: now,
       });
     }
   };
@@ -286,7 +272,7 @@ export const ContactRelatedTab: React.FC<ContactRelatedTabProps> = ({
       )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-        {((formData as any).contactos ?? formData.relatedContacts ?? []).map((person: any, index: number) => (
+        {currentContacts.map((person: any, index: number) => (
           <div
             key={person.id || index}
             className="bg-white p-4 rounded-2xl shadow-xs space-y-2 flex flex-col justify-between"

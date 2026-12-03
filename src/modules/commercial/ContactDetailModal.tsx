@@ -248,14 +248,12 @@ export const ContactDetailModal: React.FC<ContactDetailModalProps> = ({
             </h2>
             <span className="text-xs text-sky-100 block truncate">
               {(formData as any).tipo === 'persona'
-                ? (((formData as any).empresaVinculadaNombre || formData.company) &&
-                  ((formData as any).empresaVinculadaNombre || formData.company).toLowerCase() !==
-                    (formData.name || '').toLowerCase()
-                    ? ((formData as any).empresaVinculadaNombre || formData.company)
-                    : 'Persona Natural / Independiente')
+                ? (formData.company && formData.company.toLowerCase() !== (formData.name || '').toLowerCase()
+                    ? formData.company
+                    : '')
                 : (formData.name && formData.name.toLowerCase() !== (formData.company || '').toLowerCase()
                     ? formData.name
-                    : 'Sin contacto principal')}{' '}
+                    : '')}{' '}
               {formData.role ? `• ${formData.role}` : ''}
             </span>
           </div>

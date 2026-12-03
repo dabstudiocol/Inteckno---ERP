@@ -70,41 +70,58 @@ describe('CRM Contactos Relacionados y Terceros (SSOT)', () => {
     expect(serialized.empresaVinculadaNombre).toBe('');
   });
 
-  it('resuelve título y subtítulo sin repetir nombres para persona y para empresa', () => {
+  it('una tarjeta nunca lee empresaVinculadaNombre ni contactos cruzados', () => {
     const firstNonEmpty = (...vals: any[]): string =>
       vals.find((v) => typeof v === 'string' && v.trim().length > 0)?.trim() || '';
 
-    const resolveHeader = (p: Record<string, any>) => {
+    const resolveCardHeader = (p: Record<string, any>) => {
       const isPersona = p.tipo === 'persona';
       const title = isPersona
         ? firstNonEmpty(p.contactoPrincipal, p.name, p.nombre)
-        : firstNonEmpty(p.nombre, p.razonSocial, p.company, p.contactoPrincipal);
-      const linkedCompany = firstNonEmpty(p.empresaVinculadaNombre, p.nombre, p.razonSocial, p.company);
+        : firstNonEmpty(p.nombre, p.razonSocial, p.company);
+      const ownCompany = firstNonEmpty(p.nombre, p.razonSocial, p.company);
       const primaryContact = firstNonEmpty(p.contactoPrincipal, p.name);
       const subtitle = isPersona
-        ? linkedCompany && linkedCompany.toLowerCase() !== title.toLowerCase()
-          ? `Empresa: ${linkedCompany}`
-          : 'Persona Natural / Independiente'
+        ? ownCompany && ownCompany.toLowerCase() !== title.toLowerCase()
+          ? ownCompany
+          : ''
         : primaryContact && primaryContact.toLowerCase() !== title.toLowerCase()
-          ? `Contacto: ${primaryContact}`
-          : 'Sin contacto principal';
+          ? primaryContact
+          : '';
       return { title, subtitle };
     };
 
-    const personaHeader = resolveHeader({
+    const personaCard = resolveCardHeader({
       tipo: 'persona',
       contactoPrincipal: 'CONTACTO PRUEBA 2',
-      nombre: 'EMPRESA PRUEBA 2',
+      nombre: 'CONTACTO PRUEBA 2',
+      empresaVinculadaNombre: 'EMPRESA AJENA',
     });
-    expect(personaHeader.title).toBe('CONTACTO PRUEBA 2');
-    expect(personaHeader.subtitle).toBe('Empresa: EMPRESA PRUEBA 2');
+    expect(personaCard.title).toBe('CONTACTO PRUEBA 2');
+    expect(personaCard.subtitle).toBe('');
 
-    const empresaHeader = resolveHeader({
+    const empresaCard = resolveCardHeader({
       tipo: 'cliente',
       nombre: 'EMPRESA PRUEBA',
       contactoPrincipal: 'CONTACTO PRUEBA',
+      empresaVinculadaNombre: 'CONTACTO PRUEBA 2',
     });
-    expect(empresaHeader.title).toBe('EMPRESA PRUEBA');
-    expect(empresaHeader.subtitle).toBe('Contacto: CONTACTO PRUEBA');
+    expect(empresaCard.title).toBe('EMPRESA PRUEBA');
+    expect(empresaCard.subtitle).toBe('CONTACTO PRUEBA');
+  });
+
+  it('elimina el último elemento cuando contactos=[] y relatedContacts tiene 1 elemento dejando ambos en []', () => {
+    const formData: any = {
+      contactos: [],
+      relatedContacts: [{ id: 'TER-100', nombre: 'CONTACTO PRUEBA 2', name: 'CONTACTO PRUEBA 2' }],
+    };
+    const currentContacts =
+      Array.isArray(formData.contactos) && formData.contactos.length > 0
+        ? formData.contactos
+        : Array.isArray(formData.relatedContacts)
+          ? formData.relatedContacts
+          : [];
+    const updated = currentContacts.filter((_: any, idx: number) => idx !== 0);
+    expect(updated).toEqual([]);
   });
 });

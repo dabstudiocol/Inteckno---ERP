@@ -18,13 +18,13 @@ const getTipoBadgeLabel = (tipo?: string): string => {
     case 'persona':
       return 'Persona';
     case 'proveedor':
-      return 'Proveedor';
+      return 'Empresa · Proveedor';
     case 'ambos':
-      return 'Cliente y Proveedor';
+      return 'Empresa · Cliente y Proveedor';
     case 'aliado':
-      return 'Aliado';
+      return 'Empresa · Aliado';
     default:
-      return 'Cliente';
+      return 'Empresa · Cliente';
   }
 };
 
@@ -66,18 +66,18 @@ export const CrmContactsDirectory: React.FC<CrmContactsDirectoryProps> = ({
           const isPersona = c.tipo === 'persona';
           const titleLabel = isPersona
             ? firstNonEmpty(c.contactoPrincipal, c.name, c.nombre, c.correo, 'Persona sin nombre')
-            : firstNonEmpty(c.nombre, c.razonSocial, c.company, c.contactoPrincipal, c.name, c.correo, 'Cliente sin nombre');
-          const linkedCompany = firstNonEmpty(c.empresaVinculadaNombre, c.nombre, c.razonSocial, c.company);
+            : firstNonEmpty(c.nombre, c.razonSocial, c.company, c.correo, 'Cliente sin nombre');
+          const ownCompany = firstNonEmpty(c.nombre, c.razonSocial, c.company);
           const primaryContact = firstNonEmpty(c.contactoPrincipal, c.name);
           const subtitleLabel = isPersona
-            ? linkedCompany && linkedCompany.toLowerCase() !== titleLabel.toLowerCase()
-              ? `Empresa: ${linkedCompany}`
-              : 'Persona Natural / Independiente'
+            ? ownCompany && ownCompany.toLowerCase() !== titleLabel.toLowerCase()
+              ? ownCompany
+              : ''
             : primaryContact && primaryContact.toLowerCase() !== titleLabel.toLowerCase()
-              ? `Contacto: ${primaryContact}`
-              : 'Sin contacto principal';
+              ? primaryContact
+              : '';
           const rawCargo = firstNonEmpty(c.contactoCargo, c.role);
-          const roleLabel = rawCargo ? `Cargo: ${rawCargo}` : 'Sin cargo especificado';
+          const roleLabel = rawCargo || 'Sin cargo especificado';
           const countryLabel = resolveCatalogLabel(c.pais || c.country || 'Colombia', 'Colombia');
           const tipoBadgeLabel = getTipoBadgeLabel(c.tipo);
           return (
@@ -89,7 +89,9 @@ export const CrmContactsDirectory: React.FC<CrmContactsDirectoryProps> = ({
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0 flex-1">
                   <h4 className="font-bold text-white text-base truncate">{titleLabel}</h4>
-                  <p className="text-xs text-sky-400 font-semibold truncate">{subtitleLabel}</p>
+                  {subtitleLabel && (
+                    <p className="text-xs text-sky-400 font-semibold truncate">{subtitleLabel}</p>
+                  )}
                   <p className="text-xs text-neutral-400 font-medium truncate flex items-center gap-1.5 mt-0.5">
                     <Building2 size={13} className="text-neutral-400 shrink-0" />
                     <span>{roleLabel}</span>
