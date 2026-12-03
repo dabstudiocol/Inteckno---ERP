@@ -994,9 +994,16 @@ export const ComercialApuSuite: React.FC = () => {
                   <button
                     type="button"
                     onClick={async () => {
-                      const synced = await sincronizarApuHaciaProyecto(linkedProjectId, oppVinculada, activeApu);
+                      const db = getFirebaseDb();
+                      if (db) {
+                        await setDoc(doc(db, COLECCIONES_V3.presupuestosApu, activeApu.id), JSON.parse(JSON.stringify(activeApu)), { merge: true });
+                      }
+                      const latestProp = propuestas
+                        .filter((p) => p.presupuestoId === activeApu.id || p.oportunidadId === activeApu.oportunidadId)
+                        .sort((a, b) => (b.version || 0) - (a.version || 0))[0] || null;
+                      const synced = await sincronizarApuHaciaProyecto(linkedProjectId, oppVinculada, activeApu, latestProp);
                       updateProject(linkedProjectId, synced.proyectoPatch as any);
-                      notify('success', 'Presupuesto Sincronizado', `Se volcó el APU/AIU hacia ${linkedProjectId}.`);
+                      notify('success', 'Presupuesto Sincronizado', `Sincronizado con ${linkedProjectId}: ${formatCOP(synced.offerBudget.grandTotalOffer)}`);
                     }}
                     className="w-full py-2.5 bg-[#0284C7] hover:bg-[#0369A1] text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
                   >
