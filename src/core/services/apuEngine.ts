@@ -418,7 +418,7 @@ export function buildApuProjectPayload(
   const responsableId = oportunidad?.responsableId || apu.responsableId || '';
   const responsableNombre = oportunidad?.responsableNombre || oportunidad?.ownerName || '';
   const terceroId = oportunidad?.terceroId || oportunidad?.clientId || apu.terceroId || '';
-  const clienteNombre = oportunidad?.clienteNombre || oportunidad?.clientName || '';
+  const clienteNombre = oportunidad?.clienteNombre || oportunidad?.company || oportunidad?.clientName || '';
   const hasIvaItems = apu.modalidadIva === 'iva_general_19';
   const profitHasIva = apu.modalidadIva !== 'exento';
 
@@ -504,16 +504,19 @@ export function buildApuProjectPayload(
     });
 
     (cap.items || []).forEach((it) => {
-      offerItems.push({
-        id: it.id || `OFR-${offerItems.length + 1}`,
-        rubroName: 'Actividad / Suministro',
-        category: 'Partida APU',
-        description: `${it.codigo ? `${it.codigo} · ` : ''}${it.descripcion} (${it.cantidad} ${it.unidad})`,
-        budgetPlanned: Math.round(Number(it.valorTotal) || 0),
-        hasIva: hasIvaItems,
-      });
+      const insumos = it.insumos || [];
+      if (insumos.length === 0) {
+        offerItems.push({
+          id: it.id || `OFR-${offerItems.length + 1}`,
+          rubroName: 'Actividad / Suministro',
+          category: 'Partida APU',
+          description: `${it.codigo ? `${it.codigo} · ` : ''}${it.descripcion} (${it.cantidad} ${it.unidad})`,
+          budgetPlanned: Math.round(Number(it.valorTotal) || 0),
+          hasIva: hasIvaItems,
+        });
+      }
 
-      (it.insumos || []).forEach((ins) => {
+      insumos.forEach((ins) => {
         const qty = round2((Number(ins.rendimiento) || 0) * (Number(it.cantidad) || 1));
         const unitCost = Math.round(Number(ins.valorUnitario) || 0);
         const plannedTotal = Math.round(qty * unitCost);
@@ -521,6 +524,15 @@ export function buildApuProjectPayload(
         const concept = isMo
           ? `${ins.cargoNombre || ins.descripcion}${ins.colaboradorNombre ? ` (${ins.colaboradorNombre})` : ''}`
           : ins.descripcion;
+
+        offerItems.push({
+          id: `OFR-${offerItems.length + 1}`,
+          rubroName: isMo ? 'Mano de Obra' : 'Material / Suministro',
+          category: isMo ? 'Mano de Obra' : 'Material / Suministro',
+          description: `${concept} — ${qty} ${ins.unidad || (isMo ? 'h' : 'und')} · Cap. ${capIdx + 1}`,
+          budgetPlanned: plannedTotal,
+          hasIva: hasIvaItems,
+        });
 
         const cmEntry: any = {
           id: `CM-${proyectoId}-${costSeq++}`,
@@ -561,32 +573,40 @@ export function buildApuProjectPayload(
     });
   });
 
-  if (apu.valorAdministracion > 0) {
+  const adminRounded = Math.round(Number(apu.valorAdministracion) || 0);
+  const imprevRounded = Math.round(Number(apu.valorImprevistos) || 0);
+  const ivaAmount = Math.round(Number(apu.valorIva) || 0);
+  const targetTotalOferta = Math.round(Number(apu.valorTotalOferta) || 0);
+  const sumaInsumosRounded = Math.round(offerItems.reduce((acc, i) => acc + i.budgetPlanned, 0));
+
+  if (adminRounded > 0) {
     offerItems.push({
       id: 'OFR-AIU-ADM',
       rubroName: 'Administración AIU',
       category: 'AIU · Administración',
       description: `Administración (${apu.administracionPct}%)`,
-      budgetPlanned: Math.round(Number(apu.valorAdministracion) || 0),
+      budgetPlanned: adminRounded,
       hasIva: hasIvaItems,
     });
   }
-  if (apu.valorImprevistos > 0) {
+  if (imprevRounded > 0) {
     offerItems.push({
       id: 'OFR-AIU-IMP',
       rubroName: 'Imprevistos AIU',
       category: 'AIU · Imprevistos',
       description: `Imprevistos (${apu.imprevistosPct}%)`,
-      budgetPlanned: Math.round(Number(apu.valorImprevistos) || 0),
+      budgetPlanned: imprevRounded,
       hasIva: hasIvaItems,
     });
   }
 
-  const totalBudgetedCost = Math.round(offerItems.reduce((acc, i) => acc + i.budgetPlanned, 0));
-  const totalBudgetedProfit = Math.round(Number(apu.valorUtilidad) || 0);
-  const subtotal = Math.round(totalBudgetedCost + totalBudgetedProfit);
-  const ivaAmount = Math.round(Number(apu.valorIva) || 0);
-  const grandTotalOffer = Math.round(Number(apu.valorTotalOferta) || subtotal + ivaAmount);
+  const totalBudgetedCost = sumaInsumosRounded + adminRounded + imprevRounded;
+  const totalBudgetedProfit =
+    targetTotalOferta > 0
+      ? Math.max(0, targetTotalOferta - (totalBudgetedCost + ivaAmount))
+      : Math.round(Number(apu.valorUtilidad) || 0);
+  const subtotal = totalBudgetedCost + totalBudgetedProfit;
+  const grandTotalOffer = subtotal + ivaAmount;
   const offerBudget = {
     items: offerItems,
     totalBudgetedCost,
