@@ -35,7 +35,7 @@ const formatCOP = (v: number) =>
   new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(Number(v) || 0);
 
 export const ComercialApuSuite: React.FC = () => {
-  const { partners, employees, products, jobPositions, currentUser, navigateWithContext, notify } = useErp();
+  const { partners, employees, products, jobPositions, projects, currentUser, navigateWithContext, notify } = useErp();
   const [subTab, setSubTab] = useState<SubTab>('pipeline');
   const [oportunidades, setOportunidades] = useState<any[]>([]);
   const [presupuestos, setPresupuestos] = useState<PresupuestoApu[]>([]);
@@ -372,19 +372,151 @@ export const ComercialApuSuite: React.FC = () => {
       {subTab === 'apu' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           <div className="lg:col-span-2 min-w-0 overflow-hidden bg-[#21252B] p-4 rounded-2xl space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-bold text-[#FFFFFF]">
                 {activeApu ? `${activeApu.codigo} — ${activeApu.titulo}` : 'Selecciona o crea un presupuesto desde Pipeline'}
               </h3>
+              {activeApu && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextCaps = JSON.parse(JSON.stringify(activeApu.capitulos)) as CapituloApu[];
+                    const nextNum = String(nextCaps.length + 1).padStart(2, '0');
+                    nextCaps.push({
+                      id: `CAP-${Date.now()}`,
+                      codigo: nextNum,
+                      nombre: 'Nuevo Capítulo',
+                      items: [],
+                    });
+                    void handleUpdateApu(nextCaps, activeApu.administracionPct, activeApu.imprevistosPct, activeApu.utilidadPct, activeApu.modalidadIva);
+                  }}
+                  className="bg-[#0284C7] hover:bg-[#0369A1] text-white text-xs font-semibold px-3 py-1.5 rounded-xl flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Plus size={13} />
+                  <span>Agregar Capítulo</span>
+                </button>
+              )}
             </div>
             {activeApu && activeApu.capitulos.map((cap, cIdx) => (
               <div key={cap.id} className="bg-[#181A1F] p-3.5 rounded-xl space-y-3">
-                <div className="text-xs font-bold text-[#93C5FD]">{cap.codigo}. {cap.nombre}</div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 flex-1 min-w-0">
+                    <span className="text-xs font-bold text-[#93C5FD] shrink-0">{cap.codigo}.</span>
+                    <input
+                      type="text"
+                      value={cap.nombre}
+                      onChange={(e) => {
+                        const nextCaps = JSON.parse(JSON.stringify(activeApu.capitulos)) as CapituloApu[];
+                        nextCaps[cIdx].nombre = e.target.value;
+                        void handleUpdateApu(nextCaps, activeApu.administracionPct, activeApu.imprevistosPct, activeApu.utilidadPct, activeApu.modalidadIva);
+                      }}
+                      className="flex-1 min-w-0 bg-[#323846] hover:bg-[#3A4152] text-white text-xs font-semibold px-3 py-1.5 rounded-xl focus:outline-none"
+                    />
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const nextCaps = JSON.parse(JSON.stringify(activeApu.capitulos)) as CapituloApu[];
+                        const itemNum = `${cIdx + 1}.${nextCaps[cIdx].items.length + 1}`;
+                        nextCaps[cIdx].items.push({
+                          id: `IT-${Date.now()}`,
+                          codigo: itemNum,
+                          descripcion: 'Nueva Partida / Actividad',
+                          unidad: 'und',
+                          cantidad: 1,
+                          valorUnitario: 0,
+                          valorTotal: 0,
+                          insumos: [],
+                        });
+                        void handleUpdateApu(nextCaps, activeApu.administracionPct, activeApu.imprevistosPct, activeApu.utilidadPct, activeApu.modalidadIva);
+                      }}
+                      className="bg-[#262B38] hover:bg-[#323846] text-sky-400 text-xs font-semibold px-3 py-1.5 rounded-xl flex items-center gap-1 cursor-pointer"
+                    >
+                      <Plus size={12} />
+                      <span>Agregar Partida</span>
+                    </button>
+                    {activeApu.capitulos.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const nextCaps = JSON.parse(JSON.stringify(activeApu.capitulos)) as CapituloApu[];
+                          nextCaps.splice(cIdx, 1);
+                          void handleUpdateApu(nextCaps, activeApu.administracionPct, activeApu.imprevistosPct, activeApu.utilidadPct, activeApu.modalidadIva);
+                        }}
+                        className="p-1.5 rounded-xl bg-[#262B38] hover:bg-rose-500/20 text-neutral-400 hover:text-rose-400 cursor-pointer"
+                        title="Eliminar capítulo"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    )}
+                  </div>
+                </div>
                 {cap.items.map((it, iIdx) => (
                   <div key={it.id} className="bg-[#21252B] p-3 rounded-xl space-y-2">
-                    <div className="flex items-center justify-between text-xs font-semibold text-[#FFFFFF]">
-                      <span>{it.codigo} {it.descripcion} ({it.cantidad} {it.unidad})</span>
-                      <span>{formatCOP(it.valorTotal)}</span>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-[#FFFFFF]">
+                      <div className="flex items-center gap-2 flex-1 min-w-0">
+                        <span className="text-[#93C5FD] shrink-0">{it.codigo}</span>
+                        <input
+                          type="text"
+                          value={it.descripcion}
+                          onChange={(e) => {
+                            const nextCaps = JSON.parse(JSON.stringify(activeApu.capitulos)) as CapituloApu[];
+                            nextCaps[cIdx].items[iIdx].descripcion = e.target.value;
+                            void handleUpdateApu(nextCaps, activeApu.administracionPct, activeApu.imprevistosPct, activeApu.utilidadPct, activeApu.modalidadIva);
+                          }}
+                          className="flex-1 min-w-0 bg-[#323846] hover:bg-[#3A4152] text-white text-xs px-2.5 py-1.5 rounded-xl focus:outline-none"
+                        />
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <input
+                          type="number"
+                          min="0"
+                          step="any"
+                          value={it.cantidad || ''}
+                          placeholder="0"
+                          onChange={(e) => {
+                            const nextCaps = JSON.parse(JSON.stringify(activeApu.capitulos)) as CapituloApu[];
+                            nextCaps[cIdx].items[iIdx].cantidad = Number(e.target.value) || 0;
+                            void handleUpdateApu(nextCaps, activeApu.administracionPct, activeApu.imprevistosPct, activeApu.utilidadPct, activeApu.modalidadIva);
+                          }}
+                          className="w-20 bg-[#323846] text-white text-right text-xs px-2 py-1.5 rounded-xl focus:outline-none"
+                          title="Cantidad"
+                        />
+                        <div className="w-24">
+                          <CreatableSelect
+                            value={it.unidad || 'und'}
+                            onChange={(val) => {
+                              const nextCaps = JSON.parse(JSON.stringify(activeApu.capitulos)) as CapituloApu[];
+                              nextCaps[cIdx].items[iIdx].unidad = val || 'und';
+                              void handleUpdateApu(nextCaps, activeApu.administracionPct, activeApu.imprevistosPct, activeApu.utilidadPct, activeApu.modalidadIva);
+                            }}
+                            options={[
+                              { id: 'gl', name: 'gl' },
+                              { id: 'und', name: 'und' },
+                              { id: 'm', name: 'm' },
+                              { id: 'm2', name: 'm2' },
+                              { id: 'kg', name: 'kg' },
+                              { id: 'h', name: 'h' },
+                            ]}
+                            allowCustomText={true}
+                            inputClassName="bg-[#323846]"
+                          />
+                        </div>
+                        <span className="min-w-[80px] text-right">{formatCOP(it.valorTotal)}</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const nextCaps = JSON.parse(JSON.stringify(activeApu.capitulos)) as CapituloApu[];
+                            nextCaps[cIdx].items.splice(iIdx, 1);
+                            void handleUpdateApu(nextCaps, activeApu.administracionPct, activeApu.imprevistosPct, activeApu.utilidadPct, activeApu.modalidadIva);
+                          }}
+                          className="p-1.5 rounded-xl bg-[#262B38] hover:bg-rose-500/20 text-neutral-400 hover:text-rose-400 cursor-pointer"
+                          title="Eliminar partida"
+                        >
+                          <Trash2 size={12} />
+                        </button>
+                      </div>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 min-w-0">
                       <div className="min-w-0">
@@ -620,9 +752,25 @@ export const ComercialApuSuite: React.FC = () => {
                   activeProp?.id === p.id ? 'bg-[#0284C7] text-[#FFFFFF]' : 'bg-[#181A1F] text-[#D1D5DB]'
                 }`}
               >
-                <div className="flex justify-between text-xs font-bold">
+                <div className="flex justify-between items-center text-xs font-bold">
                   <span>{p.codigo}</span>
-                  <span>{p.etiquetaVersion}</span>
+                  <div className="flex items-center gap-1.5">
+                    <span>{p.etiquetaVersion}</span>
+                    {((p.estado as string) === 'borrador' || (p.estado as string) === 'reemplazada') && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const db = getFirebaseDb();
+                          if (db) void deleteDoc(doc(db, COLECCIONES_V3.propuestasComerciales, p.id));
+                        }}
+                        className="p-1 rounded-lg hover:bg-rose-500/20 text-neutral-300 hover:text-rose-400 cursor-pointer"
+                        title="Eliminar propuesta"
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    )}
+                  </div>
                 </div>
                 <div className="text-[11px] opacity-80 mt-0.5">{formatCOP(p.resumenEconomico.valorTotalOferta)} • {p.estado}</div>
               </button>
@@ -676,6 +824,36 @@ export const ComercialApuSuite: React.FC = () => {
                   <div className="font-bold text-[#93C5FD] mb-1">Alcance Técnico</div>
                   <p className="text-[#D1D5DB]">{activeProp.alcanceTecnico}</p>
                 </div>
+                {Array.isArray(activeProp.resumenEconomico.capitulosSnapshot) && activeProp.resumenEconomico.capitulosSnapshot.length > 0 && (
+                  <div className="overflow-x-auto pt-2 border-t border-white/10">
+                    <table className="w-full text-[11px] text-left">
+                      <thead>
+                        <tr className="text-[#9CA3AF] border-b border-white/10">
+                          <th className="py-1.5 pr-2">Ítem</th>
+                          <th className="py-1.5 pr-2">Descripción</th>
+                          <th className="py-1.5 pr-2">Unidad</th>
+                          <th className="py-1.5 pr-2 text-right">Cant.</th>
+                          <th className="py-1.5 pr-2 text-right">Vr. Unitario</th>
+                          <th className="py-1.5 text-right">Subtotal</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {activeProp.resumenEconomico.capitulosSnapshot.flatMap((cap) =>
+                          cap.items.map((it) => (
+                            <tr key={it.id} className="border-b border-white/5">
+                              <td className="py-1.5 pr-2 font-mono">{it.codigo}</td>
+                              <td className="py-1.5 pr-2">{it.descripcion}</td>
+                              <td className="py-1.5 pr-2">{it.unidad}</td>
+                              <td className="py-1.5 pr-2 text-right">{it.cantidad}</td>
+                              <td className="py-1.5 pr-2 text-right">{formatCOP(it.valorUnitario)}</td>
+                              <td className="py-1.5 text-right font-semibold">{formatCOP(it.valorTotal)}</td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
                 <div className="space-y-1.5 pt-2 border-t border-white/10">
                   <div className="flex justify-between"><span>Costo Directo</span><span>{formatCOP(activeProp.resumenEconomico.costoDirectoTotal)}</span></div>
                   <div className="flex justify-between"><span>Administración ({activeProp.resumenEconomico.administracionPct}%)</span><span>{formatCOP(Math.round(activeProp.resumenEconomico.costoDirectoTotal * (activeProp.resumenEconomico.administracionPct / 100)))}</span></div>
@@ -709,8 +887,8 @@ export const ComercialApuSuite: React.FC = () => {
               <div className="text-sm font-bold text-[#FFFFFF]">{c.objetoContractual}</div>
               <div className="text-xs text-[#D1D5DB]">Cliente: {getTerceroNombre(c.terceroId)}</div>
               <div className="text-sm font-bold text-[#F97316]">{formatCOP(c.valorTotal)}</div>
-              <div className="pt-1">
-                {c.proyectoId ? (
+              <div className="pt-1 flex flex-wrap items-center gap-2">
+                {c.proyectoId && projects.some((p) => p.id === c.proyectoId || p.code === c.proyectoId) ? (
                   <button
                     type="button"
                     onClick={() => navigateWithContext?.('proyectos', 'open_project', { projectId: c.proyectoId })}
@@ -719,6 +897,23 @@ export const ComercialApuSuite: React.FC = () => {
                     <FolderKanban size={14} />
                     <span>Abrir Proyecto {c.proyectoId}</span>
                   </button>
+                ) : c.proyectoId ? (
+                  <>
+                    <span className="px-2.5 py-1 rounded-xl bg-orange-500/15 text-orange-300 text-[11px] font-semibold">
+                      Proyecto eliminado ({c.proyectoId})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const db = getFirebaseDb();
+                        if (db) void deleteDoc(doc(db, COLECCIONES_V3.contratos, c.id));
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-[#262B38] hover:bg-rose-500/20 text-neutral-300 hover:text-rose-400 text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                    >
+                      <Trash2 size={13} />
+                      <span>Eliminar contrato</span>
+                    </button>
+                  </>
                 ) : (
                   <button
                     type="button"
