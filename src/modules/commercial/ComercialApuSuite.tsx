@@ -300,6 +300,136 @@ export const ComercialApuSuite: React.FC = () => {
     notify?.('success', 'Proyecto Desplegado', `Proyecto ${proyecto.id} creado con ${partidasCosto.length} partidas y ${listaMateriales.length} materiales.`);
   };
 
+  const handlePrintProposal = (prop: PropuestaComercial) => {
+    const win = window.open('', '_blank', 'width=960,height=780');
+    if (!win) return;
+    const cliente = partners.find((p) => p.id === prop.terceroId) as any;
+    const clienteNombre = getTerceroNombre(prop.terceroId);
+    const clienteNit = cliente?.nit || cliente?.taxId || '—';
+    const clienteContacto = cliente?.contactoPrincipal || cliente?.name || '—';
+    const capItems = (prop.resumenEconomico.capitulosSnapshot || []).flatMap((cap) =>
+      cap.items.map((it) => ({
+        codigo: it.codigo,
+        descripcion: it.descripcion,
+        unidad: it.unidad,
+        cantidad: it.cantidad,
+        valorUnitario: it.valorUnitario,
+        valorTotal: it.valorTotal,
+      }))
+    );
+    const cd = prop.resumenEconomico.costoDirectoTotal || 0;
+    const adminVal = Math.round(cd * ((prop.resumenEconomico.administracionPct || 0) / 100));
+    const impVal = Math.round(cd * ((prop.resumenEconomico.imprevistosPct || 0) / 100));
+    const utilVal = Math.round(cd * ((prop.resumenEconomico.utilidadPct || 0) / 100));
+    const fecha = (prop.creadoEn || new Date().toISOString()).split('T')[0];
+
+    const rowsHtml = capItems
+      .map(
+        (it) => `
+        <tr>
+          <td style="padding:7px 8px;border:1px solid #cbd5e1;font-family:monospace;">${it.codigo}</td>
+          <td style="padding:7px 8px;border:1px solid #cbd5e1;">${it.descripcion}</td>
+          <td style="padding:7px 8px;border:1px solid #cbd5e1;text-align:center;">${it.unidad}</td>
+          <td style="padding:7px 8px;border:1px solid #cbd5e1;text-align:right;">${it.cantidad}</td>
+          <td style="padding:7px 8px;border:1px solid #cbd5e1;text-align:right;">${formatCOP(it.valorUnitario)}</td>
+          <td style="padding:7px 8px;border:1px solid #cbd5e1;text-align:right;font-weight:700;">${formatCOP(it.valorTotal)}</td>
+        </tr>`
+      )
+      .join('');
+
+    win.document.write(`<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <title>${prop.codigo} - ${clienteNombre}</title>
+  <style>
+    @page { size: letter; margin: 12mm; }
+    body { font-family: Arial, sans-serif; color: #111827; margin: 0; padding: 20px; background: #fff; font-size: 12px; }
+    .no-print { display: flex; justify-content: flex-end; margin-bottom: 16px; }
+    .btn-print { background: #00668F; color: #fff; border: none; border-radius: 8px; padding: 8px 16px; font-weight: 700; cursor: pointer; font-size: 12px; }
+    @media print { .no-print { display: none !important; } body { padding: 0; } }
+    table { width: 100%; border-collapse: collapse; }
+    th { background: #16324F; color: #fff; padding: 7px 8px; text-align: left; font-size: 11px; border: 1px solid #16324F; }
+  </style>
+</head>
+<body>
+  <div class="no-print">
+    <button class="btn-print" onclick="window.print()">Imprimir / Guardar PDF</button>
+  </div>
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:18px;">
+    <div>
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
+        <svg viewBox="0 0 40 40" width="38" height="38"><rect width="40" height="40" rx="8" fill="#0284C7"/><path d="M11 28L20 11L29 28H24.5L20 19L15.5 28H11Z" fill="#fff"/><circle cx="20" cy="27" r="2.2" fill="#F97316"/></svg>
+        <div>
+          <div style="font-size:20px;font-weight:900;color:#0284C7;letter-spacing:0.5px;">INTECKNO</div>
+          <div style="font-size:9px;color:#475569;font-weight:700;">INGENIERÍA, TECNOLOGÍA Y CONOCIMIENTO</div>
+        </div>
+      </div>
+      <div style="font-size:11px;line-height:1.45;color:#1e293b;">
+        <div>NIT : ${INTECKNO_COMPANY_INFO.nit}</div>
+        <div>${INTECKNO_COMPANY_INFO.address}</div>
+        <div>${INTECKNO_COMPANY_INFO.city}</div>
+        <div>Tel : ${INTECKNO_COMPANY_INFO.phone}</div>
+      </div>
+    </div>
+    <div style="width:270px;">
+      <div style="text-align:center;color:#B48A1E;font-weight:800;font-size:14px;margin-bottom:6px;">PROPUESTA COMERCIAL</div>
+      <table>
+        <tr><th style="width:45%;">Fecha</th><td style="padding:5px 8px;border:1px solid #cbd5e1;text-align:center;">${fecha}</td></tr>
+        <tr><th>N° Propuesta</th><td style="padding:5px 8px;border:1px solid #cbd5e1;text-align:center;font-weight:700;">${prop.codigo} (${prop.etiquetaVersion})</td></tr>
+        <tr><th>Validez</th><td style="padding:5px 8px;border:1px solid #cbd5e1;text-align:center;">30 días calendario</td></tr>
+        <tr><th>Moneda</th><td style="padding:5px 8px;border:1px solid #cbd5e1;text-align:center;">${(prop as any).moneda || 'COP'}</td></tr>
+      </table>
+    </div>
+  </div>
+  <div style="display:grid;grid-template-columns:1.2fr 1fr;gap:14px;margin-bottom:14px;">
+    <table>
+      <tr><th colspan="2" style="text-align:center;">Cliente</th></tr>
+      <tr><td style="padding:5px 8px;border:1px solid #cbd5e1;font-weight:700;width:30%;">Nombre</td><td style="padding:5px 8px;border:1px solid #cbd5e1;">${clienteNombre}</td></tr>
+      <tr><td style="padding:5px 8px;border:1px solid #cbd5e1;font-weight:700;">NIT</td><td style="padding:5px 8px;border:1px solid #cbd5e1;">${clienteNit}</td></tr>
+      <tr><td style="padding:5px 8px;border:1px solid #cbd5e1;font-weight:700;">Contacto</td><td style="padding:5px 8px;border:1px solid #cbd5e1;">${clienteContacto}</td></tr>
+    </table>
+    <table>
+      <tr><th>Alcance Técnico</th></tr>
+      <tr><td style="padding:7px 8px;border:1px solid #cbd5e1;">${prop.alcanceTecnico || '—'}</td></tr>
+    </table>
+  </div>
+  <table style="margin-bottom:14px;">
+    <thead>
+      <tr>
+        <th style="width:10%;">Ítem</th>
+        <th>Descripción</th>
+        <th style="width:10%;text-align:center;">Unidad</th>
+        <th style="width:10%;text-align:right;">Cant.</th>
+        <th style="width:16%;text-align:right;">Vr. Unitario</th>
+        <th style="width:16%;text-align:right;">Subtotal</th>
+      </tr>
+    </thead>
+    <tbody>${rowsHtml}</tbody>
+  </table>
+  <div style="display:grid;grid-template-columns:1.2fr 1fr;gap:14px;">
+    <table>
+      <tr><th>CONDICIONES COMERCIALES Y VALIDEZ</th></tr>
+      <tr><td style="padding:8px;border:1px solid #cbd5e1;vertical-align:top;">Propuesta válida por 30 días calendario. Sujeta a disponibilidad técnica y orden de compra / contrato formal.</td></tr>
+    </table>
+    <table>
+      <tr><td style="padding:5px 8px;border:1px solid #cbd5e1;font-weight:700;">SUBTOTAL COSTO DIRECTO</td><td style="padding:5px 8px;border:1px solid #cbd5e1;text-align:right;">${formatCOP(cd)}</td></tr>
+      <tr><td style="padding:5px 8px;border:1px solid #cbd5e1;font-weight:700;">ADMINISTRACIÓN (${prop.resumenEconomico.administracionPct}%)</td><td style="padding:5px 8px;border:1px solid #cbd5e1;text-align:right;">${formatCOP(adminVal)}</td></tr>
+      <tr><td style="padding:5px 8px;border:1px solid #cbd5e1;font-weight:700;">IMPREVISTOS (${prop.resumenEconomico.imprevistosPct}%)</td><td style="padding:5px 8px;border:1px solid #cbd5e1;text-align:right;">${formatCOP(impVal)}</td></tr>
+      <tr><td style="padding:5px 8px;border:1px solid #cbd5e1;font-weight:700;">UTILIDAD (${prop.resumenEconomico.utilidadPct}%)</td><td style="padding:5px 8px;border:1px solid #cbd5e1;text-align:right;">${formatCOP(utilVal)}</td></tr>
+      <tr><td style="padding:5px 8px;border:1px solid #cbd5e1;font-weight:700;">IVA</td><td style="padding:5px 8px;border:1px solid #cbd5e1;text-align:right;">${formatCOP(prop.resumenEconomico.valorIva)}</td></tr>
+      <tr><td style="padding:6px 8px;border:1px solid #cbd5e1;font-weight:900;font-size:13px;">TOTAL OFERTA</td><td style="padding:6px 8px;border:1px solid #cbd5e1;text-align:right;font-weight:900;font-size:13px;">${formatCOP(prop.resumenEconomico.valorTotalOferta)}</td></tr>
+    </table>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:38px;font-size:11px;color:#475569;">
+    <div style="border-top:1px solid #94a3b8;padding-top:6px;">Elaborado por ${INTECKNO_COMPANY_INFO.shortName}</div>
+    <div style="border-top:1px solid #94a3b8;padding-top:6px;text-align:right;">Aprobado por ${clienteNombre}</div>
+  </div>
+</body>
+</html>`);
+    win.document.close();
+  };
+
   const getTerceroNombre = (id: string) => partners.find((p) => p.id === id)?.name || id || 'Sin cliente';
   const getColabNombre = (id: string) => employees.find((e) => e.id === id)?.name || id || 'Sin asignar';
 
@@ -797,7 +927,7 @@ export const ComercialApuSuite: React.FC = () => {
                 <div className="flex gap-2">
                   <button
                     type="button"
-                    onClick={() => window.print()}
+                    onClick={() => handlePrintProposal(activeProp)}
                     className="px-3 py-1.5 rounded-xl bg-[#282C34] text-[#F3F4F6] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
                   >
                     <Printer size={13} />

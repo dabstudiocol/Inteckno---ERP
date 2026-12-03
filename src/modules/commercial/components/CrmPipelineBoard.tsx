@@ -30,13 +30,13 @@ export const CRM_STAGES: { id: OpportunityStage; label: string; color: string; b
 
 export function getOppFinancialBreakdown(opp: Opportunity, currentTrm: number) {
   const trm = currentTrm > 0 ? currentTrm : getStoredTRM();
-  const rawCurr = opp.currency;
+  const rawCurr = String((opp as any).moneda || opp.currency || 'COP').trim().toUpperCase();
   const isCop =
     rawCurr === 'COP' ||
     (!rawCurr && (opp.estimatedValueUSD > 2000000 || (opp.estimatedValue && opp.estimatedValue > 2000000)));
 
   if (isCop) {
-    const copVal = opp.estimatedValue || opp.estimatedValueUSD || 0;
+    const copVal = Number((opp as any).valorEstimadoCOP ?? (opp as any).valorEstimado ?? opp.estimatedValue ?? opp.estimatedValueUSD ?? 0);
     const usdVal = Math.round(copVal / trm);
     return {
       primary: formatCOP(copVal),
