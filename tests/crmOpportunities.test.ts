@@ -106,6 +106,12 @@ describe('CRM Pipeline de Oportunidades (SSOT V3)', () => {
       etapa: 'ETAPA_RARA',
     });
     expect(unknown.stage).toBe('prospecting');
+
+    const cotApu = oportunidadFromFirestore('OPP-2026-003', {
+      titulo: 'Prueba Cotizacion APU',
+      etapa: 'COTIZACION_APU',
+    });
+    expect(cotApu.stage).toBe('economic_offer');
   });
 
   it('convierte 1 USD, 1 BOB, 1 BRL y 1 EUR a equivalentes COP y USD distintos según su tasa', () => {
