@@ -527,7 +527,7 @@ export const ProjectsModule: React.FC<ProjectsModuleProps> = ({ initialView }) =
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Buscar código, nombre o cliente..."
-            className="w-full pl-9 pr-3 py-2 text-xs border rounded-lg border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-[#00668F]"
+            className="w-full pl-9 pr-3 py-2 text-xs rounded-xl bg-[#323846] hover:bg-[#3A4152] text-white placeholder-neutral-400 focus:outline-none"
           />
         </div>
 
@@ -564,7 +564,7 @@ export const ProjectsModule: React.FC<ProjectsModuleProps> = ({ initialView }) =
             placeholder="Filtrar por estado..."
             allowCustomText={false}
             
-            inputClassName="text-xs px-3 py-2 border rounded-lg border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200"
+            inputClassName="text-xs px-3 py-2 rounded-xl bg-[#323846] text-white"
           />
         </div>
 
@@ -577,7 +577,7 @@ export const ProjectsModule: React.FC<ProjectsModuleProps> = ({ initialView }) =
             placeholder="Filtrar por responsable..."
             allowCustomText={false}
             
-            inputClassName="text-xs px-3 py-2 border rounded-lg border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200"
+            inputClassName="text-xs px-3 py-2 rounded-xl bg-[#323846] text-white"
           />
         </div>
 
@@ -590,7 +590,7 @@ export const ProjectsModule: React.FC<ProjectsModuleProps> = ({ initialView }) =
             placeholder="Filtrar por cliente..."
             allowCustomText={false}
             
-            inputClassName="text-xs px-3 py-2 border rounded-lg border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200"
+            inputClassName="text-xs px-3 py-2 rounded-xl bg-[#323846] text-white"
           />
         </div>
 
@@ -603,7 +603,7 @@ export const ProjectsModule: React.FC<ProjectsModuleProps> = ({ initialView }) =
             placeholder="Filtrar por país..."
             allowCustomText={false}
             
-            inputClassName="text-xs px-3 py-2 border rounded-lg border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200"
+            inputClassName="text-xs px-3 py-2 rounded-xl bg-[#323846] text-white"
           />
         </div>
       </div>

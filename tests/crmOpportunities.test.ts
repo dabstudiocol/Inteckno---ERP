@@ -114,6 +114,15 @@ describe('CRM Pipeline de Oportunidades (SSOT V3)', () => {
     expect(cotApu.stage).toBe('economic_offer');
   });
 
+  it('formatProjectStatus normaliza estados de proyecto a etiquetas limpias en español', async () => {
+    const { formatProjectStatus } = await import('../src/modules/projects/ProjectsModule');
+    expect(formatProjectStatus('kickoff')).toBe('Inicio (Kickoff)');
+    expect(formatProjectStatus('planificacion')).toBe('Inicio (Kickoff)');
+    expect(formatProjectStatus('en_ejecucion')).toBe('En ejecución');
+    expect(formatProjectStatus('pausado')).toBe('En pausa');
+    expect(formatProjectStatus('completado')).toBe('Cerrado');
+  });
+
   it('convierte 1 USD, 1 BOB, 1 BRL y 1 EUR a equivalentes COP y USD distintos según su tasa', () => {
     const snapshot = buildFallbackSnapshot(4200);
     const usd = convertAmountWithRates(1, 'USD', snapshot);
