@@ -251,21 +251,38 @@ export function aprobarPropuestaAContrato(
 export function desplegarProyectoDesdeContrato(
   contrato: ContratoComercial,
   apu: PresupuestoApu,
-  seq = 1
+  seq = 1,
+  extras?: {
+    clienteNombre?: string;
+    responsableNombre?: string;
+    fechaInicio?: string;
+    fechaFinEstimada?: string;
+    moneda?: string;
+  }
 ) {
   const now = new Date().toISOString();
   const year = new Date().getFullYear();
   const proyectoId = `PRY-${year}-${String(seq).padStart(3, '0')}`;
+  const defaultEnd = new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0];
 
   const proyecto = {
     id: proyectoId,
     codigo: proyectoId,
     nombre: contrato.objetoContractual,
     terceroId: contrato.terceroId,
+    clienteNombre: extras?.clienteNombre || '',
     contratoId: contrato.id,
+    propuestaId: contrato.propuestaId || '',
+    oportunidadId: contrato.oportunidadId || apu.oportunidadId || '',
     presupuestoId: apu.id,
     responsableId: contrato.responsableId,
+    responsableNombre: extras?.responsableNombre || '',
     valorContrato: contrato.valorContratado,
+    presupuestoPlanificado: contrato.valorContratado,
+    presupuesto: contrato.valorContratado,
+    moneda: extras?.moneda || apu.moneda || 'COP',
+    fechaInicio: extras?.fechaInicio || now.split('T')[0],
+    fechaFinEstimada: extras?.fechaFinEstimada || defaultEnd,
     estado: 'en_ejecucion',
     creadoEn: now,
     actualizadoEn: now,

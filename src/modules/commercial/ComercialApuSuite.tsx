@@ -226,10 +226,20 @@ export const ComercialApuSuite: React.FC = () => {
   const handleAprobarPropuesta = async (prop: PropuestaComercial) => {
     const db = getFirebaseDb();
     if (!db) return;
+    if (prop.oportunidadId && contratos.some((c) => c.oportunidadId === prop.oportunidadId)) {
+      notify?.('warning', 'Contrato ya existente', 'Esta oportunidad ya tiene una propuesta aprobada y un contrato activo.');
+      return;
+    }
     const now = new Date().toISOString();
     const contrato = aprobarPropuestaAContrato(prop, currentUser?.employeeId || 'COL-1034986228', contratos.length + 1);
-    await setDoc(doc(db, COLECCIONES_V3.propuestasComerciales, prop.id), { estado: 'aprobada', fechaAprobacion: now, actualizadoEn: now }, { merge: true });
-    await setDoc(doc(db, COLECCIONES_V3.contratos, contrato.id), contrato);
+    const prevApproved = propuestas.filter((p) => p.oportunidadId === prop.oportunidadId && p.id !== prop.id && p.estado === 'aprobada');
+    await Promise.all([
+      setDoc(doc(db, COLECCIONES_V3.propuestasComerciales, prop.id), { estado: 'aprobada', fechaAprobacion: now, actualizadoEn: now }, { merge: true }),
+      ...prevApproved.map((oldP) =>
+        setDoc(doc(db, COLECCIONES_V3.propuestasComerciales, oldP.id), { estado: 'reemplazada', actualizadoEn: now }, { merge: true })
+      ),
+      setDoc(doc(db, COLECCIONES_V3.contratos, contrato.id), contrato),
+    ]);
     if (prop.oportunidadId) {
       await setDoc(
         doc(db, COLECCIONES_V3.oportunidades, prop.oportunidadId),
@@ -242,12 +252,25 @@ export const ComercialApuSuite: React.FC = () => {
   };
 
   const handleDesplegarProyecto = async (contrato: ContratoComercial) => {
+    if (contrato.proyectoId) return;
     const db = getFirebaseDb();
     if (!db) return;
     const apu = presupuestos.find((p) => p.id === contrato.presupuestoId);
     if (!apu) return;
-    const { proyecto, partidasCosto, listaMateriales } = desplegarProyectoDesdeContrato(contrato, apu, contratos.length + 1);
-    await setDoc(doc(db, COLECCIONES_V3.proyectos, proyecto.id), proyecto);
+    const opp = oportunidades.find((o) => o.id === contrato.oportunidadId) as any;
+    const { proyecto, partidasCosto, listaMateriales } = desplegarProyectoDesdeContrato(
+      contrato,
+      apu,
+      contratos.length + 1,
+      {
+        clienteNombre: getTerceroNombre(contrato.terceroId),
+        responsableNombre: getColabNombre(contrato.responsableId),
+        moneda: apu.moneda,
+        fechaFinEstimada: opp?.fechaCierreEstimada || undefined,
+      }
+    );
+    const cleanProyecto = JSON.parse(JSON.stringify(proyecto));
+    await setDoc(doc(db, COLECCIONES_V3.proyectos, proyecto.id), cleanProyecto);
     await Promise.all([
       ...partidasCosto.map((p) => setDoc(doc(db, COLECCIONES_V3.proyectos, proyecto.id, SUBCOLECCIONES_PROYECTO_V3.partidasCosto, p.id), p)),
       ...listaMateriales.map((m) => setDoc(doc(db, COLECCIONES_V3.proyectos, proyecto.id, SUBCOLECCIONES_PROYECTO_V3.listaMateriales, m.id), m)),
@@ -470,10 +493,49 @@ export const ComercialApuSuite: React.FC = () => {
                       </div>
                     </div>
                     {it.insumos.map((ins, insIdx) => (
-                      <div key={insIdx} className="flex items-center justify-between text-[11px] text-[#D1D5DB] bg-[#181A1F] px-2.5 py-1.5 rounded-lg">
-                        <span>[{ins.tipo}] {ins.descripcion} ({ins.rendimiento} {ins.unidad} × {formatCOP(ins.valorUnitario)})</span>
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold text-[#FFFFFF]">{formatCOP(ins.subtotal)}</span>
+                      <div key={insIdx} className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#D1D5DB] bg-[#181A1F] px-2.5 py-1.5 rounded-lg">
+                        <div className="flex items-center gap-2 min-w-0 flex-1">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-semibold shrink-0 ${
+                              ins.tipo === 'mano_obra'
+                                ? 'bg-[#0284C7]/20 text-[#38BDF8]'
+                                : 'bg-[#F97316]/20 text-[#FB923C]'
+                            }`}
+                          >
+                            {ins.tipo === 'mano_obra' ? 'Mano de Obra' : 'Material'}
+                          </span>
+                          <span className="truncate">{ins.descripcion}</span>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <input
+                            type="number"
+                            min="0"
+                            step="any"
+                            value={ins.rendimiento || ''}
+                            placeholder="0"
+                            onChange={(e) => {
+                              const nextCaps = JSON.parse(JSON.stringify(activeApu.capitulos)) as CapituloApu[];
+                              nextCaps[cIdx].items[iIdx].insumos[insIdx].rendimiento = Number(e.target.value) || 0;
+                              void handleUpdateApu(nextCaps, activeApu.administracionPct, activeApu.imprevistosPct, activeApu.utilidadPct, activeApu.modalidadIva);
+                            }}
+                            className="w-14 px-1.5 py-0.5 rounded bg-[#323846] text-white text-right text-[11px] focus:outline-none"
+                            title="Cantidad"
+                          />
+                          <span className="text-[#9CA3AF]">{ins.unidad} ×</span>
+                          <input
+                            type="number"
+                            min="0"
+                            value={ins.valorUnitario || ''}
+                            placeholder="0"
+                            onChange={(e) => {
+                              const nextCaps = JSON.parse(JSON.stringify(activeApu.capitulos)) as CapituloApu[];
+                              nextCaps[cIdx].items[iIdx].insumos[insIdx].valorUnitario = Number(e.target.value) || 0;
+                              void handleUpdateApu(nextCaps, activeApu.administracionPct, activeApu.imprevistosPct, activeApu.utilidadPct, activeApu.modalidadIva);
+                            }}
+                            className="w-24 px-1.5 py-0.5 rounded bg-[#323846] text-white text-right text-[11px] focus:outline-none"
+                            title="Valor Unitario"
+                          />
+                          <span className="font-bold text-[#FFFFFF] min-w-[75px] text-right">{formatCOP(ins.subtotal)}</span>
                           <button
                             type="button"
                             onClick={() => {
@@ -529,6 +591,31 @@ export const ComercialApuSuite: React.FC = () => {
                     onChange={(e) => void handleUpdateApu(activeApu.capitulos, activeApu.administracionPct, activeApu.imprevistosPct, Number(e.target.value), activeApu.modalidadIva)}
                     className="w-full px-2 py-1 rounded-lg bg-[#181A1F] text-[#FFFFFF]"
                   />
+                </div>
+              </div>
+              <div className="space-y-1 text-[11px] text-[#D1D5DB] pt-1">
+                <div className="flex justify-between">
+                  <span>Administración ({activeApu.administracionPct}%):</span>
+                  <span className="font-semibold text-white">{formatCOP(activeApu.valorAdministracion)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Imprevistos ({activeApu.imprevistosPct}%):</span>
+                  <span className="font-semibold text-white">{formatCOP(activeApu.valorImprevistos)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Utilidad ({activeApu.utilidadPct}%):</span>
+                  <span className="font-semibold text-white">{formatCOP(activeApu.valorUtilidad)}</span>
+                </div>
+                <div className="flex justify-between pt-1 border-t border-white/10 text-xs font-semibold">
+                  <span>Subtotal antes de IVA:</span>
+                  <span className="text-white">
+                    {formatCOP(
+                      activeApu.costoDirectoTotal +
+                        activeApu.valorAdministracion +
+                        activeApu.valorImprevistos +
+                        activeApu.valorUtilidad
+                    )}
+                  </span>
                 </div>
               </div>
               <div>

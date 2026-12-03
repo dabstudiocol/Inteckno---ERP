@@ -243,4 +243,46 @@ describe('Fase 11 — Motor Comercial APU/AIU, Propuestas Versionadas, Contratos
     expect(resolvedName).toBe('David Hurtado');
     expect(resolvedName).not.toBe('lQdysxk9MbfhAauTsEf2eBEOK8T2');
   });
+
+  it('(h) hereda clienteNombre, responsableNombre, presupuestoPlanificado y fechas al desplegar PRY- desde contrato', () => {
+    const calc = calcularPresupuestoApu({
+      capitulos: baseCapitulos,
+      administracionPct: 10,
+      imprevistosPct: 5,
+      utilidadPct: 10,
+      modalidadIva: 'sobre_utilidad_aiu',
+      ivaPct: 19,
+    });
+    const apu: PresupuestoApu = {
+      id: 'APU-2026-009',
+      codigo: 'APU-2026-009',
+      oportunidadId: 'OPO-2026-009',
+      terceroId: 'TER-900',
+      responsableId: 'COL-100',
+      titulo: 'Montaje Polea Motriz',
+      moneda: 'COP',
+      trmAplicada: 4200,
+      estado: 'aprobado',
+      ...calc,
+      modalidadIva: 'sobre_utilidad_aiu',
+      creadoEn: '2026-12-03T00:00:00Z',
+      actualizadoEn: '2026-12-03T00:00:00Z',
+    };
+    const prop = generarPropuestaDesdeApu(apu, 1);
+    const contrato = aprobarPropuestaAContrato(prop, 'COL-100', 9);
+    const { proyecto } = desplegarProyectoDesdeContrato(contrato, apu, 9, {
+      clienteNombre: 'EMPRESA PRUEBA',
+      responsableNombre: 'David Hurtado',
+      moneda: 'COP',
+      fechaInicio: '2026-12-03',
+      fechaFinEstimada: '2027-01-15',
+    });
+
+    expect(proyecto.id).toMatch(/^PRY-/);
+    expect(proyecto.clienteNombre).toBe('EMPRESA PRUEBA');
+    expect(proyecto.responsableNombre).toBe('David Hurtado');
+    expect(proyecto.presupuestoPlanificado).toBe(contrato.valorContratado);
+    expect(proyecto.fechaInicio).toBe('2026-12-03');
+    expect(proyecto.fechaFinEstimada).toBe('2027-01-15');
+  });
 });
