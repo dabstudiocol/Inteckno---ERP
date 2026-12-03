@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { normalizeOpportunityStage } from '../../../core/services/spanishSchemaV3';
 import {
   Plus,
   Building2,
@@ -235,7 +236,7 @@ export const CrmPipelineBoard: React.FC<CrmPipelineBoardProps> = ({
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 items-start w-full">
         {CRM_STAGES.map((stg) => {
           const oppsInStage = activeOpportunities.filter((o) => {
-            const matchStage = o.stage === stg.id;
+            const matchStage = normalizeOpportunityStage(o.stage || (o as any).etapa) === stg.id;
             const matchSearch =
               (o.title ?? '').toLowerCase().includes(searchQuery.toLowerCase()) ||
               (o.clientName ?? '').toLowerCase().includes(searchQuery.toLowerCase()) ||

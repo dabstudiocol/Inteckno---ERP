@@ -302,4 +302,36 @@ describe('Fase 11 — Motor Comercial APU/AIU, Propuestas Versionadas, Contratos
     expect(general.valorIva).toBe(Math.round((general.costoDirectoTotal + general.valorAdministracion + general.valorImprevistos + general.valorUtilidad) * 0.19));
     expect(exento.valorIva).toBe(0);
   });
+
+  it('(j) permite agregar y editar capítulos y partidas en el APU recalculando totales', () => {
+    const caps = JSON.parse(JSON.stringify(baseCapitulos));
+    caps.push({
+      id: 'CAP-2',
+      codigo: '02',
+      nombre: 'Pruebas y Puesta en Marcha',
+      items: [
+        {
+          id: 'IT-2',
+          codigo: '2.1',
+          descripcion: 'Prueba de carga',
+          unidad: 'gl',
+          cantidad: 2,
+          valorUnitario: 0,
+          valorTotal: 0,
+          insumos: [
+            { tipo: 'mano_obra', referenciaId: 'POS-001', descripcion: 'Ingeniero', unidad: 'h', rendimiento: 1, valorUnitario: 100000, subtotal: 0 },
+          ],
+        },
+      ],
+    });
+    const res = calcularPresupuestoApu({
+      capitulos: caps,
+      administracionPct: 10,
+      imprevistosPct: 5,
+      utilidadPct: 10,
+      modalidadIva: 'sobre_utilidad_aiu',
+      ivaPct: 19,
+    });
+    expect(res.costoDirectoTotal).toBe(7200000);
+  });
 });

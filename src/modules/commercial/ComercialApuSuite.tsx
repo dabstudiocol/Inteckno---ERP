@@ -11,7 +11,7 @@ import {
   Rocket,
   Trash2,
 } from 'lucide-react';
-import { collection, doc, onSnapshot, setDoc } from 'firebase/firestore';
+import { collection, deleteDoc, doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { getFirebaseDb } from '../../core/services/firebaseClient';
 import { INTECKNO_COMPANY_INFO } from '../../core/config/intecknoCompanyInfo';
 import { CreatableSelect } from '../../components/common/CreatableSelect';
@@ -203,6 +203,17 @@ export const ComercialApuSuite: React.FC = () => {
       actualizadoEn: new Date().toISOString(),
     };
     await setDoc(doc(db, COLECCIONES_V3.presupuestosApu, activeApu.id), updated, { merge: true });
+    if (activeApu.oportunidadId) {
+      await setDoc(
+        doc(db, COLECCIONES_V3.oportunidades, activeApu.oportunidadId),
+        {
+          valorEstimado: calc.valorTotalOferta,
+          valorEstimadoCOP: calc.valorTotalOferta,
+          actualizadoEn: updated.actualizadoEn,
+        },
+        { merge: true }
+      );
+    }
   };
 
   const handleGenerarPropuesta = async () => {
