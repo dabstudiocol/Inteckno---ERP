@@ -1588,14 +1588,28 @@ export const ComercialApuSuite: React.FC = () => {
                                 <td className="py-1 pr-2 pl-4">
                                   {ins.tipo === 'mano_obra'
                                     ? `Mano de Obra · ${ins.cargoNombre || ins.descripcion} (${ins.colaboradorNombre || 'Tarifa base del cargo'})`
+                                    : ins.tipo === 'maquinaria' || ins.tipo === 'equipo_herramienta'
+                                    ? `Maquinaria y Equipo · ${ins.descripcion}`
+                                    : ins.tipo === 'subcontrato'
+                                    ? `Subcontrato · ${ins.descripcion}`
                                     : `Material · ${ins.descripcion}`}
                                 </td>
                                 <td className="py-1 pr-2">{ins.unidad}</td>
-                                <td className="py-1 pr-2 text-right">{ins.rendimiento}</td>
-                                <td className="py-1 pr-2 text-right">{formatCOP(ins.valorUnitario)} / {ins.unidad}</td>
+                                <td className="py-1 pr-2 text-right">{ins.esPorcentaje ? `${ins.porcentajeBase}% MO` : ins.rendimiento}</td>
+                                <td className="py-1 pr-2 text-right">{ins.esPorcentaje ? '—' : `${formatCOP(ins.valorUnitario)} / ${ins.unidad}`}</td>
                                 <td className="py-1 text-right">{formatCOP(ins.subtotal)}</td>
                               </tr>
                             )),
+                            ...(Array.isArray(it.supuestosTecnicos) && it.supuestosTecnicos.length > 0
+                              ? [
+                                  <tr key={`${it.id}-sup`} className="bg-[#1E222B]/60 text-[10px] text-slate-300">
+                                    <td className="py-1 pr-2"></td>
+                                    <td colSpan={5} className="py-1 pr-2 pl-4">
+                                      Supuestos técnicos: {it.supuestosTecnicos.join(' · ')}
+                                    </td>
+                                  </tr>,
+                                ]
+                              : []),
                           ]),
                         ])}
                       </tbody>
