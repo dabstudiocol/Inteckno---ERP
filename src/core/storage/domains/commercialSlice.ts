@@ -610,7 +610,7 @@ export function createCommercialActions(deps: ErpSliceDeps) {
     deps.setState((prev) => ({
       ...prev,
       opportunities: prev.opportunities.map((o) => {
-        if (o.id === id) {
+        if (o.id === id || o.code === id || (o as any).codigo === id) {
           updatedOpp = { ...o, ...data };
           return updatedOpp;
         }

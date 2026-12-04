@@ -99,17 +99,18 @@ export const CrmPipelineBoard: React.FC<CrmPipelineBoardProps> = ({
   const [draggedOppId, setDraggedOppId] = useState<string | null>(null);
   const [dragOverStage, setDragOverStage] = useState<OpportunityStage | null>(null);
 
-  const activeOpportunities = opportunities.filter(
-    (o) => o.stage !== 'lost' && o.stage !== 'awarded' && !o.awardedProjectId
-  );
+  const activeOpportunities = opportunities.filter((o) => {
+    const norm = normalizeOpportunityStage(o.stage || (o as any).etapa);
+    return norm !== 'lost' && norm !== 'awarded' && !o.awardedProjectId;
+  });
   const totalPipelineValueCOP = activeOpportunities.reduce(
     (sum, o) => sum + getOppFinancialBreakdown(o, currentTrm).copVal,
     0
   );
   const totalPipelineValue = Math.round(totalPipelineValueCOP / (currentTrm > 0 ? currentTrm : getStoredTRM()));
 
-  const awardedCount = opportunities.filter((o) => o.stage === 'awarded' || o.awardedProjectId).length;
-  const lostCount = opportunities.filter((o) => o.stage === 'lost').length;
+  const awardedCount = opportunities.filter((o) => normalizeOpportunityStage(o.stage || (o as any).etapa) === 'awarded' || o.awardedProjectId).length;
+  const lostCount = opportunities.filter((o) => normalizeOpportunityStage(o.stage || (o as any).etapa) === 'lost').length;
   const closedTotal = awardedCount + lostCount;
   const winRate = closedTotal > 0 ? Math.round((awardedCount / closedTotal) * 100) : 0;
 
