@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { collection, onSnapshot } from 'firebase/firestore';
+import { collection, doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { Plus, Search, FileText } from 'lucide-react';
 import { getFirebaseDb } from '../../core/services/firebaseClient';
-import { COLECCIONES_V3, oportunidadFromFirestore } from '../../core/services/spanishSchemaV3';
+import { COLECCIONES_V3, normalizeOpportunityStage, oportunidadFromFirestore } from '../../core/services/spanishSchemaV3';
 import { ContractsAndRupSection } from './ContractsAndRupSection';
 import { ComercialApuSuite } from './ComercialApuSuite';
 import { useErp } from '../../core/storage/erpStore';
@@ -576,7 +576,24 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
             setSelectedOppForAward(opp);
           }}
           onRequestDelete={setOppToDelete}
-          onUpdateOpportunity={updateOpportunity}
+          onUpdateOpportunity={async (id, data) => {
+            updateOpportunity(id, data);
+            const db = getFirebaseDb();
+            if (db) {
+              const stageNorm = data.stage ? normalizeOpportunityStage(data.stage) : undefined;
+              const patch: Record<string, any> = {
+                ...data,
+                actualizadoEn: new Date().toISOString(),
+              };
+              if (stageNorm) {
+                patch.etapa = stageNorm;
+                patch.stage = stageNorm;
+              }
+              await setDoc(doc(db, COLECCIONES_V3.oportunidades, id), patch, { merge: true }).catch((err) =>
+                console.error('[CrmModule] Error actualizando oportunidad en Firestore:', err)
+              );
+            }
+          }}
           onOpenNewOppModal={(stage) => {
             setOppForm((prev) => ({ ...prev, stage }));
             setIsNewOppModalOpen(true);
