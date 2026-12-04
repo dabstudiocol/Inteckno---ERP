@@ -271,7 +271,12 @@ export function createCommercialActions(deps: ErpSliceDeps) {
           previousData: target,
         });
       }
-      deleteGranularDoc(GRANULAR_COLLECTIONS.contacts, id).catch((err) => reportSyncError('commercialSlice', err));
+      deleteGranularDoc(COLECCIONES_V3.terceros, id).catch((err) => reportSyncError('commercialSlice', err));
+      if (GRANULAR_COLLECTIONS.contacts !== COLECCIONES_V3.terceros) {
+        deleteGranularDoc(GRANULAR_COLLECTIONS.contacts, id).catch(() => {});
+      }
+      deleteGranularDoc('crm_contacts', id).catch(() => {});
+      deleteGranularDoc('contacts', id).catch(() => {});
       deps.setState((prev) => ({
         ...prev,
         contacts: prev.contacts.filter((c) => c.id !== id),

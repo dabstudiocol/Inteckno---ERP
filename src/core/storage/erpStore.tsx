@@ -889,7 +889,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             hasChanges = true;
           }
           if (Array.isArray(cloudData.commercial.contacts)) {
-            next.contacts = mergeEntitiesNonDestructive(cloudData.commercial.contacts, prev.contacts);
+            next.contacts = cloudData.commercial.contacts;
             hasChanges = true;
           }
           if (Array.isArray(cloudData.commercial.leads)) {
@@ -1318,7 +1318,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               ? (data.opportunities.length === 0 ? [] : mergeEntitiesNonDestructive(data.opportunities, prev.opportunities))
               : prev.opportunities,
             contacts: Array.isArray(data.contacts)
-              ? (data.contacts.length === 0 ? [] : mergeEntitiesNonDestructive(data.contacts, prev.contacts))
+              ? data.contacts
               : prev.contacts,
             leads: Array.isArray(data.leads)
               ? (data.leads.length === 0 ? [] : mergeEntitiesNonDestructive(data.leads, prev.leads))
