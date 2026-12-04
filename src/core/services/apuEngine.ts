@@ -438,6 +438,13 @@ export function buildApuProjectPayload(
     id: string;
     rubroName: string;
     category: string;
+    roleOrItemName?: string;
+    employeeName?: string;
+    quantity?: number;
+    unit?: string;
+    unitPrice?: number;
+    chapterLabel?: string;
+    partidaLabel?: string;
     description: string;
     budgetPlanned: number;
     hasIva: boolean;
@@ -519,15 +526,24 @@ export function buildApuProjectPayload(
         const unitCost = Math.round(Number(ins.valorUnitario) || 0);
         const plannedTotal = Math.round(qty * unitCost);
         const isMo = ins.tipo === 'mano_obra';
-        const concept = isMo
-          ? `${ins.cargoNombre || ins.descripcion}${ins.colaboradorNombre ? ` (${ins.colaboradorNombre})` : ''}`
-          : ins.descripcion;
+        const roleOrItemName = isMo ? (ins.cargoNombre || ins.descripcion) : ins.descripcion;
+        const employeeName = isMo ? (ins.colaboradorNombre || 'Sin asignar (Tarifa base del cargo)') : '';
+        const unitLabel = ins.unidad || (isMo ? 'h' : 'und');
+        const chapterLabel = `Cap. ${folderCode} · ${cap.nombre}`;
+        const partidaLabel = `Partida ${it.codigo ? `${it.codigo} · ` : ''}${it.descripcion}`;
 
         offerItems.push({
           id: `OFR-${offerItems.length + 1}`,
           rubroName: isMo ? 'Mano de Obra' : 'Material / Suministro',
           category: isMo ? 'Mano de Obra' : 'Material / Suministro',
-          description: `${concept} — ${qty} ${ins.unidad || (isMo ? 'h' : 'und')} · Cap. ${capIdx + 1}`,
+          roleOrItemName,
+          employeeName,
+          quantity: qty,
+          unit: unitLabel,
+          unitPrice: unitCost,
+          chapterLabel,
+          partidaLabel,
+          description: `${roleOrItemName}${isMo ? ` · ${employeeName}` : ''} — ${qty} ${unitLabel} × $${unitCost.toLocaleString('es-CO')} / ${unitLabel} · ${chapterLabel}`,
           budgetPlanned: plannedTotal,
           hasIva: hasIvaItems,
         });
@@ -653,7 +669,28 @@ export async function sincronizarApuHaciaProyecto(
       // Fallback a datos de la oportunidad
     }
   }
-  const payload = buildApuProjectPayload(proyectoId, oppEnriched, apu, propuesta);
+  const apuResolved = JSON.parse(JSON.stringify(apu)) as PresupuestoApu;
+  if (db) {
+    for (const cap of apuResolved.capitulos || []) {
+      for (const it of cap.items || []) {
+        for (const ins of it.insumos || []) {
+          const colId = ins.colaboradorId || (ins as any).empleadoId;
+          if (ins.tipo === 'mano_obra' && colId && !ins.colaboradorNombre) {
+            try {
+              const colSnap = await getDoc(doc(db, COLECCIONES_V3.colaboradores, colId));
+              if (colSnap.exists()) {
+                const cData = colSnap.data() as any;
+                ins.colaboradorNombre = cData?.nombre || cData?.name || '';
+              }
+            } catch {
+              // Silencioso
+            }
+          }
+        }
+      }
+    }
+  }
+  const payload = buildApuProjectPayload(proyectoId, oppEnriched, apuResolved, propuesta);
   if (db) {
     const [oldPartidas, oldMateriales] = await Promise.all([
       getDocs(collection(db, COLECCIONES_V3.proyectos, proyectoId, SUBCOLECCIONES_PROYECTO_V3.partidasCosto)),

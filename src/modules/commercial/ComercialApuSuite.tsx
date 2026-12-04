@@ -1142,12 +1142,12 @@ export const ComercialApuSuite: React.FC = () => {
                                 <td className="py-1 pr-2"></td>
                                 <td className="py-1 pr-2 pl-4">
                                   {ins.tipo === 'mano_obra'
-                                    ? `Mano de Obra · ${ins.cargoNombre || ins.descripcion}${ins.colaboradorNombre ? ` (${ins.colaboradorNombre})` : ''}`
+                                    ? `Mano de Obra · ${ins.cargoNombre || ins.descripcion} (${ins.colaboradorNombre || 'Tarifa base del cargo'})`
                                     : `Material · ${ins.descripcion}`}
                                 </td>
                                 <td className="py-1 pr-2">{ins.unidad}</td>
                                 <td className="py-1 pr-2 text-right">{ins.rendimiento}</td>
-                                <td className="py-1 pr-2 text-right">{formatCOP(ins.valorUnitario)}</td>
+                                <td className="py-1 pr-2 text-right">{formatCOP(ins.valorUnitario)} / {ins.unidad}</td>
                                 <td className="py-1 text-right">{formatCOP(ins.subtotal)}</td>
                               </tr>
                             )),

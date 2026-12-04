@@ -465,6 +465,12 @@ describe('Fase 11 — Motor Comercial APU/AIU, Propuestas Versionadas, Contratos
     expect(res.proyectoPatch.clientName).toBe('EMPRESA PRUEBA');
     expect(res.offerBudget.items.length).toBe(3); // Insumo MO + Admin + Imprevistos
     expect(res.offerBudget.items[0].rubroName).toBe('Mano de Obra');
+    expect(res.offerBudget.items[0].employeeName).toBe('Carlos Pérez');
+    expect(res.offerBudget.items[0].quantity).toBe(10);
+    expect(res.offerBudget.items[0].unit).toBe('h');
+    expect(res.offerBudget.items[0].unitPrice).toBe(15200);
+    expect(res.offerBudget.items[0].chapterLabel).toContain('Cap. 01');
+    expect(res.offerBudget.items[0].partidaLabel).toContain('Partida 1.1');
     expect(res.offerBudget.items[0].description).toContain('Carlos Pérez');
     expect(res.offerBudget.items[0].hasIva).toBe(false);
     expect(res.offerBudget.profitHasIva).toBe(true);
