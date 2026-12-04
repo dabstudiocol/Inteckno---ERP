@@ -552,30 +552,23 @@ export const CrmPipelineBoard: React.FC<CrmPipelineBoardProps> = ({
                           </div>
                         )}
 
-                        {opp.stage === 'awarded' && (
-                          <div className="mt-1.5 pt-1.5 border-t border-emerald-100">
-                            {linkedProject ? (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  navigateWithContext('proyectos', 'view_project', {
-                                    projectId: linkedProject.id,
-                                    tab: 'dashboard',
-                                  });
-                                }}
-                                className="w-full flex items-center justify-between text-[9px] text-emerald-800 hover:text-emerald-950 font-bold bg-emerald-50 hover:bg-emerald-100 px-2 py-1 rounded-lg transition-colors cursor-pointer"
-                                title={`Abrir Proyecto ${linkedProject.code}`}
-                              >
-                                <span className="truncate">Ver Proyecto ({linkedProject.code})</span>
-                                <ArrowRight size={10} className="shrink-0" />
-                              </button>
-                            ) : (
-                              <div className="flex items-center justify-between text-[9px] text-emerald-700 font-bold bg-emerald-50 px-1.5 py-0.5 rounded-lg">
-                                <span>Proyecto Creado</span>
-                                <CheckCircle2 size={11} />
-                              </div>
-                            )}
+                        {opp.stage === 'awarded' && linkedProject && (
+                          <div className="mt-1.5 pt-1.5">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                navigateWithContext('proyectos', 'view_project', {
+                                  projectId: linkedProject.id,
+                                  tab: 'dashboard',
+                                });
+                              }}
+                              className="w-full flex items-center justify-between text-[9px] text-emerald-800 hover:text-emerald-950 font-bold bg-emerald-50 hover:bg-emerald-100 px-2 py-1 rounded-lg transition-colors cursor-pointer"
+                              title={`Abrir Proyecto ${linkedProject.code}`}
+                            >
+                              <span className="truncate">Ver Proyecto ({linkedProject.code})</span>
+                              <ArrowRight size={10} className="shrink-0" />
+                            </button>
                           </div>
                         )}
                       </div>
