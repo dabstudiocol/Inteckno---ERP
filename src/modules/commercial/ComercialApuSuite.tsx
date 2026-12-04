@@ -572,7 +572,15 @@ export const ComercialApuSuite: React.FC = () => {
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
             {filteredOpps.map((opp) => {
-              const apuVinculado = presupuestos.find((p) => p.id === opp.presupuestoActivoId || p.oportunidadId === opp.id);
+              const oppTitleNorm = String(opp.title || opp.titulo || opp.nombre || '').trim().toLowerCase();
+              const apuVinculado = presupuestos.find(
+                (p) =>
+                  p.id === opp.presupuestoActivoId ||
+                  p.id === opp.apuId ||
+                  p.oportunidadId === opp.id ||
+                  ((p as any).oportunidadCodigo && ((p as any).oportunidadCodigo === opp.code || (p as any).oportunidadCodigo === opp.codigo)) ||
+                  (oppTitleNorm && String((p as any).proyectoNombre || p.titulo || '').trim().toLowerCase() === oppTitleNorm)
+              );
               const oppValorReal =
                 (apuVinculado && Number(apuVinculado.valorTotalOferta) > 0)
                   ? Math.round(apuVinculado.valorTotalOferta)
@@ -1242,8 +1250,11 @@ export const ComercialApuSuite: React.FC = () => {
       {/* 4. CONTRATOS & DESPLIEGUE A PROYECTOS */}
       {subTab === 'contratos' && (() => {
         const getContratoCategoria = (c: ContratoComercial): 'en_ejecucion' | 'por_desplegar' | 'finalizados' | 'proyecto_eliminado' => {
+          const st = String(c.estado || (c as any).status || '').toLowerCase().trim();
+          if (st === 'proyecto_eliminado' || (c as any).proyectoEliminado === true) {
+            return 'proyecto_eliminado';
+          }
           const linkedPry = c.proyectoId ? projects.find((p) => p.id === c.proyectoId || p.code === c.proyectoId) : null;
-          const st = String(c.estado || '').toLowerCase();
           if (st === 'liquidado' || st === 'cerrado' || st === 'finalizado' || (linkedPry && ['completed', 'cerrado'].includes(String(linkedPry.status || '').toLowerCase()))) {
             return 'finalizados';
           }
@@ -1368,6 +1379,17 @@ export const ComercialApuSuite: React.FC = () => {
                   >
                     <Rocket size={14} />
                     <span>Crear y Desplegar Proyecto en Ejecución (PRY)</span>
+                  </button>
+                )}
+                {cat !== 'proyecto_eliminado' && (
+                  <button
+                    type="button"
+                    onClick={() => setDeleteTargetContrato(c)}
+                    className="px-3 py-2 rounded-xl bg-[#323846] hover:bg-rose-500/20 text-slate-300 hover:text-rose-300 text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                    title="Eliminar contrato"
+                  >
+                    <Trash2 size={13} />
+                    <span>Eliminar</span>
                   </button>
                 )}
               </div>

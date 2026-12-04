@@ -235,8 +235,11 @@ export const CrmPipelineBoard: React.FC<CrmPipelineBoardProps> = ({
 
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 items-start w-full">
         {CRM_STAGES.map((stg) => {
-          const oppsInStage = activeOpportunities.filter((o) => {
-            const matchStage = normalizeOpportunityStage(o.stage || (o as any).etapa) === stg.id;
+          const oppsInStage = opportunities.filter((o) => {
+            const rawSt = String(o.stage || (o as any).etapa || (o as any).status || (o as any).estado || '').toLowerCase().trim();
+            const isAwardedAlias = ['adjudicada', 'ganada', 'won', 'awarded', 'cerrada ganada', 'cerrada_ganada'].includes(rawSt);
+            const normalizedStage = isAwardedAlias ? 'awarded' : normalizeOpportunityStage(o.stage || (o as any).etapa);
+            const matchStage = normalizedStage === stg.id;
             const matchSearch =
               (o.title ?? '').toLowerCase().includes(searchQuery.toLowerCase()) ||
               (o.clientName ?? '').toLowerCase().includes(searchQuery.toLowerCase()) ||
