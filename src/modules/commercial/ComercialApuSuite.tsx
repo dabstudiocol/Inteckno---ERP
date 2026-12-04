@@ -4,12 +4,17 @@ import {
   Calculator,
   FileCheck2,
   FileText,
+  Folder,
+  FolderCheck,
+  FolderClock,
   FolderKanban,
+  FolderX,
   Layers,
   Plus,
   Printer,
   RefreshCw,
   Rocket,
+  Search,
   Trash2,
 } from 'lucide-react';
 import { collection, deleteDoc, doc, onSnapshot, setDoc } from 'firebase/firestore';
@@ -54,6 +59,9 @@ export const ComercialApuSuite: React.FC = () => {
   const [deleteTargetCapIdx, setDeleteTargetCapIdx] = useState<number | null>(null);
   const [deleteTargetItem, setDeleteTargetItem] = useState<{ cIdx: number; iIdx: number; label: string } | null>(null);
   const [selectedCargoByItem, setSelectedCargoByItem] = useState<Record<string, string>>({});
+  const [pipelineFilter, setPipelineFilter] = useState<'todas' | 'gestion' | 'adjudicadas' | 'perdidas'>('todas');
+  const [contratosFilter, setContratosFilter] = useState<'todas' | 'en_ejecucion' | 'por_desplegar' | 'finalizados' | 'proyecto_eliminado'>('todas');
+  const [contratosSearch, setContratosSearch] = useState('');
 
   const safeLower = (v: unknown) => String(v ?? '').trim().toLowerCase();
   const getColaboradoresPorCargo = (cargo: any) => {
@@ -234,6 +242,7 @@ export const ComercialApuSuite: React.FC = () => {
           currency: moneda,
           valorEstimado: calc.valorTotalOferta,
           valorEstimadoCOP: calc.valorTotalOferta,
+          estimatedValue: calc.valorTotalOferta,
           valorEstimadoUsd: valorUsd,
           actualizadoEn: updated.actualizadoEn,
         },
@@ -516,19 +525,69 @@ export const ComercialApuSuite: React.FC = () => {
       </div>
 
       {/* 1. PIPELINE CRM B2B */}
-      {subTab === 'pipeline' && (
+      {subTab === 'pipeline' && (() => {
+        const isAdjudicada = (st: string) => ['ganada', 'won', 'awarded', 'adjudicada'].includes(st);
+        const isPerdida = (st: string) => ['perdida', 'lost'].includes(st);
+        const counts = {
+          todas: oportunidades.length,
+          gestion: oportunidades.filter((o) => {
+            const st = String(o.etapa || o.stage || '').toLowerCase();
+            return !isAdjudicada(st) && !isPerdida(st);
+          }).length,
+          adjudicadas: oportunidades.filter((o) => isAdjudicada(String(o.etapa || o.stage || '').toLowerCase())).length,
+          perdidas: oportunidades.filter((o) => isPerdida(String(o.etapa || o.stage || '').toLowerCase())).length,
+        };
+        const filteredOpps = oportunidades.filter((o) => {
+          const st = String(o.etapa || o.stage || '').toLowerCase();
+          if (pipelineFilter === 'adjudicadas') return isAdjudicada(st);
+          if (pipelineFilter === 'perdidas') return isPerdida(st);
+          if (pipelineFilter === 'gestion') return !isAdjudicada(st) && !isPerdida(st);
+          return true;
+        });
+        return (
         <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-2">
+            {[
+              { id: 'todas' as const, label: `Todas (${counts.todas})`, icon: Folder },
+              { id: 'gestion' as const, label: `En Gestión (${counts.gestion})`, icon: FolderClock },
+              { id: 'adjudicadas' as const, label: `Adjudicadas (${counts.adjudicadas})`, icon: FolderCheck },
+              { id: 'perdidas' as const, label: `Perdidas (${counts.perdidas})`, icon: FolderX },
+            ].map((f) => {
+              const Icon = f.icon;
+              const active = pipelineFilter === f.id;
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setPipelineFilter(f.id)}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-colors ${
+                    active ? 'bg-[#0284C7] text-white' : 'bg-[#262B38] hover:bg-[#323846] text-slate-300'
+                  }`}
+                >
+                  <Icon size={13} />
+                  <span>{f.label}</span>
+                </button>
+              );
+            })}
+          </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-            {oportunidades.map((opp) => (
+            {filteredOpps.map((opp) => {
+              const apuVinculado = presupuestos.find((p) => p.id === opp.presupuestoActivoId || p.oportunidadId === opp.id);
+              const oppValorReal =
+                (apuVinculado && Number(apuVinculado.valorTotalOferta) > 0)
+                  ? Math.round(apuVinculado.valorTotalOferta)
+                  : Math.round(Number(opp.valorEstimadoCOP || opp.valorEstimado || opp.estimatedValue || 0));
+              return (
               <div key={opp.id} className="bg-[#21252B] p-4 rounded-2xl space-y-2.5">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-mono font-bold text-[#93C5FD]">{opp.codigo || opp.id}</span>
                   <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#282C34] text-[#F97316] font-semibold">
                     {(() => {
-                      const st = String(opp.etapa || '').toLowerCase();
+                      const st = String(opp.etapa || opp.stage || '').toLowerCase();
                       if (st === 'cotizacion_apu' || st === 'economic_offer') return 'Oferta Económica';
                       if (st === 'levantamiento_tecnico' || st === 'technical_offer') return 'Oferta Técnica';
-                      if (st === 'ganada' || st === 'won') return 'Adjudicada';
+                      if (isAdjudicada(st)) return 'Adjudicada';
+                      if (isPerdida(st)) return 'Perdida';
                       if (st === 'negociacion' || st === 'client_review') return 'Revisión Cliente';
                       return 'Prospección';
                     })()}
@@ -539,7 +598,7 @@ export const ComercialApuSuite: React.FC = () => {
                 <div className="text-xs text-[#9CA3AF]">
                   Responsable: {(opp as any).responsableNombre || (opp as any).assignedOwnerName || getColabNombre(opp.responsableId || (opp as any).assignedOwnerId)}
                 </div>
-                <div className="text-sm font-bold text-[#FFFFFF]">{formatCOP(opp.valorEstimadoCOP)}</div>
+                <div className="text-sm font-bold text-[#FFFFFF]">{formatCOP(oppValorReal)}</div>
                 <div className="flex flex-wrap gap-2 pt-1">
                   <button
                     type="button"
@@ -559,10 +618,12 @@ export const ComercialApuSuite: React.FC = () => {
                   )}
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* 2. CONSTRUCTOR DE PRESUPUESTOS APU / AIU */}
       {subTab === 'apu' && (
@@ -1179,19 +1240,102 @@ export const ComercialApuSuite: React.FC = () => {
       )}
 
       {/* 4. CONTRATOS & DESPLIEGUE A PROYECTOS */}
-      {subTab === 'contratos' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {contratos.map((c) => (
-            <div key={c.id} className="bg-[#21252B] p-4 rounded-2xl space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-mono font-bold text-[#93C5FD]">{c.codigo}</span>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#282C34] text-[#6EE7B7] font-bold">
-                  {(c.estado as string) === 'en_ejecucion' ? 'En ejecución' : (c.estado as string) === 'proyecto_eliminado' ? 'Proyecto eliminado' : c.estado}
-                </span>
-              </div>
-              <div className="text-sm font-bold text-[#FFFFFF]">{c.objetoContractual}</div>
-              <div className="text-xs text-[#D1D5DB]">Cliente: {getTerceroNombre(c.terceroId)}</div>
-              <div className="text-sm font-bold text-[#F97316]">{formatCOP(c.valorTotal)}</div>
+      {subTab === 'contratos' && (() => {
+        const getContratoCategoria = (c: ContratoComercial): 'en_ejecucion' | 'por_desplegar' | 'finalizados' | 'proyecto_eliminado' => {
+          const linkedPry = c.proyectoId ? projects.find((p) => p.id === c.proyectoId || p.code === c.proyectoId) : null;
+          const st = String(c.estado || '').toLowerCase();
+          if (st === 'liquidado' || st === 'cerrado' || st === 'finalizado' || (linkedPry && ['completed', 'cerrado'].includes(String(linkedPry.status || '').toLowerCase()))) {
+            return 'finalizados';
+          }
+          if (c.proyectoId && !linkedPry) return 'proyecto_eliminado';
+          if (c.proyectoId && linkedPry) return 'en_ejecucion';
+          return 'por_desplegar';
+        };
+        const cCounts = {
+          todas: contratos.length,
+          en_ejecucion: contratos.filter((c) => getContratoCategoria(c) === 'en_ejecucion').length,
+          por_desplegar: contratos.filter((c) => getContratoCategoria(c) === 'por_desplegar').length,
+          finalizados: contratos.filter((c) => getContratoCategoria(c) === 'finalizados').length,
+          proyecto_eliminado: contratos.filter((c) => getContratoCategoria(c) === 'proyecto_eliminado').length,
+        };
+        const q = contratosSearch.trim().toLowerCase();
+        const filteredContratos = contratos.filter((c) => {
+          if (contratosFilter !== 'todas' && getContratoCategoria(c) !== contratosFilter) return false;
+          if (!q) return true;
+          return (
+            String(c.codigo || '').toLowerCase().includes(q) ||
+            String(c.objetoContractual || '').toLowerCase().includes(q) ||
+            getTerceroNombre(c.terceroId).toLowerCase().includes(q)
+          );
+        });
+        return (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              {[
+                { id: 'todas' as const, label: `Todas (${cCounts.todas})`, icon: Folder },
+                { id: 'en_ejecucion' as const, label: `En Ejecución (${cCounts.en_ejecucion})`, icon: FolderCheck },
+                { id: 'por_desplegar' as const, label: `Por Desplegar (${cCounts.por_desplegar})`, icon: FolderClock },
+                { id: 'finalizados' as const, label: `Finalizados (${cCounts.finalizados})`, icon: FolderCheck },
+                { id: 'proyecto_eliminado' as const, label: `Proyecto Eliminado (${cCounts.proyecto_eliminado})`, icon: FolderX },
+              ].map((f) => {
+                const Icon = f.icon;
+                const active = contratosFilter === f.id;
+                return (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setContratosFilter(f.id)}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-colors ${
+                      active ? 'bg-[#0284C7] text-white' : 'bg-[#262B38] hover:bg-[#323846] text-slate-300'
+                    }`}
+                  >
+                    <Icon size={13} />
+                    <span>{f.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="relative w-full sm:w-64">
+              <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+              <input
+                type="text"
+                value={contratosSearch}
+                onChange={(e) => setContratosSearch(e.target.value)}
+                placeholder="Buscar CTR, objeto o cliente..."
+                className="w-full pl-8 pr-3 py-2 bg-[#323846] hover:bg-[#3A4152] text-white rounded-xl text-xs focus:outline-none"
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {filteredContratos.map((c) => {
+              const cat = getContratoCategoria(c);
+              const apuVinculado = presupuestos.find((p) => p.id === c.presupuestoId || p.oportunidadId === c.oportunidadId);
+              const valorMostrar =
+                apuVinculado && Number(apuVinculado.valorTotalOferta) > 0
+                  ? Math.round(apuVinculado.valorTotalOferta)
+                  : Math.round(Number(c.valorTotal || 0));
+              return (
+              <div key={c.id} className="bg-[#21252B] p-4 rounded-2xl space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-mono font-bold text-[#93C5FD]">{c.codigo}</span>
+                  <span
+                    className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
+                      cat === 'proyecto_eliminado'
+                        ? 'bg-amber-500/15 text-amber-300'
+                        : 'bg-[#282C34] text-[#6EE7B7]'
+                    }`}
+                  >
+                    {cat === 'proyecto_eliminado'
+                      ? 'Proyecto eliminado'
+                      : (c.estado as string) === 'en_ejecucion'
+                      ? 'En ejecución'
+                      : c.estado}
+                  </span>
+                </div>
+                <div className="text-sm font-bold text-[#FFFFFF]">{c.objetoContractual}</div>
+                <div className="text-xs text-[#D1D5DB]">Cliente: {getTerceroNombre(c.terceroId)}</div>
+                <div className="text-sm font-bold text-[#F97316]">{formatCOP(valorMostrar)}</div>
               <div className="pt-1 flex flex-wrap items-center gap-2">
                 {c.proyectoId && projects.some((p) => p.id === c.proyectoId || p.code === c.proyectoId) ? (
                   <button
@@ -1227,10 +1371,13 @@ export const ComercialApuSuite: React.FC = () => {
                   </button>
                 )}
               </div>
-            </div>
-          ))}
+              </div>
+              );
+            })}
+          </div>
         </div>
-      )}
+        );
+      })()}
       <ConfirmDeleteModal
         isOpen={Boolean(deleteTargetProp)}
         title="Eliminar Propuesta Comercial"
