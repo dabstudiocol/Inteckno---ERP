@@ -1262,11 +1262,13 @@ export const ComercialApuSuite: React.FC = () => {
               .filter((p) => p.presupuestoId === deleteTargetApu.id)
               .forEach((p) => void deleteDoc(doc(db, COLECCIONES_V3.propuestasComerciales, p.id)));
             if (deleteTargetApu.oportunidadId) {
-              void setDoc(
-                doc(db, COLECCIONES_V3.oportunidades, deleteTargetApu.oportunidadId),
-                { presupuestoActivoId: '', apuId: '' },
-                { merge: true }
-              );
+              const oppRef = doc(db, COLECCIONES_V3.oportunidades, deleteTargetApu.oportunidadId);
+              void import('firebase/firestore').then(async ({ getDoc, updateDoc }) => {
+                const oppSnap = await getDoc(oppRef);
+                if (oppSnap.exists()) {
+                  await updateDoc(oppRef, { presupuestoActivoId: '', apuId: '' });
+                }
+              });
             }
             setSelectedApuId('');
           }

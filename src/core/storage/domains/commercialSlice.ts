@@ -1,6 +1,6 @@
 import { doc, deleteDoc } from 'firebase/firestore';
 import { getFirebaseDb } from '../../services/firebaseClient';
-import { COLECCIONES_V3 } from '../../services/spanishSchemaV3';
+import { COLECCIONES_V3, oportunidadToFirestore } from '../../services/spanishSchemaV3';
 import { getStoredTRM } from '../../services/trmService';
 
 const safeLower = (v: unknown): string =>
@@ -325,7 +325,11 @@ export function createCommercialActions(deps: ErpSliceDeps) {
         contacts: newContact ? [newContact, ...prev.contacts] : prev.contacts,
       }));
 
-      upsertGranularDoc(COLECCIONES_V3.oportunidades, newOpp, deps.getState().currentUser?.id).catch((err) => {
+      upsertGranularDoc(
+        COLECCIONES_V3.oportunidades,
+        { ...oportunidadToFirestore(newOpp), id: newOpp.id },
+        deps.getState().currentUser?.id
+      ).catch((err) => {
         console.error('[createOpportunity] Error persistiendo oportunidad en Firestore:', err);
       });
       if (newContact) {
@@ -633,7 +637,7 @@ export function createCommercialActions(deps: ErpSliceDeps) {
     if (updatedOpp) {
       upsertGranularDoc(
         COLECCIONES_V3.oportunidades,
-        updatedOpp,
+        { ...oportunidadToFirestore(updatedOpp), id: updatedOpp.id },
         deps.getState().currentUser?.id
       ).catch((err) => reportSyncError('commercialSlice', err));
     }
