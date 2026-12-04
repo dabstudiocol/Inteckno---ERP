@@ -483,4 +483,72 @@ describe('Fase 11 — Motor Comercial APU/AIU, Propuestas Versionadas, Contratos
     expect(res.costMatrix.length).toBe(0);
     expect(JSON.stringify(res)).not.toContain('undefined');
   });
+
+  it('(k) calcula las 4 categorias (material, maquinaria con % MO, mano_obra, subcontrato) y las propaga a buildApuProjectPayload', () => {
+    const calc = calcularPresupuestoApu({
+      capitulos: [
+        {
+          id: 'CAP-4',
+          codigo: '01',
+          nombre: 'Obra y Montaje',
+          items: [
+            {
+              id: 'IT-4',
+              codigo: '1.1',
+              descripcion: 'Montaje Polea',
+              unidad: 'gl',
+              cantidad: 1,
+              valorUnitario: 0,
+              valorTotal: 0,
+              insumos: [
+                { tipo: 'material', descripcion: 'Pernos', unidad: 'und', rendimiento: 10, valorUnitario: 5000, subtotal: 0 },
+                { tipo: 'mano_obra', cargoNombre: 'Técnico STC', descripcion: 'Técnico STC', unidad: 'h', rendimiento: 10, valorUnitario: 20000, subtotal: 0 },
+                { tipo: 'maquinaria', descripcion: 'Herramienta menor', unidad: '% MO', rendimiento: 1, valorUnitario: 0, esPorcentaje: true, porcentajeBase: 5, subtotal: 0 },
+                { tipo: 'subcontrato', descripcion: 'Grúa 30T', unidad: 'día', rendimiento: 1, valorUnitario: 500000, subtotal: 0 },
+              ],
+            },
+          ],
+        },
+      ],
+      administracionPct: 10,
+      imprevistosPct: 5,
+      utilidadPct: 10,
+      modalidadIva: 'sobre_utilidad_aiu',
+      ivaPct: 19,
+    });
+
+    const item = calc.capitulos[0].items[0];
+    expect(item.subtotalMateriales).toBe(50000);
+    expect(item.subtotalManoObra).toBe(200000);
+    expect(item.subtotalMaquinaria).toBe(10000); // 5% de 200,000
+    expect(item.subtotalSubcontratos).toBe(500000);
+    expect(calc.costoDirectoTotal).toBe(760000);
+
+    const payload = buildApuProjectPayload('PRY-2026-099', { id: 'OPP-99', clienteNombre: 'EMPRESA PRUEBA' }, {
+      ...calc,
+      id: 'APU-99',
+      codigo: 'APU-99',
+      oportunidadId: 'OPP-99',
+      terceroId: 'TER-99',
+      responsableId: 'COL-99',
+      titulo: 'Montaje',
+      moneda: 'COP',
+      trmAplicada: 4000,
+      estado: 'aprobado',
+      administracionPct: 10,
+      imprevistosPct: 5,
+      utilidadPct: 10,
+      modalidadIva: 'sobre_utilidad_aiu',
+      ivaPct: 19,
+      creadoEn: '2026-12-04T00:00:00Z',
+      actualizadoEn: '2026-12-04T00:00:00Z',
+    });
+
+    const rubros = payload.offerBudget.items.map((i) => i.rubroName);
+    expect(rubros).toContain('Material / Suministro');
+    expect(rubros).toContain('Mano de Obra');
+    expect(rubros).toContain('Maquinaria y Equipo');
+    expect(rubros).toContain('Subcontrato');
+    expect(payload.offerBudget.grandTotalOffer).toBe(Math.round(calc.valorTotalOferta));
+  });
 });

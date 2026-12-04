@@ -22,7 +22,13 @@ import { getFirebaseDb } from '../../core/services/firebaseClient';
 import { INTECKNO_COMPANY_INFO } from '../../core/config/intecknoCompanyInfo';
 import { CreatableSelect } from '../../components/common/CreatableSelect';
 import { ConfirmDeleteModal } from '../../components/common/ConfirmDeleteModal';
-import { COLECCIONES_V3, SUBCOLECCIONES_PROYECTO_V3, toReadableSeqId } from '../../core/services/spanishSchemaV3';
+import {
+  COLECCIONES_V3,
+  SUBCOLECCIONES_PROYECTO_V3,
+  toReadableSeqId,
+  type CatalogoMaquinariaItem,
+  type CatalogoSubcontratoItem,
+} from '../../core/services/spanishSchemaV3';
 import {
   aprobarPropuestaAContrato,
   calcularCostoHoraColaborador,
@@ -63,6 +69,11 @@ export const ComercialApuSuite: React.FC = () => {
   const [pipelineFilter, setPipelineFilter] = useState<'todas' | 'gestion' | 'adjudicadas' | 'perdidas'>('todas');
   const [contratosFilter, setContratosFilter] = useState<'todas' | 'en_ejecucion' | 'por_desplegar' | 'finalizados' | 'proyecto_eliminado'>('todas');
   const [contratosSearch, setContratosSearch] = useState('');
+  const [catalogoMaquinaria, setCatalogoMaquinaria] = useState<CatalogoMaquinariaItem[]>([]);
+  const [catalogoSubcontratos, setCatalogoSubcontratos] = useState<CatalogoSubcontratoItem[]>([]);
+  const [freeMaqByItem, setFreeMaqByItem] = useState<Record<string, { nombre: string; unidad: string; valorUnitario: number; esPorcentaje: boolean; porcentajeBase: number }>>({});
+  const [freeSubByItem, setFreeSubByItem] = useState<Record<string, { nombre: string; unidad: string; valorUnitario: number }>>({});
+  const [newSupuestoByItem, setNewSupuestoByItem] = useState<Record<string, string>>({});
 
   const safeLower = (v: unknown) => String(v ?? '').trim().toLowerCase();
   const getColaboradoresPorCargo = (cargo: any) => {
@@ -106,6 +117,12 @@ export const ComercialApuSuite: React.FC = () => {
       }),
       onSnapshot(collection(db, COLECCIONES_V3.contratos), (snap) => {
         setContratos(snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) })));
+      }),
+      onSnapshot(collection(db, COLECCIONES_V3.catalogoMaquinaria), (snap) => {
+        setCatalogoMaquinaria(snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) })));
+      }),
+      onSnapshot(collection(db, COLECCIONES_V3.catalogoSubcontratos), (snap) => {
+        setCatalogoSubcontratos(snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) })));
       }),
     ];
     return () => unsubs.forEach((u) => u());
@@ -887,17 +904,27 @@ export const ComercialApuSuite: React.FC = () => {
                         ? jobPositions.find((j) => j.id === (ins.cargoId || ins.referenciaId) || safeLower(j.title) === safeLower(ins.cargoNombre || ins.descripcion))
                         : null;
                       const insColabs = insCargo ? getColaboradoresPorCargo(insCargo) : [];
+                      const badgeStyle =
+                        ins.tipo === 'mano_obra'
+                          ? 'bg-[#0284C7]/20 text-[#38BDF8]'
+                          : ins.tipo === 'maquinaria' || ins.tipo === 'equipo_herramienta'
+                          ? 'bg-sky-500/20 text-sky-300'
+                          : ins.tipo === 'subcontrato'
+                          ? 'bg-amber-500/20 text-amber-300'
+                          : 'bg-[#F97316]/20 text-[#FB923C]';
+                      const badgeLabel =
+                        ins.tipo === 'mano_obra'
+                          ? 'Mano de Obra'
+                          : ins.tipo === 'maquinaria' || ins.tipo === 'equipo_herramienta'
+                          ? 'Maquinaria y Equipo'
+                          : ins.tipo === 'subcontrato'
+                          ? 'Subcontrato'
+                          : 'Material';
                       return (
                       <div key={insIdx} className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#D1D5DB] bg-[#181A1F] px-2.5 py-1.5 rounded-lg">
                         <div className="flex items-center gap-2 min-w-0 flex-1">
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-semibold shrink-0 ${
-                              ins.tipo === 'mano_obra'
-                                ? 'bg-[#0284C7]/20 text-[#38BDF8]'
-                                : 'bg-[#F97316]/20 text-[#FB923C]'
-                            }`}
-                          >
-                            {ins.tipo === 'mano_obra' ? 'Mano de Obra' : 'Material'}
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold shrink-0 ${badgeStyle}`}>
+                            {badgeLabel}
                           </span>
                           <div className="min-w-0 flex flex-col">
                             <span className="truncate font-medium text-white">
@@ -986,6 +1013,312 @@ export const ComercialApuSuite: React.FC = () => {
                       </div>
                       );
                     })}
+
+                    {/* Parámetros de Rendimiento y Cuadrilla */}
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+                      <input
+                        type="text"
+                        value={it.cuadrilla || ''}
+                        placeholder="Cuadrilla (ej. 1 Sup + 2 Téc)"
+                        onChange={(e) => {
+                          const nextCaps = JSON.parse(JSON.stringify(activeApu.capitulos)) as CapituloApu[];
+                          nextCaps[cIdx].items[iIdx].cuadrilla = e.target.value;
+                          void handleUpdateApu(nextCaps, activeApu.administracionPct, activeApu.imprevistosPct, activeApu.utilidadPct, activeApu.modalidadIva);
+                        }}
+                        className="px-2.5 py-1.5 bg-[#323846] hover:bg-[#3A4152] text-white rounded-xl text-[11px] focus:outline-none"
+                      />
+                      <input
+                        type="number"
+                        min="0"
+                        value={it.jornadaHoras || ''}
+                        placeholder="Jornada (h)"
+                        onChange={(e) => {
+                          const nextCaps = JSON.parse(JSON.stringify(activeApu.capitulos)) as CapituloApu[];
+                          nextCaps[cIdx].items[iIdx].jornadaHoras = Number(e.target.value) || 0;
+                          void handleUpdateApu(nextCaps, activeApu.administracionPct, activeApu.imprevistosPct, activeApu.utilidadPct, activeApu.modalidadIva);
+                        }}
+                        className="px-2.5 py-1.5 bg-[#323846] hover:bg-[#3A4152] text-white rounded-xl text-[11px] focus:outline-none"
+                      />
+                      <input
+                        type="text"
+                        value={it.rendimiento || ''}
+                        placeholder="Rendimiento (ej. 17 m²/día)"
+                        onChange={(e) => {
+                          const nextCaps = JSON.parse(JSON.stringify(activeApu.capitulos)) as CapituloApu[];
+                          nextCaps[cIdx].items[iIdx].rendimiento = e.target.value;
+                          void handleUpdateApu(nextCaps, activeApu.administracionPct, activeApu.imprevistosPct, activeApu.utilidadPct, activeApu.modalidadIva);
+                        }}
+                        className="px-2.5 py-1.5 bg-[#323846] hover:bg-[#3A4152] text-white rounded-xl text-[11px] focus:outline-none"
+                      />
+                      <input
+                        type="text"
+                        value={it.consumoMO || ''}
+                        placeholder="Consumo M.O."
+                        onChange={(e) => {
+                          const nextCaps = JSON.parse(JSON.stringify(activeApu.capitulos)) as CapituloApu[];
+                          nextCaps[cIdx].items[iIdx].consumoMO = e.target.value;
+                          void handleUpdateApu(nextCaps, activeApu.administracionPct, activeApu.imprevistosPct, activeApu.utilidadPct, activeApu.modalidadIva);
+                        }}
+                        className="px-2.5 py-1.5 bg-[#323846] hover:bg-[#3A4152] text-white rounded-xl text-[11px] focus:outline-none"
+                      />
+                    </div>
+
+                    {/* Maquinaria, Equipos y Herramienta + Subcontratos */}
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-2 pt-1">
+                      {(() => {
+                        const fm = freeMaqByItem[it.id] || { nombre: '', unidad: 'día', valorUnitario: 0, esPorcentaje: false, porcentajeBase: 5 };
+                        return (
+                          <div className="bg-[#181A1F] p-2.5 rounded-xl space-y-2">
+                            <div className="text-[11px] font-semibold text-sky-300">Maquinaria, Equipos y Herramienta</div>
+                            <CreatableSelect
+                              value=""
+                              onChange={(val) => {
+                                const eq = catalogoMaquinaria.find((m) => m.id === val);
+                                if (!eq) return;
+                                const nextCaps = JSON.parse(JSON.stringify(activeApu.capitulos)) as CapituloApu[];
+                                nextCaps[cIdx].items[iIdx].insumos.push({
+                                  tipo: 'maquinaria',
+                                  referenciaId: eq.id,
+                                  descripcion: eq.nombre,
+                                  unidad: eq.unidad || 'día',
+                                  rendimiento: 1,
+                                  valorUnitario: Number(eq.valorUnitario || 0),
+                                  subtotal: Number(eq.valorUnitario || 0),
+                                });
+                                void handleUpdateApu(nextCaps, activeApu.administracionPct, activeApu.imprevistosPct, activeApu.utilidadPct, activeApu.modalidadIva);
+                              }}
+                              options={catalogoMaquinaria.map((m) => ({ id: m.id, name: `${m.nombre} (${formatCOP(m.valorUnitario)}/${m.unidad})` }))}
+                              placeholder="+ Seleccionar de catálogo maquinaria"
+                              inputClassName="bg-[#323846] hover:bg-[#3A4152] text-white rounded-xl"
+                            />
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <input
+                                type="text"
+                                value={fm.nombre}
+                                onChange={(e) => setFreeMaqByItem((prev) => ({ ...prev, [it.id]: { ...fm, nombre: e.target.value } }))}
+                                placeholder="Escribir equipo o herramienta..."
+                                className="flex-1 min-w-[120px] px-2.5 py-1.5 bg-[#323846] hover:bg-[#3A4152] text-white rounded-xl text-[11px] focus:outline-none"
+                              />
+                              <label className="flex items-center gap-1 text-[10px] text-slate-300 cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={fm.esPorcentaje}
+                                  onChange={(e) => setFreeMaqByItem((prev) => ({ ...prev, [it.id]: { ...fm, esPorcentaje: e.target.checked } }))}
+                                />
+                                <span>% MO</span>
+                              </label>
+                              <input
+                                type="number"
+                                min="0"
+                                value={fm.esPorcentaje ? fm.porcentajeBase || '' : fm.valorUnitario || ''}
+                                onChange={(e) =>
+                                  setFreeMaqByItem((prev) => ({
+                                    ...prev,
+                                    [it.id]: fm.esPorcentaje
+                                      ? { ...fm, porcentajeBase: Number(e.target.value) || 0 }
+                                      : { ...fm, valorUnitario: Number(e.target.value) || 0 },
+                                  }))
+                                }
+                                placeholder={fm.esPorcentaje ? '%' : 'Vr. Unit'}
+                                className="w-20 px-2 py-1.5 bg-[#323846] text-white rounded-xl text-[11px] text-right focus:outline-none"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (!fm.nombre.trim()) return;
+                                  const nextCaps = JSON.parse(JSON.stringify(activeApu.capitulos)) as CapituloApu[];
+                                  nextCaps[cIdx].items[iIdx].insumos.push({
+                                    tipo: 'maquinaria',
+                                    descripcion: fm.nombre.trim(),
+                                    unidad: fm.esPorcentaje ? '% MO' : fm.unidad,
+                                    rendimiento: 1,
+                                    valorUnitario: fm.esPorcentaje ? 0 : fm.valorUnitario,
+                                    esPorcentaje: fm.esPorcentaje,
+                                    porcentajeBase: fm.esPorcentaje ? fm.porcentajeBase : undefined,
+                                    subtotal: 0,
+                                  });
+                                  setFreeMaqByItem((prev) => ({ ...prev, [it.id]: { ...fm, nombre: '' } }));
+                                  void handleUpdateApu(nextCaps, activeApu.administracionPct, activeApu.imprevistosPct, activeApu.utilidadPct, activeApu.modalidadIva);
+                                }}
+                                className="px-2.5 py-1.5 bg-[#0284C7] text-white rounded-xl text-[11px] font-semibold cursor-pointer"
+                              >
+                                Agregar
+                              </button>
+                              {fm.nombre.trim() && (
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    const db = getFirebaseDb();
+                                    if (!db || !fm.nombre.trim()) return;
+                                    const id = `MAQ-${Date.now()}`;
+                                    await setDoc(doc(db, COLECCIONES_V3.catalogoMaquinaria, id), {
+                                      id,
+                                      codigo: id,
+                                      nombre: fm.nombre.trim(),
+                                      unidad: fm.unidad || 'día',
+                                      valorUnitario: fm.valorUnitario || 0,
+                                      categoria: 'Maquinaria y Equipo',
+                                      actualizadoEn: new Date().toISOString(),
+                                    });
+                                    notify?.('success', 'Catálogo actualizado', `${fm.nombre.trim()} guardado en catálogo.`);
+                                  }}
+                                  className="px-2 py-1.5 bg-[#262B38] hover:bg-[#323846] text-slate-300 rounded-xl text-[10px] cursor-pointer"
+                                >
+                                  Guardar en catálogo
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })()}
+
+                      {(() => {
+                        const fs = freeSubByItem[it.id] || { nombre: '', unidad: 'gl', valorUnitario: 0 };
+                        return (
+                          <div className="bg-[#181A1F] p-2.5 rounded-xl space-y-2">
+                            <div className="text-[11px] font-semibold text-amber-300">Subcontratos</div>
+                            <CreatableSelect
+                              value=""
+                              onChange={(val) => {
+                                const sub = catalogoSubcontratos.find((s) => s.id === val);
+                                if (!sub) return;
+                                const nextCaps = JSON.parse(JSON.stringify(activeApu.capitulos)) as CapituloApu[];
+                                nextCaps[cIdx].items[iIdx].insumos.push({
+                                  tipo: 'subcontrato',
+                                  referenciaId: sub.id,
+                                  descripcion: sub.nombre,
+                                  unidad: sub.unidad || 'gl',
+                                  rendimiento: 1,
+                                  valorUnitario: Number(sub.valorUnitario || 0),
+                                  subtotal: Number(sub.valorUnitario || 0),
+                                });
+                                void handleUpdateApu(nextCaps, activeApu.administracionPct, activeApu.imprevistosPct, activeApu.utilidadPct, activeApu.modalidadIva);
+                              }}
+                              options={catalogoSubcontratos.map((s) => ({ id: s.id, name: `${s.nombre} (${formatCOP(s.valorUnitario)}/${s.unidad})` }))}
+                              placeholder="+ Seleccionar de catálogo subcontratos"
+                              inputClassName="bg-[#323846] hover:bg-[#3A4152] text-white rounded-xl"
+                            />
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <input
+                                type="text"
+                                value={fs.nombre}
+                                onChange={(e) => setFreeSubByItem((prev) => ({ ...prev, [it.id]: { ...fs, nombre: e.target.value } }))}
+                                placeholder="Escribir subcontrato..."
+                                className="flex-1 min-w-[120px] px-2.5 py-1.5 bg-[#323846] hover:bg-[#3A4152] text-white rounded-xl text-[11px] focus:outline-none"
+                              />
+                              <input
+                                type="number"
+                                min="0"
+                                value={fs.valorUnitario || ''}
+                                onChange={(e) => setFreeSubByItem((prev) => ({ ...prev, [it.id]: { ...fs, valorUnitario: Number(e.target.value) || 0 } }))}
+                                placeholder="Vr. Unit"
+                                className="w-24 px-2 py-1.5 bg-[#323846] text-white rounded-xl text-[11px] text-right focus:outline-none"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (!fs.nombre.trim()) return;
+                                  const nextCaps = JSON.parse(JSON.stringify(activeApu.capitulos)) as CapituloApu[];
+                                  nextCaps[cIdx].items[iIdx].insumos.push({
+                                    tipo: 'subcontrato',
+                                    descripcion: fs.nombre.trim(),
+                                    unidad: fs.unidad || 'gl',
+                                    rendimiento: 1,
+                                    valorUnitario: fs.valorUnitario || 0,
+                                    subtotal: fs.valorUnitario || 0,
+                                  });
+                                  setFreeSubByItem((prev) => ({ ...prev, [it.id]: { ...fs, nombre: '' } }));
+                                  void handleUpdateApu(nextCaps, activeApu.administracionPct, activeApu.imprevistosPct, activeApu.utilidadPct, activeApu.modalidadIva);
+                                }}
+                                className="px-2.5 py-1.5 bg-[#F97316] text-white rounded-xl text-[11px] font-semibold cursor-pointer"
+                              >
+                                Agregar
+                              </button>
+                              {fs.nombre.trim() && (
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    const db = getFirebaseDb();
+                                    if (!db || !fs.nombre.trim()) return;
+                                    const id = `SUB-${Date.now()}`;
+                                    await setDoc(doc(db, COLECCIONES_V3.catalogoSubcontratos, id), {
+                                      id,
+                                      codigo: id,
+                                      nombre: fs.nombre.trim(),
+                                      unidad: fs.unidad || 'gl',
+                                      valorUnitario: fs.valorUnitario || 0,
+                                      categoria: 'Subcontrato',
+                                      actualizadoEn: new Date().toISOString(),
+                                    });
+                                    notify?.('success', 'Catálogo actualizado', `${fs.nombre.trim()} guardado en catálogo.`);
+                                  }}
+                                  className="px-2 py-1.5 bg-[#262B38] hover:bg-[#323846] text-slate-300 rounded-xl text-[10px] cursor-pointer"
+                                >
+                                  Guardar en catálogo
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })()}
+                    </div>
+
+                    {/* Pie de Partida en 2 columnas */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 bg-[#1E222B] rounded-2xl p-4">
+                      <div className="space-y-1 text-[11px]">
+                        <div className="font-bold text-white mb-1">Resumen Costo Directo de la Partida</div>
+                        <div className="flex justify-between text-slate-300"><span>Materiales</span><span>{formatCOP(it.subtotalMateriales || 0)}</span></div>
+                        <div className="flex justify-between text-slate-300"><span>Maquinaria y Equipos</span><span>{formatCOP(it.subtotalMaquinaria || 0)}</span></div>
+                        <div className="flex justify-between text-slate-300"><span>Mano de Obra</span><span>{formatCOP(it.subtotalManoObra || 0)}</span></div>
+                        <div className="flex justify-between text-slate-300"><span>Subcontratos</span><span>{formatCOP(it.subtotalSubcontratos || 0)}</span></div>
+                        <div className="flex justify-between font-bold text-[#F97316] pt-1"><span>Costo Directo Total</span><span>{formatCOP(it.valorTotal)}</span></div>
+                      </div>
+                      <div className="space-y-2 text-[11px]">
+                        <div className="font-bold text-white">Supuestos Resumidos y Alcance Técnico</div>
+                        <div className="flex gap-1.5">
+                          <input
+                            type="text"
+                            value={newSupuestoByItem[it.id] || ''}
+                            onChange={(e) => setNewSupuestoByItem((prev) => ({ ...prev, [it.id]: e.target.value }))}
+                            placeholder="Añadir supuesto o exclusión..."
+                            className="flex-1 px-2.5 py-1.5 bg-[#323846] hover:bg-[#3A4152] text-white rounded-xl text-[11px] focus:outline-none"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const txt = (newSupuestoByItem[it.id] || '').trim();
+                              if (!txt) return;
+                              const nextCaps = JSON.parse(JSON.stringify(activeApu.capitulos)) as CapituloApu[];
+                              const list = nextCaps[cIdx].items[iIdx].supuestosTecnicos || [];
+                              nextCaps[cIdx].items[iIdx].supuestosTecnicos = [...list, txt];
+                              setNewSupuestoByItem((prev) => ({ ...prev, [it.id]: '' }));
+                              void handleUpdateApu(nextCaps, activeApu.administracionPct, activeApu.imprevistosPct, activeApu.utilidadPct, activeApu.modalidadIva);
+                            }}
+                            className="px-2.5 py-1.5 bg-[#0284C7] text-white rounded-xl text-[11px] font-semibold cursor-pointer"
+                          >
+                            Añadir
+                          </button>
+                        </div>
+                        <ul className="space-y-1">
+                          {(it.supuestosTecnicos || []).map((sup, sIdx) => (
+                            <li key={sIdx} className="flex items-center justify-between gap-2 bg-[#262B38] px-2.5 py-1 rounded-lg text-slate-300">
+                              <span className="truncate">{sup}</span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const nextCaps = JSON.parse(JSON.stringify(activeApu.capitulos)) as CapituloApu[];
+                                  nextCaps[cIdx].items[iIdx].supuestosTecnicos = (nextCaps[cIdx].items[iIdx].supuestosTecnicos || []).filter((_, idx) => idx !== sIdx);
+                                  void handleUpdateApu(nextCaps, activeApu.administracionPct, activeApu.imprevistosPct, activeApu.utilidadPct, activeApu.modalidadIva);
+                                }}
+                                className="text-slate-400 hover:text-rose-400 cursor-pointer"
+                              >
+                                <Trash2 size={11} />
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
                   </div>
                 ))}
               </div>

@@ -2,7 +2,7 @@ import { collection, deleteDoc, doc, getDoc, getDocs, setDoc } from 'firebase/fi
 import { getFirebaseDb } from './firebaseClient';
 import { COLECCIONES_V3, SUBCOLECCIONES_PROYECTO_V3 } from './spanishSchemaV3';
 
-export type TipoInsumoApu = 'material' | 'mano_obra' | 'equipo_herramienta' | 'subcontrato';
+export type TipoInsumoApu = 'material' | 'maquinaria' | 'mano_obra' | 'equipo_herramienta' | 'subcontrato';
 export type ModalidadIvaApu = 'sobre_utilidad_aiu' | 'iva_general_19' | 'exento';
 
 export interface InsumoApu {
@@ -16,6 +16,8 @@ export interface InsumoApu {
   unidad: string;
   rendimiento: number;
   valorUnitario: number;
+  esPorcentaje?: boolean;
+  porcentajeBase?: number;
   subtotal: number;
 }
 
@@ -25,6 +27,15 @@ export interface ItemApu {
   descripcion: string;
   unidad: string;
   cantidad: number;
+  cuadrilla?: string;
+  jornadaHoras?: number;
+  rendimiento?: string;
+  consumoMO?: string;
+  supuestosTecnicos?: string[];
+  subtotalMateriales?: number;
+  subtotalMaquinaria?: number;
+  subtotalManoObra?: number;
+  subtotalSubcontratos?: number;
   valorUnitario: number;
   valorTotal: number;
   insumos: InsumoApu[];
@@ -164,14 +175,37 @@ export function calcularPresupuestoApu(input: {
 
   const capitulos = (input.capitulos || []).map((cap) => {
     const items = (cap.items || []).map((it) => {
+      const manoObraBase = round2(
+        (it.insumos || [])
+          .filter((ins) => ins.tipo === 'mano_obra' && !ins.esPorcentaje)
+          .reduce((acc, ins) => acc + (Number(ins.rendimiento) || 0) * (Number(ins.valorUnitario) || 0), 0)
+      );
       const insumos = (it.insumos || []).map((ins) => {
-        const subtotal = round2((Number(ins.rendimiento) || 0) * (Number(ins.valorUnitario) || 0));
+        const subtotal =
+          ins.esPorcentaje && Number(ins.porcentajeBase) > 0
+            ? round2(manoObraBase * (Number(ins.porcentajeBase) / 100))
+            : round2((Number(ins.rendimiento) || 0) * (Number(ins.valorUnitario) || 0));
         return { ...ins, subtotal };
       });
-      const valorUnitario = round2(insumos.reduce((acc, ins) => acc + ins.subtotal, 0));
+      const subtotalMateriales = round2(insumos.filter((i) => i.tipo === 'material').reduce((a, b) => a + b.subtotal, 0));
+      const subtotalMaquinaria = round2(
+        insumos.filter((i) => i.tipo === 'maquinaria' || i.tipo === 'equipo_herramienta').reduce((a, b) => a + b.subtotal, 0)
+      );
+      const subtotalManoObra = round2(insumos.filter((i) => i.tipo === 'mano_obra').reduce((a, b) => a + b.subtotal, 0));
+      const subtotalSubcontratos = round2(insumos.filter((i) => i.tipo === 'subcontrato').reduce((a, b) => a + b.subtotal, 0));
+      const valorUnitario = round2(subtotalMateriales + subtotalMaquinaria + subtotalManoObra + subtotalSubcontratos);
       const valorTotal = round2(valorUnitario * (Number(it.cantidad) || 0));
       costoDirectoTotal = round2(costoDirectoTotal + valorTotal);
-      return { ...it, insumos, valorUnitario, valorTotal };
+      return {
+        ...it,
+        insumos,
+        subtotalMateriales,
+        subtotalMaquinaria,
+        subtotalManoObra,
+        subtotalSubcontratos,
+        valorUnitario,
+        valorTotal,
+      };
     });
     return { ...cap, items };
   });
@@ -524,8 +558,17 @@ export function buildApuProjectPayload(
       insumos.forEach((ins) => {
         const qty = round2((Number(ins.rendimiento) || 0) * (Number(it.cantidad) || 1));
         const unitCost = Math.round(Number(ins.valorUnitario) || 0);
-        const plannedTotal = Math.round(qty * unitCost);
+        const plannedTotal = ins.esPorcentaje ? Math.round((Number(ins.subtotal) || 0) * (Number(it.cantidad) || 1)) : Math.round(qty * unitCost);
         const isMo = ins.tipo === 'mano_obra';
+        const isMaq = ins.tipo === 'maquinaria' || ins.tipo === 'equipo_herramienta';
+        const isSub = ins.tipo === 'subcontrato';
+        const rubroName = isMo
+          ? 'Mano de Obra'
+          : isMaq
+          ? 'Maquinaria y Equipo'
+          : isSub
+          ? 'Subcontrato'
+          : 'Material / Suministro';
         const roleOrItemName = isMo ? (ins.cargoNombre || ins.descripcion) : ins.descripcion;
         const employeeName = isMo ? (ins.colaboradorNombre || 'Sin asignar (Tarifa base del cargo)') : '';
         const unitLabel = ins.unidad || (isMo ? 'h' : 'und');
@@ -534,12 +577,12 @@ export function buildApuProjectPayload(
 
         offerItems.push({
           id: `OFR-${offerItems.length + 1}`,
-          rubroName: isMo ? 'Mano de Obra' : 'Material / Suministro',
-          category: isMo ? 'Mano de Obra' : 'Material / Suministro',
+          rubroName,
+          category: rubroName,
           roleOrItemName,
           employeeName,
-          quantity: qty,
-          unit: unitLabel,
+          quantity: ins.esPorcentaje ? Number(ins.porcentajeBase) || 0 : qty,
+          unit: ins.esPorcentaje ? '% MO' : unitLabel,
           unitPrice: unitCost,
           chapterLabel,
           partidaLabel,

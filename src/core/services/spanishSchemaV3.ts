@@ -11,6 +11,8 @@ export const COLECCIONES_V3 = {
   terceros: 'terceros',
   oportunidades: 'oportunidades',
   presupuestosApu: 'presupuestos_apu',
+  catalogoMaquinaria: 'catalogo_maquinaria',
+  catalogoSubcontratos: 'catalogo_subcontratos',
   propuestasComerciales: 'propuestas_comerciales',
   cotizaciones: 'cotizaciones',
   contratos: 'contratos',
@@ -38,6 +40,30 @@ export const SUBCOLECCIONES_PROYECTO_V3 = {
   listaMateriales: 'lista_materiales',
   bitacoraObra: 'bitacora_obra',
 } as const;
+
+export interface CatalogoMaquinariaItem {
+  id: string;
+  nombre: string;
+  codigo: string;
+  unidad: string;
+  valorUnitario: number;
+  categoria: string;
+  proveedorSugerido?: string;
+  notas?: string;
+  actualizadoEn: string;
+}
+
+export interface CatalogoSubcontratoItem {
+  id: string;
+  nombre: string;
+  codigo: string;
+  unidad: string;
+  valorUnitario: number;
+  categoria: string;
+  proveedorSugerido?: string;
+  notas?: string;
+  actualizadoEn: string;
+}
 
 const sanitizeCode = (raw: string | undefined, fallback: string): string => {
   const clean = String(raw || '')
