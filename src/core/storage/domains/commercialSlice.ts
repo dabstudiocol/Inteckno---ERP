@@ -196,7 +196,6 @@ export function createCommercialActions(deps: ErpSliceDeps) {
           previousData: target,
         });
       }
-      deleteGranularDoc(GRANULAR_COLLECTIONS.opportunities, id).catch((err) => reportSyncError('commercialSlice', err));
       const db = getFirebaseDb();
       if (db) {
         deleteDoc(doc(db, COLECCIONES_V3.oportunidades, id)).catch((err) => reportSyncError('commercialSlice', err));
@@ -620,7 +619,7 @@ export function createCommercialActions(deps: ErpSliceDeps) {
     }));
     if (updatedOpp) {
       upsertGranularDoc(
-        GRANULAR_COLLECTIONS.opportunities,
+        COLECCIONES_V3.oportunidades,
         updatedOpp,
         deps.getState().currentUser?.id
       ).catch((err) => reportSyncError('commercialSlice', err));

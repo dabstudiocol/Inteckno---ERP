@@ -891,7 +891,7 @@ export async function migrateLegacyMegaDocsToGranular(actorId = 'system'): Promi
     counts.jobPositions = await writeBatchItems(GRANULAR_COLLECTIONS.jobPositions, hData.jobPositions || [], actorId);
     counts.candidates = await writeBatchItems(GRANULAR_COLLECTIONS.candidates, hData.candidates || [], actorId);
 
-    counts.opportunities = await writeBatchItems(GRANULAR_COLLECTIONS.opportunities, cData.opportunities || [], actorId);
+    counts.opportunities = 0;
     counts.contacts = await writeBatchItems(GRANULAR_COLLECTIONS.contacts, cData.contacts || [], actorId);
     counts.leads = await writeBatchItems(GRANULAR_COLLECTIONS.leads, cData.leads || [], actorId);
 

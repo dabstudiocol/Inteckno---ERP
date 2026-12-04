@@ -55,7 +55,7 @@ const DOMAIN_COLLECTION_MAP: Record<ErpDomainSliceKey, DomainCollectionSpec[]> =
     { payloadKey: 'candidates', collection: GRANULAR_COLLECTIONS.candidates, maxDocs: 150 },
   ],
   commercial: [
-    { payloadKey: 'opportunities', collection: GRANULAR_COLLECTIONS.opportunities, maxDocs: 200 },
+    // Oportunidades usan exclusivamente COLECCIONES_V3.oportunidades (SSOT)
     { payloadKey: 'leads', collection: GRANULAR_COLLECTIONS.leads, maxDocs: 200 },
   ],
   productivity: [

@@ -22,6 +22,7 @@ import { getFirebaseDb } from '../../core/services/firebaseClient';
 import { INTECKNO_COMPANY_INFO } from '../../core/config/intecknoCompanyInfo';
 import { CreatableSelect } from '../../components/common/CreatableSelect';
 import { ConfirmDeleteModal } from '../../components/common/ConfirmDeleteModal';
+import { ApuPartidaCard } from './components/ApuPartidaCard';
 import {
   COLECCIONES_V3,
   SUBCOLECCIONES_PROYECTO_V3,
