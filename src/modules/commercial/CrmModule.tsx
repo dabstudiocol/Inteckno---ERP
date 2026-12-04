@@ -1,5 +1,8 @@
 import React, { useState, useEffect } from 'react';
+import { collection, onSnapshot } from 'firebase/firestore';
 import { Plus, Search, FileText } from 'lucide-react';
+import { getFirebaseDb } from '../../core/services/firebaseClient';
+import { COLECCIONES_V3, oportunidadFromFirestore } from '../../core/services/spanishSchemaV3';
 import { ContractsAndRupSection } from './ContractsAndRupSection';
 import { ComercialApuSuite } from './ComercialApuSuite';
 import { useErp } from '../../core/storage/erpStore';
@@ -62,6 +65,21 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
     navigationContext,
     clearNavigationContext,
   } = useErp();
+
+  const [liveOpportunities, setLiveOpportunities] = useState<Opportunity[]>(opportunities);
+  useEffect(() => {
+    const db = getFirebaseDb();
+    if (!db) {
+      setLiveOpportunities(opportunities);
+      return;
+    }
+    const unsub = onSnapshot(collection(db, COLECCIONES_V3.oportunidades), (snap) => {
+      setLiveOpportunities(
+        snap.docs.map((d) => oportunidadFromFirestore(d.id, d.data() as Record<string, unknown>) as Opportunity)
+      );
+    });
+    return () => unsub();
+  }, []);
 
   const derivedTab = propActiveTab || (activeModuleId === 'contactos' ? 'contactos' : 'pipeline');
   const [internalTab, setInternalTab] = useState<'pipeline' | 'contactos' | 'contratos' | 'apu'>(derivedTab);
@@ -547,7 +565,7 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
 
       {activeTab === 'pipeline' && (
         <CrmPipelineBoard
-          opportunities={opportunities}
+          opportunities={liveOpportunities}
           projects={projects}
           searchQuery={searchQuery}
           currentTrm={currentTrm}
