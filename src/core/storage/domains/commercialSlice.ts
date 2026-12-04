@@ -325,6 +325,15 @@ export function createCommercialActions(deps: ErpSliceDeps) {
         contacts: newContact ? [newContact, ...prev.contacts] : prev.contacts,
       }));
 
+      upsertGranularDoc(COLECCIONES_V3.oportunidades, newOpp, deps.getState().currentUser?.id).catch((err) => {
+        console.error('[createOpportunity] Error persistiendo oportunidad en Firestore:', err);
+      });
+      if (newContact) {
+        upsertGranularDoc(COLECCIONES_V3.terceros, newContact, deps.getState().currentUser?.id).catch((err) => {
+          console.error('[createOpportunity] Error persistiendo contacto en Firestore:', err);
+        });
+      }
+
       deps.notify(
         'success',
         'Oportunidad Creada',

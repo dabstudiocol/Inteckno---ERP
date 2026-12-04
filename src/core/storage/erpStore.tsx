@@ -345,7 +345,8 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
 
     try {
-      const saved = typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEY) : null;
+      // Cero memoria temporal del navegador: Cloud Firestore es la única memoria del sistema.
+      const saved = null;
       const sessionSaved = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(SESSION_KEY) : null;
       let activeUser = defaultState.currentUser;
       const activeAuth = false; // Zero-Trust: solo Firebase Auth (onAuthStateChanged) autoriza la sesión activa
@@ -964,8 +965,8 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       });
     }
 
-    // 2. Reconciliación con IndexedDB (por si localStorage fue vaciado o recortado)
-    loadStateFromIdb<ErpState>().then((idbState) => {
+    // Cero restauración de entidades de negocio desde IndexedDB: Cloud Firestore es la única memoria del sistema.
+    if (false) loadStateFromIdb<ErpState>().then((idbState) => {
       if (!isMounted || !idbState) return;
       if (idbState.users && Array.isArray(idbState.users) && canSyncDirectory) {
         syncLocalCustomUsersToCloud(idbState.users).catch((err) => reportSyncError('erpStore', err));
@@ -2337,8 +2338,6 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         users: nextUsers,
         employees: nextEmployees,
       };
-
-      saveStateToIdb(nextState).catch((err) => reportSyncError('erpStore', err));
 
       return nextState;
     });
