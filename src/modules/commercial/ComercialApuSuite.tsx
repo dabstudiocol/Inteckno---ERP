@@ -72,6 +72,7 @@ export const ComercialApuSuite: React.FC = () => {
   const [catalogoMaquinaria, setCatalogoMaquinaria] = useState<CatalogoMaquinariaItem[]>([]);
   const [catalogoSubcontratos, setCatalogoSubcontratos] = useState<CatalogoSubcontratoItem[]>([]);
   const [freeMaqByItem, setFreeMaqByItem] = useState<Record<string, { nombre: string; unidad: string; valorUnitario: number; esPorcentaje: boolean; porcentajeBase: number }>>({});
+  const [freeMatByItem, setFreeMatByItem] = useState<Record<string, { nombre: string; unidad: string; cantidad: number; valorUnitario: number }>>({});
   const [freeSubByItem, setFreeSubByItem] = useState<Record<string, { nombre: string; unidad: string; valorUnitario: number }>>({});
   const [newSupuestoByItem, setNewSupuestoByItem] = useState<Record<string, string>>({});
 
@@ -653,8 +654,8 @@ export const ComercialApuSuite: React.FC = () => {
 
       {/* 2. CONSTRUCTOR DE PRESUPUESTOS APU / AIU */}
       {subTab === 'apu' && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          <div className="lg:col-span-2 min-w-0 overflow-hidden bg-[#21252B] p-4 rounded-2xl space-y-4">
+        <div className="grid grid-cols-1 xl:grid-cols-[1fr_340px] gap-6 items-start">
+          <div className="min-w-0 bg-[#161920] p-4 rounded-2xl space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-bold text-[#FFFFFF]">
                 {activeApu ? `${activeApu.codigo} — ${activeApu.titulo}` : 'Selecciona o crea un presupuesto desde Pipeline'}
@@ -1327,7 +1328,7 @@ export const ComercialApuSuite: React.FC = () => {
 
           {/* Panel lateral financiero APU / AIU */}
           {activeApu && (
-            <div className="bg-[#21252B] p-4 rounded-2xl space-y-3 h-fit">
+            <div className="bg-[#1E222B] p-4 rounded-2xl space-y-3 h-fit xl:sticky xl:top-4">
               <div className="text-xs font-bold text-[#FFFFFF] uppercase tracking-wider">Resumen AIU & IVA</div>
               <div className="flex justify-between text-xs">
                 <span className="text-[#D1D5DB]">Costo Directo</span>
