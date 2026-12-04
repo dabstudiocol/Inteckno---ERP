@@ -56,6 +56,7 @@ export const ComercialApuSuite: React.FC = () => {
   const [selectedPropId, setSelectedPropId] = useState<string>('');
   const [deleteTargetProp, setDeleteTargetProp] = useState<PropuestaComercial | null>(null);
   const [deleteTargetContrato, setDeleteTargetContrato] = useState<ContratoComercial | null>(null);
+  const [deleteTargetApu, setDeleteTargetApu] = useState<PresupuestoApu | null>(null);
   const [deleteTargetCapIdx, setDeleteTargetCapIdx] = useState<number | null>(null);
   const [deleteTargetItem, setDeleteTargetItem] = useState<{ cIdx: number; iIdx: number; label: string } | null>(null);
   const [selectedCargoByItem, setSelectedCargoByItem] = useState<Record<string, string>>({});
@@ -642,24 +643,39 @@ export const ComercialApuSuite: React.FC = () => {
                 {activeApu ? `${activeApu.codigo} — ${activeApu.titulo}` : 'Selecciona o crea un presupuesto desde Pipeline'}
               </h3>
               {activeApu && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const nextCaps = JSON.parse(JSON.stringify(activeApu.capitulos)) as CapituloApu[];
-                    const nextNum = String(nextCaps.length + 1).padStart(2, '0');
-                    nextCaps.push({
-                      id: `CAP-${Date.now()}`,
-                      codigo: nextNum,
-                      nombre: 'Nuevo Capítulo',
-                      items: [],
-                    });
-                    void handleUpdateApu(nextCaps, activeApu.administracionPct, activeApu.imprevistosPct, activeApu.utilidadPct, activeApu.modalidadIva);
-                  }}
-                  className="bg-[#0284C7] hover:bg-[#0369A1] text-white text-xs font-semibold px-3 py-1.5 rounded-xl flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Plus size={13} />
-                  <span>Agregar Capítulo</span>
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  {activeApu.oportunidadId && !oportunidades.some((o) => o.id === activeApu.oportunidadId) && (
+                    <span className="px-2.5 py-1 rounded-xl bg-amber-500/15 text-amber-300 text-xs font-medium">
+                      Oportunidad eliminada
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const nextCaps = JSON.parse(JSON.stringify(activeApu.capitulos)) as CapituloApu[];
+                      const nextNum = String(nextCaps.length + 1).padStart(2, '0');
+                      nextCaps.push({
+                        id: `CAP-${Date.now()}`,
+                        codigo: nextNum,
+                        nombre: 'Nuevo Capítulo',
+                        items: [],
+                      });
+                      void handleUpdateApu(nextCaps, activeApu.administracionPct, activeApu.imprevistosPct, activeApu.utilidadPct, activeApu.modalidadIva);
+                    }}
+                    className="bg-[#0284C7] hover:bg-[#0369A1] text-white text-xs font-semibold px-3 py-1.5 rounded-xl flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Plus size={13} />
+                    <span>Agregar Capítulo</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDeleteTargetApu(activeApu)}
+                    className="bg-[#323846] hover:bg-rose-500/20 text-slate-300 hover:text-rose-300 rounded-xl px-3 py-2 text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Trash2 size={13} />
+                    <span>Eliminar APU</span>
+                  </button>
+                </div>
               )}
             </div>
             {activeApu && activeApu.capitulos.map((cap, cIdx) => (
@@ -1081,7 +1097,8 @@ export const ComercialApuSuite: React.FC = () => {
                   oppVinculada?.awardedProjectId ||
                   contratos.find((c) => c.oportunidadId === activeApu.oportunidadId && c.proyectoId)?.proyectoId ||
                   projects.find((p: any) => p.oportunidadId === activeApu.oportunidadId)?.id;
-                if (!linkedProjectId) return null;
+                const projectExists = Boolean(linkedProjectId && projects.some((p) => p.id === linkedProjectId || p.code === linkedProjectId));
+                if (!projectExists || !linkedProjectId) return null;
                 return (
                   <div className="bg-[#262B38] text-sky-300 text-xs px-3 py-1.5 rounded-xl text-center font-medium">
                     Sincronizado automáticamente con {linkedProjectId}
@@ -1381,17 +1398,15 @@ export const ComercialApuSuite: React.FC = () => {
                     <span>Crear y Desplegar Proyecto en Ejecución (PRY)</span>
                   </button>
                 )}
-                {cat !== 'proyecto_eliminado' && (
-                  <button
-                    type="button"
-                    onClick={() => setDeleteTargetContrato(c)}
-                    className="px-3 py-2 rounded-xl bg-[#323846] hover:bg-rose-500/20 text-slate-300 hover:text-rose-300 text-xs font-semibold flex items-center gap-1 cursor-pointer"
-                    title="Eliminar contrato"
-                  >
-                    <Trash2 size={13} />
-                    <span>Eliminar</span>
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => setDeleteTargetContrato(c)}
+                  className="bg-[#323846] hover:bg-rose-500/20 text-slate-300 hover:text-rose-300 rounded-xl px-3.5 py-2 text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+                  title="Eliminar contrato"
+                >
+                  <Trash2 size={13} />
+                  <span>Eliminar</span>
+                </button>
               </div>
               </div>
               );
@@ -1412,6 +1427,25 @@ export const ComercialApuSuite: React.FC = () => {
             void deleteDoc(doc(db, COLECCIONES_V3.propuestasComerciales, deleteTargetProp.id));
           }
           setDeleteTargetProp(null);
+        }}
+      />
+
+      <ConfirmDeleteModal
+        isOpen={Boolean(deleteTargetApu)}
+        title="Eliminar Presupuesto APU"
+        message={`¿Seguro que deseas eliminar el presupuesto ${deleteTargetApu?.codigo || ''} y sus propuestas vinculadas?`}
+        requireConfirmWord={true}
+        onCancel={() => setDeleteTargetApu(null)}
+        onConfirm={() => {
+          const db = getFirebaseDb();
+          if (db && deleteTargetApu) {
+            void deleteDoc(doc(db, COLECCIONES_V3.presupuestosApu, deleteTargetApu.id));
+            propuestas
+              .filter((p) => p.presupuestoId === deleteTargetApu.id)
+              .forEach((p) => void deleteDoc(doc(db, COLECCIONES_V3.propuestasComerciales, p.id)));
+            setSelectedApuId('');
+          }
+          setDeleteTargetApu(null);
         }}
       />
 

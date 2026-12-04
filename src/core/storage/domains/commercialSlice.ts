@@ -200,6 +200,29 @@ export function createCommercialActions(deps: ErpSliceDeps) {
       const db = getFirebaseDb();
       if (db) {
         deleteDoc(doc(db, COLECCIONES_V3.oportunidades, id)).catch((err) => reportSyncError('commercialSlice', err));
+        // Borrado en cascada de presupuestos APU, propuestas y contratos huérfanos vinculados
+        void (async () => {
+          try {
+            const activeProjects = deps.getState().projects || [];
+            const [apuSnap, propSnap, ctrSnap] = await Promise.all([
+              getDocs(query(collection(db, COLECCIONES_V3.presupuestosApu), where('oportunidadId', '==', id))),
+              getDocs(query(collection(db, COLECCIONES_V3.propuestasComerciales), where('oportunidadId', '==', id))),
+              getDocs(query(collection(db, COLECCIONES_V3.contratos), where('oportunidadId', '==', id))),
+            ]);
+            await Promise.all([
+              ...apuSnap.docs.map((d) => deleteDoc(d.ref)),
+              ...propSnap.docs.map((d) => deleteDoc(d.ref)),
+              ...ctrSnap.docs
+                .filter((d) => {
+                  const pId = d.data()?.proyectoId;
+                  return !pId || !activeProjects.some((p) => p.id === pId || p.code === pId);
+                })
+                .map((d) => deleteDoc(d.ref)),
+            ]);
+          } catch (err) {
+            reportSyncError('commercialSlice', err);
+          }
+        })();
       }
       deps.setState((prev) => ({
         ...prev,
