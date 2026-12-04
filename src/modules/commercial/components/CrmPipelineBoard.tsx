@@ -316,7 +316,13 @@ export const CrmPipelineBoard: React.FC<CrmPipelineBoardProps> = ({
                       !isNaN(closeDateMs) && closeDateMs - Date.now() < 7 * 24 * 60 * 60 * 1000 && !isOverdue;
                     const linkedProject =
                       opp.stage === 'awarded'
-                        ? projects.find((p) => p.opportunityId === opp.id || p.id === opp.awardedProjectId)
+                        ? projects.find(
+                            (p) =>
+                              p.opportunityId === opp.id ||
+                              (p as any).oportunidadId === opp.id ||
+                              p.id === opp.awardedProjectId ||
+                              (opp.awardedProjectId && p.code === opp.awardedProjectId)
+                          )
                         : undefined;
 
                     return (
