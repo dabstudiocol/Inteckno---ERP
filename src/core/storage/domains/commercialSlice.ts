@@ -272,6 +272,18 @@ export function createCommercialActions(deps: ErpSliceDeps) {
         });
       }
       deleteGranularDoc(COLECCIONES_V3.terceros, id).catch((err) => reportSyncError('commercialSlice', err));
+      const db = getFirebaseDb();
+      if (db) {
+        void Promise.all([
+          getDocs(query(collection(db, COLECCIONES_V3.terceros), where('id', '==', id))),
+          getDocs(query(collection(db, COLECCIONES_V3.terceros), where('codigo', '==', id))),
+        ]).then(([snapId, snapCode]) => {
+          const refs = new Map<string, any>();
+          snapId.docs.forEach((d) => refs.set(d.id, d.ref));
+          snapCode.docs.forEach((d) => refs.set(d.id, d.ref));
+          refs.forEach((ref) => void deleteGranularDoc(COLECCIONES_V3.terceros, ref.id).catch(() => {}));
+        }).catch(() => {});
+      }
       if (GRANULAR_COLLECTIONS.contacts !== COLECCIONES_V3.terceros) {
         deleteGranularDoc(GRANULAR_COLLECTIONS.contacts, id).catch(() => {});
       }
@@ -295,39 +307,9 @@ export function createCommercialActions(deps: ErpSliceDeps) {
         createdAt: new Date().toISOString().split('T')[0],
       };
 
-      // Si se ingresó cliente y no existe en contactos, agregar automáticamente
-      const clientName = oppData.clientName?.trim();
-      const clientEmail = oppData.clientEmail?.trim();
-      const clientPhone = oppData.clientPhone?.trim();
-
-      const contactExists = deps.getState().contacts.some(
-        (c) =>
-          (clientEmail && safeLower(c.email) === safeLower(clientEmail)) ||
-          safeLower(c.company) === safeLower(clientName)
-      );
-
-      let newContact: CRMContact | null = null;
-      if (!contactExists && clientName) {
-        newContact = {
-          id: `CNT-${Date.now()}`,
-          name: oppData.clientContactPerson?.trim() || clientName,
-          company: clientName,
-          role: 'Contacto Comercial / Operador STC',
-          email: clientEmail || '',
-          phone: clientPhone || '',
-          stcSystem: oppData.cableType || 'Sistema Teleférico',
-          country: oppData.country || 'Colombia',
-          opportunityId: newOpp.id,
-          opportunityCode: code,
-          notes: `Registrado automáticamente desde la oportunidad ${code}: ${oppData.title}`,
-        };
-        newOpp.contactId = newContact.id;
-      }
-
       deps.setState((prev) => ({
         ...prev,
         opportunities: [newOpp, ...prev.opportunities],
-        contacts: newContact ? [newContact, ...prev.contacts] : prev.contacts,
       }));
 
       upsertGranularDoc(
@@ -337,16 +319,11 @@ export function createCommercialActions(deps: ErpSliceDeps) {
       ).catch((err) => {
         console.error('[createOpportunity] Error persistiendo oportunidad en Firestore:', err);
       });
-      if (newContact) {
-        upsertGranularDoc(COLECCIONES_V3.terceros, newContact, deps.getState().currentUser?.id).catch((err) => {
-          console.error('[createOpportunity] Error persistiendo contacto en Firestore:', err);
-        });
-      }
 
       deps.notify(
         'success',
         'Oportunidad Creada',
-        `${code}: ${oppData.title} registrada en el pipeline${newContact ? ' y cliente añadido a Contactos.' : '.'}`
+        `${code}: ${oppData.title} registrada en el pipeline.`
       );
       return newOpp;
   };

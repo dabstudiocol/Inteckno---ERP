@@ -495,10 +495,10 @@ export function normalizeOpportunityStage(rawStage: unknown): string {
 }
 
 export function oportunidadFromFirestore(id: string, raw: Record<string, unknown>): Record<string, any> {
-  const titulo = firstNonEmpty(raw.titulo, raw.title, 'Sin título');
+  const titulo = firstNonEmpty(raw.titulo, raw.title, raw.codigo, id);
   const codigo = firstNonEmpty(raw.codigo, raw.code, id);
   const terceroId = firstNonEmpty(raw.terceroId, raw.clientId);
-  const clienteNombre = firstNonEmpty(raw.clienteNombre, raw.clientName);
+  const clienteNombre = firstNonEmpty(raw.terceroNombre, raw.clienteNombre, raw.clientName, 'Sin cliente');
   const clienteNit = firstNonEmpty(raw.clienteNit, raw.clientNit);
   const contactoId = firstNonEmpty(raw.contactoId, raw.contactId);
   const contactoNombre = firstNonEmpty(raw.contactoNombre, raw.clientContactPerson, raw.contactName);

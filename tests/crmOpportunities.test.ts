@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  normalizeOpportunityStage,
   oportunidadFromFirestore,
   oportunidadToFirestore,
 } from '../src/core/services/spanishSchemaV3';
@@ -151,5 +152,28 @@ describe('CRM Pipeline de Oportunidades (SSOT V3)', () => {
     expect(bob.usdEquivalent).not.toBe(1);
     expect(brl.usdEquivalent).not.toBe(1);
     expect(eur.usdEquivalent).not.toBe(1);
+  });
+
+  it('oportunidadToFirestore + oportunidadFromFirestore en ciclo completo conserva titulo/title y etapa/stage', () => {
+    const serialized = oportunidadToFirestore({
+      id: 'OPO-TEST-1',
+      code: 'OPP-2026-099',
+      title: 'Teleferico Prueba',
+      clientId: 'TER-1',
+      clientName: 'Cliente Real SAS',
+      stage: 'prospecting',
+      estimatedValue: 100000000,
+    });
+    expect(serialized.titulo).toBe('Teleferico Prueba');
+    expect(serialized.etapa).toBe('prospecting');
+
+    const hydrated = oportunidadFromFirestore('OPO-TEST-1', serialized);
+    expect(hydrated.title).toBe('Teleferico Prueba');
+    expect(hydrated.titulo).toBe('Teleferico Prueba');
+    expect(hydrated.stage).toBe('prospecting');
+    expect(hydrated.etapa).toBe('prospecting');
+
+    expect(normalizeOpportunityStage('')).toBe('prospecting');
+    expect(normalizeOpportunityStage('Prospección')).toBe('prospecting');
   });
 });
