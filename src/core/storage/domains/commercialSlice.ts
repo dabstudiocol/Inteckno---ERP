@@ -205,12 +205,16 @@ export function createCommercialActions(deps: ErpSliceDeps) {
           try {
             const activeProjects = deps.getState().projects || [];
             const oppCode = target?.code || (target as any)?.codigo || '';
-            const codeQueries = oppCode
-              ? [
-                  getDocs(query(collection(db, COLECCIONES_V3.oportunidades), where('codigo', '==', oppCode))),
-                  getDocs(query(collection(db, COLECCIONES_V3.oportunidades), where('code', '==', oppCode))),
-                ]
-              : [];
+            const codeQueries = [
+              getDocs(query(collection(db, COLECCIONES_V3.oportunidades), where('id', '==', id))),
+              getDocs(query(collection(db, COLECCIONES_V3.oportunidades), where('codigo', '==', id))),
+              ...(oppCode
+                ? [
+                    getDocs(query(collection(db, COLECCIONES_V3.oportunidades), where('codigo', '==', oppCode))),
+                    getDocs(query(collection(db, COLECCIONES_V3.oportunidades), where('code', '==', oppCode))),
+                  ]
+                : []),
+            ];
             const [apuSnap, propSnap, ctrSnap, ...codeSnaps] = await Promise.all([
               getDocs(query(collection(db, COLECCIONES_V3.presupuestosApu), where('oportunidadId', '==', id))),
               getDocs(query(collection(db, COLECCIONES_V3.propuestasComerciales), where('oportunidadId', '==', id))),

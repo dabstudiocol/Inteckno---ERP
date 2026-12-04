@@ -488,7 +488,9 @@ const STAGE_NORMALIZATION_MAP: Record<string, string> = {
 export function normalizeOpportunityStage(rawStage: unknown): string {
   const key = String(rawStage || 'prospecting')
     .trim()
-    .toLowerCase();
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
   return STAGE_NORMALIZATION_MAP[key] || 'prospecting';
 }
 
