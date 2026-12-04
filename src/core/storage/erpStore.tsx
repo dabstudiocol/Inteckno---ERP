@@ -882,7 +882,9 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         // Commercial
         if (cloudData.commercial) {
           if (Array.isArray(cloudData.commercial.opportunities)) {
-            next.opportunities = mergeEntitiesNonDestructive(cloudData.commercial.opportunities, prev.opportunities);
+            next.opportunities = cloudData.commercial.opportunities.length === 0
+              ? []
+              : mergeEntitiesNonDestructive(cloudData.commercial.opportunities, prev.opportunities);
             hasChanges = true;
           }
           if (Array.isArray(cloudData.commercial.contacts)) {
@@ -995,7 +997,9 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const restoredProjects = mergeEntitiesNonDestructive(prev.projects, idbState.projects);
         const restoredTimesheets = mergeEntitiesNonDestructive(prev.timesheets, idbState.timesheets);
         const restoredExpenses = mergeEntitiesNonDestructive(prev.expenses, idbState.expenses);
-        const restoredOpportunities = mergeEntitiesNonDestructive(prev.opportunities, idbState.opportunities);
+        const restoredOpportunities = remoteModuleFlagsRef.current['commercial']
+          ? prev.opportunities
+          : mergeEntitiesNonDestructive(prev.opportunities, idbState.opportunities);
         const restoredTodos = mergeEntitiesNonDestructive(prev.todos, idbState.todos);
 
         return {
