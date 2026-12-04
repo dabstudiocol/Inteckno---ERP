@@ -239,6 +239,16 @@ export const ComercialApuSuite: React.FC = () => {
         },
         { merge: true }
       );
+      const oppVinculada = oportunidades.find((o) => o.id === activeApu.oportunidadId);
+      const linkedProjectId =
+        oppVinculada?.awardedProjectId ||
+        contratos.find((c) => c.oportunidadId === activeApu.oportunidadId && c.proyectoId)?.proyectoId ||
+        projects.find((p: any) => p.oportunidadId === activeApu.oportunidadId)?.id;
+      if (linkedProjectId) {
+        void sincronizarApuHaciaProyecto(linkedProjectId, oppVinculada, updated).then((synced) => {
+          updateProject(linkedProjectId, synced.proyectoPatch as any);
+        });
+      }
     }
   };
 
@@ -258,6 +268,18 @@ export const ComercialApuSuite: React.FC = () => {
     }
     setSelectedPropId(prop.id);
     setSubTab('propuestas');
+    if (activeApu.oportunidadId) {
+      const oppVinculada = oportunidades.find((o) => o.id === activeApu.oportunidadId);
+      const linkedProjectId =
+        oppVinculada?.awardedProjectId ||
+        contratos.find((c) => c.oportunidadId === activeApu.oportunidadId && c.proyectoId)?.proyectoId ||
+        projects.find((p: any) => p.oportunidadId === activeApu.oportunidadId)?.id;
+      if (linkedProjectId) {
+        void sincronizarApuHaciaProyecto(linkedProjectId, oppVinculada, activeApu, prop).then((synced) => {
+          updateProject(linkedProjectId, synced.proyectoPatch as any);
+        });
+      }
+    }
     notify?.('success', 'Propuesta Generada', `Propuesta ${prop.codigo} creada desde ${activeApu.codigo}.`);
   };
 
@@ -988,27 +1010,13 @@ export const ComercialApuSuite: React.FC = () => {
                 const oppVinculada = oportunidades.find((o) => o.id === activeApu.oportunidadId);
                 const linkedProjectId =
                   oppVinculada?.awardedProjectId ||
-                  contratos.find((c) => c.oportunidadId === activeApu.oportunidadId && c.proyectoId)?.proyectoId;
+                  contratos.find((c) => c.oportunidadId === activeApu.oportunidadId && c.proyectoId)?.proyectoId ||
+                  projects.find((p: any) => p.oportunidadId === activeApu.oportunidadId)?.id;
                 if (!linkedProjectId) return null;
                 return (
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      const db = getFirebaseDb();
-                      if (db) {
-                        await setDoc(doc(db, COLECCIONES_V3.presupuestosApu, activeApu.id), JSON.parse(JSON.stringify(activeApu)), { merge: true });
-                      }
-                      const latestProp = propuestas
-                        .filter((p) => p.presupuestoId === activeApu.id || p.oportunidadId === activeApu.oportunidadId)
-                        .sort((a, b) => (b.version || 0) - (a.version || 0))[0] || null;
-                      const synced = await sincronizarApuHaciaProyecto(linkedProjectId, oppVinculada, activeApu, latestProp);
-                      updateProject(linkedProjectId, synced.proyectoPatch as any);
-                      notify('success', 'Presupuesto Sincronizado', `Sincronizado con ${linkedProjectId}: ${formatCOP(synced.offerBudget.grandTotalOffer)}`);
-                    }}
-                    className="w-full py-2.5 bg-[#0284C7] hover:bg-[#0369A1] text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
-                  >
-                    <RefreshCw size={13} /> Sincronizar Presupuesto con Proyecto {linkedProjectId}
-                  </button>
+                  <div className="bg-[#262B38] text-sky-300 text-xs px-3 py-1.5 rounded-xl text-center font-medium">
+                    Sincronizado automáticamente con {linkedProjectId}
+                  </div>
                 );
               })()}
             </div>

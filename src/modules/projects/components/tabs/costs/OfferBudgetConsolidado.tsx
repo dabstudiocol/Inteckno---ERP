@@ -51,15 +51,9 @@ export const OfferBudgetConsolidado: React.FC<OfferBudgetConsolidadoProps> = ({
           <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-sky-100 text-[#00668F] font-mono">
             IVA {taxRateInfo.countryName}: {taxRateInfo.label}
           </span>
-          {onSyncFromApu && (
-            <button
-              type="button"
-              onClick={onSyncFromApu}
-              className="px-3 py-1.5 bg-[#323846] hover:bg-[#3A4152] text-white rounded-xl font-bold text-xs flex items-center gap-1.5 cursor-pointer transition-all"
-            >
-              <span>Sincronizar desde APU</span>
-            </button>
-          )}
+          <span className="bg-[#262B38] text-xs text-slate-300 px-3 py-1.5 rounded-xl font-medium">
+            Sincronizado con APU
+          </span>
           <button
             type="button"
             onClick={onOpenAddModal}

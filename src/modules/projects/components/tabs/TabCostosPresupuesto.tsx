@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import { getFirebaseDb } from '../../../../core/services/firebaseClient';
 import { COLECCIONES_V3 } from '../../../../core/services/spanishSchemaV3';
@@ -79,6 +79,46 @@ export const TabCostosPresupuesto: React.FC<TabCostosPresupuestoProps> = ({
     setProjectItems(ensureProjectItems(project));
     setBillingItems(project.billingItems || []);
   }, [project.id, project.costMatrix, project.projectItems, project.billingItems]);
+
+  const autoSyncedProjectRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!project.id || autoSyncedProjectRef.current === project.id) return;
+    const oppId = (project as any).oportunidadId || (project as any).opportunityId || '';
+    if (!oppId) return;
+    const hasIssuedInvoices = (project.billingItems || []).some((b) => b.status === 'invoiced' || b.status === 'paid');
+    const hasExecutedCosts = (project.costMatrix || []).length > 0;
+    if (hasIssuedInvoices || hasExecutedCosts) return;
+    autoSyncedProjectRef.current = project.id;
+
+    void (async () => {
+      try {
+        const db = getFirebaseDb();
+        if (!db) return;
+        const apuSnap = await getDocs(query(collection(db, COLECCIONES_V3.presupuestosApu), where('oportunidadId', '==', oppId)));
+        if (apuSnap.empty) return;
+        const apu = apuSnap.docs
+          .map((d) => ({ id: d.id, ...(d.data() as any) } as PresupuestoApu))
+          .sort((a, b) => String(b.actualizadoEn || '').localeCompare(String(a.actualizadoEn || '')))[0];
+        const existingOffer = (project as any).offerBudget;
+        const hasGenericItems = Array.isArray(existingOffer?.items) && existingOffer.items.some((i: any) => i.category === 'Partida APU');
+        const needsSync =
+          !existingOffer ||
+          !Array.isArray(existingOffer.items) ||
+          existingOffer.items.length === 0 ||
+          hasGenericItems ||
+          Math.round(Number(existingOffer.grandTotalOffer) || 0) !== Math.round(Number(apu.valorTotalOferta) || 0);
+        if (!needsSync) return;
+
+        let opp: any = null;
+        const oppSnap = await getDocs(query(collection(db, COLECCIONES_V3.oportunidades), where('id', '==', oppId)));
+        if (!oppSnap.empty) opp = { id: oppSnap.docs[0].id, ...oppSnap.docs[0].data() };
+        const payload = await sincronizarApuHaciaProyecto(project.id, opp, apu);
+        onUpdateProject(payload.proyectoPatch as any);
+      } catch {
+        // Silencioso en auto-sincronización de fondo
+      }
+    })();
+  }, [project.id]);
 
   const recalculateOffer = (
     items: ProjectOfferBudgetItem[],
@@ -457,44 +497,6 @@ export const TabCostosPresupuesto: React.FC<TabCostosPresupuestoProps> = ({
           onUpdateItemValue={handleUpdateOfferBudgetValue}
           onToggleProfitIva={handleToggleOfferProfitIva}
           onUpdateProfit={handleUpdateOfferProfit}
-          onSyncFromApu={async () => {
-            try {
-              const db = getFirebaseDb();
-              if (!db) {
-                notify('warning', 'Sin conexión', 'No hay conexión activa con Firestore.');
-                return;
-              }
-              const oppId = (project as any).oportunidadId || (project as any).opportunityId || '';
-              let apuSnap = oppId
-                ? await getDocs(query(collection(db, COLECCIONES_V3.presupuestosApu), where('oportunidadId', '==', oppId)))
-                : null;
-              if (!apuSnap || apuSnap.empty) {
-                apuSnap = await getDocs(query(collection(db, COLECCIONES_V3.presupuestosApu), where('proyectoId', '==', project.id)));
-              }
-              if (!apuSnap || apuSnap.empty) {
-                notify('warning', 'APU no encontrado', 'No se encontró un presupuesto APU vinculado a este proyecto.');
-                return;
-              }
-              const apuDocs = apuSnap.docs
-                .map((d) => ({ id: d.id, ...(d.data() as any) } as PresupuestoApu))
-                .sort((a, b) => String(b.actualizadoEn || '').localeCompare(String(a.actualizadoEn || '')));
-              const apu = apuDocs[0];
-              let opp: any = null;
-              if (apu.oportunidadId) {
-                const oppSnap = await getDocs(query(collection(db, COLECCIONES_V3.oportunidades), where('id', '==', apu.oportunidadId)));
-                if (!oppSnap.empty) opp = { id: oppSnap.docs[0].id, ...oppSnap.docs[0].data() };
-              }
-              const payload = await sincronizarApuHaciaProyecto(project.id, opp, apu);
-              onUpdateProject(payload.proyectoPatch as any);
-              notify(
-                'success',
-                'Presupuesto sincronizado',
-                `Presupuesto sincronizado desde APU ($ ${Number(payload.proyectoPatch.presupuestoPlanificado || 0).toLocaleString('es-CO')})`
-              );
-            } catch (err: any) {
-              notify('urgent', 'Error al sincronizar APU', err?.message || 'No se pudo sincronizar el presupuesto desde APU.');
-            }
-          }}
         />
       ) : (
         <CostMatrixTables
