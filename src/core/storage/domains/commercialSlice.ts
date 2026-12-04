@@ -200,16 +200,26 @@ export function createCommercialActions(deps: ErpSliceDeps) {
       const db = getFirebaseDb();
       if (db) {
         deleteDoc(doc(db, COLECCIONES_V3.oportunidades, id)).catch((err) => reportSyncError('commercialSlice', err));
-        // Borrado en cascada de presupuestos APU, propuestas y contratos huérfanos vinculados
+        deleteDoc(doc(db, 'opportunities', id)).catch(() => {});
+        // Borrado en cascada de documentos por codigo/code + presupuestos APU, propuestas y contratos huérfanos vinculados
         void (async () => {
           try {
             const activeProjects = deps.getState().projects || [];
-            const [apuSnap, propSnap, ctrSnap] = await Promise.all([
+            const oppCode = target?.code || (target as any)?.codigo || '';
+            const codeQueries = oppCode
+              ? [
+                  getDocs(query(collection(db, COLECCIONES_V3.oportunidades), where('codigo', '==', oppCode))),
+                  getDocs(query(collection(db, COLECCIONES_V3.oportunidades), where('code', '==', oppCode))),
+                ]
+              : [];
+            const [apuSnap, propSnap, ctrSnap, ...codeSnaps] = await Promise.all([
               getDocs(query(collection(db, COLECCIONES_V3.presupuestosApu), where('oportunidadId', '==', id))),
               getDocs(query(collection(db, COLECCIONES_V3.propuestasComerciales), where('oportunidadId', '==', id))),
               getDocs(query(collection(db, COLECCIONES_V3.contratos), where('oportunidadId', '==', id))),
+              ...codeQueries,
             ]);
             await Promise.all([
+              ...codeSnaps.flatMap((s) => s.docs.map((d) => deleteDoc(d.ref))),
               ...apuSnap.docs.map((d) => deleteDoc(d.ref)),
               ...propSnap.docs.map((d) => deleteDoc(d.ref)),
               ...ctrSnap.docs
