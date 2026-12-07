@@ -233,7 +233,7 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-xs font-bold text-[#0B1E38] mb-1">% Anticipo</label>
+                  <label className="block text-xs font-bold text-slate-300 mb-1">% Anticipo</label>
                   <input
                     type="number"
                     min={0}
@@ -243,11 +243,23 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
                     onChange={(e) =>
                       setContractForm({ ...contractForm, advancePercentage: Number(e.target.value) || 0 })
                     }
-                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl text-right text-[#0B1E38]"
+                    className="w-full px-3 py-2 text-xs bg-[#262B38] rounded-xl text-right text-white outline-none"
                   />
+                  <div className="flex gap-1 mt-1">
+                    {[0, 20, 30, 50].map((pct) => (
+                      <button
+                        key={pct}
+                        type="button"
+                        onClick={() => setContractForm({ ...contractForm, advancePercentage: pct })}
+                        className="px-1.5 py-0.5 rounded bg-[#262B38] hover:bg-[#323846] text-[#38BDF8] text-[10px] font-bold cursor-pointer"
+                      >
+                        {pct}%
+                      </button>
+                    ))}
+                  </div>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-[#0B1E38] mb-1">% Retegarantía</label>
+                  <label className="block text-xs font-bold text-slate-300 mb-1">% Retegarantía</label>
                   <input
                     type="number"
                     min={0}
@@ -257,29 +269,73 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
                     onChange={(e) =>
                       setContractForm({ ...contractForm, retentionPercentage: Number(e.target.value) || 0 })
                     }
-                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl text-right text-[#0B1E38]"
+                    className="w-full px-3 py-2 text-xs bg-[#262B38] rounded-xl text-right text-white outline-none"
                   />
+                  <div className="flex gap-1 mt-1">
+                    {[0, 5, 10].map((pct) => (
+                      <button
+                        key={pct}
+                        type="button"
+                        onClick={() => setContractForm({ ...contractForm, retentionPercentage: pct })}
+                        className="px-1.5 py-0.5 rounded bg-[#262B38] hover:bg-[#323846] text-[#38BDF8] text-[10px] font-bold cursor-pointer"
+                      >
+                        {pct}%
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-bold text-[#0B1E38] mb-1">Fecha Inicio</label>
+                <label className="block text-xs font-bold text-slate-300 mb-1">Fecha Inicio</label>
                 <input
                   type="date"
                   value={contractForm.startDate}
                   onChange={(e) => setContractForm({ ...contractForm, startDate: e.target.value })}
-                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl text-[#0B1E38]"
+                  className="w-full px-3 py-2 text-xs bg-[#262B38] rounded-xl text-white outline-none"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-[#0B1E38] mb-1">Fecha Terminación</label>
+                <label className="block text-xs font-bold text-slate-300 mb-1">Fecha Terminación</label>
                 <input
                   type="date"
                   value={contractForm.endDate}
                   onChange={(e) => setContractForm({ ...contractForm, endDate: e.target.value })}
-                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl text-[#0B1E38]"
+                  className="w-full px-3 py-2 text-xs bg-[#262B38] rounded-xl text-white outline-none"
                 />
+                <div className="flex gap-1 mt-1">
+                  {[30, 60, 90, 180, 365].map((days) => (
+                    <button
+                      key={days}
+                      type="button"
+                      onClick={() => {
+                        const base = contractForm.startDate
+                          ? new Date(`${contractForm.startDate}T00:00:00`)
+                          : new Date();
+                        base.setDate(base.getDate() + days);
+                        setContractForm({ ...contractForm, endDate: base.toISOString().split('T')[0] });
+                      }}
+                      className="px-1.5 py-0.5 rounded bg-[#262B38] hover:bg-[#323846] text-[#F97316] text-[10px] font-bold cursor-pointer"
+                    >
+                      {days}d
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
+
+            {(() => {
+              const val = Number(contractForm.contractValueCOP) || 0;
+              const ant = Math.round(val * ((Number(contractForm.advancePercentage) || 0) / 100));
+              const ret = Math.round(val * ((Number(contractForm.retentionPercentage) || 0) / 100));
+              const neto = Math.max(0, val - ant - ret);
+              return (
+                <div className="p-3 rounded-xl bg-[#161920] text-[11px] flex flex-wrap gap-4 text-slate-300">
+                  <span>Anticipo: <strong className="text-white">${ant.toLocaleString('es-CO')}</strong></span>
+                  <span>Retegarantía: <strong className="text-white">${ret.toLocaleString('es-CO')}</strong></span>
+                  <span>Neto por avance: <strong className="text-emerald-400">${neto.toLocaleString('es-CO')}</strong></span>
+                </div>
+              );
+            })()}
 
             <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
               <div className="flex items-center justify-between">
@@ -442,16 +498,16 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
               <button
                 type="button"
                 onClick={() => setIsContractModalOpen(false)}
-                className="px-4 py-2 rounded-xl bg-slate-100 text-xs font-bold text-[#0B1E38] cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-[#262B38] text-xs font-bold text-slate-200 cursor-pointer"
               >
                 Cancelar
               </button>
               <button
                 type="submit"
-                disabled={!contractComplianceGate.allowed || !isConsortiumPctValid}
-                className="px-5 py-2 rounded-xl bg-[#00668F] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold cursor-pointer"
+                disabled={!isConsortiumPctValid}
+                className="px-5 py-2 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold cursor-pointer"
               >
-                Guardar Borrador
+                Guardar Contrato
               </button>
             </div>
           </form>

@@ -7,7 +7,7 @@
  */
 
 import { collection, deleteDoc, doc, getDoc, onSnapshot, setDoc, Unsubscribe } from 'firebase/firestore';
-import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
+import { deleteObject, getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 import { getFirebaseDb, getFirebaseStorage } from './firebaseClient';
 import { COLECCIONES_V3 } from './spanishSchemaV3';
 import {
@@ -260,6 +260,76 @@ export async function uploadContractSupportFile(contratoId: string, file: File):
   const storageRef = ref(storage, `contratos_edms/${contratoId || 'general'}/${Date.now()}_${safeName}`);
   await uploadBytes(storageRef, file);
   return getDownloadURL(storageRef);
+}
+
+export async function deleteContractSupportFile(urlSoporte?: string): Promise<void> {
+  if (!urlSoporte) return;
+  try {
+    const storage = getFirebaseStorage();
+    if (!storage) return;
+    const fileRef = ref(storage, urlSoporte);
+    await deleteObject(fileRef);
+  } catch (err) {
+    console.warn('[ContractService] No se pudo eliminar archivo de Storage:', err);
+  }
+}
+
+export async function extractLegalDocumentWithAI(
+  file: File,
+  docKind: 'contrato' | 'poliza' | 'otrosi' | 'adenda'
+): Promise<Record<string, any>> {
+  const apiKey = (import.meta as any).env?.VITE_GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new Error('VITE_GEMINI_API_KEY no configurada en el entorno.');
+  }
+  const base64 = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const res = String(reader.result || '');
+      resolve(res.includes(',') ? res.split(',')[1] : res);
+    };
+    reader.onerror = () => reject(new Error('No se pudo leer el archivo.'));
+    reader.readAsDataURL(file);
+  });
+
+  const schemas: Record<typeof docKind, string> = {
+    contrato: '{"contractNumber":"","objectDescription":"","clientName":"","clientNit":"","baseValueCOP":0,"advancePercentage":0,"retentionPercentage":0,"startDate":"YYYY-MM-DD","endDate":"YYYY-MM-DD","isConsortium":false,"consortiumName":"","consortiumSharePct":100}',
+    poliza: '{"policyNumber":"","insurer":"","policyType":"cumplimiento","coveragePercentage":20,"insuredAmountCOP":0,"premiumAmountCOP":0,"issueDate":"YYYY-MM-DD","expiryDate":"YYYY-MM-DD"}',
+    otrosi: '{"code":"","title":"","modificationType":"valor","deltaValueCOP":0,"newEndDate":"YYYY-MM-DD"}',
+    adenda: '{"code":"","type":"adenda","subject":"","impactSummary":""}',
+  };
+
+  const resp = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [
+          {
+            parts: [
+              {
+                text: `Extrae los datos del documento legal (${docKind}) y responde ÚNICAMENTE con JSON válido siguiendo exactamente este esquema: ${schemas[docKind]}. Si un campo no aparece, déjalo vacío o en 0.`,
+              },
+              {
+                inlineData: {
+                  mimeType: file.type || 'application/pdf',
+                  data: base64,
+                },
+              },
+            ],
+          },
+        ],
+        generationConfig: { responseMimeType: 'application/json' },
+      }),
+    }
+  );
+  if (!resp.ok) {
+    throw new Error(`Error Gemini (${resp.status})`);
+  }
+  const json = await resp.json();
+  const text = json?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+  return JSON.parse(text);
 }
 
 const addMonthsToIso = (isoDate: string, months: number): string => {
