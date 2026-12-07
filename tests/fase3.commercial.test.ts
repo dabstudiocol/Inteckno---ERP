@@ -281,4 +281,68 @@ describe('Fase 3 — Calculadora Internacional, Exportación Temporal END, Contr
     expect(project.costBudgetBaseline).toBe(0);
     expect(project.projectItems?.[0]?.budgetPlanned).toBe(0);
   });
+
+  it('calcula Cupo RUP Comprometido y K Residual ponderado por % Consorcio y cascada de Otrosí', async () => {
+    const { computeRupResidualSummary, applyContractAddendumWithPolicyAlert } = await import(
+      '../src/core/services/contractService'
+    );
+    const rup = {
+      id: 'rup_profile',
+      rupNumber: 'RUP-001',
+      rupRenewalDate: '2027-01-01',
+      kMaxContractingCOP: 100_000_000,
+      unspscCodes: [],
+    };
+    const contracts: any[] = [
+      {
+        id: 'CTR-1',
+        contractNumber: 'CTR-2026-001',
+        title: 'Contrato Consorcio',
+        modality: 'global',
+        clientName: 'Cliente A',
+        clientNit: '9001',
+        contractValueCOP: 40_000_000,
+        status: 'activo',
+        isConsortium: true,
+        intecknoParticipationPct: 50,
+        startDate: '2026-01-01',
+        endDate: '2026-12-31',
+        policies: [
+          {
+            id: 'POL-1',
+            contractId: 'CTR-1',
+            policyType: 'cumplimiento',
+            policyNumber: 'P-100',
+            insurerName: 'Seguros',
+            insuredAmountCOP: 8_000_000,
+            startDate: '2026-01-01',
+            expiryDate: '2027-01-01',
+            status: 'vigente',
+          },
+        ],
+        addendums: [],
+      },
+    ];
+
+    const summary = computeRupResidualSummary(rup, contracts);
+    expect(summary.committedCOP).toBe(20_000_000);
+    expect(summary.kResidualCOP).toBe(80_000_000);
+
+    const { updatedContract, affectedPoliciesCount } = applyContractAddendumWithPolicyAlert({
+      contract: contracts[0],
+      addendum: {
+        id: 'OTR-1',
+        contractId: 'CTR-1',
+        code: 'OTR-01',
+        title: 'Adición en valor',
+        type: 'valor',
+        valueDeltaCOP: 10_000_000,
+        approvedAt: '2026-06-01',
+        approvedBy: 'Gerencia',
+      },
+    });
+    expect(updatedContract.contractValueCOP).toBe(50_000_000);
+    expect(affectedPoliciesCount).toBe(1);
+    expect(updatedContract.policies[0].status).toBe('requiere_ampliacion');
+  });
 });

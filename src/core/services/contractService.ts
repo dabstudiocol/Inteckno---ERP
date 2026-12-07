@@ -1,16 +1,16 @@
 /**
- * SERVICIO DE GESTIÓN FORMAL DE CONTRATOS, PÓLIZAS, OTROSÍES Y CUPO RUP (SPRINT 1.1)
- * - Persistencia granular en `contracts/{contractId}` y `erp_config/rup_profile` + `erp_config/tender_addendums_log`.
+ * SERVICIO DE GESTIÓN FORMAL DE CONTRATOS, PÓLIZAS, OTROSÍES Y CUPO RUP (ESQUEMA V3)
+ * - Persistencia 100 % en Firestore V3 (`COLECCIONES_V3.contratos`, `polizas`, `otrosies`, `documentosEdms`, `configuracionErp`).
  * - Cálculo de alertas de vencimiento de pólizas a 60 / 30 / 15 días.
  * - Disparo automático de `requiere_ampliacion` sobre pólizas vigentes al aprobar Otrosíes en plazo o valor.
  * - Cálculo de Cupo RUP / K Residual de Contratación ponderado por % participación en Consorcios/UT.
  */
 
-import { doc, getDoc, setDoc, Unsubscribe } from 'firebase/firestore';
+import { collection, doc, getDoc, onSnapshot, setDoc, Unsubscribe } from 'firebase/firestore';
 import { getFirebaseDb } from './firebaseClient';
+import { COLECCIONES_V3 } from './spanishSchemaV3';
 import {
   loadGranularCollection,
-  subscribeToGranularCollection,
   upsertGranularDoc,
   deleteGranularDoc,
 } from './granularRepositories';
@@ -25,7 +25,62 @@ import {
   TenderAddendumLog,
 } from '../../types';
 
-export const CONTRACTS_COLLECTION = 'contracts';
+export const CONTRACTS_COLLECTION = COLECCIONES_V3.contratos;
+
+export interface EdmsContractDocument {
+  id: string;
+  contratoId: string;
+  tipo: 'Minuta Contractual' | 'Acta de Inicio' | 'Carátula Póliza' | 'Otrosí Firmado' | 'Acta de Liquidación';
+  codigo: string;
+  fecha: string;
+  estado: 'vigente' | 'pendiente' | 'archivado';
+  urlSoporte?: string;
+  notas?: string;
+  creadoEn: string;
+  actualizadoEn: string;
+}
+
+export function normalizeContratoFromFirestore(id: string, raw: Record<string, any>): Contract {
+  const rawStatus = String(raw.estado || raw.status || 'activo').toLowerCase().trim();
+  const statusMap: Record<string, Contract['status']> = {
+    borrador: 'borrador',
+    en_legalizacion: 'activo',
+    activo: 'activo',
+    en_ejecucion: 'activo',
+    suspendido: 'suspendido',
+    liquidado: 'liquidado',
+  };
+  const status: Contract['status'] = statusMap[rawStatus] || 'activo';
+  const valorBase = Number(raw.valorContratado ?? raw.contractValueCOP ?? raw.valorTotal ?? 0);
+  const valorVigente = Number(raw.valorVigente ?? valorBase);
+  const pctConsorcio = Number(raw.porcentajeConsorcio ?? raw.intecknoParticipationPct ?? 100);
+
+  return {
+    ...(raw as any),
+    id,
+    contractNumber: String(raw.contractNumber || raw.codigo || id),
+    title: String(raw.title || raw.objetoContractual || 'Contrato sin objeto'),
+    modality: (raw.modality || raw.modalidad || 'global') as ContractModality,
+    clientName: String(raw.clientName || raw.terceroNombre || raw.clienteNombre || raw.terceroId || 'Cliente'),
+    clientNit: String(raw.clientNit || raw.terceroNit || ''),
+    projectId: raw.projectId || raw.proyectoId || undefined,
+    projectCode: raw.projectCode || raw.proyectoCodigo || raw.proyectoId || undefined,
+    opportunityId: raw.opportunityId || raw.oportunidadId || undefined,
+    contractValueCOP: valorVigente,
+    advancePercentage: Number(raw.advancePercentage ?? raw.anticipoPct ?? 0),
+    retentionPercentage: Number(raw.retentionPercentage ?? raw.retegarantiaPct ?? 0),
+    penaltyClausePct: Number(raw.penaltyClausePct ?? 0),
+    startDate: String(raw.startDate || raw.fechaInicio || ''),
+    endDate: String(raw.fechaFinVigente || raw.endDate || raw.fechaFin || ''),
+    status,
+    isConsortium: Boolean(raw.isConsortium ?? pctConsorcio < 100),
+    intecknoParticipationPct: pctConsorcio,
+    policies: Array.isArray(raw.policies) ? raw.policies : [],
+    addendums: Array.isArray(raw.addendums) ? raw.addendums : [],
+    createdAt: String(raw.createdAt || raw.creadoEn || new Date().toISOString()),
+    updatedAt: String(raw.updatedAt || raw.actualizadoEn || new Date().toISOString()),
+  };
+}
 
 export const CONTRACT_MODALITY_LABELS: Record<ContractModality, string> = {
   global: 'Precio Global Fijo',
@@ -54,30 +109,133 @@ export const DEFAULT_RUP_PROFILE: RupProfile = {
 };
 
 export async function loadContractsFromCloud(): Promise<Contract[]> {
-  return loadGranularCollection<Contract>(CONTRACTS_COLLECTION, 1000);
+  const rows = await loadGranularCollection<Record<string, any>>(CONTRACTS_COLLECTION, 1000);
+  return rows.map((r) => normalizeContratoFromFirestore(String(r.id || r.codigo || ''), r));
 }
 
 export function subscribeToContractsCloud(
   onUpdate: (contracts: Contract[]) => void
 ): Unsubscribe | null {
-  return subscribeToGranularCollection<Contract>(CONTRACTS_COLLECTION, onUpdate, {
-    maxDocs: 1000,
+  const db = getFirebaseDb();
+  if (!db) return null;
+  return onSnapshot(collection(db, COLECCIONES_V3.contratos), (snap) => {
+    const list = snap.docs.map((d) => normalizeContratoFromFirestore(d.id, d.data() as Record<string, any>));
+    onUpdate(list);
   });
 }
 
 export async function saveContractToCloud(contract: Contract, actorId?: string): Promise<boolean> {
-  return upsertGranularDoc(CONTRACTS_COLLECTION, contract, actorId);
+  const payload = JSON.parse(
+    JSON.stringify({
+      ...contract,
+      codigo: contract.contractNumber,
+      objetoContractual: contract.title,
+      modalidad: contract.modality,
+      valorContratado: contract.contractValueCOP,
+      valorVigente: (contract as any).valorVigente ?? contract.contractValueCOP,
+      anticipoPct: contract.advancePercentage,
+      retegarantiaPct: contract.retentionPercentage,
+      porcentajeConsorcio: contract.intecknoParticipationPct ?? 100,
+      fechaInicio: contract.startDate,
+      fechaFin: contract.endDate,
+      fechaFinVigente: contract.endDate,
+      estado: (contract as any).estado || contract.status,
+      actualizadoEn: new Date().toISOString(),
+    })
+  );
+  return upsertGranularDoc(CONTRACTS_COLLECTION, payload, actorId);
 }
 
 export async function deleteContractFromCloud(contractId: string): Promise<boolean> {
   return deleteGranularDoc(CONTRACTS_COLLECTION, contractId);
 }
 
+export function subscribeToPoliciesCloud(onUpdate: (policies: ContractPolicy[]) => void): Unsubscribe | null {
+  const db = getFirebaseDb();
+  if (!db) return null;
+  return onSnapshot(collection(db, COLECCIONES_V3.polizas), (snap) => {
+    const list = snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) } as ContractPolicy));
+    onUpdate(list);
+  });
+}
+
+export async function savePolicyToCloud(policy: ContractPolicy & { contratoId?: string }): Promise<boolean> {
+  const db = getFirebaseDb();
+  if (!db) return false;
+  const clean = JSON.parse(JSON.stringify({ ...policy, actualizadoEn: new Date().toISOString() }));
+  await setDoc(doc(db, COLECCIONES_V3.polizas, policy.id), clean, { merge: true });
+  return true;
+}
+
+export function subscribeToAddendumsCloud(onUpdate: (addendums: ContractAddendum[]) => void): Unsubscribe | null {
+  const db = getFirebaseDb();
+  if (!db) return null;
+  return onSnapshot(collection(db, COLECCIONES_V3.otrosies), (snap) => {
+    const list = snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) } as ContractAddendum));
+    onUpdate(list);
+  });
+}
+
+export async function saveAddendumToCloud(addendum: ContractAddendum & { contratoId?: string }): Promise<boolean> {
+  const db = getFirebaseDb();
+  if (!db) return false;
+  const clean = JSON.parse(JSON.stringify({ ...addendum, actualizadoEn: new Date().toISOString() }));
+  await setDoc(doc(db, COLECCIONES_V3.otrosies, addendum.id), clean, { merge: true });
+  return true;
+}
+
+export function subscribeToEdmsDocsCloud(onUpdate: (docs: EdmsContractDocument[]) => void): Unsubscribe | null {
+  const db = getFirebaseDb();
+  if (!db) return null;
+  return onSnapshot(collection(db, COLECCIONES_V3.documentosEdms), (snap) => {
+    const list = snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) } as EdmsContractDocument));
+    onUpdate(list);
+  });
+}
+
+export async function saveEdmsDocToCloud(edmsDoc: EdmsContractDocument): Promise<boolean> {
+  const db = getFirebaseDb();
+  if (!db) return false;
+  const clean = JSON.parse(JSON.stringify({ ...edmsDoc, actualizadoEn: new Date().toISOString() }));
+  await setDoc(doc(db, COLECCIONES_V3.documentosEdms, edmsDoc.id), clean, { merge: true });
+  return true;
+}
+
+export function buildStandardPoliciesForContract(contract: Contract): Array<ContractPolicy & { contratoId: string; porcentajeAmparo: number }> {
+  const valor = Number((contract as any).valorVigente ?? contract.contractValueCOP) || 0;
+  const anticipoPct = Number(contract.advancePercentage) || 0;
+  const startDate = contract.startDate || new Date().toISOString().split('T')[0];
+  const expiryDate = contract.endDate || new Date(Date.now() + 365 * 86400000).toISOString().split('T')[0];
+  const defs: Array<{ type: ContractPolicyType; pct: number; amount: number; label: string }> = [
+    { type: 'cumplimiento', pct: 20, amount: Math.round(valor * 0.2), label: 'Cumplimiento (20%)' },
+    ...(anticipoPct > 0
+      ? [{ type: 'buen_manejo_anticipo' as ContractPolicyType, pct: 100, amount: Math.round(valor * (anticipoPct / 100)), label: `Buen Manejo Anticipo (100% del ${anticipoPct}%)` }]
+      : []),
+    { type: 'salarios_prestaciones', pct: 10, amount: Math.round(valor * 0.1), label: 'Salarios y Prestaciones (10%)' },
+    { type: 'estabilidad_obra', pct: 20, amount: Math.round(valor * 0.2), label: 'Estabilidad / Calidad (20%)' },
+    { type: 'rce', pct: 10, amount: Math.round(valor * 0.1), label: 'RCE (10%)' },
+  ];
+  return defs.map((d, idx) => ({
+    id: `POL-${contract.contractNumber}-${d.type.toUpperCase().slice(0, 4)}-${idx + 1}`,
+    contractId: contract.id,
+    contratoId: contract.id,
+    policyType: d.type,
+    policyNumber: `PEND-${contract.contractNumber}-${idx + 1}`,
+    insurerName: 'Por asignar aseguradora',
+    insuredAmountCOP: d.amount,
+    porcentajeAmparo: d.pct,
+    startDate,
+    expiryDate,
+    status: 'vigente',
+    notes: d.label,
+  }));
+}
+
 export async function loadRupProfileFromCloud(): Promise<RupProfile> {
   const db = getFirebaseDb();
   if (!db) return DEFAULT_RUP_PROFILE;
   try {
-    const snap = await getDoc(doc(db, 'erp_config', 'rup_profile'));
+    const snap = await getDoc(doc(db, COLECCIONES_V3.configuracionErp, 'rup_profile'));
     if (snap.exists()) {
       return { ...DEFAULT_RUP_PROFILE, ...(snap.data() as Partial<RupProfile>) };
     }
@@ -101,7 +259,7 @@ export async function saveRupProfileToCloud(
       updatedAt: new Date().toISOString(),
       updatedBy: actorId,
     };
-    await setDoc(doc(db, 'erp_config', 'rup_profile'), JSON.parse(JSON.stringify(payload)), {
+    await setDoc(doc(db, COLECCIONES_V3.configuracionErp, 'rup_profile'), JSON.parse(JSON.stringify(payload)), {
       merge: true,
     });
     recordAuditEvent({
@@ -123,7 +281,7 @@ export async function loadTenderAddendumsFromCloud(): Promise<TenderAddendumLog[
   const db = getFirebaseDb();
   if (!db) return [];
   try {
-    const snap = await getDoc(doc(db, 'erp_config', 'tender_addendums_log'));
+    const snap = await getDoc(doc(db, COLECCIONES_V3.configuracionErp, 'tender_addendums_log'));
     if (snap.exists() && Array.isArray(snap.data()?.items)) {
       return snap.data()!.items as TenderAddendumLog[];
     }
@@ -139,7 +297,7 @@ export async function saveTenderAddendumsToCloud(
   if (!db) return false;
   try {
     await setDoc(
-      doc(db, 'erp_config', 'tender_addendums_log'),
+      doc(db, COLECCIONES_V3.configuracionErp, 'tender_addendums_log'),
       JSON.parse(
         JSON.stringify({
           id: 'tender_addendums_log',
@@ -247,12 +405,15 @@ export function computeRupResidualSummary(rup: RupProfile, contracts: Contract[]
 } {
   const kMaxCOP = Math.max(0, Number(rup.kMaxContractingCOP) || 0);
   const committedCOP = contracts
-    .filter((c) => c.status === 'activo' || c.status === 'suspendido')
+    .filter((c) => {
+      const st = String((c as any).estado || c.status || '').toLowerCase();
+      return st === 'activo' || st === 'en_ejecucion' || st === 'en_legalizacion' || st === 'suspendido';
+    })
     .reduce((sum, c) => {
-      const share = c.isConsortium
-        ? Math.min(100, Math.max(0, Number(c.intecknoParticipationPct) || 100)) / 100
-        : 1;
-      return sum + (Number(c.contractValueCOP) || 0) * share;
+      const pct = Number((c as any).porcentajeConsorcio ?? c.intecknoParticipationPct ?? 100);
+      const share = Math.min(100, Math.max(0, pct)) / 100;
+      const valor = Number((c as any).valorVigente ?? c.contractValueCOP) || 0;
+      return sum + valor * share;
     }, 0);
 
   const kResidualCOP = Math.max(0, kMaxCOP - committedCOP);

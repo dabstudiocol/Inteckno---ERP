@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowUpRight, MessageSquarePlus, FolderOpen, CheckCircle2, PauseCircle, Archive } from 'lucide-react';
+import { ArrowUpRight, MessageSquarePlus, FolderOpen, CheckCircle2, PauseCircle, Archive, Edit3, ShieldPlus } from 'lucide-react';
 import { CONTRACT_MODALITY_LABELS } from '../../../core/services/contractService';
 import { formatCOP } from '../../../core/services/trmService';
 import { Contract, UserRole } from '../../../types';
@@ -24,6 +24,8 @@ interface ContractsListTabProps {
   currentUserRole: UserRole;
   onOpenComments: (contract: Contract) => void;
   onTransitionStatus: (contract: Contract, nextStatus: Contract['status']) => void;
+  onEditContract?: (contract: Contract) => void;
+  onGeneratePolicies?: (contract: Contract) => void;
   navigateWithContext: (targetModule: string, action: string, data?: any) => void;
 }
 
@@ -32,14 +34,16 @@ export const ContractsListTab: React.FC<ContractsListTabProps> = ({
   currentUserRole,
   onOpenComments,
   onTransitionStatus,
+  onEditContract,
+  onGeneratePolicies,
   navigateWithContext,
 }) => {
   const canTransition = AUTHORIZED_CONTRACT_TRANSITION_ROLES.includes(currentUserRole);
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+    <div className="bg-[#1E222B] rounded-2xl overflow-hidden">
       {contracts.length === 0 ? (
-        <div className="p-10 text-center text-xs text-slate-600">
+        <div className="p-10 text-center text-xs text-slate-400">
           No hay contratos formales registrados aún. Crea el primer contrato con su modalidad, anticipos, retegarantías o consorcio.
         </div>
       ) : (
@@ -145,10 +149,30 @@ export const ContractsListTab: React.FC<ContractsListTabProps> = ({
                           <Archive size={14} />
                         </button>
                       )}
+                      {onEditContract && (
+                        <button
+                          type="button"
+                          onClick={() => onEditContract(c)}
+                          className="p-1.5 rounded-lg text-slate-300 hover:bg-[#262B38] cursor-pointer"
+                          title="Editar contrato"
+                        >
+                          <Edit3 size={14} />
+                        </button>
+                      )}
+                      {onGeneratePolicies && (
+                        <button
+                          type="button"
+                          onClick={() => onGeneratePolicies(c)}
+                          className="p-1.5 rounded-lg text-[#F97316] hover:bg-[#262B38] cursor-pointer"
+                          title="Generar Pólizas Obligatorias"
+                        >
+                          <ShieldPlus size={14} />
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => onOpenComments(c)}
-                        className="p-1.5 rounded-lg text-[#00668F] hover:bg-sky-50 cursor-pointer"
+                        className="p-1.5 rounded-lg text-[#38BDF8] hover:bg-[#262B38] cursor-pointer"
                         title="Comentarios y Bitácora del Contrato"
                       >
                         <MessageSquarePlus size={14} />

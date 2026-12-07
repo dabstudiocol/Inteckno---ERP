@@ -14,11 +14,21 @@ import { checkThirdPartyCompliance } from '../../core/services/complianceGateSer
 import { INTECKNO_COMPANY_INFO } from '../../core/config/intecknoCompanyInfo';
 import type { DueDiligenceRecord } from '../../types/compliance';
 import { formatCOP } from '../../core/services/trmService';
+import { collection, doc, onSnapshot, setDoc } from 'firebase/firestore';
+import { getFirebaseDb } from '../../core/services/firebaseClient';
+import { COLECCIONES_V3 } from '../../core/services/spanishSchemaV3';
 import {
   POLICY_TYPE_LABELS,
   DEFAULT_RUP_PROFILE,
   subscribeToContractsCloud,
   saveContractToCloud,
+  subscribeToPoliciesCloud,
+  savePolicyToCloud,
+  subscribeToAddendumsCloud,
+  saveAddendumToCloud,
+  subscribeToEdmsDocsCloud,
+  saveEdmsDocToCloud,
+  buildStandardPoliciesForContract,
   loadRupProfileFromCloud,
   saveRupProfileToCloud,
   loadTenderAddendumsFromCloud,
@@ -26,6 +36,7 @@ import {
   evaluatePolicyAlert,
   applyContractAddendumWithPolicyAlert,
   computeRupResidualSummary,
+  type EdmsContractDocument,
 } from '../../core/services/contractService';
 import {
   ConsortiumMember,
@@ -94,6 +105,30 @@ export const ContractsAndRupSection: React.FC = () => {
 
   const [subTab, setSubTab] = useState<SubTab>('contratos');
   const [contracts, setContracts] = useState<Contract[]>([]);
+  const [cloudPolicies, setCloudPolicies] = useState<ContractPolicy[]>([]);
+  const [cloudAddendums, setCloudAddendums] = useState<ContractAddendum[]>([]);
+  const [edmsDocs, setEdmsDocs] = useState<EdmsContractDocument[]>([]);
+  const [liveOpps, setLiveOpps] = useState<any[]>([]);
+  const [liveTerceros, setLiveTerceros] = useState<any[]>([]);
+  const [editingContractId, setEditingContractId] = useState<string | null>(null);
+  const [isEdmsModalOpen, setIsEdmsModalOpen] = useState(false);
+  const [edmsForm, setEdmsForm] = useState<{
+    contratoId: string;
+    tipo: EdmsContractDocument['tipo'];
+    codigo: string;
+    fecha: string;
+    estado: EdmsContractDocument['estado'];
+    urlSoporte: string;
+    notas: string;
+  }>({
+    contratoId: '',
+    tipo: 'Minuta Contractual',
+    codigo: '',
+    fecha: new Date().toISOString().split('T')[0],
+    estado: 'vigente',
+    urlSoporte: '',
+    notas: '',
+  });
   const [dueDiligenceRecords, setDueDiligenceRecords] = useState<DueDiligenceRecord[]>([]);
   const [selectedContractForComments, setSelectedContractForComments] = useState<Contract | null>(null);
   const [rupProfile, setRupProfile] = useState<RupProfile>(DEFAULT_RUP_PROFILE);
@@ -136,19 +171,60 @@ export const ContractsAndRupSection: React.FC = () => {
   });
 
   useEffect(() => {
+    const db = getFirebaseDb();
     const unsub = subscribeToContractsCloud((list) => setContracts(list));
+    const unsubPol = subscribeToPoliciesCloud((list) => setCloudPolicies(list));
+    const unsubAdd = subscribeToAddendumsCloud((list) => setCloudAddendums(list));
+    const unsubEdms = subscribeToEdmsDocsCloud((list) => setEdmsDocs(list));
     const unsubDd = subscribeComplianceDueDiligenceShared((list) => setDueDiligenceRecords(list));
+    const unsubOpps = db
+      ? onSnapshot(collection(db, COLECCIONES_V3.oportunidades), (snap) => {
+          setLiveOpps(snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) })));
+        })
+      : null;
+    const unsubTerceros = db
+      ? onSnapshot(collection(db, COLECCIONES_V3.terceros), (snap) => {
+          setLiveTerceros(snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) })));
+        })
+      : null;
     loadRupProfileFromCloud().then(setRupProfile).catch((err) => console.warn('[Contracts] Error cargando RUP:', err));
     loadTenderAddendumsFromCloud().then(setTenderLogs).catch((err) => console.warn('[Contracts] Error cargando adendas:', err));
     return () => {
       if (unsub) unsub();
+      if (unsubPol) unsubPol();
+      if (unsubAdd) unsubAdd();
+      if (unsubEdms) unsubEdms();
+      if (unsubOpps) unsubOpps();
+      if (unsubTerceros) unsubTerceros();
       unsubDd();
     };
   }, []);
 
+  const mergedContracts = useMemo(() => {
+    const terceroMap = new Map<string, string>();
+    (liveTerceros.length > 0 ? liveTerceros : partners).forEach((t: any) => {
+      const nombre = t.razonSocial || t.nombre || t.name || t.company || '';
+      if (t.id && nombre) terceroMap.set(t.id, nombre);
+    });
+    return contracts.map((c) => {
+      const pols = cloudPolicies.filter((p) => p.contractId === c.id || (p as any).contratoId === c.id);
+      const adds = cloudAddendums.filter((a) => a.contractId === c.id || (a as any).contratoId === c.id);
+      const resolvedClient =
+        (c as any).terceroId && terceroMap.has((c as any).terceroId)
+          ? terceroMap.get((c as any).terceroId)!
+          : c.clientName;
+      return {
+        ...c,
+        clientName: resolvedClient,
+        policies: pols.length > 0 ? pols : (c.policies || []),
+        addendums: adds.length > 0 ? adds : (c.addendums || []),
+      };
+    });
+  }, [contracts, cloudPolicies, cloudAddendums, liveTerceros, partners]);
+
   const corporateEdmsDocsCount = useMemo(
-    () => (documents || []).filter((d: any) => d.docScope === 'corporate_edms').length,
-    [documents]
+    () => edmsDocs.length + (documents || []).filter((d: any) => d.docScope === 'corporate_edms').length,
+    [edmsDocs, documents]
   );
 
   const consortiumTotalPct = useMemo(() => {
@@ -213,10 +289,10 @@ export const ContractsAndRupSection: React.FC = () => {
     dueDiligenceRecords,
   ]);
 
-  const rupSummary = useMemo(() => computeRupResidualSummary(rupProfile, contracts), [rupProfile, contracts]);
+  const rupSummary = useMemo(() => computeRupResidualSummary(rupProfile, mergedContracts), [rupProfile, mergedContracts]);
 
   const allPolicies: PolicyRowWithAlert[] = useMemo(() => {
-    return contracts.flatMap((c) =>
+    return mergedContracts.flatMap((c) =>
       (c.policies || []).map((pol) => ({
         ...pol,
         contractNumber: c.contractNumber,
@@ -224,7 +300,7 @@ export const ContractsAndRupSection: React.FC = () => {
         alert: evaluatePolicyAlert(pol),
       }))
     );
-  }, [contracts]);
+  }, [mergedContracts]);
 
   const policiesRequiringAttention = useMemo(
     () => allPolicies.filter((p) => p.alert.alertTier !== 'ok'),
@@ -272,16 +348,18 @@ export const ContractsAndRupSection: React.FC = () => {
         ]
       : [];
 
+    const existingContract = editingContractId ? mergedContracts.find((c) => c.id === editingContractId) : undefined;
     const newContract: Contract = {
-      id: `CTR-${Date.now()}`,
+      ...(existingContract || {}),
+      id: existingContract?.id || `CTR-${Date.now()}`,
       contractNumber: contractForm.contractNumber.trim(),
       title: contractForm.title.trim(),
       modality: contractForm.modality,
       clientName: contractForm.clientName.trim(),
       clientNit: contractForm.clientNit.trim(),
-      projectId: linkedProj?.id,
-      projectCode: linkedProj?.code,
-      opportunityId: contractForm.opportunityId || undefined,
+      projectId: linkedProj?.id || existingContract?.projectId,
+      projectCode: linkedProj?.code || existingContract?.projectCode,
+      opportunityId: contractForm.opportunityId || existingContract?.opportunityId || undefined,
       currency: 'COP',
       contractValueCOP: Math.max(0, Number(contractForm.contractValueCOP) || 0),
       advancePercentage: Math.max(0, Number(contractForm.advancePercentage) || 0),
@@ -289,7 +367,7 @@ export const ContractsAndRupSection: React.FC = () => {
       penaltyClausePct: Math.max(0, Number(contractForm.penaltyClausePct) || 0),
       startDate: contractForm.startDate || new Date().toISOString().split('T')[0],
       endDate: contractForm.endDate || new Date().toISOString().split('T')[0],
-      status: 'borrador',
+      status: existingContract?.status || 'borrador',
       isConsortium: contractForm.isConsortium,
       consortiumName: contractForm.isConsortium ? contractForm.consortiumName.trim() : undefined,
       consortiumNit: contractForm.isConsortium ? contractForm.consortiumNit.trim() : undefined,
@@ -297,21 +375,48 @@ export const ContractsAndRupSection: React.FC = () => {
         ? Number(contractForm.intecknoParticipationPct) || 0
         : 100,
       consortiumMembers: members,
-      policies: [],
-      addendums: [],
+      policies: existingContract?.policies || [],
+      addendums: existingContract?.addendums || [],
       notes: contractForm.notes.trim(),
-      createdAt: new Date().toISOString(),
+      createdAt: existingContract?.createdAt || new Date().toISOString(),
     };
 
     const ok = await saveContractToCloud(newContract, currentUser.id);
     if (ok) {
-      setContracts((prev) => [newContract, ...prev]);
-      notify('success', 'Contrato en Borrador', `${newContract.contractNumber} creado en estado borrador.`);
+      notify('success', existingContract ? 'Contrato Actualizado' : 'Contrato en Borrador', `${newContract.contractNumber} guardado en Firestore V3.`);
       setIsContractModalOpen(false);
+      setEditingContractId(null);
       setContractForm(INITIAL_CONTRACT_FORM);
     } else {
       notify('urgent', 'Error', 'No se pudo guardar el contrato en Cloud Firestore.');
     }
+  };
+
+  const handleOpenEditContract = (c: Contract) => {
+    setEditingContractId(c.id);
+    setContractForm({
+      contractNumber: c.contractNumber,
+      title: c.title,
+      modality: c.modality || 'global',
+      clientName: c.clientName,
+      clientNit: c.clientNit || '',
+      projectId: c.projectId || '',
+      opportunityId: c.opportunityId || '',
+      contractValueCOP: c.contractValueCOP || 0,
+      advancePercentage: c.advancePercentage || 0,
+      retentionPercentage: c.retentionPercentage || 0,
+      penaltyClausePct: c.penaltyClausePct || 0,
+      startDate: c.startDate || '',
+      endDate: c.endDate || '',
+      isConsortium: Boolean(c.isConsortium),
+      consortiumName: c.consortiumName || '',
+      consortiumNit: c.consortiumNit || '',
+      intecknoRole: 'lider',
+      intecknoParticipationPct: c.intecknoParticipationPct ?? 100,
+      extraMembers: [],
+      notes: c.notes || '',
+    });
+    setIsContractModalOpen(true);
   };
 
   const handleTransitionContractStatus = async (contract: Contract, nextStatus: Contract['status']) => {
@@ -340,15 +445,16 @@ export const ContractsAndRupSection: React.FC = () => {
 
   const handleCreatePolicy = async (e: React.FormEvent) => {
     e.preventDefault();
-    const targetContract = contracts.find((c) => c.id === policyForm.contractId);
+    const targetContract = mergedContracts.find((c) => c.id === policyForm.contractId);
     if (!targetContract || !policyForm.policyNumber.trim() || !policyForm.expiryDate) {
       notify('warning', 'Datos Incompletos', 'Selecciona contrato, número de póliza y fecha de vencimiento.');
       return;
     }
 
-    const newPolicy: ContractPolicy = {
+    const newPolicy: ContractPolicy & { contratoId: string } = {
       id: `POL-${Date.now()}`,
       contractId: targetContract.id,
+      contratoId: targetContract.id,
       projectId: targetContract.projectId,
       policyType: policyForm.policyType,
       policyNumber: policyForm.policyNumber.trim(),
@@ -360,16 +466,9 @@ export const ContractsAndRupSection: React.FC = () => {
       notes: policyForm.notes.trim(),
     };
 
-    const updatedContract: Contract = {
-      ...targetContract,
-      policies: [newPolicy, ...(targetContract.policies || [])],
-      updatedAt: new Date().toISOString(),
-    };
-
-    const ok = await saveContractToCloud(updatedContract, currentUser.id);
+    const ok = await savePolicyToCloud(newPolicy);
     if (ok) {
-      setContracts((prev) => prev.map((c) => (c.id === updatedContract.id ? updatedContract : c)));
-      notify('success', 'Póliza Registrada', `${POLICY_TYPE_LABELS[newPolicy.policyType]} (${newPolicy.policyNumber}) vinculada.`);
+      notify('success', 'Póliza Registrada', `${POLICY_TYPE_LABELS[newPolicy.policyType!]} (${newPolicy.policyNumber}) guardada en Firestore V3.`);
       setIsPolicyModalOpen(false);
       setPolicyForm({
         contractId: '',
@@ -382,6 +481,12 @@ export const ContractsAndRupSection: React.FC = () => {
         notes: '',
       });
     }
+  };
+
+  const handleGenerateStandardPolicies = async (contract: Contract) => {
+    const standardPolicies = buildStandardPoliciesForContract(contract);
+    await Promise.all(standardPolicies.map((p) => savePolicyToCloud(p)));
+    notify('success', 'Pólizas Obligatorias Generadas', `Se crearon ${standardPolicies.length} amparos estándar para ${contract.contractNumber}.`);
   };
 
   const handleSchedulePolicyInCalendar = (pol: PolicyRowWithAlert) => {
@@ -405,7 +510,7 @@ export const ContractsAndRupSection: React.FC = () => {
       notify('urgent', 'SoD Denegado', 'Tu rol no está autorizado para aprobar Otrosíes contractuales.');
       return;
     }
-    const targetContract = contracts.find((c) => c.id === addendumForm.contractId);
+    const targetContract = mergedContracts.find((c) => c.id === addendumForm.contractId);
     if (!targetContract || !addendumForm.code.trim() || !addendumForm.title.trim()) {
       notify('warning', 'Campos Requeridos', 'Contrato, código y título del Otrosí son obligatorios.');
       return;
@@ -429,34 +534,54 @@ export const ContractsAndRupSection: React.FC = () => {
       addendum: newAddendum,
     });
 
-    const ok = await saveContractToCloud(updatedContract, currentUser.id);
-    if (ok) {
-      setContracts((prev) => prev.map((c) => (c.id === updatedContract.id ? updatedContract : c)));
-      if (updatedContract.projectId) {
-        updateProject(updatedContract.projectId, {
-          contractAmount: updatedContract.contractValueCOP,
-          contractPrice: updatedContract.contractValueCOP,
-          endDate: updatedContract.endDate,
-        });
-      }
-      notify(
-        affectedPoliciesCount > 0 ? 'warning' : 'success',
-        'Otrosí Aprobado',
-        affectedPoliciesCount > 0
-          ? `${newAddendum.code} aplicado. Se activó alerta REQUIERE AMPLIACIÓN en ${affectedPoliciesCount} póliza(s).`
-          : `${newAddendum.code} aplicado al contrato ${targetContract.contractNumber}.`
-      );
-      setIsAddendumModalOpen(false);
-      setAddendumForm({
-        contractId: '',
-        code: '',
-        title: '',
-        type: 'valor',
-        valueDeltaCOP: 0,
-        newEndDate: '',
-        notes: '',
+    const db = getFirebaseDb();
+    await Promise.all([
+      saveAddendumToCloud({ ...newAddendum, contratoId: targetContract.id }),
+      saveContractToCloud(updatedContract, currentUser.id),
+      ...(updatedContract.policies || [])
+        .filter((p) => p.status === 'requiere_ampliacion')
+        .map((p) => savePolicyToCloud({ ...p, contratoId: targetContract.id, requiereAmpliacion: true } as any)),
+      ...(db && updatedContract.projectId
+        ? [
+            setDoc(
+              doc(db, COLECCIONES_V3.proyectos, updatedContract.projectId),
+              {
+                valorContrato: updatedContract.contractValueCOP,
+                contractAmount: updatedContract.contractValueCOP,
+                presupuestoPlanificado: updatedContract.contractValueCOP,
+                fechaFinEstimada: updatedContract.endDate,
+                actualizadoEn: new Date().toISOString(),
+              },
+              { merge: true }
+            ),
+          ]
+        : []),
+    ]);
+
+    if (updatedContract.projectId) {
+      updateProject(updatedContract.projectId, {
+        contractAmount: updatedContract.contractValueCOP,
+        contractPrice: updatedContract.contractValueCOP,
+        endDate: updatedContract.endDate,
       });
     }
+    notify(
+      affectedPoliciesCount > 0 ? 'warning' : 'success',
+      'Otrosí Aprobado',
+      affectedPoliciesCount > 0
+        ? `${newAddendum.code} aplicado. Se activó alerta REQUIERE AMPLIACIÓN en ${affectedPoliciesCount} póliza(s).`
+        : `${newAddendum.code} aplicado al contrato ${targetContract.contractNumber}.`
+    );
+    setIsAddendumModalOpen(false);
+    setAddendumForm({
+      contractId: '',
+      code: '',
+      title: '',
+      type: 'valor',
+      valueDeltaCOP: 0,
+      newEndDate: '',
+      notes: '',
+    });
   };
 
   const handleSaveRup = async (e: React.FormEvent) => {
@@ -501,36 +626,36 @@ export const ContractsAndRupSection: React.FC = () => {
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
-          <div className="text-[11px] font-bold text-slate-500 uppercase">Contratos Activos</div>
-          <div className="text-2xl font-extrabold text-[#0B1E38] mt-1">
-            {contracts.filter((c) => c.status === 'activo').length}
+        <div className="bg-[#1E222B] rounded-2xl p-4">
+          <div className="text-[11px] font-bold text-slate-400 uppercase">Contratos Activos</div>
+          <div className="text-2xl font-extrabold text-white mt-1">
+            {mergedContracts.filter((c) => c.status === 'activo').length}
           </div>
-          <div className="text-[11px] text-[#00668F] font-semibold mt-0.5">
-            {formatCOP(contracts.filter((c) => c.status === 'activo').reduce((s, c) => s + (c.contractValueCOP || 0), 0))}
+          <div className="text-[11px] text-[#38BDF8] font-semibold mt-0.5">
+            {formatCOP(mergedContracts.filter((c) => c.status === 'activo').reduce((s, c) => s + (c.contractValueCOP || 0), 0))}
           </div>
         </div>
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
-          <div className="text-[11px] font-bold text-slate-500 uppercase">Pólizas con Alerta</div>
-          <div className="text-2xl font-extrabold text-amber-600 mt-1">{policiesRequiringAttention.length}</div>
-          <div className="text-[11px] text-slate-600 mt-0.5">Vencimientos 60/30/15d o ampliación</div>
+        <div className="bg-[#1E222B] rounded-2xl p-4">
+          <div className="text-[11px] font-bold text-slate-400 uppercase">Pólizas con Alerta</div>
+          <div className="text-2xl font-extrabold text-[#F97316] mt-1">{policiesRequiringAttention.length}</div>
+          <div className="text-[11px] text-slate-400 mt-0.5">Vencimientos 60/30/15d o ampliación</div>
         </div>
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
-          <div className="text-[11px] font-bold text-slate-500 uppercase">Cupo RUP Comprometido</div>
-          <div className="text-lg font-extrabold text-[#0B1E38] mt-1">{formatCOP(rupSummary.committedCOP)}</div>
-          <div className="text-[11px] text-slate-600 mt-0.5">Ponderado por % en Consorcios</div>
+        <div className="bg-[#1E222B] rounded-2xl p-4">
+          <div className="text-[11px] font-bold text-slate-400 uppercase">Cupo RUP Comprometido</div>
+          <div className="text-lg font-extrabold text-white mt-1">{formatCOP(rupSummary.committedCOP)}</div>
+          <div className="text-[11px] text-slate-400 mt-0.5">Ponderado por % en Consorcios</div>
         </div>
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
-          <div className="text-[11px] font-bold text-slate-500 uppercase">K Residual RUP</div>
-          <div className="text-lg font-extrabold text-emerald-700 mt-1">{formatCOP(rupSummary.kResidualCOP)}</div>
-          <div className="text-[11px] text-slate-600 mt-0.5">Capacidad libre de contratación</div>
+        <div className="bg-[#1E222B] rounded-2xl p-4">
+          <div className="text-[11px] font-bold text-slate-400 uppercase">K Residual RUP</div>
+          <div className="text-lg font-extrabold text-emerald-400 mt-1">{formatCOP(rupSummary.kResidualCOP)}</div>
+          <div className="text-[11px] text-slate-400 mt-0.5">Capacidad libre de contratación</div>
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 bg-white p-2 rounded-2xl border border-slate-200 shadow-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 bg-[#1E222B] p-2 rounded-2xl">
         <div className="flex flex-wrap gap-1.5">
           {[
-            { id: 'contratos' as SubTab, label: `Contratos (${contracts.length})`, icon: FileText },
+            { id: 'contratos' as SubTab, label: `Contratos (${mergedContracts.length})`, icon: FileText },
             { id: 'polizas' as SubTab, label: `Pólizas & Alertas (${allPolicies.length})`, icon: ShieldCheck },
             { id: 'otrosies' as SubTab, label: 'Otrosíes / Cambios', icon: GitBranch },
             { id: 'rup_adendas' as SubTab, label: 'Cupo RUP & Adendas Q&A', icon: Scale },
@@ -542,7 +667,7 @@ export const ContractsAndRupSection: React.FC = () => {
                 type="button"
                 onClick={() => setSubTab(t.id)}
                 className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-all ${
-                  subTab === t.id ? 'bg-[#0B1E38] text-white' : 'text-[#0B1E38] hover:bg-[#EBF2FA]'
+                  subTab === t.id ? 'bg-[#F97316] text-white' : 'text-slate-300 hover:bg-[#262B38]'
                 }`}
               >
                 <Icon size={14} />
@@ -555,13 +680,14 @@ export const ContractsAndRupSection: React.FC = () => {
         <div className="flex items-center gap-2 flex-wrap">
           <button
             type="button"
-            onClick={() =>
-              navigateWithContext('documentos', 'open_edms', {
-                docScope: 'corporate_edms',
-                source: 'contracts_rup',
-              })
-            }
-            className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-[#0B1E38] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+            onClick={() => {
+              setEdmsForm((prev) => ({
+                ...prev,
+                contratoId: prev.contratoId || mergedContracts[0]?.id || '',
+              }));
+              setIsEdmsModalOpen(true);
+            }}
+            className="px-3 py-2 rounded-xl bg-[#262B38] hover:bg-[#323846] text-slate-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
           >
             <FolderOpen size={13} />
             <span>Custodia EDMS ({corporateEdmsDocsCount})</span>
@@ -569,7 +695,7 @@ export const ContractsAndRupSection: React.FC = () => {
           <button
             type="button"
             onClick={() => setIsPolicyModalOpen(true)}
-            className="px-3 py-2 rounded-xl bg-[#EBF2FA] hover:bg-sky-100 text-[#0B1E38] text-xs font-bold flex items-center gap-1 cursor-pointer"
+            className="px-3 py-2 rounded-xl bg-[#262B38] hover:bg-[#323846] text-slate-200 text-xs font-bold flex items-center gap-1 cursor-pointer"
           >
             <Plus size={13} />
             <span>Nueva Póliza</span>
@@ -577,15 +703,19 @@ export const ContractsAndRupSection: React.FC = () => {
           <button
             type="button"
             onClick={() => setIsAddendumModalOpen(true)}
-            className="px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold flex items-center gap-1 cursor-pointer"
+            className="px-3 py-2 rounded-xl bg-[#262B38] hover:bg-[#323846] text-[#F97316] text-xs font-bold flex items-center gap-1 cursor-pointer"
           >
             <GitBranch size={13} />
             <span>Nuevo Otrosí</span>
           </button>
           <button
             type="button"
-            onClick={() => setIsContractModalOpen(true)}
-            className="px-4 py-2 rounded-xl bg-[#00668F] hover:bg-[#005073] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+            onClick={() => {
+              setEditingContractId(null);
+              setContractForm(INITIAL_CONTRACT_FORM);
+              setIsContractModalOpen(true);
+            }}
+            className="px-4 py-2 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
           >
             <Plus size={14} />
             <span>Nuevo Contrato</span>
@@ -595,10 +725,12 @@ export const ContractsAndRupSection: React.FC = () => {
 
       {subTab === 'contratos' && (
         <ContractsListTab
-          contracts={contracts}
+          contracts={mergedContracts}
           currentUserRole={currentUser.role}
           onOpenComments={setSelectedContractForComments}
           onTransitionStatus={handleTransitionContractStatus}
+          onEditContract={handleOpenEditContract}
+          onGeneratePolicies={handleGenerateStandardPolicies}
           navigateWithContext={navigateWithContext}
         />
       )}
@@ -621,18 +753,18 @@ export const ContractsAndRupSection: React.FC = () => {
             </p>
           ) : (
             <div className="space-y-2">
-              {contracts.flatMap((c) =>
+              {mergedContracts.flatMap((c) =>
                 (c.addendums || []).map((ad) => (
-                  <div key={ad.id} className="p-3 rounded-xl border border-slate-200 flex items-center justify-between gap-3">
+                  <div key={ad.id} className="p-3 rounded-xl bg-[#262B38] flex items-center justify-between gap-3">
                     <div>
-                      <div className="text-xs font-bold text-[#0B1E38]">
-                        <span className="font-mono text-[#00668F]">{c.contractNumber}</span> • {ad.code} — {ad.title}
+                      <div className="text-xs font-bold text-white">
+                        <span className="font-mono text-[#38BDF8]">{c.contractNumber}</span> • {ad.code} — {ad.title}
                       </div>
-                      <div className="text-[11px] text-slate-600">
+                      <div className="text-[11px] text-slate-400">
                         Aprobado el {ad.approvedAt} por {ad.approvedBy} {ad.newEndDate ? `• Nueva fecha fin: ${ad.newEndDate}` : ''}
                       </div>
                     </div>
-                    <div className="text-xs font-extrabold text-emerald-700">
+                    <div className="text-xs font-extrabold text-emerald-400">
                       {ad.valueDeltaCOP >= 0 ? `+${formatCOP(ad.valueDeltaCOP)}` : formatCOP(ad.valueDeltaCOP)}
                     </div>
                   </div>
@@ -649,7 +781,12 @@ export const ContractsAndRupSection: React.FC = () => {
           setRupProfile={setRupProfile}
           rupSummary={rupSummary}
           onSaveRup={handleSaveRup}
-          opportunities={opportunities}
+          opportunities={(liveOpps.length > 0 ? liveOpps : opportunities).map((o: any) => ({
+            ...o,
+            id: o.id,
+            code: o.codigo || o.code || o.id,
+            title: o.titulo || o.title || 'Sin título',
+          }))}
           logForm={logForm}
           setLogForm={setLogForm}
           tenderLogs={tenderLogs}
@@ -657,8 +794,117 @@ export const ContractsAndRupSection: React.FC = () => {
         />
       )}
 
+      {isEdmsModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+          <div className="bg-[#1E222B] rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-hidden flex flex-col">
+            <div className="px-5 py-4 bg-[#262B38] flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-bold text-white">Custodia EDMS Contractual</h3>
+                <p className="text-[11px] text-slate-400">Registro y control de documentos en Firestore V3 (documentos_edms)</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsEdmsModalOpen(false)}
+                className="px-3 py-1 rounded-lg bg-[#323846] text-slate-200 text-xs font-bold cursor-pointer"
+              >
+                Cerrar
+              </button>
+            </div>
+            <div className="p-5 overflow-y-auto space-y-4">
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (!edmsForm.contratoId || !edmsForm.codigo.trim()) {
+                    notify('warning', 'Datos incompletos', 'Selecciona el contrato y digita el código/radicado.');
+                    return;
+                  }
+                  const now = new Date().toISOString();
+                  await saveEdmsDocToCloud({
+                    id: `EDMS-${Date.now()}`,
+                    contratoId: edmsForm.contratoId,
+                    tipo: edmsForm.tipo,
+                    codigo: edmsForm.codigo.trim(),
+                    fecha: edmsForm.fecha,
+                    estado: edmsForm.estado,
+                    urlSoporte: edmsForm.urlSoporte.trim() || undefined,
+                    notas: edmsForm.notas.trim() || undefined,
+                    creadoEn: now,
+                    actualizadoEn: now,
+                  });
+                  notify('success', 'Documento EDMS guardado', `${edmsForm.tipo} (${edmsForm.codigo}) registrado.`);
+                  setEdmsForm((p) => ({ ...p, codigo: '', urlSoporte: '', notas: '' }));
+                }}
+                className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-[#161920] p-4 rounded-xl"
+              >
+                <select
+                  value={edmsForm.contratoId}
+                  onChange={(e) => setEdmsForm({ ...edmsForm, contratoId: e.target.value })}
+                  className="px-3 py-2 rounded-xl bg-[#262B38] text-white text-xs outline-none"
+                >
+                  <option value="">Seleccionar contrato...</option>
+                  {mergedContracts.map((c) => (
+                    <option key={c.id} value={c.id}>{c.contractNumber} — {c.clientName}</option>
+                  ))}
+                </select>
+                <select
+                  value={edmsForm.tipo}
+                  onChange={(e) => setEdmsForm({ ...edmsForm, tipo: e.target.value as EdmsContractDocument['tipo'] })}
+                  className="px-3 py-2 rounded-xl bg-[#262B38] text-white text-xs outline-none"
+                >
+                  <option value="Minuta Contractual">Minuta Contractual</option>
+                  <option value="Acta de Inicio">Acta de Inicio</option>
+                  <option value="Carátula Póliza">Carátula Póliza</option>
+                  <option value="Otrosí Firmado">Otrosí Firmado</option>
+                  <option value="Acta de Liquidación">Acta de Liquidación</option>
+                </select>
+                <input
+                  type="text"
+                  value={edmsForm.codigo}
+                  onChange={(e) => setEdmsForm({ ...edmsForm, codigo: e.target.value })}
+                  placeholder="Código / Radicado (ej. MIN-2026-01)"
+                  className="px-3 py-2 rounded-xl bg-[#262B38] text-white text-xs outline-none"
+                />
+                <input
+                  type="date"
+                  value={edmsForm.fecha}
+                  onChange={(e) => setEdmsForm({ ...edmsForm, fecha: e.target.value })}
+                  className="px-3 py-2 rounded-xl bg-[#262B38] text-white text-xs outline-none"
+                />
+                <input
+                  type="text"
+                  value={edmsForm.urlSoporte}
+                  onChange={(e) => setEdmsForm({ ...edmsForm, urlSoporte: e.target.value })}
+                  placeholder="Enlace o ruta de soporte (opcional)"
+                  className="sm:col-span-2 px-3 py-2 rounded-xl bg-[#262B38] text-white text-xs outline-none"
+                />
+                <div className="sm:col-span-2 flex justify-end">
+                  <button type="submit" className="px-4 py-2 rounded-xl bg-[#F97316] hover:bg-[#EA580C] text-white text-xs font-bold cursor-pointer">
+                    Registrar en Custodia EDMS
+                  </button>
+                </div>
+              </form>
+              <div className="space-y-2 max-h-56 overflow-y-auto">
+                {edmsDocs.length === 0 ? (
+                  <div className="text-xs text-slate-400 text-center py-4">No hay documentos en custodia EDMS aún.</div>
+                ) : (
+                  edmsDocs.map((d) => (
+                    <div key={d.id} className="p-3 rounded-xl bg-[#262B38] flex items-center justify-between text-xs">
+                      <div>
+                        <div className="font-bold text-white">{d.tipo} • {d.codigo}</div>
+                        <div className="text-[11px] text-slate-400">{d.contratoId} • {d.fecha}</div>
+                      </div>
+                      <span className="px-2 py-0.5 rounded-full bg-[#323846] text-[#38BDF8] text-[10px] font-bold uppercase">{d.estado}</span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       <ContractModals
-        contracts={contracts}
+        contracts={mergedContracts}
         projects={projects}
         isContractModalOpen={isContractModalOpen}
         setIsContractModalOpen={setIsContractModalOpen}
