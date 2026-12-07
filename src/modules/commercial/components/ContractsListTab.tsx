@@ -64,7 +64,7 @@ export const ContractsListTab: React.FC<ContractsListTabProps> = ({
               <col className="w-[240px]" />
             </colgroup>
             <thead>
-              <tr className="bg-[#0B1E38] text-white">
+              <tr className="bg-[#161920] text-slate-300">
                 <th className="py-2.5 px-3 text-left font-bold">Contrato & Estado</th>
                 <th className="py-2.5 px-3 text-left font-bold">Objeto & Cliente</th>
                 <th className="py-2.5 px-3 text-left font-bold">Modalidad & Consorcio</th>
@@ -97,11 +97,11 @@ export const ContractsListTab: React.FC<ContractsListTabProps> = ({
                     )}
                   </td>
                   <td className="py-2.5 px-3">
-                    <div className="font-bold text-[#0B1E38] truncate">{c.title}</div>
-                    <div className="text-[11px] text-slate-600 truncate">{c.clientName}</div>
+                    <div className="font-bold text-white truncate">{c.title}</div>
+                    <div className="text-[11px] text-slate-400 truncate">{c.clientName}</div>
                   </td>
                   <td className="py-2.5 px-3">
-                    <div className="font-semibold text-[#0B1E38]">{CONTRACT_MODALITY_LABELS[c.modality]}</div>
+                    <div className="font-semibold text-slate-200">{CONTRACT_MODALITY_LABELS[c.modality]}</div>
                     {c.isConsortium && (
                       <div className="mt-0.5 space-y-0.5">
                         <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#262B38] text-[#38BDF8]">

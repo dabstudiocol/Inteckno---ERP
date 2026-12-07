@@ -80,6 +80,7 @@ service cloud.firestore {
         || hasRole(['admin_sistemas','gerente_general','gerente_administrativa']);
     }
     function isManager() { return hasRole(['admin_sistemas','gerente_general','gerente_administrativa','gerente_proyectos','lider_proyectos','coord_compras','coord_comercial']); }
+    function isContractManager() { return hasRole(['admin_sistemas','gerente_general','gerente_administrativa','gerente_proyectos','coord_administrativo']); }
     function isHR() { return hasRole(['admin_sistemas','gerente_general','gerente_administrativa','coord_talento_humano','auxiliar_talento_humano']); }
     function isAccountingRole() { return hasRole(['admin_sistemas','gerente_general','gerente_administrativa','contador_externo','tesoreria']); }
     function isFinancial() { return hasRole(['admin_sistemas','gerente_general','gerente_administrativa','contador_externo','coord_administrativo','auxiliar_administrativo']); }
@@ -1321,13 +1322,13 @@ service cloud.firestore {
     match /presupuestos_apu/{presupuestoId} { allow read, write: if hasErpAccess(); }
     match /propuestas_comerciales/{propuestaId} { allow read, write: if hasErpAccess(); }
     match /cotizaciones/{cotizacionId} { allow read, write: if hasErpAccess(); }
-    match /contratos/{contratoId} { allow read, write: if hasErpAccess(); }
-    match /polizas/{polizaId} { allow read, write: if hasErpAccess(); }
-    match /otrosies/{otrosiId} { allow read, write: if hasErpAccess(); }
+    match /contratos/{contratoId} { allow read: if hasErpAccess(); allow write: if isContractManager(); }
+    match /polizas/{polizaId} { allow read: if hasErpAccess(); allow write: if isContractManager(); }
+    match /otrosies/{otrosiId} { allow read: if hasErpAccess(); allow write: if isContractManager(); }
     match /proyectos/{proyectoId} {
       allow read, write: if hasErpAccess();
       match /partidas_costo/{partidaId} { allow read, write: if hasErpAccess(); }
-      match /otrosies/{otrosiId} { allow read, write: if hasErpAccess(); }
+      match /otrosies/{otrosiId} { allow read: if hasErpAccess(); allow write: if isContractManager(); }
       match /lista_materiales/{itemId} { allow read, write: if hasErpAccess(); }
       match /bitacora_obra/{registroId} { allow read, write: if hasErpAccess(); }
     }
@@ -1343,12 +1344,12 @@ service cloud.firestore {
     match /activos_fijos/{activoId} { allow read, write: if hasErpAccess(); }
     match /inspecciones_sst/{inspeccionId} { allow read, write: if hasErpAccess(); }
     match /tareas_pendientes/{tareaId} { allow read, write: if hasErpAccess(); }
-    match /configuracion_erp/{clave} { allow read, write: if hasErpAccess(); }
+    match /configuracion_erp/{clave} { allow read: if hasErpAccess(); allow write: if isContractManager(); }
     match /respaldos_erp/{respaldoId} { allow read, write: if isAdmin(); }
     match /auditoria_erp/{eventoId} { allow read: if isAdmin() || isHR(); allow create: if hasErpAccess(); allow update, delete: if false; }
     match /mensajes_chat/{msgId} { allow read, write: if hasErpAccess(); }
     match /carpetas_documentos/{carpetaId} { allow read, write: if hasErpAccess(); }
-    match /documentos_edms/{docId} { allow read, write: if hasErpAccess(); }
+    match /documentos_edms/{docId} { allow read: if hasErpAccess(); allow write: if isContractManager(); }
     match /ia_auditoria/{logId} { allow read: if isAdmin(); allow write: if false; }
     match /ia_cuotas/{quotaId} { allow read: if isAdmin(); allow write: if false; }
     match /ia_idempotencia/{idemId} { allow read, write: if false; }

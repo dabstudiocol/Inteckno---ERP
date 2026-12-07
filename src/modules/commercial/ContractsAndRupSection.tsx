@@ -924,8 +924,8 @@ export const ContractsAndRupSection: React.FC = () => {
       )}
 
       {subTab === 'otrosies' && (
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
-          <h3 className="text-sm font-extrabold text-[#0B1E38]">
+        <div className="bg-[#1E222B] rounded-2xl p-5 space-y-3">
+          <h3 className="text-sm font-extrabold text-white">
             Historial de Otrosíes y Órdenes de Cambio Contractuales
           </h3>
           {contracts.every((c) => (c.addendums || []).length === 0) ? (
@@ -1220,8 +1220,8 @@ export const ContractsAndRupSection: React.FC = () => {
 
       {selectedContractForComments && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden shadow-xl">
-            <div className="flex items-center justify-between px-5 py-3.5 bg-[#0B1E38] text-white shrink-0">
+          <div className="bg-[#1E222B] rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-3.5 bg-[#262B38] text-white shrink-0">
               <div>
                 <h3 className="text-sm font-bold">
                   Bitácora del Contrato {selectedContractForComments.contractNumber}

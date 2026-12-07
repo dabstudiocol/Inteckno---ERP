@@ -386,9 +386,9 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
               );
             })()}
 
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+            <div className="p-3 rounded-xl bg-[#161920] space-y-2.5">
               <div className="flex items-center justify-between">
-                <label className="flex items-center gap-2 text-xs font-bold text-[#0B1E38] cursor-pointer">
+                <label className="flex items-center gap-2 text-xs font-bold text-slate-200 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={contractForm.isConsortium}
@@ -451,7 +451,7 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
                         onChange={(e) =>
                           setContractForm({ ...contractForm, intecknoParticipationPct: Number(e.target.value) || 0 })
                         }
-                        className="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg text-right font-bold text-[#0B1E38]"
+                        className="w-full px-2 py-1.5 text-xs bg-[#1E222B] rounded-lg text-right font-bold text-white outline-none"
                       />
                     </div>
                   </div>
@@ -490,7 +490,7 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
                         value={member.participationPct || ''}
                         placeholder="%"
                         onChange={(e) => handleUpdateMember(idx, { participationPct: Number(e.target.value) || 0 })}
-                        className="col-span-2 px-2 py-1.5 text-xs border border-slate-300 rounded-lg text-right font-bold text-[#0B1E38]"
+                        className="col-span-2 px-2 py-1.5 text-xs bg-[#1E222B] rounded-lg text-right font-bold text-white outline-none"
                       />
                       <button
                         type="button"
@@ -506,7 +506,7 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
                   <button
                     type="button"
                     onClick={handleAddMember}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#EBF2FA] hover:bg-sky-100 text-[#0B1E38] text-[11px] font-bold cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#262B38] hover:bg-[#323846] text-[#38BDF8] text-[11px] font-bold cursor-pointer"
                   >
                     <Plus size={12} />
                     <span>Agregar Socio Consorciado</span>
@@ -516,7 +516,7 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
             </div>
 
             {!contractComplianceGate.allowed && (
-              <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-300 text-rose-900 space-y-2 text-xs">
+              <div className="p-3.5 rounded-xl bg-rose-500/15 text-rose-200 space-y-2 text-xs">
                 <div className="flex items-start gap-2">
                   <ShieldAlert size={16} className="text-rose-600 shrink-0 mt-0.5" />
                   <div className="space-y-0.5 flex-1">
@@ -641,12 +641,12 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-bold text-[#0B1E38] mb-1">Vencimiento</label>
+                <label className="block text-[11px] font-bold text-slate-300 mb-1">Vencimiento</label>
                 <input
                   type="date"
                   value={policyForm.expiryDate}
                   onChange={(e) => setPolicyForm({ ...policyForm, expiryDate: e.target.value })}
-                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl text-[#0B1E38]"
+                  className="w-full px-3 py-2 text-xs bg-[#262B38] rounded-xl text-white outline-none"
                   required
                 />
               </div>
@@ -655,11 +655,11 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
               <button
                 type="button"
                 onClick={() => setIsPolicyModalOpen(false)}
-                className="px-4 py-2 rounded-xl bg-slate-100 text-xs font-bold text-[#0B1E38] cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-[#262B38] text-xs font-bold text-slate-200 cursor-pointer"
               >
                 Cancelar
               </button>
-              <button type="submit" className="px-5 py-2 rounded-xl bg-[#00668F] text-white text-xs font-bold cursor-pointer">
+              <button type="submit" className="px-5 py-2 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white text-xs font-bold cursor-pointer">
                 Guardar Póliza
               </button>
             </div>
@@ -668,11 +668,11 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
       )}
 
       {isAddendumModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
-          <form onSubmit={onApproveAddendum} className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-xl">
-            <h3 className="text-base font-extrabold text-[#0B1E38]">Aprobar Otrosí / Orden de Cambio</h3>
+        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+          <form onSubmit={onApproveAddendum} className="bg-[#1E222B] rounded-2xl max-w-lg w-full p-6 space-y-4">
+            <h3 className="text-base font-extrabold text-white">Aprobar Otrosí / Orden de Cambio</h3>
             {!canApproveAddendum && (
-              <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs font-semibold">
+              <div className="p-3 rounded-xl bg-amber-500/15 text-amber-300 text-xs font-semibold">
                 Separación de Funciones (SoD): Solo Gerencia General, Administrativa, Proyectos, Coord. Administrativo o Admin Sistemas pueden aprobar Otrosíes.
               </div>
             )}

@@ -41,7 +41,7 @@ export const PoliciesMonitorTab: React.FC<PoliciesMonitorTabProps> = ({
               <col className="w-[12%]" />
             </colgroup>
             <thead>
-              <tr className="bg-[#0B1E38] text-white">
+              <tr className="bg-[#161920] text-slate-300">
                 <th className="py-2.5 px-3 text-left font-bold">Póliza / Contrato</th>
                 <th className="py-2.5 px-3 text-left font-bold">Amparo & Aseguradora</th>
                 <th className="py-2.5 px-3 text-right font-bold">Valor Asegurado</th>
