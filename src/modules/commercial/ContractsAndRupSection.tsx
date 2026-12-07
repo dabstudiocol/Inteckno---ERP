@@ -33,6 +33,7 @@ import {
   buildInitialEdmsChecklistForContract,
   reconcilePoliciesOnContractEdit,
   loadRupProfileFromCloud,
+  getNextColombiaRupRenewalDate,
   saveRupProfileToCloud,
   loadTenderAddendumsFromCloud,
   saveTenderAddendumsToCloud,
@@ -192,7 +193,14 @@ export const ContractsAndRupSection: React.FC = () => {
           setLiveTerceros(snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) })));
         })
       : null;
-    loadRupProfileFromCloud().then(setRupProfile).catch((err) => console.warn('[Contracts] Error cargando RUP:', err));
+    loadRupProfileFromCloud()
+      .then((profile) =>
+        setRupProfile({
+          ...profile,
+          rupRenewalDate: profile.rupRenewalDate || getNextColombiaRupRenewalDate(),
+        })
+      )
+      .catch((err) => console.warn('[Contracts] Error cargando RUP:', err));
     loadTenderAddendumsFromCloud().then(setTenderLogs).catch((err) => console.warn('[Contracts] Error cargando adendas:', err));
     return () => {
       if (unsub) unsub();
@@ -564,13 +572,17 @@ export const ContractsAndRupSection: React.FC = () => {
   };
 
   const handleGenerateStandardPolicies = async (contract: Contract) => {
-    const standardPolicies = buildStandardPoliciesForContract(contract);
-    const standardEdms = buildInitialEdmsChecklistForContract(contract);
-    await Promise.all([
-      ...standardPolicies.map((p) => savePolicyToCloud(p)),
-      ...standardEdms.map((d) => saveEdmsDocToCloud(d)),
-    ]);
-    notify('success', 'Pólizas y Checklist EDMS Generados', `Se crearon ${standardPolicies.length} amparos y ${standardEdms.length} documentos EDMS para ${contract.contractNumber}.`);
+    try {
+      const standardPolicies = buildStandardPoliciesForContract(contract);
+      const standardEdms = buildInitialEdmsChecklistForContract(contract);
+      await Promise.all([
+        ...standardPolicies.map((p) => savePolicyToCloud(p)),
+        ...standardEdms.map((d) => saveEdmsDocToCloud(d)),
+      ]);
+      notify('success', 'Pólizas y Checklist EDMS Generados', `Se crearon ${standardPolicies.length} amparos y ${standardEdms.length} documentos EDMS para ${contract.contractNumber}.`);
+    } catch (err: any) {
+      notify('urgent', 'Error al autogenerar', err?.message || 'No se pudieron guardar las pólizas y el checklist EDMS en Firestore.');
+    }
   };
 
   const handleSchedulePolicyInCalendar = (pol: PolicyRowWithAlert) => {
@@ -731,7 +743,15 @@ export const ContractsAndRupSection: React.FC = () => {
         </div>
         <div className="bg-[#1E222B] rounded-2xl p-4">
           <div className="text-[11px] font-bold text-slate-400 uppercase">K Residual RUP</div>
-          <div className="text-lg font-extrabold text-emerald-400 mt-1">{formatCOP(rupSummary.kResidualCOP)}</div>
+          {rupSummary.kMaxCOP <= 0 ? (
+            <div className="text-lg font-extrabold text-slate-300 mt-1">Sin K configurado</div>
+          ) : rupSummary.kMaxCOP < rupSummary.committedCOP ? (
+            <div className="text-lg font-extrabold text-[#F97316] mt-1">
+              -{formatCOP(rupSummary.committedCOP - rupSummary.kMaxCOP)}
+            </div>
+          ) : (
+            <div className="text-lg font-extrabold text-emerald-400 mt-1">{formatCOP(rupSummary.kResidualCOP)}</div>
+          )}
           {evaluateRupRenewalAlert(rupProfile.rupRenewalDate).isAlert ? (
             <div className="text-[10px] font-bold text-[#F97316] mt-0.5">
               Renovación RUP próxima/vencida (5° día hábil de abril)
@@ -812,6 +832,14 @@ export const ContractsAndRupSection: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {mergedContracts.some((c) => (c.policies || []).length === 0) && (
+        <div className="bg-[#262B38] rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="text-slate-200">
+            Hay contratos sin pólizas registradas ({mergedContracts.filter((c) => (c.policies || []).length === 0).map((c) => c.contractNumber).join(', ')}). Usa <strong className="text-[#F97316]">Autogenerar Pólizas y EDMS</strong> para configurarlos en 1 paso.
+          </span>
+        </div>
+      )}
 
       {subTab === 'contratos' && (
         <ContractsListTab

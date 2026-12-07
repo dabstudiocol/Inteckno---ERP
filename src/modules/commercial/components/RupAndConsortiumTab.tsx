@@ -95,8 +95,31 @@ export const RupAndConsortiumTab: React.FC<RupAndConsortiumTabProps> = ({
             }
             className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl font-bold text-right text-[#0B1E38]"
           />
-          <div className="text-[11px] font-semibold text-[#00668F] text-right mt-1">
-            {formatCOP(rupProfile.kMaxContractingCOP || 0)}
+          <div className="flex items-center justify-between mt-1">
+            <div className="flex gap-1.5">
+              {[
+                { label: '+100M', val: 100_000_000 },
+                { label: '+500M', val: 500_000_000 },
+                { label: '+1.000M', val: 1_000_000_000 },
+              ].map((b) => (
+                <button
+                  key={b.label}
+                  type="button"
+                  onClick={() =>
+                    setRupProfile({
+                      ...rupProfile,
+                      kMaxContractingCOP: (Number(rupProfile.kMaxContractingCOP) || 0) + b.val,
+                    })
+                  }
+                  className="px-2 py-0.5 rounded-lg bg-[#262B38] hover:bg-[#323846] text-[#38BDF8] text-[10px] font-bold cursor-pointer"
+                >
+                  {b.label}
+                </button>
+              ))}
+            </div>
+            <div className="text-[11px] font-semibold text-[#00668F]">
+              {formatCOP(rupProfile.kMaxContractingCOP || 0)}
+            </div>
           </div>
         </div>
         <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">

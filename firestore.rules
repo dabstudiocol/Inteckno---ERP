@@ -1322,6 +1322,8 @@ service cloud.firestore {
     match /propuestas_comerciales/{propuestaId} { allow read, write: if hasErpAccess(); }
     match /cotizaciones/{cotizacionId} { allow read, write: if hasErpAccess(); }
     match /contratos/{contratoId} { allow read, write: if hasErpAccess(); }
+    match /polizas/{polizaId} { allow read, write: if hasErpAccess(); }
+    match /otrosies/{otrosiId} { allow read, write: if hasErpAccess(); }
     match /proyectos/{proyectoId} {
       allow read, write: if hasErpAccess();
       match /partidas_costo/{partidaId} { allow read, write: if hasErpAccess(); }
@@ -1341,11 +1343,12 @@ service cloud.firestore {
     match /activos_fijos/{activoId} { allow read, write: if hasErpAccess(); }
     match /inspecciones_sst/{inspeccionId} { allow read, write: if hasErpAccess(); }
     match /tareas_pendientes/{tareaId} { allow read, write: if hasErpAccess(); }
-    match /configuracion_erp/{clave} { allow read: if hasErpAccess(); allow write: if isAdmin(); }
+    match /configuracion_erp/{clave} { allow read, write: if hasErpAccess(); }
     match /respaldos_erp/{respaldoId} { allow read, write: if isAdmin(); }
     match /auditoria_erp/{eventoId} { allow read: if isAdmin() || isHR(); allow create: if hasErpAccess(); allow update, delete: if false; }
     match /mensajes_chat/{msgId} { allow read, write: if hasErpAccess(); }
     match /carpetas_documentos/{carpetaId} { allow read, write: if hasErpAccess(); }
+    match /documentos_edms/{docId} { allow read, write: if hasErpAccess(); }
     match /ia_auditoria/{logId} { allow read: if isAdmin(); allow write: if false; }
     match /ia_cuotas/{quotaId} { allow read: if isAdmin(); allow write: if false; }
     match /ia_idempotencia/{idemId} { allow read, write: if false; }
