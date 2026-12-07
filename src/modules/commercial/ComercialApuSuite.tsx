@@ -32,6 +32,7 @@ import {
 } from '../../core/services/spanishSchemaV3';
 import {
   aprobarPropuestaAContrato,
+  buildApuProjectPayload,
   calcularCostoHoraColaborador,
   calcularPresupuestoApu,
   desplegarProyectoDesdeContrato,
@@ -312,6 +313,26 @@ export const ComercialApuSuite: React.FC = () => {
     notify?.('success', 'Propuesta Generada', `Propuesta ${prop.codigo} creada desde ${activeApu.codigo}.`);
   };
 
+  const handleCambiarEstadoPropuesta = async (
+    prop: PropuestaComercial,
+    nuevoEstado: PropuestaComercial['estado']
+  ) => {
+    if (nuevoEstado === prop.estado) return;
+    if (nuevoEstado === 'aprobada') {
+      await handleAprobarPropuesta(prop);
+      return;
+    }
+    const db = getFirebaseDb();
+    if (!db) return;
+    const now = new Date().toISOString();
+    const patch: Record<string, unknown> = { estado: nuevoEstado, actualizadoEn: now };
+    if (nuevoEstado === 'enviada' && !prop.fechaEnvio) {
+      patch.fechaEnvio = now;
+    }
+    await setDoc(doc(db, COLECCIONES_V3.propuestasComerciales, prop.id), patch, { merge: true });
+    notify?.('success', 'Estado actualizado', `Propuesta ${prop.codigo} marcada como "${nuevoEstado}".`);
+  };
+
   const handleAprobarPropuesta = async (prop: PropuestaComercial) => {
     const db = getFirebaseDb();
     if (!db) return;
@@ -320,7 +341,15 @@ export const ComercialApuSuite: React.FC = () => {
       return;
     }
     const now = new Date().toISOString();
-    const contrato = aprobarPropuestaAContrato(prop, currentUser?.employeeId || 'COL-1034986228', contratos.length + 1);
+    const maxContratoSeq = contratos.reduce((max, c) => {
+      const m = String(c.id || c.codigo || '').match(/-(\d+)$/);
+      return m ? Math.max(max, Number(m[1]) || 0) : max;
+    }, 0);
+    const contrato = JSON.parse(
+      JSON.stringify(
+        aprobarPropuestaAContrato(prop, currentUser?.employeeId || 'COL-1034986228', maxContratoSeq + 1)
+      )
+    ) as ContratoComercial;
     const prevApproved = propuestas.filter((p) => p.oportunidadId === prop.oportunidadId && p.id !== prop.id && p.estado === 'aprobada');
     await Promise.all([
       setDoc(doc(db, COLECCIONES_V3.propuestasComerciales, prop.id), { estado: 'aprobada', fechaAprobacion: now, actualizadoEn: now }, { merge: true }),
@@ -332,7 +361,7 @@ export const ComercialApuSuite: React.FC = () => {
     if (prop.oportunidadId) {
       await setDoc(
         doc(db, COLECCIONES_V3.oportunidades, prop.oportunidadId),
-        { etapa: 'ganada', probabilidad: 100, contratoId: contrato.id, actualizadoEn: now },
+        { etapa: 'ganada', probabilidad: 100, contratoId: contrato.id, propuestaActivaId: prop.id, actualizadoEn: now },
         { merge: true }
       );
     }
@@ -345,30 +374,104 @@ export const ComercialApuSuite: React.FC = () => {
     const db = getFirebaseDb();
     if (!db) return;
     const apu = presupuestos.find((p) => p.id === contrato.presupuestoId);
-    if (!apu) return;
+    if (!apu) {
+      notify?.('warning', 'APU no encontrado', 'No se encontró el presupuesto APU vinculado a este contrato.');
+      return;
+    }
     const opp = oportunidades.find((o) => o.id === contrato.oportunidadId) as any;
-    const { proyecto, partidasCosto, listaMateriales } = desplegarProyectoDesdeContrato(
+    const propVinculada = propuestas.find((p) => p.id === contrato.propuestaId) || null;
+    const existingProject = projects.find(
+      (p: any) =>
+        (contrato.id && p.contratoId === contrato.id) ||
+        (contrato.oportunidadId && (p.oportunidadId === contrato.oportunidadId || p.opportunityId === contrato.oportunidadId))
+    );
+    const now = new Date().toISOString();
+
+    if (existingProject) {
+      const synced = await sincronizarApuHaciaProyecto(existingProject.id, opp || {
+        id: contrato.oportunidadId,
+        terceroId: contrato.terceroId,
+        empresaNombre: getTerceroNombre(contrato.terceroId),
+        responsableId: contrato.responsableId,
+        responsableNombre: getColabNombre(contrato.responsableId),
+      }, apu, propVinculada);
+      const linkPatch = JSON.parse(JSON.stringify({ ...synced.proyectoPatch, contratoId: contrato.id, propuestaId: contrato.propuestaId || '' }));
+      await Promise.all([
+        setDoc(doc(db, COLECCIONES_V3.proyectos, existingProject.id), linkPatch, { merge: true }),
+        setDoc(doc(db, COLECCIONES_V3.contratos, contrato.id), { proyectoId: existingProject.id, estado: 'en_ejecucion', actualizadoEn: now }, { merge: true }),
+        ...(contrato.oportunidadId
+          ? [setDoc(doc(db, COLECCIONES_V3.oportunidades, contrato.oportunidadId), { proyectoId: existingProject.id, awardedProjectId: existingProject.id, actualizadoEn: now }, { merge: true })]
+          : []),
+      ]);
+      updateProject(existingProject.id, linkPatch as any);
+      notify?.('success', 'Proyecto Vinculado', `Contrato ${contrato.codigo} vinculado al proyecto existente ${existingProject.id}.`);
+      return;
+    }
+
+    const maxProjectSeq = [...projects.map((p: any) => p.id || p.code), ...contratos.map((c) => c.proyectoId)].reduce((max, rawId) => {
+      const m = String(rawId || '').match(/^PRY-\d{4}-(\d+)$/i);
+      return m ? Math.max(max, Number(m[1]) || 0) : max;
+    }, 0);
+    const clienteNombre = getTerceroNombre(contrato.terceroId);
+    const responsableNombre = getColabNombre(contrato.responsableId);
+    const { proyecto, staffingInicial } = desplegarProyectoDesdeContrato(
       contrato,
       apu,
-      contratos.length + 1,
+      maxProjectSeq + 1,
       {
-        clienteNombre: getTerceroNombre(contrato.terceroId),
-        responsableNombre: getColabNombre(contrato.responsableId),
+        clienteNombre,
+        responsableNombre,
         moneda: apu.moneda,
         fechaFinEstimada: opp?.fechaCierreEstimada || undefined,
       }
     );
-    const cleanProyecto = JSON.parse(JSON.stringify(proyecto));
+    const apuPayload = buildApuProjectPayload(
+      proyecto.id,
+      opp || {
+        id: contrato.oportunidadId,
+        terceroId: contrato.terceroId,
+        empresaNombre: clienteNombre,
+        responsableId: contrato.responsableId,
+        responsableNombre,
+      },
+      apu,
+      propVinculada
+    );
+    const cleanProyecto = JSON.parse(
+      JSON.stringify({
+        ...proyecto,
+        ...apuPayload.proyectoPatch,
+        id: proyecto.id,
+        codigo: proyecto.codigo,
+        code: proyecto.codigo,
+        nombre: proyecto.nombre,
+        name: proyecto.nombre,
+        contratoId: contrato.id,
+        propuestaId: contrato.propuestaId || '',
+        oportunidadId: contrato.oportunidadId || apu.oportunidadId || '',
+        presupuestoId: apu.id,
+        terceroId: contrato.terceroId,
+        staffingInicial,
+      })
+    );
     await setDoc(doc(db, COLECCIONES_V3.proyectos, proyecto.id), cleanProyecto);
     await Promise.all([
-      ...partidasCosto.map((p) => setDoc(doc(db, COLECCIONES_V3.proyectos, proyecto.id, SUBCOLECCIONES_PROYECTO_V3.partidasCosto, p.id), p)),
-      ...listaMateriales.map((m) => setDoc(doc(db, COLECCIONES_V3.proyectos, proyecto.id, SUBCOLECCIONES_PROYECTO_V3.listaMateriales, m.id), m)),
-      setDoc(doc(db, COLECCIONES_V3.contratos, contrato.id), { proyectoId: proyecto.id, estado: 'en_ejecucion', actualizadoEn: new Date().toISOString() }, { merge: true }),
+      ...apuPayload.partidasCosto.map((p) =>
+        setDoc(doc(db, COLECCIONES_V3.proyectos, proyecto.id, SUBCOLECCIONES_PROYECTO_V3.partidasCosto, p.id), JSON.parse(JSON.stringify(p)))
+      ),
+      ...apuPayload.listaMateriales.map((m) =>
+        setDoc(doc(db, COLECCIONES_V3.proyectos, proyecto.id, SUBCOLECCIONES_PROYECTO_V3.listaMateriales, m.id), JSON.parse(JSON.stringify(m)))
+      ),
+      setDoc(doc(db, COLECCIONES_V3.contratos, contrato.id), { proyectoId: proyecto.id, estado: 'en_ejecucion', actualizadoEn: now }, { merge: true }),
     ]);
     if (contrato.oportunidadId) {
-      await setDoc(doc(db, COLECCIONES_V3.oportunidades, contrato.oportunidadId), { proyectoId: proyecto.id, actualizadoEn: new Date().toISOString() }, { merge: true });
+      await setDoc(
+        doc(db, COLECCIONES_V3.oportunidades, contrato.oportunidadId),
+        { proyectoId: proyecto.id, awardedProjectId: proyecto.id, actualizadoEn: now },
+        { merge: true }
+      );
     }
-    notify?.('success', 'Proyecto Desplegado', `Proyecto ${proyecto.id} creado con ${partidasCosto.length} partidas y ${listaMateriales.length} materiales.`);
+    notify?.('success', 'Proyecto Desplegado', `Proyecto ${proyecto.id} creado con ${apuPayload.partidasCosto.length} partidas y ${apuPayload.listaMateriales.length} materiales.`);
   };
 
   const handlePrintProposal = (prop: PropuestaComercial) => {
@@ -956,7 +1059,20 @@ export const ComercialApuSuite: React.FC = () => {
                   <div className="text-sm font-bold text-[#FFFFFF]">{activeProp.codigo} ({activeProp.etiquetaVersion})</div>
                   <div className="text-xs text-[#9CA3AF]">Cliente: {getTerceroNombre(activeProp.terceroId)}</div>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  {activeProp.estado !== 'aprobada' && (
+                    <select
+                      value={activeProp.estado}
+                      onChange={(e) => void handleCambiarEstadoPropuesta(activeProp, e.target.value as PropuestaComercial['estado'])}
+                      aria-label="Estado de la propuesta"
+                      className="px-3 py-1.5 rounded-xl bg-[#262B38] text-[#F3F4F6] text-xs font-semibold outline-none cursor-pointer"
+                    >
+                      <option value="borrador">Borrador</option>
+                      <option value="enviada">Enviada</option>
+                      <option value="en_negociacion">En Negociación</option>
+                      <option value="rechazada">Rechazada</option>
+                    </select>
+                  )}
                   <button
                     type="button"
                     onClick={() => handlePrintProposal(activeProp)}
@@ -1063,9 +1179,9 @@ export const ComercialApuSuite: React.FC = () => {
                 )}
                 <div className="space-y-1.5 pt-2 border-t border-white/10">
                   <div className="flex justify-between"><span>Costo Directo</span><span>{formatCOP(activeProp.resumenEconomico.costoDirectoTotal)}</span></div>
-                  <div className="flex justify-between"><span>Administración ({activeProp.resumenEconomico.administracionPct}%)</span><span>{formatCOP(Math.round(activeProp.resumenEconomico.costoDirectoTotal * (activeProp.resumenEconomico.administracionPct / 100)))}</span></div>
-                  <div className="flex justify-between"><span>Imprevistos ({activeProp.resumenEconomico.imprevistosPct}%)</span><span>{formatCOP(Math.round(activeProp.resumenEconomico.costoDirectoTotal * (activeProp.resumenEconomico.imprevistosPct / 100)))}</span></div>
-                  <div className="flex justify-between"><span>Utilidad ({activeProp.resumenEconomico.utilidadPct}%)</span><span>{formatCOP(Math.round(activeProp.resumenEconomico.costoDirectoTotal * (activeProp.resumenEconomico.utilidadPct / 100)))}</span></div>
+                  <div className="flex justify-between"><span>Administración ({activeProp.resumenEconomico.administracionPct}%)</span><span>{formatCOP(activeProp.resumenEconomico.valorAdministracion ?? Math.round(activeProp.resumenEconomico.costoDirectoTotal * (activeProp.resumenEconomico.administracionPct / 100)))}</span></div>
+                  <div className="flex justify-between"><span>Imprevistos ({activeProp.resumenEconomico.imprevistosPct}%)</span><span>{formatCOP(activeProp.resumenEconomico.valorImprevistos ?? Math.round(activeProp.resumenEconomico.costoDirectoTotal * (activeProp.resumenEconomico.imprevistosPct / 100)))}</span></div>
+                  <div className="flex justify-between"><span>Utilidad ({activeProp.resumenEconomico.utilidadPct}%)</span><span>{formatCOP(activeProp.resumenEconomico.valorUtilidad ?? Math.round(activeProp.resumenEconomico.costoDirectoTotal * (activeProp.resumenEconomico.utilidadPct / 100)))}</span></div>
                   <div className="flex justify-between"><span>IVA</span><span>{formatCOP(activeProp.resumenEconomico.valorIva)}</span></div>
                   <div className="flex justify-between pt-2 border-t border-white/10 font-bold text-sm">
                     <span>TOTAL OFERTA COMERCIAL</span>

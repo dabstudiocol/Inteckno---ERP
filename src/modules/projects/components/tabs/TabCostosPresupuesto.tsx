@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { collection, getDocs, query, where } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, query, where } from 'firebase/firestore';
 import { getFirebaseDb } from '../../../../core/services/firebaseClient';
 import { COLECCIONES_V3 } from '../../../../core/services/spanishSchemaV3';
 import { sincronizarApuHaciaProyecto, type PresupuestoApu } from '../../../../core/services/apuEngine';
@@ -84,7 +84,8 @@ export const TabCostosPresupuesto: React.FC<TabCostosPresupuestoProps> = ({
   useEffect(() => {
     if (!project.id || autoSyncedProjectRef.current === project.id) return;
     const oppId = (project as any).oportunidadId || (project as any).opportunityId || '';
-    if (!oppId) return;
+    const presupuestoId = (project as any).presupuestoId || '';
+    if (!oppId && !presupuestoId) return;
     const hasIssuedInvoices = (project.billingItems || []).some((b) => b.status === 'invoiced' || b.status === 'paid');
     const hasExecutedCosts = (project.costMatrix || []).length > 0;
     if (hasIssuedInvoices || hasExecutedCosts) return;
@@ -94,11 +95,22 @@ export const TabCostosPresupuesto: React.FC<TabCostosPresupuestoProps> = ({
       try {
         const db = getFirebaseDb();
         if (!db) return;
-        const apuSnap = await getDocs(query(collection(db, COLECCIONES_V3.presupuestosApu), where('oportunidadId', '==', oppId)));
-        if (apuSnap.empty) return;
-        const apu = apuSnap.docs
-          .map((d) => ({ id: d.id, ...(d.data() as any) } as PresupuestoApu))
-          .sort((a, b) => String(b.actualizadoEn || '').localeCompare(String(a.actualizadoEn || '')))[0];
+        let apu: PresupuestoApu | null = null;
+        if (presupuestoId) {
+          const directSnap = await getDoc(doc(db, COLECCIONES_V3.presupuestosApu, presupuestoId));
+          if (directSnap.exists()) {
+            apu = { id: directSnap.id, ...(directSnap.data() as any) } as PresupuestoApu;
+          }
+        }
+        if (!apu && oppId) {
+          const apuSnap = await getDocs(query(collection(db, COLECCIONES_V3.presupuestosApu), where('oportunidadId', '==', oppId)));
+          if (!apuSnap.empty) {
+            apu = apuSnap.docs
+              .map((d) => ({ id: d.id, ...(d.data() as any) } as PresupuestoApu))
+              .sort((a, b) => String(b.actualizadoEn || '').localeCompare(String(a.actualizadoEn || '')))[0];
+          }
+        }
+        if (!apu) return;
         const existingOffer = (project as any).offerBudget;
         const hasGenericItems = Array.isArray(existingOffer?.items) && existingOffer.items.some((i: any) => i.category === 'Partida APU');
         const needsSync =

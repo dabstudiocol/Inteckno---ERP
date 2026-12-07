@@ -89,11 +89,17 @@ export interface PropuestaComercial {
   validezOfertaDias: number;
   formaPago: string;
   garantia: string;
+  moneda?: string;
   resumenEconomico: {
     costoDirectoTotal: number;
     administracionPct: number;
     imprevistosPct: number;
     utilidadPct: number;
+    valorAdministracion?: number;
+    valorImprevistos?: number;
+    valorUtilidad?: number;
+    modalidadIva?: ModalidadIvaApu;
+    ivaPct?: number;
     valorIva: number;
     valorTotalOferta: number;
     capitulosSnapshot: CapituloApu[];
@@ -252,7 +258,7 @@ export function generarPropuestaDesdeApu(
   const baseCode = apu.codigo.replace(/^APU-/, 'PROP-');
   const etiquetaVersion = `v${version}`;
   const codigo = `${baseCode}-${etiquetaVersion}`;
-  return {
+  return JSON.parse(JSON.stringify({
     id: codigo,
     codigo,
     oportunidadId: apu.oportunidadId,
@@ -267,18 +273,24 @@ export function generarPropuestaDesdeApu(
     validezOfertaDias: 30,
     formaPago: '40% anticipo, 60% contra entrega',
     garantia: '12 meses sobre defectos de fabricación e instalación',
+    moneda: apu.moneda || 'COP',
     resumenEconomico: {
       costoDirectoTotal: apu.costoDirectoTotal,
       administracionPct: apu.administracionPct,
       imprevistosPct: apu.imprevistosPct,
       utilidadPct: apu.utilidadPct,
+      valorAdministracion: apu.valorAdministracion,
+      valorImprevistos: apu.valorImprevistos,
+      valorUtilidad: apu.valorUtilidad,
+      modalidadIva: apu.modalidadIva,
+      ivaPct: apu.ivaPct,
       valorIva: apu.valorIva,
       valorTotalOferta: apu.valorTotalOferta,
       capitulosSnapshot: JSON.parse(JSON.stringify(apu.capitulos)),
     },
     creadoEn: now,
     actualizadoEn: now,
-  };
+  }));
 }
 
 export function aprobarPropuestaAContrato(
@@ -383,15 +395,24 @@ export function desplegarProyectoDesdeContrato(
       it.insumos
         .filter((ins) => ins.tipo === 'material')
         .forEach((ins) => {
-          listaMateriales.push({
+          const matEntry: {
+            id: string;
+            proyectoId: string;
+            productoId?: string;
+            descripcion: string;
+            unidad: string;
+            cantidadRequerida: number;
+            valorUnitario: number;
+          } = {
             id: `EBOM-${String(matSeq++).padStart(3, '0')}`,
             proyectoId,
-            productoId: ins.referenciaId,
             descripcion: ins.descripcion,
             unidad: ins.unidad,
             cantidadRequerida: round2(ins.rendimiento * it.cantidad),
             valorUnitario: ins.valorUnitario,
-          });
+          };
+          if (ins.referenciaId) matEntry.productoId = ins.referenciaId;
+          listaMateriales.push(matEntry);
         });
     });
   });
