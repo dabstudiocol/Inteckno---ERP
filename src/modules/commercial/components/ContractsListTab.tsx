@@ -26,6 +26,8 @@ interface ContractsListTabProps {
   onTransitionStatus: (contract: Contract, nextStatus: Contract['status']) => void;
   onEditContract?: (contract: Contract) => void;
   onGeneratePolicies?: (contract: Contract) => void;
+  onOpenAddendum?: (contract: Contract) => void;
+  onOpenEdms?: (contract: Contract) => void;
   navigateWithContext: (targetModule: string, action: string, data?: any) => void;
 }
 
@@ -36,6 +38,8 @@ export const ContractsListTab: React.FC<ContractsListTabProps> = ({
   onTransitionStatus,
   onEditContract,
   onGeneratePolicies,
+  onOpenAddendum,
+  onOpenEdms,
   navigateWithContext,
 }) => {
   const canTransition = AUTHORIZED_CONTRACT_TRANSITION_ROLES.includes(currentUserRole);
@@ -124,76 +128,86 @@ export const ContractsListTab: React.FC<ContractsListTabProps> = ({
                   </td>
                   <td className="py-2.5 px-3 text-right">
                     <div className="flex items-center justify-end gap-1 flex-wrap">
-                      {canTransition && c.status === 'borrador' && (
-                        <button
-                          type="button"
-                          onClick={() => onTransitionStatus(c, 'activo')}
-                          className="p-1.5 rounded-lg text-emerald-700 hover:bg-emerald-50 cursor-pointer"
-                          title="Activar contrato (requiere pólizas y SAGRILAFT)"
-                        >
-                          <CheckCircle2 size={14} />
-                        </button>
-                      )}
-                      {canTransition && c.status === 'activo' && (
-                        <button
-                          type="button"
-                          onClick={() => onTransitionStatus(c, 'suspendido')}
-                          className="p-1.5 rounded-lg text-amber-700 hover:bg-amber-50 cursor-pointer"
-                          title="Suspender contrato"
-                        >
-                          <PauseCircle size={14} />
-                        </button>
-                      )}
-                      {canTransition && (c.status === 'activo' || c.status === 'suspendido' || c.status === 'borrador') && (
-                        <button
-                          type="button"
-                          onClick={() => onTransitionStatus(c, 'liquidado')}
-                          className="p-1.5 rounded-lg text-slate-600 hover:bg-slate-100 cursor-pointer"
-                          title="Liquidar / Cerrar contrato (auditoría inmutable)"
-                        >
-                          <Archive size={14} />
-                        </button>
-                      )}
                       {onEditContract && (
                         <button
                           type="button"
                           onClick={() => onEditContract(c)}
-                          className="p-1.5 rounded-lg text-slate-300 hover:bg-[#262B38] cursor-pointer"
-                          title="Editar contrato"
+                          className="px-2 py-1 rounded-lg bg-[#262B38] hover:bg-[#323846] text-slate-200 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer"
                         >
-                          <Edit3 size={14} />
+                          <Edit3 size={11} />
+                          <span>Editar</span>
                         </button>
                       )}
                       {onGeneratePolicies && (
                         <button
                           type="button"
                           onClick={() => onGeneratePolicies(c)}
-                          className="p-1.5 rounded-lg text-[#F97316] hover:bg-[#262B38] cursor-pointer"
-                          title="Generar Pólizas Obligatorias"
+                          className={`px-2 py-1 rounded-lg text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer ${
+                            (c.policies || []).length === 0
+                              ? 'bg-[#F97316] hover:bg-[#EA580C] text-white'
+                              : 'bg-[#262B38] hover:bg-[#323846] text-[#F97316]'
+                          }`}
                         >
-                          <ShieldPlus size={14} />
+                          <ShieldPlus size={11} />
+                          <span>{(c.policies || []).length === 0 ? 'Autogenerar Pólizas y Checklist EDMS' : 'Pólizas'}</span>
+                        </button>
+                      )}
+                      {onOpenAddendum && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenAddendum(c)}
+                          className="px-2 py-1 rounded-lg bg-[#262B38] hover:bg-[#323846] text-[#38BDF8] text-[10px] font-bold cursor-pointer"
+                        >
+                          Otrosí
+                        </button>
+                      )}
+                      {onOpenEdms && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenEdms(c)}
+                          className="px-2 py-1 rounded-lg bg-[#262B38] hover:bg-[#323846] text-slate-200 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <FolderOpen size={11} />
+                          <span>EDMS</span>
+                        </button>
+                      )}
+                      {canTransition && (c.status === 'borrador' || c.status === 'suspendido') && (
+                        <button
+                          type="button"
+                          onClick={() => onTransitionStatus(c, 'activo')}
+                          className="px-2 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <CheckCircle2 size={11} />
+                          <span>Activar</span>
+                        </button>
+                      )}
+                      {canTransition && c.status === 'activo' && (
+                        <button
+                          type="button"
+                          onClick={() => onTransitionStatus(c, 'suspendido')}
+                          className="px-2 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <PauseCircle size={11} />
+                          <span>Suspender</span>
+                        </button>
+                      )}
+                      {canTransition && (c.status === 'activo' || c.status === 'suspendido' || c.status === 'borrador') && (
+                        <button
+                          type="button"
+                          onClick={() => onTransitionStatus(c, 'liquidado')}
+                          className="px-2 py-1 rounded-lg bg-[#262B38] hover:bg-[#323846] text-slate-300 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <Archive size={11} />
+                          <span>Liquidar</span>
                         </button>
                       )}
                       <button
                         type="button"
                         onClick={() => onOpenComments(c)}
-                        className="p-1.5 rounded-lg text-[#38BDF8] hover:bg-[#262B38] cursor-pointer"
-                        title="Comentarios y Bitácora del Contrato"
+                        className="p-1 rounded-lg bg-[#262B38] hover:bg-[#323846] text-[#38BDF8] cursor-pointer"
+                        title="Comentarios y Bitácora"
                       >
-                        <MessageSquarePlus size={14} />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          navigateWithContext('documentos', 'open_edms', {
-                            docScope: 'corporate_edms',
-                            query: c.contractNumber,
-                          })
-                        }
-                        className="p-1.5 rounded-lg text-slate-600 hover:bg-slate-100 cursor-pointer"
-                        title="Custodia EDMS (Contratos, Pólizas y Otrosíes)"
-                      >
-                        <FolderOpen size={14} />
+                        <MessageSquarePlus size={12} />
                       </button>
                     </div>
                   </td>

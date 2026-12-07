@@ -390,4 +390,52 @@ describe('Fase 3 — Calculadora Internacional, Exportación Temporal END, Contr
     expect(summaryLiquidado.committedCOP).toBe(0);
     expect(summaryLiquidado.kResidualCOP).toBe(100_000_000);
   });
+
+  it('calcula el 5to día hábil de abril en Colombia y recalcula pólizas pendiente_emision al editar contrato', async () => {
+    const { getNextColombiaRupRenewalDate, reconcilePoliciesOnContractEdit } = await import(
+      '../src/core/services/contractService'
+    );
+    // 2026: 1=mié, 2=jue, 3=vie, 4=sáb, 5=dom, 6=lun, 7=mar -> 5to día hábil = 2026-04-07
+    expect(getNextColombiaRupRenewalDate(new Date('2026-02-01T12:00:00Z'))).toBe('2026-04-07');
+
+    const prevContract: any = {
+      id: 'CTR-1',
+      contractNumber: 'CTR-2026-001',
+      contractValueCOP: 100_000_000,
+      advancePercentage: 0,
+      startDate: '2026-01-01',
+      endDate: '2026-02-01',
+    };
+    const nextContract: any = {
+      ...prevContract,
+      contractValueCOP: 150_000_000,
+      advancePercentage: 20,
+      endDate: '2026-03-01',
+    };
+    const existingPolicies: any[] = [
+      {
+        id: 'POL-1',
+        contractId: 'CTR-1',
+        policyType: 'cumplimiento',
+        policyNumber: 'PEND-CTR-2026-001-1',
+        insurerName: 'Por asignar aseguradora',
+        insuredAmountCOP: 20_000_000,
+        porcentajeAmparo: 20,
+        startDate: '2026-01-01',
+        expiryDate: '2026-08-01',
+        status: 'pendiente_emision',
+      },
+    ];
+    const { updatedPolicies, createdPolicies, affectedCount } = reconcilePoliciesOnContractEdit(
+      prevContract,
+      nextContract,
+      existingPolicies
+    );
+    expect(affectedCount).toBe(1);
+    expect(updatedPolicies[0].insuredAmountCOP).toBe(30_000_000);
+    expect(updatedPolicies[0].expiryDate).toBe('2026-09-01');
+    expect(createdPolicies.length).toBe(1);
+    expect(createdPolicies[0].policyType).toBe('buen_manejo_anticipo');
+    expect(createdPolicies[0].insuredAmountCOP).toBe(30_000_000);
+  });
 });

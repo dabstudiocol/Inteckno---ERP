@@ -30,6 +30,8 @@ import {
   subscribeToEdmsDocsCloud,
   saveEdmsDocToCloud,
   buildStandardPoliciesForContract,
+  buildInitialEdmsChecklistForContract,
+  reconcilePoliciesOnContractEdit,
   loadRupProfileFromCloud,
   saveRupProfileToCloud,
   loadTenderAddendumsFromCloud,
@@ -386,7 +388,41 @@ export const ContractsAndRupSection: React.FC = () => {
 
     const ok = await saveContractToCloud(newContract, currentUser.id);
     if (ok) {
-      notify('success', existingContract ? 'Contrato Actualizado' : 'Contrato en Borrador', `${newContract.contractNumber} guardado en Firestore V3.`);
+      if (!existingContract) {
+        const stdPolicies = buildStandardPoliciesForContract(newContract);
+        const stdEdms = buildInitialEdmsChecklistForContract(newContract);
+        await Promise.all([
+          ...stdPolicies.map((p) => savePolicyToCloud(p)),
+          ...stdEdms.map((d) => saveEdmsDocToCloud(d)),
+        ]);
+      } else {
+        const { updatedPolicies, createdPolicies } = reconcilePoliciesOnContractEdit(
+          existingContract,
+          newContract,
+          existingContract.policies || []
+        );
+        const db = getFirebaseDb();
+        await Promise.all([
+          ...updatedPolicies.map((p) => savePolicyToCloud(p)),
+          ...createdPolicies.map((p) => savePolicyToCloud(p)),
+          ...(db && newContract.projectId
+            ? [
+                setDoc(
+                  doc(db, COLECCIONES_V3.proyectos, newContract.projectId),
+                  {
+                    fechaInicio: newContract.startDate,
+                    fechaFinEstimada: newContract.endDate,
+                    valorContrato: newContract.contractValueCOP,
+                    presupuestoPlanificado: newContract.contractValueCOP,
+                    actualizadoEn: new Date().toISOString(),
+                  },
+                  { merge: true }
+                ),
+              ]
+            : []),
+        ]);
+      }
+      notify('success', existingContract ? 'Contrato Actualizado' : 'Contrato Creado', `${newContract.contractNumber} guardado con pólizas y EDMS sincronizados.`);
       setIsContractModalOpen(false);
       setEditingContractId(null);
       setContractForm(INITIAL_CONTRACT_FORM);
@@ -454,18 +490,38 @@ export const ContractsAndRupSection: React.FC = () => {
       return;
     }
 
+    const rawNum = policyForm.policyNumber.trim();
+    const rawInsurer = policyForm.insurerName.trim() || 'Aseguradora';
+    const isPending = rawNum.startsWith('PEND-') || rawInsurer === 'Por asignar aseguradora';
+    const evalAlert = evaluatePolicyAlert({
+      id: editingPolicyId || 'tmp',
+      contractId: targetContract.id,
+      policyType: policyForm.policyType,
+      policyNumber: rawNum,
+      insurerName: rawInsurer,
+      insuredAmountCOP: Math.max(0, Number(policyForm.insuredAmountCOP) || 0),
+      startDate: policyForm.startDate || targetContract.startDate,
+      expiryDate: policyForm.expiryDate,
+      status: 'vigente',
+    });
+    const autoStatus: ContractPolicy['status'] = isPending
+      ? ('pendiente_emision' as any)
+      : evalAlert.daysRemaining <= 60
+      ? 'por_vencer'
+      : 'vigente';
+
     const newPolicy: ContractPolicy & { contratoId: string } = {
       id: editingPolicyId || `POL-${Date.now()}`,
       contractId: targetContract.id,
       contratoId: targetContract.id,
       projectId: targetContract.projectId,
       policyType: policyForm.policyType,
-      policyNumber: policyForm.policyNumber.trim(),
-      insurerName: policyForm.insurerName.trim() || 'Aseguradora',
+      policyNumber: rawNum,
+      insurerName: rawInsurer,
       insuredAmountCOP: Math.max(0, Number(policyForm.insuredAmountCOP) || 0),
       startDate: policyForm.startDate || targetContract.startDate,
       expiryDate: policyForm.expiryDate,
-      status: editingPolicyId && policyForm.policyNumber.trim().startsWith('PEND-') ? ('pendiente_emision' as any) : 'vigente',
+      status: autoStatus,
       notes: policyForm.notes.trim(),
     };
 
@@ -509,8 +565,12 @@ export const ContractsAndRupSection: React.FC = () => {
 
   const handleGenerateStandardPolicies = async (contract: Contract) => {
     const standardPolicies = buildStandardPoliciesForContract(contract);
-    await Promise.all(standardPolicies.map((p) => savePolicyToCloud(p)));
-    notify('success', 'Pólizas Obligatorias Generadas', `Se crearon ${standardPolicies.length} amparos estándar para ${contract.contractNumber}.`);
+    const standardEdms = buildInitialEdmsChecklistForContract(contract);
+    await Promise.all([
+      ...standardPolicies.map((p) => savePolicyToCloud(p)),
+      ...standardEdms.map((d) => saveEdmsDocToCloud(d)),
+    ]);
+    notify('success', 'Pólizas y Checklist EDMS Generados', `Se crearon ${standardPolicies.length} amparos y ${standardEdms.length} documentos EDMS para ${contract.contractNumber}.`);
   };
 
   const handleSchedulePolicyInCalendar = (pol: PolicyRowWithAlert) => {
@@ -761,6 +821,14 @@ export const ContractsAndRupSection: React.FC = () => {
           onTransitionStatus={handleTransitionContractStatus}
           onEditContract={handleOpenEditContract}
           onGeneratePolicies={handleGenerateStandardPolicies}
+          onOpenAddendum={(c) => {
+            setAddendumForm((p) => ({ ...p, contractId: c.id }));
+            setIsAddendumModalOpen(true);
+          }}
+          onOpenEdms={(c) => {
+            setEdmsForm((p) => ({ ...p, contratoId: c.id }));
+            setIsEdmsModalOpen(true);
+          }}
           navigateWithContext={navigateWithContext}
         />
       )}

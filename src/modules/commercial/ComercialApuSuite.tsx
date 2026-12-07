@@ -44,6 +44,13 @@ import {
   type PresupuestoApu,
   type PropuestaComercial,
 } from '../../core/services/apuEngine';
+import {
+  buildInitialEdmsChecklistForContract,
+  buildStandardPoliciesForContract,
+  normalizeContratoFromFirestore,
+  saveEdmsDocToCloud,
+  savePolicyToCloud,
+} from '../../core/services/contractService';
 import { useErp } from '../../core/storage/erpStore';
 
 type SubTab = 'pipeline' | 'apu' | 'propuestas' | 'contratos';
@@ -357,6 +364,13 @@ export const ComercialApuSuite: React.FC = () => {
         setDoc(doc(db, COLECCIONES_V3.propuestasComerciales, oldP.id), { estado: 'reemplazada', actualizadoEn: now }, { merge: true })
       ),
       setDoc(doc(db, COLECCIONES_V3.contratos, contrato.id), contrato),
+    ]);
+    const normalizedCtr = normalizeContratoFromFirestore(contrato.id, contrato as any);
+    const stdPolicies = buildStandardPoliciesForContract(normalizedCtr);
+    const stdEdms = buildInitialEdmsChecklistForContract(normalizedCtr);
+    await Promise.all([
+      ...stdPolicies.map((p) => savePolicyToCloud(p)),
+      ...stdEdms.map((d) => saveEdmsDocToCloud(d)),
     ]);
     if (prop.oportunidadId) {
       await setDoc(

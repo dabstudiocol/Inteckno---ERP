@@ -30,7 +30,17 @@ export const CONTRACTS_COLLECTION = COLECCIONES_V3.contratos;
 export interface EdmsContractDocument {
   id: string;
   contratoId: string;
-  tipo: 'Minuta Contractual' | 'Acta de Inicio' | 'Carátula Póliza' | 'Otrosí Firmado' | 'Acta de Liquidación';
+  tipo:
+    | 'Minuta Contractual'
+    | 'Acta de Inicio'
+    | 'Carátula Póliza'
+    | 'Carátula Póliza de Cumplimiento'
+    | 'Carátula Póliza de Salarios'
+    | 'Carátula Póliza de Estabilidad'
+    | 'Póliza RCE'
+    | 'RUT / Cámara de Comercio'
+    | 'Otrosí Firmado'
+    | 'Acta de Liquidación';
   codigo: string;
   fecha: string;
   estado: 'vigente' | 'pendiente' | 'archivado';
@@ -245,6 +255,132 @@ export function buildStandardPoliciesForContract(contract: Contract): Array<Cont
     status: 'pendiente_emision' as any,
     notes: d.label,
   }));
+}
+
+export function getSuggestedPolicyExpiryDate(policyType: ContractPolicyType, contractEndDate: string): string {
+  const baseEnd = contractEndDate || new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0];
+  if (policyType === 'cumplimiento' || policyType === 'buen_manejo_anticipo') return addMonthsToIso(baseEnd, 6);
+  if (policyType === 'salarios_prestaciones') return addYearsToIso(baseEnd, 3);
+  if (policyType === 'estabilidad_obra' || policyType === 'calidad_servicio') return addYearsToIso(baseEnd, 5);
+  return baseEnd;
+}
+
+export function buildInitialEdmsChecklistForContract(contract: Contract): EdmsContractDocument[] {
+  const now = new Date().toISOString();
+  const fecha = contract.startDate || now.slice(0, 10);
+  const tipos: EdmsContractDocument['tipo'][] = [
+    'Minuta Contractual',
+    'Acta de Inicio',
+    'Carátula Póliza de Cumplimiento',
+    'Carátula Póliza de Salarios',
+    'Carátula Póliza de Estabilidad',
+    'Póliza RCE',
+    'RUT / Cámara de Comercio',
+  ];
+  return tipos.map((tipo, idx) => ({
+    id: `EDMS-${contract.contractNumber}-${idx + 1}`,
+    contratoId: contract.id,
+    tipo,
+    codigo: `PEND-${contract.contractNumber}-${String(idx + 1).padStart(2, '0')}`,
+    fecha,
+    estado: 'pendiente',
+    creadoEn: now,
+    actualizadoEn: now,
+  }));
+}
+
+export function reconcilePoliciesOnContractEdit(
+  prevContract: Contract,
+  nextContract: Contract,
+  existingPolicies: ContractPolicy[]
+): {
+  updatedPolicies: Array<ContractPolicy & { contratoId: string }>;
+  createdPolicies: Array<ContractPolicy & { contratoId: string; porcentajeAmparo: number }>;
+  affectedCount: number;
+} {
+  const valor = Number((nextContract as any).valorVigente ?? nextContract.contractValueCOP) || 0;
+  const prevValor = Number((prevContract as any).valorVigente ?? prevContract.contractValueCOP) || 0;
+  const anticipoPct = Number(nextContract.advancePercentage) || 0;
+  const endDate = nextContract.endDate || new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0];
+  const valueIncreased = valor > prevValor;
+  const dateExtended = Boolean(endDate && prevContract.endDate && endDate > prevContract.endDate);
+
+  const pctByType: Record<ContractPolicyType, number> = {
+    seriedad: 10,
+    cumplimiento: 20,
+    buen_manejo_anticipo: anticipoPct,
+    salarios_prestaciones: 10,
+    estabilidad_obra: 20,
+    calidad_servicio: 20,
+    rce: 10,
+  };
+
+  let affectedCount = 0;
+  const updatedPolicies: Array<ContractPolicy & { contratoId: string }> = existingPolicies.map((pol) => {
+    const pct = Number((pol as any).porcentajeAmparo ?? pctByType[pol.policyType]) || 10;
+    if ((pol.status as string) === 'pendiente_emision') {
+      affectedCount += 1;
+      return {
+        ...pol,
+        contratoId: nextContract.id,
+        insuredAmountCOP: Math.round(valor * (pct / 100)),
+        startDate: nextContract.startDate || pol.startDate,
+        expiryDate: getSuggestedPolicyExpiryDate(pol.policyType, endDate),
+      };
+    }
+    if (pol.status === 'vigente' && (valueIncreased || dateExtended)) {
+      affectedCount += 1;
+      return {
+        ...pol,
+        contratoId: nextContract.id,
+        status: 'requiere_ampliacion',
+        requiresExpansionReason: `Actualización contractual (${valueIncreased ? 'valor' : ''}${valueIncreased && dateExtended ? ' y ' : ''}${dateExtended ? 'plazo' : ''})`,
+      };
+    }
+    return { ...pol, contratoId: nextContract.id };
+  });
+
+  const createdPolicies: Array<ContractPolicy & { contratoId: string; porcentajeAmparo: number }> = [];
+  if (anticipoPct > 0 && !existingPolicies.some((p) => p.policyType === 'buen_manejo_anticipo')) {
+    createdPolicies.push({
+      id: `POL-${nextContract.contractNumber}-ANT-${Date.now().toString().slice(-4)}`,
+      contractId: nextContract.id,
+      contratoId: nextContract.id,
+      policyType: 'buen_manejo_anticipo',
+      policyNumber: `PEND-${nextContract.contractNumber}-ANT`,
+      insurerName: 'Por asignar aseguradora',
+      insuredAmountCOP: Math.round(valor * (anticipoPct / 100)),
+      porcentajeAmparo: 100,
+      startDate: nextContract.startDate || new Date().toISOString().split('T')[0],
+      expiryDate: addMonthsToIso(endDate, 6),
+      status: 'pendiente_emision' as any,
+      notes: `Buen Manejo Anticipo (100% del ${anticipoPct}% · +6 meses)`,
+    });
+  }
+
+  return { updatedPolicies, createdPolicies, affectedCount };
+}
+
+export function getNextColombiaRupRenewalDate(refDate: Date = new Date()): string {
+  const getFifthBusinessDayOfApril = (year: number): string => {
+    let businessDays = 0;
+    for (let day = 1; day <= 30; day++) {
+      const d = new Date(year, 3, day); // Abril = 3
+      const dow = d.getDay();
+      if (dow !== 0 && dow !== 6) {
+        businessDays += 1;
+        if (businessDays === 5) {
+          return `${year}-04-${String(day).padStart(2, '0')}`;
+        }
+      }
+    }
+    return `${year}-04-07`;
+  };
+
+  const currentYearDate = getFifthBusinessDayOfApril(refDate.getFullYear());
+  const todayIso = refDate.toISOString().split('T')[0];
+  if (todayIso <= currentYearDate) return currentYearDate;
+  return getFifthBusinessDayOfApril(refDate.getFullYear() + 1);
 }
 
 export async function loadRupProfileFromCloud(): Promise<RupProfile> {

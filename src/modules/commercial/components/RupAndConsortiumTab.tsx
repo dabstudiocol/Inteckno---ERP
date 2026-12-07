@@ -2,7 +2,7 @@ import React from 'react';
 import { Building2, Save, MessageSquarePlus } from 'lucide-react';
 import { CreatableSelect } from '../../../components/common/CreatableSelect';
 import { formatCOP } from '../../../core/services/trmService';
-import { evaluateRupRenewalAlert } from '../../../core/services/contractService';
+import { evaluateRupRenewalAlert, getNextColombiaRupRenewalDate } from '../../../core/services/contractService';
 import { Opportunity, RupProfile, TenderAddendumLog } from '../../../types';
 
 interface RupAndConsortiumTabProps {
@@ -72,6 +72,13 @@ export const RupAndConsortiumTab: React.FC<RupAndConsortiumTabProps> = ({
               onChange={(e) => setRupProfile({ ...rupProfile, rupRenewalDate: e.target.value })}
               className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl text-[#0B1E38]"
             />
+            <button
+              type="button"
+              onClick={() => setRupProfile({ ...rupProfile, rupRenewalDate: getNextColombiaRupRenewalDate() })}
+              className="mt-1 text-[10px] font-bold text-[#0284C7] hover:underline cursor-pointer"
+            >
+              Usar fecha legal (5° día hábil de abril)
+            </button>
           </div>
         </div>
         <div>
@@ -101,6 +108,24 @@ export const RupAndConsortiumTab: React.FC<RupAndConsortiumTabProps> = ({
             <span className="text-slate-600">K Residual Disponible:</span>
             <strong className="text-emerald-700">{formatCOP(rupSummary.kResidualCOP)}</strong>
           </div>
+          {(() => {
+            const kMax = Number(rupProfile.kMaxContractingCOP) || 0;
+            const pct = kMax > 0 ? Math.min(100, Math.round((rupSummary.committedCOP / kMax) * 100)) : 0;
+            return (
+              <div className="pt-2">
+                <div className="flex justify-between text-[10px] font-bold text-slate-600 mb-1">
+                  <span>Utilización Cupo RUP</span>
+                  <span>{pct}%</span>
+                </div>
+                <div className="w-full h-2 rounded-full bg-[#161920] overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-all ${pct >= 85 ? 'bg-[#F97316]' : 'bg-[#0284C7]'}`}
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+              </div>
+            );
+          })()}
           {evaluateRupRenewalAlert(rupProfile.rupRenewalDate).isAlert && (
             <div className="mt-2 p-2 rounded-lg bg-[#262B38] text-[#F97316] text-[11px] font-bold">
               Renovación RUP próxima / vencida — Plazo legal Colombia: 5° día hábil de abril
