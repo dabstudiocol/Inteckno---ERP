@@ -1,4 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { doc, onSnapshot } from 'firebase/firestore';
+import { getFirebaseDb } from '../../../core/services/firebaseClient';
+import { COLECCIONES_V3 } from '../../../core/services/spanishSchemaV3';
 import { normalizeOpportunityStage } from '../../../core/services/spanishSchemaV3';
 import {
   Plus,
@@ -98,6 +101,26 @@ export const CrmPipelineBoard: React.FC<CrmPipelineBoardProps> = ({
 }) => {
   const [draggedOppId, setDraggedOppId] = useState<string | null>(null);
   const [dragOverStage, setDragOverStage] = useState<OpportunityStage | null>(null);
+  const [tenderLogsByOpp, setTenderLogsByOpp] = useState<Record<string, { count: number; lastTitle: string }>>({});
+
+  useEffect(() => {
+    const db = getFirebaseDb();
+    if (!db) return;
+    return onSnapshot(doc(db, COLECCIONES_V3.configuracionErp, 'tender_addendums_log'), (snap) => {
+      if (!snap.exists() || !Array.isArray(snap.data()?.items)) {
+        setTenderLogsByOpp({});
+        return;
+      }
+      const map: Record<string, { count: number; lastTitle: string }> = {};
+      for (const item of snap.data()!.items as any[]) {
+        const oid = item.opportunityId;
+        if (!oid) continue;
+        if (!map[oid]) map[oid] = { count: 0, lastTitle: item.title || item.code || '' };
+        map[oid].count += 1;
+      }
+      setTenderLogsByOpp(map);
+    });
+  }, []);
 
   const activeOpportunities = opportunities.filter((o) => {
     const norm = normalizeOpportunityStage(o.stage || (o as any).etapa);
@@ -390,6 +413,14 @@ export const CrmPipelineBoard: React.FC<CrmPipelineBoardProps> = ({
                           <h4 className="text-[11px] font-bold text-gray-900 leading-snug line-clamp-2 hover:text-[#00668F] transition-colors">
                             {opp.title}
                           </h4>
+                          {tenderLogsByOpp[opp.id] && (
+                            <span
+                              title={tenderLogsByOpp[opp.id].lastTitle}
+                              className="inline-block px-2 py-0.5 rounded-full bg-[#0284C7] text-white text-[9px] font-bold"
+                            >
+                              {tenderLogsByOpp[opp.id].count} {tenderLogsByOpp[opp.id].count === 1 ? 'Adenda / Q&A' : 'Adendas / Q&A'}
+                            </span>
+                          )}
 
                           <div className="text-[10px] text-gray-700 font-medium flex items-center justify-between gap-1">
                             <div className="flex items-center gap-1 truncate min-w-0">

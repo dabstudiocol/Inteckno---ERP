@@ -274,6 +274,36 @@ export async function deleteContractSupportFile(urlSoporte?: string): Promise<vo
   }
 }
 
+export interface RupFinancialIndicatorsInput {
+  activoCorrienteCOP: number;
+  pasivoCorrienteCOP: number;
+  activoTotalCOP: number;
+  pasivoTotalCOP: number;
+  patrimonioCOP: number;
+  utilidadOperacionalCOP: number;
+  gastosInteresesCOP: number;
+  utilidadNetaCOP: number;
+}
+
+export function calculateRupFinancialIndicators(fin?: Partial<RupFinancialIndicatorsInput> | null) {
+  const ac = Number(fin?.activoCorrienteCOP) || 0;
+  const pc = Number(fin?.pasivoCorrienteCOP) || 0;
+  const at = Number(fin?.activoTotalCOP) || 0;
+  const pt = Number(fin?.pasivoTotalCOP) || 0;
+  const pat = Number(fin?.patrimonioCOP) || 0;
+  const uo = Number(fin?.utilidadOperacionalCOP) || 0;
+  const gi = Number(fin?.gastosInteresesCOP) || 0;
+  const un = Number(fin?.utilidadNetaCOP) || 0;
+
+  return {
+    liquidez: pc > 0 ? Math.round((ac / pc) * 100) / 100 : 0,
+    endeudamientoPct: at > 0 ? Math.round((pt / at) * 10000) / 100 : 0,
+    coberturaIntereses: gi > 0 ? Math.round((uo / gi) * 100) / 100 : null,
+    roePct: pat > 0 ? Math.round((un / pat) * 10000) / 100 : 0,
+    roaPct: at > 0 ? Math.round((un / at) * 10000) / 100 : 0,
+  };
+}
+
 export async function extractLegalDocumentWithAI(
   file: File,
   docKind: 'contrato' | 'poliza' | 'otrosi' | 'adenda'
