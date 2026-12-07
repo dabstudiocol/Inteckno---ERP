@@ -1183,6 +1183,8 @@ export const ContractsAndRupSection: React.FC = () => {
       <ContractModals
         contracts={mergedContracts}
         projects={projects}
+        editingContractNumber={editingContractId ? mergedContracts.find((c) => c.id === editingContractId)?.contractNumber : undefined}
+        editingContractStatus={editingContractId ? mergedContracts.find((c) => c.id === editingContractId)?.status : undefined}
         isContractModalOpen={isContractModalOpen}
         setIsContractModalOpen={setIsContractModalOpen}
         contractForm={contractForm}

@@ -1,7 +1,7 @@
-import React from 'react';
-import { ShieldAlert, ExternalLink, Plus, Trash2 } from 'lucide-react';
+import React, { useState } from 'react';
+import { ShieldAlert, ExternalLink, Plus, Trash2, Sparkles } from 'lucide-react';
 import { CreatableSelect } from '../../../components/common/CreatableSelect';
-import { CONTRACT_MODALITY_LABELS, POLICY_TYPE_LABELS, formatCopInput, parseCopInput } from '../../../core/services/contractService';
+import { CONTRACT_MODALITY_LABELS, POLICY_TYPE_LABELS, extractLegalDocumentWithAI, formatCopInput, parseCopInput } from '../../../core/services/contractService';
 import {
   ConsortiumMember,
   Contract,
@@ -61,6 +61,8 @@ export interface AddendumFormState {
 interface ContractModalsProps {
   contracts: Contract[];
   projects: Project[];
+  editingContractNumber?: string;
+  editingContractStatus?: string;
   isContractModalOpen: boolean;
   setIsContractModalOpen: (v: boolean) => void;
   contractForm: ContractFormState;
@@ -85,6 +87,8 @@ interface ContractModalsProps {
 export const ContractModals: React.FC<ContractModalsProps> = ({
   contracts,
   projects,
+  editingContractNumber,
+  editingContractStatus,
   isContractModalOpen,
   setIsContractModalOpen,
   contractForm,
@@ -105,6 +109,8 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
   onApproveAddendum,
   navigateWithContext,
 }) => {
+  const [aiLoading, setAiLoading] = useState<'contrato' | 'poliza' | 'otrosi' | null>(null);
+  const [aiStatusMsg, setAiStatusMsg] = useState<string>('');
   const isConsortiumPctValid = !contractForm.isConsortium || Math.abs(consortiumTotalPct - 100) < 0.01;
 
   const handleAddMember = () => {
@@ -134,27 +140,70 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
   return (
     <>
       {isContractModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto">
+        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4 overflow-y-auto">
           <form
             onSubmit={onCreateContract}
-            className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-4 shadow-xl"
+            className="bg-[#1E222B] rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-4"
           >
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-extrabold text-[#0B1E38]">Registrar Contrato Formal (Estado: Borrador)</h3>
-              <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
-                Nace en Borrador
-              </span>
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <h3 className="text-base font-extrabold text-white">
+                {editingContractNumber ? `Editar Contrato • ${editingContractNumber}` : 'Registrar Contrato Formal'}
+              </h3>
+              <div className="flex items-center gap-2">
+                <label className="px-3 py-1.5 rounded-xl bg-[#262B38] hover:bg-[#323846] text-[#38BDF8] text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer">
+                  <Sparkles size={13} />
+                  <span>{aiLoading === 'contrato' ? 'Analizando documento...' : 'Autocompletar con IA desde PDF / Foto'}</span>
+                  <input
+                    type="file"
+                    accept=".pdf,.png,.jpg,.jpeg,.webp"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      try {
+                        setAiLoading('contrato');
+                        setAiStatusMsg('');
+                        const data = await extractLegalDocumentWithAI(file, 'contrato');
+                        setContractForm((prev) => ({
+                          ...prev,
+                          contractNumber: data.contractNumber || prev.contractNumber,
+                          title: data.objectDescription || prev.title,
+                          clientName: data.clientName || prev.clientName,
+                          clientNit: data.clientNit || prev.clientNit,
+                          contractValueCOP: Number(data.baseValueCOP) || prev.contractValueCOP,
+                          advancePercentage: Number(data.advancePercentage) || prev.advancePercentage,
+                          retentionPercentage: Number(data.retentionPercentage) || prev.retentionPercentage,
+                          startDate: data.startDate || prev.startDate,
+                          endDate: data.endDate || prev.endDate,
+                          isConsortium: typeof data.isConsortium === 'boolean' ? data.isConsortium : prev.isConsortium,
+                          consortiumName: data.consortiumName || prev.consortiumName,
+                          intecknoParticipationPct: Number(data.consortiumSharePct) || prev.intecknoParticipationPct,
+                        }));
+                        setAiStatusMsg('Datos extraídos del documento. Revisa y guarda.');
+                      } catch (err: any) {
+                        setAiStatusMsg(err?.message || 'No se pudo extraer con IA; completa manualmente.');
+                      } finally {
+                        setAiLoading(null);
+                      }
+                    }}
+                  />
+                </label>
+                <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#262B38] text-[#38BDF8] uppercase">
+                  {editingContractStatus || 'Borrador'}
+                </span>
+              </div>
             </div>
+            {aiStatusMsg && <div className="text-[11px] text-[#38BDF8] font-semibold">{aiStatusMsg}</div>}
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-bold text-[#0B1E38] mb-1">Número de Contrato</label>
+                <label className="block text-xs font-bold text-slate-300 mb-1">Número de Contrato</label>
                 <input
                   type="text"
                   value={contractForm.contractNumber}
                   onChange={(e) => setContractForm({ ...contractForm, contractNumber: e.target.value })}
-                  placeholder="Ej. CTO-2026-014"
-                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl font-mono text-[#0B1E38]"
+                  placeholder="Ej. CTR-2026-002"
+                  className="w-full px-3 py-2 text-xs bg-[#262B38] rounded-xl font-mono text-white outline-none"
                   required
                 />
               </div>
@@ -169,35 +218,35 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
                 />
               </div>
               <div className="md:col-span-2">
-                <label className="block text-xs font-bold text-[#0B1E38] mb-1">Objeto del Contrato</label>
+                <label className="block text-xs font-bold text-slate-300 mb-1">Objeto del Contrato</label>
                 <input
                   type="text"
                   value={contractForm.title}
                   onChange={(e) => setContractForm({ ...contractForm, title: e.target.value })}
                   placeholder="Descripción oficial del alcance contractual"
-                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl text-[#0B1E38]"
+                  className="w-full px-3 py-2 text-xs bg-[#262B38] rounded-xl text-white outline-none"
                   required
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-[#0B1E38] mb-1">Cliente / Contratante</label>
+                <label className="block text-xs font-bold text-slate-300 mb-1">Cliente / Contratante</label>
                 <input
                   type="text"
                   value={contractForm.clientName}
                   onChange={(e) => setContractForm({ ...contractForm, clientName: e.target.value })}
                   placeholder="Nombre entidad o empresa"
-                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl text-[#0B1E38]"
+                  className="w-full px-3 py-2 text-xs bg-[#262B38] rounded-xl text-white outline-none"
                   required
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-[#0B1E38] mb-1">NIT Cliente / Contratante</label>
+                <label className="block text-xs font-bold text-slate-300 mb-1">NIT Cliente / Contratante</label>
                 <input
                   type="text"
                   value={contractForm.clientNit}
                   onChange={(e) => setContractForm({ ...contractForm, clientNit: e.target.value })}
                   placeholder="Ej. 890.905.211-1"
-                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl font-mono text-[#0B1E38]"
+                  className="w-full px-3 py-2 text-xs bg-[#262B38] rounded-xl font-mono text-white outline-none"
                 />
               </div>
               <div className="md:col-span-2">
@@ -209,8 +258,8 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
                     setContractForm({
                       ...contractForm,
                       projectId: val,
-                      clientName: p?.clientName || contractForm.clientName,
-                      clientNit: p?.clientNit || contractForm.clientNit,
+                      clientName: contractForm.clientName || p?.clientName || '',
+                      clientNit: contractForm.clientNit || p?.clientNit || '',
                     });
                   }}
                   options={projects.map((p) => ({ id: p.id, name: `${p.code} — ${p.name}` }))}
@@ -219,16 +268,16 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-[#0B1E38] mb-1">Valor Contractual (COP)</label>
+                <label className="block text-xs font-bold text-slate-300 mb-1">Valor Contractual (COP)</label>
                 <input
-                  type="number"
-                  min={0}
-                  value={contractForm.contractValueCOP || ''}
-                  placeholder="0"
+                  type="text"
+                  inputMode="numeric"
+                  value={formatCopInput(contractForm.contractValueCOP)}
+                  placeholder="$ 0"
                   onChange={(e) =>
-                    setContractForm({ ...contractForm, contractValueCOP: Math.max(0, Number(e.target.value) || 0) })
+                    setContractForm({ ...contractForm, contractValueCOP: parseCopInput(e.target.value) })
                   }
-                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl font-bold text-right text-[#0B1E38]"
+                  className="w-full px-3 py-2 text-xs bg-[#262B38] rounded-xl font-bold text-right text-white outline-none"
                 />
               </div>
               <div className="grid grid-cols-2 gap-2">
