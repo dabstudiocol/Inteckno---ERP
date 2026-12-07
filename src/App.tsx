@@ -247,6 +247,14 @@ const MainContent: React.FC = () => {
           subtitle: 'Seguimiento por etapas a propuestas y contratos para sistemas de cable STC',
           component: <CrmModule activeTab="pipeline" />,
         };
+      case 'contratos':
+      case 'contracts':
+      case 'contratos_rup':
+        return {
+          title: 'Contratos, Pólizas & RUP',
+          subtitle: 'Gestión contractual, amparos, otrosíes, cupo RUP y custodia EDMS',
+          component: <CrmModule activeTab="contratos" />,
+        };
       case 'contactos':
       case 'contacts':
       case 'clientes':

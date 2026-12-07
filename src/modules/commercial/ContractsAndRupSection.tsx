@@ -122,7 +122,7 @@ export const ContractsAndRupSection: React.FC = () => {
   const [editingContractId, setEditingContractId] = useState<string | null>(null);
   const [editingPolicyId, setEditingPolicyId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{
-    kind: 'contrato' | 'poliza' | 'edms';
+    kind: 'contrato' | 'poliza' | 'edms' | 'adenda';
     id: string;
     label: string;
   } | null>(null);
@@ -593,6 +593,10 @@ export const ContractsAndRupSection: React.FC = () => {
         await deletePolicyFromCloud(deleteTarget.id);
       } else if (deleteTarget.kind === 'edms') {
         await deleteEdmsDocFromCloud(deleteTarget.id);
+      } else if (deleteTarget.kind === 'adenda') {
+        const nextList = tenderLogs.filter((l) => l.id !== deleteTarget.id);
+        setTenderLogs(nextList);
+        await saveTenderAddendumsToCloud(nextList, currentUser.id);
       }
       notify('success', 'Registro Eliminado', `${deleteTarget.label} eliminado de Firestore V3.`);
       setDeleteTarget(null);
@@ -956,6 +960,13 @@ export const ContractsAndRupSection: React.FC = () => {
           setLogForm={setLogForm}
           tenderLogs={tenderLogs}
           onAddTenderLog={handleAddTenderLog}
+          onDeleteTenderLog={(l) =>
+            setDeleteTarget({
+              kind: 'adenda',
+              id: l.id,
+              label: `${l.code} — ${l.title}`,
+            })
+          }
         />
       )}
 

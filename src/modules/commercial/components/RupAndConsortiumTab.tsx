@@ -1,8 +1,8 @@
 import React from 'react';
-import { Building2, Save, MessageSquarePlus } from 'lucide-react';
+import { Building2, Save, MessageSquarePlus, Trash2 } from 'lucide-react';
 import { CreatableSelect } from '../../../components/common/CreatableSelect';
 import { formatCOP } from '../../../core/services/trmService';
-import { evaluateRupRenewalAlert, getNextColombiaRupRenewalDate } from '../../../core/services/contractService';
+import { evaluateRupRenewalAlert, getNextColombiaRupRenewalDate, uploadContractSupportFile } from '../../../core/services/contractService';
 import { Opportunity, RupProfile, TenderAddendumLog } from '../../../types';
 
 interface RupAndConsortiumTabProps {
@@ -19,6 +19,8 @@ interface RupAndConsortiumTabProps {
     title: string;
     summary: string;
     impactOnPriceOrDeadline: string;
+    urlSoporte?: string;
+    nombreArchivo?: string;
   };
   setLogForm: React.Dispatch<
     React.SetStateAction<{
@@ -29,10 +31,13 @@ interface RupAndConsortiumTabProps {
       title: string;
       summary: string;
       impactOnPriceOrDeadline: string;
+      urlSoporte?: string;
+      nombreArchivo?: string;
     }>
   >;
   tenderLogs: TenderAddendumLog[];
   onAddTenderLog: (e: React.FormEvent) => void;
+  onDeleteTenderLog?: (log: TenderAddendumLog) => void;
 }
 
 export const RupAndConsortiumTab: React.FC<RupAndConsortiumTabProps> = ({
@@ -45,6 +50,7 @@ export const RupAndConsortiumTab: React.FC<RupAndConsortiumTabProps> = ({
   setLogForm,
   tenderLogs,
   onAddTenderLog,
+  onDeleteTenderLog,
 }) => {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -129,7 +135,11 @@ export const RupAndConsortiumTab: React.FC<RupAndConsortiumTabProps> = ({
           </div>
           <div className="flex justify-between">
             <span className="text-slate-400">K Residual Disponible:</span>
-            <strong className="text-emerald-400">{formatCOP(rupSummary.kResidualCOP)}</strong>
+            {Number(rupProfile.kMaxContractingCOP || 0) <= 0 ? (
+              <strong className="text-slate-300">Sin K configurado</strong>
+            ) : (
+              <strong className="text-emerald-400">{formatCOP(rupSummary.kResidualCOP)}</strong>
+            )}
           </div>
           {(() => {
             const kMax = Number(rupProfile.kMaxContractingCOP) || 0;
@@ -181,7 +191,7 @@ export const RupAndConsortiumTab: React.FC<RupAndConsortiumTabProps> = ({
             isClearable={true}
           />
           <div className="grid grid-cols-2 gap-3">
-            <div>
+            <div className="relative z-30">
               <label className="block text-xs font-bold text-slate-300 mb-1">Tipo de Adenda</label>
               <CreatableSelect
                 value={logForm.type}
@@ -227,6 +237,25 @@ export const RupAndConsortiumTab: React.FC<RupAndConsortiumTabProps> = ({
               className="w-full px-3 py-2 text-xs bg-[#262B38] rounded-xl text-white outline-none"
             />
           </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-300 mb-1">Soporte Adenda (PDF / Foto)</label>
+            <div className="flex items-center gap-2">
+              <label className="px-3 py-2 rounded-xl bg-[#262B38] hover:bg-[#323846] text-[#38BDF8] text-xs font-bold cursor-pointer">
+                <span>{logForm.nombreArchivo ? `Adjunto: ${logForm.nombreArchivo}` : 'Subir PDF o Foto'}</span>
+                <input
+                  type="file"
+                  accept=".pdf,.png,.jpg,.jpeg,.webp"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    const url = await uploadContractSupportFile(logForm.opportunityId || 'adendas', file);
+                    setLogForm((prev) => ({ ...prev, urlSoporte: url, nombreArchivo: file.name }));
+                  }}
+                />
+              </label>
+            </div>
+          </div>
           <button
             type="submit"
             className="w-full py-2 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white text-xs font-bold cursor-pointer"
@@ -236,12 +265,36 @@ export const RupAndConsortiumTab: React.FC<RupAndConsortiumTabProps> = ({
         </form>
         <div className="max-h-44 overflow-y-auto space-y-2 pt-2">
           {tenderLogs.map((l) => (
-            <div key={l.id} className="p-2.5 rounded-xl bg-[#262B38] text-xs">
-              <div className="font-bold text-white">
-                {l.code} • {l.title}
+            <div key={l.id} className="p-2.5 rounded-xl bg-[#262B38] text-xs flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="font-bold text-white truncate">
+                  {l.code} • {l.title}
+                </div>
+                <div className="text-[11px] text-slate-400 truncate">
+                  {l.date} • {l.impactOnPriceOrDeadline || 'Sin impacto registrado'}
+                </div>
               </div>
-              <div className="text-[11px] text-slate-400">
-                {l.date} • {l.impactOnPriceOrDeadline || 'Sin impacto registrado'}
+              <div className="flex items-center gap-1.5 shrink-0">
+                {(l as any).urlSoporte && (
+                  <a
+                    href={(l as any).urlSoporte}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="px-2 py-1 rounded-lg bg-[#323846] text-[#38BDF8] text-[10px] font-bold"
+                  >
+                    Ver Soporte
+                  </a>
+                )}
+                {onDeleteTenderLog && (
+                  <button
+                    type="button"
+                    onClick={() => onDeleteTenderLog(l)}
+                    className="p-1 rounded-lg bg-[#323846] hover:bg-rose-500/20 text-rose-400 cursor-pointer"
+                    title="Eliminar registro"
+                  >
+                    <Trash2 size={12} />
+                  </button>
+                )}
               </div>
             </div>
           ))}

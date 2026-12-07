@@ -88,8 +88,8 @@ export const ContractsListTab: React.FC<ContractsListTabProps> = ({
                     {c.projectCode && (
                       <button
                         type="button"
-                        onClick={() => navigateWithContext('proyectos', 'select', { projectId: c.projectId })}
-                        className="text-[10px] font-bold text-emerald-700 hover:underline flex items-center gap-0.5 mt-0.5 cursor-pointer"
+                        onClick={() => navigateWithContext('proyectos', 'open_project', { projectId: c.projectId })}
+                        className="text-[10px] font-bold text-emerald-400 hover:underline flex items-center gap-0.5 mt-0.5 cursor-pointer"
                       >
                         <span>{c.projectCode}</span>
                         <ArrowUpRight size={10} />
