@@ -305,6 +305,9 @@ export function aprobarPropuestaAContrato(
   const valorIva = propuesta.resumenEconomico.valorIva;
   const valorContratado = round2(valorTotal - valorIva);
 
+  const plazoDias = Math.max(30, Number(propuesta.tiempoEntregaDias) || 30);
+  const fechaFin = new Date(Date.now() + plazoDias * 86400000).toISOString().slice(0, 10);
+
   return {
     id: codigo,
     codigo,
@@ -318,8 +321,8 @@ export function aprobarPropuestaAContrato(
     valorIva,
     valorTotal,
     fechaInicio: now.slice(0, 10),
-    fechaFin: now.slice(0, 10),
-    plazoDias: propuesta.tiempoEntregaDias,
+    fechaFin,
+    plazoDias,
     estado: 'activo',
     hitosFacturacion: [
       { id: 'HIT-1', descripcion: 'Anticipo Contractual (40%)', porcentaje: 40, valor: round2(valorTotal * 0.4), estado: 'pendiente' },

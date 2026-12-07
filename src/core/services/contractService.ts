@@ -6,7 +6,7 @@
  * - Cálculo de Cupo RUP / K Residual de Contratación ponderado por % participación en Consorcios/UT.
  */
 
-import { collection, doc, getDoc, onSnapshot, setDoc, Unsubscribe } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDoc, onSnapshot, setDoc, Unsubscribe } from 'firebase/firestore';
 import { getFirebaseDb } from './firebaseClient';
 import { COLECCIONES_V3 } from './spanishSchemaV3';
 import {
@@ -201,19 +201,35 @@ export async function saveEdmsDocToCloud(edmsDoc: EdmsContractDocument): Promise
   return true;
 }
 
+export async function deletePolicyFromCloud(policyId: string): Promise<boolean> {
+  const db = getFirebaseDb();
+  if (!db) return false;
+  await deleteDoc(doc(db, COLECCIONES_V3.polizas, policyId));
+  return true;
+}
+
+const addMonthsToIso = (isoDate: string, months: number): string => {
+  const base = isoDate ? new Date(`${isoDate}T00:00:00`) : new Date();
+  if (Number.isNaN(base.getTime())) return new Date().toISOString().split('T')[0];
+  base.setMonth(base.getMonth() + months);
+  return base.toISOString().split('T')[0];
+};
+
+const addYearsToIso = (isoDate: string, years: number): string => addMonthsToIso(isoDate, years * 12);
+
 export function buildStandardPoliciesForContract(contract: Contract): Array<ContractPolicy & { contratoId: string; porcentajeAmparo: number }> {
   const valor = Number((contract as any).valorVigente ?? contract.contractValueCOP) || 0;
   const anticipoPct = Number(contract.advancePercentage) || 0;
   const startDate = contract.startDate || new Date().toISOString().split('T')[0];
-  const expiryDate = contract.endDate || new Date(Date.now() + 365 * 86400000).toISOString().split('T')[0];
-  const defs: Array<{ type: ContractPolicyType; pct: number; amount: number; label: string }> = [
-    { type: 'cumplimiento', pct: 20, amount: Math.round(valor * 0.2), label: 'Cumplimiento (20%)' },
+  const baseEndDate = contract.endDate || new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0];
+  const defs: Array<{ type: ContractPolicyType; pct: number; amount: number; expiryDate: string; label: string }> = [
+    { type: 'cumplimiento', pct: 20, amount: Math.round(valor * 0.2), expiryDate: addMonthsToIso(baseEndDate, 6), label: 'Cumplimiento (20% · +6 meses)' },
     ...(anticipoPct > 0
-      ? [{ type: 'buen_manejo_anticipo' as ContractPolicyType, pct: 100, amount: Math.round(valor * (anticipoPct / 100)), label: `Buen Manejo Anticipo (100% del ${anticipoPct}%)` }]
+      ? [{ type: 'buen_manejo_anticipo' as ContractPolicyType, pct: 100, amount: Math.round(valor * (anticipoPct / 100)), expiryDate: addMonthsToIso(baseEndDate, 6), label: `Buen Manejo Anticipo (100% del ${anticipoPct}% · +6 meses)` }]
       : []),
-    { type: 'salarios_prestaciones', pct: 10, amount: Math.round(valor * 0.1), label: 'Salarios y Prestaciones (10%)' },
-    { type: 'estabilidad_obra', pct: 20, amount: Math.round(valor * 0.2), label: 'Estabilidad / Calidad (20%)' },
-    { type: 'rce', pct: 10, amount: Math.round(valor * 0.1), label: 'RCE (10%)' },
+    { type: 'salarios_prestaciones', pct: 10, amount: Math.round(valor * 0.1), expiryDate: addYearsToIso(baseEndDate, 3), label: 'Salarios y Prestaciones (10% · +3 años)' },
+    { type: 'estabilidad_obra', pct: 20, amount: Math.round(valor * 0.2), expiryDate: addYearsToIso(baseEndDate, 5), label: 'Estabilidad / Calidad (20% · +5 años)' },
+    { type: 'rce', pct: 10, amount: Math.round(valor * 0.1), expiryDate: baseEndDate, label: 'RCE (10% · Ejecución)' },
   ];
   return defs.map((d, idx) => ({
     id: `POL-${contract.contractNumber}-${d.type.toUpperCase().slice(0, 4)}-${idx + 1}`,
@@ -225,8 +241,8 @@ export function buildStandardPoliciesForContract(contract: Contract): Array<Cont
     insuredAmountCOP: d.amount,
     porcentajeAmparo: d.pct,
     startDate,
-    expiryDate,
-    status: 'vigente',
+    expiryDate: d.expiryDate,
+    status: 'pendiente_emision' as any,
     notes: d.label,
   }));
 }
@@ -323,7 +339,7 @@ export function evaluatePolicyAlert(
   refDateStr: string = new Date().toISOString().split('T')[0]
 ): {
   daysRemaining: number;
-  alertTier: 'vencida' | 'critica_15d' | 'media_30d' | 'temprana_60d' | 'ok' | 'requiere_ampliacion';
+  alertTier: 'vencida' | 'critica_15d' | 'media_30d' | 'temprana_60d' | 'ok' | 'requiere_ampliacion' | 'pendiente_emision';
   effectiveStatus: ContractPolicy['status'];
 } {
   const refMs = new Date(`${refDateStr}T00:00:00`).getTime();
@@ -332,6 +348,9 @@ export function evaluatePolicyAlert(
     ? Math.ceil((expMs - refMs) / (1000 * 60 * 60 * 24))
     : 999;
 
+  if ((policy.status as string) === 'pendiente_emision') {
+    return { daysRemaining, alertTier: 'pendiente_emision', effectiveStatus: 'pendiente_emision' as any };
+  }
   if (policy.status === 'requiere_ampliacion') {
     return { daysRemaining, alertTier: 'requiere_ampliacion', effectiveStatus: 'requiere_ampliacion' };
   }
@@ -348,6 +367,22 @@ export function evaluatePolicyAlert(
     return { daysRemaining, alertTier: 'temprana_60d', effectiveStatus: 'por_vencer' };
   }
   return { daysRemaining, alertTier: 'ok', effectiveStatus: 'vigente' };
+}
+
+export function evaluateRupRenewalAlert(
+  rupRenewalDate?: string,
+  refDateStr: string = new Date().toISOString().split('T')[0]
+): { isAlert: boolean; isExpired: boolean; daysRemaining: number | null } {
+  if (!rupRenewalDate) return { isAlert: false, isExpired: false, daysRemaining: null };
+  const refMs = new Date(`${refDateStr}T00:00:00`).getTime();
+  const renMs = new Date(`${rupRenewalDate}T00:00:00`).getTime();
+  if (!Number.isFinite(renMs)) return { isAlert: false, isExpired: false, daysRemaining: null };
+  const daysRemaining = Math.ceil((renMs - refMs) / (1000 * 60 * 60 * 24));
+  return {
+    isAlert: daysRemaining <= 60,
+    isExpired: daysRemaining <= 0,
+    daysRemaining,
+  };
 }
 
 /**

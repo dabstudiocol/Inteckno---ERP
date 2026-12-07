@@ -345,4 +345,49 @@ describe('Fase 3 — Calculadora Internacional, Exportación Temporal END, Contr
     expect(affectedPoliciesCount).toBe(1);
     expect(updatedContract.policies[0].status).toBe('requiere_ampliacion');
   });
+
+  it('asigna vigencias legales diferenciadas en buildStandardPoliciesForContract y libera cupo RUP al liquidar', async () => {
+    const { buildStandardPoliciesForContract, computeRupResidualSummary } = await import(
+      '../src/core/services/contractService'
+    );
+    const pols = buildStandardPoliciesForContract({
+      id: 'CTR-2026-010',
+      contractNumber: 'CTR-2026-010',
+      title: 'Obra STC',
+      modality: 'global',
+      clientName: 'Cliente',
+      clientNit: '9001',
+      contractValueCOP: 100_000_000,
+      advancePercentage: 0,
+      retentionPercentage: 5,
+      penaltyClausePct: 10,
+      startDate: '2026-01-15',
+      endDate: '2026-02-15',
+      status: 'activo',
+      isConsortium: false,
+      intecknoParticipationPct: 100,
+      policies: [],
+      addendums: [],
+      createdAt: '2026-01-15T00:00:00Z',
+    });
+
+    expect(pols.every((p) => (p.status as string) === 'pendiente_emision')).toBe(true);
+    expect(pols.find((p) => p.policyType === 'buen_manejo_anticipo')).toBeUndefined();
+    expect(pols.find((p) => p.policyType === 'cumplimiento')?.expiryDate).toBe('2026-08-15');
+    expect(pols.find((p) => p.policyType === 'salarios_prestaciones')?.expiryDate).toBe('2029-02-15');
+    expect(pols.find((p) => p.policyType === 'estabilidad_obra')?.expiryDate).toBe('2031-02-15');
+
+    const rup = {
+      id: 'rup_profile',
+      rupNumber: 'RUP-001',
+      rupRenewalDate: '2027-01-01',
+      kMaxContractingCOP: 100_000_000,
+      unspscCodes: [],
+    };
+    const summaryLiquidado = computeRupResidualSummary(rup, [
+      { id: 'CTR-LIQ', contractValueCOP: 80_000_000, status: 'liquidado', isConsortium: false, intecknoParticipationPct: 100 } as any,
+    ]);
+    expect(summaryLiquidado.committedCOP).toBe(0);
+    expect(summaryLiquidado.kResidualCOP).toBe(100_000_000);
+  });
 });

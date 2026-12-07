@@ -2,6 +2,7 @@ import React from 'react';
 import { Building2, Save, MessageSquarePlus } from 'lucide-react';
 import { CreatableSelect } from '../../../components/common/CreatableSelect';
 import { formatCOP } from '../../../core/services/trmService';
+import { evaluateRupRenewalAlert } from '../../../core/services/contractService';
 import { Opportunity, RupProfile, TenderAddendumLog } from '../../../types';
 
 interface RupAndConsortiumTabProps {
@@ -100,6 +101,11 @@ export const RupAndConsortiumTab: React.FC<RupAndConsortiumTabProps> = ({
             <span className="text-slate-600">K Residual Disponible:</span>
             <strong className="text-emerald-700">{formatCOP(rupSummary.kResidualCOP)}</strong>
           </div>
+          {evaluateRupRenewalAlert(rupProfile.rupRenewalDate).isAlert && (
+            <div className="mt-2 p-2 rounded-lg bg-[#262B38] text-[#F97316] text-[11px] font-bold">
+              Renovación RUP próxima / vencida — Plazo legal Colombia: 5° día hábil de abril
+            </div>
+          )}
         </div>
         <div className="flex justify-end">
           <button

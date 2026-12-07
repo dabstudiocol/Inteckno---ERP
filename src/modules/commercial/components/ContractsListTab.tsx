@@ -108,9 +108,14 @@ export const ContractsListTab: React.FC<ContractsListTabProps> = ({
                     )}
                   </td>
                   <td className="py-2.5 px-3 text-right">
-                    <div className="font-extrabold text-[#0B1E38]">{formatCOP(c.contractValueCOP)}</div>
-                    <div className="text-[10px] text-slate-500">
-                      Ant: {c.advancePercentage}% • Ret: {c.retentionPercentage}%
+                    <div className="font-extrabold text-white">{formatCOP(c.contractValueCOP)}</div>
+                    {Number((c as any).valorContratado || 0) > 0 && Number((c as any).valorContratado) !== Number(c.contractValueCOP) && (
+                      <div className="text-[10px] text-slate-400">
+                        Base: {formatCOP(Number((c as any).valorContratado))}
+                      </div>
+                    )}
+                    <div className="text-[10px] text-slate-400">
+                      Ant: {c.advancePercentage}% ({formatCOP(Math.round((c.contractValueCOP || 0) * ((c.advancePercentage || 0) / 100)))}) • Ret: {c.retentionPercentage}% ({formatCOP(Math.round((c.contractValueCOP || 0) * ((c.retentionPercentage || 0) / 100)))})
                     </div>
                   </td>
                   <td className="py-2.5 px-3 text-[11px] text-slate-700">

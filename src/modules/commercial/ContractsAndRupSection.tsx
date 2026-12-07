@@ -24,6 +24,7 @@ import {
   saveContractToCloud,
   subscribeToPoliciesCloud,
   savePolicyToCloud,
+  deletePolicyFromCloud,
   subscribeToAddendumsCloud,
   saveAddendumToCloud,
   subscribeToEdmsDocsCloud,
@@ -34,6 +35,7 @@ import {
   loadTenderAddendumsFromCloud,
   saveTenderAddendumsToCloud,
   evaluatePolicyAlert,
+  evaluateRupRenewalAlert,
   applyContractAddendumWithPolicyAlert,
   computeRupResidualSummary,
   type EdmsContractDocument,
@@ -111,6 +113,7 @@ export const ContractsAndRupSection: React.FC = () => {
   const [liveOpps, setLiveOpps] = useState<any[]>([]);
   const [liveTerceros, setLiveTerceros] = useState<any[]>([]);
   const [editingContractId, setEditingContractId] = useState<string | null>(null);
+  const [editingPolicyId, setEditingPolicyId] = useState<string | null>(null);
   const [isEdmsModalOpen, setIsEdmsModalOpen] = useState(false);
   const [edmsForm, setEdmsForm] = useState<{
     contratoId: string;
@@ -366,7 +369,7 @@ export const ContractsAndRupSection: React.FC = () => {
       retentionPercentage: Math.max(0, Number(contractForm.retentionPercentage) || 0),
       penaltyClausePct: Math.max(0, Number(contractForm.penaltyClausePct) || 0),
       startDate: contractForm.startDate || new Date().toISOString().split('T')[0],
-      endDate: contractForm.endDate || new Date().toISOString().split('T')[0],
+      endDate: contractForm.endDate || new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0],
       status: existingContract?.status || 'borrador',
       isConsortium: contractForm.isConsortium,
       consortiumName: contractForm.isConsortium ? contractForm.consortiumName.trim() : undefined,
@@ -452,7 +455,7 @@ export const ContractsAndRupSection: React.FC = () => {
     }
 
     const newPolicy: ContractPolicy & { contratoId: string } = {
-      id: `POL-${Date.now()}`,
+      id: editingPolicyId || `POL-${Date.now()}`,
       contractId: targetContract.id,
       contratoId: targetContract.id,
       projectId: targetContract.projectId,
@@ -462,14 +465,15 @@ export const ContractsAndRupSection: React.FC = () => {
       insuredAmountCOP: Math.max(0, Number(policyForm.insuredAmountCOP) || 0),
       startDate: policyForm.startDate || targetContract.startDate,
       expiryDate: policyForm.expiryDate,
-      status: 'vigente',
+      status: editingPolicyId && policyForm.policyNumber.trim().startsWith('PEND-') ? ('pendiente_emision' as any) : 'vigente',
       notes: policyForm.notes.trim(),
     };
 
     const ok = await savePolicyToCloud(newPolicy);
     if (ok) {
-      notify('success', 'Póliza Registrada', `${POLICY_TYPE_LABELS[newPolicy.policyType!]} (${newPolicy.policyNumber}) guardada en Firestore V3.`);
+      notify('success', editingPolicyId ? 'Póliza Actualizada' : 'Póliza Registrada', `${POLICY_TYPE_LABELS[newPolicy.policyType!]} (${newPolicy.policyNumber}) guardada en Firestore V3.`);
       setIsPolicyModalOpen(false);
+      setEditingPolicyId(null);
       setPolicyForm({
         contractId: '',
         policyType: 'cumplimiento',
@@ -481,6 +485,26 @@ export const ContractsAndRupSection: React.FC = () => {
         notes: '',
       });
     }
+  };
+
+  const handleEditPolicy = (pol: PolicyRowWithAlert) => {
+    setEditingPolicyId(pol.id);
+    setPolicyForm({
+      contractId: pol.contractId,
+      policyType: pol.policyType,
+      policyNumber: pol.policyNumber,
+      insurerName: pol.insurerName,
+      insuredAmountCOP: pol.insuredAmountCOP,
+      startDate: pol.startDate,
+      expiryDate: pol.expiryDate,
+      notes: pol.notes || '',
+    });
+    setIsPolicyModalOpen(true);
+  };
+
+  const handleDeletePolicy = async (pol: PolicyRowWithAlert) => {
+    await deletePolicyFromCloud(pol.id);
+    notify('success', 'Póliza Eliminada', `Póliza ${pol.policyNumber} eliminada de Firestore V3.`);
   };
 
   const handleGenerateStandardPolicies = async (contract: Contract) => {
@@ -648,7 +672,13 @@ export const ContractsAndRupSection: React.FC = () => {
         <div className="bg-[#1E222B] rounded-2xl p-4">
           <div className="text-[11px] font-bold text-slate-400 uppercase">K Residual RUP</div>
           <div className="text-lg font-extrabold text-emerald-400 mt-1">{formatCOP(rupSummary.kResidualCOP)}</div>
-          <div className="text-[11px] text-slate-400 mt-0.5">Capacidad libre de contratación</div>
+          {evaluateRupRenewalAlert(rupProfile.rupRenewalDate).isAlert ? (
+            <div className="text-[10px] font-bold text-[#F97316] mt-0.5">
+              Renovación RUP próxima/vencida (5° día hábil de abril)
+            </div>
+          ) : (
+            <div className="text-[11px] text-slate-400 mt-0.5">Capacidad libre de contratación</div>
+          )}
         </div>
       </div>
 
@@ -739,6 +769,8 @@ export const ContractsAndRupSection: React.FC = () => {
         <PoliciesMonitorTab
           allPolicies={allPolicies}
           onSchedulePolicyInCalendar={handleSchedulePolicyInCalendar}
+          onEditPolicy={handleEditPolicy}
+          onDeletePolicy={handleDeletePolicy}
         />
       )}
 
