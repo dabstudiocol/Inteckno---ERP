@@ -47,6 +47,7 @@ import {
 import {
   buildInitialEdmsChecklistForContract,
   buildStandardPoliciesForContract,
+  loadTenderAddendumsFromCloud,
   normalizeContratoFromFirestore,
   saveEdmsDocToCloud,
   savePolicyToCloud,
@@ -368,9 +369,24 @@ export const ComercialApuSuite: React.FC = () => {
     const normalizedCtr = normalizeContratoFromFirestore(contrato.id, contrato as any);
     const stdPolicies = buildStandardPoliciesForContract(normalizedCtr);
     const stdEdms = buildInitialEdmsChecklistForContract(normalizedCtr);
+    const allLogs = await loadTenderAddendumsFromCloud().catch(() => []);
+    const oppLogs = allLogs.filter((l: any) => l.opportunityId === prop.oportunidadId);
+    const adendaEdms = oppLogs.map((l: any) => ({
+      id: `EDMS-AD-${l.id}`,
+      contratoId: contrato.id,
+      tipo: 'Adenda / Aclaración Pliego' as any,
+      codigo: l.code,
+      fecha: l.date,
+      estado: 'aprobado' as const,
+      ...(l.urlSoporte ? { urlSoporte: l.urlSoporte, nombreArchivo: l.nombreArchivo } : {}),
+      notas: l.title,
+      creadoEn: now,
+      actualizadoEn: now,
+    }));
     await Promise.all([
       ...stdPolicies.map((p) => savePolicyToCloud(p)),
       ...stdEdms.map((d) => saveEdmsDocToCloud(d)),
+      ...adendaEdms.map((d) => saveEdmsDocToCloud(d)),
     ]);
     if (prop.oportunidadId) {
       await setDoc(

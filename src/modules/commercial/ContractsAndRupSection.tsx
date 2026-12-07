@@ -721,9 +721,28 @@ export const ContractsAndRupSection: React.FC = () => {
 
   const handleSaveRup = async (e: React.FormEvent) => {
     e.preventDefault();
-    const ok = await saveRupProfileToCloud(rupProfile, currentUser.id, currentUser.name);
-    if (ok) notify('success', 'Cupo RUP Guardado', `Capacidad K Máxima: ${formatCOP(rupProfile.kMaxContractingCOP)}`);
-    else notify('urgent', 'Error', 'No se pudo guardar el perfil RUP.');
+    try {
+      let nextProfile: any = { ...rupProfile };
+      const pendingCert = (rupProfile as any)._pendingCertFile as File | undefined;
+      if (pendingCert) {
+        if (nextProfile.certificateUrl) {
+          await deleteContractSupportFile(nextProfile.certificateUrl);
+        }
+        const url = await uploadContractSupportFile('rup', pendingCert);
+        nextProfile = {
+          ...nextProfile,
+          certificateUrl: url,
+          certificateFileName: pendingCert.name,
+        };
+      }
+      delete nextProfile._pendingCertFile;
+      setRupProfile(nextProfile);
+      const ok = await saveRupProfileToCloud(nextProfile, currentUser.id, currentUser.name);
+      if (ok) notify('success', 'Cupo RUP Guardado', `Capacidad K Máxima: ${formatCOP(nextProfile.kMaxContractingCOP)}`);
+      else notify('urgent', 'Error', 'No se pudo guardar el perfil RUP.');
+    } catch (err: any) {
+      notify('urgent', 'Error al guardar RUP', err?.message || 'No se pudo guardar el perfil RUP.');
+    }
   };
 
   const handleAddTenderLog = async (e: React.FormEvent) => {
@@ -732,28 +751,77 @@ export const ContractsAndRupSection: React.FC = () => {
       notify('warning', 'Campos Requeridos', 'Selecciona oportunidad, código y título.');
       return;
     }
+    const db = getFirebaseDb();
+    const oppObj = (liveOpps.length > 0 ? liveOpps : opportunities).find((o: any) => o.id === logForm.opportunityId);
+    const oppTitle = oppObj?.titulo || oppObj?.title || '';
+    const clientName =
+      oppObj?.empresaNombre ||
+      oppObj?.clientName ||
+      liveTerceros.find((t: any) => t.id === oppObj?.terceroId)?.razonSocial ||
+      '';
+
     let urlSoporte = (logForm as any).urlSoporte || '';
     let nombreArchivo = (logForm as any).nombreArchivo || '';
     if ((logForm as any).pendingFile) {
       urlSoporte = await uploadContractSupportFile(logForm.opportunityId || 'adendas', (logForm as any).pendingFile);
       nombreArchivo = (logForm as any).pendingFile.name;
     }
-    const nextItem: TenderAddendumLog & { urlSoporte?: string; nombreArchivo?: string } = {
-      id: `TAD-${Date.now()}`,
+    const editId = (logForm as any).editingId as string | undefined;
+    const nextItem: TenderAddendumLog & {
+      urlSoporte?: string;
+      nombreArchivo?: string;
+      opportunityTitle?: string;
+      clientName?: string;
+      impactCategory?: string;
+      newClosingDate?: string;
+    } = {
+      id: editId || `TAD-${Date.now()}`,
       opportunityId: logForm.opportunityId,
+      opportunityTitle: oppTitle,
+      clientName,
       type: logForm.type,
       code: logForm.code.trim(),
       date: logForm.date,
       title: logForm.title.trim(),
       summary: logForm.summary.trim(),
+      impactCategory: (logForm as any).impactCategory || 'sin_impacto',
+      newClosingDate: (logForm as any).newClosingDate || undefined,
       impactOnPriceOrDeadline: logForm.impactOnPriceOrDeadline.trim(),
       createdBy: currentUser.name,
       ...(urlSoporte ? { urlSoporte, nombreArchivo } : {}),
     };
-    const nextList = [nextItem, ...tenderLogs];
+    const nextList = editId
+      ? tenderLogs.map((l) => (l.id === editId ? nextItem : l))
+      : [nextItem, ...tenderLogs];
     setTenderLogs(nextList);
     await saveTenderAddendumsToCloud(nextList, currentUser.id);
-    notify('success', 'Adenda / Q&A Registrada', `${nextItem.code} guardada en bitácora.`);
+
+    if (db && (logForm as any).newClosingDate && logForm.opportunityId) {
+      await setDoc(
+        doc(db, COLECCIONES_V3.oportunidades, logForm.opportunityId),
+        { fechaCierre: (logForm as any).newClosingDate, actualizadoEn: new Date().toISOString() },
+        { merge: true }
+      );
+    }
+
+    const linkedContract = mergedContracts.find((c) => c.opportunityId === logForm.opportunityId);
+    if (linkedContract) {
+      const now = new Date().toISOString();
+      await saveEdmsDocToCloud({
+        id: `EDMS-AD-${nextItem.id}`,
+        contratoId: linkedContract.id,
+        tipo: 'Adenda / Aclaración Pliego' as any,
+        codigo: nextItem.code,
+        fecha: nextItem.date,
+        estado: 'aprobado',
+        ...(urlSoporte ? { urlSoporte, nombreArchivo } : {}),
+        notas: nextItem.title,
+        creadoEn: now,
+        actualizadoEn: now,
+      });
+    }
+
+    notify('success', editId ? 'Adenda / Q&A Actualizada' : 'Adenda / Q&A Registrada', `${nextItem.code} guardada en bitácora.`);
     setLogForm({
       opportunityId: '',
       type: 'adenda',
