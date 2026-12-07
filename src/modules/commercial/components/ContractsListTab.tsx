@@ -115,6 +115,9 @@ export const ContractsListTab: React.FC<ContractsListTabProps> = ({
                   </td>
                   <td className="py-2.5 px-3 text-right">
                     <div className="font-extrabold text-white">{formatCOP(c.contractValueCOP)}</div>
+                    <div className="text-[10px] text-[#38BDF8]">
+                      {(c as any).propuestaId ? 'Desde propuesta aprobada' : 'Registro contractual'}
+                    </div>
                     {Number((c as any).valorContratado || 0) > 0 && Number((c as any).valorContratado) !== Number(c.contractValueCOP) && (
                       <div className="text-[10px] text-slate-400">
                         Base: {formatCOP(Number((c as any).valorContratado))}

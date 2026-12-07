@@ -2,7 +2,7 @@ import React from 'react';
 import { Building2, Save, MessageSquarePlus, Trash2 } from 'lucide-react';
 import { CreatableSelect } from '../../../components/common/CreatableSelect';
 import { formatCOP } from '../../../core/services/trmService';
-import { evaluateRupRenewalAlert, getNextColombiaRupRenewalDate, uploadContractSupportFile } from '../../../core/services/contractService';
+import { evaluateRupRenewalAlert, formatCopInput, getNextColombiaRupRenewalDate, parseCopInput, uploadContractSupportFile } from '../../../core/services/contractService';
 import { Opportunity, RupProfile, TenderAddendumLog } from '../../../types';
 
 interface RupAndConsortiumTabProps {
@@ -92,12 +92,12 @@ export const RupAndConsortiumTab: React.FC<RupAndConsortiumTabProps> = ({
             Capacidad Máxima de Contratación K (COP)
           </label>
           <input
-            type="number"
-            min={0}
-            value={rupProfile.kMaxContractingCOP || ''}
-            placeholder="0"
+            type="text"
+            inputMode="numeric"
+            value={formatCopInput(rupProfile.kMaxContractingCOP)}
+            placeholder="$ 0"
             onChange={(e) =>
-              setRupProfile({ ...rupProfile, kMaxContractingCOP: Math.max(0, Number(e.target.value) || 0) })
+              setRupProfile({ ...rupProfile, kMaxContractingCOP: parseCopInput(e.target.value) })
             }
             className="w-full px-3 py-2 text-xs bg-[#262B38] rounded-xl font-bold text-right text-white outline-none"
           />
@@ -254,6 +254,15 @@ export const RupAndConsortiumTab: React.FC<RupAndConsortiumTabProps> = ({
                   }}
                 />
               </label>
+              {logForm.nombreArchivo && (
+                <button
+                  type="button"
+                  onClick={() => setLogForm((prev) => ({ ...prev, urlSoporte: '', nombreArchivo: '' }))}
+                  className="px-2.5 py-2 rounded-xl bg-[#262B38] hover:bg-rose-500/20 text-rose-400 text-xs font-bold cursor-pointer"
+                >
+                  Quitar
+                </button>
+              )}
             </div>
           </div>
           <button

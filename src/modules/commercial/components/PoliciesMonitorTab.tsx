@@ -62,7 +62,18 @@ export const PoliciesMonitorTab: React.FC<PoliciesMonitorTabProps> = ({
                     <div className="text-[11px] text-slate-400">{pol.insurerName}</div>
                   </td>
                   <td className="py-2.5 px-3 text-right font-bold text-white">
-                    {formatCOP(pol.insuredAmountCOP)}
+                    <div>{formatCOP(pol.insuredAmountCOP)}</div>
+                    <div className="text-[10px] font-normal text-slate-400">
+                      {pol.policyType === 'cumplimiento'
+                        ? '20% del contrato • Fin + 6 meses'
+                        : pol.policyType === 'buen_manejo_anticipo'
+                        ? '100% del anticipo • Fin + 6 meses'
+                        : pol.policyType === 'salarios_prestaciones'
+                        ? '10% del contrato • Fin + 3 años'
+                        : pol.policyType === 'estabilidad_obra' || pol.policyType === 'calidad_servicio'
+                        ? '20% del contrato • Fin + 5 años'
+                        : '10% del contrato • Plazo ejecución'}
+                    </div>
                   </td>
                   <td className="py-2.5 px-3 text-[11px] text-slate-300">
                     <div>{pol.expiryDate}</div>

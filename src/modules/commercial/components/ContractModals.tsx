@@ -1,7 +1,7 @@
 import React from 'react';
 import { ShieldAlert, ExternalLink, Plus, Trash2 } from 'lucide-react';
 import { CreatableSelect } from '../../../components/common/CreatableSelect';
-import { CONTRACT_MODALITY_LABELS, POLICY_TYPE_LABELS } from '../../../core/services/contractService';
+import { CONTRACT_MODALITY_LABELS, POLICY_TYPE_LABELS, formatCopInput, parseCopInput } from '../../../core/services/contractService';
 import {
   ConsortiumMember,
   Contract,
@@ -461,7 +461,7 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
       {isPolicyModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
           <form onSubmit={onCreatePolicy} className="bg-[#1E222B] rounded-2xl max-w-lg w-full p-6 space-y-4">
-            <h3 className="text-base font-extrabold text-white">Registrar / Editar Póliza STC</h3>
+            <h3 className="text-base font-extrabold text-white">Registrar / Editar Póliza Contractual</h3>
             <CreatableSelect
               label="Contrato"
               value={policyForm.contractId}
@@ -472,7 +472,7 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
             />
             <div className="grid grid-cols-2 gap-3">
               <CreatableSelect
-                label="Tipo de Amparo STC"
+                label="Tipo de Amparo Legal"
                 value={policyForm.policyType}
                 onChange={(v) =>
                   setPolicyForm({ ...policyForm, policyType: (v || 'cumplimiento') as ContractPolicyType })
@@ -497,9 +497,9 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
                 <input
                   type="text"
                   list="colombia-insurers"
-                  value={policyForm.insurerName}
+                  value={policyForm.insurerName === 'Por asignar aseguradora' ? '' : policyForm.insurerName}
                   onChange={(e) => setPolicyForm({ ...policyForm, insurerName: e.target.value })}
-                  placeholder="Seguros SURA, Bolívar, Estado..."
+                  placeholder="Por asignar aseguradora (Seguros SURA, Bolívar, Estado...)"
                   className="w-full px-3 py-2 text-xs bg-[#262B38] rounded-xl text-white outline-none"
                 />
                 <datalist id="colombia-insurers">
@@ -516,12 +516,12 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
               <div>
                 <label className="block text-xs font-bold text-slate-300 mb-1">Valor Asegurado (COP)</label>
                 <input
-                  type="number"
-                  min={0}
-                  value={policyForm.insuredAmountCOP || ''}
-                  placeholder="0"
+                  type="text"
+                  inputMode="numeric"
+                  value={formatCopInput(policyForm.insuredAmountCOP)}
+                  placeholder="$ 0"
                   onChange={(e) =>
-                    setPolicyForm({ ...policyForm, insuredAmountCOP: Math.max(0, Number(e.target.value) || 0) })
+                    setPolicyForm({ ...policyForm, insuredAmountCOP: parseCopInput(e.target.value) })
                   }
                   className="w-full px-3 py-2 text-xs bg-[#262B38] rounded-xl text-right font-bold text-white outline-none"
                 />
@@ -621,10 +621,11 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
               <div>
                 <label className="block text-[11px] font-bold text-slate-300 mb-1">Adición / Delta Valor (COP)</label>
                 <input
-                  type="number"
-                  value={addendumForm.valueDeltaCOP || ''}
-                  placeholder="0"
-                  onChange={(e) => setAddendumForm({ ...addendumForm, valueDeltaCOP: Number(e.target.value) || 0 })}
+                  type="text"
+                  inputMode="numeric"
+                  value={formatCopInput(addendumForm.valueDeltaCOP)}
+                  placeholder="$ 0"
+                  onChange={(e) => setAddendumForm({ ...addendumForm, valueDeltaCOP: parseCopInput(e.target.value) })}
                   className="w-full px-3 py-2 text-xs bg-[#262B38] rounded-xl text-right font-bold text-white outline-none"
                 />
               </div>

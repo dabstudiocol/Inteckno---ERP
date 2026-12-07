@@ -28,6 +28,17 @@ import {
 
 export const CONTRACTS_COLLECTION = COLECCIONES_V3.contratos;
 
+export function formatCopInput(val: number | string | undefined | null): string {
+  const num = Number(String(val ?? '').replace(/[^0-9-]/g, '')) || 0;
+  if (num === 0) return '';
+  return `$ ${num.toLocaleString('es-CO')}`;
+}
+
+export function parseCopInput(raw: string): number {
+  const digits = String(raw || '').replace(/[^0-9]/g, '');
+  return digits ? Number(digits) : 0;
+}
+
 export interface EdmsContractDocument {
   id: string;
   contratoId: string;
