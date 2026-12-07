@@ -39,12 +39,15 @@ export interface PolicyFormState {
   policyType: ContractPolicyType;
   policyNumber: string;
   insurerName: string;
+  beneficiaryName?: string;
   porcentajeAmparo?: number;
   insuredAmountCOP: number;
   valorPrimaCOP?: number;
+  issueDate?: string;
   startDate: string;
   expiryDate: string;
   notes: string;
+  pendingFile?: File | null;
 }
 
 export interface AddendumFormState {
@@ -56,6 +59,7 @@ export interface AddendumFormState {
   diasProrroga?: number;
   newEndDate: string;
   notes: string;
+  pendingFile?: File | null;
 }
 
 interface ContractModalsProps {
@@ -564,13 +568,53 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
       )}
 
       {isPolicyModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
-          <form onSubmit={onCreatePolicy} className="bg-[#1E222B] rounded-2xl max-w-lg w-full p-6 space-y-4">
-            <h3 className="text-base font-extrabold text-white">Registrar / Editar Póliza Contractual</h3>
+        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4 overflow-y-auto">
+          <form onSubmit={onCreatePolicy} className="bg-[#1E222B] rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 space-y-4">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <h3 className="text-base font-extrabold text-white">Registrar / Editar Póliza Contractual</h3>
+              <label className="px-3 py-1.5 rounded-xl bg-[#262B38] hover:bg-[#323846] text-[#F97316] text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer">
+                <Sparkles size={12} />
+                <span>{aiLoading === 'poliza' ? 'Analizando...' : 'Autocompletar con IA'}</span>
+                <input
+                  type="file"
+                  accept=".pdf,.png,.jpg,.jpeg,.webp"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    try {
+                      setAiLoading('poliza');
+                      const data = await extractLegalDocumentWithAI(file, 'poliza');
+                      setPolicyForm((prev) => ({
+                        ...prev,
+                        pendingFile: file,
+                        policyNumber: data.policyNumber || prev.policyNumber,
+                        insurerName: data.insurer || prev.insurerName,
+                        policyType: (data.policyType || prev.policyType) as ContractPolicyType,
+                        porcentajeAmparo: Number(data.coveragePercentage) || prev.porcentajeAmparo,
+                        insuredAmountCOP: Number(data.insuredAmountCOP) || prev.insuredAmountCOP,
+                        valorPrimaCOP: Number(data.premiumAmountCOP) || prev.valorPrimaCOP,
+                        issueDate: data.issueDate || prev.issueDate,
+                        expiryDate: data.expiryDate || prev.expiryDate,
+                      }));
+                    } finally {
+                      setAiLoading(null);
+                    }
+                  }}
+                />
+              </label>
+            </div>
             <CreatableSelect
               label="Contrato"
               value={policyForm.contractId}
-              onChange={(v) => setPolicyForm({ ...policyForm, contractId: v })}
+              onChange={(v) => {
+                const ctr = contracts.find((c) => c.id === v);
+                setPolicyForm({
+                  ...policyForm,
+                  contractId: v,
+                  beneficiaryName: policyForm.beneficiaryName || ctr?.clientName || '',
+                });
+              }}
               options={contracts.map((c) => ({ id: c.id, name: `${c.contractNumber} — ${c.title}` }))}
               placeholder="Seleccionar contrato..."
               isClearable={true}
@@ -579,9 +623,27 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
               <CreatableSelect
                 label="Tipo de Amparo Legal"
                 value={policyForm.policyType}
-                onChange={(v) =>
-                  setPolicyForm({ ...policyForm, policyType: (v || 'cumplimiento') as ContractPolicyType })
-                }
+                onChange={(v) => {
+                  const nextType = (v || 'cumplimiento') as ContractPolicyType;
+                  const pctMap: Record<ContractPolicyType, number> = {
+                    seriedad: 10,
+                    cumplimiento: 20,
+                    buen_manejo_anticipo: 100,
+                    salarios_prestaciones: 10,
+                    estabilidad_obra: 20,
+                    calidad_servicio: 20,
+                    rce: 10,
+                  };
+                  const pct = pctMap[nextType] ?? 20;
+                  const ctr = contracts.find((c) => c.id === policyForm.contractId);
+                  const base = Number(ctr?.contractValueCOP) || 0;
+                  setPolicyForm({
+                    ...policyForm,
+                    policyType: nextType,
+                    porcentajeAmparo: pct,
+                    insuredAmountCOP: base > 0 ? Math.round(base * (pct / 100)) : policyForm.insuredAmountCOP,
+                  });
+                }}
                 options={Object.entries(POLICY_TYPE_LABELS).map(([k, lbl]) => ({ id: k, name: lbl }))}
                 placeholder="Amparo..."
                 allowCustomText={false}
@@ -619,6 +681,37 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
                 </datalist>
               </div>
               <div>
+                <label className="block text-xs font-bold text-slate-300 mb-1">Beneficiario / Entidad Asegurada</label>
+                <input
+                  type="text"
+                  value={policyForm.beneficiaryName || ''}
+                  onChange={(e) => setPolicyForm({ ...policyForm, beneficiaryName: e.target.value })}
+                  placeholder="Entidad contratante"
+                  className="w-full px-3 py-2 text-xs bg-[#262B38] rounded-xl text-white outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-300 mb-1">% de Amparo</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={policyForm.porcentajeAmparo ?? ''}
+                  placeholder="20"
+                  onChange={(e) => {
+                    const pct = Math.max(0, Math.min(100, Number(e.target.value) || 0));
+                    const ctr = contracts.find((c) => c.id === policyForm.contractId);
+                    const base = Number(ctr?.contractValueCOP) || 0;
+                    setPolicyForm({
+                      ...policyForm,
+                      porcentajeAmparo: pct,
+                      insuredAmountCOP: base > 0 ? Math.round(base * (pct / 100)) : policyForm.insuredAmountCOP,
+                    });
+                  }}
+                  className="w-full px-3 py-2 text-xs bg-[#262B38] rounded-xl text-right font-bold text-white outline-none"
+                />
+              </div>
+              <div>
                 <label className="block text-xs font-bold text-slate-300 mb-1">Valor Asegurado (COP)</label>
                 <input
                   type="text"
@@ -629,6 +722,28 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
                     setPolicyForm({ ...policyForm, insuredAmountCOP: parseCopInput(e.target.value) })
                   }
                   className="w-full px-3 py-2 text-xs bg-[#262B38] rounded-xl text-right font-bold text-white outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-300 mb-1">Valor Prima Pagada (COP)</label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={formatCopInput(policyForm.valorPrimaCOP)}
+                  placeholder="$ 0"
+                  onChange={(e) =>
+                    setPolicyForm({ ...policyForm, valorPrimaCOP: parseCopInput(e.target.value) })
+                  }
+                  className="w-full px-3 py-2 text-xs bg-[#262B38] rounded-xl text-right font-bold text-white outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-300 mb-1">Fecha de Expedición</label>
+                <input
+                  type="date"
+                  value={policyForm.issueDate || ''}
+                  onChange={(e) => setPolicyForm({ ...policyForm, issueDate: e.target.value })}
+                  className="w-full px-3 py-2 text-xs bg-[#262B38] rounded-xl text-white outline-none"
                 />
               </div>
               <div>
@@ -731,6 +846,27 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
                   value={formatCopInput(addendumForm.valueDeltaCOP)}
                   placeholder="$ 0"
                   onChange={(e) => setAddendumForm({ ...addendumForm, valueDeltaCOP: parseCopInput(e.target.value) })}
+                  className="w-full px-3 py-2 text-xs bg-[#262B38] rounded-xl text-right font-bold text-white outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-300 mb-1">Días Prórroga</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={addendumForm.diasProrroga || ''}
+                  placeholder="0"
+                  onChange={(e) => {
+                    const days = Math.max(0, Number(e.target.value) || 0);
+                    const ctr = contracts.find((c) => c.id === addendumForm.contractId);
+                    const base = ctr?.endDate ? new Date(`${ctr.endDate}T00:00:00`) : new Date();
+                    base.setDate(base.getDate() + days);
+                    setAddendumForm({
+                      ...addendumForm,
+                      diasProrroga: days,
+                      newEndDate: days > 0 ? base.toISOString().split('T')[0] : addendumForm.newEndDate,
+                    });
+                  }}
                   className="w-full px-3 py-2 text-xs bg-[#262B38] rounded-xl text-right font-bold text-white outline-none"
                 />
               </div>
