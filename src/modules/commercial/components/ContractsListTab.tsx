@@ -54,14 +54,14 @@ export const ContractsListTab: React.FC<ContractsListTabProps> = ({
         </div>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full table-fixed text-xs">
+          <table className="w-full min-w-[1120px] table-fixed text-xs">
             <colgroup>
-              <col className="w-[15%]" />
-              <col className="w-[23%]" />
-              <col className="w-[18%]" />
-              <col className="w-[15%]" />
-              <col className="w-[14%]" />
-              <col className="w-[15%]" />
+              <col className="w-[150px]" />
+              <col className="w-[240px]" />
+              <col className="w-[170px]" />
+              <col className="w-[180px]" />
+              <col className="w-[140px]" />
+              <col className="w-[240px]" />
             </colgroup>
             <thead>
               <tr className="bg-[#0B1E38] text-white">
@@ -129,7 +129,7 @@ export const ContractsListTab: React.FC<ContractsListTabProps> = ({
                     <div>Fin: {c.endDate}</div>
                   </td>
                   <td className="py-2.5 px-3 text-right">
-                    <div className="flex items-center justify-end gap-1 whitespace-nowrap">
+                    <div className="flex items-center justify-end gap-1.5 flex-wrap">
                       {onGeneratePolicies && (c.policies || []).length === 0 && (
                         <button
                           type="button"

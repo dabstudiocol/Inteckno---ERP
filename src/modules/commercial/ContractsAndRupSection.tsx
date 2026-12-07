@@ -338,11 +338,12 @@ export const ContractsAndRupSection: React.FC = () => {
       notify('warning', 'Campos Requeridos', 'Número de contrato, objeto y cliente son obligatorios.');
       return;
     }
-    if (!contractComplianceGate.allowed) {
+    const existingContract = editingContractId ? mergedContracts.find((c) => c.id === editingContractId) : undefined;
+    if (!contractComplianceGate.allowed && existingContract?.status === 'activo') {
       notify(
         'urgent',
         'Bloqueo SAGRILAFT / PTEE',
-        contractComplianceGate.reason || 'La contraparte requiere Debida Diligencia APROBADA y vigente.'
+        contractComplianceGate.reason || 'La contraparte requiere Debida Diligencia APROBADA y vigente para contratos activos.'
       );
       return;
     }
@@ -371,7 +372,6 @@ export const ContractsAndRupSection: React.FC = () => {
         ]
       : [];
 
-    const existingContract = editingContractId ? mergedContracts.find((c) => c.id === editingContractId) : undefined;
     const newContract: Contract = {
       ...(existingContract || {}),
       id: existingContract?.id || `CTR-${Date.now()}`,
@@ -1097,11 +1097,18 @@ export const ContractsAndRupSection: React.FC = () => {
                 ) : (
                   edmsDocs.map((d) => (
                     <div key={d.id} className="p-3 rounded-xl bg-[#262B38] flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <div>
-                        <div className="font-bold text-white">{d.tipo} • {d.codigo}</div>
-                        <div className="text-[11px] text-slate-400">{d.contratoId} • {d.fecha}</div>
+                      <div className="min-w-0 flex-1">
+                        <div className="font-bold text-white truncate">{d.tipo} • {d.codigo}</div>
+                        <div className="text-[11px] text-slate-400 flex items-center gap-2">
+                          <span>{d.contratoId} • {d.fecha}</span>
+                          {(d as any).nombreArchivo && (
+                            <span className="px-1.5 py-0.5 rounded bg-[#323846] text-[#38BDF8] text-[10px] truncate max-w-[160px]">
+                              {(d as any).nombreArchivo}
+                            </span>
+                          )}
+                        </div>
                       </div>
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-1.5 shrink-0">
                         {d.urlSoporte ? (
                           <a
                             href={d.urlSoporte}
