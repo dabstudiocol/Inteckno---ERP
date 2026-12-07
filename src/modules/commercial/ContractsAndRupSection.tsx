@@ -33,6 +33,7 @@ import {
   saveEdmsDocToCloud,
   deleteEdmsDocFromCloud,
   uploadContractSupportFile,
+  deleteContractSupportFile,
   buildStandardPoliciesForContract,
   buildInitialEdmsChecklistForContract,
   reconcilePoliciesOnContractEdit,
@@ -592,8 +593,12 @@ export const ContractsAndRupSection: React.FC = () => {
       } else if (deleteTarget.kind === 'poliza') {
         await deletePolicyFromCloud(deleteTarget.id);
       } else if (deleteTarget.kind === 'edms') {
+        const targetDoc = edmsDocs.find((d) => d.id === deleteTarget.id);
+        if (targetDoc?.urlSoporte) await deleteContractSupportFile(targetDoc.urlSoporte);
         await deleteEdmsDocFromCloud(deleteTarget.id);
       } else if (deleteTarget.kind === 'adenda') {
+        const targetLog = tenderLogs.find((l) => l.id === deleteTarget.id) as any;
+        if (targetLog?.urlSoporte) await deleteContractSupportFile(targetLog.urlSoporte);
         const nextList = tenderLogs.filter((l) => l.id !== deleteTarget.id);
         setTenderLogs(nextList);
         await saveTenderAddendumsToCloud(nextList, currentUser.id);
@@ -727,7 +732,13 @@ export const ContractsAndRupSection: React.FC = () => {
       notify('warning', 'Campos Requeridos', 'Selecciona oportunidad, código y título.');
       return;
     }
-    const nextItem: TenderAddendumLog = {
+    let urlSoporte = (logForm as any).urlSoporte || '';
+    let nombreArchivo = (logForm as any).nombreArchivo || '';
+    if ((logForm as any).pendingFile) {
+      urlSoporte = await uploadContractSupportFile(logForm.opportunityId || 'adendas', (logForm as any).pendingFile);
+      nombreArchivo = (logForm as any).pendingFile.name;
+    }
+    const nextItem: TenderAddendumLog & { urlSoporte?: string; nombreArchivo?: string } = {
       id: `TAD-${Date.now()}`,
       opportunityId: logForm.opportunityId,
       type: logForm.type,
@@ -737,6 +748,7 @@ export const ContractsAndRupSection: React.FC = () => {
       summary: logForm.summary.trim(),
       impactOnPriceOrDeadline: logForm.impactOnPriceOrDeadline.trim(),
       createdBy: currentUser.name,
+      ...(urlSoporte ? { urlSoporte, nombreArchivo } : {}),
     };
     const nextList = [nextItem, ...tenderLogs];
     setTenderLogs(nextList);

@@ -1,8 +1,8 @@
-import React from 'react';
-import { Building2, Save, MessageSquarePlus, Trash2 } from 'lucide-react';
+import React, { useState } from 'react';
+import { Building2, Save, MessageSquarePlus, Trash2, Sparkles } from 'lucide-react';
 import { CreatableSelect } from '../../../components/common/CreatableSelect';
 import { formatCOP } from '../../../core/services/trmService';
-import { evaluateRupRenewalAlert, formatCopInput, getNextColombiaRupRenewalDate, parseCopInput, uploadContractSupportFile } from '../../../core/services/contractService';
+import { evaluateRupRenewalAlert, extractLegalDocumentWithAI, formatCopInput, getNextColombiaRupRenewalDate, parseCopInput } from '../../../core/services/contractService';
 import { Opportunity, RupProfile, TenderAddendumLog } from '../../../types';
 
 interface RupAndConsortiumTabProps {
@@ -21,6 +21,7 @@ interface RupAndConsortiumTabProps {
     impactOnPriceOrDeadline: string;
     urlSoporte?: string;
     nombreArchivo?: string;
+    pendingFile?: File | null;
   };
   setLogForm: React.Dispatch<
     React.SetStateAction<{
@@ -33,6 +34,7 @@ interface RupAndConsortiumTabProps {
       impactOnPriceOrDeadline: string;
       urlSoporte?: string;
       nombreArchivo?: string;
+      pendingFile?: File | null;
     }>
   >;
   tenderLogs: TenderAddendumLog[];
@@ -52,6 +54,7 @@ export const RupAndConsortiumTab: React.FC<RupAndConsortiumTabProps> = ({
   onAddTenderLog,
   onDeleteTenderLog,
 }) => {
+  const [aiLoading, setAiLoading] = useState(false);
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
       <form onSubmit={onSaveRup} className="bg-[#1E222B] rounded-2xl p-5 space-y-4">
@@ -239,9 +242,29 @@ export const RupAndConsortiumTab: React.FC<RupAndConsortiumTabProps> = ({
           </div>
           <div>
             <label className="block text-xs font-bold text-slate-300 mb-1">Soporte Adenda (PDF / Foto)</label>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <label className="px-3 py-2 rounded-xl bg-[#262B38] hover:bg-[#323846] text-[#38BDF8] text-xs font-bold cursor-pointer">
-                <span>{logForm.nombreArchivo ? `Adjunto: ${logForm.nombreArchivo}` : 'Subir PDF o Foto'}</span>
+                <span>
+                  {logForm.pendingFile
+                    ? `Listo para subir: ${logForm.pendingFile.name}`
+                    : logForm.nombreArchivo
+                    ? `Adjunto: ${logForm.nombreArchivo}`
+                    : 'Seleccionar PDF o Foto'}
+                </span>
+                <input
+                  type="file"
+                  accept=".pdf,.png,.jpg,.jpeg,.webp"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    setLogForm((prev) => ({ ...prev, pendingFile: file, nombreArchivo: file.name }));
+                  }}
+                />
+              </label>
+              <label className="px-3 py-2 rounded-xl bg-[#262B38] hover:bg-[#323846] text-[#F97316] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer">
+                <Sparkles size={12} />
+                <span>{aiLoading ? 'Analizando...' : 'Autocompletar con IA'}</span>
                 <input
                   type="file"
                   accept=".pdf,.png,.jpg,.jpeg,.webp"
@@ -249,15 +272,28 @@ export const RupAndConsortiumTab: React.FC<RupAndConsortiumTabProps> = ({
                   onChange={async (e) => {
                     const file = e.target.files?.[0];
                     if (!file) return;
-                    const url = await uploadContractSupportFile(logForm.opportunityId || 'adendas', file);
-                    setLogForm((prev) => ({ ...prev, urlSoporte: url, nombreArchivo: file.name }));
+                    try {
+                      setAiLoading(true);
+                      const data = await extractLegalDocumentWithAI(file, 'adenda');
+                      setLogForm((prev) => ({
+                        ...prev,
+                        pendingFile: file,
+                        nombreArchivo: file.name,
+                        code: data.code || prev.code,
+                        type: (data.type === 'qa_aclaracion' ? 'qa_aclaracion' : prev.type) as TenderAddendumLog['type'],
+                        title: data.subject || prev.title,
+                        impactOnPriceOrDeadline: data.impactSummary || prev.impactOnPriceOrDeadline,
+                      }));
+                    } finally {
+                      setAiLoading(false);
+                    }
                   }}
                 />
               </label>
-              {logForm.nombreArchivo && (
+              {(logForm.pendingFile || logForm.nombreArchivo) && (
                 <button
                   type="button"
-                  onClick={() => setLogForm((prev) => ({ ...prev, urlSoporte: '', nombreArchivo: '' }))}
+                  onClick={() => setLogForm((prev) => ({ ...prev, pendingFile: null, urlSoporte: '', nombreArchivo: '' }))}
                   className="px-2.5 py-2 rounded-xl bg-[#262B38] hover:bg-rose-500/20 text-rose-400 text-xs font-bold cursor-pointer"
                 >
                   Quitar
