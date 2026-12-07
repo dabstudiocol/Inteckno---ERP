@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { useErp } from '../../core/storage/erpStore';
 import { EntityCommentsPanel } from '../../components/common/EntityCommentsPanel';
+import { ConfirmDeleteModal } from '../../components/common/ConfirmDeleteModal';
 import { subscribeComplianceDueDiligenceShared } from '../../core/storage/slices/cloudGranularSync';
 import { checkThirdPartyCompliance } from '../../core/services/complianceGateService';
 import { INTECKNO_COMPANY_INFO } from '../../core/config/intecknoCompanyInfo';
@@ -22,6 +23,7 @@ import {
   DEFAULT_RUP_PROFILE,
   subscribeToContractsCloud,
   saveContractToCloud,
+  deleteContractFromCloud,
   subscribeToPoliciesCloud,
   savePolicyToCloud,
   deletePolicyFromCloud,
@@ -29,6 +31,8 @@ import {
   saveAddendumToCloud,
   subscribeToEdmsDocsCloud,
   saveEdmsDocToCloud,
+  deleteEdmsDocFromCloud,
+  uploadContractSupportFile,
   buildStandardPoliciesForContract,
   buildInitialEdmsChecklistForContract,
   reconcilePoliciesOnContractEdit,
@@ -117,6 +121,12 @@ export const ContractsAndRupSection: React.FC = () => {
   const [liveTerceros, setLiveTerceros] = useState<any[]>([]);
   const [editingContractId, setEditingContractId] = useState<string | null>(null);
   const [editingPolicyId, setEditingPolicyId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{
+    kind: 'contrato' | 'poliza' | 'edms';
+    id: string;
+    label: string;
+  } | null>(null);
+  const [uploadingEdmsId, setUploadingEdmsId] = useState<string | null>(null);
   const [isEdmsModalOpen, setIsEdmsModalOpen] = useState(false);
   const [edmsForm, setEdmsForm] = useState<{
     contratoId: string;
@@ -566,9 +576,29 @@ export const ContractsAndRupSection: React.FC = () => {
     setIsPolicyModalOpen(true);
   };
 
-  const handleDeletePolicy = async (pol: PolicyRowWithAlert) => {
-    await deletePolicyFromCloud(pol.id);
-    notify('success', 'Póliza Eliminada', `Póliza ${pol.policyNumber} eliminada de Firestore V3.`);
+  const handleDeletePolicy = (pol: PolicyRowWithAlert) => {
+    setDeleteTarget({
+      kind: 'poliza',
+      id: pol.id,
+      label: `Póliza ${pol.policyNumber} (${POLICY_TYPE_LABELS[pol.policyType]})`,
+    });
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    try {
+      if (deleteTarget.kind === 'contrato') {
+        await deleteContractFromCloud(deleteTarget.id);
+      } else if (deleteTarget.kind === 'poliza') {
+        await deletePolicyFromCloud(deleteTarget.id);
+      } else if (deleteTarget.kind === 'edms') {
+        await deleteEdmsDocFromCloud(deleteTarget.id);
+      }
+      notify('success', 'Registro Eliminado', `${deleteTarget.label} eliminado de Firestore V3.`);
+      setDeleteTarget(null);
+    } catch (err: any) {
+      notify('urgent', 'Error al eliminar', err?.message || 'No se pudo eliminar el registro.');
+    }
   };
 
   const handleGenerateStandardPolicies = async (contract: Contract) => {
@@ -857,6 +887,13 @@ export const ContractsAndRupSection: React.FC = () => {
             setEdmsForm((p) => ({ ...p, contratoId: c.id }));
             setIsEdmsModalOpen(true);
           }}
+          onDeleteContract={(c) =>
+            setDeleteTarget({
+              kind: 'contrato',
+              id: c.id,
+              label: `Contrato ${c.contractNumber} (${c.policies?.length || 0} pólizas, ${c.addendums?.length || 0} otrosíes)`,
+            })
+          }
           navigateWithContext={navigateWithContext}
         />
       )}
@@ -964,47 +1001,90 @@ export const ContractsAndRupSection: React.FC = () => {
                 }}
                 className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-[#161920] p-4 rounded-xl"
               >
-                <select
-                  value={edmsForm.contratoId}
-                  onChange={(e) => setEdmsForm({ ...edmsForm, contratoId: e.target.value })}
-                  className="px-3 py-2 rounded-xl bg-[#262B38] text-white text-xs outline-none"
-                >
-                  <option value="">Seleccionar contrato...</option>
-                  {mergedContracts.map((c) => (
-                    <option key={c.id} value={c.id}>{c.contractNumber} — {c.clientName}</option>
-                  ))}
-                </select>
-                <select
-                  value={edmsForm.tipo}
-                  onChange={(e) => setEdmsForm({ ...edmsForm, tipo: e.target.value as EdmsContractDocument['tipo'] })}
-                  className="px-3 py-2 rounded-xl bg-[#262B38] text-white text-xs outline-none"
-                >
-                  <option value="Minuta Contractual">Minuta Contractual</option>
-                  <option value="Acta de Inicio">Acta de Inicio</option>
-                  <option value="Carátula Póliza">Carátula Póliza</option>
-                  <option value="Otrosí Firmado">Otrosí Firmado</option>
-                  <option value="Acta de Liquidación">Acta de Liquidación</option>
-                </select>
-                <input
-                  type="text"
-                  value={edmsForm.codigo}
-                  onChange={(e) => setEdmsForm({ ...edmsForm, codigo: e.target.value })}
-                  placeholder="Código / Radicado (ej. MIN-2026-01)"
-                  className="px-3 py-2 rounded-xl bg-[#262B38] text-white text-xs outline-none"
-                />
-                <input
-                  type="date"
-                  value={edmsForm.fecha}
-                  onChange={(e) => setEdmsForm({ ...edmsForm, fecha: e.target.value })}
-                  className="px-3 py-2 rounded-xl bg-[#262B38] text-white text-xs outline-none"
-                />
-                <input
-                  type="text"
-                  value={edmsForm.urlSoporte}
-                  onChange={(e) => setEdmsForm({ ...edmsForm, urlSoporte: e.target.value })}
-                  placeholder="Enlace o ruta de soporte (opcional)"
-                  className="sm:col-span-2 px-3 py-2 rounded-xl bg-[#262B38] text-white text-xs outline-none"
-                />
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-300 mb-1">Contrato</label>
+                  <select
+                    value={edmsForm.contratoId}
+                    onChange={(e) => setEdmsForm({ ...edmsForm, contratoId: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-[#262B38] text-white text-xs outline-none"
+                  >
+                    <option value="">Seleccionar contrato...</option>
+                    {mergedContracts.map((c) => (
+                      <option key={c.id} value={c.id}>{c.contractNumber} — {c.clientName}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-300 mb-1">Tipo de Documento EDMS</label>
+                  <select
+                    value={edmsForm.tipo}
+                    onChange={(e) => setEdmsForm({ ...edmsForm, tipo: e.target.value as EdmsContractDocument['tipo'] })}
+                    className="w-full px-3 py-2 rounded-xl bg-[#262B38] text-white text-xs outline-none"
+                  >
+                    <option value="Minuta Contractual">Minuta Contractual</option>
+                    <option value="Acta de Inicio">Acta de Inicio</option>
+                    <option value="Carátula Póliza de Cumplimiento">Carátula Póliza de Cumplimiento</option>
+                    <option value="Carátula Póliza de Salarios">Carátula Póliza de Salarios</option>
+                    <option value="Carátula Póliza de Estabilidad">Carátula Póliza de Estabilidad</option>
+                    <option value="Póliza RCE">Póliza RCE</option>
+                    <option value="RUT / Cámara de Comercio">RUT / Cámara de Comercio</option>
+                    <option value="Otrosí Firmado">Otrosí Firmado</option>
+                    <option value="Acta de Liquidación">Acta de Liquidación</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-300 mb-1">Código / Radicado</label>
+                  <input
+                    type="text"
+                    value={edmsForm.codigo}
+                    onChange={(e) => setEdmsForm({ ...edmsForm, codigo: e.target.value })}
+                    placeholder="Código / Radicado (ej. MIN-2026-01)"
+                    className="w-full px-3 py-2 rounded-xl bg-[#262B38] text-white text-xs outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-300 mb-1">Fecha Documento</label>
+                  <input
+                    type="date"
+                    value={edmsForm.fecha}
+                    onChange={(e) => setEdmsForm({ ...edmsForm, fecha: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-[#262B38] text-white text-xs outline-none"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-[11px] font-bold text-slate-300 mb-1">Enlace o Soporte (PDF / Foto)</label>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={edmsForm.urlSoporte}
+                      onChange={(e) => setEdmsForm({ ...edmsForm, urlSoporte: e.target.value })}
+                      placeholder="URL o sube un archivo PDF / imagen..."
+                      className="flex-1 px-3 py-2 rounded-xl bg-[#262B38] text-white text-xs outline-none"
+                    />
+                    <label className="px-3 py-2 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white text-xs font-bold cursor-pointer shrink-0">
+                      <span>{uploadingEdmsId === 'form' ? 'Subiendo...' : 'Subir Archivo (PDF / Foto)'}</span>
+                      <input
+                        type="file"
+                        accept=".pdf,.png,.jpg,.jpeg,.webp"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          try {
+                            setUploadingEdmsId('form');
+                            const url = await uploadContractSupportFile(edmsForm.contratoId || 'general', file);
+                            setEdmsForm((p) => ({ ...p, urlSoporte: url, estado: 'aprobado' }));
+                            notify('success', 'Archivo cargado', `${file.name} subido a Firebase Storage.`);
+                          } catch (err: any) {
+                            notify('urgent', 'Error al subir archivo', err?.message || 'No se pudo subir el archivo.');
+                          } finally {
+                            setUploadingEdmsId(null);
+                          }
+                        }}
+                      />
+                    </label>
+                  </div>
+                </div>
                 <div className="sm:col-span-2 flex justify-end">
                   <button type="submit" className="px-4 py-2 rounded-xl bg-[#F97316] hover:bg-[#EA580C] text-white text-xs font-bold cursor-pointer">
                     Registrar en Custodia EDMS
@@ -1016,12 +1096,63 @@ export const ContractsAndRupSection: React.FC = () => {
                   <div className="text-xs text-slate-400 text-center py-4">No hay documentos en custodia EDMS aún.</div>
                 ) : (
                   edmsDocs.map((d) => (
-                    <div key={d.id} className="p-3 rounded-xl bg-[#262B38] flex items-center justify-between text-xs">
+                    <div key={d.id} className="p-3 rounded-xl bg-[#262B38] flex flex-wrap items-center justify-between gap-2 text-xs">
                       <div>
                         <div className="font-bold text-white">{d.tipo} • {d.codigo}</div>
                         <div className="text-[11px] text-slate-400">{d.contratoId} • {d.fecha}</div>
                       </div>
-                      <span className="px-2 py-0.5 rounded-full bg-[#323846] text-[#38BDF8] text-[10px] font-bold uppercase">{d.estado}</span>
+                      <div className="flex items-center gap-1.5">
+                        {d.urlSoporte ? (
+                          <a
+                            href={d.urlSoporte}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="px-2 py-1 rounded-lg bg-[#323846] text-[#38BDF8] text-[10px] font-bold"
+                          >
+                            Ver / Descargar
+                          </a>
+                        ) : (
+                          <label className="px-2 py-1 rounded-lg bg-[#0284C7] text-white text-[10px] font-bold cursor-pointer">
+                            <span>{uploadingEdmsId === d.id ? 'Subiendo...' : 'Subir Archivo'}</span>
+                            <input
+                              type="file"
+                              accept=".pdf,.png,.jpg,.jpeg,.webp"
+                              className="hidden"
+                              onChange={async (e) => {
+                                const file = e.target.files?.[0];
+                                if (!file) return;
+                                try {
+                                  setUploadingEdmsId(d.id);
+                                  const url = await uploadContractSupportFile(d.contratoId, file);
+                                  await saveEdmsDocToCloud({ ...d, urlSoporte: url, estado: 'aprobado' });
+                                  notify('success', 'Soporte adjuntado', `${file.name} vinculado a ${d.tipo}.`);
+                                } catch (err: any) {
+                                  notify('urgent', 'Error al subir', err?.message || 'No se pudo subir el archivo.');
+                                } finally {
+                                  setUploadingEdmsId(null);
+                                }
+                              }}
+                            />
+                          </label>
+                        )}
+                        <select
+                          value={d.estado}
+                          onChange={(e) => void saveEdmsDocToCloud({ ...d, estado: e.target.value as EdmsContractDocument['estado'] })}
+                          aria-label="Estado documento EDMS"
+                          className="px-2 py-1 rounded-lg bg-[#323846] text-white text-[10px] font-bold outline-none"
+                        >
+                          <option value="pendiente">Pendiente</option>
+                          <option value="radicado">Radicado</option>
+                          <option value="aprobado">Aprobado</option>
+                        </select>
+                        <button
+                          type="button"
+                          onClick={() => setDeleteTarget({ kind: 'edms', id: d.id, label: `${d.tipo} (${d.codigo})` })}
+                          className="px-2 py-1 rounded-lg bg-[#323846] hover:bg-rose-500/20 text-rose-400 text-[10px] font-bold cursor-pointer"
+                        >
+                          Eliminar
+                        </button>
+                      </div>
                     </div>
                   ))
                 )}
@@ -1083,6 +1214,16 @@ export const ContractsAndRupSection: React.FC = () => {
           </div>
         </div>
       )}
+      <ConfirmDeleteModal
+        isOpen={Boolean(deleteTarget)}
+        title="Confirmar Eliminación"
+        itemName={deleteTarget?.label}
+        description="Esta acción eliminará el registro permanentemente de Cloud Firestore V3."
+        requireConfirmWord={true}
+        onConfirm={() => void handleConfirmDelete()}
+        onCancel={() => setDeleteTarget(null)}
+        onClose={() => setDeleteTarget(null)}
+      />
     </div>
   );
 };

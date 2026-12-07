@@ -1,14 +1,14 @@
 import React from 'react';
-import { ArrowUpRight, MessageSquarePlus, FolderOpen, CheckCircle2, PauseCircle, Archive, Edit3, ShieldPlus } from 'lucide-react';
+import { ArrowUpRight, MessageSquarePlus, FolderOpen, CheckCircle2, PauseCircle, Archive, Edit3, ShieldPlus, Trash2 } from 'lucide-react';
 import { CONTRACT_MODALITY_LABELS } from '../../../core/services/contractService';
 import { formatCOP } from '../../../core/services/trmService';
 import { Contract, UserRole } from '../../../types';
 
 const STATUS_BADGE: Record<Contract['status'], string> = {
-  borrador: 'bg-slate-100 text-slate-700 border-slate-300',
-  activo: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-  suspendido: 'bg-amber-50 text-amber-800 border-amber-200',
-  liquidado: 'bg-sky-50 text-[#00668F] border-sky-200',
+  borrador: 'bg-[#262B38] text-slate-300',
+  activo: 'bg-emerald-500/20 text-emerald-300',
+  suspendido: 'bg-amber-500/20 text-amber-300',
+  liquidado: 'bg-sky-500/20 text-[#38BDF8]',
 };
 
 const AUTHORIZED_CONTRACT_TRANSITION_ROLES: UserRole[] = [
@@ -28,6 +28,7 @@ interface ContractsListTabProps {
   onGeneratePolicies?: (contract: Contract) => void;
   onOpenAddendum?: (contract: Contract) => void;
   onOpenEdms?: (contract: Contract) => void;
+  onDeleteContract?: (contract: Contract) => void;
   navigateWithContext: (targetModule: string, action: string, data?: any) => void;
 }
 
@@ -40,6 +41,7 @@ export const ContractsListTab: React.FC<ContractsListTabProps> = ({
   onGeneratePolicies,
   onOpenAddendum,
   onOpenEdms,
+  onDeleteContract,
   navigateWithContext,
 }) => {
   const canTransition = AUTHORIZED_CONTRACT_TRANSITION_ROLES.includes(currentUserRole);
@@ -77,7 +79,7 @@ export const ContractsListTab: React.FC<ContractsListTabProps> = ({
                   <td className="py-2.5 px-3">
                     <div className="font-mono font-bold text-[#00668F]">{c.contractNumber}</div>
                     <span
-                      className={`inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${
+                      className={`inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
                         STATUS_BADGE[c.status] || STATUS_BADGE.borrador
                       }`}
                     >
@@ -102,7 +104,7 @@ export const ContractsListTab: React.FC<ContractsListTabProps> = ({
                     <div className="font-semibold text-[#0B1E38]">{CONTRACT_MODALITY_LABELS[c.modality]}</div>
                     {c.isConsortium && (
                       <div className="mt-0.5 space-y-0.5">
-                        <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 text-[#00668F] border border-sky-200">
+                        <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#262B38] text-[#38BDF8]">
                           Consorcio {c.intecknoParticipationPct}% ({c.consortiumMembers?.length || 1} miembros)
                         </span>
                         {c.consortiumNit && (
@@ -127,36 +129,42 @@ export const ContractsListTab: React.FC<ContractsListTabProps> = ({
                     <div>Fin: {c.endDate}</div>
                   </td>
                   <td className="py-2.5 px-3 text-right">
-                    <div className="flex items-center justify-end gap-1 flex-wrap">
+                    <div className="flex items-center justify-end gap-1 whitespace-nowrap">
+                      {onGeneratePolicies && (c.policies || []).length === 0 && (
+                        <button
+                          type="button"
+                          onClick={() => onGeneratePolicies(c)}
+                          className="px-2 py-1 rounded-lg bg-[#F97316] hover:bg-[#EA580C] text-white text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
+                        >
+                          <ShieldPlus size={11} />
+                          <span>Autogenerar Pólizas y EDMS</span>
+                        </button>
+                      )}
                       {onEditContract && (
                         <button
                           type="button"
                           onClick={() => onEditContract(c)}
-                          className="px-2 py-1 rounded-lg bg-[#262B38] hover:bg-[#323846] text-slate-200 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                          className="px-2 py-1 rounded-lg bg-[#262B38] hover:bg-[#323846] text-slate-200 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
                         >
                           <Edit3 size={11} />
                           <span>Editar</span>
                         </button>
                       )}
-                      {onGeneratePolicies && (
+                      {onGeneratePolicies && (c.policies || []).length > 0 && (
                         <button
                           type="button"
                           onClick={() => onGeneratePolicies(c)}
-                          className={`px-2 py-1 rounded-lg text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer ${
-                            (c.policies || []).length === 0
-                              ? 'bg-[#F97316] hover:bg-[#EA580C] text-white'
-                              : 'bg-[#262B38] hover:bg-[#323846] text-[#F97316]'
-                          }`}
+                          className="px-2 py-1 rounded-lg bg-[#262B38] hover:bg-[#323846] text-[#F97316] text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
                         >
                           <ShieldPlus size={11} />
-                          <span>{(c.policies || []).length === 0 ? 'Autogenerar Pólizas y Checklist EDMS' : 'Pólizas'}</span>
+                          <span>Pólizas</span>
                         </button>
                       )}
                       {onOpenAddendum && (
                         <button
                           type="button"
                           onClick={() => onOpenAddendum(c)}
-                          className="px-2 py-1 rounded-lg bg-[#262B38] hover:bg-[#323846] text-[#38BDF8] text-[10px] font-bold cursor-pointer"
+                          className="px-2 py-1 rounded-lg bg-[#262B38] hover:bg-[#323846] text-[#38BDF8] text-[10px] font-bold cursor-pointer shrink-0"
                         >
                           Otrosí
                         </button>
@@ -165,50 +173,36 @@ export const ContractsListTab: React.FC<ContractsListTabProps> = ({
                         <button
                           type="button"
                           onClick={() => onOpenEdms(c)}
-                          className="px-2 py-1 rounded-lg bg-[#262B38] hover:bg-[#323846] text-slate-200 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                          className="px-2 py-1 rounded-lg bg-[#262B38] hover:bg-[#323846] text-slate-200 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
                         >
                           <FolderOpen size={11} />
                           <span>EDMS</span>
                         </button>
                       )}
-                      {canTransition && (c.status === 'borrador' || c.status === 'suspendido') && (
+                      {canTransition && (
+                        <select
+                          value={c.status}
+                          onChange={(e) => onTransitionStatus(c, e.target.value as Contract['status'])}
+                          aria-label="Estado del contrato"
+                          className="px-2 py-1 rounded-lg bg-[#262B38] text-slate-200 text-[10px] font-bold outline-none cursor-pointer shrink-0"
+                        >
+                          <option value="borrador">Borrador</option>
+                          <option value="activo">Activo</option>
+                          <option value="suspendido">Suspendido</option>
+                          <option value="liquidado">Liquidado</option>
+                        </select>
+                      )}
+                      {onDeleteContract && (
                         <button
                           type="button"
-                          onClick={() => onTransitionStatus(c, 'activo')}
-                          className="px-2 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                          onClick={() => onDeleteContract(c)}
+                          className="px-2 py-1 rounded-lg bg-[#262B38] hover:bg-rose-500/20 text-rose-400 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
+                          title="Eliminar contrato"
                         >
-                          <CheckCircle2 size={11} />
-                          <span>Activar</span>
+                          <Trash2 size={11} />
+                          <span>Eliminar</span>
                         </button>
                       )}
-                      {canTransition && c.status === 'activo' && (
-                        <button
-                          type="button"
-                          onClick={() => onTransitionStatus(c, 'suspendido')}
-                          className="px-2 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer"
-                        >
-                          <PauseCircle size={11} />
-                          <span>Suspender</span>
-                        </button>
-                      )}
-                      {canTransition && (c.status === 'activo' || c.status === 'suspendido' || c.status === 'borrador') && (
-                        <button
-                          type="button"
-                          onClick={() => onTransitionStatus(c, 'liquidado')}
-                          className="px-2 py-1 rounded-lg bg-[#262B38] hover:bg-[#323846] text-slate-300 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer"
-                        >
-                          <Archive size={11} />
-                          <span>Liquidar</span>
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => onOpenComments(c)}
-                        className="p-1 rounded-lg bg-[#262B38] hover:bg-[#323846] text-[#38BDF8] cursor-pointer"
-                        title="Comentarios y Bitácora"
-                      >
-                        <MessageSquarePlus size={12} />
-                      </button>
                     </div>
                   </td>
                 </tr>

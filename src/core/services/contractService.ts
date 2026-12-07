@@ -7,7 +7,8 @@
  */
 
 import { collection, deleteDoc, doc, getDoc, onSnapshot, setDoc, Unsubscribe } from 'firebase/firestore';
-import { getFirebaseDb } from './firebaseClient';
+import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
+import { getFirebaseDb, getFirebaseStorage } from './firebaseClient';
 import { COLECCIONES_V3 } from './spanishSchemaV3';
 import {
   loadGranularCollection,
@@ -43,7 +44,7 @@ export interface EdmsContractDocument {
     | 'Acta de Liquidación';
   codigo: string;
   fecha: string;
-  estado: 'vigente' | 'pendiente' | 'archivado';
+  estado: 'pendiente' | 'radicado' | 'aprobado' | 'vigente' | 'archivado';
   urlSoporte?: string;
   notas?: string;
   creadoEn: string;
@@ -216,6 +217,38 @@ export async function deletePolicyFromCloud(policyId: string): Promise<boolean> 
   if (!db) return false;
   await deleteDoc(doc(db, COLECCIONES_V3.polizas, policyId));
   return true;
+}
+
+export async function deleteAddendumFromCloud(addendumId: string): Promise<boolean> {
+  const db = getFirebaseDb();
+  if (!db) return false;
+  await deleteDoc(doc(db, COLECCIONES_V3.otrosies, addendumId));
+  return true;
+}
+
+export async function deleteEdmsDocFromCloud(docId: string): Promise<boolean> {
+  const db = getFirebaseDb();
+  if (!db) return false;
+  await deleteDoc(doc(db, COLECCIONES_V3.documentosEdms, docId));
+  return true;
+}
+
+export async function uploadContractSupportFile(contratoId: string, file: File): Promise<string> {
+  const allowedExt = /\.(pdf|png|jpe?g|webp)$/i;
+  if (!allowedExt.test(file.name)) {
+    throw new Error('Formato no permitido. Solo se aceptan PDF, PNG, JPG, JPEG o WEBP.');
+  }
+  if (file.size > 15 * 1024 * 1024) {
+    throw new Error('El archivo supera el tamaño máximo de 15 MB.');
+  }
+  const storage = getFirebaseStorage();
+  if (!storage) {
+    throw new Error('Firebase Storage no está inicializado.');
+  }
+  const safeName = file.name.replace(/[^a-zA-Z0-9._-]+/g, '_');
+  const storageRef = ref(storage, `contratos_edms/${contratoId || 'general'}/${Date.now()}_${safeName}`);
+  await uploadBytes(storageRef, file);
+  return getDownloadURL(storageRef);
 }
 
 const addMonthsToIso = (isoDate: string, months: number): string => {

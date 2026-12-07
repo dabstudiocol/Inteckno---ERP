@@ -48,41 +48,41 @@ export const RupAndConsortiumTab: React.FC<RupAndConsortiumTabProps> = ({
 }) => {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-      <form onSubmit={onSaveRup} className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
-        <h3 className="text-sm font-extrabold text-[#0B1E38] flex items-center gap-2">
-          <Building2 size={16} className="text-[#00668F]" />
+      <form onSubmit={onSaveRup} className="bg-[#1E222B] rounded-2xl p-5 space-y-4">
+        <h3 className="text-sm font-extrabold text-white flex items-center gap-2">
+          <Building2 size={16} className="text-[#38BDF8]" />
           <span>Control de Cupo RUP / K Residual de Contratación</span>
         </h3>
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs font-bold text-[#0B1E38] mb-1">Número RUP</label>
+            <label className="block text-xs font-bold text-slate-300 mb-1">Número RUP</label>
             <input
               type="text"
               value={rupProfile.rupNumber}
               onChange={(e) => setRupProfile({ ...rupProfile, rupNumber: e.target.value })}
               placeholder="Ej. RUP-004512"
-              className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl font-mono text-[#0B1E38]"
+              className="w-full px-3 py-2 text-xs bg-[#262B38] rounded-xl font-mono text-white outline-none"
             />
           </div>
           <div>
-            <label className="block text-xs font-bold text-[#0B1E38] mb-1">Fecha Renovación RUP</label>
+            <label className="block text-xs font-bold text-slate-300 mb-1">Fecha Renovación RUP</label>
             <input
               type="date"
               value={rupProfile.rupRenewalDate}
               onChange={(e) => setRupProfile({ ...rupProfile, rupRenewalDate: e.target.value })}
-              className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl text-[#0B1E38]"
+              className="w-full px-3 py-2 text-xs bg-[#262B38] rounded-xl text-white outline-none"
             />
             <button
               type="button"
               onClick={() => setRupProfile({ ...rupProfile, rupRenewalDate: getNextColombiaRupRenewalDate() })}
-              className="mt-1 text-[10px] font-bold text-[#0284C7] hover:underline cursor-pointer"
+              className="mt-1 text-[10px] font-bold text-[#38BDF8] hover:underline cursor-pointer"
             >
               Usar fecha legal (5° día hábil de abril)
             </button>
           </div>
         </div>
         <div>
-          <label className="block text-xs font-bold text-[#0B1E38] mb-1">
+          <label className="block text-xs font-bold text-slate-300 mb-1">
             Capacidad Máxima de Contratación K (COP)
           </label>
           <input
@@ -93,7 +93,7 @@ export const RupAndConsortiumTab: React.FC<RupAndConsortiumTabProps> = ({
             onChange={(e) =>
               setRupProfile({ ...rupProfile, kMaxContractingCOP: Math.max(0, Number(e.target.value) || 0) })
             }
-            className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl font-bold text-right text-[#0B1E38]"
+            className="w-full px-3 py-2 text-xs bg-[#262B38] rounded-xl font-bold text-right text-white outline-none"
           />
           <div className="flex items-center justify-between mt-1">
             <div className="flex gap-1.5">
@@ -122,14 +122,14 @@ export const RupAndConsortiumTab: React.FC<RupAndConsortiumTabProps> = ({
             </div>
           </div>
         </div>
-        <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
+        <div className="p-3 rounded-xl bg-[#161920] text-xs space-y-1">
           <div className="flex justify-between">
-            <span className="text-slate-600">Contratos Activos (ponderado % Consorcio):</span>
-            <strong className="text-[#0B1E38]">{formatCOP(rupSummary.committedCOP)}</strong>
+            <span className="text-slate-400">Contratos Activos (ponderado % Consorcio):</span>
+            <strong className="text-white">{formatCOP(rupSummary.committedCOP)}</strong>
           </div>
           <div className="flex justify-between">
-            <span className="text-slate-600">K Residual Disponible:</span>
-            <strong className="text-emerald-700">{formatCOP(rupSummary.kResidualCOP)}</strong>
+            <span className="text-slate-400">K Residual Disponible:</span>
+            <strong className="text-emerald-400">{formatCOP(rupSummary.kResidualCOP)}</strong>
           </div>
           {(() => {
             const kMax = Number(rupProfile.kMaxContractingCOP) || 0;
@@ -166,9 +166,9 @@ export const RupAndConsortiumTab: React.FC<RupAndConsortiumTabProps> = ({
         </div>
       </form>
 
-      <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
-        <h3 className="text-sm font-extrabold text-[#0B1E38] flex items-center gap-2">
-          <MessageSquarePlus size={16} className="text-[#00668F]" />
+      <div className="bg-[#1E222B] rounded-2xl p-5 space-y-4">
+        <h3 className="text-sm font-extrabold text-white flex items-center gap-2">
+          <MessageSquarePlus size={16} className="text-[#38BDF8]" />
           <span>Bitácora de Adendas y Q&A en Licitaciones</span>
         </h3>
         <form onSubmit={onAddTenderLog} className="space-y-3">
@@ -181,54 +181,66 @@ export const RupAndConsortiumTab: React.FC<RupAndConsortiumTabProps> = ({
             isClearable={true}
           />
           <div className="grid grid-cols-2 gap-3">
-            <CreatableSelect
-              value={logForm.type}
-              onChange={(v) => setLogForm({ ...logForm, type: (v || 'adenda') as TenderAddendumLog['type'] })}
-              options={[
-                { id: 'adenda', name: 'Adenda Oficial' },
-                { id: 'qa_aclaracion', name: 'Q&A / Aclaración Pliego' },
-              ]}
-              placeholder="Tipo..."
-              allowCustomText={false}
-            />
+            <div>
+              <label className="block text-xs font-bold text-slate-300 mb-1">Tipo de Adenda</label>
+              <CreatableSelect
+                value={logForm.type}
+                onChange={(v) => setLogForm({ ...logForm, type: (v || 'adenda') as TenderAddendumLog['type'] })}
+                options={[
+                  { id: 'adenda', name: 'Adenda Oficial' },
+                  { id: 'qa_aclaracion', name: 'Q&A / Aclaración Pliego' },
+                ]}
+                placeholder="Tipo..."
+                allowCustomText={false}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-300 mb-1">Código Adenda</label>
+              <input
+                type="text"
+                value={logForm.code}
+                onChange={(e) => setLogForm({ ...logForm, code: e.target.value })}
+                placeholder="Ej. ADENDA-01 / QA-04"
+                className="w-full px-3 py-2 text-xs bg-[#262B38] rounded-xl font-mono text-white outline-none"
+                required
+              />
+            </div>
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-300 mb-1">Asunto</label>
             <input
               type="text"
-              value={logForm.code}
-              onChange={(e) => setLogForm({ ...logForm, code: e.target.value })}
-              placeholder="Ej. ADENDA-01 / QA-04"
-              className="px-3 py-2 text-xs border border-slate-300 rounded-xl font-mono text-[#0B1E38]"
+              value={logForm.title}
+              onChange={(e) => setLogForm({ ...logForm, title: e.target.value })}
+              placeholder="Asunto o pregunta clave"
+              className="w-full px-3 py-2 text-xs bg-[#262B38] rounded-xl text-white outline-none"
               required
             />
           </div>
-          <input
-            type="text"
-            value={logForm.title}
-            onChange={(e) => setLogForm({ ...logForm, title: e.target.value })}
-            placeholder="Asunto o pregunta clave"
-            className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl text-[#0B1E38]"
-            required
-          />
-          <input
-            type="text"
-            value={logForm.impactOnPriceOrDeadline}
-            onChange={(e) => setLogForm({ ...logForm, impactOnPriceOrDeadline: e.target.value })}
-            placeholder="Impacto en precio o fecha de cierre (opcional)"
-            className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl text-[#0B1E38]"
-          />
+          <div>
+            <label className="block text-xs font-bold text-slate-300 mb-1">Impacto</label>
+            <input
+              type="text"
+              value={logForm.impactOnPriceOrDeadline}
+              onChange={(e) => setLogForm({ ...logForm, impactOnPriceOrDeadline: e.target.value })}
+              placeholder="Impacto en precio o fecha de cierre (opcional)"
+              className="w-full px-3 py-2 text-xs bg-[#262B38] rounded-xl text-white outline-none"
+            />
+          </div>
           <button
             type="submit"
-            className="w-full py-2 rounded-xl bg-[#0B1E38] hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
+            className="w-full py-2 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white text-xs font-bold cursor-pointer"
           >
             Registrar en Bitácora
           </button>
         </form>
-        <div className="max-h-44 overflow-y-auto space-y-2 pt-2 border-t border-slate-100">
+        <div className="max-h-44 overflow-y-auto space-y-2 pt-2">
           {tenderLogs.map((l) => (
-            <div key={l.id} className="p-2.5 rounded-xl bg-slate-50 text-xs">
-              <div className="font-bold text-[#0B1E38]">
+            <div key={l.id} className="p-2.5 rounded-xl bg-[#262B38] text-xs">
+              <div className="font-bold text-white">
                 {l.code} • {l.title}
               </div>
-              <div className="text-[11px] text-slate-600">
+              <div className="text-[11px] text-slate-400">
                 {l.date} • {l.impactOnPriceOrDeadline || 'Sin impacto registrado'}
               </div>
             </div>
