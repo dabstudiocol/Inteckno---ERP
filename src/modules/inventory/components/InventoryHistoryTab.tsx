@@ -320,8 +320,8 @@ export const InventoryHistoryTab: React.FC<InventoryHistoryTabProps> = ({
                       : 'En Campo'}
                   </span>
                 </td>
-                <td className="p-3 text-right font-mono font-bold text-gray-900">
-                  <div>${rem.totalConsumedValueUSD.toLocaleString()} USD</div>
+                <td className="p-3 text-right font-mono font-bold text-[#F8FAFC]">
+                  <div>{formatCOP(Number(rem.totalConsumedValueUSD || 0))}</div>
                   <div className="flex items-center justify-end gap-1.5 mt-0.5">
                     {rem.recipientSignatureUrl && (
                       <span className="text-[10px] text-emerald-600 font-sans font-medium inline-flex items-center gap-0.5" title={`Firma Salida: ${rem.recipientSignerName || 'Receptor'}`}>

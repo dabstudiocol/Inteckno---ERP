@@ -102,7 +102,10 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={onOpenConfig}
+              onClick={() => {
+                onClose();
+                onOpenConfig();
+              }}
               className="px-2.5 py-1.5 rounded-xl bg-[#262B38] hover:bg-[#323846] text-slate-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
               title="Configurar bodegas, categorías y unidades"
             >

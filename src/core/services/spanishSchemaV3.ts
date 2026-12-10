@@ -27,6 +27,7 @@ export const COLECCIONES_V3 = {
   movimientosKardex: 'movimientos_kardex',
   trasladosBodega: 'traslados_bodega',
   cuarentenaCalidad: 'cuarentena_calidad',
+  evaluacionesProveedores: 'evaluaciones_proveedores',
   requisiciones: 'requisiciones',
   ordenesCompra: 'ordenes_compra',
   remisiones: 'remisiones',

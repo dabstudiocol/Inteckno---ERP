@@ -98,7 +98,7 @@ export const Sprint14LogisticsPanel: React.FC<{ onOpenSettings?: () => void }> =
     });
     const u2 = subscribeGranularCollection<WarehouseTransfer>(COLECCIONES_V3.trasladosBodega, setTransfers);
     const u3 = subscribeGranularCollection<OemImportShipment>('import_shipments', setShipments);
-    const u4 = subscribeGranularCollection<SupplierEvaluation>('supplier_evaluations', setEvals);
+    const u4 = subscribeGranularCollection<SupplierEvaluation>(COLECCIONES_V3.evaluacionesProveedores, setEvals);
     const u5 = subscribeGranularCollection<QcQuarantineRecord>(COLECCIONES_V3.cuarentenaCalidad, setQcRecords);
     return () => { u1(); u2(); u3(); u4(); u5(); };
   }, []);
@@ -273,7 +273,7 @@ export const Sprint14LogisticsPanel: React.FC<{ onOpenSettings?: () => void }> =
 
   const handleAddEval = async () => {
     if (!evSupplier.trim()) return;
-    await saveGranularRecord('supplier_evaluations', {
+    await saveGranularRecord(COLECCIONES_V3.evaluacionesProveedores, {
       id: `ev-${Date.now()}`,
       supplierName: evSupplier.trim(),
       otifPct: evOtif,
@@ -551,7 +551,7 @@ export const Sprint14LogisticsPanel: React.FC<{ onOpenSettings?: () => void }> =
                 <input type="number" value={evOtif || ''} placeholder="0" onChange={(e) => setEvOtif(Number(e.target.value) || 0)} className="w-full px-2 py-1.5 rounded-xl bg-[#161920] text-[#F8FAFC] text-xs" />
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#94A3B8] mb-1">Calificación Calidad / OTIF (1 a 5)</label>
+                <label className="block text-xs font-medium text-[#94A3B8] mb-1 whitespace-nowrap">Calificación (1–5)</label>
                 <input type="number" min="1" max="5" value={evQual || ''} placeholder="5" onChange={(e) => setEvQual(Number(e.target.value) || 0)} className="w-full px-2 py-1.5 rounded-xl bg-[#161920] text-[#F8FAFC] text-xs" />
               </div>
               <button type="button" onClick={handleAddEval} className="px-3 py-1.5 bg-[#F97316] text-white rounded-xl text-xs font-bold cursor-pointer">Evaluar</button>

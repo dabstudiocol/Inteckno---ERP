@@ -15,8 +15,8 @@ import {
 import { Product, DispatchRemission } from '../../../types';
 
 interface InventoryHeaderBarProps {
-  activeTab: 'unified' | 'dispatch' | 'return' | 'history' | 'barcode' | 'audit' | 'writeoffs';
-  onTabChange: (tab: 'unified' | 'dispatch' | 'return' | 'history' | 'barcode' | 'audit' | 'writeoffs') => void;
+  activeTab: 'unified' | 'dispatch' | 'return' | 'logistics' | 'history' | 'barcode' | 'audit' | 'writeoffs';
+  onTabChange: (tab: 'unified' | 'dispatch' | 'return' | 'logistics' | 'history' | 'barcode' | 'audit' | 'writeoffs') => void;
   products: Product[];
   remissions: DispatchRemission[];
   auditCount: number;
@@ -122,7 +122,7 @@ export const InventoryHeaderBar: React.FC<InventoryHeaderBarProps> = ({
               key: 'area_movimientos',
               label: `2. Movimientos (${activeFieldCount})`,
               icon: <Truck size={14} />,
-              active: activeTab === 'dispatch' || activeTab === 'return',
+              active: activeTab === 'dispatch' || activeTab === 'return' || activeTab === 'logistics',
               onClick: () => onTabChange('dispatch'),
             },
             {
@@ -156,7 +156,7 @@ export const InventoryHeaderBar: React.FC<InventoryHeaderBarProps> = ({
           ))}
         </div>
 
-        {(activeTab === 'dispatch' || activeTab === 'return') && (
+        {(activeTab === 'dispatch' || activeTab === 'return' || activeTab === 'logistics') && (
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 min-w-0">
             <button
               type="button"
@@ -185,6 +185,16 @@ export const InventoryHeaderBar: React.FC<InventoryHeaderBarProps> = ({
             >
               <RotateCcw size={13} />
               <span>Reingresos desde Obra ({activeFieldCount})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onTabChange('logistics')}
+              className={`px-3 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                activeTab === 'logistics' ? 'bg-[#0284C7] text-white' : 'bg-[#161920] text-[#94A3B8] hover:bg-[#262B38]'
+              }`}
+            >
+              <Package size={13} />
+              <span>Traslados / Logística</span>
             </button>
           </div>
         )}

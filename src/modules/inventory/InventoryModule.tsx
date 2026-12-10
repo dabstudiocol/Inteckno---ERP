@@ -78,7 +78,7 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
   const [physicalCountProduct, setPhysicalCountProduct] = useState<Product | null>(null);
 
   const [activeTab, setActiveTab] = useState<
-    'unified' | 'dispatch' | 'return' | 'history' | 'barcode' | 'audit' | 'writeoffs'
+    'unified' | 'dispatch' | 'return' | 'logistics' | 'history' | 'barcode' | 'audit' | 'writeoffs'
   >(defaultTab);
 
   useEffect(() => {
@@ -632,7 +632,9 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
       />
 
       <div className="mt-6 space-y-6">
+        {activeTab === 'logistics' && (
         <Sprint14LogisticsPanel onOpenSettings={() => setShowSettingsPanel(true)} />
+      )}
         <div className="bg-[#1E222B] rounded-2xl   p-5 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-start gap-3">
             <div className="p-2.5 rounded-xl bg-sky-50 text-[#00668F]  ">
