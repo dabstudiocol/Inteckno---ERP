@@ -5,6 +5,7 @@ import { getFirebaseDb } from '../../../core/services/firebaseClient';
 import { COLECCIONES_V3 } from '../../../core/services/spanishSchemaV3';
 import { saveGranularRecord, softDeleteGranularDoc, subscribeGranularCollection } from '../../../core/services/bloqueB2Repositories';
 import { ConfirmDeleteModal } from '../../../components/common/ConfirmDeleteModal';
+import { useModuleCatalog } from '../../../core/services/moduleConfigService';
 
 interface InventorySettingsTabProps {
   actorName: string;
@@ -32,8 +33,24 @@ const DEFAULT_CONFIG: InventoryCatalogConfig = {
 };
 
 export const InventorySettingsTab: React.FC<InventorySettingsTabProps> = ({ actorName, notify }) => {
-  const [warehouses, setWarehouses] = useState<any[]>([]);
+  const catalogWarehouses = useModuleCatalog('inventario', 'warehouses');
+  const catalogCategories = useModuleCatalog('inventario', 'categories');
+  const catalogUnits = useModuleCatalog('inventario', 'units');
+  const [firestoreWarehouses, setFirestoreWarehouses] = useState<any[]>([]);
   const [config, setConfig] = useState<InventoryCatalogConfig>(DEFAULT_CONFIG);
+
+  const warehouses = React.useMemo(() => {
+    const map = new Map<string, any>();
+    catalogWarehouses.forEach((cw: any) => {
+      const code = cw.value || cw.code || cw.id;
+      map.set(code, { id: code, code, name: cw.label || cw.name || code, responsable: 'Almacén', esPrincipal: false });
+    });
+    firestoreWarehouses.forEach((fw: any) => {
+      const code = fw.code || fw.id;
+      map.set(code, { ...map.get(code), ...fw, code });
+    });
+    return Array.from(map.values());
+  }, [catalogWarehouses, firestoreWarehouses]);
   const [newWhName, setNewWhName] = useState('');
   const [newWhResp, setNewWhResp] = useState('');
   const [newWhPrincipal, setNewWhPrincipal] = useState(false);
@@ -44,7 +61,7 @@ export const InventorySettingsTab: React.FC<InventorySettingsTabProps> = ({ acto
   const [deleteTarget, setDeleteTarget] = useState<{ kind: 'bodega' | 'categoria' | 'unidad' | 'motivo'; idOrValue: string; label: string } | null>(null);
 
   useEffect(() => {
-    const unsubWh = subscribeGranularCollection<any>(COLECCIONES_V3.bodegas, setWarehouses);
+    const unsubWh = subscribeGranularCollection<any>(COLECCIONES_V3.bodegas, setFirestoreWarehouses);
     const db = getFirebaseDb();
     let unsubCfg = () => {};
     if (db) {
@@ -52,8 +69,16 @@ export const InventorySettingsTab: React.FC<InventorySettingsTabProps> = ({ acto
         if (snap.exists()) {
           const d = snap.data() as Partial<InventoryCatalogConfig>;
           setConfig({
-            categorias: d.categorias?.length ? d.categorias : DEFAULT_CONFIG.categorias,
-            unidades: d.unidades?.length ? d.unidades : DEFAULT_CONFIG.unidades,
+            categorias: d.categorias?.length
+              ? d.categorias
+              : catalogCategories.length
+              ? catalogCategories.map((c: any) => c.label || c.value)
+              : DEFAULT_CONFIG.categorias,
+            unidades: d.unidades?.length
+              ? d.unidades
+              : catalogUnits.length
+              ? catalogUnits.map((u: any) => u.label || u.value)
+              : DEFAULT_CONFIG.unidades,
             motivosBajaAjuste: d.motivosBajaAjuste?.length ? d.motivosBajaAjuste : DEFAULT_CONFIG.motivosBajaAjuste,
             diasAlertaCalibracion: Number(d.diasAlertaCalibracion ?? 30),
             prefijoRemisiones: d.prefijoRemisiones || 'REM-OUT',

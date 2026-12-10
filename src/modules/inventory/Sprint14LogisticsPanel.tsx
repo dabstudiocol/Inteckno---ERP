@@ -25,6 +25,7 @@ import {
 import { useErp } from '../../core/storage/erpStore';
 import { formatCOP, getStoredTRM } from '../../core/services/trmService';
 import { calculateOemLandedCost, calculateWeightedAverageCostCOP } from '../../core/services/inventoryCostEngine';
+import { useModuleCatalog } from '../../core/services/moduleConfigService';
 
 const WAREHOUSE_TYPES: WarehouseType[] = [
   'Central',
@@ -35,15 +36,25 @@ const WAREHOUSE_TYPES: WarehouseType[] = [
   'RESPEL',
 ];
 
-export const Sprint14LogisticsPanel: React.FC = () => {
+export const Sprint14LogisticsPanel: React.FC<{ onOpenSettings?: () => void }> = ({ onOpenSettings }) => {
   const { currentUser, notify, products, partners } = useErp();
+  const catalogWarehouses = useModuleCatalog('inventario', 'warehouses');
   const [tab, setTab] = useState<'bodegas' | 'importaciones' | 'qc_otif'>('bodegas');
 
   // Bodegas y Traslados (Firestore en tiempo real)
-  const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
-  const [whName, setWhName] = useState('');
-  const [whType, setWhType] = useState<WarehouseType>('Proyecto/Obra');
-  const [whLoc, setWhLoc] = useState('');
+  const [firestoreWarehouses, setFirestoreWarehouses] = useState<Warehouse[]>([]);
+  const warehouses = React.useMemo(() => {
+    const map = new Map<string, any>();
+    catalogWarehouses.forEach((cw: any) => {
+      const code = cw.value || cw.code || cw.id;
+      map.set(code, { id: code, code, name: cw.label || cw.name || code, type: 'Central' });
+    });
+    firestoreWarehouses.forEach((fw: any) => {
+      const code = fw.code || fw.id;
+      map.set(code, { ...map.get(code), ...fw, code });
+    });
+    return Array.from(map.values());
+  }, [catalogWarehouses, firestoreWarehouses]);
 
   const [transfers, setTransfers] = useState<WarehouseTransfer[]>([]);
   const [trFrom, setTrFrom] = useState('');
@@ -79,7 +90,7 @@ export const Sprint14LogisticsPanel: React.FC = () => {
 
   useEffect(() => {
     const u1 = subscribeGranularCollection<Warehouse>('warehouses', (list) => {
-      setWarehouses(list);
+      setFirestoreWarehouses(list);
       if (list.length > 0 && !trFrom) setTrFrom(list[0].id);
       if (list.length > 1 && !trTo) setTrTo(list[1].id);
     });
@@ -89,22 +100,6 @@ export const Sprint14LogisticsPanel: React.FC = () => {
     const u5 = subscribeGranularCollection<QcQuarantineRecord>('qc_quarantine', setQcRecords);
     return () => { u1(); u2(); u3(); u4(); u5(); };
   }, []);
-
-  const handleAddWarehouse = async () => {
-    if (!whName.trim()) return;
-    const next: Warehouse = {
-      id: `wh-${Date.now()}`,
-      code: `BOD-${String(warehouses.length + 1).padStart(2, '0')}`,
-      name: whName.trim(),
-      type: whType,
-      location: whLoc.trim() || 'Colombia',
-      active: true,
-    };
-    await saveGranularRecord('warehouses', next, currentUser?.name, 'CREAR_BODEGA');
-    setWhName('');
-    setWhLoc('');
-    notify('success', 'Multi-Bodega', `Bodega ${next.name} (${next.type}) guardada en la nube.`);
-  };
 
   const handleAddTransfer = async () => {
     if (!trSku.trim() || trQty <= 0) return;
@@ -327,36 +322,23 @@ export const Sprint14LogisticsPanel: React.FC = () => {
       {tab === 'bodegas' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div className="space-y-2">
-            <h4 className="text-xs font-extrabold text-slate-200 uppercase">Bodegas Activas ({warehouses.length})</h4>
-            <div className="grid grid-cols-3 gap-2">
-              <input
-                value={whName}
-                placeholder="Nombre bodega..."
-                onChange={(e) => setWhName(e.target.value)}
-                className="px-2.5 py-1.5 rounded-xl   text-xs"
-              />
-              <select
-                value={whType}
-                onChange={(e) => setWhType(e.target.value as WarehouseType)}
-                className="px-2.5 py-1.5 rounded-xl   text-xs font-bold"
-              >
-                {WAREHOUSE_TYPES.map((t) => (
-                  <option key={t} value={t}>{t}</option>
-                ))}
-              </select>
-              <button
-                type="button"
-                onClick={handleAddWarehouse}
-                className="px-3 py-1.5 bg-[#00668F] text-white rounded-xl text-xs font-bold cursor-pointer"
-              >
-                + Bodega
-              </button>
+            <div className="flex items-center justify-between">
+              <h4 className="text-xs font-extrabold text-[#F8FAFC] uppercase">Bodegas Activas ({warehouses.length})</h4>
+              {onOpenSettings && (
+                <button
+                  type="button"
+                  onClick={onOpenSettings}
+                  className="px-3 py-1.5 bg-[#0284C7] hover:bg-[#0284C7]/90 text-white rounded-xl text-xs font-bold cursor-pointer"
+                >
+                  Administrar Bodegas
+                </button>
+              )}
             </div>
             <div className="space-y-1.5">
               {warehouses.map((w) => (
-                <div key={w.id} className="p-2.5 rounded-xl   text-xs flex justify-between">
+                <div key={w.id} className="p-2.5 rounded-xl bg-[#161920] text-xs flex justify-between">
                   <span className="font-bold text-[#F8FAFC]">{w.code} — {w.name}</span>
-                  <span className="px-2 py-0.5 rounded-full bg-[#262B38] text-slate-200 font-bold text-[10px]">{w.type}</span>
+                  <span className="px-2 py-0.5 rounded-full bg-[#262B38] text-[#94A3B8] font-bold text-[10px]">{w.type || 'Bodega'}</span>
                 </div>
               ))}
             </div>
