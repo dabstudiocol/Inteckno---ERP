@@ -3,7 +3,7 @@ import { ArrowRight, Download, ShieldCheck } from 'lucide-react';
 import { DispatchRemission } from '../../../types';
 import { subscribeGranularCollection } from '../../../core/services/bloqueB2Repositories';
 import { COLECCIONES_V3 } from '../../../core/services/spanishSchemaV3';
-import { formatCOP } from '../../../core/services/trmService';
+import { formatCOP, getStoredTRM } from '../../../core/services/trmService';
 import { useErp } from '../../../core/storage/erpStore';
 import { CreatableSelect } from '../../../components/common/CreatableSelect';
 
@@ -239,7 +239,7 @@ export const InventoryHistoryTab: React.FC<InventoryHistoryTabProps> = ({
           <div className="pt-2 flex items-center justify-between text-xs bg-[#1E222B] p-2.5 rounded-lg">
             <span className="text-gray-500 text-[11px] font-medium">Costo Consumido:</span>
             <span className="font-mono font-bold text-gray-900">
-              ${rem.totalConsumedValueUSD.toLocaleString()} USD
+              {formatCOP((rem as any).totalConsumedValueCOP ?? ((rem.totalConsumedValueUSD || 0) * getStoredTRM()))}
             </span>
           </div>
         </div>
