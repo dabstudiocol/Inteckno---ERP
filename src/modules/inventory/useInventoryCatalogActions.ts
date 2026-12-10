@@ -1,6 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { collection, getDocs, writeBatch } from 'firebase/firestore';
 import { Product, DispatchRemission, StockBalance, WarehouseTransfer } from '../../types';
 import { subscribeGranularCollection } from '../../core/services/bloqueB2Repositories';
+import { getFirebaseDb } from '../../core/services/firebaseClient';
+import { COLECCIONES_V3 } from '../../core/services/spanishSchemaV3';
 import { createSystemBackup } from '../../core/services/backupService';
 import { syncInventoryToCloud } from '../../core/services/firestoreSyncService';
 import { ProductFormState } from './components/InventoryProductFormModal';
@@ -109,8 +112,8 @@ export function useInventoryCatalogActions({
       notify('urgent', 'Acceso Denegado', 'Solo Administrador de Sistemas o Gerencia General puede vaciar el inventario.');
       return;
     }
-    if (hasActiveStockBalances || hasInTransitTransfers || hasOpenRemissions) {
-      notify('urgent', 'Vaciado Bloqueado', 'Existen saldos activos, traslados en tránsito o remisiones abiertas en campo.');
+    if (hasInTransitTransfers || hasOpenRemissions) {
+      notify('urgent', 'Vaciado Bloqueado', 'Existen traslados en tránsito o remisiones abiertas en campo.');
       return;
     }
 
@@ -123,6 +126,26 @@ export function useInventoryCatalogActions({
       currentUser?.name || 'Administrador'
     ).catch((err) => console.warn('Error generando respaldo previo:', err));
 
+    const db = getFirebaseDb();
+    if (db) {
+      const [saldosSnap, productosSnap] = await Promise.all([
+        getDocs(collection(db, COLECCIONES_V3.saldosInventario)),
+        getDocs(collection(db, COLECCIONES_V3.productos)),
+      ]);
+      const allRefs = [
+        ...saldosSnap.docs.map((d) => d.ref),
+        ...productosSnap.docs.map((d) => d.ref),
+      ];
+      const CHUNK_SIZE = 450;
+      for (let i = 0; i < allRefs.length; i += CHUNK_SIZE) {
+        const chunk = allRefs.slice(i, i + CHUNK_SIZE);
+        const batch = writeBatch(db);
+        chunk.forEach((docRef) => batch.delete(docRef));
+        await batch.commit();
+      }
+    }
+
+    setStockBalances([]);
     clearInventory();
     baselineProductsRef.current.clear();
     syncInventoryToCloud([], currentUser?.id).catch(console.warn);
@@ -141,7 +164,7 @@ export function useInventoryCatalogActions({
       reason: 'Vaciado total del inventario autorizado mediante verificación de seguridad Poka-Yoke.',
     });
 
-    notify('success', 'Inventario Vaciado', 'Se han eliminado correctamente todos los artículos del catálogo.');
+    notify('success', 'Inventario Vaciado', 'Catálogo y saldos vaciados correctamente (0 artículos en inventario)');
   };
 
   const handleImportProducts = async (newProducts: Product[], isReplace: boolean, fileName: string) => {
