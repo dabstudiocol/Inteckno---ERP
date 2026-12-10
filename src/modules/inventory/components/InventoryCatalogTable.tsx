@@ -208,7 +208,7 @@ export const InventoryCatalogTable: React.FC<InventoryCatalogTableProps> = ({
       <div className="overflow-x-auto w-full max-w-full">
         <table className="w-full text-left text-xs  min-w-[760px]">
           <thead>
-            <tr className="bg-[#161920] text-white font-bold text-[11px]">
+            <tr className="bg-[#161920] text-[#94A3B8] font-bold text-[11px]">
               <ColumnHeaderWithFilter colKey="sku" label="Código Referencia" values={Array.from(new Set(products.map((p) => p.sku)))} {...headerShared} />
               <ColumnHeaderWithFilter colKey="name" label="Descripción" values={Array.from(new Set(products.map((p) => p.name)))} {...headerShared} />
               <ColumnHeaderWithFilter colKey="category" label="Categoría" values={Array.from(new Set(products.map((p) => p.category)))} {...headerShared} />
@@ -225,22 +225,22 @@ export const InventoryCatalogTable: React.FC<InventoryCatalogTableProps> = ({
               <th className="p-2 text-center select-none">Acciones</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-100 text-gray-700">
+          <tbody className="divide-y divide-[#262B38] text-[#F8FAFC]">
             {paginatedProducts.map((p) => (
               <tr
                 key={p.id}
                 onClick={() => onSelectDetail(p)}
-                className="hover:bg-sky-50/50 transition-colors cursor-pointer group"
+                className="bg-[#1E222B] hover:bg-[#262B38] transition-colors cursor-pointer group"
                 title="Haz clic para ver la ficha completa, especificaciones técnicas y hoja de seguridad"
               >
-                <td className="p-3 font-mono font-bold text-gray-900 whitespace-nowrap">
-                  <span className="px-2 py-0.5 rounded-md bg-[#262B38] group-hover:bg-[#1E222B] group-hover:shadow-2xs transition-all">
+                <td className="p-3 font-mono font-bold text-[#F8FAFC] whitespace-nowrap">
+                  <span className="px-2 py-0.5 rounded-md bg-[#262B38] group-hover:bg-[#323846] transition-all">
                     {p.sku}
                   </span>
                 </td>
 
-                <td className="p-3 font-semibold text-gray-900 max-w-xs">
-                  <div className="group-hover:text-[#00668F] transition-colors">{p.name}</div>
+                <td className="p-3 font-semibold text-[#F8FAFC] max-w-xs">
+                  <div className="group-hover:text-[#F97316] transition-colors">{p.name}</div>
                   <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
                     {p.isCriticalSpare && (
                       <span className="whitespace-nowrap inline-flex items-center justify-center leading-none shrink-0 text-[9px] font-black text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded">
