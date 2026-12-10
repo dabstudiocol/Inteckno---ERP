@@ -21,9 +21,9 @@ export async function uploadInventoryDocument(
   folderPath: string,
   file: File
 ): Promise<{ urlArchivo: string; storagePath: string; nombreArchivo: string }> {
-  const allowedExt = /\.(pdf|png|jpe?g|webp)$/i;
+  const allowedExt = /\.(pdf|png|jpe?g|webp|docx?|xlsx?)$/i;
   if (!allowedExt.test(file.name)) {
-    throw new Error('Formato no permitido. Solo se aceptan PDF, PNG, JPG, JPEG o WEBP.');
+    throw new Error('Formato no permitido. Solo se aceptan PDF, imágenes, Word o Excel.');
   }
   if (file.size > 15 * 1024 * 1024) {
     throw new Error('El archivo supera el tamaño máximo de 15 MB.');

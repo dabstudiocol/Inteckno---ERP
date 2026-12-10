@@ -32,8 +32,57 @@ service firebase.storage {
     match /productos/{allPaths=**} {
       allow read: if request.auth != null;
       allow write: if request.auth != null
-        && request.resource.size < 15 * 1024 * 1024
-        && (request.resource.contentType.matches('application/pdf') || request.resource.contentType.matches('image/.*'));
+        && request.resource.size <= 15 * 1024 * 1024
+        && (
+          request.resource.contentType.matches('application/pdf')
+          || request.resource.contentType.matches('image/.*')
+          || request.resource.contentType == 'application/msword'
+          || request.resource.contentType.matches('application/vnd\\.openxmlformats-officedocument\\..*')
+          || request.resource.contentType == 'application/vnd.ms-excel'
+          || request.resource.contentType == 'application/octet-stream'
+        );
+      allow delete: if request.auth != null;
+    }
+    match /inventario/{allPaths=**} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null
+        && request.resource.size <= 15 * 1024 * 1024
+        && (
+          request.resource.contentType.matches('application/pdf')
+          || request.resource.contentType.matches('image/.*')
+          || request.resource.contentType == 'application/msword'
+          || request.resource.contentType.matches('application/vnd\\.openxmlformats-officedocument\\..*')
+          || request.resource.contentType == 'application/vnd.ms-excel'
+          || request.resource.contentType == 'application/octet-stream'
+        );
+      allow delete: if request.auth != null;
+    }
+    match /compras/{allPaths=**} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null
+        && request.resource.size <= 15 * 1024 * 1024
+        && (
+          request.resource.contentType.matches('application/pdf')
+          || request.resource.contentType.matches('image/.*')
+          || request.resource.contentType == 'application/msword'
+          || request.resource.contentType.matches('application/vnd\\.openxmlformats-officedocument\\..*')
+          || request.resource.contentType == 'application/vnd.ms-excel'
+          || request.resource.contentType == 'application/octet-stream'
+        );
+      allow delete: if request.auth != null;
+    }
+    match /documentos_erp/{allPaths=**} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null
+        && request.resource.size <= 15 * 1024 * 1024
+        && (
+          request.resource.contentType.matches('application/pdf')
+          || request.resource.contentType.matches('image/.*')
+          || request.resource.contentType == 'application/msword'
+          || request.resource.contentType.matches('application/vnd\\.openxmlformats-officedocument\\..*')
+          || request.resource.contentType == 'application/vnd.ms-excel'
+          || request.resource.contentType == 'application/octet-stream'
+        );
       allow delete: if request.auth != null;
     }
     match /remisiones/{allPaths=**} {

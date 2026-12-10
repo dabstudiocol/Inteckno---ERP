@@ -454,7 +454,7 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
                       <span>{(prodForm as any)._pendingFichaFile ? `Listo: ${(prodForm as any)._pendingFichaFile.name}` : 'Seleccionar PDF'}</span>
                       <input
                         type="file"
-                        accept="application/pdf"
+                        accept=".pdf,image/*,.doc,.docx,.xls,.xlsx"
                         className="hidden"
                         onChange={(e) => {
                           const f = e.target.files?.[0];
@@ -492,7 +492,7 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
                       <span>{(prodForm as any)._pendingMsdsFile ? `Listo: ${(prodForm as any)._pendingMsdsFile.name}` : 'Seleccionar MSDS PDF'}</span>
                       <input
                         type="file"
-                        accept="application/pdf"
+                        accept=".pdf,image/*,.doc,.docx,.xls,.xlsx"
                         className="hidden"
                         onChange={(e) => {
                           const f = e.target.files?.[0];
@@ -530,7 +530,7 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
                       <span>{(prodForm as any)._pendingCalibFile ? `Listo: ${(prodForm as any)._pendingCalibFile.name}` : 'Seleccionar Certificado'}</span>
                       <input
                         type="file"
-                        accept="application/pdf"
+                        accept=".pdf,image/*,.doc,.docx,.xls,.xlsx"
                         className="hidden"
                         onChange={(e) => {
                           const f = e.target.files?.[0];
