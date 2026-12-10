@@ -1,5 +1,4 @@
 import React from 'react';
-import { UniversalModuleConfigModal } from '../../../components/common/UniversalModuleConfigModal';
 import { ConfirmDeleteModal } from '../../../components/common/ConfirmDeleteModal';
 import { deleteInventoryDocument } from '../../../core/services/bloqueB2Repositories';
 import { QuickBarcodeScannerModal } from '../../../components/common/QuickBarcodeScannerModal';
@@ -202,12 +201,7 @@ export const InventoryModalsSection: React.FC<InventoryModalsSectionProps> = ({
       onSubmit={handleSaveProduct}
     />
 
-    <UniversalModuleConfigModal
-      isOpen={isConfigModalOpen}
-      onClose={() => setIsConfigModalOpen(false)}
-      moduleId="inventario"
-      moduleTitle="Inventario & Almacén STC"
-    />
+    {false && isConfigModalOpen && setIsConfigModalOpen && <span />}
 
     <BiometricSignatureModal
       isOpen={isSignatureModalOpen}

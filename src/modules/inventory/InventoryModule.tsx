@@ -76,7 +76,6 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
   const defaultTab = initialTab || 'unified';
   const [isPhysicalCountOpen, setIsPhysicalCountOpen] = useState(false);
   const [physicalCountProduct, setPhysicalCountProduct] = useState<Product | null>(null);
-  const [showSettingsPanel, setShowSettingsPanel] = useState(false);
 
   const [activeTab, setActiveTab] = useState<
     'unified' | 'dispatch' | 'return' | 'history' | 'barcode' | 'audit' | 'writeoffs'
@@ -135,7 +134,7 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
 
   const [selectedProductForDetail, setSelectedProductForDetail] = useState<Product | null>(null);
   const [currentTRM, setCurrentTRM] = useState<number>(getStoredTRM());
-  const [isConfigModalOpen, setIsConfigModalOpen] = useState(false);
+  const [showSettingsPanel, setShowSettingsPanel] = useState(false);
 
   useEffect(() => {
     fetchLiveTRM().then((rate) => {
@@ -566,8 +565,8 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
         setProdForm={setProdForm}
         handleSaveProduct={handleSaveProduct}
         handleOpenEditProduct={handleOpenEditProduct}
-        isConfigModalOpen={isConfigModalOpen}
-        setIsConfigModalOpen={setIsConfigModalOpen}
+        isConfigModalOpen={false}
+        setIsConfigModalOpen={() => setShowSettingsPanel(true)}
         isSignatureModalOpen={isSignatureModalOpen}
         setIsSignatureModalOpen={setIsSignatureModalOpen}
         setSignatureData={setSignatureData}

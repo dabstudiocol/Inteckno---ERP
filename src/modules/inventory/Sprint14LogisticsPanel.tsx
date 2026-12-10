@@ -26,6 +26,7 @@ import { useErp } from '../../core/storage/erpStore';
 import { formatCOP, getStoredTRM } from '../../core/services/trmService';
 import { calculateOemLandedCost, calculateWeightedAverageCostCOP } from '../../core/services/inventoryCostEngine';
 import { useModuleCatalog } from '../../core/services/moduleConfigService';
+import { COLECCIONES_V3 } from '../../core/services/spanishSchemaV3';
 
 const WAREHOUSE_TYPES: WarehouseType[] = [
   'Central',
@@ -94,10 +95,10 @@ export const Sprint14LogisticsPanel: React.FC<{ onOpenSettings?: () => void }> =
       if (list.length > 0 && !trFrom) setTrFrom(list[0].id);
       if (list.length > 1 && !trTo) setTrTo(list[1].id);
     });
-    const u2 = subscribeGranularCollection<WarehouseTransfer>('warehouse_transfers', setTransfers);
+    const u2 = subscribeGranularCollection<WarehouseTransfer>(COLECCIONES_V3.trasladosBodega, setTransfers);
     const u3 = subscribeGranularCollection<OemImportShipment>('import_shipments', setShipments);
     const u4 = subscribeGranularCollection<SupplierEvaluation>('supplier_evaluations', setEvals);
-    const u5 = subscribeGranularCollection<QcQuarantineRecord>('qc_quarantine', setQcRecords);
+    const u5 = subscribeGranularCollection<QcQuarantineRecord>(COLECCIONES_V3.cuarentenaCalidad, setQcRecords);
     return () => { u1(); u2(); u3(); u4(); u5(); };
   }, []);
 
@@ -115,7 +116,7 @@ export const Sprint14LogisticsPanel: React.FC<{ onOpenSettings?: () => void }> =
       requestedBy: currentUser?.name || 'Almacén',
       createdAt: new Date().toISOString(),
     };
-    await saveGranularRecord('warehouse_transfers', next, currentUser?.name, 'CREAR_TRASLADO');
+    await saveGranularRecord(COLECCIONES_V3.trasladosBodega, next, currentUser?.name, 'CREAR_TRASLADO');
     setTrSku('');
     setTrQty(0);
     notify('success', 'Traslado', `${next.transferNumber} guardado en estado solicitado.`);
@@ -125,7 +126,7 @@ export const Sprint14LogisticsPanel: React.FC<{ onOpenSettings?: () => void }> =
     const tr = transfers.find((t) => t.id === id);
     if (!tr) return;
     if (tr.status === 'solicitado') {
-      await saveGranularRecord('warehouse_transfers', { ...tr, status: 'en_transito' }, currentUser?.name);
+      await saveGranularRecord(COLECCIONES_V3.trasladosBodega, { ...tr, status: 'en_transito' }, currentUser?.name);
     } else if (tr.status === 'en_transito') {
       await confirmWarehouseTransferAtomic({
         transferId: tr.id,
@@ -227,7 +228,7 @@ export const Sprint14LogisticsPanel: React.FC<{ onOpenSettings?: () => void }> =
       released: isReleased,
       releasedAt: isReleased ? new Date().toISOString() : undefined,
     };
-    await saveGranularRecord('qc_quarantine', rec, currentUser?.name, isReleased ? 'LIBERAR_QC' : 'CUARENTENA_QC');
+    await saveGranularRecord(COLECCIONES_V3.cuarentenaCalidad, rec, currentUser?.name, isReleased ? 'LIBERAR_QC' : 'CUARENTENA_QC');
     if (isReleased) {
       await recordKardexAndStockAtomic({
         warehouseId: warehouses[0]?.id || 'wh-central',
@@ -255,7 +256,7 @@ export const Sprint14LogisticsPanel: React.FC<{ onOpenSettings?: () => void }> =
       released: true,
       releasedAt: new Date().toISOString(),
     };
-    await saveGranularRecord('qc_quarantine', updated, currentUser?.name, 'LIBERAR_QC');
+    await saveGranularRecord(COLECCIONES_V3.cuarentenaCalidad, updated, currentUser?.name, 'LIBERAR_QC');
     await recordKardexAndStockAtomic({
       warehouseId: warehouses[0]?.id || 'wh-central',
       sku: updated.sku,

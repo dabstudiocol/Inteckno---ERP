@@ -1320,6 +1320,8 @@ service cloud.firestore {
     match /requisiciones/{requisicionId} { allow read, write: if hasErpAccess(); }
     match /ordenes_compra/{ordenId} { allow read, write: if hasErpAccess(); }
     match /remisiones/{remisionId} { allow read: if hasErpAccess(); allow write: if rSupply() || isManager(); }
+    match /traslados_bodega/{trasladoId} { allow read: if hasErpAccess(); allow write: if rSupply() || isManager(); }
+    match /cuarentena_calidad/{cuarentenaId} { allow read: if hasErpAccess(); allow write: if rSupply() || isManager(); }
     match /movimientos_financieros/{movId} { allow read, write: if hasErpAccess(); }
     match /activos_fijos/{activoId} { allow read, write: if hasErpAccess(); }
     match /inspecciones_sst/{inspeccionId} { allow read, write: if hasErpAccess(); }
