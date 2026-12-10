@@ -5,6 +5,7 @@ import { Product } from '../../../types';
 import { formatTRM, convertCOPToUSD, convertUSDToCOP } from '../../../core/services/trmService';
 import { getCalibrationStatus } from '../../../utils/calibrationUtils';
 import { CreatableSelect } from '../../../components/common/CreatableSelect';
+import { useErp } from '../../../core/storage/erpStore';
 
 export interface ProductFormState {
   sku: string;
@@ -35,6 +36,9 @@ export interface ProductFormState {
   calibrationCertStoragePath?: string;
   calibrationInfo: string;
   purchaseDate: string;
+  providerId?: string;
+  providerName?: string;
+  serialNumber?: string;
 }
 
 interface InventoryProductFormModalProps {
@@ -66,6 +70,7 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
   onOpenConfig,
   onSubmit,
 }) => {
+  const { partners = [] } = useErp();
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   if (!isOpen) return null;
@@ -565,14 +570,51 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
               </div>
             </div>
 
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="font-bold text-[#94A3B8] mb-1 min-h-[22px] flex items-center text-xs">Proveedor Registrado</label>
+                <CreatableSelect
+                  value={prodForm.providerName || ''}
+                  onChange={(val) => {
+                    const matched = (partners || []).find(
+                      (p: any) => p.name === val || p.id === val
+                    );
+                    setProdForm({
+                      ...prodForm,
+                      providerId: matched?.id || '',
+                      providerName: matched?.name || val || '',
+                    });
+                  }}
+                  options={(partners || [])
+                    .filter((p: any) => !p.type || String(p.type).toLowerCase().includes('prov') || String(p.type).toLowerCase().includes('ambos'))
+                    .map((p: any) => ({
+                      value: p.name,
+                      label: p.taxId ? `${p.name} (${p.taxId})` : p.name,
+                    }))}
+                  placeholder="Seleccionar proveedor registrado..."
+                  allowCreate={false}
+                />
+              </div>
+              <div>
+                <label className="font-bold text-[#94A3B8] mb-1 min-h-[22px] flex items-center text-xs">Número de Serie / Lote Padre</label>
+                <input
+                  type="text"
+                  placeholder="Ej: SN-2026-0041 o Lote agregado"
+                  value={prodForm.serialNumber || ''}
+                  onChange={(e) => setProdForm({ ...prodForm, serialNumber: e.target.value })}
+                  className="w-full p-2.5 rounded-xl bg-[#262B38] text-[#F8FAFC] placeholder-[#64748B] text-xs focus:bg-[#1E222B] focus:outline-hidden"
+                />
+              </div>
+            </div>
+
             <div>
-              <label className="font-bold text-gray-700 mb-1 min-h-[22px] flex items-center">Observaciones</label>
+              <label className="font-bold text-[#94A3B8] mb-1 min-h-[22px] flex items-center">Observaciones</label>
               <textarea
                 rows={2}
                 value={prodForm.observations}
                 onChange={(e) => setProdForm({ ...prodForm, observations: e.target.value })}
                 placeholder="Detalles sobre certificados de calidad, lubricantes recomendados, etc."
-                className="w-full p-2.5 rounded-xl bg-[#262B38] text-gray-800 focus:bg-[#1E222B] focus:outline-hidden"
+                className="w-full p-2.5 rounded-xl bg-[#262B38] text-[#F8FAFC] placeholder-[#64748B] focus:bg-[#1E222B] focus:outline-hidden"
               />
             </div>
           </div>

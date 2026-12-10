@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { collection, getDocs, writeBatch } from 'firebase/firestore';
+import { collection, doc, getDocs, setDoc, writeBatch } from 'firebase/firestore';
 import { Product, DispatchRemission, StockBalance, WarehouseTransfer } from '../../types';
 import { subscribeGranularCollection } from '../../core/services/bloqueB2Repositories';
 import { getFirebaseDb } from '../../core/services/firebaseClient';
@@ -42,6 +42,9 @@ const INITIAL_PROD_FORM: ProductFormState = {
   technicalDataSheetUrl: '',
   calibrationInfo: '',
   purchaseDate: '',
+  providerId: '',
+  providerName: '',
+  serialNumber: '',
 };
 
 export function useInventoryCatalogActions({
@@ -209,6 +212,38 @@ export function useInventoryCatalogActions({
     );
   };
 
+  const syncWarehouseBalanceForProduct = async (productId: string, form: Record<string, any>) => {
+    const loc = String(form.locationName || '').trim();
+    if (!loc) return;
+    const bodegaId = loc.includes('—') ? loc.split('—')[0].trim() : loc;
+    if (!bodegaId) return;
+    try {
+      const db = getFirebaseDb();
+      const saldoId = `${bodegaId}__${productId}`;
+      const realStock = Number(form.realStock || 0);
+      const reservedStock = Number(form.reservedStock || 0);
+      await setDoc(
+        doc(db, COLECCIONES_V3.saldosInventario, saldoId),
+        {
+          id: saldoId,
+          bodegaId,
+          bodegaNombre: loc,
+          productoId: productId,
+          sku: String(form.sku || ''),
+          nombre: String(form.name || ''),
+          stockFisico: realStock,
+          stockReservado: reservedStock,
+          stockDisponible: Math.max(0, realStock - reservedStock),
+          costoPromedioCOP: Number(form.costPriceCOP || 0),
+          actualizadoEn: new Date().toISOString(),
+        },
+        { merge: true }
+      );
+    } catch (err) {
+      console.warn('[Inventory] No se pudo sincronizar saldo_inventario:', err);
+    }
+  };
+
   const handleSaveProduct = (e: React.FormEvent, overrideForm?: ProductFormState) => {
     e.preventDefault();
     const sourceForm = overrideForm || prodForm;
@@ -226,12 +261,16 @@ export function useInventoryCatalogActions({
         ...cleanForm,
         availableStock: Math.max(0, sourceForm.realStock - sourceForm.reservedStock),
       });
+      void syncWarehouseBalanceForProduct(editingProduct.id, cleanForm);
       setEditingProduct(null);
     } else {
+      const newId = `PROD-${Date.now()}`;
       createProduct({
         ...cleanForm,
+        id: newId,
         availableStock: Math.max(0, sourceForm.realStock - sourceForm.reservedStock),
       });
+      void syncWarehouseBalanceForProduct(newId, cleanForm);
     }
 
     setIsProductModalOpen(false);
@@ -268,6 +307,9 @@ export function useInventoryCatalogActions({
       calibrationCertStoragePath: (prod as any).calibrationCertStoragePath || '',
       calibrationInfo: prod.calibrationInfo || '',
       purchaseDate: prod.purchaseDate || '',
+      providerId: (prod as any).providerId || '',
+      providerName: prod.providerName || (prod as any).proveedorNombre || '',
+      serialNumber: prod.serialNumber || '',
     });
     setIsProductModalOpen(true);
   };

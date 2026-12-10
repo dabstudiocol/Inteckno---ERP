@@ -30,6 +30,8 @@ import { Product, PhysicalCableSegment } from '../../../types';
 import { formatCOP, formatUSD, formatTRM, getStoredTRM } from '../../../core/services/trmService';
 import { getCalibrationStatus } from '../../../utils/calibrationUtils';
 import { ProductDetailSecondaryTabs, ProductDetailTabType } from './ProductDetailTabs';
+import { subscribeGranularCollection } from '../../../core/services/bloqueB2Repositories';
+import { COLECCIONES_V3 } from '../../../core/services/spanishSchemaV3';
 
 interface ProductDetailModalProps {
   product: Product | null;
@@ -53,10 +55,50 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   const [activeTab, setActiveTab] = useState<TabType>('tecnica');
   const resolvedPhotoUrl = (product as any)?.photoUrl || (product as any)?.fotoUrl || '';
   const [imgError, setImgError] = useState(false);
+  const [kardexTotals, setKardexTotals] = useState<{
+    countIn: number;
+    totalIn: number;
+    lastInDate: string;
+    countOut: number;
+    totalOut: number;
+    lastOutDate: string;
+  } | null>(null);
 
   useEffect(() => {
     setImgError(false);
   }, [resolvedPhotoUrl]);
+
+  useEffect(() => {
+    if (!isOpen || !product) return;
+    const unsub = subscribeGranularCollection<any>(COLECCIONES_V3.movimientosKardex, (rows) => {
+      const matching = (rows || []).filter(
+        (m: any) => m.productoId === product.id || (product.sku && m.sku === product.sku)
+      );
+      let countIn = 0;
+      let totalIn = 0;
+      let lastInDate = '';
+      let countOut = 0;
+      let totalOut = 0;
+      let lastOutDate = '';
+      matching.forEach((m: any) => {
+        const qty = Math.abs(Number(m.cantidad || m.qty || 0));
+        const tipo = String(m.tipo || m.type || '').toLowerCase();
+        const rawDate = m.fecha || m.fechaMovimiento || m.createdAt || '';
+        const dateStr = typeof rawDate === 'string' && rawDate ? rawDate.slice(0, 10) : '';
+        if (tipo.includes('entrada') || tipo.includes('ingreso') || tipo.includes('compra') || tipo.includes('reingreso') || (tipo.includes('ajuste') && Number(m.cantidad || 0) > 0)) {
+          countIn += 1;
+          totalIn += qty;
+          if (dateStr && (!lastInDate || dateStr > lastInDate)) lastInDate = dateStr;
+        } else if (tipo.includes('salida') || tipo.includes('despacho') || tipo.includes('remision') || tipo.includes('baja') || (tipo.includes('ajuste') && Number(m.cantidad || 0) < 0)) {
+          countOut += 1;
+          totalOut += qty;
+          if (dateStr && (!lastOutDate || dateStr > lastOutDate)) lastOutDate = dateStr;
+        }
+      });
+      setKardexTotals({ countIn, totalIn, lastInDate, countOut, totalOut, lastOutDate });
+    });
+    return () => unsub();
+  }, [isOpen, product?.id, product?.sku]);
 
   if (!isOpen || !product) return null;
 
@@ -182,12 +224,11 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 Unidad: <strong className="text-white font-mono">{product.unit}</strong>
               </span>
               {(() => {
-                const loc = product.shelf && !product.shelf.toLowerCase().includes('bodega central')
-                  ? product.shelf
-                  : (product.locationName && !product.locationName.toLowerCase().includes('bodega central')
-                      ? product.locationName
-                      : (product.shelf || product.locationName));
-                if (!loc) return null;
+                const bodegaLabel = product.locationName || (product as any).warehouseName || '';
+                const shelfLabel = product.shelf || '';
+                const loc = bodegaLabel && shelfLabel
+                  ? `${bodegaLabel} — ${shelfLabel}`
+                  : (bodegaLabel || shelfLabel || 'Sin asignar');
                 return (
                   <span className="flex items-center gap-1 text-slate-300">
                     <MapPin size={12} className="text-sky-300" />
@@ -367,30 +408,34 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                     </span>
                   </div>
 
-                  <div className="p-2.5 rounded-lg bg-[#161920]  ">
-                    <span className="text-gray-400 font-medium block text-[11px] flex items-center gap-1">
-                      <Calendar size={12} /> Año de Compra / Adquisición:
+                  <div className="p-2.5 rounded-lg bg-[#161920]">
+                    <span className="text-[#94A3B8] font-medium block text-[11px] flex items-center gap-1">
+                      <Calendar size={12} /> Fecha de Compra / Adquisición:
                     </span>
-                    <span className="font-bold text-gray-800 text-sm mt-0.5 block">
-                      {product.purchaseYear || (product.purchaseDate ? product.purchaseDate.split('-')[0] : 'No registrado')}
-                    </span>
-                  </div>
-
-                  <div className="p-2.5 rounded-lg bg-[#161920]  ">
-                    <span className="text-gray-400 font-medium block text-[11px] flex items-center gap-1">
-                      <Truck size={12} className="text-emerald-600" /> Histórico de Entradas a Bodega:
-                    </span>
-                    <span className="font-bold font-mono text-emerald-700 text-sm mt-0.5 block">
-                      {product.totalEntradas !== undefined ? `${product.totalEntradas} ${product.unit}` : 'N/A'}
+                    <span className="font-bold text-[#F8FAFC] text-sm mt-0.5 block">
+                      {product.purchaseDate || product.purchaseYear || 'No registrado'}
                     </span>
                   </div>
 
-                  <div className="p-2.5 rounded-lg bg-[#161920]  ">
-                    <span className="text-gray-400 font-medium block text-[11px] flex items-center gap-1">
-                      <RotateCcw size={12} className="text-amber-600" /> Histórico de Salidas / Despachos:
+                  <div className="p-2.5 rounded-lg bg-[#161920]">
+                    <span className="text-[#94A3B8] font-medium block text-[11px] flex items-center gap-1">
+                      <Truck size={12} className="text-emerald-500" /> Histórico de Entradas a Bodega:
                     </span>
-                    <span className="font-bold font-mono text-amber-700 text-sm mt-0.5 block">
-                      {product.totalSalidas !== undefined ? `${product.totalSalidas} ${product.unit}` : 'N/A'}
+                    <span className="font-bold font-mono text-emerald-400 text-xs mt-0.5 block">
+                      {kardexTotals && kardexTotals.countIn > 0
+                        ? `${kardexTotals.countIn} reg. · +${kardexTotals.totalIn} ${product.unit}${kardexTotals.lastInDate ? ` (Últ: ${kardexTotals.lastInDate})` : ''}`
+                        : `0 entradas (0 ${product.unit})`}
+                    </span>
+                  </div>
+
+                  <div className="p-2.5 rounded-lg bg-[#161920]">
+                    <span className="text-[#94A3B8] font-medium block text-[11px] flex items-center gap-1">
+                      <RotateCcw size={12} className="text-amber-500" /> Histórico de Salidas / Despachos:
+                    </span>
+                    <span className="font-bold font-mono text-amber-400 text-xs mt-0.5 block">
+                      {kardexTotals && kardexTotals.countOut > 0
+                        ? `${kardexTotals.countOut} reg. · -${kardexTotals.totalOut} ${product.unit}${kardexTotals.lastOutDate ? ` (Últ: ${kardexTotals.lastOutDate})` : ''}`
+                        : `0 salidas (0 ${product.unit})`}
                     </span>
                   </div>
 
@@ -405,21 +450,35 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                     </span>
                   </div>
 
-                  <div className="p-2.5 rounded-lg bg-[#161920]  ">
-                    <span className="text-gray-400 font-medium block text-[11px]">Número de Serie / Lote Padre:</span>
-                    <span className="font-mono font-bold text-gray-800 text-sm mt-0.5 block">
-                      {product.serialNumber || 'N/A (Lote agregado)'}
+                  <div className="p-2.5 rounded-lg bg-[#161920]">
+                    <span className="text-[#94A3B8] font-medium block text-[11px]">Número de Serie / Lote Padre:</span>
+                    <span className="font-mono font-bold text-[#F8FAFC] text-sm mt-0.5 block">
+                      {product.serialNumber?.trim() ? product.serialNumber : 'Lote agregado (sin serie individual)'}
                     </span>
                   </div>
 
-                  <div className="p-2.5 rounded-lg bg-[#161920]   sm:col-span-2">
-                    <span className="text-gray-400 font-medium block text-[11px]">Regla de Conversión de Unidad de Medida:</span>
-                    <span className="font-semibold text-gray-800 text-sm mt-0.5 block">
+                  <div className="p-2.5 rounded-lg bg-[#161920]">
+                    <span className="text-[#94A3B8] font-medium block text-[11px]">Stock Mínimo Configurado:</span>
+                    <span className={`font-mono font-bold text-sm mt-0.5 block ${isLowStock ? 'text-rose-400' : 'text-[#F8FAFC]'}`}>
+                      {product.minStock ?? 0} {product.unit || 'unid'}
+                    </span>
+                  </div>
+
+                  <div className="p-2.5 rounded-lg bg-[#161920] sm:col-span-2">
+                    <span className="text-[#94A3B8] font-medium block text-[11px]">Regla de Conversión de Unidad de Medida:</span>
+                    <span className="font-semibold text-[#F8FAFC] text-sm mt-0.5 block">
                       {product.uomConversion ? (
                         `1 ${product.uomConversion.unidadDeCompra} = ${product.uomConversion.factorDeConversion} ${product.uomConversion.unidadDeConsumo}`
                       ) : (
                         `Unidad estándar: ${product.unit}`
                       )}
+                    </span>
+                  </div>
+
+                  <div className="p-2.5 rounded-lg bg-[#161920] sm:col-span-2">
+                    <span className="text-[#94A3B8] font-medium block text-[11px]">Observaciones:</span>
+                    <span className="text-[#E2E8F0] text-xs mt-0.5 block whitespace-pre-wrap">
+                      {product.observations || 'Sin observaciones registradas'}
                     </span>
                   </div>
 
