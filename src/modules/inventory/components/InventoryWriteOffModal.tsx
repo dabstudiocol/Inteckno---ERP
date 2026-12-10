@@ -216,11 +216,11 @@ export const InventoryWriteOffModal: React.FC<InventoryWriteOffModalProps> = ({
         </div>
 
         {/* FORMULARIO */}
-        <form onSubmit={handleSubmit} className="p-4 sm:p-5 overflow-y-auto space-y-4 flex-1 text-xs text-gray-800">
+        <form onSubmit={handleSubmit} className="p-4 sm:p-5 overflow-y-auto space-y-4 flex-1 text-xs text-[#F8FAFC]">
 
           {/* Selector de Producto de Inventario */}
           <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">
+            <label className="block text-xs font-bold text-[#94A3B8] mb-1">
               Producto o Material de Inventario: <span className="text-rose-500">*</span>
             </label>
             <CreatableSelect
@@ -248,7 +248,7 @@ export const InventoryWriteOffModal: React.FC<InventoryWriteOffModalProps> = ({
             <div className="p-3 bg-[#161920]   rounded-xl">
               <span className="text-[11px] font-bold text-gray-500 uppercase block">Tramo Físico Identificado:</span>
               <div className="flex items-center justify-between mt-1">
-                <span className="font-mono font-bold text-gray-900 text-sm">{tramo.idTramo}</span>
+                <span className="font-mono font-bold text-[#F8FAFC] text-sm">{tramo.idTramo}</span>
                 <span className="font-bold text-sky-700 bg-sky-50 px-2 py-0.5 rounded  ">
                   {tramo.longitudMetros} metros (Carrete: {tramo.carreteNumero || 'S/N'})
                 </span>
@@ -258,7 +258,7 @@ export const InventoryWriteOffModal: React.FC<InventoryWriteOffModalProps> = ({
 
           {/* Motivo de la baja */}
           <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">
+            <label className="block text-xs font-bold text-[#94A3B8] mb-1">
               Motivo Técnico de la Baja:
             </label>
             <CreatableSelect
@@ -278,7 +278,7 @@ export const InventoryWriteOffModal: React.FC<InventoryWriteOffModalProps> = ({
 
           {/* Destino Final del Material */}
           <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">
+            <label className="block text-xs font-bold text-[#94A3B8] mb-1">
               Destino / Tratamiento del Material:
             </label>
             <CreatableSelect
@@ -300,7 +300,7 @@ export const InventoryWriteOffModal: React.FC<InventoryWriteOffModalProps> = ({
           {/* Cantidad y Unidad */}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">
+              <label className="block text-xs font-bold text-[#94A3B8] mb-1">
                 Cantidad a Dar de Baja:
               </label>
               <input
@@ -316,7 +316,7 @@ export const InventoryWriteOffModal: React.FC<InventoryWriteOffModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">
+              <label className="block text-xs font-bold text-[#94A3B8] mb-1">
                 Unidad de Medida:
               </label>
               <input
@@ -354,7 +354,7 @@ export const InventoryWriteOffModal: React.FC<InventoryWriteOffModalProps> = ({
           {/* Ítem Contractual / Carpeta del Proyecto */}
           {selectedProj && availableProjectItems.length > 0 && (
             <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">
+              <label className="block text-xs font-bold text-[#94A3B8] mb-1">
                 Ítem Contractual / Carpeta de Imputación *
               </label>
               <CreatableSelect
@@ -432,7 +432,7 @@ export const InventoryWriteOffModal: React.FC<InventoryWriteOffModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl bg-gray-200 hover:bg-gray-300 text-gray-700 text-xs font-bold transition-colors cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-[#262B38] hover:bg-[#323846] text-[#F8FAFC] text-xs font-bold transition-colors cursor-pointer"
             >
               Cancelar
             </button>
