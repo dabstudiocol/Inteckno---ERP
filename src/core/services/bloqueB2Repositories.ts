@@ -695,7 +695,17 @@ export async function registerPhysicalCountAdjustmentAtomic(params: {
     const saldoRef = doc(db, 'saldos_inventario', saldoId);
     const saldoSnap = await tx.get(saldoRef);
     const currentData = saldoSnap.exists() ? (saldoSnap.data() as any) : {};
-    const costoPromedioCOP = Number(currentData.costoPromedioCOP ?? 0);
+    let costoPromedioCOP = Number(currentData.costoPromedioCOP ?? 0);
+    if (costoPromedioCOP === 0) {
+      const prodRef = doc(db, 'productos', params.productoId);
+      const prodSnap = await tx.get(prodRef);
+      if (prodSnap.exists()) {
+        const pd = prodSnap.data() as any;
+        costoPromedioCOP = Number(
+          pd.costoUnitarioCOP ?? pd.costoPromedioCOP ?? pd.costPriceCOP ?? pd.precioUnitario ?? 0
+        );
+      }
+    }
     const valorTotalCOP = Number(params.conteoFisico) * costoPromedioCOP;
 
     if (diferencia !== 0) {

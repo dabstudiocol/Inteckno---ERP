@@ -4,6 +4,34 @@ import { DispatchRemission } from '../../../types';
 import { subscribeGranularCollection } from '../../../core/services/bloqueB2Repositories';
 import { COLECCIONES_V3 } from '../../../core/services/spanishSchemaV3';
 import { formatCOP } from '../../../core/services/trmService';
+import { useErp } from '../../../core/storage/erpStore';
+
+function formatKardexDate(mov: any): string {
+  const raw =
+    mov?.fecha ??
+    mov?.fechaMovimiento ??
+    mov?.createdAt ??
+    mov?.updatedAt ??
+    mov?.timestamp;
+  if (!raw) return 'Sin fecha';
+  let dateObj: Date | null = null;
+  if (typeof raw?.toDate === 'function') {
+    dateObj = raw.toDate();
+  } else if (typeof raw?.seconds === 'number') {
+    dateObj = new Date(raw.seconds * 1000);
+  } else {
+    const parsed = new Date(raw);
+    if (!Number.isNaN(parsed.getTime())) dateObj = parsed;
+  }
+  if (!dateObj || Number.isNaN(dateObj.getTime())) return String(raw);
+  return dateObj.toLocaleString('es-CO', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
 
 interface InventoryHistoryTabProps {
   remissions: DispatchRemission[];
@@ -16,6 +44,7 @@ export const InventoryHistoryTab: React.FC<InventoryHistoryTabProps> = ({
   onSelectRemission,
   navigateWithContext,
 }) => {
+  const { products } = useErp();
   const [kardexRows, setKardexRows] = useState<any[]>([]);
   const [warehouses, setWarehouses] = useState<any[]>([]);
   const [kardexSearch, setKardexSearch] = useState('');
@@ -86,10 +115,15 @@ export const InventoryHistoryTab: React.FC<InventoryHistoryTabProps> = ({
     ];
     const lines = filteredKardex.map((r) => {
       const qty = Number(r.cantidad ?? r.delta ?? 0);
-      const val = Number(r.costoTotalCOP ?? Math.abs(qty) * Number(r.costoUnitarioCOP || 0));
+      const prod = products.find(
+        (p) => p.id === (r.productoId || r.productId) || p.sku === (r.sku || r.productSku)
+      );
+      const fallbackUnitCost = Number(prod?.costPriceCOP ?? 0);
+      const unitCost = Number(r.costoUnitarioCOP ?? r.saldoCostoPromedioCOP ?? 0) || fallbackUnitCost;
+      const val = Number(r.costoTotalCOP || 0) > 0 ? Number(r.costoTotalCOP) : Math.abs(qty) * unitCost;
       const isIn = qty >= 0;
       return [
-        String(r.fecha || r.createdAt || '').slice(0, 10),
+        formatKardexDate(r),
         r.documentoOrigen || r.documentRef || r.id,
         r.bodegaId || r.warehouseId || 'BOD-01',
         r.tipoMovimiento || r.type || 'ajuste',
@@ -99,8 +133,8 @@ export const InventoryHistoryTab: React.FC<InventoryHistoryTabProps> = ({
         !isIn ? Math.abs(qty) : 0,
         !isIn ? val : 0,
         Number(r.saldoCantidad ?? r.newStock ?? 0),
-        Number(r.saldoCostoPromedioCOP ?? r.costoUnitarioCOP ?? 0),
-        Number(r.saldoValorTotalCOP ?? 0),
+        unitCost,
+        Number(r.saldoValorTotalCOP || 0) > 0 ? Number(r.saldoValorTotalCOP) : Number(r.saldoCantidad ?? r.newStock ?? 0) * unitCost,
       ]
         .map((c) => `"${String(c).replace(/"/g, '""')}"`)
         .join(',');
@@ -409,12 +443,19 @@ export const InventoryHistoryTab: React.FC<InventoryHistoryTabProps> = ({
             ) : (
               filteredKardex.slice(0, 100).map((row) => {
                 const qty = Number(row.cantidad ?? row.delta ?? 0);
-                const val = Number(row.costoTotalCOP ?? Math.abs(qty) * Number(row.costoUnitarioCOP || 0));
+                const prod = products.find(
+                  (p) => p.id === (row.productoId || row.productId) || p.sku === (row.sku || row.productSku)
+                );
+                const fallbackUnitCost = Number(prod?.costPriceCOP ?? 0);
+                const unitCost = Number(row.costoUnitarioCOP ?? row.saldoCostoPromedioCOP ?? 0) || fallbackUnitCost;
+                const val = Number(row.costoTotalCOP || 0) > 0 ? Number(row.costoTotalCOP) : Math.abs(qty) * unitCost;
+                const saldoCant = Number(row.saldoCantidad ?? row.newStock ?? 0);
+                const saldoVal = Number(row.saldoValorTotalCOP || 0) > 0 ? Number(row.saldoValorTotalCOP) : saldoCant * unitCost;
                 const isIn = qty >= 0;
                 return (
                   <tr key={row.id} className="hover:bg-[#262B38]/60">
                     <td className="p-2.5 font-mono text-[#94A3B8]">
-                      {String(row.fecha || row.createdAt || '').slice(0, 10)}
+                      {formatKardexDate(row)}
                     </td>
                     <td className="p-2.5 font-mono text-[#0284C7]">
                       {row.documentoOrigen || row.documentRef || row.id}
@@ -428,13 +469,13 @@ export const InventoryHistoryTab: React.FC<InventoryHistoryTabProps> = ({
                       {!isIn ? `${Math.abs(qty)} / ${formatCOP(val)}` : '—'}
                     </td>
                     <td className="p-2.5 text-right font-mono font-bold">
-                      {Number(row.saldoCantidad ?? row.newStock ?? 0)}
+                      {saldoCant}
                     </td>
                     <td className="p-2.5 text-right font-mono">
-                      {formatCOP(Number(row.saldoCostoPromedioCOP ?? row.costoUnitarioCOP ?? 0))}
+                      {formatCOP(unitCost)}
                     </td>
                     <td className="p-2.5 text-right font-mono font-bold text-[#F97316]">
-                      {formatCOP(Number(row.saldoValorTotalCOP ?? 0))}
+                      {formatCOP(saldoVal)}
                     </td>
                   </tr>
                 );
