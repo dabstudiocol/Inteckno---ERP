@@ -31,6 +31,8 @@ interface InventoryDispatchTabProps {
   defaultSignerCaption: string;
   onOpenScannerForItem: (itemId: string | null) => void;
   onOpenSignatureModal: () => void;
+  pendingFile?: File | null;
+  setPendingFile?: (file: File | null) => void;
   onCancel: () => void;
   onSubmit: (e: React.FormEvent) => void;
 }
@@ -61,6 +63,8 @@ export const InventoryDispatchTab: React.FC<InventoryDispatchTabProps> = ({
   defaultSignerCaption,
   onOpenScannerForItem,
   onOpenSignatureModal,
+  pendingFile,
+  setPendingFile,
   onCancel,
   onSubmit,
 }) => (
@@ -498,7 +502,42 @@ export const InventoryDispatchTab: React.FC<InventoryDispatchTabProps> = ({
         )}
       </div>
 
-      <div className="pt-2   flex items-center justify-end gap-3">
+      {setPendingFile && (
+        <div className="p-3.5 rounded-2xl bg-[#161920] space-y-2">
+          <label className="block text-[11px] font-bold text-[#94A3B8]">
+            Acta de Remisión Firmada (PDF o Foto — Opcional, subida diferida al emitir)
+          </label>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="px-3 py-1.5 rounded-xl bg-[#262B38] hover:bg-[#323846] text-[#F8FAFC] text-xs font-bold cursor-pointer transition-colors">
+              <span>{pendingFile ? 'Cambiar Archivo' : 'Seleccionar Acta (PDF / Foto)'}</span>
+              <input
+                type="file"
+                accept=".pdf,image/png,image/jpeg,image/webp"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0] || null;
+                  setPendingFile(file);
+                  e.target.value = '';
+                }}
+              />
+            </label>
+            {pendingFile && (
+              <div className="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[#262B38] text-[11px] text-[#F8FAFC]">
+                <span className="truncate max-w-[220px]">{pendingFile.name}</span>
+                <button
+                  type="button"
+                  onClick={() => setPendingFile(null)}
+                  className="text-rose-400 hover:text-rose-300 font-bold cursor-pointer"
+                >
+                  Quitar
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      <div className="pt-2 flex items-center justify-end gap-3">
         <button
           type="button"
           onClick={onCancel}

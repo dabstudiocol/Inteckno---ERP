@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { Product, EquipmentTool, DispatchRemission, RemissionItem, Project } from '../../types';
 import { getStoredTRM } from '../../core/services/trmService';
+import { uploadInventoryDocument } from '../../core/services/bloqueB2Repositories';
 
 interface UseInventoryDispatchAndReturnsParams {
   projects: Project[];
@@ -85,6 +86,7 @@ export function useInventoryDispatchAndReturns({
   );
   const [dispatchNotes, setDispatchNotes] = useState('');
   const [dispatchItems, setDispatchItems] = useState<RemissionItem[]>([]);
+  const [dispatchPendingFile, setDispatchPendingFile] = useState<File | null>(null);
 
   useEffect(() => {
     if (
@@ -292,7 +294,7 @@ export function useInventoryDispatchAndReturns({
     setDispatchItems(dispatchItems.filter((i) => i.id !== id));
   };
 
-  const handleCreateDispatch = (e: React.FormEvent) => {
+  const handleCreateDispatch = async (e: React.FormEvent) => {
     e.preventDefault();
     const project = projects.find((p) => p.id === dispatchProjectId);
     const tech = collaboratorsList.find((c) => c.id === dispatchTechId);
@@ -358,6 +360,17 @@ export function useInventoryDispatchAndReturns({
       }
     }
 
+    let soporteInfo: { urlArchivo?: string; storagePath?: string; nombreArchivo?: string } = {};
+    if (dispatchPendingFile) {
+      try {
+        const remKey = `REM-${Date.now()}`;
+        soporteInfo = await uploadInventoryDocument(`remisiones/${remKey}`, dispatchPendingFile);
+      } catch (err: any) {
+        notify('urgent', 'Error al Subir Soporte', err?.message || 'No se pudo subir el acta de remisión.');
+        return;
+      }
+    }
+
     createDispatchRemission({
       type: 'salida',
       departureDate,
@@ -369,6 +382,7 @@ export function useInventoryDispatchAndReturns({
       projectName: project.name,
       itemCode: dispatchItemCode || undefined,
       notes: dispatchNotes || 'Despacho de materiales e instrumentación para labores en campo.',
+      ...soporteInfo,
       items: dispatchItems.map((it) => {
         const prod = products.find((p) => p.id === it.productId);
         const suggested = it.suggestedUnitCostCOP || it.unitCostCOP || prod?.costPriceCOP || 0;
@@ -407,6 +421,7 @@ export function useInventoryDispatchAndReturns({
     });
 
     setSignatureData(null);
+    setDispatchPendingFile(null);
     setActiveTab('history');
   };
 
@@ -481,6 +496,8 @@ export function useInventoryDispatchAndReturns({
     setDispatchNotes,
     dispatchItems,
     setDispatchItems,
+    dispatchPendingFile,
+    setDispatchPendingFile,
     selectedReturnRemissionId,
     setSelectedReturnRemissionId,
     returnReceiverUserId,

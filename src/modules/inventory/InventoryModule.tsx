@@ -196,6 +196,8 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
     setExpectedReturnDate,
     dispatchNotes,
     setDispatchNotes,
+    dispatchPendingFile,
+    setDispatchPendingFile,
     dispatchItems,
     setDispatchItems,
     selectedReturnRemissionId,
@@ -358,6 +360,8 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
           updateDispatchItem={updateDispatchItem}
           dispatchNotes={dispatchNotes}
           setDispatchNotes={setDispatchNotes}
+          pendingFile={dispatchPendingFile}
+          setPendingFile={setDispatchPendingFile}
           signatureData={signatureData}
           defaultSignerCaption={`Responsable asignado: ${users.find((u) => u.id === dispatchTechId)?.name || 'Seleccione'} • C.C. ${getPersonCedula(users.find((u) => u.id === dispatchTechId))}`}
           onOpenScannerForItem={(itemId) => {
