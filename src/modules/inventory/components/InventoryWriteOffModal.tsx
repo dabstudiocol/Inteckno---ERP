@@ -112,8 +112,17 @@ export const InventoryWriteOffModal: React.FC<InventoryWriteOffModalProps> = ({
 
     setIsSubmitting(true);
     try {
-      const nuevaSolicitud: InventoryWriteOffRequest = {
-        id: `BAJA-${Date.now()}`,
+      const bajaId = `BAJA-${Date.now()}`;
+      let soporteInfo: { urlArchivo?: string; storagePath?: string; nombreArchivo?: string } = {};
+      if (pendingFile) {
+        soporteInfo = await uploadInventoryDocument(`bajas/${bajaId}`, pendingFile);
+      }
+      const nuevaSolicitud: InventoryWriteOffRequest & {
+        urlArchivo?: string;
+        storagePath?: string;
+        nombreArchivo?: string;
+      } = {
+        id: bajaId,
         codigoSolicitud: `BAJA-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`,
         fechaSolicitud: new Date().toISOString().split('T')[0],
         solicitanteId: currentUser?.id || 'usr_solicitante',
@@ -128,10 +137,11 @@ export const InventoryWriteOffModal: React.FC<InventoryWriteOffModalProps> = ({
         unidad: tramo ? 'metros' : activeProduct.unit,
         valorEstimadoCOP: valorTotalCOP,
         motivo,
-        descripcionDetallada: `[DESTINO: ${destinacion === 'REASIGNAR_ESLINGAS_IZAJE' ? 'REASIGNACIÓN PARA ESLINGAS / ESTROBOS DE IZAJE EN MONTAJE DE TELEFÉRICOS' : 'BAJA DEFINITIVA / CHATARRA'}] ${selectedItemCode ? `[ÍTEM: ${selectedItemCode}] ` : ''}${descripcion.trim()}`,
+        descripcionDetallada: `[DESTINO: ${destinacion === 'REASIGNAR_ESLINGAS_IZAJE' ? 'REASIGNACIÓN PARA ESLINGAS / ESTROBOS DE IZAJE EN MONTAJE DE TELEFÉRICOS' : 'BAJA DEFINITIVA / CHATARRA'}] ${selectedItemCode ? `[ÍTEM: ${selectedItemCode}] ` : ''}${descripcion.trim()}${soporteInfo.urlArchivo ? ` | Soporte: ${soporteInfo.urlArchivo}` : ''}`,
         centroCostosProyectoId: selectedProj?.id,
         centroCostosProyectoCodigo: projectCode,
         estado: 'PENDIENTE_APROBACION_GERENCIA',
+        ...soporteInfo,
       };
 
       // Sincronización automática y persistencia Cloud-First en Google Cloud Firestore

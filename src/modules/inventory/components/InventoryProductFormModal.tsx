@@ -58,7 +58,29 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
   onOpenConfig,
   onSubmit,
 }) => {
+  const [uploading, setUploading] = useState(false);
   if (!isOpen) return null;
+
+  const handleFormSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const pending = (prodForm as any)._pendingFile as File | undefined;
+    if (pending) {
+      setUploading(true);
+      try {
+        const res = await uploadInventoryDocument(`productos/${prodForm.sku || 'general'}`, pending);
+        setProdForm((prev) => ({
+          ...(prev as any),
+          technicalDataSheetUrl: res.urlArchivo,
+          storagePath: res.storagePath,
+          nombreArchivo: res.nombreArchivo,
+          _pendingFile: null,
+        }));
+      } finally {
+        setUploading(false);
+      }
+    }
+    onSubmit(e);
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/70 backdrop-blur-xs animate-in fade-in duration-150 pt-16 sm:pt-4">
@@ -383,9 +405,10 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
             </button>
             <button
               type="submit"
-              className="px-5 py-2 rounded-xl bg-[#00668F] hover:bg-[#005073] text-white font-bold shadow-md cursor-pointer"
+              disabled={uploading}
+              className="px-5 py-2 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white font-bold cursor-pointer disabled:opacity-50"
             >
-              Guardar Artículo
+              {uploading ? 'Subiendo archivo...' : 'Guardar Artículo'}
             </button>
           </div>
         </form>
