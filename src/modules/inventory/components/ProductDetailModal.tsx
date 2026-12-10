@@ -484,6 +484,16 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             >
               <QrCode size={14} /> Etiqueta QR
             </button>
+            {((product as any).urlArchivo || (product as any).imageUrl) && (
+              <a
+                href={(product as any).urlArchivo || (product as any).imageUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#0284C7] hover:bg-[#0284C7]/90 text-white text-xs font-bold transition-colors cursor-pointer shadow-xs"
+              >
+                <ExternalLink size={14} /> Ver Foto / Ficha
+              </a>
+            )}
             <button
               onClick={() => {
                 onClose();
@@ -499,7 +509,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                   onClose();
                   onRequestWriteOff(product);
                 }}
-                className="col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-rose-50 text-rose-700 hover:bg-rose-100   text-xs font-bold transition-colors cursor-pointer"
+                className="col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-rose-500/15 text-rose-300 hover:bg-rose-500/25 text-xs font-bold transition-colors cursor-pointer"
               >
                 <Scissors size={14} /> Solicitar Baja
               </button>
@@ -508,7 +518,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 
           <button
             onClick={onClose}
-            className="w-full sm:w-auto px-4 py-2 rounded-xl bg-gray-200 hover:bg-gray-300 text-gray-700 text-xs font-bold transition-colors cursor-pointer"
+            className="w-full sm:w-auto px-4 py-2 rounded-xl bg-[#262B38] hover:bg-[#323846] text-[#F8FAFC] text-xs font-bold transition-colors cursor-pointer"
           >
             Cerrar
           </button>

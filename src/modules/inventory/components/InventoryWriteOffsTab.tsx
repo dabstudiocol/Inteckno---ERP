@@ -190,32 +190,45 @@ export const InventoryWriteOffsTab: React.FC<InventoryWriteOffsTabProps> = ({ on
                   </span>
                 </div>
 
-                <div className="font-bold text-gray-800 text-sm">
+                <div className="font-bold text-[#F8FAFC] text-sm">
                   {sol.productName} <span className="font-mono text-xs text-[#94A3B8]">({sol.productSku})</span>
                 </div>
 
                 <div className="flex items-center gap-4 text-[#94A3B8] flex-wrap text-[11px]">
                   <span>
-                    Cantidad: <strong className="text-gray-900">{sol.cantidad} {sol.unidad}</strong>
+                    Cantidad: <strong className="text-[#F8FAFC]">{sol.cantidad} {sol.unidad}</strong>
                   </span>
                   <span>
-                    Motivo: <strong className="text-rose-700">{sol.motivo}</strong>
+                    Motivo: <strong className="text-rose-400">{sol.motivo}</strong>
                   </span>
                   <span className="flex items-center gap-1">
-                    <Building2 size={12} className="text-[#00668F]" />
-                    Centro Costos: <strong className="text-[#00668F] font-mono">{sol.centroCostosProyectoCodigo}</strong>
+                    <Building2 size={12} className="text-[#0284C7]" />
+                    Centro Costos: <strong className="text-[#0284C7] font-mono">{sol.centroCostosProyectoCodigo}</strong>
                   </span>
                   <span>
-                    Impacto: <strong className="text-gray-900 font-mono">{formatCOP(sol.valorEstimadoCOP)}</strong>
+                    Impacto: <strong className="text-[#F8FAFC] font-mono">{formatCOP(sol.valorEstimadoCOP)}</strong>
                   </span>
                 </div>
 
-                <p className="text-[#94A3B8] italic bg-[#161920] p-2 rounded-lg   mt-1">
+                <p className="text-[#94A3B8] italic bg-[#161920] p-2 rounded-lg mt-1">
                   "{sol.descripcionDetallada}"
                 </p>
 
+                {((sol as any).urlArchivo || (sol as any).soporteUrl) && (
+                  <div className="pt-1">
+                    <a
+                      href={(sol as any).urlArchivo || (sol as any).soporteUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#262B38] hover:bg-[#323846] text-[#0284C7] text-[11px] font-bold transition-colors"
+                    >
+                      <FileText size={12} /> Ver Soporte
+                    </a>
+                  </div>
+                )}
+
                 {sol.motivoRechazo && (
-                  <p className="text-rose-700 font-semibold text-[11px] bg-rose-50 p-1.5 rounded">
+                  <p className="text-rose-300 font-semibold text-[11px] bg-rose-500/10 p-1.5 rounded">
                     Motivo del Rechazo: {sol.motivoRechazo}
                   </p>
                 )}

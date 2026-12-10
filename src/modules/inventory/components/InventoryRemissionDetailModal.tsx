@@ -186,6 +186,23 @@ export const InventoryRemissionDetailModal: React.FC<InventoryRemissionDetailMod
                 )}
               </div>
             </div>
+
+            {((remission as any).urlArchivo || (remission as any).soporteUrl) && (
+              <div className="p-3 bg-[#161920] rounded-xl flex items-center justify-between gap-2">
+                <div className="text-[11px] text-[#94A3B8]">
+                  <span className="font-bold text-[#F8FAFC] block">Acta de Remisión / Soporte Adjunto</span>
+                  <span>{(remission as any).nombreArchivo || 'Documento de soporte'}</span>
+                </div>
+                <a
+                  href={(remission as any).urlArchivo || (remission as any).soporteUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0284C7] hover:bg-[#0284C7]/90 text-white text-xs font-bold transition-colors"
+                >
+                  <FileText size={13} /> Ver Soporte
+                </a>
+              </div>
+            )}
           </div>
         </div>
 
