@@ -124,25 +124,25 @@ export const OpticalScannerActionModals: React.FC<OpticalScannerActionModalsProp
     <>
       {isDispatchModalOpen && (
         <div className="fixed inset-0 z-[9999] bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 animate-in fade-in duration-150">
-          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 p-5 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+          <div className="bg-[#1E222B] w-full max-w-md rounded-2xl shadow-2xl   p-5 space-y-4">
+            <div className="flex items-center justify-between pb-3  ">
               <div className="flex items-center gap-2">
                 <Truck size={18} className="text-emerald-600" />
-                <h4 className="font-bold text-sm text-slate-900">Despachar a Proyecto STC</h4>
+                <h4 className="font-bold text-sm text-[#F8FAFC]">Despachar a Proyecto STC</h4>
               </div>
-              <button type="button" onClick={() => setIsDispatchModalOpen(false)} className="text-slate-400 hover:text-slate-600 cursor-pointer">
+              <button type="button" onClick={() => setIsDispatchModalOpen(false)} className="text-slate-400 hover:text-[#94A3B8] cursor-pointer">
                 <X size={18} />
               </button>
             </div>
 
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+            <div className="p-3 rounded-xl bg-[#161920]   text-xs">
               <span className="font-mono font-bold text-[#00668F]">{(scannedItem as any).sku}</span>
-              <p className="font-bold text-slate-800">{scannedItem.name}</p>
-              <span className="text-slate-500">Disponible: {(scannedItem as any).availableStock} {(scannedItem as any).unit || 'unid'}</span>
+              <p className="font-bold text-[#F8FAFC]">{scannedItem.name}</p>
+              <span className="text-[#94A3B8]">Disponible: {(scannedItem as any).availableStock} {(scannedItem as any).unit || 'unid'}</span>
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Proyecto de Destino:</label>
+              <label className="block text-xs font-bold text-slate-200 mb-1">Proyecto de Destino:</label>
               <CreatableSelect
                 options={projects.map((p) => ({ id: p.id, name: `[${p.code}] ${p.name}` }))}
                 value={selectedProjectId}
@@ -153,19 +153,19 @@ export const OpticalScannerActionModals: React.FC<OpticalScannerActionModalsProp
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Cantidad a Despachar:</label>
+              <label className="block text-xs font-bold text-slate-200 mb-1">Cantidad a Despachar:</label>
               <input
                 type="number"
                 min={1}
                 max={(scannedItem as any).availableStock || 9999}
                 value={dispatchQty || ''}
                 onChange={(e) => setDispatchQty(Math.max(1, Number(e.target.value) || 0))}
-                className="w-full p-2.5 rounded-xl border border-slate-300 text-xs font-bold focus:outline-hidden focus:border-emerald-600"
+                className="w-full p-2.5 rounded-xl   text-xs font-bold focus:outline-hidden focus:"
               />
             </div>
 
             <div className="pt-2 flex items-center justify-end gap-2">
-              <button type="button" onClick={() => setIsDispatchModalOpen(false)} className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer">
+              <button type="button" onClick={() => setIsDispatchModalOpen(false)} className="px-4 py-2 rounded-xl text-xs font-bold text-[#94A3B8] hover:bg-[#262B38] cursor-pointer">
                 Cancelar
               </button>
               <button type="button" onClick={handleExecuteDispatch} className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all shadow-xs cursor-pointer">
@@ -178,62 +178,63 @@ export const OpticalScannerActionModals: React.FC<OpticalScannerActionModalsProp
 
       {isQuickEntryModalOpen && (
         <div className="fixed inset-0 z-[9999] bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 animate-in fade-in duration-150">
-          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 p-5 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+          <div className="bg-[#1E222B] w-full max-w-md rounded-2xl shadow-2xl   p-5 space-y-4">
+            <div className="flex items-center justify-between pb-3  ">
               <div className="flex items-center gap-2">
                 <PlusCircle size={18} className="text-[#00668F]" />
-                <h4 className="font-bold text-sm text-slate-900">Entrada Rápida a Bodega</h4>
+                <h4 className="font-bold text-sm text-[#F8FAFC]">Entrada Rápida a Bodega</h4>
               </div>
-              <button type="button" onClick={() => setIsQuickEntryModalOpen(false)} className="text-slate-400 hover:text-slate-600 cursor-pointer">
+              <button type="button" onClick={() => setIsQuickEntryModalOpen(false)} className="text-slate-400 hover:text-[#94A3B8] cursor-pointer">
                 <X size={18} />
               </button>
             </div>
 
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+            <div className="p-3 rounded-xl bg-[#161920]   text-xs">
               <span className="font-mono font-bold text-[#00668F]">{(scannedItem as any).sku}</span>
-              <p className="font-bold text-slate-800">{scannedItem.name}</p>
-              <span className="text-slate-500">Stock Actual: {(scannedItem as any).realStock} {(scannedItem as any).unit || 'unid'}</span>
+              <p className="font-bold text-[#F8FAFC]">{scannedItem.name}</p>
+              <span className="text-[#94A3B8]">Stock Actual: {(scannedItem as any).realStock} {(scannedItem as any).unit || 'unid'}</span>
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Cantidad a Ingresar:</label>
+              <label className="block text-xs font-bold text-slate-200 mb-1">Cantidad a Ingresar:</label>
               <input
                 type="number"
                 min={1}
                 value={quickEntryQty || ''}
                 placeholder="0"
                 onChange={(e) => setQuickEntryQty(Math.max(1, Number(e.target.value) || 0))}
-                className="w-full p-2.5 rounded-xl border border-slate-300 text-xs font-bold focus:outline-hidden focus:border-[#00668F]"
+                className="w-full p-2.5 rounded-xl   text-xs font-bold focus:outline-hidden focus:]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Bodega de Destino:</label>
-              <select
+              <CreatableSelect
+                label="Bodega de Destino"
                 value={quickEntryWarehouse}
-                onChange={(e) => setQuickEntryWarehouse(e.target.value)}
-                className="w-full p-2.5 rounded-xl border border-slate-300 text-xs font-medium focus:outline-hidden focus:border-[#00668F]"
-              >
-                <option value="Almacén Central Medellín">Almacén Central Medellín (Sede Poblado)</option>
-                <option value="Taller Central Guayabal">Taller Central Guayabal (Banco Ensayos)</option>
-                <option value="Vehículo Cuadrilla Móvil">Vehículo Cuadrilla Móvil STC</option>
-                <option value="Bodega en Sitio Proyecto">Bodega en Sitio de Obra / Proyecto</option>
-              </select>
+                onChange={(val) => setQuickEntryWarehouse(val)}
+                options={[
+                  { value: 'Almacén Central Medellín', label: 'Almacén Central Medellín (Sede Poblado)' },
+                  { value: 'Taller Central Guayabal', label: 'Taller Central Guayabal (Banco Ensayos)' },
+                  { value: 'Vehículo Cuadrilla Móvil', label: 'Vehículo Cuadrilla Móvil STC' },
+                  { value: 'Bodega en Sitio Proyecto', label: 'Bodega en Sitio de Obra / Proyecto' },
+                ]}
+                allowCreate={false}
+              />
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Motivo / Novedad de Ingreso:</label>
+              <label className="block text-xs font-bold text-slate-200 mb-1">Motivo / Novedad de Ingreso:</label>
               <input
                 type="text"
                 value={quickEntryReason}
                 onChange={(e) => setQuickEntryReason(e.target.value)}
                 placeholder="Ej: Compra local directa, retorno de cuadrilla, ajuste físico..."
-                className="w-full p-2.5 rounded-xl border border-slate-300 text-xs font-medium focus:outline-hidden focus:border-[#00668F]"
+                className="w-full p-2.5 rounded-xl   text-xs font-medium focus:outline-hidden focus:]"
               />
             </div>
 
             <div className="pt-2 flex items-center justify-end gap-2">
-              <button type="button" onClick={() => setIsQuickEntryModalOpen(false)} className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer">
+              <button type="button" onClick={() => setIsQuickEntryModalOpen(false)} className="px-4 py-2 rounded-xl text-xs font-bold text-[#94A3B8] hover:bg-[#262B38] cursor-pointer">
                 Cancelar
               </button>
               <button type="button" onClick={handleExecuteQuickEntry} className="px-4 py-2 rounded-xl bg-[#00668F] hover:bg-[#005073] text-white text-xs font-bold transition-all shadow-xs cursor-pointer">
@@ -246,15 +247,15 @@ export const OpticalScannerActionModals: React.FC<OpticalScannerActionModalsProp
 
       {isKardexModalOpen && (
         <div className="fixed inset-0 z-[9999] bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 animate-in fade-in duration-150">
-          <div className="bg-white w-full max-w-2xl rounded-2xl shadow-2xl border border-slate-200 p-5 space-y-4 max-h-[85vh] flex flex-col">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 shrink-0">
+          <div className="bg-[#1E222B] w-full max-w-2xl rounded-2xl shadow-2xl   p-5 space-y-4 max-h-[85vh] flex flex-col">
+            <div className="flex items-center justify-between pb-3   shrink-0">
               <div className="flex items-center gap-2">
                 <History size={18} className="text-[#00668F]" />
-                <h4 className="font-bold text-sm text-slate-900">
+                <h4 className="font-bold text-sm text-[#F8FAFC]">
                   Trazabilidad / Kardex: {(scannedItem as any).sku}
                 </h4>
               </div>
-              <button type="button" onClick={() => setIsKardexModalOpen(false)} className="text-slate-400 hover:text-slate-600 cursor-pointer">
+              <button type="button" onClick={() => setIsKardexModalOpen(false)} className="text-slate-400 hover:text-[#94A3B8] cursor-pointer">
                 <X size={18} />
               </button>
             </div>
@@ -267,14 +268,14 @@ export const OpticalScannerActionModals: React.FC<OpticalScannerActionModalsProp
               ) : (
                 <div className="space-y-2">
                   {itemKardexMovements.map((mov, idx) => (
-                    <div key={idx} className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
-                      <div className="flex items-center justify-between font-bold text-slate-800">
+                    <div key={idx} className="p-3 rounded-xl bg-[#161920]   text-xs space-y-1">
+                      <div className="flex items-center justify-between font-bold text-[#F8FAFC]">
                         <span className="font-mono text-[#00668F]">{mov.remNumber}</span>
                         <span className="text-[11px] text-slate-400 font-normal">{mov.date}</span>
                       </div>
-                      <div className="flex items-center justify-between text-slate-600">
+                      <div className="flex items-center justify-between text-[#94A3B8]">
                         <span>Proyecto: <strong>{mov.projectCode}</strong> - {mov.projectName}</span>
-                        <span className="font-bold text-slate-900">
+                        <span className="font-bold text-[#F8FAFC]">
                           {mov.qtyDispatched} despachados (Consumo: {mov.qtyConsumed}, Retorno: {mov.qtyReturned})
                         </span>
                       </div>
@@ -287,8 +288,8 @@ export const OpticalScannerActionModals: React.FC<OpticalScannerActionModalsProp
               )}
             </div>
 
-            <div className="pt-2 border-t border-slate-100 flex justify-end shrink-0">
-              <button type="button" onClick={() => setIsKardexModalOpen(false)} className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer">
+            <div className="pt-2   flex justify-end shrink-0">
+              <button type="button" onClick={() => setIsKardexModalOpen(false)} className="px-4 py-2 rounded-xl bg-[#262B38] hover:bg-[#323846] text-slate-200 text-xs font-bold cursor-pointer">
                 Cerrar
               </button>
             </div>

@@ -19,6 +19,10 @@ import {
   ShieldCheck,
   Check,
 } from 'lucide-react';
+import { ref as storageRef, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { doc, setDoc } from 'firebase/firestore';
+import { getFirebaseDb, getFirebaseStorage } from '../../../core/services/firebaseClient';
+import { stripUndefinedDeep } from '../../../core/services/firestoreClient';
 import { useErp } from '../../../core/storage/erpStore';
 import { Project, Product, InternalRequisition, InternalRequisitionItem } from '../../../types';
 import { extractBOMFromPdfWithLuciana } from '../../../core/services/lucianaService';
@@ -49,7 +53,14 @@ export const EngineeringBomFunnel: React.FC<EngineeringBomFunnelProps> = ({ proj
   );
   const [notes, setNotes] = useState('');
   const [documentName, setDocumentName] = useState('');
-  const [documentBase64, setDocumentBase64] = useState<string | null>(null);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [uploadedDocMeta, setUploadedDocMeta] = useState<{
+    fileUrl: string;
+    storagePath: string;
+    fileName: string;
+    fileSize: number;
+  } | null>(null);
+  const [isUploadingFile, setIsUploadingFile] = useState(false);
   const [documentMimeType, setDocumentMimeType] = useState('application/pdf');
   const [isAnalyzing, setIsAnalyzing] = useState(false);
 
@@ -73,25 +84,78 @@ export const EngineeringBomFunnel: React.FC<EngineeringBomFunnelProps> = ({ proj
   const [selectedReqId, setSelectedReqId] = useState<string | null>(null);
   const activeReq = requisitions.find((r) => r.id === selectedReqId) || projectRequisitions[0];
 
-  // Manejar subida de archivo para extracción con IA
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  // Subir plano/documento a Firebase Cloud Storage (cero Base64 persistido en Firestore)
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setSelectedFile(file);
     setDocumentName(file.name);
     setDocumentMimeType(file.type || 'application/pdf');
-    const reader = new FileReader();
-    reader.onload = () => {
-      setDocumentBase64(reader.result as string);
-    };
-    reader.readAsDataURL(file);
+
+    const storage = getFirebaseStorage();
+    const db = getFirebaseDb();
+    if (!storage) return;
+
+    setIsUploadingFile(true);
+    try {
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+      const path = `projects/${project.id}/engineering/${Date.now()}_${safeName}`;
+      const fileRef = storageRef(storage, path);
+      await uploadBytes(fileRef, file, { contentType: file.type || 'application/octet-stream' });
+      const fileUrl = await getDownloadURL(fileRef);
+      const meta = {
+        fileUrl,
+        storagePath: path,
+        fileName: file.name,
+        fileSize: file.size,
+      };
+      setUploadedDocMeta(meta);
+
+      if (db) {
+        const revId = `rev-${Date.now()}`;
+        const now = new Date().toISOString();
+        await setDoc(
+          doc(db, 'projects', project.id, 'engineering_revisions', revId),
+          stripUndefinedDeep({
+            id: revId,
+            projectId: project.id,
+            documentCode: safeName.slice(0, 48),
+            revision: 'Rev A',
+            status: 'en_revision',
+            fileUrl: meta.fileUrl,
+            storagePath: meta.storagePath,
+            fileName: meta.fileName,
+            fileSize: meta.fileSize,
+            mimeType: file.type || 'application/pdf',
+            engineeringArea: activeArea,
+            uploadedBy: currentUser?.id || 'system',
+            createdAt: now,
+            updatedAt: now,
+            _version: 1,
+          })
+        );
+      }
+      notify('success', 'Archivo Subido a Cloud Storage', `${file.name} almacenado de forma segura sin sobrecargar Firestore.`);
+    } catch (err) {
+      console.warn('[EngineeringBomFunnel] Error subiendo archivo a Cloud Storage:', err);
+      notify('warning', 'Carga Local Temporal', 'El archivo quedó disponible para extracción IA local.');
+    } finally {
+      setIsUploadingFile(false);
+    }
   };
 
-  // Ejecutar extracción con IA
+  // Ejecutar extracción con IA leyendo el File en memoria de forma efímera
   const handleExtractBOM = async () => {
-    if (!documentBase64) return;
+    if (!selectedFile) return;
     setIsAnalyzing(true);
     try {
-      const res = await extractBOMFromPdfWithLuciana(documentBase64, documentMimeType, products);
+      const transientDataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('No se pudo leer el archivo seleccionado.'));
+        reader.readAsDataURL(selectedFile);
+      });
+      const res = await extractBOMFromPdfWithLuciana(transientDataUrl, documentMimeType, products);
       const mappedItems: InternalRequisitionItem[] = res.extractedItems.map((it, idx) => ({
         id: `bom-item-${Date.now()}-${idx}`,
         productId: it.matchedProductId || it.skuSuggested || `ITK-GEN-${idx}`,
@@ -172,7 +236,14 @@ export const EngineeringBomFunnel: React.FC<EngineeringBomFunnelProps> = ({ proj
       submissionDate,
       neededDate,
       priority: 'normal',
-      sourceDocumentName: documentName || 'Especificación Técnica',
+      sourceDocumentName: uploadedDocMeta?.fileName || documentName || 'Especificación Técnica',
+      ...(uploadedDocMeta
+        ? {
+            sourceDocumentUrl: uploadedDocMeta.fileUrl,
+            sourceDocumentStoragePath: uploadedDocMeta.storagePath,
+            sourceDocumentSize: uploadedDocMeta.fileSize,
+          }
+        : {}),
       notes: `Lista de materiales para ${project.name} (${activeArea === 'diseno' ? 'Diseño Mecánico' : 'Ingeniería Eléctrica'}). ${notes}`,
       status: 'submitted',
       items: items.map((it) => ({
@@ -196,7 +267,8 @@ export const EngineeringBomFunnel: React.FC<EngineeringBomFunnelProps> = ({ proj
     }
     setItems([]);
     setDocumentName('');
-    setDocumentBase64(null);
+    setSelectedFile(null);
+    setUploadedDocMeta(null);
     notify('success', 'Petición Radicada', 'La lista de materiales inició el embudo de compras.');
   };
 
@@ -326,15 +398,15 @@ export const EngineeringBomFunnel: React.FC<EngineeringBomFunnelProps> = ({ proj
               </label>
             </div>
 
-            {documentBase64 && (
+            {selectedFile && (
               <button
                 type="button"
                 onClick={handleExtractBOM}
-                disabled={isAnalyzing}
-                className="w-full py-2.5 rounded-xl bg-[#00668F] hover:bg-[#005273] text-white font-bold text-xs flex items-center justify-center gap-2 cursor-pointer shadow-2xs disabled:opacity-50"
+                disabled={isAnalyzing || isUploadingFile}
+                className="w-full py-2.5 rounded-xl bg-[#19679E] hover:bg-[#1E78B8] text-white font-bold text-xs flex items-center justify-center gap-2 cursor-pointer border-none shadow-none disabled:opacity-50"
               >
                 <Sparkles size={14} className={isAnalyzing ? 'animate-spin' : ''} />
-                <span>{isAnalyzing ? 'Extrayendo con IA...' : 'Extraer Lista Automáticamente'}</span>
+                <span>{isUploadingFile ? 'Subiendo a Cloud Storage...' : isAnalyzing ? 'Extrayendo con IA...' : 'Extraer Lista Automáticamente'}</span>
               </button>
             )}
 

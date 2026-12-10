@@ -10,6 +10,8 @@ import { InventoryModalsSection } from './components/InventoryModalsSection';
 import { InventoryForensicsTab } from './components/InventoryForensicsTab';
 import { OpticalBarcodeScannerTab } from './components/OpticalBarcodeScannerTab';
 import { InventoryWriteOffsTab } from './components/InventoryWriteOffsTab';
+import { InventoryPhysicalCountModal } from './components/InventoryPhysicalCountModal';
+import { InventorySettingsTab } from './components/InventorySettingsTab';
 import { useInventoryCatalogFilters } from './hooks/useInventoryCatalogFilters';
 import { useInventoryCatalogActions } from './useInventoryCatalogActions';
 import { useInventoryDispatchAndReturns } from './useInventoryDispatchAndReturns';
@@ -72,8 +74,11 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
   const [productToDelete, setProductToDelete] = useState<Product | null>(null);
 
   const defaultTab = initialTab || 'unified';
+  const [isPhysicalCountOpen, setIsPhysicalCountOpen] = useState(false);
+  const [physicalCountProduct, setPhysicalCountProduct] = useState<Product | null>(null);
+
   const [activeTab, setActiveTab] = useState<
-    'unified' | 'dispatch' | 'return' | 'history' | 'barcode' | 'audit' | 'writeoffs'
+    'unified' | 'dispatch' | 'return' | 'logistics' | 'history' | 'barcode' | 'audit' | 'writeoffs'
   >(defaultTab);
 
   useEffect(() => {
@@ -85,6 +90,19 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
   }, [initialTab, activeModuleId]);
 
   useEffect(() => {
+    if (
+      navigationContext &&
+      (navigationContext.targetModule === 'inventario' ||
+        navigationContext.targetModule === 'almacen' ||
+        navigationContext.targetModule === 'bodega') &&
+      navigationContext.action === 'settings'
+    ) {
+      setShowSettingsPanel(true);
+      clearNavigationContext();
+    }
+  }, [navigationContext, clearNavigationContext]);
+
+  useEffect(() => {
     const handleOpenReceipt = () => setIsWarehouseReceiptModalOpen(true);
     window.addEventListener('inteckno:open-po-receipt', handleOpenReceipt);
     return () => window.removeEventListener('inteckno:open-po-receipt', handleOpenReceipt);
@@ -93,7 +111,7 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
   const collaboratorsList = useMemo(() => {
     const map = new Map<string, { id: string; name: string; role: string }>();
     users.forEach((u) => {
-      map.set(u.id, { id: u.id, name: u.name, role: u.roleLabel || u.department || 'Colaborador ITK' });
+      map.set(u.id, { id: u.id, name: u.name, role: u.roleLabel || u.department || 'Sin cargo' });
     });
     employees.forEach((emp) => {
       if (!map.has(emp.id)) {
@@ -129,7 +147,7 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
 
   const [selectedProductForDetail, setSelectedProductForDetail] = useState<Product | null>(null);
   const [currentTRM, setCurrentTRM] = useState<number>(getStoredTRM());
-  const [isConfigModalOpen, setIsConfigModalOpen] = useState(false);
+  const [showSettingsPanel, setShowSettingsPanel] = useState(false);
 
   useEffect(() => {
     fetchLiveTRM().then((rate) => {
@@ -196,6 +214,8 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
     setExpectedReturnDate,
     dispatchNotes,
     setDispatchNotes,
+    dispatchPendingFile,
+    setDispatchPendingFile,
     dispatchItems,
     setDispatchItems,
     selectedReturnRemissionId,
@@ -251,6 +271,40 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
 
   return (
     <div className="space-y-4 animate-in fade-in duration-200">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-[#1E222B] text-xs">
+        <div className="flex flex-wrap items-center gap-2 text-[#94A3B8]">
+          <span className="font-bold text-[#F8FAFC]">Flujo Operativo:</span>
+          <span>1. Recibir OC / Ingresar Stock</span>
+          <span>→</span>
+          <span>2. Despachar con Remisión</span>
+          <span>→</span>
+          <span>3. Reingresar Sobrante o Dar de Baja</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setIsPhysicalCountOpen(true)}
+            className="px-3 py-1.5 rounded-xl bg-[#F97316] hover:bg-[#F97316]/90 text-white font-bold cursor-pointer"
+          >
+            + Toma Física / Ajuste
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowSettingsPanel((prev) => !prev)}
+            className="px-3 py-1.5 rounded-xl bg-[#262B38] hover:bg-[#323846] text-[#F8FAFC] font-bold cursor-pointer"
+          >
+            {showSettingsPanel ? 'Cerrar Configuración' : 'Configuración'}
+          </button>
+        </div>
+      </div>
+
+      {showSettingsPanel && (
+        <InventorySettingsTab
+          actorName={currentUser?.name || 'Almacén'}
+          notify={notify}
+        />
+      )}
+
       <InventoryHeaderBar
         activeTab={activeTab}
         onTabChange={(tab) => setActiveTab(tab as any)}
@@ -261,6 +315,7 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
         onOpenExcelUpload={() => setIsExcelUploadModalOpen(true)}
         onOpenClear={() => setIsClearInventoryModalOpen(true)}
         onOpenReceipt={() => setIsWarehouseReceiptModalOpen(true)}
+        onOpenSettings={() => setShowSettingsPanel(true)}
         onNewProduct={openNewProduct}
       />
 
@@ -309,6 +364,21 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
           }}
           onOpenEdit={handleOpenEditProduct}
           onRequestDelete={setProductToDelete}
+          onRequestReplenishment={(p) => {
+            const avail = p.availableStock ?? ((p.realStock ?? 0) - (p.reservedStock ?? 0));
+            const maxStock = (p as any).maxStock || (p.minStock || 1) * 2;
+            navigateWithContext('requisiciones', 'create', {
+              productoId: p.id,
+              sku: p.sku,
+              nombre: p.name,
+              cantidadSugerida: Math.max(1, maxStock - avail),
+              bodegaId: p.locationName || 'BOD-01',
+            });
+          }}
+          onOpenPhysicalCount={(p) => {
+            setPhysicalCountProduct(p);
+            setIsPhysicalCountOpen(true);
+          }}
           onQuickDispatch={(p) => {
             setDispatchItems([
               {
@@ -358,6 +428,8 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
           updateDispatchItem={updateDispatchItem}
           dispatchNotes={dispatchNotes}
           setDispatchNotes={setDispatchNotes}
+          pendingFile={dispatchPendingFile}
+          setPendingFile={setDispatchPendingFile}
           signatureData={signatureData}
           defaultSignerCaption={`Responsable asignado: ${users.find((u) => u.id === dispatchTechId)?.name || 'Seleccione'} • C.C. ${getPersonCedula(users.find((u) => u.id === dispatchTechId))}`}
           onOpenScannerForItem={(itemId) => {
@@ -473,6 +545,20 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
         />
       )}
 
+      <InventoryPhysicalCountModal
+        isOpen={isPhysicalCountOpen}
+        onClose={() => {
+          setIsPhysicalCountOpen(false);
+          setPhysicalCountProduct(null);
+        }}
+        products={products}
+        warehouses={[]}
+        motivosAjuste={['Diferencia de conteo', 'Obsolescencia', 'Daño en obra', 'Merma operativa', 'Vencimiento']}
+        responsableDefault={currentUser?.name || 'Almacén'}
+        initialProduct={physicalCountProduct}
+        notify={notify}
+      />
+
       <InventoryModalsSection
         products={products}
         equipment={equipment}
@@ -492,8 +578,8 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
         setProdForm={setProdForm}
         handleSaveProduct={handleSaveProduct}
         handleOpenEditProduct={handleOpenEditProduct}
-        isConfigModalOpen={isConfigModalOpen}
-        setIsConfigModalOpen={setIsConfigModalOpen}
+        isConfigModalOpen={false}
+        setIsConfigModalOpen={() => setShowSettingsPanel(true)}
         isSignatureModalOpen={isSignatureModalOpen}
         setIsSignatureModalOpen={setIsSignatureModalOpen}
         setSignatureData={setSignatureData}
@@ -559,15 +645,17 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
       />
 
       <div className="mt-6 space-y-6">
-        <Sprint14LogisticsPanel />
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 flex flex-wrap items-center justify-between gap-4">
+        {activeTab === 'logistics' && (
+        <Sprint14LogisticsPanel onOpenSettings={() => setShowSettingsPanel(true)} />
+      )}
+        <div className="bg-[#1E222B] rounded-2xl   p-5 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-start gap-3">
-            <div className="p-2.5 rounded-xl bg-sky-50 text-[#00668F] border border-sky-200">
+            <div className="p-2.5 rounded-xl bg-sky-50 text-[#00668F]  ">
               <Gauge size={18} />
             </div>
             <div>
-              <h3 className="text-sm font-extrabold text-[#0B1E38]">Aseguramiento Metrológico ISO 9001 (7.1.5) & ISO/IEC 17025</h3>
-              <p className="text-xs text-slate-600 mt-0.5">
+              <h3 className="text-sm font-extrabold text-[#F8FAFC]">Aseguramiento Metrológico ISO 9001 (7.1.5) & ISO/IEC 17025</h3>
+              <p className="text-xs text-[#94A3B8] mt-0.5">
                 Consulta certificados vigentes, bloqueos por fuera de tolerancia y trazabilidad ONAC/ILAC/NIST en el módulo unificado EAM & Metrología.
               </p>
             </div>

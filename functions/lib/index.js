@@ -36,7 +36,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.aiApi = void 0;
+exports.aiApi = exports.onProjectChangeOrderWrite = exports.onProjectWbsTaskWrite = exports.onProjectCostItemWrite = exports.syncUserCustomClaims = void 0;
 const admin = __importStar(require("firebase-admin"));
 const https_1 = require("firebase-functions/v2/https");
 const express_1 = __importDefault(require("express"));
@@ -47,6 +47,12 @@ const geminiProxyRoutes_1 = require("./routes/geminiProxyRoutes");
 const firebaseJwtAuth_1 = require("./middleware/firebaseJwtAuth");
 const security_1 = require("./middleware/security");
 const adminAuthController_1 = require("./controllers/adminAuthController");
+const adminOpsController_1 = require("./controllers/adminOpsController");
+var firestoreTriggers_1 = require("./triggers/firestoreTriggers");
+Object.defineProperty(exports, "syncUserCustomClaims", { enumerable: true, get: function () { return firestoreTriggers_1.syncUserCustomClaims; } });
+Object.defineProperty(exports, "onProjectCostItemWrite", { enumerable: true, get: function () { return firestoreTriggers_1.onProjectCostItemWrite; } });
+Object.defineProperty(exports, "onProjectWbsTaskWrite", { enumerable: true, get: function () { return firestoreTriggers_1.onProjectWbsTaskWrite; } });
+Object.defineProperty(exports, "onProjectChangeOrderWrite", { enumerable: true, get: function () { return firestoreTriggers_1.onProjectChangeOrderWrite; } });
 if (admin.apps.length === 0) {
     admin.initializeApp();
 }
@@ -120,6 +126,14 @@ app.post('/api/v1/auth/provision-user', firebaseJwtAuth_1.authenticateFirebaseJw
 });
 // Endpoint autenticado para revocar o reactivar usuarios en Firebase Auth (Offboarding TI)
 app.post('/api/v1/auth/revoke-user', firebaseJwtAuth_1.authenticateFirebaseJwt, adminAuthController_1.handleRevokeUser);
+// Sincronización de Firebase Auth Custom Claims (RBAC Zero-Trust)
+app.post('/api/v1/auth/sync-claims', firebaseJwtAuth_1.authenticateFirebaseJwt, adminOpsController_1.handleSyncClaims);
+// Endpoints administrativos protegidos: Respaldos en erp_backups y Migración Esquema v2
+app.post('/api/v1/admin/create-backup', firebaseJwtAuth_1.authenticateFirebaseJwt, adminOpsController_1.handleCreateBackup);
+app.post('/api/v1/admin/migrate-schema-v2', firebaseJwtAuth_1.authenticateFirebaseJwt, adminOpsController_1.handleMigrateSchemaV2);
+app.post('/api/v1/admin/migrate-to-spanish-v3', firebaseJwtAuth_1.authenticateFirebaseJwt, adminOpsController_1.handleMigrateToSpanishV3);
+app.post('/api/v1/admin/purge-english-legacy', firebaseJwtAuth_1.authenticateFirebaseJwt, adminOpsController_1.handlePurgeEnglishLegacy);
+app.post('/api/v1/admin/sanitize-spanish-v3', firebaseJwtAuth_1.authenticateFirebaseJwt, adminOpsController_1.handleSanitizeSpanishV3);
 // Mount AI Gateway strictly under `/api/v1/ai`
 app.use('/api/v1/ai', aiRoutes_1.aiRouter);
 /**
@@ -129,7 +143,7 @@ app.use('/api/v1/ai', aiRoutes_1.aiRouter);
 exports.aiApi = (0, https_1.onRequest)({
     region: 'us-central1',
     memory: '512MiB',
-    timeoutSeconds: 60,
+    timeoutSeconds: 120,
     maxInstances: 10,
     secrets: ['INTECKNO_AI_MASTER_KEY', 'INTECKNO_AI_KEYS_JSON', 'GEMINI_API_KEY'],
 }, app);

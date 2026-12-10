@@ -98,7 +98,7 @@ export const InventoryWriteOffsTab: React.FC<InventoryWriteOffsTabProps> = ({ on
   return (
     <div className="space-y-4">
       {/* BARRA SUPERIOR DE FILTROS Y ACCIÓN */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-slate-200">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-[#1E222B] p-3.5 rounded-2xl  ">
         <div className="flex items-center gap-2 flex-1">
           <div className="relative flex-1 max-w-sm">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -107,7 +107,7 @@ export const InventoryWriteOffsTab: React.FC<InventoryWriteOffsTabProps> = ({ on
               placeholder="Buscar por código, artículo o proyecto..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-9 pr-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-[#00668F]"
+              className="w-full pl-9 pr-3 py-2 text-xs   rounded-xl focus:outline-hidden focus:ring-2 focus:ring-[#00668F]"
             />
           </div>
 
@@ -136,7 +136,7 @@ export const InventoryWriteOffsTab: React.FC<InventoryWriteOffsTabProps> = ({ on
               placeholder="Estado..."
               
               allowCustomText={false}
-              inputClassName="px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white font-medium focus:outline-hidden"
+              inputClassName="px-3 py-2 text-xs   rounded-xl bg-[#1E222B] font-medium focus:outline-hidden"
             />
           </div>
         </div>
@@ -153,9 +153,9 @@ export const InventoryWriteOffsTab: React.FC<InventoryWriteOffsTabProps> = ({ on
 
       {/* LISTADO DE SOLICITUDES DE BAJA */}
       {filteredWriteOffs.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-slate-500">
+        <div className="bg-[#1E222B] rounded-2xl   p-8 text-center text-[#94A3B8]">
           <Scissors size={32} className="mx-auto text-slate-300 mb-2" />
-          <h4 className="font-bold text-slate-700 text-sm">No hay solicitudes de baja registradas</h4>
+          <h4 className="font-bold text-slate-200 text-sm">No hay solicitudes de baja registradas</h4>
           <p className="text-xs text-slate-400 mt-1 max-w-md mx-auto">
             Las bajas por retazos inutilizables de cables STC, mermas de obra o químicos END caducados aparecerán aquí con su estado de aprobación.
           </p>
@@ -165,19 +165,19 @@ export const InventoryWriteOffsTab: React.FC<InventoryWriteOffsTabProps> = ({ on
           {filteredWriteOffs.map((sol) => (
             <div
               key={sol.id}
-              className="bg-white rounded-2xl border border-slate-200 p-4 hover:shadow-xs transition-shadow flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs"
+              className="bg-[#1E222B] rounded-2xl   p-4 hover:shadow-xs transition-shadow flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs"
             >
               <div className="space-y-1.5 flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-mono font-bold text-gray-900 bg-slate-100 px-2 py-0.5 rounded text-[11px]">
+                  <span className="font-mono font-bold text-gray-900 bg-[#262B38] px-2 py-0.5 rounded text-[11px]">
                     {sol.codigoSolicitud}
                   </span>
                   <span className={`px-2.5 py-0.5 rounded-full font-bold text-[10px] ${
                     sol.estado === 'PENDIENTE_APROBACION_GERENCIA'
-                      ? 'bg-amber-100 text-amber-800 border border-amber-200'
+                      ? 'bg-amber-100 text-amber-800  '
                       : sol.estado === 'APROBADO_GERENCIA'
-                      ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                      : 'bg-rose-100 text-rose-800 border border-rose-200'
+                      ? 'bg-emerald-100 text-emerald-800  '
+                      : 'bg-rose-100 text-rose-800  '
                   }`}>
                     {sol.estado === 'PENDIENTE_APROBACION_GERENCIA'
                       ? 'PENDIENTE APROBACIÓN GERENCIA'
@@ -185,37 +185,50 @@ export const InventoryWriteOffsTab: React.FC<InventoryWriteOffsTabProps> = ({ on
                       ? 'APROBADO POR GERENCIA'
                       : 'RECHAZADO'}
                   </span>
-                  <span className="text-[11px] font-semibold text-slate-500 flex items-center gap-1">
+                  <span className="text-[11px] font-semibold text-[#94A3B8] flex items-center gap-1">
                     <Clock size={12} /> {sol.fechaSolicitud}
                   </span>
                 </div>
 
-                <div className="font-bold text-gray-800 text-sm">
-                  {sol.productName} <span className="font-mono text-xs text-slate-500">({sol.productSku})</span>
+                <div className="font-bold text-[#F8FAFC] text-sm">
+                  {sol.productName} <span className="font-mono text-xs text-[#94A3B8]">({sol.productSku})</span>
                 </div>
 
-                <div className="flex items-center gap-4 text-slate-600 flex-wrap text-[11px]">
+                <div className="flex items-center gap-4 text-[#94A3B8] flex-wrap text-[11px]">
                   <span>
-                    Cantidad: <strong className="text-gray-900">{sol.cantidad} {sol.unidad}</strong>
+                    Cantidad: <strong className="text-[#F8FAFC]">{sol.cantidad} {sol.unidad}</strong>
                   </span>
                   <span>
-                    Motivo: <strong className="text-rose-700">{sol.motivo}</strong>
+                    Motivo: <strong className="text-rose-400">{sol.motivo}</strong>
                   </span>
                   <span className="flex items-center gap-1">
-                    <Building2 size={12} className="text-[#00668F]" />
-                    Centro Costos: <strong className="text-[#00668F] font-mono">{sol.centroCostosProyectoCodigo}</strong>
+                    <Building2 size={12} className="text-[#0284C7]" />
+                    Centro Costos: <strong className="text-[#0284C7] font-mono">{sol.centroCostosProyectoCodigo}</strong>
                   </span>
                   <span>
-                    Impacto: <strong className="text-gray-900 font-mono">{formatCOP(sol.valorEstimadoCOP)}</strong>
+                    Impacto: <strong className="text-[#F8FAFC] font-mono">{formatCOP(sol.valorEstimadoCOP)}</strong>
                   </span>
                 </div>
 
-                <p className="text-slate-600 italic bg-slate-50 p-2 rounded-lg border border-slate-100 mt-1">
+                <p className="text-[#94A3B8] italic bg-[#161920] p-2 rounded-lg mt-1">
                   "{sol.descripcionDetallada}"
                 </p>
 
+                {((sol as any).urlArchivo || (sol as any).soporteUrl) && (
+                  <div className="pt-1">
+                    <a
+                      href={(sol as any).urlArchivo || (sol as any).soporteUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#262B38] hover:bg-[#323846] text-[#0284C7] text-[11px] font-bold transition-colors"
+                    >
+                      <FileText size={12} /> Ver Soporte
+                    </a>
+                  </div>
+                )}
+
                 {sol.motivoRechazo && (
-                  <p className="text-rose-700 font-semibold text-[11px] bg-rose-50 p-1.5 rounded">
+                  <p className="text-rose-300 font-semibold text-[11px] bg-rose-500/10 p-1.5 rounded">
                     Motivo del Rechazo: {sol.motivoRechazo}
                   </p>
                 )}
@@ -227,7 +240,7 @@ export const InventoryWriteOffsTab: React.FC<InventoryWriteOffsTabProps> = ({ on
                   <button
                     onClick={() => handleReject(sol)}
                     disabled={!canApproveRole || currentUser?.id === sol.solicitanteId}
-                    className="px-3 py-1.5 rounded-xl border border-rose-300 text-rose-700 hover:bg-rose-50 disabled:opacity-50 disabled:cursor-not-allowed font-bold text-xs transition-colors cursor-pointer flex items-center gap-1"
+                    className="px-3 py-1.5 rounded-xl   text-rose-700 hover:bg-rose-50 disabled:opacity-50 disabled:cursor-not-allowed font-bold text-xs transition-colors cursor-pointer flex items-center gap-1"
                   >
                     <XCircle size={13} /> Rechazar
                   </button>
@@ -241,7 +254,7 @@ export const InventoryWriteOffsTab: React.FC<InventoryWriteOffsTabProps> = ({ on
                         ? 'Requiere rol Gerencia General o Administrador de Sistemas'
                         : 'Aprobar baja de inventario'
                     }
-                    className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold text-xs transition-colors cursor-pointer flex items-center gap-1 shadow-2xs"
+                    className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-[#323846] disabled:cursor-not-allowed text-white font-bold text-xs transition-colors cursor-pointer flex items-center gap-1 shadow-2xs"
                   >
                     <CheckCircle2 size={13} /> Aprobar Baja
                   </button>

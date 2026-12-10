@@ -14,7 +14,20 @@ import {
   Plus,
   ShieldCheck,
   Calendar,
+  Trash2,
+  RefreshCw,
+  HardDriveDownload,
+  Play,
 } from 'lucide-react';
+import { ConfirmDeleteModal } from '../../components/common/ConfirmDeleteModal';
+import {
+  createCloudAdminBackup,
+  runSchemaMigrationV2,
+  type SchemaMigrationV2Result,
+} from '../../core/services/backupService';
+import { getFirebaseDb } from '../../core/services/firebaseClient';
+import { doc, deleteDoc, collection, getDoc, getDocs } from 'firebase/firestore';
+import { markEntityAsDeletedPermanent } from '../../core/services/firestoreSyncService';
 import { useErp } from '../../core/storage/erpStore';
 import { CreatableSelect } from '../../components/common/CreatableSelect';
 import { formatCOP, getStoredTRM, isUsingFallbackTRM } from '../../core/services/trmService';
@@ -37,7 +50,8 @@ type WizardTab =
   | 'proyectos'
   | 'rrhh'
   | 'cartera'
-  | 'calibracion';
+  | 'calibracion'
+  | 'purga-legacy';
 
 export const OpeningBalancesWizardModule: React.FC = () => {
   const {
@@ -495,6 +509,231 @@ export const OpeningBalancesWizardModule: React.FC = () => {
       }
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  // 7. Purga de Colecciones Legacy
+  const [purgeTarget, setPurgeTarget] = useState<'usr99' | 'legacy_post_migration' | null>(null);
+  const [isPurging, setIsPurging] = useState(false);
+  const [usr99Clean, setUsr99Clean] = useState<boolean | null>(null);
+  const [legacyClean, setLegacyClean] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    const db = getFirebaseDb();
+    if (!db) return;
+    let active = true;
+    (async () => {
+      try {
+        const usrSnap = await getDoc(doc(db, 'users', 'USR-99')).catch(() => null);
+        if (active) setUsr99Clean(!usrSnap || !usrSnap.exists());
+
+        const sampleLegacy = ['stc_projects', 'clients', 'inventory', 'erp_inventory', 'erp_sync', 'costMatrices'];
+        const checks = await Promise.all(sampleLegacy.map((col) => getDocs(collection(db, col)).catch(() => null)));
+        const hasPending = checks.some((s) => s && !s.empty);
+        if (active) setLegacyClean(!hasPending);
+      } catch {
+        // ignore status check error
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleExecutePurge = async () => {
+    if (!purgeTarget) return;
+    setIsPurging(true);
+    const db = getFirebaseDb();
+    if (!db) {
+      notify('urgent', 'Error de Conexión', 'No hay conexión inicializada con Cloud Firestore.');
+      setIsPurging(false);
+      setPurgeTarget(null);
+      return;
+    }
+
+    try {
+      if (purgeTarget === 'usr99') {
+        await deleteDoc(doc(db, 'users', 'USR-99')).catch(() => null);
+        markEntityAsDeletedPermanent(['USR-99', 'usr-99']);
+        setUsr99Clean(true);
+        notify('success', 'Documento USR-99 Purgado', 'El usuario placeholder USR-99 fue eliminado y bloqueado permanentemente.');
+      } else if (purgeTarget === 'legacy_post_migration') {
+        const [migV1, migV2, migV3, backupsSnap] = await Promise.all([
+          getDoc(doc(db, 'erp_config', 'granular_migration_v1')).catch(() => null),
+          getDoc(doc(db, 'erp_config', 'schema_migration_v2')).catch(() => null),
+          getDoc(doc(db, 'configuracion_erp', 'migracion_espanol_v3')).catch(() => null),
+          getDocs(collection(db, 'erp_backups')).catch(() => null),
+        ]);
+        const hasPreMigrationBackup = Boolean(
+          backupsSnap?.docs.some((d) => d.id.startsWith('pre_migration_v2_') || (d.data() as any)?.trigger === 'pre_migration_v2')
+        );
+        const hasMigration = Boolean(
+          migrationReport !== null ||
+          migrationV3Counts !== null ||
+          (migV1 && migV1.exists()) ||
+          (migV2 && migV2.exists()) ||
+          (migV3 && migV3.exists()) ||
+          hasPreMigrationBackup
+        );
+        if (!hasMigration) {
+          notify('urgent', 'Migración Requerida', 'Ejecuta primero la migración y respaldo en erp_backups antes de purgar colecciones legacy.');
+          setIsPurging(false);
+          setPurgeTarget(null);
+          return;
+        }
+
+        const legacyToCanonical: Array<{ legacy: string; canonical?: string }> = [
+          { legacy: 'users', canonical: 'usuarios' },
+          { legacy: 'employees', canonical: 'colaboradores' },
+          { legacy: 'partners', canonical: 'terceros' },
+          { legacy: 'clients_suppliers', canonical: 'terceros' },
+          { legacy: 'clients', canonical: 'terceros' },
+          { legacy: 'projects', canonical: 'proyectos' },
+          { legacy: 'stc_projects', canonical: 'proyectos' },
+          { legacy: 'erp_products', canonical: 'productos' },
+          { legacy: 'inventory', canonical: 'productos' },
+          { legacy: 'erp_inventory', canonical: 'productos' },
+          { legacy: 'stock_balances', canonical: 'saldos_inventario' },
+          { legacy: 'purchase_orders', canonical: 'ordenes_compra' },
+          { legacy: 'requisitions', canonical: 'requisiciones' },
+          { legacy: 'remissions', canonical: 'remisiones' },
+          { legacy: 'sst_inspections', canonical: 'inspecciones_sst' },
+          { legacy: 'fixed_assets', canonical: 'activos_fijos' },
+          { legacy: 'job_positions', canonical: 'cargos' },
+          { legacy: 'timesheets', canonical: 'registro_horas' },
+          { legacy: 'todos', canonical: 'tareas_pendientes' },
+          { legacy: 'opportunities', canonical: 'oportunidades' },
+          { legacy: 'erp_sync' },
+          { legacy: 'erp_modules' },
+          { legacy: 'erp_system' },
+        ];
+
+        let deletedDocs = 0;
+        for (const entry of legacyToCanonical) {
+          const snap = await getDocs(collection(db, entry.legacy)).catch(() => null);
+          if (!snap || snap.empty) continue;
+          if (entry.canonical) {
+            const targetSnap = await getDocs(collection(db, entry.canonical)).catch(() => null);
+            const targetIds = new Set((targetSnap?.docs || []).map((d) => d.id));
+            const allPresent = snap.docs.every((d) => targetIds.has(d.id));
+            if (!allPresent) continue;
+          }
+          await Promise.all(snap.docs.map((d) => deleteDoc(d.ref)));
+          deletedDocs += snap.size;
+        }
+        setLegacyClean(true);
+        notify('success', 'Purga Post-Migración Completada', `Se purgaron ${deletedDocs} documentos de colecciones legacy verificadas.`);
+      }
+    } catch (err: any) {
+      notify('urgent', 'Error en Purga', err?.message || 'No se pudo completar la purga.');
+    } finally {
+      setIsPurging(false);
+      setPurgeTarget(null);
+    }
+  };
+
+  const [isRunningMigration, setIsRunningMigration] = useState(false);
+  const [isCreatingCloudBackup, setIsCreatingCloudBackup] = useState(false);
+  const [migrationReport, setMigrationReport] = useState<SchemaMigrationV2Result | null>(null);
+
+  const handleCreateCloudBackup = async () => {
+    setIsCreatingCloudBackup(true);
+    try {
+      const res = await createCloudAdminBackup(
+        'full_erp',
+        'Respaldo integral manual desde Gobierno TI (Admin SDK)'
+      );
+      if (res.ok) {
+        notify(
+          'success',
+          'Respaldo Cloud Completado',
+          `Snapshot ${res.backupId} guardado en erp_backups (${res.totalDocs || 0} documentos respaldados).`
+        );
+      } else {
+        notify('urgent', 'Error en Respaldo Cloud', res.error || 'No se pudo generar el respaldo.');
+      }
+    } finally {
+      setIsCreatingCloudBackup(false);
+    }
+  };
+
+  const [englishPendingCount, setEnglishPendingCount] = useState<number | null>(null);
+  const [isPurgingEnglish, setIsPurgingEnglish] = useState(false);
+
+  const checkEnglishPendingCount = async () => {
+    try {
+      const { getFirebaseAuth } = await import('../../core/services/firebaseClient');
+      const token = await getFirebaseAuth()?.currentUser?.getIdToken().catch(() => null);
+      const resp = await fetch('/api/v1/admin/purge-english-legacy', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ dryRun: true }),
+      });
+      const data = await resp.json().catch(() => null);
+      if (resp.ok && data?.ok) {
+        setEnglishPendingCount(Number(data.pendingCount || 0));
+      } else {
+        setEnglishPendingCount(0);
+      }
+    } catch {
+      setEnglishPendingCount(0);
+    }
+  };
+
+  useEffect(() => {
+    void checkEnglishPendingCount();
+  }, []);
+
+  const handlePurgeEnglishLegacy = async () => {
+    setIsPurgingEnglish(true);
+    try {
+      const { getFirebaseAuth } = await import('../../core/services/firebaseClient');
+      const token = await getFirebaseAuth()?.currentUser?.getIdToken().catch(() => null);
+      const resp = await fetch('/api/v1/admin/purge-english-legacy', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ dryRun: false }),
+      });
+      const data = await resp.json().catch(() => ({ ok: false, error: 'Respuesta inválida' }));
+      if (resp.ok && data.ok) {
+        setEnglishPendingCount(Number(data.pendingCount || 0));
+        notify('success', 'Depuración Completada', `Se depuraron ${data.deletedCount || 0} documentos de colecciones antiguas en inglés.`);
+      } else {
+        notify('urgent', 'Error en Depuración', data.error || 'No se pudo completar la depuración.');
+      }
+    } catch (err: any) {
+      notify('urgent', 'Error en Depuración', err?.message || 'Error de red.');
+    } finally {
+      setIsPurgingEnglish(false);
+      setPurgeTarget(null);
+    }
+  };
+  const [migrationV3Counts, setMigrationV3Counts] = useState<Record<string, number> | null>(null);
+
+  const handleRunMigrationV2 = async (dryRun: boolean) => {
+    setIsRunningMigration(true);
+    try {
+      const res = await runSchemaMigrationV2(dryRun);
+      setMigrationReport(res);
+      if (res.ok) {
+        notify(
+          'success',
+          dryRun ? 'Simulación Dry Run Completada' : 'Migración Esquema v2 Completada',
+          dryRun
+            ? `Se detectaron ${res.summary?.totalConsolidated || 0} documentos a consolidar y ${res.summary?.projectsScanned || 0} proyectos auditados.`
+            : `Migración segura finalizada con respaldo previo ${res.backupId}.`
+        );
+      } else {
+        notify('urgent', 'Error en Migración v2', res.error || 'No se pudo completar la operación.');
+      }
+    } finally {
+      setIsRunningMigration(false);
     }
   };
 
@@ -1490,6 +1729,213 @@ export const OpeningBalancesWizardModule: React.FC = () => {
           </form>
         </div>
       )}
+
+      {/* TAB 7: MIGRACIÓN ESQUEMA V2, RESPALDO CLOUD Y PURGA LEGACY */}
+      {activeTab === 'purga-legacy' && (
+        <div className="space-y-5">
+          {/* TARJETA DARK CHARCOAL: MIGRACIÓN & CONSOLIDACIÓN DE ESQUEMA FIRESTORE V2 */}
+          <div className="bg-[#21252B] rounded-2xl p-5 sm:p-6 space-y-5 text-[#E5E7EB] border-none shadow-none font-sans">
+            <div className="flex flex-col gap-4">
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-xl bg-[rgba(25,103,158,0.24)] text-[#93C5FD] flex items-center justify-center shrink-0">
+                  <Database size={18} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="text-base font-bold text-[#FFFFFF]">
+                      Respaldo de Seguridad en la Nube
+                    </h3>
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[rgba(16,185,129,0.22)] text-[#6EE7B7] whitespace-nowrap">
+                      respaldos_erp • Zero-Loss
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#D1D5DB] mt-1.5 leading-relaxed max-w-4xl">
+                    Genera instantáneas completas de seguridad en <code className="text-[#FFFFFF]">respaldos_erp</code> antes de realizar operaciones administrativas o auditorías de datos.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={handleCreateCloudBackup}
+                  disabled={isCreatingCloudBackup}
+                  className="px-4 py-2 rounded-full bg-[#323640] hover:bg-[#3E4350] text-[#FCD34D] text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 border-none shadow-none"
+                >
+                  <HardDriveDownload size={14} className={isCreatingCloudBackup ? 'animate-pulse' : ''} />
+                  <span>{isCreatingCloudBackup ? 'Respaldando...' : 'Crear Respaldo Cloud'}</span>
+                </button>
+              </div>
+            </div>
+
+            {migrationV3Counts && (
+              <div className="p-3 rounded-xl bg-[#23262C] border border-[rgba(16,185,129,0.25)]">
+                <div className="text-[11px] font-bold text-[#6EE7B7] mb-2">
+                  Conteo Esquema Español V3 ({Object.keys(migrationV3Counts).length} colecciones)
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+                  {Object.entries(migrationV3Counts).map(([col, count]) => (
+                    <div key={col} className="flex items-center justify-between px-2 py-1 rounded-lg bg-[#1B1E24]">
+                      <span className="font-mono text-[#D1D5DB] truncate">{col}</span>
+                      <span className="font-bold text-[#FFFFFF]">{count}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {migrationReport?.ok && migrationReport.summary && (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <span className="text-xs font-semibold text-[#FFFFFF]">
+                    {migrationReport.dryRun
+                      ? 'Resultado de Simulación (Dry Run — sin escrituras)'
+                      : `Migración v2 Verificada · Respaldo: ${migrationReport.backupId || 'N/D'}`}
+                  </span>
+                  <span className="text-[11px] text-[#A1A7B3] tabular-nums">
+                    {migrationReport.executedAt ? new Date(migrationReport.executedAt).toLocaleString('es-CO') : ''}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+                  <div className="p-3.5 rounded-2xl bg-[#323640]">
+                    <div className="text-[10.5px] font-semibold text-[#A1A7B3] uppercase">Consolidados</div>
+                    <div className="text-xl font-bold text-[#FFFFFF] tabular-nums mt-1">
+                      {migrationReport.summary.totalConsolidated}
+                    </div>
+                  </div>
+                  <div className="p-3.5 rounded-2xl bg-[#323640]">
+                    <div className="text-[10.5px] font-semibold text-[#A1A7B3] uppercase">Proyectos</div>
+                    <div className="text-xl font-bold text-[#FFFFFF] tabular-nums mt-1">
+                      {migrationReport.summary.projectsScanned}
+                    </div>
+                  </div>
+                  <div className="p-3.5 rounded-2xl bg-[#323640]">
+                    <div className="text-[10.5px] font-semibold text-[#A1A7B3] uppercase">Cost Items</div>
+                    <div className="text-xl font-bold text-[#6EE7B7] tabular-nums mt-1">
+                      {migrationReport.summary.extractedCostItems}
+                    </div>
+                  </div>
+                  <div className="p-3.5 rounded-2xl bg-[#323640]">
+                    <div className="text-[10.5px] font-semibold text-[#A1A7B3] uppercase">Otrosíes</div>
+                    <div className="text-xl font-bold text-[#93C5FD] tabular-nums mt-1">
+                      {migrationReport.summary.extractedChangeOrders}
+                    </div>
+                  </div>
+                  <div className="p-3.5 rounded-2xl bg-[#323640]">
+                    <div className="text-[10.5px] font-semibold text-[#A1A7B3] uppercase">Stock Reconcil.</div>
+                    <div className="text-xl font-bold text-[#FCD34D] tabular-nums mt-1">
+                      {migrationReport.summary.stockReconciledCount}
+                    </div>
+                  </div>
+                  <div className="p-3.5 rounded-2xl bg-[#323640]">
+                    <div className="text-[10.5px] font-semibold text-[#A1A7B3] uppercase">Claims Auth</div>
+                    <div className="text-xl font-bold text-[#6EE7B7] tabular-nums mt-1">
+                      {migrationReport.summary.claimsSynced}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="bg-[#262930] rounded-2xl p-5 space-y-4 text-white border-none shadow-none">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3">
+            <div>
+              <h3 className="text-sm font-extrabold text-white flex items-center gap-2">
+                <Trash2 size={16} className="text-[#DDFF55]" />
+                Purga de Colecciones Legacy en Cloud Firestore
+              </h3>
+              <p className="text-xs text-[#D1D5DB] mt-0.5">
+                Elimina permanentemente de la base de datos en la nube los documentos semilla o colecciones obsoletas para mantener Firestore 100% limpio y atómico.
+              </p>
+            </div>
+            <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#F59B00] text-[#23262C]">
+              Protegido con BORRAR
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
+            {/* Card 1: users/USR-99 */}
+            <div className="p-4 rounded-xl bg-[#23262C] border border-[rgba(209,213,219,0.14)] flex flex-col justify-between space-y-3">
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-xs font-bold text-white">Documento users/USR-99</span>
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 font-bold">Documento</span>
+                </div>
+                <p className="text-[11px] text-[#D1D5DB] leading-relaxed">
+                  Elimina el usuario placeholder quemado USR-99 de Cloud Firestore y marca su tombstone para que no se recree jamás.
+                </p>
+              </div>
+              {usr99Clean ? (
+                <div className="w-full py-2 px-3 rounded-xl bg-[rgba(16,185,129,0.18)] text-[#6EE7B7] text-xs font-bold flex items-center justify-center gap-1.5">
+                  <CheckCircle2 size={13} />
+                  <span>Limpieza Verificada • 0 pendientes</span>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setPurgeTarget('usr99')}
+                  className="w-full py-2 px-3 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 text-rose-200 border border-rose-500/30 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <Trash2 size={13} />
+                  <span>Purgar USR-99</span>
+                </button>
+              )}
+            </div>
+
+            {/* Card 2: Purga Post-Migración de Colecciones Legacy/Duplicadas */}
+            <div className="md:col-span-2 p-4 rounded-xl bg-[#23262C] border border-[rgba(209,213,219,0.14)] flex flex-col justify-between space-y-3">
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-xs font-bold text-white">Purga Post-Migración de Colecciones Legacy / Duplicadas</span>
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-bold">Esquema V2</span>
+                </div>
+                <p className="text-[11px] text-[#D1D5DB] leading-relaxed">
+                  Limpia únicamente colecciones obsoletas o espejo (<span className="font-mono text-white">stc_projects, clients, inventory, erp_sync, costMatrices</span> y espejos en español) solo si la migración V2 y su respaldo en <span className="font-mono text-white">erp_backups</span> están confirmados y cada documento existe en su colección canónica destino.
+                </p>
+              </div>
+              {legacyClean ? (
+                <div className="w-full py-2 px-3 rounded-xl bg-[rgba(16,185,129,0.18)] text-[#6EE7B7] text-xs font-bold flex items-center justify-center gap-1.5">
+                  <CheckCircle2 size={13} />
+                  <span>Limpieza Verificada • 0 pendientes</span>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setPurgeTarget('legacy_post_migration')}
+                  className="w-full py-2 px-3 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 text-rose-200 border border-rose-500/30 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <Trash2 size={13} />
+                  <span>Ejecutar Purga Post-Migración Segura</span>
+                </button>
+              )}
+            </div>
+          </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal de Confirmación Estricto con 'BORRAR' */}
+      <ConfirmDeleteModal
+        isOpen={Boolean(purgeTarget)}
+        title={
+          purgeTarget === 'usr99'
+            ? '¿Purgar permanentemente users/USR-99?'
+            : '¿Ejecutar Purga Post-Migración de Colecciones Legacy?'
+        }
+        description={
+          purgeTarget === 'usr99'
+            ? 'Esta acción eliminará el documento USR-99 de Firestore y bloqueará permanentemente su recreación. Para confirmar, escribe BORRAR a continuación.'
+            : 'Esta acción verificará la migración V2 en erp_config y la existencia en colecciones canónicas antes de purgar documentos legacy. Para confirmar, escribe BORRAR a continuación.'
+        }
+        requireConfirmWord={true}
+        confirmWord="BORRAR"
+        confirmText="Purgar en Firestore"
+        isLoading={isPurging}
+        onConfirm={purgeTarget === 'legacy_post_migration' ? handlePurgeEnglishLegacy : handleExecutePurge}
+        onCancel={() => setPurgeTarget(null)}
+      />
     </div>
   );
 };

@@ -60,7 +60,7 @@ async function recordAiAuditLog(params) {
             backupId: params.backupId,
             summary: params.summary,
         };
-        await db.collection('ai_audit_log').doc(id).set(JSON.parse(JSON.stringify(entry)));
+        await db.collection('ia_auditoria').doc(id).set(JSON.parse(JSON.stringify(entry)));
     }
     catch (err) {
         console.warn('[AiAuditLog] Failed to write audit entry:', err);
@@ -98,7 +98,7 @@ async function checkIdempotencyKey(idempotencyKey, keyId) {
     }
     const db = admin.firestore();
     const docId = `${keyId}_${idempotencyKey.trim().replace(/[^a-zA-Z0-9_-]/g, '')}`;
-    const snap = await db.collection('ai_idempotency_keys').doc(docId).get();
+    const snap = await db.collection('ia_idempotencia').doc(docId).get();
     if (snap.exists) {
         const data = snap.data();
         return { hit: true, cachedResponse: data.responsePayload };
@@ -110,7 +110,7 @@ async function saveIdempotencyKey(idempotencyKey, keyId, responsePayload) {
         return;
     const db = admin.firestore();
     const docId = `${keyId}_${idempotencyKey.trim().replace(/[^a-zA-Z0-9_-]/g, '')}`;
-    await db.collection('ai_idempotency_keys').doc(docId).set({
+    await db.collection('ia_idempotencia').doc(docId).set({
         id: docId,
         keyId,
         createdAt: new Date().toISOString(),

@@ -18,7 +18,7 @@ import {
 import { Opportunity, Partner, CRMContact, User, Project, ProjectOfferBudget } from '../../../types';
 import type { DueDiligenceRecord } from '../../../types/compliance';
 import { useErp } from '../../../core/storage/erpStore';
-import { subscribeGranularCollection } from '../../../core/services/bloqueB2Repositories';
+import { subscribeComplianceDueDiligenceShared } from '../../../core/storage/slices/cloudGranularSync';
 import { getNextAtomicConsecutive } from '../../../core/services/granularRepositories';
 import { checkThirdPartyCompliance } from '../../../core/services/complianceGateService';
 import { formatCOP, formatUSD, getStoredTRM } from '../../../core/services/trmService';
@@ -93,27 +93,28 @@ export const AwardOpportunityModal: React.FC<AwardOpportunityModalProps> = ({
   const [dueDiligenceRecords, setDueDiligenceRecords] = useState<DueDiligenceRecord[]>([]);
 
   useEffect(() => {
-    const unsub = subscribeGranularCollection<DueDiligenceRecord>(
-      'compliance_due_diligence',
-      (items) => setDueDiligenceRecords(items)
-    );
+    const unsub = subscribeComplianceDueDiligenceShared((items) => setDueDiligenceRecords(items));
     return () => unsub();
   }, []);
   // Buscar coincidencia en el maestro de partners o contactos para auto-rellenar NIT
+  const safeLower = (v: unknown): string =>
+    typeof v === 'string' ? v.toLowerCase() : v == null ? '' : String(v).toLowerCase();
+  const clientLower = safeLower(opportunity.clientName);
+
   const foundPartner = partners.find(
     (p) =>
       p.id === opportunity.clientId ||
       (opportunity.clientTaxId && p.taxId === opportunity.clientTaxId) ||
       (opportunity.clientNit && p.taxId === opportunity.clientNit) ||
-      p.name.toLowerCase().includes(opportunity.clientName.toLowerCase()) ||
-      opportunity.clientName.toLowerCase().includes(p.name.toLowerCase())
+      (clientLower && safeLower(p.name).includes(clientLower)) ||
+      (safeLower(p.name) && clientLower.includes(safeLower(p.name)))
   );
 
   const foundContact = contacts.find(
     (c) =>
       c.id === opportunity.clientId ||
-      c.company.toLowerCase().includes(opportunity.clientName.toLowerCase()) ||
-      c.name.toLowerCase() === (opportunity.clientContactPerson || '').toLowerCase()
+      (clientLower && safeLower(c.company).includes(clientLower)) ||
+      safeLower(c.name) === safeLower(opportunity.clientContactPerson)
   );
 
   // 1. Datos básicos requeridos (arrastrados de la Oportunidad; el código del proyecto lo define el usuario)

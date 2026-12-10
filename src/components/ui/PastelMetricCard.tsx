@@ -1,7 +1,7 @@
 import React from 'react';
 import { MoreHorizontal } from 'lucide-react';
 
-export type PastelColor = 'blue' | 'purple' | 'green' | 'amber';
+export type PastelColor = 'blue' | 'purple' | 'green' | 'amber' | 'volt';
 
 interface PastelMetricCardProps {
   color: PastelColor;
@@ -13,6 +13,7 @@ interface PastelMetricCardProps {
   badgePositive?: boolean;
   trendData?: number[];
   onClick?: () => void;
+  isHeroVolt?: boolean;
 }
 
 const colorStyles: Record<
@@ -29,49 +30,60 @@ const colorStyles: Record<
     chartStroke: string;
   }
 > = {
+  volt: {
+    bg: 'bg-[#D9822B] text-white border-none',
+    text: 'text-white',
+    labelColor: 'text-[#FEF3C7]',
+    subColor: 'text-[#FDE68A]',
+    iconBox: 'bg-[#181A1F] text-[#D9822B]',
+    badgeBg: 'bg-[#181A1F]',
+    badgeText: 'text-[#D9822B]',
+    chartFill: 'rgba(255, 255, 255, 0.20)',
+    chartStroke: '#FFFFFF',
+  },
   blue: {
-    bg: 'bg-gradient-to-br from-[#D8EEFE] via-[#E3F3FF] to-[#CCE7FD]',
-    text: 'text-[#033F6B]',
-    labelColor: 'text-[#035388]',
-    subColor: 'text-[#075985]',
-    iconBox: 'bg-[#0284C7] text-white',
-    badgeBg: 'bg-[#0284C7]/15',
-    badgeText: 'text-[#03406A]',
-    chartFill: 'rgba(2, 132, 199, 0.20)',
-    chartStroke: '#0284C7',
+    bg: 'bg-[#262930] text-[#F3F4F6] border-none',
+    text: 'text-[#F3F4F6]',
+    labelColor: 'text-[#9CA3AF]',
+    subColor: 'text-[#6E7480]',
+    iconBox: 'bg-[rgba(25,103,158,0.22)] text-[#93C5FD]',
+    badgeBg: 'bg-[rgba(25,103,158,0.22)]',
+    badgeText: 'text-[#93C5FD]',
+    chartFill: 'rgba(25, 103, 158, 0.20)',
+    chartStroke: '#19679E',
   },
   purple: {
-    bg: 'bg-gradient-to-br from-[#E5DEFF] via-[#EDE8FF] to-[#D9CEFF]',
-    text: 'text-[#371B85]',
-    labelColor: 'text-[#4C28B0]',
-    subColor: 'text-[#5B21B6]',
-    iconBox: 'bg-[#6D28D9] text-white',
-    badgeBg: 'bg-[#6D28D9]/15',
-    badgeText: 'text-[#3B188C]',
-    chartFill: 'rgba(109, 40, 217, 0.20)',
-    chartStroke: '#6D28D9',
+    bg: 'bg-[#262930] text-[#F3F4F6] border-none',
+    text: 'text-[#F3F4F6]',
+    labelColor: 'text-[#9CA3AF]',
+    subColor: 'text-[#6E7480]',
+    iconBox: 'bg-[rgba(139,92,246,0.20)] text-[#C4B5FD]',
+    badgeBg: 'bg-[rgba(139,92,246,0.20)]',
+    badgeText: 'text-[#C4B5FD]',
+    chartFill: 'rgba(139, 92, 246, 0.20)',
+    chartStroke: '#8B5CF6',
   },
   green: {
-    bg: 'bg-gradient-to-br from-[#CFF5E0] via-[#DCF8E9] to-[#BCEED3]',
-    text: 'text-[#064E28]',
-    labelColor: 'text-[#0A6836]',
-    subColor: 'text-[#065F46]',
-    iconBox: 'bg-[#059669] text-white',
-    badgeBg: 'bg-[#059669]/15',
-    badgeText: 'text-[#064E28]',
-    chartFill: 'rgba(5, 150, 105, 0.20)',
-    chartStroke: '#059669',
+    bg: 'bg-[#262930] text-[#F3F4F6] border-none',
+    text: 'text-[#F3F4F6]',
+    labelColor: 'text-[#9CA3AF]',
+    subColor: 'text-[#6E7480]',
+    iconBox: 'bg-[rgba(16,185,129,0.20)] text-[#34D399]',
+    badgeBg: 'bg-[rgba(16,185,129,0.20)]',
+    badgeText: 'text-[#34D399]',
+    chartFill: 'rgba(16, 185, 129, 0.20)',
+    chartStroke: '#10B981',
   },
   amber: {
-    bg: 'bg-gradient-to-br from-[#FDE8C4] via-[#FEF0D6] to-[#FCDCA8]',
-    text: 'text-[#703800]',
-    labelColor: 'text-[#8F4700]',
-    subColor: 'text-[#92400E]',
-    iconBox: 'bg-[#D97706] text-white',
-    badgeBg: 'bg-[#D97706]/15',
-    badgeText: 'text-[#703800]',
-    chartFill: 'rgba(217, 119, 6, 0.22)',
-    chartStroke: '#D97706',
+    bg: 'bg-[#262930] text-[#F3F4F6] border-none',
+    text: 'text-[#F3F4F6]',
+    labelColor: 'text-[#9CA3AF]',
+    subColor: 'text-[#6E7480]',
+    iconBox: 'bg-[rgba(217,130,43,0.20)] text-[#E59838]',
+    badgeBg: 'bg-[rgba(217,130,43,0.20)]',
+    badgeText: 'text-[#E59838]',
+    chartFill: 'rgba(217, 130, 43, 0.20)',
+    chartStroke: '#D9822B',
   },
 };
 
@@ -84,23 +96,33 @@ export const PastelMetricCard: React.FC<PastelMetricCardProps> = ({
   badgeText,
   trendData = [40, 48, 45, 52, 50, 60, 58, 65, 70],
   onClick,
+  isHeroVolt = false,
 }) => {
-  const styles = colorStyles[color];
+  const effectiveColor = isHeroVolt ? 'volt' : color;
+  const styles = colorStyles[effectiveColor];
 
   const width = 160;
   const height = 40;
-  const max = Math.max(...trendData);
-  const min = Math.min(...trendData);
+  const effectiveTrend = Array.isArray(trendData) && trendData.length >= 2
+    ? trendData
+    : [20, 20];
+
+  const max = Math.max(...effectiveTrend);
+  const min = Math.min(...effectiveTrend);
   const range = max - min || 1;
 
-  const points = trendData.map((val, idx) => {
-    const x = (idx / (trendData.length - 1)) * width;
+  const points = effectiveTrend.map((val, idx) => {
+    const x = (idx / (effectiveTrend.length - 1)) * width;
     const y = height - ((val - min) / range) * (height - 8) - 4;
     return `${x},${y}`;
   });
 
-  const pathD = `M 0,${height} L ${points.join(' L ')} L ${width},${height} Z`;
-  const lineD = `M ${points.join(' L ')}`;
+  const pathD = effectiveTrend.length >= 2 && trendData && trendData.length >= 2
+    ? `M 0,${height} L ${points.join(' L ')} L ${width},${height} Z`
+    : `M 0,${height / 2} L ${width},${height / 2}`;
+  const lineD = effectiveTrend.length >= 2 && trendData && trendData.length >= 2
+    ? `M ${points.join(' L ')}`
+    : `M 0,${height / 2} L ${width},${height / 2}`;
 
   return (
     <div
@@ -118,7 +140,7 @@ export const PastelMetricCard: React.FC<PastelMetricCardProps> = ({
             e.stopPropagation();
             if (onClick) onClick();
           }}
-          className={`${styles.labelColor} opacity-75 hover:opacity-100 transition-opacity p-1 rounded-xl bg-white/50 cursor-pointer`}
+          className={`${styles.labelColor} opacity-75 hover:opacity-100 transition-opacity p-1 rounded-xl bg-[#31353F] cursor-pointer`}
           title="Ver detalle"
         >
           <MoreHorizontal size={15} />

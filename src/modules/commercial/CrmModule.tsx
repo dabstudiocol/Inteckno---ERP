@@ -1,7 +1,10 @@
 import React, { useState, useEffect } from 'react';
+import { collection, doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { Plus, Search, FileText } from 'lucide-react';
+import { getFirebaseDb } from '../../core/services/firebaseClient';
+import { COLECCIONES_V3, normalizeOpportunityStage, oportunidadFromFirestore } from '../../core/services/spanishSchemaV3';
 import { ContractsAndRupSection } from './ContractsAndRupSection';
-import { ApuAndGatesSection } from './ApuAndGatesSection';
+import { ComercialApuSuite } from './ComercialApuSuite';
 import { useErp } from '../../core/storage/erpStore';
 import {
   Opportunity,
@@ -52,6 +55,8 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
     currentUser,
     users,
     projects,
+    createPartner,
+    updatePartner,
     activeModuleId,
     setActiveModule,
     notify,
@@ -60,6 +65,21 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
     navigationContext,
     clearNavigationContext,
   } = useErp();
+
+  const [liveOpportunities, setLiveOpportunities] = useState<Opportunity[]>(opportunities);
+  useEffect(() => {
+    const db = getFirebaseDb();
+    if (!db) {
+      setLiveOpportunities(opportunities);
+      return;
+    }
+    const unsub = onSnapshot(collection(db, COLECCIONES_V3.oportunidades), (snap) => {
+      setLiveOpportunities(
+        snap.docs.map((d) => oportunidadFromFirestore(d.id, d.data() as Record<string, unknown>) as Opportunity)
+      );
+    });
+    return () => unsub();
+  }, []);
 
   const derivedTab = propActiveTab || (activeModuleId === 'contactos' ? 'contactos' : 'pipeline');
   const [internalTab, setInternalTab] = useState<'pipeline' | 'contactos' | 'contratos' | 'apu'>(derivedTab);
@@ -284,21 +304,28 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
     const trm = currentTrm > 0 ? currentTrm : getStoredTRM();
     const isCop = oppForm.currency === 'COP';
     const numVal = Number(oppForm.estimatedValue) || 0;
-    const estUSD = isCop ? Math.round(numVal / trm) : numVal;
+    const estUSD =
+      Number(oppForm.estimatedValueUSD) > 0
+        ? Number(oppForm.estimatedValueUSD)
+        : isCop
+          ? Math.round(numVal / trm)
+          : numVal;
 
-    const cleanNit = (oppForm.clientNit || '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
-    const cleanName = oppForm.clientName.trim().toLowerCase();
+    const cleanStr = (v: unknown): string =>
+      typeof v === 'string' ? v.trim() : v == null ? '' : String(v).trim();
+    const cleanNit = cleanStr(oppForm.clientNit).replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+    const cleanName = cleanStr(oppForm.clientName).toLowerCase();
     const matchedPartner = partners.find(
       (p) =>
-        (cleanNit && p.taxId && p.taxId.replace(/[^a-zA-Z0-9]/g, '').toLowerCase() === cleanNit) ||
-        p.name.trim().toLowerCase() === cleanName
+        (cleanNit && p.taxId && cleanStr(p.taxId).replace(/[^a-zA-Z0-9]/g, '').toLowerCase() === cleanNit) ||
+        cleanStr((p as any).nombre || (p as any).razonSocial || p.name).toLowerCase() === cleanName
     );
     const matchedContact = contacts.find(
       (c) =>
-        (cleanNit && c.nit && c.nit.replace(/[^a-zA-Z0-9]/g, '').toLowerCase() === cleanNit) ||
-        c.company.trim().toLowerCase() === cleanName
+        (cleanNit && c.nit && cleanStr(c.nit).replace(/[^a-zA-Z0-9]/g, '').toLowerCase() === cleanNit) ||
+        cleanStr(c.company || c.name).toLowerCase() === cleanName
     );
-    const resolvedClientId = oppForm.clientId || matchedPartner?.id || matchedContact?.id || `CLI-${Date.now()}`;
+    const resolvedClientId = oppForm.clientId || matchedPartner?.id || matchedContact?.id || `TER-${Date.now()}`;
 
     createOpportunity({
       ...oppForm,
@@ -307,19 +334,54 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
       clientId: resolvedClientId,
       clientTaxId: oppForm.clientNit || matchedPartner?.taxId || matchedContact?.nit || undefined,
       clientNit: oppForm.clientNit || matchedPartner?.taxId || matchedContact?.nit || undefined,
-      assignedOwnerId: currentUser.id,
-      assignedOwnerName: currentUser.name,
+      assignedOwnerId: oppForm.responsableId || currentUser.id,
+      assignedOwnerName: oppForm.responsableNombre || currentUser.name,
     });
 
     setIsNewOppModalOpen(false);
     setOppForm(INITIAL_OPP_FORM);
   };
 
-  const handleCreateContact = (e: React.FormEvent) => {
+  const handleCreateContact = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!contactForm.name || !contactForm.company) return;
+    const tipo = (contactForm as any).tipo || 'cliente';
+    const trimmedName = (contactForm.name || '').trim();
+    const trimmedCompany = (contactForm.company || '').trim();
 
-    createContact(contactForm);
+    if (tipo === 'persona' && !trimmedName) return;
+    if (tipo !== 'persona' && !trimmedCompany && !trimmedName) return;
+
+    const resolvedNombre =
+      tipo === 'persona'
+        ? trimmedName
+        : trimmedCompany || trimmedName;
+
+    await createPartner({
+      id: `TER-${Date.now()}`,
+      tipo,
+      type: tipo,
+      nombre: resolvedNombre,
+      name: resolvedNombre,
+      razonSocial: resolvedNombre,
+      contactoPrincipal: trimmedName,
+      contactoCargo: (contactForm.role || '').trim(),
+      correo: (contactForm.email || '').trim(),
+      contactoCorreo: (contactForm.email || '').trim(),
+      email: (contactForm.email || '').trim(),
+      telefono: (contactForm.phone || '').trim(),
+      contactoTelefono: (contactForm.phone || '').trim(),
+      phone: (contactForm.phone || '').trim(),
+      sistemaStc: (contactForm.stcSystem || '').trim(),
+      nit: (contactForm.nit || '').trim(),
+      duns: (contactForm.dunsId || '').trim(),
+      sitioWeb: (contactForm.website || '').trim(),
+      etiquetas: contactForm.tags || [],
+      empresaVinculadaId: (contactForm as any).empresaVinculadaId || '',
+      empresaVinculadaNombre: (contactForm as any).empresaVinculadaNombre || trimmedCompany,
+      pais: (contactForm.country || 'Colombia').trim(),
+      activo: true,
+    } as any);
+
     setIsNewContactModalOpen(false);
     setContactForm(INITIAL_CONTACT_FORM);
   };
@@ -350,30 +412,81 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
     setOppPreviousStage(null);
   };
 
-  const filteredContacts = contacts.filter((cnt) => {
+  const filteredContacts = (partners as any[]).filter((cnt) => {
     if (!searchQuery) return true;
     const q = searchQuery.toLowerCase();
     return (
-      cnt.name.toLowerCase().includes(q) ||
-      cnt.company.toLowerCase().includes(q) ||
-      cnt.stcSystem.toLowerCase().includes(q) ||
-      (cnt.nit && cnt.nit.toLowerCase().includes(q)) ||
-      (cnt.dunsId && cnt.dunsId.toLowerCase().includes(q)) ||
-      (cnt.tags && cnt.tags.some((t) => t.toLowerCase().includes(q))) ||
-      (cnt.salesPurchases?.industry && cnt.salesPurchases.industry.toLowerCase().includes(q))
+      String(cnt.contactoPrincipal || cnt.name || '').toLowerCase().includes(q) ||
+      String(cnt.nombre || cnt.razonSocial || cnt.company || '').toLowerCase().includes(q) ||
+      String(cnt.sistemaStc || cnt.stcSystem || cnt.tipoSistema || '').toLowerCase().includes(q) ||
+      String(cnt.nit || cnt.taxId || '').toLowerCase().includes(q) ||
+      String(cnt.duns || cnt.dunsId || '').toLowerCase().includes(q) ||
+      (Array.isArray(cnt.etiquetas || cnt.tags) && (cnt.etiquetas || cnt.tags).some((t: string) => String(t).toLowerCase().includes(q))) ||
+      String(cnt.industria || cnt.salesPurchases?.industry || '').toLowerCase().includes(q)
     );
   });
 
   if (activeTab === 'contactos' && editingContact) {
+    const editAny = editingContact as any;
+    const editName = String(editAny.nombre || editAny.razonSocial || editAny.company || editAny.name || '').trim().toLowerCase();
+    const editEmail = String(editAny.correo || editAny.contactoCorreo || editAny.email || '').trim().toLowerCase();
+    const sortedPartners = [...partners].sort((a, b) => (String(a.id).startsWith('TER-') ? -1 : String(b.id).startsWith('TER-') ? 1 : 0));
+    const matchedTercero = sortedPartners.find((p: any) => {
+      if (p.id === editingContact.id) return true;
+      const pName = String(p.nombre || p.razonSocial || p.name || '').trim().toLowerCase();
+      const pEmail = String(p.correo || p.contactoCorreo || p.email || '').trim().toLowerCase();
+      return (editName && pName && pName === editName) || (editEmail && pEmail && pEmail === editEmail);
+    }) as any;
+    const hydratedContact = matchedTercero
+      ? {
+          ...editingContact,
+          id: matchedTercero.id,
+          company: matchedTercero.nombre || matchedTercero.name || editingContact.company,
+          name: matchedTercero.contactoPrincipal || matchedTercero.contact || editingContact.name || '',
+          role: matchedTercero.contactoCargo || editingContact.role || '',
+          email: matchedTercero.contactoCorreo || matchedTercero.correo || matchedTercero.email || editingContact.email || '',
+          phone: matchedTercero.contactoTelefono || matchedTercero.telefono || matchedTercero.phone || editingContact.phone || '',
+          nit: matchedTercero.nit || matchedTercero.taxId || editingContact.nit || '',
+          cableType: matchedTercero.tipoSistema || matchedTercero.cableType || editAny.cableType || '',
+          country: matchedTercero.pais || matchedTercero.country || editingContact.country || 'Colombia',
+        }
+      : editingContact;
     return (
       <div className="space-y-4">
         <ContactDetailModal
-          contact={editingContact}
+          contact={hydratedContact}
           allContacts={contacts}
           erpUsers={users}
           onClose={() => setEditingContact(null)}
           onSave={(updatedContact) => {
-            updateContact(updatedContact.id, updatedContact);
+            const updAny = updatedContact as any;
+            if (matchedTercero || updatedContact.id.startsWith('TER-')) {
+              updatePartner(updatedContact.id, {
+                ...updAny,
+                name: updatedContact.company,
+                nombre: updatedContact.company,
+                razonSocial: updatedContact.company,
+                nit: updatedContact.nit,
+                taxId: updatedContact.nit,
+                country: updatedContact.country,
+                pais: updatedContact.country,
+                cableType: updAny.sistemaStc || updAny.stcSystem || updAny.cableType || '',
+                tipoSistema: updAny.sistemaStc || updAny.stcSystem || updAny.cableType || '',
+                sistemaStc: updAny.sistemaStc || updAny.stcSystem || updAny.cableType || '',
+                stcSystem: updAny.sistemaStc || updAny.stcSystem || updAny.cableType || '',
+                contact: updatedContact.name,
+                contactoPrincipal: updatedContact.name,
+                contactoCargo: updatedContact.role,
+                email: updatedContact.email,
+                correo: updatedContact.email,
+                contactoCorreo: updatedContact.email,
+                phone: updatedContact.phone,
+                telefono: updatedContact.phone,
+                contactoTelefono: updatedContact.phone,
+              } as any);
+            } else {
+              updateContact(updatedContact.id, updatedContact);
+            }
             setEditingContact(null);
           }}
         />
@@ -423,10 +536,10 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
           <button
             type="button"
             onClick={() => setInternalTab(activeTab === 'apu' ? 'pipeline' : 'apu')}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+            className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer border-none ${
               activeTab === 'apu'
-                ? 'bg-[#00668F] text-white shadow-sm'
-                : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+                ? 'bg-[#19679E] text-white'
+                : 'bg-[#323640] hover:bg-[#3E4350] text-[#E5E7EB]'
             }`}
           >
             <span>{activeTab === 'apu' ? 'Volver a Pipeline' : 'APU / AIU & Stage Gates'}</span>
@@ -435,10 +548,10 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
           <button
             type="button"
             onClick={() => setInternalTab(activeTab === 'contratos' ? 'pipeline' : 'contratos')}
-            className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+            className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer border-none ${
               activeTab === 'contratos'
-                ? 'bg-[#0B1E38] text-white'
-                : 'bg-[#EBF2FA] hover:bg-sky-100 text-[#0B1E38] border border-sky-200'
+                ? 'bg-[#19679E] text-white'
+                : 'bg-[#323640] hover:bg-[#3E4350] text-[#E5E7EB]'
             }`}
           >
             <FileText size={14} />
@@ -448,11 +561,11 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
       </div>
 
       {activeTab === 'contratos' && <ContractsAndRupSection />}
-      {activeTab === 'apu' && <ApuAndGatesSection />}
+      {activeTab === 'apu' && <ComercialApuSuite />}
 
       {activeTab === 'pipeline' && (
         <CrmPipelineBoard
-          opportunities={opportunities}
+          opportunities={liveOpportunities}
           projects={projects}
           searchQuery={searchQuery}
           currentTrm={currentTrm}
@@ -463,7 +576,24 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
             setSelectedOppForAward(opp);
           }}
           onRequestDelete={setOppToDelete}
-          onUpdateOpportunity={updateOpportunity}
+          onUpdateOpportunity={async (id, data) => {
+            updateOpportunity(id, data);
+            const db = getFirebaseDb();
+            if (db) {
+              const stageNorm = data.stage ? normalizeOpportunityStage(data.stage) : undefined;
+              const patch: Record<string, any> = {
+                ...data,
+                actualizadoEn: new Date().toISOString(),
+              };
+              if (stageNorm) {
+                patch.etapa = stageNorm;
+                patch.stage = stageNorm;
+              }
+              await setDoc(doc(db, COLECCIONES_V3.oportunidades, id), patch, { merge: true }).catch((err) =>
+                console.error('[CrmModule] Error actualizando oportunidad en Firestore:', err)
+              );
+            }
+          }}
           onOpenNewOppModal={(stage) => {
             setOppForm((prev) => ({ ...prev, stage }));
             setIsNewOppModalOpen(true);
@@ -485,17 +615,25 @@ export const CrmModule: React.FC<CrmModuleProps> = ({ activeTab: propActiveTab }
           contacts={filteredContacts}
           onEditContact={setEditingContact}
           onCreateOppForContact={(cnt) => {
+            const c = cnt as any;
+            const isPersona = c.tipo === 'persona';
+            const resolvedClientName = isPersona
+              ? (c.contactoPrincipal || c.name || c.nombre || '')
+              : (c.nombre || c.razonSocial || c.company || c.name || '');
+            const resolvedContactPerson = isPersona
+              ? (c.contactoPrincipal || c.name || c.nombre || '')
+              : (c.contactoPrincipal || c.name || '');
             setOppForm((prev) => ({
               ...prev,
               title: '',
-              clientName: cnt.company || cnt.name,
+              clientName: resolvedClientName,
               clientId: cnt.id,
-              clientNit: cnt.nit || '',
-              clientContactPerson: cnt.name,
-              clientEmail: cnt.email || '',
-              clientPhone: cnt.phone || '',
-              country: cnt.country || '',
-              cableType: cnt.stcSystem || '',
+              clientNit: c.nit || '',
+              clientContactPerson: resolvedContactPerson,
+              clientEmail: c.correo || c.contactoCorreo || cnt.email || '',
+              clientPhone: c.telefono || c.contactoTelefono || cnt.phone || '',
+              country: c.pais || cnt.country || '',
+              cableType: c.sistemaStc || cnt.stcSystem || '',
               stage: 'qualification',
             }));
             setIsNewOppModalOpen(true);

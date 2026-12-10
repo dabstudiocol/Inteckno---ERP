@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { getStoredTRM } from '../services/trmService';
+import { mergeUsuarioYColaborador, colaboradorFromFirestore } from '../services/spanishSchemaV3';
 import { getProjectTaxRate } from '../services/taxService';
 import { getLaborRates } from '../services/moduleConfigService';
 import { reconcileProjectAnalyticalCosts, applyProjectCostEntry } from '../services/projectFinancialEngine';
@@ -115,6 +116,7 @@ import {
   unmarkEntityAsDeletedPermanent,
   isEntityDeletedPermanent,
 } from '../services/firestoreSyncService';
+import { resolveDomainsForModule, type ErpDomainSliceKey } from './slices/cloudGranularSync';
 import { getMultiFactorResolver, onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import {
   getFirebaseAuth,
@@ -343,7 +345,8 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
 
     try {
-      const saved = typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEY) : null;
+      // Cero memoria temporal del navegador: Cloud Firestore es la única memoria del sistema.
+      const saved = null;
       const sessionSaved = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(SESSION_KEY) : null;
       let activeUser = defaultState.currentUser;
       const activeAuth = false; // Zero-Trust: solo Firebase Auth (onAuthStateChanged) autoriza la sesión activa
@@ -378,8 +381,8 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             name: u.name || '',
             nationalId: u.nationalId || (u as any)?.cedula || '',
             email: u.email || '',
-            role: (u.email === 'sistemas@inteckno.com' ? 'admin_sistemas' : (u.role || 'tecnico_stc')) as User['role'],
-            roleLabel: u.email === 'sistemas@inteckno.com' ? 'Administrador de Sistemas & TI' : (u.roleLabel || ''),
+            role: (u.role || 'tecnico_stc') as User['role'],
+            roleLabel: u.roleLabel || '',
             department: u.department || 'Ingeniería y Proyectos',
             bloodType: u.bloodType || 'O+',
             photoUrl: u.photoUrl || '',
@@ -511,13 +514,32 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Registro en memoria de IDs de mensajes eliminados (la nube guarda el estado definitivo)
   const deletedChatIdsRef = useRef<Set<string>>(new Set<string>());
+  // Suscriptor perezoso por dominio activo (evita abrir 22 listeners globales al iniciar sesión)
+  const ensureDomainSubscribedRef = useRef<((domain: ErpDomainSliceKey) => void) | null>(null);
+  // Caja negra cronológica de cierre de sesión: guarda historial sin sobrescribir el primer evento
+  const recordAuthExit = (reason: string) => {
+    console.error('[AUTH-EXIT]', reason, new Error().stack);
+    try {
+      if (typeof sessionStorage !== 'undefined') {
+        const nowTime = new Date().toLocaleTimeString('es-CO', { hour12: false });
+        const entry = `[${nowTime}] ${reason}`;
+        const prevRaw = sessionStorage.getItem('inteckno_auth_exit_trace');
+        const prevList: string[] = prevRaw ? JSON.parse(prevRaw) : [];
+        const nextList = [...(Array.isArray(prevList) ? prevList : []), entry].slice(-5);
+        sessionStorage.setItem('inteckno_auth_exit_trace', JSON.stringify(nextList));
+        if (!sessionStorage.getItem('inteckno_last_auth_exit')) {
+          sessionStorage.setItem('inteckno_last_auth_exit', reason);
+        }
+      }
+    } catch {}
+  };
+
+  // Evita que getIdToken(true) / onAuthStateChanged pisen currentUser durante completeFirebaseSession
+  const isCompletingSessionRef = useRef(false);
 
   // Cargar datos durables desde IndexedDB y suscribirse a Cloud Firestore en tiempo real
   useEffect(() => {
     let isMounted = true;
-
-    // Desbloquear y limpiar tombstone accidental de la cuenta de Sistemas Inteckno
-    unmarkEntityAsDeletedPermanent(['sistemas@inteckno.com', 'usr-99', 'emp-usr-99', 'sistemas']);
 
     // Zero-Trust Auth Gate: Solo inicia carga y listeners de Firestore tras sesión válida en Firebase Auth
     const auth = getFirebaseAuth();
@@ -556,7 +578,8 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const profilePromise = loadUserByEmailFromCloud(authEmail)
         .then((cloudProfile) => {
           if (!isMounted || !cloudProfile) return null;
-          if (cloudProfile.isActive === false || cloudProfile.accountStatus === 'desactivada') {
+          if (cloudProfile.isActive === false || cloudProfile.accountStatus === 'desactivada' || (cloudProfile.accountStatus as string) === 'suspendida') {
+            recordAuthExit(`Perfil desactivado o suspendido en Firestore (${authEmail}).`);
             if (auth) signOut(auth).catch((e) => console.warn('[Auth] Error al cerrar sesión desactivada:', e));
             setState((prev) => ({ ...prev, isAuthenticated: false }));
             return null;
@@ -647,10 +670,25 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                     !isEntityDeletedPermanent(emp.id, emp.email) &&
                     !isEntityDeletedPermanent(emp.userId)
                 ),
-                currentUser:
-                  (prev.currentUser?.id && mergedUsers.find((u) => u.id === prev.currentUser?.id)) ||
-                  prev.currentUser ||
-                  mergedUsers[0],
+                currentUser: (() => {
+                  const curr = prev.currentUser;
+                  if (!curr) return mergedUsers[0];
+                  const byId = curr.id ? mergedUsers.find((u) => u.id === curr.id) : undefined;
+                  const byEmail = curr.email
+                    ? mergedUsers.find((u) => u.email?.toLowerCase().trim() === curr.email?.toLowerCase().trim() && (u.photoUrl || u.position))
+                    : undefined;
+                  const best = byId || byEmail;
+                  if (!best) return curr;
+                  const empMatch = (prev.employees || []).find(
+                    (emp) =>
+                      (best.employeeId && emp.id === best.employeeId) ||
+                      ((best as any).colaboradorId && emp.id === (best as any).colaboradorId) ||
+                      (best.id && (emp.userId === best.id || (emp as any).usuarioAuthUid === best.id)) ||
+                      (best.email && emp.email && emp.email.toLowerCase().trim() === best.email.toLowerCase().trim()) ||
+                      (best.nationalId && (emp.documentId === best.nationalId || (emp as any).cedula === best.nationalId))
+                  );
+                  return mergeUsuarioYColaborador({ ...curr, ...best }, empMatch ? colaboradorFromFirestore(empMatch.id, empMatch as any) : undefined);
+                })(),
               };
             });
           }, cloudProfile.role);
@@ -845,11 +883,13 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         // Commercial
         if (cloudData.commercial) {
           if (Array.isArray(cloudData.commercial.opportunities)) {
-            next.opportunities = mergeEntitiesNonDestructive(cloudData.commercial.opportunities, prev.opportunities);
+            next.opportunities = cloudData.commercial.opportunities.length === 0
+              ? []
+              : mergeEntitiesNonDestructive(cloudData.commercial.opportunities, prev.opportunities);
             hasChanges = true;
           }
           if (Array.isArray(cloudData.commercial.contacts)) {
-            next.contacts = mergeEntitiesNonDestructive(cloudData.commercial.contacts, prev.contacts);
+            next.contacts = cloudData.commercial.contacts;
             hasChanges = true;
           }
           if (Array.isArray(cloudData.commercial.leads)) {
@@ -925,8 +965,8 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       });
     }
 
-    // 2. Reconciliación con IndexedDB (por si localStorage fue vaciado o recortado)
-    loadStateFromIdb<ErpState>().then((idbState) => {
+    // Cero restauración de entidades de negocio desde IndexedDB: Cloud Firestore es la única memoria del sistema.
+    if (false) loadStateFromIdb<ErpState>().then((idbState) => {
       if (!isMounted || !idbState) return;
       if (idbState.users && Array.isArray(idbState.users) && canSyncDirectory) {
         syncLocalCustomUsersToCloud(idbState.users).catch((err) => reportSyncError('erpStore', err));
@@ -958,7 +998,9 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const restoredProjects = mergeEntitiesNonDestructive(prev.projects, idbState.projects);
         const restoredTimesheets = mergeEntitiesNonDestructive(prev.timesheets, idbState.timesheets);
         const restoredExpenses = mergeEntitiesNonDestructive(prev.expenses, idbState.expenses);
-        const restoredOpportunities = mergeEntitiesNonDestructive(prev.opportunities, idbState.opportunities);
+        const restoredOpportunities = remoteModuleFlagsRef.current['commercial']
+          ? prev.opportunities
+          : mergeEntitiesNonDestructive(prev.opportunities, idbState.opportunities);
         const restoredTodos = mergeEntitiesNonDestructive(prev.todos, idbState.todos);
 
         return {
@@ -1142,151 +1184,189 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       });
     });
 
-    // 5. Suscribirse a Abastecimiento, Compras y Requisiciones en tiempo real (Fusión Protectora No Destructiva - Regla 14)
-    const unsubProcurement = subscribeToCloudModule('procurement', (data) => {
-      if (!isMounted || !data) return;
-      remoteModuleFlagsRef.current['procurement'] = true;
-      setState((prev) => {
-        const nextPOs = Array.isArray(data.purchaseOrders)
-          ? mergeEntitiesNonDestructive(data.purchaseOrders, prev.purchaseOrders)
-          : prev.purchaseOrders;
-        const nextReqs = Array.isArray(data.requisitions)
-          ? mergeEntitiesNonDestructive(data.requisitions, prev.requisitions)
-          : prev.requisitions;
-        const currentTrm = getStoredTRM();
-        const reconciledProjects = prev.projects.map((p) =>
-          recalculateProjectEvm(
-            reconcileProjectAnalyticalCosts(p, {
+    // 5..8 Suscripción Perezosa por Dominio Activo (evita tormenta de 22 listeners al iniciar sesión)
+    const activeDomainUnsubs = new Map<string, () => void>();
+
+    const ensureDomainSubscribed = (domain: ErpDomainSliceKey) => {
+      if (!isMounted || domain === 'projects' || activeDomainUnsubs.has(domain)) return;
+
+      if (domain === 'procurement') {
+        const unsubProcurement = subscribeToCloudModule('procurement', (data) => {
+          if (!isMounted || !data) return;
+          remoteModuleFlagsRef.current['procurement'] = true;
+          setState((prev) => {
+            const nextPOs = Array.isArray(data.purchaseOrders)
+              ? mergeEntitiesNonDestructive(data.purchaseOrders, prev.purchaseOrders)
+              : prev.purchaseOrders;
+            const nextReqs = Array.isArray(data.requisitions)
+              ? mergeEntitiesNonDestructive(data.requisitions, prev.requisitions)
+              : prev.requisitions;
+            const currentTrm = getStoredTRM();
+            const reconciledProjects = prev.projects.map((p) =>
+              recalculateProjectEvm(
+                reconcileProjectAnalyticalCosts(p, {
+                  purchaseOrders: nextPOs,
+                  expenses: prev.expenses,
+                  timesheets: prev.timesheets,
+                  remissions: prev.remissions,
+                  trm: currentTrm,
+                })
+              )
+            );
+            return {
+              ...prev,
+              projects: reconciledProjects,
               purchaseOrders: nextPOs,
-              expenses: prev.expenses,
-              timesheets: prev.timesheets,
-              remissions: prev.remissions,
-              trm: currentTrm,
-            })
-          )
-        );
-        return {
-          ...prev,
-          projects: reconciledProjects,
-          purchaseOrders: nextPOs,
-          requisitions: nextReqs,
-          equipment: Array.isArray(data.equipment) && data.equipment.length > 0 ? mergeEntitiesNonDestructive(data.equipment, prev.equipment) : prev.equipment,
-          partners: Array.isArray(data.partners) && data.partners.length > 0 ? mergeEntitiesNonDestructive(data.partners, prev.partners) : prev.partners,
-          inventoryAuditLogs: Array.isArray(data.inventoryAuditLogs) ? data.inventoryAuditLogs : prev.inventoryAuditLogs,
-          inventoryWriteOffs: Array.isArray(data.inventoryWriteOffs) ? data.inventoryWriteOffs : prev.inventoryWriteOffs,
-        };
-      });
-    });
+              requisitions: nextReqs,
+              equipment: Array.isArray(data.equipment) && data.equipment.length > 0 ? mergeEntitiesNonDestructive(data.equipment, prev.equipment) : prev.equipment,
+              partners: Array.isArray(data.partners) && data.partners.length > 0 ? mergeEntitiesNonDestructive(data.partners, prev.partners) : prev.partners,
+              inventoryAuditLogs: Array.isArray(data.inventoryAuditLogs) ? data.inventoryAuditLogs : prev.inventoryAuditLogs,
+              inventoryWriteOffs: Array.isArray(data.inventoryWriteOffs) ? data.inventoryWriteOffs : prev.inventoryWriteOffs,
+            };
+          });
+        });
 
-    // 5.1 Suscribirse al Catálogo de Inventario en Cloud Firestore (particionado por lotes seguros)
-    const unsubInventory = subscribeToCloudInventory((remoteProducts) => {
-      if (!isMounted || !Array.isArray(remoteProducts)) return;
-      setState((prev) => ({
-        ...prev,
-        products: mergeEntitiesNonDestructive(remoteProducts, prev.products),
-      }));
-    });
+        const unsubInventory = subscribeToCloudInventory((remoteProducts) => {
+          if (!isMounted || !Array.isArray(remoteProducts)) return;
+          setState((prev) => ({
+            ...prev,
+            products: mergeEntitiesNonDestructive(remoteProducts, prev.products),
+          }));
+        });
 
-    const unsubKardex = subscribeToCloudKardex((remoteLogs) => {
-      if (!isMounted || !Array.isArray(remoteLogs)) return;
-      setState((prev) => {
-        const existingIds = new Set(prev.inventoryAuditLogs.map((l) => l.id));
-        const toAdd = remoteLogs.filter((l) => !existingIds.has(l.id));
-        if (toAdd.length === 0) return prev;
-        return {
-          ...prev,
-          inventoryAuditLogs: [...toAdd, ...prev.inventoryAuditLogs],
-        };
-      });
-    });
+        const unsubKardex = subscribeToCloudKardex((remoteLogs) => {
+          if (!isMounted || !Array.isArray(remoteLogs)) return;
+          setState((prev) => {
+            const existingIds = new Set(prev.inventoryAuditLogs.map((l) => l.id));
+            const toAdd = remoteLogs.filter((l) => !existingIds.has(l.id));
+            if (toAdd.length === 0) return prev;
+            return {
+              ...prev,
+              inventoryAuditLogs: [...toAdd, ...prev.inventoryAuditLogs],
+            };
+          });
+        });
 
-    // 5.2 Suscribirse a Talento Humano & SST en Cloud Firestore
-    const unsubHr = subscribeToCloudModule('hr', (data) => {
-      if (!isMounted || !data) return;
-      remoteModuleFlagsRef.current['hr'] = true;
-      setState((prev) => ({
-        ...prev,
-        employees: Array.isArray(data.employees) && data.employees.length > 0
-          ? mergeEntitiesNonDestructive(data.employees, prev.employees)
-          : prev.employees.filter((x: any) => !isEntityDeletedPermanent(x?.id, x?.email) && !isEntityDeletedPermanent(x?.userId)),
-        novelties: Array.isArray(data.novelties) ? mergeEntitiesNonDestructive(data.novelties, prev.novelties) : prev.novelties,
-        sstInspections: Array.isArray(data.sstInspections) ? mergeEntitiesNonDestructive(data.sstInspections, prev.sstInspections) : prev.sstInspections,
-        jobPositions: Array.isArray(data.jobPositions) && data.jobPositions.length > 0 ? mergeEntitiesNonDestructive(data.jobPositions, prev.jobPositions) : prev.jobPositions,
-        candidates: Array.isArray(data.candidates) ? mergeEntitiesNonDestructive(data.candidates, prev.candidates) : prev.candidates,
-      }));
-    });
+        activeDomainUnsubs.set('procurement', () => {
+          if (unsubProcurement) unsubProcurement();
+          if (unsubInventory) unsubInventory();
+          if (unsubKardex) unsubKardex();
+        });
+        return;
+      }
 
-    // 6. Suscribirse a Operaciones en Campo (Horas, Gastos, DDRs, Remisiones) en tiempo real
-    const unsubOperations = subscribeToCloudModule('operations', (data) => {
-      if (!isMounted || !data) return;
-      remoteModuleFlagsRef.current['operations'] = true;
-      setState((prev) => {
-        const nextTimesheets = Array.isArray(data.timesheets) ? mergeEntitiesNonDestructive(data.timesheets, prev.timesheets) : prev.timesheets;
-        const nextExpenses = Array.isArray(data.expenses) ? mergeEntitiesNonDestructive(data.expenses, prev.expenses) : prev.expenses;
-        const nextRemissions = Array.isArray(data.remissions) ? mergeEntitiesNonDestructive(data.remissions, prev.remissions) : prev.remissions;
-        const currentTrm = getStoredTRM();
-        const reconciledProjects = prev.projects.map((p) =>
-          recalculateProjectEvm(
-            reconcileProjectAnalyticalCosts(p, {
-              purchaseOrders: prev.purchaseOrders,
-              expenses: nextExpenses,
+      if (domain === 'hr') {
+        const unsubHr = subscribeToCloudModule('hr', (data) => {
+          if (!isMounted || !data) return;
+          remoteModuleFlagsRef.current['hr'] = true;
+          setState((prev) => ({
+            ...prev,
+            employees: Array.isArray(data.employees) && data.employees.length > 0
+              ? mergeEntitiesNonDestructive(data.employees, prev.employees)
+              : prev.employees.filter((x: any) => !isEntityDeletedPermanent(x?.id, x?.email) && !isEntityDeletedPermanent(x?.userId)),
+            novelties: Array.isArray(data.novelties) ? mergeEntitiesNonDestructive(data.novelties, prev.novelties) : prev.novelties,
+            sstInspections: Array.isArray(data.sstInspections) ? mergeEntitiesNonDestructive(data.sstInspections, prev.sstInspections) : prev.sstInspections,
+            jobPositions: Array.isArray(data.jobPositions) && data.jobPositions.length > 0 ? mergeEntitiesNonDestructive(data.jobPositions, prev.jobPositions) : prev.jobPositions,
+            candidates: Array.isArray(data.candidates) ? mergeEntitiesNonDestructive(data.candidates, prev.candidates) : prev.candidates,
+          }));
+        });
+        if (unsubHr) activeDomainUnsubs.set('hr', unsubHr);
+        return;
+      }
+
+      if (domain === 'operations') {
+        const unsubOperations = subscribeToCloudModule('operations', (data) => {
+          if (!isMounted || !data) return;
+          remoteModuleFlagsRef.current['operations'] = true;
+          setState((prev) => {
+            const nextTimesheets = Array.isArray(data.timesheets) ? mergeEntitiesNonDestructive(data.timesheets, prev.timesheets) : prev.timesheets;
+            const nextExpenses = Array.isArray(data.expenses) ? mergeEntitiesNonDestructive(data.expenses, prev.expenses) : prev.expenses;
+            const nextRemissions = Array.isArray(data.remissions) ? mergeEntitiesNonDestructive(data.remissions, prev.remissions) : prev.remissions;
+            const currentTrm = getStoredTRM();
+            const reconciledProjects = prev.projects.map((p) =>
+              recalculateProjectEvm(
+                reconcileProjectAnalyticalCosts(p, {
+                  purchaseOrders: prev.purchaseOrders,
+                  expenses: nextExpenses,
+                  timesheets: nextTimesheets,
+                  remissions: nextRemissions,
+                  trm: currentTrm,
+                })
+              )
+            );
+            return {
+              ...prev,
+              projects: reconciledProjects,
               timesheets: nextTimesheets,
+              expenses: nextExpenses,
+              ddrs: Array.isArray(data.ddrs) ? mergeEntitiesNonDestructive(data.ddrs, prev.ddrs) : prev.ddrs,
               remissions: nextRemissions,
-              trm: currentTrm,
-            })
-          )
-        );
-        return {
-          ...prev,
-          projects: reconciledProjects,
-          timesheets: nextTimesheets,
-          expenses: nextExpenses,
-          ddrs: Array.isArray(data.ddrs) ? mergeEntitiesNonDestructive(data.ddrs, prev.ddrs) : prev.ddrs,
-          remissions: nextRemissions,
-        };
-      });
-    });
+            };
+          });
+        });
+        if (unsubOperations) activeDomainUnsubs.set('operations', unsubOperations);
+        return;
+      }
 
-    // 7. Suscribirse a Comercial (CRM, Oportunidades, Contactos) en tiempo real
-    const unsubCommercial = subscribeToCloudModule('commercial', (data) => {
-      if (!isMounted || !data) return;
-      remoteModuleFlagsRef.current['commercial'] = true;
-      setState((prev) => ({
-        ...prev,
-        opportunities: Array.isArray(data.opportunities) ? mergeEntitiesNonDestructive(data.opportunities, prev.opportunities) : prev.opportunities,
-        contacts: Array.isArray(data.contacts) && data.contacts.length > 0 ? mergeEntitiesNonDestructive(data.contacts, prev.contacts) : prev.contacts,
-        leads: Array.isArray(data.leads) ? mergeEntitiesNonDestructive(data.leads, prev.leads) : prev.leads,
-      }));
-    });
+      if (domain === 'commercial') {
+        const unsubCommercial = subscribeToCloudModule('commercial', (data) => {
+          if (!isMounted || !data) return;
+          remoteModuleFlagsRef.current['commercial'] = true;
+          setState((prev) => ({
+            ...prev,
+            opportunities: Array.isArray(data.opportunities)
+              ? (data.opportunities.length === 0 ? [] : mergeEntitiesNonDestructive(data.opportunities, prev.opportunities))
+              : prev.opportunities,
+            contacts: Array.isArray(data.contacts)
+              ? data.contacts
+              : prev.contacts,
+            leads: Array.isArray(data.leads)
+              ? (data.leads.length === 0 ? [] : mergeEntitiesNonDestructive(data.leads, prev.leads))
+              : prev.leads,
+          }));
+        });
+        if (unsubCommercial) activeDomainUnsubs.set('commercial', unsubCommercial);
+        return;
+      }
 
-    // 8. Suscribirse a Productividad (Tareas To-Do, Calendario, Documentos, Canales de Chat) en tiempo real
-    const unsubProductivity = subscribeToCloudModule('productivity', (data) => {
-      if (!isMounted || !data) return;
-      remoteModuleFlagsRef.current['productivity'] = true;
-      setState((prev) => ({
-        ...prev,
-        todos: Array.isArray(data.todos) ? mergeEntitiesNonDestructive(data.todos, prev.todos) : prev.todos,
-        calendarEvents: Array.isArray(data.calendarEvents) ? mergeEntitiesNonDestructive(data.calendarEvents, prev.calendarEvents) : prev.calendarEvents,
-        documents: Array.isArray(data.documents) ? mergeEntitiesNonDestructive(data.documents, prev.documents) : prev.documents,
-        chatGroups: Array.isArray(data.chatGroups) && data.chatGroups.length > 0
-          ? sanitizeAndFilterChatGroups(data.chatGroups, prev.projects, true)
-          : sanitizeAndFilterChatGroups(prev.chatGroups, prev.projects, true),
-      }));
-    });
+      if (domain === 'productivity') {
+        const unsubProductivity = subscribeToCloudModule('productivity', (data) => {
+          if (!isMounted || !data) return;
+          remoteModuleFlagsRef.current['productivity'] = true;
+          setState((prev) => ({
+            ...prev,
+            todos: Array.isArray(data.todos)
+              ? (data.todos.length === 0 ? [] : mergeEntitiesNonDestructive(data.todos, prev.todos))
+              : prev.todos,
+            calendarEvents: Array.isArray(data.calendarEvents)
+              ? (data.calendarEvents.length === 0 ? [] : mergeEntitiesNonDestructive(data.calendarEvents, prev.calendarEvents))
+              : prev.calendarEvents,
+            documents: Array.isArray(data.documents)
+              ? (data.documents.length === 0 ? [] : mergeEntitiesNonDestructive(data.documents, prev.documents))
+              : prev.documents,
+            chatGroups: Array.isArray(data.chatGroups) && data.chatGroups.length > 0
+              ? sanitizeAndFilterChatGroups(data.chatGroups, prev.projects, true)
+              : sanitizeAndFilterChatGroups(prev.chatGroups, prev.projects, true),
+          }));
+        });
+        if (unsubProductivity) activeDomainUnsubs.set('productivity', unsubProductivity);
+      }
+    };
+
+    ensureDomainSubscribedRef.current = ensureDomainSubscribed;
+    resolveDomainsForModule(stateRef.current.activeModuleId || 'proyectos').forEach(ensureDomainSubscribed);
 
       cleanupActiveSync = () => {
+        ensureDomainSubscribedRef.current = null;
         if (unsubRbac) unsubRbac();
         if (unsubAudit) unsubAudit();
         if (unsubUsers) unsubUsers();
         if (unsubChat) unsubChat();
         if (unsubProjects) unsubProjects();
-        if (unsubProcurement) unsubProcurement();
-        if (unsubInventory) unsubInventory();
-        if (unsubKardex) unsubKardex();
-        if (unsubHr) unsubHr();
-        if (unsubOperations) unsubOperations();
-        if (unsubCommercial) unsubCommercial();
-        if (unsubProductivity) unsubProductivity();
+        activeDomainUnsubs.forEach((unsubFn) => {
+          try { unsubFn(); } catch {}
+        });
+        activeDomainUnsubs.clear();
       };
     };
 
@@ -1294,6 +1374,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ? onAuthStateChanged(auth, (fbUser) => {
           if (!isMounted) return;
           if (!fbUser || !fbUser.email) {
+            recordAuthExit('onAuthStateChanged recibió fbUser=null (sesión Firebase Auth cerrada o expirada).');
             lastSyncedEmail = null;
             if (cleanupActiveSync) {
               cleanupActiveSync();
@@ -1310,20 +1391,55 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           }
 
           const cleanEmail = fbUser.email.toLowerCase().trim();
+          fbUser
+            .getIdTokenResult()
+            .then((tokenRes) => {
+              const claimRole = tokenRes?.claims?.role as User['role'] | undefined;
+              const claimErpUserId = tokenRes?.claims?.erpUserId as string | undefined;
+              if (!claimRole) return;
+              setState((prev) => {
+                if (prev.currentUser?.email?.toLowerCase().trim() !== cleanEmail) return prev;
+                if (prev.currentUser.role === claimRole && (!claimErpUserId || prev.currentUser.id === claimErpUserId)) {
+                  return prev;
+                }
+                return {
+                  ...prev,
+                  currentUser: {
+                    ...prev.currentUser,
+                    id: claimErpUserId || prev.currentUser.id,
+                    role: claimRole,
+                  },
+                };
+              });
+            })
+            .catch(() => {});
+
           setState((prev) => {
+            if (
+              isCompletingSessionRef.current &&
+              prev.currentUser?.email?.toLowerCase().trim() === cleanEmail &&
+              prev.currentUser?.roleLabel !== 'Verificando sesión...'
+            ) {
+              return prev;
+            }
             const localMatch = prev.users.find((u) => u.email?.toLowerCase().trim() === cleanEmail);
             if (localMatch && (localMatch.isActive === false || localMatch.accountStatus === 'desactivada')) {
               return prev;
             }
             const nextUser =
               localMatch ||
-              (prev.currentUser?.id !== 'guest'
+              (prev.currentUser?.id !== 'guest' && prev.currentUser?.email?.toLowerCase().trim() === cleanEmail
                 ? prev.currentUser
                 : {
                     ...prev.currentUser,
-                    name: fbUser.displayName || cleanEmail.split('@')[0] || 'Cargando perfil...',
+                    id: prev.currentUser?.id && prev.currentUser.id !== 'guest' ? prev.currentUser.id : fbUser.uid,
+                    authUid: fbUser.uid,
+                    name: fbUser.displayName || cleanEmail.split('@')[0] || 'Usuario Inteckno',
                     email: cleanEmail,
-                    roleLabel: 'Sincronizando perfil...',
+                    role: (prev.currentUser?.role || 'tecnico_stc') as User['role'],
+                    roleLabel: prev.currentUser?.roleLabel || 'Colaborador Inteckno',
+                    isActive: true,
+                    accountStatus: 'activa' as const,
                   });
             const targetModule = prev.isAuthenticated
               ? prev.activeModuleId
@@ -1353,6 +1469,13 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (cleanupActiveSync) cleanupActiveSync();
     };
   }, []);
+
+  // Suscripción perezosa por módulo activo (lazy domain sync)
+  useEffect(() => {
+    if (!state.isAuthenticated || !ensureDomainSubscribedRef.current) return;
+    const domains = resolveDomainsForModule(state.activeModuleId || 'proyectos');
+    domains.forEach((d) => ensureDomainSubscribedRef.current?.(d));
+  }, [state.activeModuleId, state.isAuthenticated]);
 
   // Drenado seguro de acciones offline al iniciar sesión autenticada y al reconectar
   useEffect(() => {
@@ -1698,19 +1821,124 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     async (fbEmailInput: string): Promise<{ success: boolean; user?: User; error?: string }> => {
       const auth = getFirebaseAuth();
       const fbEmail = (fbEmailInput || '').toLowerCase().trim();
+      isCompletingSessionRef.current = true;
+      try {
+
+      // 1. Sincronizar Custom Claims server-side (/api/v1/auth/sync-claims) con timeout de 6s y refrescar ID Token
+      let serverSyncedUser: User | null = null;
+      if (auth?.currentUser) {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 6000);
+        try {
+          const token = await auth.currentUser.getIdToken();
+          const syncRes = await fetch('/api/v1/auth/sync-claims', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({ email: fbEmail }),
+            signal: controller.signal,
+          });
+          if (syncRes.ok) {
+            const syncBody = await syncRes.json().catch(() => null);
+            if (syncBody?.ok && syncBody?.user) {
+              serverSyncedUser = syncBody.user as User;
+            }
+            await auth.currentUser.getIdToken(true);
+          }
+        } catch (err) {
+          reportSyncError('erpStore:syncClaims', err);
+        } finally {
+          clearTimeout(timeoutId);
+        }
+      }
+
       await syncFirebaseAuthRoleClaims().catch((err) => reportSyncError('erpStore', err));
       const cloudUser = await loadUserByEmailFromCloud(fbEmail);
-      const matchedUser =
+      const rawMatched =
         cloudUser ||
+        serverSyncedUser ||
         state.users.find((u) => u.email?.toLowerCase().trim() === fbEmail);
 
-      if (!matchedUser) {
+      let resolvedRawMatched = rawMatched;
+      if (!resolvedRawMatched && (fbEmail === 'sistemas@inteckno.com' || auth?.currentUser)) {
+        let tokenRole: string | undefined;
+        try {
+          const tokenRes = auth?.currentUser ? await auth.currentUser.getIdTokenResult() : null;
+          const claimRole = tokenRes?.claims?.role;
+          if (typeof claimRole === 'string' && claimRole.trim()) {
+            tokenRole = claimRole.trim();
+          }
+        } catch {
+          // ignore token claim read errors
+        }
+
+        if (fbEmail === 'sistemas@inteckno.com' || tokenRole) {
+          const uid = auth?.currentUser?.uid || `usr_${Date.now()}`;
+          const fallbackRole = (fbEmail === 'sistemas@inteckno.com' ? 'admin_sistemas' : tokenRole) as User['role'];
+          const fallbackUser: User = {
+            id: uid,
+            name: fbEmail === 'sistemas@inteckno.com' ? 'Sistemas Inteckno' : (auth?.currentUser?.displayName || fbEmail.split('@')[0] || 'Usuario Inteckno'),
+            email: fbEmail,
+            role: fallbackRole,
+            roleLabel: fallbackRole === 'admin_sistemas' ? 'Administrador de Sistemas & TI' : String(fallbackRole),
+            department: fbEmail === 'sistemas@inteckno.com' ? 'TI & Sistemas' : 'Operaciones',
+            avatar: '',
+            avatarColor: '#19679E',
+            phone: '',
+            competencies: [],
+            hseqStatus: 'valid',
+            hseqExpiresAt: '',
+            canWorkHeights: false,
+            certifications: [],
+            isActive: true,
+            accountStatus: 'activa',
+          };
+          resolvedRawMatched = fallbackUser;
+
+          // Persistencia no bloqueante en Firestore para reparar el perfil en segundo plano
+          void (async () => {
+            try {
+              const { doc, setDoc } = await import('firebase/firestore');
+              const { getFirebaseDb } = await import('../services/firebaseClient');
+              const db = getFirebaseDb();
+              if (db) {
+                const { COLECCIONES_V3 } = await import('../services/spanishSchemaV3');
+                await setDoc(doc(db, COLECCIONES_V3.usuarios, uid), JSON.parse(JSON.stringify(fallbackUser)), { merge: true });
+                await setDoc(doc(db, COLECCIONES_V3.rolesPorCorreo, fbEmail.toLowerCase()), {
+                  role: fallbackRole,
+                  userId: uid,
+                  email: fbEmail.toLowerCase(),
+                  updatedAt: new Date().toISOString(),
+                }, { merge: true });
+              }
+            } catch (err) {
+              reportSyncError('erpStore:autoProvisionProfile', err);
+            }
+          })();
+        }
+      }
+
+      if (!resolvedRawMatched) {
+        const msg = 'Cuenta autenticada en Firebase Auth, pero sin perfil corporativo en Inteckno ERP. Solicite alta a TI o Talento Humano.';
+        recordAuthExit(msg);
         if (auth) await signOut(auth).catch((err) => reportSyncError('erpStore', err));
         return {
           success: false,
-          error: 'Cuenta autenticada en Firebase Auth, pero sin perfil corporativo en Inteckno ERP. Solicite alta a TI o Talento Humano.',
+          error: msg,
         };
       }
+
+      const matchedUser: User = {
+        ...resolvedRawMatched,
+        roleLabel:
+          !resolvedRawMatched.roleLabel || resolvedRawMatched.roleLabel === 'Verificando sesión...'
+            ? resolvedRawMatched.role === 'admin_sistemas'
+              ? 'Administrador de Sistemas & TI'
+              : String(resolvedRawMatched.role || 'Colaborador Inteckno')
+            : resolvedRawMatched.roleLabel,
+      };
 
       if (matchedUser.isActive === false || matchedUser.accountStatus === 'desactivada') {
         if (auth) await signOut(auth).catch((err) => reportSyncError('erpStore', err));
@@ -1720,6 +1948,40 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         };
       }
 
+      try {
+        sessionStorage.removeItem('inteckno_last_auth_exit');
+        sessionStorage.removeItem('inteckno_auth_exit_trace');
+      } catch {
+        // ignore storage errors
+      }
+
+      // Auto-ejecución silenciosa única de saneamiento Español V3 para admin_sistemas
+      if (matchedUser.role === 'admin_sistemas' && auth?.currentUser) {
+        void (async () => {
+          try {
+            const { doc, getDoc, setDoc } = await import('firebase/firestore');
+            const { getFirebaseDb } = await import('../services/firebaseClient');
+            const { COLECCIONES_V3 } = await import('../services/spanishSchemaV3');
+            const db = getFirebaseDb();
+            if (!db) return;
+            const flagRef = doc(db, COLECCIONES_V3.configuracionErp, 'saneamiento_espanol_v3');
+            const flagSnap = await getDoc(flagRef).catch(() => null);
+            if (flagSnap?.exists() && flagSnap.data()?.completado === true) return;
+            const token = await auth.currentUser?.getIdToken().catch(() => null);
+            if (!token) return;
+            const resp = await fetch('/api/v1/admin/sanitize-spanish-v3', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+              body: JSON.stringify({}),
+            });
+            if (resp.ok) {
+              await setDoc(flagRef, { completado: true, ejecutadoEn: new Date().toISOString() }, { merge: true }).catch(() => {});
+            }
+          } catch {
+            // non-blocking auto-sanitize
+          }
+        })();
+      }
       const targetModule = matchedUser?.preferences?.defaultLandingModule || 'proyectos';
       setState((prev) => {
         const exists = prev.users.some((u) => u.id === matchedUser.id || u.email?.toLowerCase().trim() === fbEmail);
@@ -1755,6 +2017,9 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }).catch((err) => reportSyncError('erpStore', err));
 
       return { success: true, user: matchedUser };
+      } finally {
+        isCompletingSessionRef.current = false;
+      }
     },
     [state.users]
   );
@@ -2074,8 +2339,6 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         employees: nextEmployees,
       };
 
-      saveStateToIdb(nextState).catch((err) => reportSyncError('erpStore', err));
-
       return nextState;
     });
 
@@ -2085,8 +2348,11 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const deleteUserAccount = useCallback((userId: string) => {
     setState((prev) => {
       const targetUser = prev.users.find((u) => u.id === userId);
-      if (targetUser?.email?.toLowerCase().trim() === 'sistemas@inteckno.com' || userId === 'USR-99') {
-        notify('warning', 'Acción Protegida', 'La cuenta raíz de Administrador de Sistemas no puede ser eliminada.');
+      const activeAdminsCount = prev.users.filter(
+        (u) => u.role === 'admin_sistemas' && u.isActive !== false && u.accountStatus !== 'desactivada'
+      ).length;
+      if (targetUser?.role === 'admin_sistemas' && activeAdminsCount <= 1) {
+        notify('warning', 'Acción Protegida', 'No se puede eliminar la última cuenta activa con rol Administrador de Sistemas.');
         return prev;
       }
       const targetEmail = targetUser?.email?.toLowerCase().trim();
@@ -3072,10 +3338,26 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [state.chatGroups, state.projects]);
 
+  const resolvedCurrentUser = useMemo(() => {
+    const curr = state.currentUser;
+    if (!curr) return curr;
+    const empMatch = (state.employees || []).find(
+      (emp) =>
+        (curr.employeeId && emp.id === curr.employeeId) ||
+        ((curr as any).colaboradorId && emp.id === (curr as any).colaboradorId) ||
+        (curr.id && (emp.userId === curr.id || (emp as any).usuarioAuthUid === curr.id)) ||
+        (curr.email && emp.email && emp.email.toLowerCase().trim() === curr.email.toLowerCase().trim()) ||
+        (curr.nationalId && (emp.documentId === curr.nationalId || (emp as any).cedula === curr.nationalId))
+    );
+    if (!empMatch) return curr;
+    return mergeUsuarioYColaborador(curr, colaboradorFromFirestore(empMatch.id, empMatch as any));
+  }, [state.currentUser, state.employees]);
+
   return (
     <ErpContext.Provider
       value={{
         ...state,
+        currentUser: resolvedCurrentUser,
         ...domainActions,
         logout,
         authenticate,

@@ -1,7 +1,7 @@
-import React from 'react';
-import { ShieldAlert, ExternalLink, Plus, Trash2 } from 'lucide-react';
+import React, { useState } from 'react';
+import { ShieldAlert, ExternalLink, Plus, Trash2, Sparkles } from 'lucide-react';
 import { CreatableSelect } from '../../../components/common/CreatableSelect';
-import { CONTRACT_MODALITY_LABELS, POLICY_TYPE_LABELS } from '../../../core/services/contractService';
+import { CONTRACT_MODALITY_LABELS, POLICY_TYPE_LABELS, extractLegalDocumentWithAI, formatCopInput, parseCopInput } from '../../../core/services/contractService';
 import {
   ConsortiumMember,
   Contract,
@@ -39,10 +39,15 @@ export interface PolicyFormState {
   policyType: ContractPolicyType;
   policyNumber: string;
   insurerName: string;
+  beneficiaryName?: string;
+  porcentajeAmparo?: number;
   insuredAmountCOP: number;
+  valorPrimaCOP?: number;
+  issueDate?: string;
   startDate: string;
   expiryDate: string;
   notes: string;
+  pendingFile?: File | null;
 }
 
 export interface AddendumFormState {
@@ -51,13 +56,17 @@ export interface AddendumFormState {
   title: string;
   type: ContractAddendum['type'];
   valueDeltaCOP: number;
+  diasProrroga?: number;
   newEndDate: string;
   notes: string;
+  pendingFile?: File | null;
 }
 
 interface ContractModalsProps {
   contracts: Contract[];
   projects: Project[];
+  editingContractNumber?: string;
+  editingContractStatus?: string;
   isContractModalOpen: boolean;
   setIsContractModalOpen: (v: boolean) => void;
   contractForm: ContractFormState;
@@ -82,6 +91,8 @@ interface ContractModalsProps {
 export const ContractModals: React.FC<ContractModalsProps> = ({
   contracts,
   projects,
+  editingContractNumber,
+  editingContractStatus,
   isContractModalOpen,
   setIsContractModalOpen,
   contractForm,
@@ -102,6 +113,8 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
   onApproveAddendum,
   navigateWithContext,
 }) => {
+  const [aiLoading, setAiLoading] = useState<'contrato' | 'poliza' | 'otrosi' | null>(null);
+  const [aiStatusMsg, setAiStatusMsg] = useState<string>('');
   const isConsortiumPctValid = !contractForm.isConsortium || Math.abs(consortiumTotalPct - 100) < 0.01;
 
   const handleAddMember = () => {
@@ -131,27 +144,70 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
   return (
     <>
       {isContractModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto">
+        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4 overflow-y-auto">
           <form
             onSubmit={onCreateContract}
-            className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-4 shadow-xl"
+            className="bg-[#1E222B] rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-4"
           >
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-extrabold text-[#0B1E38]">Registrar Contrato Formal (Estado: Borrador)</h3>
-              <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
-                Nace en Borrador
-              </span>
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <h3 className="text-base font-extrabold text-white">
+                {editingContractNumber ? `Editar Contrato • ${editingContractNumber}` : 'Registrar Contrato Formal'}
+              </h3>
+              <div className="flex items-center gap-2">
+                <label className="px-3 py-1.5 rounded-xl bg-[#262B38] hover:bg-[#323846] text-[#38BDF8] text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer">
+                  <Sparkles size={13} />
+                  <span>{aiLoading === 'contrato' ? 'Analizando documento...' : 'Autocompletar con IA desde PDF / Foto'}</span>
+                  <input
+                    type="file"
+                    accept=".pdf,.png,.jpg,.jpeg,.webp"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      try {
+                        setAiLoading('contrato');
+                        setAiStatusMsg('');
+                        const data = await extractLegalDocumentWithAI(file, 'contrato');
+                        setContractForm((prev) => ({
+                          ...prev,
+                          contractNumber: data.contractNumber || prev.contractNumber,
+                          title: data.objectDescription || prev.title,
+                          clientName: data.clientName || prev.clientName,
+                          clientNit: data.clientNit || prev.clientNit,
+                          contractValueCOP: Number(data.baseValueCOP) || prev.contractValueCOP,
+                          advancePercentage: Number(data.advancePercentage) || prev.advancePercentage,
+                          retentionPercentage: Number(data.retentionPercentage) || prev.retentionPercentage,
+                          startDate: data.startDate || prev.startDate,
+                          endDate: data.endDate || prev.endDate,
+                          isConsortium: typeof data.isConsortium === 'boolean' ? data.isConsortium : prev.isConsortium,
+                          consortiumName: data.consortiumName || prev.consortiumName,
+                          intecknoParticipationPct: Number(data.consortiumSharePct) || prev.intecknoParticipationPct,
+                        }));
+                        setAiStatusMsg('Datos extraídos del documento. Revisa y guarda.');
+                      } catch (err: any) {
+                        setAiStatusMsg(err?.message || 'No se pudo extraer con IA; completa manualmente.');
+                      } finally {
+                        setAiLoading(null);
+                      }
+                    }}
+                  />
+                </label>
+                <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#262B38] text-[#38BDF8] uppercase">
+                  {editingContractStatus || 'Borrador'}
+                </span>
+              </div>
             </div>
+            {aiStatusMsg && <div className="text-[11px] text-[#38BDF8] font-semibold">{aiStatusMsg}</div>}
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-bold text-[#0B1E38] mb-1">Número de Contrato</label>
+                <label className="block text-xs font-bold text-slate-300 mb-1">Número de Contrato</label>
                 <input
                   type="text"
                   value={contractForm.contractNumber}
                   onChange={(e) => setContractForm({ ...contractForm, contractNumber: e.target.value })}
-                  placeholder="Ej. CTO-2026-014"
-                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl font-mono text-[#0B1E38]"
+                  placeholder="Ej. CTR-2026-002"
+                  className="w-full px-3 py-2 text-xs bg-[#262B38] rounded-xl font-mono text-white outline-none"
                   required
                 />
               </div>
@@ -166,35 +222,35 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
                 />
               </div>
               <div className="md:col-span-2">
-                <label className="block text-xs font-bold text-[#0B1E38] mb-1">Objeto del Contrato</label>
+                <label className="block text-xs font-bold text-slate-300 mb-1">Objeto del Contrato</label>
                 <input
                   type="text"
                   value={contractForm.title}
                   onChange={(e) => setContractForm({ ...contractForm, title: e.target.value })}
                   placeholder="Descripción oficial del alcance contractual"
-                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl text-[#0B1E38]"
+                  className="w-full px-3 py-2 text-xs bg-[#262B38] rounded-xl text-white outline-none"
                   required
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-[#0B1E38] mb-1">Cliente / Contratante</label>
+                <label className="block text-xs font-bold text-slate-300 mb-1">Cliente / Contratante</label>
                 <input
                   type="text"
                   value={contractForm.clientName}
                   onChange={(e) => setContractForm({ ...contractForm, clientName: e.target.value })}
                   placeholder="Nombre entidad o empresa"
-                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl text-[#0B1E38]"
+                  className="w-full px-3 py-2 text-xs bg-[#262B38] rounded-xl text-white outline-none"
                   required
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-[#0B1E38] mb-1">NIT Cliente / Contratante</label>
+                <label className="block text-xs font-bold text-slate-300 mb-1">NIT Cliente / Contratante</label>
                 <input
                   type="text"
                   value={contractForm.clientNit}
                   onChange={(e) => setContractForm({ ...contractForm, clientNit: e.target.value })}
                   placeholder="Ej. 890.905.211-1"
-                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl font-mono text-[#0B1E38]"
+                  className="w-full px-3 py-2 text-xs bg-[#262B38] rounded-xl font-mono text-white outline-none"
                 />
               </div>
               <div className="md:col-span-2">
@@ -206,8 +262,8 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
                     setContractForm({
                       ...contractForm,
                       projectId: val,
-                      clientName: p?.clientName || contractForm.clientName,
-                      clientNit: p?.clientNit || contractForm.clientNit,
+                      clientName: contractForm.clientName || p?.clientName || '',
+                      clientNit: contractForm.clientNit || p?.clientNit || '',
                     });
                   }}
                   options={projects.map((p) => ({ id: p.id, name: `${p.code} — ${p.name}` }))}
@@ -216,21 +272,21 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-[#0B1E38] mb-1">Valor Contractual (COP)</label>
+                <label className="block text-xs font-bold text-slate-300 mb-1">Valor Contractual (COP)</label>
                 <input
-                  type="number"
-                  min={0}
-                  value={contractForm.contractValueCOP || ''}
-                  placeholder="0"
+                  type="text"
+                  inputMode="numeric"
+                  value={formatCopInput(contractForm.contractValueCOP)}
+                  placeholder="$ 0"
                   onChange={(e) =>
-                    setContractForm({ ...contractForm, contractValueCOP: Math.max(0, Number(e.target.value) || 0) })
+                    setContractForm({ ...contractForm, contractValueCOP: parseCopInput(e.target.value) })
                   }
-                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl font-bold text-right text-[#0B1E38]"
+                  className="w-full px-3 py-2 text-xs bg-[#262B38] rounded-xl font-bold text-right text-white outline-none"
                 />
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-xs font-bold text-[#0B1E38] mb-1">% Anticipo</label>
+                  <label className="block text-xs font-bold text-slate-300 mb-1">% Anticipo</label>
                   <input
                     type="number"
                     min={0}
@@ -240,11 +296,23 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
                     onChange={(e) =>
                       setContractForm({ ...contractForm, advancePercentage: Number(e.target.value) || 0 })
                     }
-                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl text-right text-[#0B1E38]"
+                    className="w-full px-3 py-2 text-xs bg-[#262B38] rounded-xl text-right text-white outline-none"
                   />
+                  <div className="flex gap-1 mt-1">
+                    {[0, 20, 30, 50].map((pct) => (
+                      <button
+                        key={pct}
+                        type="button"
+                        onClick={() => setContractForm({ ...contractForm, advancePercentage: pct })}
+                        className="px-1.5 py-0.5 rounded bg-[#262B38] hover:bg-[#323846] text-[#38BDF8] text-[10px] font-bold cursor-pointer"
+                      >
+                        {pct}%
+                      </button>
+                    ))}
+                  </div>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-[#0B1E38] mb-1">% Retegarantía</label>
+                  <label className="block text-xs font-bold text-slate-300 mb-1">% Retegarantía</label>
                   <input
                     type="number"
                     min={0}
@@ -254,33 +322,77 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
                     onChange={(e) =>
                       setContractForm({ ...contractForm, retentionPercentage: Number(e.target.value) || 0 })
                     }
-                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl text-right text-[#0B1E38]"
+                    className="w-full px-3 py-2 text-xs bg-[#262B38] rounded-xl text-right text-white outline-none"
                   />
+                  <div className="flex gap-1 mt-1">
+                    {[0, 5, 10].map((pct) => (
+                      <button
+                        key={pct}
+                        type="button"
+                        onClick={() => setContractForm({ ...contractForm, retentionPercentage: pct })}
+                        className="px-1.5 py-0.5 rounded bg-[#262B38] hover:bg-[#323846] text-[#38BDF8] text-[10px] font-bold cursor-pointer"
+                      >
+                        {pct}%
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-bold text-[#0B1E38] mb-1">Fecha Inicio</label>
+                <label className="block text-xs font-bold text-slate-300 mb-1">Fecha Inicio</label>
                 <input
                   type="date"
                   value={contractForm.startDate}
                   onChange={(e) => setContractForm({ ...contractForm, startDate: e.target.value })}
-                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl text-[#0B1E38]"
+                  className="w-full px-3 py-2 text-xs bg-[#262B38] rounded-xl text-white outline-none"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-[#0B1E38] mb-1">Fecha Terminación</label>
+                <label className="block text-xs font-bold text-slate-300 mb-1">Fecha Terminación</label>
                 <input
                   type="date"
                   value={contractForm.endDate}
                   onChange={(e) => setContractForm({ ...contractForm, endDate: e.target.value })}
-                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl text-[#0B1E38]"
+                  className="w-full px-3 py-2 text-xs bg-[#262B38] rounded-xl text-white outline-none"
                 />
+                <div className="flex gap-1 mt-1">
+                  {[30, 60, 90, 180, 365].map((days) => (
+                    <button
+                      key={days}
+                      type="button"
+                      onClick={() => {
+                        const base = contractForm.startDate
+                          ? new Date(`${contractForm.startDate}T00:00:00`)
+                          : new Date();
+                        base.setDate(base.getDate() + days);
+                        setContractForm({ ...contractForm, endDate: base.toISOString().split('T')[0] });
+                      }}
+                      className="px-1.5 py-0.5 rounded bg-[#262B38] hover:bg-[#323846] text-[#F97316] text-[10px] font-bold cursor-pointer"
+                    >
+                      {days}d
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
 
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+            {(() => {
+              const val = Number(contractForm.contractValueCOP) || 0;
+              const ant = Math.round(val * ((Number(contractForm.advancePercentage) || 0) / 100));
+              const ret = Math.round(val * ((Number(contractForm.retentionPercentage) || 0) / 100));
+              const neto = Math.max(0, val - ant - ret);
+              return (
+                <div className="p-3 rounded-xl bg-[#161920] text-[11px] flex flex-wrap gap-4 text-slate-300">
+                  <span>Anticipo: <strong className="text-white">${ant.toLocaleString('es-CO')}</strong></span>
+                  <span>Retegarantía: <strong className="text-white">${ret.toLocaleString('es-CO')}</strong></span>
+                  <span>Neto por avance: <strong className="text-emerald-400">${neto.toLocaleString('es-CO')}</strong></span>
+                </div>
+              );
+            })()}
+
+            <div className="p-3 rounded-xl bg-[#161920] space-y-2.5">
               <div className="flex items-center justify-between">
-                <label className="flex items-center gap-2 text-xs font-bold text-[#0B1E38] cursor-pointer">
+                <label className="flex items-center gap-2 text-xs font-bold text-slate-200 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={contractForm.isConsortium}
@@ -343,7 +455,7 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
                         onChange={(e) =>
                           setContractForm({ ...contractForm, intecknoParticipationPct: Number(e.target.value) || 0 })
                         }
-                        className="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg text-right font-bold text-[#0B1E38]"
+                        className="w-full px-2 py-1.5 text-xs bg-[#1E222B] rounded-lg text-right font-bold text-white outline-none"
                       />
                     </div>
                   </div>
@@ -382,7 +494,7 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
                         value={member.participationPct || ''}
                         placeholder="%"
                         onChange={(e) => handleUpdateMember(idx, { participationPct: Number(e.target.value) || 0 })}
-                        className="col-span-2 px-2 py-1.5 text-xs border border-slate-300 rounded-lg text-right font-bold text-[#0B1E38]"
+                        className="col-span-2 px-2 py-1.5 text-xs bg-[#1E222B] rounded-lg text-right font-bold text-white outline-none"
                       />
                       <button
                         type="button"
@@ -398,7 +510,7 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
                   <button
                     type="button"
                     onClick={handleAddMember}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#EBF2FA] hover:bg-sky-100 text-[#0B1E38] text-[11px] font-bold cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#262B38] hover:bg-[#323846] text-[#38BDF8] text-[11px] font-bold cursor-pointer"
                   >
                     <Plus size={12} />
                     <span>Agregar Socio Consorciado</span>
@@ -408,7 +520,7 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
             </div>
 
             {!contractComplianceGate.allowed && (
-              <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-300 text-rose-900 space-y-2 text-xs">
+              <div className="p-3.5 rounded-xl bg-rose-500/15 text-rose-200 space-y-2 text-xs">
                 <div className="flex items-start gap-2">
                   <ShieldAlert size={16} className="text-rose-600 shrink-0 mt-0.5" />
                   <div className="space-y-0.5 flex-1">
@@ -439,16 +551,16 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
               <button
                 type="button"
                 onClick={() => setIsContractModalOpen(false)}
-                className="px-4 py-2 rounded-xl bg-slate-100 text-xs font-bold text-[#0B1E38] cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-[#262B38] text-xs font-bold text-slate-200 cursor-pointer"
               >
                 Cancelar
               </button>
               <button
                 type="submit"
-                disabled={!contractComplianceGate.allowed || !isConsortiumPctValid}
-                className="px-5 py-2 rounded-xl bg-[#00668F] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold cursor-pointer"
+                disabled={!isConsortiumPctValid}
+                className="px-5 py-2 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold cursor-pointer"
               >
-                Guardar Borrador
+                Guardar Contrato
               </button>
             </div>
           </form>
@@ -456,72 +568,200 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
       )}
 
       {isPolicyModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
-          <form onSubmit={onCreatePolicy} className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-xl">
-            <h3 className="text-base font-extrabold text-[#0B1E38]">Registrar Póliza / Garantía STC</h3>
+        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4 overflow-y-auto">
+          <form onSubmit={onCreatePolicy} className="bg-[#1E222B] rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 space-y-4">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <h3 className="text-base font-extrabold text-white">Registrar / Editar Póliza Contractual</h3>
+              <label className="px-3 py-1.5 rounded-xl bg-[#262B38] hover:bg-[#323846] text-[#F97316] text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer">
+                <Sparkles size={12} />
+                <span>{aiLoading === 'poliza' ? 'Analizando...' : 'Autocompletar con IA'}</span>
+                <input
+                  type="file"
+                  accept=".pdf,.png,.jpg,.jpeg,.webp"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    try {
+                      setAiLoading('poliza');
+                      const data = await extractLegalDocumentWithAI(file, 'poliza');
+                      setPolicyForm((prev) => ({
+                        ...prev,
+                        pendingFile: file,
+                        policyNumber: data.policyNumber || prev.policyNumber,
+                        insurerName: data.insurer || prev.insurerName,
+                        policyType: (data.policyType || prev.policyType) as ContractPolicyType,
+                        porcentajeAmparo: Number(data.coveragePercentage) || prev.porcentajeAmparo,
+                        insuredAmountCOP: Number(data.insuredAmountCOP) || prev.insuredAmountCOP,
+                        valorPrimaCOP: Number(data.premiumAmountCOP) || prev.valorPrimaCOP,
+                        issueDate: data.issueDate || prev.issueDate,
+                        expiryDate: data.expiryDate || prev.expiryDate,
+                      }));
+                    } finally {
+                      setAiLoading(null);
+                    }
+                  }}
+                />
+              </label>
+            </div>
             <CreatableSelect
               label="Contrato"
               value={policyForm.contractId}
-              onChange={(v) => setPolicyForm({ ...policyForm, contractId: v })}
+              onChange={(v) => {
+                const ctr = contracts.find((c) => c.id === v);
+                setPolicyForm({
+                  ...policyForm,
+                  contractId: v,
+                  beneficiaryName: policyForm.beneficiaryName || ctr?.clientName || '',
+                });
+              }}
               options={contracts.map((c) => ({ id: c.id, name: `${c.contractNumber} — ${c.title}` }))}
               placeholder="Seleccionar contrato..."
               isClearable={true}
             />
             <div className="grid grid-cols-2 gap-3">
               <CreatableSelect
-                label="Tipo de Amparo STC"
+                label="Tipo de Amparo Legal"
                 value={policyForm.policyType}
-                onChange={(v) =>
-                  setPolicyForm({ ...policyForm, policyType: (v || 'cumplimiento') as ContractPolicyType })
-                }
+                onChange={(v) => {
+                  const nextType = (v || 'cumplimiento') as ContractPolicyType;
+                  const pctMap: Record<ContractPolicyType, number> = {
+                    seriedad: 10,
+                    cumplimiento: 20,
+                    buen_manejo_anticipo: 100,
+                    salarios_prestaciones: 10,
+                    estabilidad_obra: 20,
+                    calidad_servicio: 20,
+                    rce: 10,
+                  };
+                  const pct = pctMap[nextType] ?? 20;
+                  const ctr = contracts.find((c) => c.id === policyForm.contractId);
+                  const base = Number(ctr?.contractValueCOP) || 0;
+                  setPolicyForm({
+                    ...policyForm,
+                    policyType: nextType,
+                    porcentajeAmparo: pct,
+                    insuredAmountCOP: base > 0 ? Math.round(base * (pct / 100)) : policyForm.insuredAmountCOP,
+                  });
+                }}
                 options={Object.entries(POLICY_TYPE_LABELS).map(([k, lbl]) => ({ id: k, name: lbl }))}
                 placeholder="Amparo..."
                 allowCustomText={false}
               />
               <div>
-                <label className="block text-xs font-bold text-[#0B1E38] mb-1">N° Póliza</label>
+                <label className="block text-xs font-bold text-slate-300 mb-1">N° Póliza</label>
                 <input
                   type="text"
                   value={policyForm.policyNumber}
                   onChange={(e) => setPolicyForm({ ...policyForm, policyNumber: e.target.value })}
                   placeholder="N° Póliza"
-                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl font-mono text-[#0B1E38]"
+                  className="w-full px-3 py-2 text-xs bg-[#262B38] rounded-xl font-mono text-white outline-none"
                   required
                 />
               </div>
-              <input
-                type="text"
-                value={policyForm.insurerName}
-                onChange={(e) => setPolicyForm({ ...policyForm, insurerName: e.target.value })}
-                placeholder="Aseguradora"
-                className="px-3 py-2 text-xs border border-slate-300 rounded-xl text-[#0B1E38]"
-              />
-              <input
-                type="number"
-                min={0}
-                value={policyForm.insuredAmountCOP || ''}
-                placeholder="Valor Asegurado COP"
-                onChange={(e) =>
-                  setPolicyForm({ ...policyForm, insuredAmountCOP: Math.max(0, Number(e.target.value) || 0) })
-                }
-                className="px-3 py-2 text-xs border border-slate-300 rounded-xl text-right font-bold text-[#0B1E38]"
-              />
               <div>
-                <label className="block text-[11px] font-bold text-[#0B1E38] mb-1">Inicio Vigencia</label>
+                <label className="block text-xs font-bold text-slate-300 mb-1">Aseguradora</label>
+                <input
+                  type="text"
+                  list="colombia-insurers"
+                  value={policyForm.insurerName === 'Por asignar aseguradora' ? '' : policyForm.insurerName}
+                  onChange={(e) => setPolicyForm({ ...policyForm, insurerName: e.target.value })}
+                  placeholder="Por asignar aseguradora (Seguros SURA, Bolívar, Estado...)"
+                  className="w-full px-3 py-2 text-xs bg-[#262B38] rounded-xl text-white outline-none"
+                />
+                <datalist id="colombia-insurers">
+                  <option value="Seguros SURA" />
+                  <option value="Seguros del Estado" />
+                  <option value="Seguros Bolívar" />
+                  <option value="Liberty Seguros" />
+                  <option value="AXA Colpatria" />
+                  <option value="Seguros Mundial" />
+                  <option value="La Previsora" />
+                  <option value="Aseguradora Confianza" />
+                </datalist>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-300 mb-1">Beneficiario / Entidad Asegurada</label>
+                <input
+                  type="text"
+                  value={policyForm.beneficiaryName || ''}
+                  onChange={(e) => setPolicyForm({ ...policyForm, beneficiaryName: e.target.value })}
+                  placeholder="Entidad contratante"
+                  className="w-full px-3 py-2 text-xs bg-[#262B38] rounded-xl text-white outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-300 mb-1">% de Amparo</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={policyForm.porcentajeAmparo ?? ''}
+                  placeholder="20"
+                  onChange={(e) => {
+                    const pct = Math.max(0, Math.min(100, Number(e.target.value) || 0));
+                    const ctr = contracts.find((c) => c.id === policyForm.contractId);
+                    const base = Number(ctr?.contractValueCOP) || 0;
+                    setPolicyForm({
+                      ...policyForm,
+                      porcentajeAmparo: pct,
+                      insuredAmountCOP: base > 0 ? Math.round(base * (pct / 100)) : policyForm.insuredAmountCOP,
+                    });
+                  }}
+                  className="w-full px-3 py-2 text-xs bg-[#262B38] rounded-xl text-right font-bold text-white outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-300 mb-1">Valor Asegurado (COP)</label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={formatCopInput(policyForm.insuredAmountCOP)}
+                  placeholder="$ 0"
+                  onChange={(e) =>
+                    setPolicyForm({ ...policyForm, insuredAmountCOP: parseCopInput(e.target.value) })
+                  }
+                  className="w-full px-3 py-2 text-xs bg-[#262B38] rounded-xl text-right font-bold text-white outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-300 mb-1">Valor Prima Pagada (COP)</label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={formatCopInput(policyForm.valorPrimaCOP)}
+                  placeholder="$ 0"
+                  onChange={(e) =>
+                    setPolicyForm({ ...policyForm, valorPrimaCOP: parseCopInput(e.target.value) })
+                  }
+                  className="w-full px-3 py-2 text-xs bg-[#262B38] rounded-xl text-right font-bold text-white outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-300 mb-1">Fecha de Expedición</label>
+                <input
+                  type="date"
+                  value={policyForm.issueDate || ''}
+                  onChange={(e) => setPolicyForm({ ...policyForm, issueDate: e.target.value })}
+                  className="w-full px-3 py-2 text-xs bg-[#262B38] rounded-xl text-white outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-300 mb-1">Inicio Vigencia</label>
                 <input
                   type="date"
                   value={policyForm.startDate}
                   onChange={(e) => setPolicyForm({ ...policyForm, startDate: e.target.value })}
-                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl text-[#0B1E38]"
+                  className="w-full px-3 py-2 text-xs bg-[#262B38] rounded-xl text-white outline-none"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-bold text-[#0B1E38] mb-1">Vencimiento</label>
+                <label className="block text-[11px] font-bold text-slate-300 mb-1">Vencimiento</label>
                 <input
                   type="date"
                   value={policyForm.expiryDate}
                   onChange={(e) => setPolicyForm({ ...policyForm, expiryDate: e.target.value })}
-                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl text-[#0B1E38]"
+                  className="w-full px-3 py-2 text-xs bg-[#262B38] rounded-xl text-white outline-none"
                   required
                 />
               </div>
@@ -530,11 +770,11 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
               <button
                 type="button"
                 onClick={() => setIsPolicyModalOpen(false)}
-                className="px-4 py-2 rounded-xl bg-slate-100 text-xs font-bold text-[#0B1E38] cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-[#262B38] text-xs font-bold text-slate-200 cursor-pointer"
               >
                 Cancelar
               </button>
-              <button type="submit" className="px-5 py-2 rounded-xl bg-[#00668F] text-white text-xs font-bold cursor-pointer">
+              <button type="submit" className="px-5 py-2 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white text-xs font-bold cursor-pointer">
                 Guardar Póliza
               </button>
             </div>
@@ -543,11 +783,11 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
       )}
 
       {isAddendumModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
-          <form onSubmit={onApproveAddendum} className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-xl">
-            <h3 className="text-base font-extrabold text-[#0B1E38]">Aprobar Otrosí / Orden de Cambio</h3>
+        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+          <form onSubmit={onApproveAddendum} className="bg-[#1E222B] rounded-2xl max-w-lg w-full p-6 space-y-4">
+            <h3 className="text-base font-extrabold text-white">Aprobar Otrosí / Orden de Cambio</h3>
             {!canApproveAddendum && (
-              <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs font-semibold">
+              <div className="p-3 rounded-xl bg-amber-500/15 text-amber-300 text-xs font-semibold">
                 Separación de Funciones (SoD): Solo Gerencia General, Administrativa, Proyectos, Coord. Administrativo o Admin Sistemas pueden aprobar Otrosíes.
               </div>
             )}
@@ -560,67 +800,113 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
               isClearable={true}
             />
             <div className="grid grid-cols-2 gap-3">
-              <input
-                type="text"
-                value={addendumForm.code}
-                onChange={(e) => setAddendumForm({ ...addendumForm, code: e.target.value })}
-                placeholder="Código (Ej. OTROSI-01)"
-                className="px-3 py-2 text-xs border border-slate-300 rounded-xl font-mono text-[#0B1E38]"
-                required
-              />
-              <CreatableSelect
-                value={addendumForm.type}
-                onChange={(v) => setAddendumForm({ ...addendumForm, type: (v || 'valor') as ContractAddendum['type'] })}
-                options={[
-                  { id: 'valor', name: 'Adición en Valor' },
-                  { id: 'plazo', name: 'Prórroga en Plazo' },
-                  { id: 'ambos', name: 'Valor y Plazo' },
-                  { id: 'alcance', name: 'Cambio de Alcance' },
-                ]}
-                allowCustomText={false}
-              />
-            </div>
-            <input
-              type="text"
-              value={addendumForm.title}
-              onChange={(e) => setAddendumForm({ ...addendumForm, title: e.target.value })}
-              placeholder="Título / Motivo del Otrosí"
-              className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl text-[#0B1E38]"
-              required
-            />
-            <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-bold text-[#0B1E38] mb-1">Adición / Delta Valor (COP)</label>
+                <label className="block text-[11px] font-bold text-slate-300 mb-1">Código del Otrosí</label>
                 <input
-                  type="number"
-                  value={addendumForm.valueDeltaCOP || ''}
-                  placeholder="0"
-                  onChange={(e) => setAddendumForm({ ...addendumForm, valueDeltaCOP: Number(e.target.value) || 0 })}
-                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl text-right font-bold text-[#0B1E38]"
+                  type="text"
+                  value={addendumForm.code}
+                  onChange={(e) => setAddendumForm({ ...addendumForm, code: e.target.value })}
+                  placeholder="Código (Ej. OTROSI-01)"
+                  className="w-full px-3 py-2 text-xs bg-[#262B38] rounded-xl font-mono text-white outline-none"
+                  required
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-bold text-[#0B1E38] mb-1">Nueva Fecha Terminación</label>
+                <label className="block text-[11px] font-bold text-slate-300 mb-1">Tipo de Modificación</label>
+                <CreatableSelect
+                  value={addendumForm.type}
+                  onChange={(v) => setAddendumForm({ ...addendumForm, type: (v || 'valor') as ContractAddendum['type'] })}
+                  options={[
+                    { id: 'valor', name: 'Adición en Valor' },
+                    { id: 'plazo', name: 'Prórroga en Plazo' },
+                    { id: 'ambos', name: 'Valor y Plazo' },
+                    { id: 'alcance', name: 'Cambio de Alcance' },
+                  ]}
+                  allowCustomText={false}
+                />
+              </div>
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-slate-300 mb-1">Título / Motivo del Otrosí</label>
+              <input
+                type="text"
+                value={addendumForm.title}
+                onChange={(e) => setAddendumForm({ ...addendumForm, title: e.target.value })}
+                placeholder="Título / Motivo del Otrosí"
+                className="w-full px-3 py-2 text-xs bg-[#262B38] rounded-xl text-white outline-none"
+                required
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-300 mb-1">Adición / Delta Valor (COP)</label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={formatCopInput(addendumForm.valueDeltaCOP)}
+                  placeholder="$ 0"
+                  onChange={(e) => setAddendumForm({ ...addendumForm, valueDeltaCOP: parseCopInput(e.target.value) })}
+                  className="w-full px-3 py-2 text-xs bg-[#262B38] rounded-xl text-right font-bold text-white outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-300 mb-1">Días Prórroga</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={addendumForm.diasProrroga || ''}
+                  placeholder="0"
+                  onChange={(e) => {
+                    const days = Math.max(0, Number(e.target.value) || 0);
+                    const ctr = contracts.find((c) => c.id === addendumForm.contractId);
+                    const base = ctr?.endDate ? new Date(`${ctr.endDate}T00:00:00`) : new Date();
+                    base.setDate(base.getDate() + days);
+                    setAddendumForm({
+                      ...addendumForm,
+                      diasProrroga: days,
+                      newEndDate: days > 0 ? base.toISOString().split('T')[0] : addendumForm.newEndDate,
+                    });
+                  }}
+                  className="w-full px-3 py-2 text-xs bg-[#262B38] rounded-xl text-right font-bold text-white outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-300 mb-1">Nueva Fecha Terminación</label>
                 <input
                   type="date"
                   value={addendumForm.newEndDate}
                   onChange={(e) => setAddendumForm({ ...addendumForm, newEndDate: e.target.value })}
-                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl text-[#0B1E38]"
+                  className="w-full px-3 py-2 text-xs bg-[#262B38] rounded-xl text-white outline-none"
                 />
               </div>
             </div>
+            {(() => {
+              const target = contracts.find((c) => c.id === addendumForm.contractId);
+              if (!target) return null;
+              const nextVal = (Number(target.contractValueCOP) || 0) + (Number(addendumForm.valueDeltaCOP) || 0);
+              const nextEnd = addendumForm.newEndDate || target.endDate;
+              const activePols = (target.policies || []).filter((p) => p.status !== 'vencida').length;
+              return (
+                <div className="p-3 rounded-xl bg-[#161920] text-[11px] space-y-1 text-slate-300">
+                  <div className="font-bold text-[#38BDF8]">Vista Previa de Impacto</div>
+                  <div>Nuevo valor vigente: <strong className="text-white">${nextVal.toLocaleString('es-CO')} COP</strong></div>
+                  <div>Nueva fecha fin: <strong className="text-white">{nextEnd || 'Sin definir'}</strong></div>
+                  <div>Pólizas que pasarán a Requiere Ampliación: <strong className="text-[#F97316]">{activePols}</strong></div>
+                </div>
+              );
+            })()}
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setIsAddendumModalOpen(false)}
-                className="px-4 py-2 rounded-xl bg-slate-100 text-xs font-bold text-[#0B1E38] cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-[#262B38] text-xs font-bold text-slate-200 cursor-pointer"
               >
                 Cancelar
               </button>
               <button
                 type="submit"
                 disabled={!canApproveAddendum}
-                className="px-5 py-2 rounded-xl bg-[#00668F] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold cursor-pointer"
+                className="px-5 py-2 rounded-xl bg-[#F97316] hover:bg-[#EA580C] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold cursor-pointer"
               >
                 Aprobar Otrosí
               </button>

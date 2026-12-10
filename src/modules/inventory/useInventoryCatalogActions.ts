@@ -92,7 +92,7 @@ export function useInventoryCatalogActions({
   useEffect(() => {
     if (!isClearInventoryModalOpen) return;
     const unsubBalances = subscribeGranularCollection<StockBalance>('stock_balances', setStockBalances);
-    const unsubTransfers = subscribeGranularCollection<WarehouseTransfer>('warehouse_transfers', setWarehouseTransfers);
+    const unsubTransfers = subscribeGranularCollection<WarehouseTransfer>('traslados_bodega', setWarehouseTransfers);
     return () => {
       unsubBalances();
       unsubTransfers();

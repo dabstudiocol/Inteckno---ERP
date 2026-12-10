@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { subscribeGranularCollection } from '../../core/services/bloqueB2Repositories';
+import { subscribeComplianceDueDiligenceShared } from '../../core/storage/slices/cloudGranularSync';
 import { checkThirdPartyCompliance } from '../../core/services/complianceGateService';
 import type { DueDiligenceRecord } from '../../types/compliance';
 import {
@@ -129,10 +129,7 @@ export const ProcurementModule: React.FC = () => {
   const [dueDiligenceRecords, setDueDiligenceRecords] = useState<DueDiligenceRecord[]>([]);
 
   useEffect(() => {
-    const unsub = subscribeGranularCollection<DueDiligenceRecord>(
-      'compliance_due_diligence',
-      setDueDiligenceRecords
-    );
+    const unsub = subscribeComplianceDueDiligenceShared(setDueDiligenceRecords);
     return () => unsub();
   }, []);
 

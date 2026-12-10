@@ -8,6 +8,20 @@ import { geminiProxyRouter } from './routes/geminiProxyRoutes';
 import { authenticateFirebaseJwt } from './middleware/firebaseJwtAuth';
 import { getRuntimeEnvironment } from './middleware/security';
 import { handleRevokeUser } from './controllers/adminAuthController';
+import {
+  handleSyncClaims,
+  handleCreateBackup,
+  handleMigrateSchemaV2,
+  handleMigrateToSpanishV3,
+  handlePurgeEnglishLegacy,
+  handleSanitizeSpanishV3,
+} from './controllers/adminOpsController';
+export {
+  syncUserCustomClaims,
+  onProjectCostItemWrite,
+  onProjectWbsTaskWrite,
+  onProjectChangeOrderWrite,
+} from './triggers/firestoreTriggers';
 
 if (admin.apps.length === 0) {
   admin.initializeApp();
@@ -96,6 +110,16 @@ app.post('/api/v1/auth/provision-user', authenticateFirebaseJwt, async (req, res
 // Endpoint autenticado para revocar o reactivar usuarios en Firebase Auth (Offboarding TI)
 app.post('/api/v1/auth/revoke-user', authenticateFirebaseJwt, handleRevokeUser);
 
+// Sincronización de Firebase Auth Custom Claims (RBAC Zero-Trust)
+app.post('/api/v1/auth/sync-claims', authenticateFirebaseJwt, handleSyncClaims);
+
+// Endpoints administrativos protegidos: Respaldos en erp_backups y Migración Esquema v2
+app.post('/api/v1/admin/create-backup', authenticateFirebaseJwt, handleCreateBackup);
+app.post('/api/v1/admin/migrate-schema-v2', authenticateFirebaseJwt, handleMigrateSchemaV2);
+app.post('/api/v1/admin/migrate-to-spanish-v3', authenticateFirebaseJwt, handleMigrateToSpanishV3);
+app.post('/api/v1/admin/purge-english-legacy', authenticateFirebaseJwt, handlePurgeEnglishLegacy);
+app.post('/api/v1/admin/sanitize-spanish-v3', authenticateFirebaseJwt, handleSanitizeSpanishV3);
+
 // Mount AI Gateway strictly under `/api/v1/ai`
 app.use('/api/v1/ai', aiRouter);
 
@@ -107,7 +131,7 @@ export const aiApi = onRequest(
   {
     region: 'us-central1',
     memory: '512MiB',
-    timeoutSeconds: 60,
+    timeoutSeconds: 120,
     maxInstances: 10,
     secrets: ['INTECKNO_AI_MASTER_KEY', 'INTECKNO_AI_KEYS_JSON', 'GEMINI_API_KEY'],
   },

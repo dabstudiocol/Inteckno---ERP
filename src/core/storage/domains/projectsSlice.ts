@@ -1,3 +1,6 @@
+import { collection, deleteDoc, doc, getDocs, query, setDoc, where } from 'firebase/firestore';
+import { getFirebaseDb } from '../../services/firebaseClient';
+import { COLECCIONES_V3, SUBCOLECCIONES_PROYECTO_V3 } from '../../services/spanishSchemaV3';
 import { getStoredTRM } from '../../services/trmService';
 import { getProjectTaxRate } from '../../services/taxService';
 import { calculateAiuBreakdown } from '../../../modules/billing/services/taxColombiaEngine';
@@ -188,6 +191,33 @@ export function createProjectsActions(deps: ErpSliceDeps) {
 
         if (deps.isCloudLoaded()) {
           deleteGranularDoc(GRANULAR_COLLECTIONS.projects, id).catch((err) => reportSyncError('projectsSlice', err));
+      const db = getFirebaseDb();
+      if (db) {
+        const now = new Date().toISOString();
+        Promise.all([
+          getDocs(collection(db, COLECCIONES_V3.proyectos, id, SUBCOLECCIONES_PROYECTO_V3.listaMateriales)).then((snap) =>
+            Promise.all(snap.docs.map((d) => deleteDoc(d.ref)))
+          ),
+          getDocs(collection(db, COLECCIONES_V3.proyectos, id, SUBCOLECCIONES_PROYECTO_V3.partidasCosto)).then((snap) =>
+            Promise.all(snap.docs.map((d) => deleteDoc(d.ref)))
+          ),
+          deleteDoc(doc(db, COLECCIONES_V3.proyectos, id)),
+          getDocs(query(collection(db, COLECCIONES_V3.contratos), where('proyectoId', '==', id))).then((snap) =>
+            Promise.all(
+              snap.docs.map((d) =>
+                setDoc(doc(db, COLECCIONES_V3.contratos, d.id), { proyectoId: '', estado: 'proyecto_eliminado', actualizadoEn: now }, { merge: true })
+              )
+            )
+          ),
+          getDocs(query(collection(db, COLECCIONES_V3.oportunidades), where('proyectoId', '==', id))).then((snap) =>
+            Promise.all(
+              snap.docs.map((d) =>
+                setDoc(doc(db, COLECCIONES_V3.oportunidades, d.id), { proyectoId: '', actualizadoEn: now }, { merge: true })
+              )
+            )
+          ),
+        ]).catch((err) => reportSyncError('projectsSlice', err));
+      }
           prev.tasks
             .filter((t) => t.projectId === id)
             .forEach((t) => deleteGranularDoc(GRANULAR_COLLECTIONS.tasks, t.id).catch((err) => reportSyncError('projectsSlice', err)));

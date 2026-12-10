@@ -31,6 +31,8 @@ interface InventoryDispatchTabProps {
   defaultSignerCaption: string;
   onOpenScannerForItem: (itemId: string | null) => void;
   onOpenSignatureModal: () => void;
+  pendingFile?: File | null;
+  setPendingFile?: (file: File | null) => void;
   onCancel: () => void;
   onSubmit: (e: React.FormEvent) => void;
 }
@@ -61,11 +63,13 @@ export const InventoryDispatchTab: React.FC<InventoryDispatchTabProps> = ({
   defaultSignerCaption,
   onOpenScannerForItem,
   onOpenSignatureModal,
+  pendingFile,
+  setPendingFile,
   onCancel,
   onSubmit,
 }) => (
-  <div className="bg-white rounded-xl p-3.5 sm:p-5 space-y-3.5">
-    <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-gray-100 gap-2">
+  <div className="bg-[#1E222B] rounded-xl p-3.5 sm:p-5 space-y-3.5">
+    <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3   gap-2">
       <div>
         <div className="flex items-center gap-2">
           <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-[#00668F]/10 text-[#00668F]">
@@ -83,7 +87,7 @@ export const InventoryDispatchTab: React.FC<InventoryDispatchTabProps> = ({
     </div>
 
     <form onSubmit={onSubmit} className="space-y-6 text-xs">
-      <div className="p-4 rounded-2xl bg-slate-50 border border-gray-100 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="p-4 rounded-2xl bg-[#161920]   grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div>
           <CreatableSelect
             label="Proyecto o Sede Destino STC"
@@ -120,21 +124,21 @@ export const InventoryDispatchTab: React.FC<InventoryDispatchTabProps> = ({
             allowCustomText={true}
           />
           <div className="mt-3">
-            <label className="block text-[11px] font-bold text-slate-700 mb-1">Tipo de Salida *</label>
+            <label className="block text-[11px] font-bold text-slate-200 mb-1">Tipo de Salida *</label>
             <div className="grid grid-cols-3 gap-2">
               {([
-                { key: 'mixta', label: 'Mixta', activeCls: 'bg-[#0B1E38] text-white border-[#0B1E38]' },
-                { key: 'herramienta', label: 'Herramientas', activeCls: 'bg-[#00668F] text-white border-[#00668F]' },
-                { key: 'consumible', label: 'Consumibles', activeCls: 'bg-[#D97706] text-white border-[#D97706]' },
+                { key: 'mixta', label: 'Mixta', activeCls: 'bg-[#161920] text-white ]' },
+                { key: 'herramienta', label: 'Herramientas', activeCls: 'bg-[#00668F] text-white ]' },
+                { key: 'consumible', label: 'Consumibles', activeCls: 'bg-[#D97706] text-white ]' },
               ] as const).map((opt) => (
                 <button
                   key={opt.key}
                   type="button"
                   onClick={() => setDispatchCategory(opt.key)}
-                  className={`h-9 px-2 rounded-xl text-[11px] font-bold border flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
+                  className={`h-9 px-2 rounded-xl text-[11px] font-bold  flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
                     dispatchCategory === opt.key
                       ? opt.activeCls
-                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                      : 'bg-[#1E222B] text-slate-200  hover:bg-[#161920]'
                   }`}
                 >
                   <span>{opt.label}</span>
@@ -171,7 +175,7 @@ export const InventoryDispatchTab: React.FC<InventoryDispatchTabProps> = ({
             required
             value={departureDate}
             onChange={(e) => setDepartureDate(e.target.value)}
-            className="w-full p-2.5 rounded-xl border border-gray-200 bg-white font-medium focus:outline-hidden focus:border-[#00668F]"
+            className="w-full p-2.5 rounded-xl   bg-[#1E222B] font-medium focus:outline-hidden focus:]"
           />
         </div>
 
@@ -182,13 +186,13 @@ export const InventoryDispatchTab: React.FC<InventoryDispatchTabProps> = ({
             required
             value={expectedReturnDate}
             onChange={(e) => setExpectedReturnDate(e.target.value)}
-            className="w-full p-2.5 rounded-xl border border-gray-200 bg-white font-medium focus:outline-hidden focus:border-[#00668F]"
+            className="w-full p-2.5 rounded-xl   bg-[#1E222B] font-medium focus:outline-hidden focus:]"
           />
         </div>
       </div>
 
       <div className="space-y-3">
-        <div className="flex items-center justify-between pb-1 border-b border-gray-200">
+        <div className="flex items-center justify-between pb-1  ">
           <div>
             <h4 className="font-black text-sm text-gray-900">
               Artículos y Herramientas Despachadas ({dispatchItems.length})
@@ -224,19 +228,23 @@ export const InventoryDispatchTab: React.FC<InventoryDispatchTabProps> = ({
           {dispatchItems.map((item) => {
             const prod = products.find((p) => p.id === item.productId);
             return (
-              <div key={item.id} className="bg-white p-3.5 rounded-2xl shadow-xs space-y-3">
+              <div key={item.id} className="bg-[#1E222B] p-3.5 rounded-2xl shadow-xs space-y-3">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between mb-1 gap-2">
-                      <label className="text-[10px] font-bold text-slate-500 block">Repuesto o Artículo</label>
-                      <select
-                        value={(item as any).itemType || (prod?.category?.toLowerCase().includes('herramienta') || prod?.category?.toLowerCase().includes('instrumento') ? 'herramienta' : 'consumible')}
-                        onChange={(e) => updateDispatchItem(item.id, 'itemType' as any, e.target.value)}
-                        className="px-2 py-0.5 rounded-lg border border-slate-200 bg-slate-50 text-[10px] font-bold text-slate-700 focus:outline-none focus:border-[#00668F]"
-                      >
-                        <option value="herramienta">🔧 Herramienta (Retorno obligatorio)</option>
-                        <option value="consumible">📦 Consumible (Retorno opcional)</option>
-                      </select>
+                      <label className="text-[10px] font-bold text-[#94A3B8] block">Repuesto o Artículo</label>
+                      <div className="w-56">
+                        <CreatableSelect
+                          value={(item as any).itemType || (prod?.category?.toLowerCase().includes('herramienta') || prod?.category?.toLowerCase().includes('instrumento') ? 'herramienta' : 'consumible')}
+                          onChange={(val) => updateDispatchItem(item.id, 'itemType' as any, val)}
+                          options={[
+                            { value: 'herramienta', label: 'Herramienta (Retorno obligatorio)' },
+                            { value: 'consumible', label: 'Consumible (Retorno opcional)' },
+                          ]}
+                          allowCreate={false}
+                          compact={true}
+                        />
+                      </div>
                       <button
                         type="button"
                         onClick={() => onOpenScannerForItem(item.id)}
@@ -266,7 +274,7 @@ export const InventoryDispatchTab: React.FC<InventoryDispatchTabProps> = ({
                       }))}
                       placeholder="Buscar repuesto..."
                       allowCustomText={false}
-                      inputClassName="w-full h-11 px-3 text-xs rounded-xl bg-slate-100 font-semibold text-slate-800"
+                      inputClassName="w-full h-11 px-3 text-xs rounded-xl bg-[#262B38] font-semibold text-[#F8FAFC]"
                     />
                   </div>
                   {dispatchItems.length > 1 && (
@@ -291,14 +299,14 @@ export const InventoryDispatchTab: React.FC<InventoryDispatchTabProps> = ({
                         max={prod?.availableStock || 999}
                         value={item.qtyDispatched}
                         onChange={(e) => updateDispatchItem(item.id, 'qtyDispatched', Math.max(1, parseInt(e.target.value) || 1))}
-                        className="w-full h-10 px-3 text-center font-black text-xs rounded-xl bg-slate-100 focus:bg-white"
+                        className="w-full h-10 px-3 text-center font-black text-xs rounded-xl bg-[#262B38] focus:bg-[#1E222B]"
                       />
-                      <span className="text-xs font-bold text-slate-500 shrink-0">{item.unit}</span>
+                      <span className="text-xs font-bold text-[#94A3B8] shrink-0">{item.unit}</span>
                     </div>
                   </div>
 
                   <div>
-                    <label className="text-[10px] font-bold text-slate-700 block mb-1">Costo Aprobado COP</label>
+                    <label className="text-[10px] font-bold text-slate-200 block mb-1">Costo Aprobado COP</label>
                     <input
                       type="number"
                       min="0"
@@ -309,7 +317,7 @@ export const InventoryDispatchTab: React.FC<InventoryDispatchTabProps> = ({
                         updateDispatchItem(item.id, 'approvedCostCOP', val);
                         updateDispatchItem(item.id, 'unitCostCOP', val);
                       }}
-                      className="w-full h-10 px-2 text-right font-mono font-bold text-xs rounded-xl bg-slate-100 focus:bg-white"
+                      className="w-full h-10 px-2 text-right font-mono font-bold text-xs rounded-xl bg-[#262B38] focus:bg-[#1E222B]"
                     />
                     <span className="block text-[9px] text-slate-400 text-right mt-0.5">
                       Sugerido: ${(prod?.costPriceCOP || 0).toLocaleString()} COP
@@ -317,9 +325,9 @@ export const InventoryDispatchTab: React.FC<InventoryDispatchTabProps> = ({
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between pt-1 border-t border-slate-100 text-xs">
+                <div className="flex items-center justify-between pt-1   text-xs">
                   <span className="text-[10px] text-slate-400 font-bold uppercase">Subtotal Imputado</span>
-                  <span className="font-mono font-black text-slate-900">
+                  <span className="font-mono font-black text-[#F8FAFC]">
                     ${((item.qtyDispatched || 1) * (item.approvedCostCOP !== undefined ? item.approvedCostCOP : (item.unitCostCOP || 0))).toLocaleString()} COP
                   </span>
                 </div>
@@ -328,10 +336,10 @@ export const InventoryDispatchTab: React.FC<InventoryDispatchTabProps> = ({
           })}
         </div>
 
-        <div className="hidden md:block rounded-2xl overflow-hidden bg-white shadow-2xs w-full max-w-full min-w-0">
+        <div className="hidden md:block rounded-2xl overflow-hidden bg-[#1E222B] shadow-2xs w-full max-w-full min-w-0">
           <div className="overflow-x-auto w-full max-w-full">
             <div className="min-w-[840px]">
-              <div className="grid grid-cols-12 bg-slate-50 p-2.5 font-bold text-gray-600 text-[11px] items-center">
+              <div className="grid grid-cols-12 bg-[#161920] p-2.5 font-bold text-gray-600 text-[11px] items-center">
                 <div className="col-span-4">Seleccionar del Inventario / Repuesto</div>
                 <div className="col-span-1 text-center">Unidad</div>
                 <div className="col-span-2 text-center">Cant. a Despachar</div>
@@ -368,13 +376,13 @@ export const InventoryDispatchTab: React.FC<InventoryDispatchTabProps> = ({
                             }))}
                             placeholder="Buscar repuesto..."
                             allowCustomText={false}
-                            inputClassName="w-full h-10 px-3 text-xs rounded-xl bg-slate-100 font-medium"
+                            inputClassName="w-full h-10 px-3 text-xs rounded-xl bg-[#262B38] font-medium"
                           />
                         </div>
                         <button
                           type="button"
                           onClick={() => onOpenScannerForItem(item.id)}
-                          className="p-2.5 rounded-xl bg-slate-100 hover:bg-sky-50 text-slate-600 hover:text-[#00668F] transition-colors shrink-0 cursor-pointer"
+                          className="p-2.5 rounded-xl bg-[#262B38] hover:bg-sky-50 text-[#94A3B8] hover:text-[#00668F] transition-colors shrink-0 cursor-pointer"
                           title="Escanear con cámara"
                         >
                           <Barcode size={15} />
@@ -390,7 +398,7 @@ export const InventoryDispatchTab: React.FC<InventoryDispatchTabProps> = ({
                           max={prod?.availableStock || 999}
                           value={item.qtyDispatched}
                           onChange={(e) => updateDispatchItem(item.id, 'qtyDispatched', Math.max(1, parseInt(e.target.value) || 1))}
-                          className="w-20 h-9 p-1.5 text-center font-bold text-xs rounded-lg bg-slate-100"
+                          className="w-20 h-9 p-1.5 text-center font-bold text-xs rounded-lg bg-[#262B38]"
                         />
                       </div>
 
@@ -405,7 +413,7 @@ export const InventoryDispatchTab: React.FC<InventoryDispatchTabProps> = ({
                             updateDispatchItem(item.id, 'approvedCostCOP', val);
                             updateDispatchItem(item.id, 'unitCostCOP', val);
                           }}
-                          className="w-full h-9 px-2 text-right font-mono font-bold text-xs rounded-lg bg-slate-100"
+                          className="w-full h-9 px-2 text-right font-mono font-bold text-xs rounded-lg bg-[#262B38]"
                         />
                         <span className="block text-[9px] text-slate-400 text-right mt-0.5">
                           Sugerido: ${(prod?.costPriceCOP || 0).toLocaleString()} COP
@@ -448,11 +456,11 @@ export const InventoryDispatchTab: React.FC<InventoryDispatchTabProps> = ({
           value={dispatchNotes}
           onChange={(e) => setDispatchNotes(e.target.value)}
           placeholder="Indica el transporte o condiciones especiales del traslado a estación..."
-          className="w-full p-2.5 rounded-xl border border-gray-200 focus:outline-hidden focus:border-[#00668F]"
+          className="w-full p-2.5 rounded-xl   focus:outline-hidden focus:]"
         />
       </div>
 
-      <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="p-3.5 rounded-2xl bg-[#161920]   flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <div className="p-2 rounded-xl bg-sky-100 text-[#00668F]">
             <PenTool size={16} />
@@ -476,12 +484,12 @@ export const InventoryDispatchTab: React.FC<InventoryDispatchTabProps> = ({
             <img
               src={signatureData.signatureUrl}
               alt="Firma"
-              className="h-9 w-24 object-contain bg-white rounded-lg border border-gray-200 p-0.5"
+              className="h-9 w-24 object-contain bg-[#1E222B] rounded-lg   p-0.5"
             />
             <button
               type="button"
               onClick={onOpenSignatureModal}
-              className="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-200 hover:bg-slate-300 text-slate-700 cursor-pointer"
+              className="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-[#323846] hover:bg-[#323846] text-slate-200 cursor-pointer"
             >
               Cambiar
             </button>
@@ -490,7 +498,7 @@ export const InventoryDispatchTab: React.FC<InventoryDispatchTabProps> = ({
           <button
             type="button"
             onClick={onOpenSignatureModal}
-            className="px-3.5 py-2 rounded-xl bg-white hover:bg-sky-50 text-[#00668F] border border-sky-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0 shadow-2xs"
+            className="px-3.5 py-2 rounded-xl bg-[#1E222B] hover:bg-sky-50 text-[#00668F]   text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0 shadow-2xs"
           >
             <PenTool size={13} />
             <span>Estampar Firma Táctil</span>
@@ -498,11 +506,46 @@ export const InventoryDispatchTab: React.FC<InventoryDispatchTabProps> = ({
         )}
       </div>
 
-      <div className="pt-2 border-t border-gray-100 flex items-center justify-end gap-3">
+      {setPendingFile && (
+        <div className="p-3.5 rounded-2xl bg-[#161920] space-y-2">
+          <label className="block text-[11px] font-bold text-[#94A3B8]">
+            Acta de Remisión Firmada (PDF o Foto — Opcional, subida diferida al emitir)
+          </label>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="px-3 py-1.5 rounded-xl bg-[#262B38] hover:bg-[#323846] text-[#F8FAFC] text-xs font-bold cursor-pointer transition-colors">
+              <span>{pendingFile ? 'Cambiar Archivo' : 'Seleccionar Acta (PDF / Foto)'}</span>
+              <input
+                type="file"
+                accept=".pdf,image/png,image/jpeg,image/webp"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0] || null;
+                  setPendingFile(file);
+                  e.target.value = '';
+                }}
+              />
+            </label>
+            {pendingFile && (
+              <div className="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[#262B38] text-[11px] text-[#F8FAFC]">
+                <span className="truncate max-w-[220px]">{pendingFile.name}</span>
+                <button
+                  type="button"
+                  onClick={() => setPendingFile(null)}
+                  className="text-rose-400 hover:text-rose-300 font-bold cursor-pointer"
+                >
+                  Quitar
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      <div className="pt-2 flex items-center justify-end gap-3">
         <button
           type="button"
           onClick={onCancel}
-          className="px-5 py-2.5 rounded-xl border border-gray-200 text-gray-600 font-bold hover:bg-gray-50 cursor-pointer"
+          className="px-5 py-2.5 rounded-xl   text-gray-600 font-bold hover:bg-gray-50 cursor-pointer"
         >
           Cancelar
         </button>

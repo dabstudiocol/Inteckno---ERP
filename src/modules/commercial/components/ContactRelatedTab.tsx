@@ -1,5 +1,10 @@
 import React, { useState } from 'react';
 import { Users, Plus, Trash2, Link2, CheckSquare, Square } from 'lucide-react';
+import { doc, updateDoc } from 'firebase/firestore';
+import { CreatableSelect } from '../../../components/common/CreatableSelect';
+import { getFirebaseDb } from '../../../core/services/firebaseClient';
+import { COLECCIONES_V3 } from '../../../core/services/spanishSchemaV3';
+import { useErp } from '../../../core/storage/erpStore';
 import { CRMContact, RelatedContactPerson } from '../../../types';
 
 interface ContactRelatedTabProps {
@@ -8,12 +13,20 @@ interface ContactRelatedTabProps {
   allContacts: CRMContact[];
 }
 
+const firstNonEmpty = (...vals: any[]): string =>
+  vals.find((v) => typeof v === 'string' && v.trim().length > 0)?.trim() || '';
+
+const sanitizeForFirestore = <T,>(obj: T): T => JSON.parse(JSON.stringify(obj));
+
 export const ContactRelatedTab: React.FC<ContactRelatedTabProps> = ({
   formData,
   setFormData,
-  allContacts,
 }) => {
+  const { partners, createPartner, updatePartner } = useErp();
   const [showAddPersonForm, setShowAddPersonForm] = useState(false);
+  const [selectedAllyId, setSelectedAllyId] = useState('');
+  const [selectedPersonId, setSelectedPersonId] = useState('');
+  const [personFormError, setPersonFormError] = useState('');
   const [newRelatedPerson, setNewRelatedPerson] = useState<Omit<RelatedContactPerson, 'id'>>({
     name: '',
     role: '',
@@ -22,32 +35,115 @@ export const ContactRelatedTab: React.FC<ContactRelatedTabProps> = ({
     isPrimary: false,
   });
 
-  const handleAddRelatedPerson = (e: React.FormEvent) => {
+  const currentContacts: any[] =
+    Array.isArray((formData as any).contactos) && (formData as any).contactos.length > 0
+      ? (formData as any).contactos
+      : Array.isArray(formData.relatedContacts)
+        ? formData.relatedContacts
+        : [];
+
+  const handleAddRelatedPerson = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newRelatedPerson.name.trim()) return;
-    const person: RelatedContactPerson = {
-      ...newRelatedPerson,
-      id: `RC-${Date.now()}`,
+    const typedName = newRelatedPerson.name.trim();
+    const selected = (partners || []).find(
+      (p: any) =>
+        p.id !== formData.id &&
+        ((selectedPersonId && p.id === selectedPersonId) ||
+          p.id === typedName ||
+          firstNonEmpty(p.nombre, p.contactoPrincipal, p.name).toLowerCase() === typedName.toLowerCase())
+    ) as any;
+
+    const resolvedName = selected
+      ? selected.tipo === 'persona'
+        ? firstNonEmpty(selected.contactoPrincipal, selected.name, selected.nombre, typedName)
+        : firstNonEmpty(selected.nombre, selected.contactoPrincipal, selected.name, typedName)
+      : typedName;
+    if (!resolvedName) {
+      setPersonFormError('Por favor ingresa o selecciona un Nombre Completo.');
+      return;
+    }
+    setPersonFormError('');
+
+    const resolvedId = selected ? selected.id : `TER-${Date.now()}`;
+    if (!selected) {
+      await createPartner({
+        id: resolvedId,
+        tipo: 'persona',
+        type: 'persona',
+        nombre: resolvedName,
+        name: resolvedName,
+        razonSocial: resolvedName,
+        contactoPrincipal: resolvedName,
+        contactoCargo: newRelatedPerson.role.trim(),
+        correo: newRelatedPerson.email.trim(),
+        contactoCorreo: newRelatedPerson.email.trim(),
+        email: newRelatedPerson.email.trim(),
+        telefono: newRelatedPerson.phone.trim(),
+        contactoTelefono: newRelatedPerson.phone.trim(),
+        phone: newRelatedPerson.phone.trim(),
+        empresaVinculadaId: formData.id,
+        empresaVinculadaNombre: (formData as any).nombre || (formData as any).razonSocial || formData.company || '',
+        pais: (formData as any).pais || formData.country || 'Colombia',
+        activo: true,
+      } as any);
+    }
+
+    const newEntry: any = {
+      id: resolvedId,
+      terceroId: resolvedId,
+      nombre: resolvedName,
+      name: resolvedName,
+      cargo: newRelatedPerson.role.trim(),
+      role: newRelatedPerson.role.trim(),
+      correo: newRelatedPerson.email.trim(),
+      email: newRelatedPerson.email.trim(),
+      telefono: newRelatedPerson.phone.trim(),
+      phone: newRelatedPerson.phone.trim(),
+      esPrincipal: newRelatedPerson.isPrimary,
+      isPrimary: newRelatedPerson.isPrimary,
     };
-    setFormData((prev) => ({
+
+    const updatedContacts = sanitizeForFirestore([...currentContacts, newEntry]);
+    const now = new Date().toISOString();
+    setFormData((prev: any) => ({
       ...prev,
-      relatedContacts: [...(prev.relatedContacts || []), person],
+      contactos: updatedContacts,
+      relatedContacts: updatedContacts,
     }));
-    setNewRelatedPerson({
-      name: '',
-      role: '',
-      email: '',
-      phone: '',
-      isPrimary: false,
-    });
+    await updatePartner(formData.id, { contactos: updatedContacts, relatedContacts: updatedContacts } as any);
+    const db = getFirebaseDb();
+    if (db) {
+      await updateDoc(doc(db, COLECCIONES_V3.terceros, formData.id), {
+        contactos: updatedContacts,
+        relatedContacts: updatedContacts,
+        actualizadoEn: now,
+        _updatedAt: now,
+      });
+    }
+
+    setSelectedPersonId('');
+    setNewRelatedPerson({ name: '', role: '', email: '', phone: '', isPrimary: false });
     setShowAddPersonForm(false);
   };
 
-  const handleRemoveRelatedPerson = (id: string) => {
-    setFormData((prev) => ({
+  const handleRemoveRelatedPerson = async (index: number, _itemId?: string) => {
+    const updated = sanitizeForFirestore(currentContacts.filter((_: any, idx: number) => idx !== index));
+    const now = new Date().toISOString();
+    setFormData((prev: any) => ({
       ...prev,
-      relatedContacts: prev.relatedContacts?.filter((p) => p.id !== id) || [],
+      contactos: updated,
+      relatedContacts: updated,
     }));
+    await updatePartner(formData.id, { contactos: updated, relatedContacts: updated } as any);
+    const db = getFirebaseDb();
+    if (db) {
+      await updateDoc(doc(db, COLECCIONES_V3.terceros, formData.id), {
+        contactos: updated,
+        relatedContacts: updated,
+        actualizadoEn: now,
+        _updatedAt: now,
+      });
+    }
   };
 
   return (
@@ -82,14 +178,40 @@ export const ContactRelatedTab: React.FC<ContactRelatedTabProps> = ({
           </h4>
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
             <div>
-              <label className="block text-gray-700 font-semibold mb-1">Nombre Completo *</label>
-              <input
-                type="text"
-                required
-                placeholder="Ej: Ing. Jorge Restrepo"
+              <CreatableSelect
+                label="Nombre Completo *"
                 value={newRelatedPerson.name}
-                onChange={(e) => setNewRelatedPerson({ ...newRelatedPerson, name: e.target.value })}
-                className="w-full p-2 bg-slate-50 rounded-lg focus:outline-hidden focus:ring-1 focus:ring-[#00668F]"
+                onChange={(val) => {
+                  const matched = (partners || []).find(
+                    (p: any) => p.id !== formData.id && (p.id === val || String(p.nombre || p.name || '').toLowerCase() === (val || '').toLowerCase())
+                  ) as any;
+                  if (matched) {
+                    setSelectedPersonId(matched.id);
+                    setNewRelatedPerson({
+                      ...newRelatedPerson,
+                      name: firstNonEmpty(matched.nombre, matched.contactoPrincipal, matched.name, val),
+                      role: matched.contactoCargo || matched.role || newRelatedPerson.role,
+                      email: matched.correo || matched.contactoCorreo || matched.email || newRelatedPerson.email,
+                      phone: matched.telefono || matched.contactoTelefono || matched.phone || newRelatedPerson.phone,
+                    });
+                  } else {
+                    setSelectedPersonId('');
+                    setNewRelatedPerson({ ...newRelatedPerson, name: val });
+                  }
+                }}
+                options={(partners || [])
+                  .filter((p: any) => p.id !== formData.id)
+                  .map((p: any) => ({
+                    id: p.id,
+                    name:
+                      p.tipo === 'persona'
+                        ? firstNonEmpty(p.contactoPrincipal, p.name, p.nombre, 'Sin nombre')
+                        : firstNonEmpty(p.nombre, p.razonSocial, p.company, 'Sin nombre'),
+                    code: p.tipo === 'persona' ? 'Persona' : 'Empresa',
+                  }))}
+                placeholder="Seleccionar o escribir nombre..."
+                allowCustomText={true}
+                inputClassName="bg-[#323846]"
               />
             </div>
             <div>
@@ -124,6 +246,9 @@ export const ContactRelatedTab: React.FC<ContactRelatedTabProps> = ({
             </div>
           </div>
 
+          {personFormError && (
+            <p className="text-orange-400 text-xs font-medium">{personFormError}</p>
+          )}
           <div className="flex items-center justify-between pt-2">
             <label className="flex items-center gap-2 text-xs text-gray-700 cursor-pointer">
               <input
@@ -147,33 +272,37 @@ export const ContactRelatedTab: React.FC<ContactRelatedTabProps> = ({
       )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-        {(formData.relatedContacts || []).map((person) => (
+        {currentContacts.map((person: any, index: number) => (
           <div
-            key={person.id}
+            key={person.id || index}
             className="bg-white p-4 rounded-2xl shadow-xs space-y-2 flex flex-col justify-between"
           >
             <div className="space-y-1">
-              <div className="flex items-start justify-between gap-1">
-                <span className="text-xs font-bold text-gray-900">{person.name}</span>
-                {person.isPrimary && (
-                  <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">
-                    Principal
-                  </span>
-                )}
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+                  <span className="text-xs font-bold text-gray-900 truncate">{person.name}</span>
+                  {person.isPrimary && (
+                    <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 shrink-0">
+                      Principal
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    handleRemoveRelatedPerson(index, person.id);
+                  }}
+                  className="text-gray-400 hover:text-red-500 p-1 cursor-pointer shrink-0"
+                  title="Eliminar contacto"
+                >
+                  <Trash2 size={13} />
+                </button>
               </div>
               {person.role && <p className="text-[11px] text-[#00668F] font-semibold">{person.role}</p>}
-              {person.email && <p className="text-[11px] text-gray-500">✉️ {person.email}</p>}
-              {person.phone && <p className="text-[11px] text-gray-500">📞 {person.phone}</p>}
-            </div>
-            <div className="pt-2 flex justify-end">
-              <button
-                type="button"
-                onClick={() => handleRemoveRelatedPerson(person.id)}
-                className="text-gray-400 hover:text-red-500 p-1 cursor-pointer"
-                title="Eliminar contacto"
-              >
-                <Trash2 size={13} />
-              </button>
+              {person.email && <p className="text-[11px] text-gray-500">{person.email}</p>}
+              {person.phone && <p className="text-[11px] text-gray-500">{person.phone}</p>}
             </div>
           </div>
         ))}
@@ -187,35 +316,78 @@ export const ContactRelatedTab: React.FC<ContactRelatedTabProps> = ({
         <p className="text-xs text-gray-500">
           Asocia entidades que participan en compras conjuntas, convenios interadministrativos o licitaciones compartidas.
         </p>
-        <div className="flex items-center gap-2 flex-wrap">
-          {(allContacts || [])
-            .filter((c) => c.id !== formData.id)
-            .map((other) => {
-              const isLinked = formData.linkedContactIds?.includes(other.id);
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+          <div className="flex-1">
+            <CreatableSelect
+              value={selectedAllyId}
+              onChange={(val) => setSelectedAllyId(val)}
+              options={(partners || [])
+                .filter((p: any) => p.id !== formData.id && !(formData.linkedContactIds || []).includes(p.id))
+                .map((p: any) => ({
+                  id: p.id,
+                  name: String(p.nombre || p.razonSocial || p.contactoPrincipal || p.company || p.name || p.id).trim(),
+                  code: p.tipo === 'persona' ? 'Persona' : 'Empresa',
+                }))}
+              placeholder="Buscar empresa o persona del ERP para vincular..."
+              allowCustomText={false}
+              inputClassName="bg-[#323846]"
+            />
+          </div>
+          <button
+            type="button"
+            disabled={!selectedAllyId}
+            onClick={() => {
+              if (!selectedAllyId) return;
+              const current = formData.linkedContactIds || [];
+              if (current.includes(selectedAllyId)) return;
+              const updated = [...current, selectedAllyId];
+              setFormData({ ...formData, linkedContactIds: updated });
+              updatePartner(formData.id, { aliadosVinculados: updated, linkedContactIds: updated } as any);
+              setSelectedAllyId('');
+            }}
+            className="px-4 py-2.5 bg-[#0284C7] hover:bg-[#0369A1] disabled:opacity-50 text-white text-xs font-semibold rounded-xl transition-colors cursor-pointer shrink-0"
+          >
+            Vincular Aliado
+          </button>
+        </div>
+
+        {(formData.linkedContactIds || []).length === 0 ? (
+          <p className="text-xs text-neutral-400 italic">No hay aliados vinculados a esta entidad.</p>
+        ) : (
+          <div className="space-y-2 pt-1">
+            {(formData.linkedContactIds || []).map((linkedId) => {
+              const p = (partners || []).find((item: any) => item.id === linkedId) as any;
+              const displayName = p
+                ? String(p.nombre || p.razonSocial || p.contactoPrincipal || p.company || p.name || p.id).trim()
+                : linkedId;
+              const tipoLabel = p?.tipo === 'persona' ? 'Persona' : 'Empresa';
               return (
-                <button
-                  key={other.id}
-                  type="button"
-                  onClick={() => {
-                    const current = formData.linkedContactIds || [];
-                    const updated = isLinked
-                      ? current.filter((id) => id !== other.id)
-                      : [...current, other.id];
-                    setFormData({ ...formData, linkedContactIds: updated });
-                  }}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
-                    isLinked
-                      ? 'bg-sky-100 text-[#00668F]'
-                      : 'bg-slate-100 text-gray-600 hover:bg-slate-200'
-                  }`}
+                <div
+                  key={linkedId}
+                  className="flex items-center justify-between gap-3 bg-[#323846] rounded-xl px-3.5 py-2.5 text-xs"
                 >
-                  {isLinked ? <CheckSquare size={13} /> : <Square size={13} />}
-                  <span>{other.company}</span>
-                  <span className="text-[10px] text-gray-400">({other.country})</span>
-                </button>
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="font-semibold text-white truncate">{displayName}</span>
+                    <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#0284C7]/20 text-[#38BDF8] shrink-0">
+                      {tipoLabel}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const updated = (formData.linkedContactIds || []).filter((id) => id !== linkedId);
+                      setFormData({ ...formData, linkedContactIds: updated });
+                      updatePartner(formData.id, { aliadosVinculados: updated, linkedContactIds: updated } as any);
+                    }}
+                    className="text-rose-400 hover:text-rose-300 font-medium cursor-pointer shrink-0"
+                  >
+                    Desvincular
+                  </button>
+                </div>
               );
             })}
-        </div>
+          </div>
+        )}
       </div>
     </div>
   );

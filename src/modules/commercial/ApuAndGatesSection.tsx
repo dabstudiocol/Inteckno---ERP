@@ -253,7 +253,7 @@ export const ApuAndGatesSection: React.FC = () => {
 
   if (opportunities.length === 0) {
     return (
-      <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-slate-500 text-sm">
+      <div className="bg-[#1E222B] rounded-2xl p-8 text-center text-neutral-400 text-sm">
         No hay oportunidades registradas en el CRM. Crea una oportunidad primero para formular su APU/AIU y Stage Gates.
       </div>
     );
@@ -262,7 +262,7 @@ export const ApuAndGatesSection: React.FC = () => {
   return (
     <div className="space-y-4">
       {/* Selector de Oportunidad y Sub-tabs */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-[#1E222B] rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3 flex-wrap min-w-[280px] flex-1 max-w-xl">
           <label className="text-xs font-bold text-slate-600 uppercase shrink-0">Oportunidad:</label>
           <div className="flex-1 min-w-[220px]">
@@ -286,7 +286,7 @@ export const ApuAndGatesSection: React.FC = () => {
             className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
               activeSubTab === 'apu'
                 ? 'bg-[#0B1E38] text-white'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                : 'bg-[#262B38] text-neutral-300 hover:bg-[#323846]'
             }`}
           >
             <Calculator size={14} />
@@ -298,7 +298,7 @@ export const ApuAndGatesSection: React.FC = () => {
             className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
               activeSubTab === 'gates'
                 ? 'bg-[#0B1E38] text-white'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                : 'bg-[#262B38] text-neutral-300 hover:bg-[#323846]'
             }`}
           >
             <ShieldCheck size={14} />
@@ -311,19 +311,19 @@ export const ApuAndGatesSection: React.FC = () => {
         <div className="space-y-4">
           {/* Resumen Financiero APU: Costo Base Meta vs Precio Contractual */}
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-            <div className="bg-white rounded-2xl border border-slate-200 p-4">
+            <div className="bg-[#1E222B] rounded-2xl p-4">
               <p className="text-[11px] font-bold text-slate-500 uppercase">Costo Directo</p>
               <p className="text-lg font-extrabold text-slate-800 mt-1">{formatCOP(directCostTotal)}</p>
             </div>
-            <div className="bg-white rounded-2xl border border-slate-200 p-4">
+            <div className="bg-[#1E222B] rounded-2xl p-4">
               <p className="text-[11px] font-bold text-slate-500 uppercase">Costo Base Meta (Sin Utilidad)</p>
               <p className="text-lg font-extrabold text-[#00668F] mt-1">{formatCOP(costBudgetBaseline)}</p>
             </div>
-            <div className="bg-white rounded-2xl border border-slate-200 p-4">
+            <div className="bg-[#1E222B] rounded-2xl p-4">
               <p className="text-[11px] font-bold text-slate-500 uppercase">Precio Venta Contractual (AIU)</p>
               <p className="text-lg font-extrabold text-emerald-700 mt-1">{formatCOP(contractPrice)}</p>
             </div>
-            <div className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col justify-between gap-2">
+            <div className="bg-[#1E222B] rounded-2xl p-4 flex flex-col justify-between gap-2">
               <div className="grid grid-cols-3 gap-1.5 text-[11px]">
                 <label className="font-bold text-slate-600">
                   A %
@@ -332,7 +332,7 @@ export const ApuAndGatesSection: React.FC = () => {
                     value={aiu.adminPct || ''}
                     placeholder="0"
                     onChange={(e) => setAiu({ ...aiu, adminPct: Number(e.target.value) || 0 })}
-                    className="w-full mt-0.5 px-2 py-1 rounded border border-slate-200 text-xs font-bold"
+                    className="w-full mt-0.5 px-2.5 py-1.5 rounded-xl bg-[#323846] hover:bg-[#3A4152] text-white text-xs font-bold focus:outline-hidden"
                   />
                 </label>
                 <label className="font-bold text-slate-600">
@@ -342,7 +342,7 @@ export const ApuAndGatesSection: React.FC = () => {
                     value={aiu.unforeseenPct || ''}
                     placeholder="0"
                     onChange={(e) => setAiu({ ...aiu, unforeseenPct: Number(e.target.value) || 0 })}
-                    className="w-full mt-0.5 px-2 py-1 rounded border border-slate-200 text-xs font-bold"
+                    className="w-full mt-0.5 px-2.5 py-1.5 rounded-xl bg-[#323846] hover:bg-[#3A4152] text-white text-xs font-bold focus:outline-hidden"
                   />
                 </label>
                 <label className="font-bold text-slate-600">
@@ -352,7 +352,7 @@ export const ApuAndGatesSection: React.FC = () => {
                     value={aiu.profitPct || ''}
                     placeholder="0"
                     onChange={(e) => setAiu({ ...aiu, profitPct: Number(e.target.value) || 0 })}
-                    className="w-full mt-0.5 px-2 py-1 rounded border border-slate-200 text-xs font-bold"
+                    className="w-full mt-0.5 px-2.5 py-1.5 rounded-xl bg-[#323846] hover:bg-[#3A4152] text-white text-xs font-bold focus:outline-hidden"
                   />
                 </label>
               </div>
@@ -391,12 +391,12 @@ export const ApuAndGatesSection: React.FC = () => {
 
           {/* Capítulos e Ítems */}
           {computedChapters.length === 0 ? (
-            <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center text-slate-500 text-xs">
+            <div className="bg-[#1E222B] rounded-2xl p-8 text-center text-neutral-400 text-xs">
               Sin capítulos APU. Haz clic en <strong>Agregar Capítulo APU</strong> para iniciar el desglose de precios unitarios.
             </div>
           ) : (
             computedChapters.map((ch) => (
-              <div key={ch.id} className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+              <div key={ch.id} className="bg-[#1E222B] rounded-2xl overflow-hidden">
                 <div className="bg-[#0B1E38] text-white px-4 py-2.5 flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2">
                     <Layers size={15} />
@@ -612,7 +612,7 @@ export const ApuAndGatesSection: React.FC = () => {
 
           {/* Versiones Congeladas */}
           {selectedOpp?.apuBudget?.frozenVersions && selectedOpp.apuBudget.frozenVersions.length > 0 && (
-            <div className="bg-white rounded-2xl border border-slate-200 p-4">
+            <div className="bg-[#1E222B] rounded-2xl p-4">
               <h4 className="text-xs font-extrabold text-slate-800 uppercase mb-2">
                 Versiones Congeladas Inmutables ({selectedOpp.apuBudget.frozenVersions.length})
               </h4>

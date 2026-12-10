@@ -33,7 +33,7 @@ export function getStatusBadge(status: string) {
       return {
         label: 'En ejecución',
         description: 'El plan ya se puso en marcha y se están realizando las actividades.',
-        color: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300',
+        color: 'bg-[rgba(52,211,153,0.18)] text-[#34D399] border-none',
       };
     case 'in_adjustments':
     case 'kickoff':
@@ -41,19 +41,19 @@ export function getStatusBadge(status: string) {
       return {
         label: 'En ajustes',
         description: 'Se modifica tras encontrar observaciones o en preparación inicial.',
-        color: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/40 dark:text-sky-300',
+        color: 'bg-[rgba(25,103,158,0.28)] text-[#93C5FD] border-none',
       };
     case 'on_hold':
       return {
         label: 'En espera (En pausa)',
         description: 'Las actividades se detuvieron temporalmente.',
-        color: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300',
+        color: 'bg-[rgba(217,130,43,0.22)] text-[#FBBF24] border-none',
       };
     case 'cancelled':
       return {
         label: 'Cancelado',
         description: 'El proyecto se terminó antes de completarse.',
-        color: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300',
+        color: 'bg-rose-900/40 text-rose-300 border-none',
       };
     case 'completed':
     case 'closed':
@@ -61,16 +61,16 @@ export function getStatusBadge(status: string) {
       return {
         label: 'Cerrado / Finalizado',
         description: 'Se completaron los objetivos y se entregaron los resultados.',
-        color: 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/40 dark:text-purple-300',
+        color: 'bg-purple-900/40 text-purple-300 border-none',
       };
     case 'archived':
       return {
         label: 'Archivado',
         description: 'El proyecto terminó o se canceló, y sus registros se guardan para consulta.',
-        color: 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300',
+        color: 'bg-[#31353F] text-[#A1A7B3] border-none',
       };
     default:
-      return { label: status, description: '', color: 'bg-slate-50 text-slate-700 border-slate-200' };
+      return { label: status, description: '', color: 'bg-[#31353F] text-[#E5E7EB] border-none' };
   }
 }
 

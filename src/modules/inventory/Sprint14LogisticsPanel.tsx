@@ -25,6 +25,9 @@ import {
 import { useErp } from '../../core/storage/erpStore';
 import { formatCOP, getStoredTRM } from '../../core/services/trmService';
 import { calculateOemLandedCost, calculateWeightedAverageCostCOP } from '../../core/services/inventoryCostEngine';
+import { useModuleCatalog } from '../../core/services/moduleConfigService';
+import { COLECCIONES_V3 } from '../../core/services/spanishSchemaV3';
+import { CreatableSelect } from '../../components/common/CreatableSelect';
 
 const WAREHOUSE_TYPES: WarehouseType[] = [
   'Central',
@@ -35,15 +38,44 @@ const WAREHOUSE_TYPES: WarehouseType[] = [
   'RESPEL',
 ];
 
-export const Sprint14LogisticsPanel: React.FC = () => {
+export const Sprint14LogisticsPanel: React.FC<{ onOpenSettings?: () => void }> = ({ onOpenSettings }) => {
   const { currentUser, notify, products, partners } = useErp();
+  const catalogWarehouses = useModuleCatalog('inventario', 'warehouses');
   const [tab, setTab] = useState<'bodegas' | 'importaciones' | 'qc_otif'>('bodegas');
 
   // Bodegas y Traslados (Firestore en tiempo real)
-  const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
-  const [whName, setWhName] = useState('');
-  const [whType, setWhType] = useState<WarehouseType>('Proyecto/Obra');
-  const [whLoc, setWhLoc] = useState('');
+  const [firestoreWarehouses, setFirestoreWarehouses] = useState<Warehouse[]>([]);
+  const warehouses = React.useMemo(() => {
+    const WAREHOUSE_TYPE_BY_CODE: Record<string, string> = {
+      'BOD-MED-01': 'Central',
+      'TAL-GBL-02': 'Taller',
+      'BOD-METRO-03': 'Obra',
+      'BOD-BOL-04': 'Internacional',
+      'BOD-RD-05': 'Internacional',
+      'BOD-MOV-06': 'Móvil',
+    };
+    const map = new Map<string, any>();
+    catalogWarehouses.forEach((cw: any) => {
+      const code = cw.value || cw.code || cw.id;
+      map.set(code, {
+        id: code,
+        code,
+        name: cw.label || cw.name || code,
+        type: cw.tipo || cw.type || WAREHOUSE_TYPE_BY_CODE[code] || 'Bodega',
+      });
+    });
+    firestoreWarehouses.forEach((fw: any) => {
+      const code = fw.code || fw.id;
+      const existing = map.get(code) || {};
+      map.set(code, {
+        ...existing,
+        ...fw,
+        code,
+        type: fw.tipo || fw.type || existing.type || WAREHOUSE_TYPE_BY_CODE[code] || 'Bodega',
+      });
+    });
+    return Array.from(map.values());
+  }, [catalogWarehouses, firestoreWarehouses]);
 
   const [transfers, setTransfers] = useState<WarehouseTransfer[]>([]);
   const [trFrom, setTrFrom] = useState('');
@@ -79,32 +111,16 @@ export const Sprint14LogisticsPanel: React.FC = () => {
 
   useEffect(() => {
     const u1 = subscribeGranularCollection<Warehouse>('warehouses', (list) => {
-      setWarehouses(list);
+      setFirestoreWarehouses(list);
       if (list.length > 0 && !trFrom) setTrFrom(list[0].id);
       if (list.length > 1 && !trTo) setTrTo(list[1].id);
     });
-    const u2 = subscribeGranularCollection<WarehouseTransfer>('warehouse_transfers', setTransfers);
+    const u2 = subscribeGranularCollection<WarehouseTransfer>(COLECCIONES_V3.trasladosBodega, setTransfers);
     const u3 = subscribeGranularCollection<OemImportShipment>('import_shipments', setShipments);
-    const u4 = subscribeGranularCollection<SupplierEvaluation>('supplier_evaluations', setEvals);
-    const u5 = subscribeGranularCollection<QcQuarantineRecord>('qc_quarantine', setQcRecords);
+    const u4 = subscribeGranularCollection<SupplierEvaluation>(COLECCIONES_V3.evaluacionesProveedores, setEvals);
+    const u5 = subscribeGranularCollection<QcQuarantineRecord>(COLECCIONES_V3.cuarentenaCalidad, setQcRecords);
     return () => { u1(); u2(); u3(); u4(); u5(); };
   }, []);
-
-  const handleAddWarehouse = async () => {
-    if (!whName.trim()) return;
-    const next: Warehouse = {
-      id: `wh-${Date.now()}`,
-      code: `BOD-${String(warehouses.length + 1).padStart(2, '0')}`,
-      name: whName.trim(),
-      type: whType,
-      location: whLoc.trim() || 'Colombia',
-      active: true,
-    };
-    await saveGranularRecord('warehouses', next, currentUser?.name, 'CREAR_BODEGA');
-    setWhName('');
-    setWhLoc('');
-    notify('success', 'Multi-Bodega', `Bodega ${next.name} (${next.type}) guardada en la nube.`);
-  };
 
   const handleAddTransfer = async () => {
     if (!trSku.trim() || trQty <= 0) return;
@@ -120,7 +136,7 @@ export const Sprint14LogisticsPanel: React.FC = () => {
       requestedBy: currentUser?.name || 'Almacén',
       createdAt: new Date().toISOString(),
     };
-    await saveGranularRecord('warehouse_transfers', next, currentUser?.name, 'CREAR_TRASLADO');
+    await saveGranularRecord(COLECCIONES_V3.trasladosBodega, next, currentUser?.name, 'CREAR_TRASLADO');
     setTrSku('');
     setTrQty(0);
     notify('success', 'Traslado', `${next.transferNumber} guardado en estado solicitado.`);
@@ -130,7 +146,7 @@ export const Sprint14LogisticsPanel: React.FC = () => {
     const tr = transfers.find((t) => t.id === id);
     if (!tr) return;
     if (tr.status === 'solicitado') {
-      await saveGranularRecord('warehouse_transfers', { ...tr, status: 'en_transito' }, currentUser?.name);
+      await saveGranularRecord(COLECCIONES_V3.trasladosBodega, { ...tr, status: 'en_transito' }, currentUser?.name);
     } else if (tr.status === 'en_transito') {
       await confirmWarehouseTransferAtomic({
         transferId: tr.id,
@@ -232,7 +248,7 @@ export const Sprint14LogisticsPanel: React.FC = () => {
       released: isReleased,
       releasedAt: isReleased ? new Date().toISOString() : undefined,
     };
-    await saveGranularRecord('qc_quarantine', rec, currentUser?.name, isReleased ? 'LIBERAR_QC' : 'CUARENTENA_QC');
+    await saveGranularRecord(COLECCIONES_V3.cuarentenaCalidad, rec, currentUser?.name, isReleased ? 'LIBERAR_QC' : 'CUARENTENA_QC');
     if (isReleased) {
       await recordKardexAndStockAtomic({
         warehouseId: warehouses[0]?.id || 'wh-central',
@@ -260,7 +276,7 @@ export const Sprint14LogisticsPanel: React.FC = () => {
       released: true,
       releasedAt: new Date().toISOString(),
     };
-    await saveGranularRecord('qc_quarantine', updated, currentUser?.name, 'LIBERAR_QC');
+    await saveGranularRecord(COLECCIONES_V3.cuarentenaCalidad, updated, currentUser?.name, 'LIBERAR_QC');
     await recordKardexAndStockAtomic({
       warehouseId: warehouses[0]?.id || 'wh-central',
       sku: updated.sku,
@@ -276,7 +292,7 @@ export const Sprint14LogisticsPanel: React.FC = () => {
 
   const handleAddEval = async () => {
     if (!evSupplier.trim()) return;
-    await saveGranularRecord('supplier_evaluations', {
+    await saveGranularRecord(COLECCIONES_V3.evaluacionesProveedores, {
       id: `ev-${Date.now()}`,
       supplierName: evSupplier.trim(),
       otifPct: evOtif,
@@ -288,9 +304,9 @@ export const Sprint14LogisticsPanel: React.FC = () => {
   };
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-        <h3 className="text-sm font-extrabold text-slate-800">
+    <div className="bg-[#1E222B] rounded-2xl   p-4 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2   pb-3">
+        <h3 className="text-sm font-extrabold text-[#F8FAFC]">
           Logística Multi-Bodega, Landed Cost OEM & Compuerta QC
         </h3>
         <div className="flex flex-wrap gap-1.5">
@@ -298,7 +314,7 @@ export const Sprint14LogisticsPanel: React.FC = () => {
             type="button"
             onClick={() => setTab('bodegas')}
             className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
-              tab === 'bodegas' ? 'bg-[#0B1E38] text-white' : 'bg-slate-100 text-slate-600'
+              tab === 'bodegas' ? 'bg-[#161920] text-white' : 'bg-[#262B38] text-[#94A3B8]'
             }`}
           >
             <WarehouseIcon size={13} /> Multi-Bodega & Traslados
@@ -307,7 +323,7 @@ export const Sprint14LogisticsPanel: React.FC = () => {
             type="button"
             onClick={() => setTab('importaciones')}
             className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
-              tab === 'importaciones' ? 'bg-[#0B1E38] text-white' : 'bg-slate-100 text-slate-600'
+              tab === 'importaciones' ? 'bg-[#161920] text-white' : 'bg-[#262B38] text-[#94A3B8]'
             }`}
           >
             <Ship size={13} /> Importaciones & Landed Cost
@@ -316,7 +332,7 @@ export const Sprint14LogisticsPanel: React.FC = () => {
             type="button"
             onClick={() => setTab('qc_otif')}
             className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
-              tab === 'qc_otif' ? 'bg-[#0B1E38] text-white' : 'bg-slate-100 text-slate-600'
+              tab === 'qc_otif' ? 'bg-[#161920] text-white' : 'bg-[#262B38] text-[#94A3B8]'
             }`}
           >
             <ShieldCheck size={13} /> Compuerta QC & OTIF
@@ -327,55 +343,70 @@ export const Sprint14LogisticsPanel: React.FC = () => {
       {tab === 'bodegas' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div className="space-y-2">
-            <h4 className="text-xs font-extrabold text-slate-700 uppercase">Bodegas Activas ({warehouses.length})</h4>
-            <div className="grid grid-cols-3 gap-2">
-              <input
-                value={whName}
-                placeholder="Nombre bodega..."
-                onChange={(e) => setWhName(e.target.value)}
-                className="px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs"
-              />
-              <select
-                value={whType}
-                onChange={(e) => setWhType(e.target.value as WarehouseType)}
-                className="px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-bold"
-              >
-                {WAREHOUSE_TYPES.map((t) => (
-                  <option key={t} value={t}>{t}</option>
-                ))}
-              </select>
-              <button
-                type="button"
-                onClick={handleAddWarehouse}
-                className="px-3 py-1.5 bg-[#00668F] text-white rounded-xl text-xs font-bold cursor-pointer"
-              >
-                + Bodega
-              </button>
+            <div className="flex items-center justify-between">
+              <h4 className="text-xs font-extrabold text-[#F8FAFC] uppercase">Bodegas Activas ({warehouses.length})</h4>
+              {onOpenSettings && (
+                <button
+                  type="button"
+                  onClick={onOpenSettings}
+                  className="px-3 py-1.5 bg-[#0284C7] hover:bg-[#0284C7]/90 text-white rounded-xl text-xs font-bold cursor-pointer"
+                >
+                  Administrar Bodegas
+                </button>
+              )}
             </div>
             <div className="space-y-1.5">
               {warehouses.map((w) => (
-                <div key={w.id} className="p-2.5 rounded-xl border border-slate-200 text-xs flex justify-between">
-                  <span className="font-bold text-slate-800">{w.code} — {w.name}</span>
-                  <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-bold text-[10px]">{w.type}</span>
+                <div key={w.id} className="p-2.5 rounded-xl bg-[#161920] text-xs flex justify-between">
+                  <span className="font-bold text-[#F8FAFC]">{w.code} — {w.name}</span>
+                  <span className="px-2 py-0.5 rounded-full bg-[#262B38] text-[#94A3B8] font-bold text-[10px]">
+                    {(w as any).tipo || (w as any).categoria || (w as any).clasificacion || w.type || 'Bodega'}
+                  </span>
                 </div>
               ))}
             </div>
           </div>
 
           <div className="space-y-2">
-            <h4 className="text-xs font-extrabold text-slate-700 uppercase flex items-center gap-1.5">
+            <h4 className="text-xs font-extrabold text-slate-200 uppercase flex items-center gap-1.5">
               <ArrowLeftRight size={13} /> Traslados entre Bodegas
             </h4>
-            <div className="grid grid-cols-4 gap-2">
-              <select value={trFrom} onChange={(e) => setTrFrom(e.target.value)} className="px-2 py-1.5 rounded-xl border border-slate-200 text-xs">
-                {warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
-              </select>
-              <select value={trTo} onChange={(e) => setTrTo(e.target.value)} className="px-2 py-1.5 rounded-xl border border-slate-200 text-xs">
-                {warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
-              </select>
-              <input value={trSku} placeholder="SKU / Ítem" onChange={(e) => setTrSku(e.target.value)} className="px-2 py-1.5 rounded-xl border border-slate-200 text-xs" />
-              <div className="flex gap-1">
-                <input type="number" value={trQty || ''} placeholder="Cant." onChange={(e) => setTrQty(Number(e.target.value) || 0)} className="w-16 px-2 py-1.5 rounded-xl border border-slate-200 text-xs" />
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 items-end">
+              <div>
+                <CreatableSelect
+                  label="Bodega Origen"
+                  value={trFrom}
+                  onChange={(val) => setTrFrom(val)}
+                  options={warehouses.map((w) => ({ value: w.id, label: w.name }))}
+                  placeholder="Origen..."
+                  allowCreate={false}
+                />
+              </div>
+              <div>
+                <CreatableSelect
+                  label="Bodega Destino"
+                  value={trTo}
+                  onChange={(val) => setTrTo(val)}
+                  options={warehouses.map((w) => ({ value: w.id, label: w.name }))}
+                  placeholder="Destino..."
+                  allowCreate={false}
+                />
+              </div>
+              <div>
+                <CreatableSelect
+                  label="Producto / SKU"
+                  value={trSku}
+                  onChange={(val) => setTrSku(val)}
+                  options={products.map((p) => ({ value: p.sku, label: `${p.sku} — ${p.name}` }))}
+                  placeholder="Seleccionar artículo..."
+                  allowCreate={false}
+                />
+              </div>
+              <div className="flex gap-1 items-end">
+                <div className="flex-1">
+                  <label className="block text-xs font-medium text-[#94A3B8] mb-1">Cant.</label>
+                  <input type="number" value={trQty || ''} placeholder="0" onChange={(e) => setTrQty(Number(e.target.value) || 0)} className="w-full px-2 py-1.5 rounded-xl bg-[#161920] text-[#F8FAFC] text-xs" />
+                </div>
                 <button type="button" onClick={handleAddTransfer} className="px-2.5 py-1.5 bg-emerald-600 text-white rounded-xl text-xs font-bold cursor-pointer">
                   <Plus size={13} />
                 </button>
@@ -383,12 +414,12 @@ export const Sprint14LogisticsPanel: React.FC = () => {
             </div>
             <div className="space-y-1.5">
               {transfers.map((t) => (
-                <div key={t.id} className="p-2.5 rounded-xl border border-slate-200 text-xs flex items-center justify-between">
-                  <span className="font-bold text-slate-800">{t.transferNumber}: {t.sku} (x{t.quantity})</span>
+                <div key={t.id} className="p-2.5 rounded-xl   text-xs flex items-center justify-between">
+                  <span className="font-bold text-[#F8FAFC]">{t.transferNumber}: {t.sku} (x{t.quantity})</span>
                   <div className="flex items-center gap-2">
                     <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-[10px] uppercase">{t.status}</span>
                     {t.status !== 'recibido' && (
-                      <button type="button" onClick={() => advanceTransfer(t.id)} className="px-2 py-1 bg-[#0B1E38] text-white rounded-lg text-[10px] font-bold cursor-pointer">
+                      <button type="button" onClick={() => advanceTransfer(t.id)} className="px-2 py-1 bg-[#161920] text-white rounded-lg text-[10px] font-bold cursor-pointer">
                         Avanzar
                       </button>
                     )}
@@ -402,24 +433,63 @@ export const Sprint14LogisticsPanel: React.FC = () => {
 
       {tab === 'importaciones' && (
         <div className="space-y-3">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-            <input value={bl} placeholder="BL / AWB" onChange={(e) => setBl(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
-            <select value={impSupplier} onChange={(e) => setImpSupplier(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium bg-white">
-              <option value="">Proveedor OEM...</option>
-              {partners.filter((p) => p.type === 'supplier' || p.type === 'both').map((p) => (
-                <option key={p.id} value={p.name}>{p.name}</option>
-              ))}
-            </select>
-            <input value={impSku} placeholder="SKU OEM" onChange={(e) => setImpSku(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
-            <input value={hsCode} placeholder="Partida Arancelaria" onChange={(e) => setHsCode(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
-            <input type="number" value={impQty || ''} placeholder="Cantidad" onChange={(e) => setImpQty(Number(e.target.value) || 0)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
-            <input type="number" value={fobUsd || ''} placeholder="FOB Total (USD)" onChange={(e) => setFobUsd(Number(e.target.value) || 0)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
-            <input type="number" value={freightUsd || ''} placeholder="Flete Intl (USD)" onChange={(e) => setFreightUsd(Number(e.target.value) || 0)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
-            <input type="number" value={insuranceUsd || ''} placeholder="Seguro Intl (USD)" onChange={(e) => setInsuranceUsd(Number(e.target.value) || 0)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
-            <input type="number" value={tariffCop || ''} placeholder="Arancel (COP)" onChange={(e) => setTariffCop(Number(e.target.value) || 0)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
-            <input type="number" value={importVatCop || ''} placeholder="IVA Importación (COP)" onChange={(e) => setImportVatCop(Number(e.target.value) || 0)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
-            <input type="number" value={customsBrokerCop || ''} placeholder="Agente Aduanero (COP)" onChange={(e) => setCustomsBrokerCop(Number(e.target.value) || 0)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
-            <input type="number" value={localCop || ''} placeholder="Flete Local (COP)" onChange={(e) => setLocalCop(Number(e.target.value) || 0)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-[#94A3B8] mb-1">Referencia / BL o AWB</label>
+              <input value={bl} placeholder="BL / AWB" onChange={(e) => setBl(e.target.value)} className="w-full px-3 py-2 rounded-xl bg-[#161920] text-[#F8FAFC] text-xs" />
+            </div>
+            <div>
+              <CreatableSelect
+                label="Proveedor OEM"
+                value={impSupplier}
+                onChange={(val) => setImpSupplier(val)}
+                options={partners
+                  .filter((p) => p.type === 'supplier' || p.type === 'both')
+                  .map((p) => ({ value: p.name, label: p.name }))}
+                placeholder="Proveedor OEM..."
+                allowCreate={false}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#94A3B8] mb-1">SKU OEM</label>
+              <input value={impSku} placeholder="SKU OEM" onChange={(e) => setImpSku(e.target.value)} className="w-full px-3 py-2 rounded-xl bg-[#161920] text-[#F8FAFC] text-xs" />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#94A3B8] mb-1">Partida Arancelaria</label>
+              <input value={hsCode} placeholder="Partida Arancelaria" onChange={(e) => setHsCode(e.target.value)} className="w-full px-3 py-2 rounded-xl bg-[#161920] text-[#F8FAFC] text-xs" />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#94A3B8] mb-1">Cantidad Recibida</label>
+              <input type="number" value={impQty || ''} placeholder="0" onChange={(e) => setImpQty(Number(e.target.value) || 0)} className="w-full px-3 py-2 rounded-xl bg-[#161920] text-[#F8FAFC] text-xs" />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#94A3B8] mb-1">Valor FOB Total (USD)</label>
+              <input type="number" value={fobUsd || ''} placeholder="0" onChange={(e) => setFobUsd(Number(e.target.value) || 0)} className="w-full px-3 py-2 rounded-xl bg-[#161920] text-[#F8FAFC] text-xs" />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#94A3B8] mb-1">Flete Internacional (USD)</label>
+              <input type="number" value={freightUsd || ''} placeholder="0" onChange={(e) => setFreightUsd(Number(e.target.value) || 0)} className="w-full px-3 py-2 rounded-xl bg-[#161920] text-[#F8FAFC] text-xs" />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#94A3B8] mb-1">Seguro Internacional (USD)</label>
+              <input type="number" value={insuranceUsd || ''} placeholder="0" onChange={(e) => setInsuranceUsd(Number(e.target.value) || 0)} className="w-full px-3 py-2 rounded-xl bg-[#161920] text-[#F8FAFC] text-xs" />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#94A3B8] mb-1">Arancel ($ COP)</label>
+              <input type="number" value={tariffCop || ''} placeholder="0" onChange={(e) => setTariffCop(Number(e.target.value) || 0)} className="w-full px-3 py-2 rounded-xl bg-[#161920] text-[#F8FAFC] text-xs" />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#94A3B8] mb-1">IVA Importación ($ COP)</label>
+              <input type="number" value={importVatCop || ''} placeholder="0" onChange={(e) => setImportVatCop(Number(e.target.value) || 0)} className="w-full px-3 py-2 rounded-xl bg-[#161920] text-[#F8FAFC] text-xs" />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#94A3B8] mb-1">Agente Aduanero ($ COP)</label>
+              <input type="number" value={customsBrokerCop || ''} placeholder="0" onChange={(e) => setCustomsBrokerCop(Number(e.target.value) || 0)} className="w-full px-3 py-2 rounded-xl bg-[#161920] text-[#F8FAFC] text-xs" />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#94A3B8] mb-1">Flete Local ($ COP)</label>
+              <input type="number" value={localCop || ''} placeholder="0" onChange={(e) => setLocalCop(Number(e.target.value) || 0)} className="w-full px-3 py-2 rounded-xl bg-[#161920] text-[#F8FAFC] text-xs" />
+            </div>
           </div>
           <div className="flex justify-end">
             <button type="button" onClick={handleAddShipment} className="px-4 py-2 bg-[#00668F] text-white rounded-xl text-xs font-bold cursor-pointer">
@@ -428,8 +498,8 @@ export const Sprint14LogisticsPanel: React.FC = () => {
           </div>
           <div className="space-y-1.5">
             {shipments.map((s) => (
-              <div key={s.id} className="p-3 rounded-xl border border-slate-200 text-xs flex flex-wrap justify-between gap-2">
-                <span className="font-extrabold text-slate-800">
+              <div key={s.id} className="p-3 rounded-xl   text-xs flex flex-wrap justify-between gap-2">
+                <span className="font-extrabold text-[#F8FAFC]">
                   BL/AWB: {s.blOrAwb} — {s.supplierName} — {s.sku} (x{s.quantity}){s.hsCode ? ` • P.A. ${s.hsCode}` : ''}
                 </span>
                 <span className="font-bold text-emerald-700">
@@ -445,16 +515,31 @@ export const Sprint14LogisticsPanel: React.FC = () => {
       {tab === 'qc_otif' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div className="space-y-2">
-            <h4 className="text-xs font-extrabold text-slate-700 uppercase">Compuerta QC / Cuarentena (Certificado 3.1)</h4>
-            <div className="grid grid-cols-4 gap-2">
-              <input value={qcSku} placeholder="SKU" onChange={(e) => setQcSku(e.target.value)} className="px-2 py-1.5 rounded-xl border border-slate-200 text-xs" />
-              <input type="number" value={qcQty || ''} placeholder="Cant." onChange={(e) => setQcQty(Number(e.target.value) || 0)} className="px-2 py-1.5 rounded-xl border border-slate-200 text-xs" />
-              <input value={qcCert} placeholder="Ref. Cert 3.1 / Calib." onChange={(e) => setQcCert(e.target.value)} className="px-2 py-1.5 rounded-xl border border-slate-200 text-xs" />
-              <button type="button" onClick={handleAddQc} className="px-2 py-1.5 bg-[#00668F] text-white rounded-xl text-xs font-bold cursor-pointer">Registrar</button>
+            <h4 className="text-xs font-extrabold text-[#F8FAFC] uppercase">Compuerta QC / Cuarentena (Certificado 3.1)</h4>
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 items-end">
+              <div>
+                <CreatableSelect
+                  label="Producto / SKU"
+                  value={qcSku}
+                  onChange={(val) => setQcSku(val)}
+                  options={products.map((p) => ({ value: p.sku, label: `${p.sku} — ${p.name}` }))}
+                  placeholder="Seleccionar producto..."
+                  allowCreate={false}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[#94A3B8] mb-1">Cantidad</label>
+                <input type="number" value={qcQty || ''} placeholder="0" onChange={(e) => setQcQty(Number(e.target.value) || 0)} className="w-full px-2 py-1.5 rounded-xl bg-[#161920] text-[#F8FAFC] text-xs" />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[#94A3B8] mb-1">Ref. Cert 3.1 / Calib.</label>
+                <input value={qcCert} placeholder="Ref. Cert 3.1 / Calib." onChange={(e) => setQcCert(e.target.value)} className="w-full px-2 py-1.5 rounded-xl bg-[#161920] text-[#F8FAFC] text-xs" />
+              </div>
+              <button type="button" onClick={handleAddQc} className="px-3 py-1.5 bg-[#0284C7] text-white rounded-xl text-xs font-bold cursor-pointer">Registrar</button>
             </div>
             {qcRecords.map((q) => (
-              <div key={q.id} className="p-2.5 rounded-xl border border-slate-200 text-xs flex justify-between items-center gap-2">
-                <span className="font-bold text-slate-800">{q.sku} (x{q.quantity})</span>
+              <div key={q.id} className="p-2.5 rounded-xl   text-xs flex justify-between items-center gap-2">
+                <span className="font-bold text-[#F8FAFC]">{q.sku} (x{q.quantity})</span>
                 {q.released ? (
                   <span className="text-emerald-700 font-bold flex items-center gap-1"><CheckCircle2 size={13} /> Liberado ({q.cert31OrCalibrationRef})</span>
                 ) : (
@@ -474,16 +559,33 @@ export const Sprint14LogisticsPanel: React.FC = () => {
           </div>
 
           <div className="space-y-2">
-            <h4 className="text-xs font-extrabold text-slate-700 uppercase">Evaluación Periódica Proveedores (OTIF / Calidad)</h4>
-            <div className="grid grid-cols-4 gap-2">
-              <input value={evSupplier} placeholder="Proveedor" onChange={(e) => setEvSupplier(e.target.value)} className="px-2 py-1.5 rounded-xl border border-slate-200 text-xs" />
-              <input type="number" value={evOtif || ''} placeholder="OTIF %" onChange={(e) => setEvOtif(Number(e.target.value) || 0)} className="px-2 py-1.5 rounded-xl border border-slate-200 text-xs" />
-              <input type="number" value={evQual || ''} placeholder="Calidad 1-5" onChange={(e) => setEvQual(Number(e.target.value) || 0)} className="px-2 py-1.5 rounded-xl border border-slate-200 text-xs" />
-              <button type="button" onClick={handleAddEval} className="px-2 py-1.5 bg-[#0B1E38] text-white rounded-xl text-xs font-bold cursor-pointer">Evaluar</button>
+            <h4 className="text-xs font-extrabold text-[#F8FAFC] uppercase">Evaluación Periódica Proveedores (OTIF / Calidad)</h4>
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 items-end">
+              <div>
+                <CreatableSelect
+                  label="Proveedor"
+                  value={evSupplier}
+                  onChange={(val) => setEvSupplier(val)}
+                  options={partners
+                    .filter((p) => p.type === 'supplier' || p.type === 'both')
+                    .map((p) => ({ value: p.name, label: p.nit ? `${p.nit} — ${p.name}` : p.name }))}
+                  placeholder="Seleccionar proveedor..."
+                  allowCreate={false}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[#94A3B8] mb-1">OTIF (%)</label>
+                <input type="number" value={evOtif || ''} placeholder="0" onChange={(e) => setEvOtif(Number(e.target.value) || 0)} className="w-full px-2 py-1.5 rounded-xl bg-[#161920] text-[#F8FAFC] text-xs" />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[#94A3B8] mb-1 whitespace-nowrap">Calificación (1–5)</label>
+                <input type="number" min="1" max="5" value={evQual || ''} placeholder="5" onChange={(e) => setEvQual(Number(e.target.value) || 0)} className="w-full px-2 py-1.5 rounded-xl bg-[#161920] text-[#F8FAFC] text-xs" />
+              </div>
+              <button type="button" onClick={handleAddEval} className="px-3 py-1.5 bg-[#F97316] text-white rounded-xl text-xs font-bold cursor-pointer">Evaluar</button>
             </div>
             {evals.map((e) => (
-              <div key={e.id} className="p-2.5 rounded-xl border border-slate-200 text-xs flex justify-between">
-                <span className="font-bold text-slate-800">{e.supplierName}</span>
+              <div key={e.id} className="p-2.5 rounded-xl   text-xs flex justify-between">
+                <span className="font-bold text-[#F8FAFC]">{e.supplierName}</span>
                 <span className="font-bold text-[#00668F]">OTIF: {e.otifPct}% | Calidad: {e.qualityScore}/5</span>
               </div>
             ))}

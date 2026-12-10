@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   FolderKanban,
   Plus,
@@ -28,6 +28,25 @@ import { TabAsistentesCapacitacion } from './components/tabs/TabAsistentesCapaci
 import { TabCuadrilla } from './components/tabs/TabCuadrilla';
 import { INTECKNO_PORTFOLIO } from '../../core/config/portfolioCatalog';
 import { formatCOP, getStoredTRM } from '../../core/services/trmService';
+
+export const formatProjectStatus = (status?: string): string => {
+  switch (String(status || '').trim().toLowerCase()) {
+    case 'planificacion':
+    case 'kickoff':
+      return 'Inicio (Kickoff)';
+    case 'en_ejecucion':
+    case 'ejecucion':
+      return 'En ejecución';
+    case 'pausado':
+    case 'suspendido':
+      return 'En pausa';
+    case 'completado':
+    case 'cerrado':
+      return 'Cerrado';
+    default:
+      return status ? String(status) : 'Inicio (Kickoff)';
+  }
+};
 import { calculateProjectFinancials } from '../../core/services/projectFinancialEngine';
 import { computeTaskTimesheetHours } from '../../core/services/wbsCpmEngine';
 import { CreatableSelect } from '../../components/common/CreatableSelect';
@@ -100,11 +119,16 @@ export const ProjectsModule: React.FC<ProjectsModuleProps> = ({ initialView }) =
     }
   }, [initialView]);
 
+  // Sincronización del Proyecto Seleccionado con window.history y URL
+  const isNavigatingProjectHistoryRef = useRef(false);
+
   useEffect(() => {
+    // Si viene por acción de contexto interna
     if (navigationContext && (navigationContext.targetModule === 'proyectos' || navigationContext.targetModule === 'projects')) {
       if (navigationContext.action === 'view_project') {
         const pid = navigationContext.data?.projectId;
         if (pid) {
+          isNavigatingProjectHistoryRef.current = true;
           setSelectedProjectId(pid);
           if (navigationContext.data?.tab) {
             const tabMap: Record<string, InternalTab> = {
@@ -121,9 +145,50 @@ export const ProjectsModule: React.FC<ProjectsModuleProps> = ({ initialView }) =
           }
           clearNavigationContext();
         }
+      } else if (navigationContext.action === 'close_project') {
+        setSelectedProjectId(null);
+        clearNavigationContext();
       }
     }
   }, [navigationContext, clearNavigationContext]);
+
+  // Actualizar la URL / History cuando se entra o sale de un proyecto
+  const handleSelectProject = (projectId: string | null, tab?: InternalTab) => {
+    setSelectedProjectId(projectId);
+    if (tab) setActiveTab(tab);
+
+    const params = new URLSearchParams(window.location.search);
+    params.set('area', 'operaciones');
+    params.set('module', 'proyectos');
+
+    if (projectId) {
+      params.set('projectId', projectId);
+      if (tab) params.set('tab', tab);
+      const nextUrl = `${window.location.pathname}?${params.toString()}`;
+      window.history.pushState(
+        {
+          area: 'operaciones',
+          module: 'proyectos',
+          projectId,
+          tab: tab || activeTab,
+        },
+        '',
+        nextUrl
+      );
+    } else {
+      params.delete('projectId');
+      params.delete('tab');
+      const nextUrl = `${window.location.pathname}?${params.toString()}`;
+      window.history.pushState(
+        {
+          area: 'operaciones',
+          module: 'proyectos',
+        },
+        '',
+        nextUrl
+      );
+    }
+  };
 
   // Filters
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -249,7 +314,7 @@ export const ProjectsModule: React.FC<ProjectsModuleProps> = ({ initialView }) =
           projectCategory={projectCategory}
           projectTasks={projectTasks}
           getStatusBadge={getStatusBadge}
-          onBack={() => setSelectedProjectId(null)}
+          onBack={() => handleSelectProject(null)}
           onUpdateProject={handleUpdateCurrentProject}
           onEditProject={() => setEditingProject(selectedProject)}
           onOpenDetail={() => setDetailProject(selectedProject)}
@@ -267,21 +332,24 @@ export const ProjectsModule: React.FC<ProjectsModuleProps> = ({ initialView }) =
 
 
         {/* Dynamic Internal Tabs Navigation */}
-        <div className="flex items-center gap-1.5 border-b border-slate-200 dark:border-slate-800 overflow-x-auto no-scrollbar pb-2">
-          {visibleTabs.map(tab => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center gap-2 px-3.5 py-2 text-xs font-bold rounded-2xl whitespace-nowrap transition-all shadow-xs cursor-pointer ${
-                currentTab === tab.id
-                  ? 'bg-gradient-to-r from-[#0284C7] to-[#035388] text-white shadow-md'
-                  : 'bg-slate-100 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 hover:text-slate-900'
-              }`}
-            >
-              {tab.icon}
-              <span>{tab.label}</span>
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center justify-start gap-2 w-full pb-2">
+          {visibleTabs.map(tab => {
+            const isTabActive = currentTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`flex items-center gap-2 px-4 py-2.5 text-xs font-semibold rounded-full whitespace-nowrap transition-all cursor-pointer border-none ${
+                  isTabActive
+                    ? 'bg-[#19679E] text-white font-bold'
+                    : 'bg-[#262930] text-[#9CA3AF] hover:bg-[#31353F] hover:text-[#F3F4F6]'
+                }`}
+              >
+                {tab.icon}
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
         </div>
 
         {/* Tab Content Display */}
@@ -391,13 +459,13 @@ export const ProjectsModule: React.FC<ProjectsModuleProps> = ({ initialView }) =
 
         <div className="flex items-center gap-2">
           {/* Mode Switcher */}
-          <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700">
+          <div className="flex items-center bg-[rgba(15,23,42,0.12)] p-1 rounded-2xl border-none">
             <button
               onClick={() => setViewMode('table')}
-              className={`p-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer border-none ${
                 viewMode === 'table'
-                  ? 'bg-white dark:bg-slate-900 text-[#00668F] shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                  ? 'bg-[#111827] text-[#E7FA70] font-bold'
+                  : 'text-[#475569] hover:text-[#0F172A]'
               }`}
               title="Vista de Tabla"
             >
@@ -406,10 +474,10 @@ export const ProjectsModule: React.FC<ProjectsModuleProps> = ({ initialView }) =
             </button>
             <button
               onClick={() => setViewMode('kanban')}
-              className={`p-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer border-none ${
                 viewMode === 'kanban'
-                  ? 'bg-white dark:bg-slate-900 text-[#00668F] shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                  ? 'bg-[#111827] text-[#E7FA70] font-bold'
+                  : 'text-[#475569] hover:text-[#0F172A]'
               }`}
               title="Vista Kanban"
             >
@@ -418,10 +486,10 @@ export const ProjectsModule: React.FC<ProjectsModuleProps> = ({ initialView }) =
             </button>
             <button
               onClick={() => setViewMode('gantt')}
-              className={`p-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer border-none ${
                 viewMode === 'gantt'
-                  ? 'bg-white dark:bg-slate-900 text-[#00668F] shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                  ? 'bg-[#111827] text-[#E7FA70] font-bold'
+                  : 'text-[#475569] hover:text-[#0F172A]'
               }`}
               title="Vista Cronograma de Actividades"
             >
@@ -432,18 +500,18 @@ export const ProjectsModule: React.FC<ProjectsModuleProps> = ({ initialView }) =
 
           <button
             onClick={() => setIsTemplateManagerOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 rounded-xl transition-colors shadow-2xs cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#1E3A8A] bg-[rgba(37,99,235,0.14)] hover:bg-[rgba(37,99,235,0.22)] rounded-2xl transition-colors cursor-pointer border-none"
             title="Gestionar plantillas WBS oficiales (Ver, Editar, Duplicar)"
           >
-            <FolderKanban className="w-4 h-4 text-[#00668F]" />
+            <FolderKanban className="w-4 h-4 text-[#1E3A8A]" />
             <span className="hidden sm:inline">Plantillas WBS</span>
           </button>
 
           <button
             onClick={() => setShowCreateModal(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#00668F] hover:bg-[#005273] rounded-xl transition-colors shadow-sm cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-[#E7FA70] bg-[#111827] hover:bg-[#1E293B] rounded-2xl transition-all cursor-pointer border-none"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-4 h-4 text-[#E7FA70]" />
             <span>Nuevo Proyecto STC</span>
           </button>
         </div>
@@ -459,7 +527,7 @@ export const ProjectsModule: React.FC<ProjectsModuleProps> = ({ initialView }) =
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Buscar código, nombre o cliente..."
-            className="w-full pl-9 pr-3 py-2 text-xs border rounded-lg border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-[#00668F]"
+            className="w-full pl-9 pr-3 py-2 text-xs rounded-xl bg-[#323846] hover:bg-[#3A4152] text-white placeholder-neutral-400 focus:outline-none"
           />
         </div>
 
@@ -496,7 +564,7 @@ export const ProjectsModule: React.FC<ProjectsModuleProps> = ({ initialView }) =
             placeholder="Filtrar por estado..."
             allowCustomText={false}
             
-            inputClassName="text-xs px-3 py-2 border rounded-lg border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200"
+            inputClassName="text-xs px-3 py-2 rounded-xl bg-[#323846] text-white"
           />
         </div>
 
@@ -509,7 +577,7 @@ export const ProjectsModule: React.FC<ProjectsModuleProps> = ({ initialView }) =
             placeholder="Filtrar por responsable..."
             allowCustomText={false}
             
-            inputClassName="text-xs px-3 py-2 border rounded-lg border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200"
+            inputClassName="text-xs px-3 py-2 rounded-xl bg-[#323846] text-white"
           />
         </div>
 
@@ -522,7 +590,7 @@ export const ProjectsModule: React.FC<ProjectsModuleProps> = ({ initialView }) =
             placeholder="Filtrar por cliente..."
             allowCustomText={false}
             
-            inputClassName="text-xs px-3 py-2 border rounded-lg border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200"
+            inputClassName="text-xs px-3 py-2 rounded-xl bg-[#323846] text-white"
           />
         </div>
 
@@ -535,7 +603,7 @@ export const ProjectsModule: React.FC<ProjectsModuleProps> = ({ initialView }) =
             placeholder="Filtrar por país..."
             allowCustomText={false}
             
-            inputClassName="text-xs px-3 py-2 border rounded-lg border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200"
+            inputClassName="text-xs px-3 py-2 rounded-xl bg-[#323846] text-white"
           />
         </div>
       </div>
@@ -567,8 +635,7 @@ export const ProjectsModule: React.FC<ProjectsModuleProps> = ({ initialView }) =
           getStatusBadge={getStatusBadge}
           onSelectProject={(projectId, initialTab) => {
             setDetailProject(null);
-            setSelectedProjectId(projectId);
-            if (initialTab) setActiveTab(initialTab as InternalTab);
+            handleSelectProject(projectId, initialTab as InternalTab | undefined);
           }}
           onUpdateProjectStatus={(projectId, status) => updateProject(projectId, { status })}
           onDeleteProject={(proj) => setProjectToDelete(proj)}
@@ -576,15 +643,14 @@ export const ProjectsModule: React.FC<ProjectsModuleProps> = ({ initialView }) =
       ) : viewMode === 'kanban' ? (
         <ProjectsKanbanView
           filteredProjects={filteredProjects}
-          onSelectProject={(projectId) => setSelectedProjectId(projectId)}
+          onSelectProject={(projectId) => handleSelectProject(projectId)}
           onDeleteProject={(proj) => setProjectToDelete(proj)}
         />
       ) : (
         <ProjectsGanttView
           filteredProjects={filteredProjects}
           onOpenProjectWbs={(projectId) => {
-            setSelectedProjectId(projectId);
-            setActiveTab('wbs');
+            handleSelectProject(projectId, 'wbs');
           }}
         />
       )}

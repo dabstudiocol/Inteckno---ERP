@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { Users, Plus, X } from 'lucide-react';
+import { CreatableSelect } from '../../../components/common/CreatableSelect';
+import { useErp } from '../../../core/storage/erpStore';
 
 export interface NewContactFormState {
   name: string;
@@ -42,8 +44,31 @@ export const NewContactModal: React.FC<NewContactModalProps> = ({
   onSubmit,
 }) => {
   const [newContactTagInput, setNewContactTagInput] = useState('');
+  const [formError, setFormError] = useState('');
+
+  const { partners } = useErp();
 
   if (!isOpen) return null;
+
+  const handleFormSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const tipo = (contactForm as any).tipo || 'cliente';
+    const trimmedName = (contactForm.name || '').trim();
+    const trimmedCompany = (contactForm.company || '').trim();
+
+    if (tipo === 'persona') {
+      if (!trimmedName) {
+        setFormError('Por favor ingresa el Nombre Completo.');
+        return;
+      }
+    } else if (!trimmedCompany && !trimmedName) {
+      setFormError('Por favor ingresa la Empresa / Operador o el Nombre Completo.');
+      return;
+    }
+
+    setFormError('');
+    onSubmit(e);
+  };
 
   const handleAddTag = (tagToAdd?: string) => {
     const tag = (tagToAdd || newContactTagInput).trim();
@@ -80,8 +105,26 @@ export const NewContactModal: React.FC<NewContactModalProps> = ({
           </button>
         </div>
 
-        <form onSubmit={onSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+        <form onSubmit={handleFormSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
           <div className="p-4 sm:p-5 overflow-y-auto flex-1 space-y-3">
+            <div>
+              <CreatableSelect
+                label="Tipo de Tercero"
+                value={(contactForm as any).tipo || 'cliente'}
+                onChange={(val) => setContactForm({ ...contactForm, tipo: val } as any)}
+                options={[
+                  { id: 'cliente', name: 'Cliente' },
+                  { id: 'proveedor', name: 'Proveedor' },
+                  { id: 'ambos', name: 'Cliente y Proveedor' },
+                  { id: 'aliado', name: 'Aliado / Contratista' },
+                  { id: 'persona', name: 'Persona' },
+                ]}
+                placeholder="Seleccionar tipo..."
+                allowCustomText={false}
+                inputClassName="bg-[#323846]"
+              />
+            </div>
+
             <div>
               <label className="block text-xs font-bold text-gray-700 mb-1">Nombre Completo</label>
               <input
@@ -95,14 +138,42 @@ export const NewContactModal: React.FC<NewContactModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">Empresa / Operador</label>
-              <input
-                type="text"
-                required
-                placeholder="Ej: Metrocable Medellín / Cablebús CDMX"
+              <CreatableSelect
+                label="Empresa / Operador"
                 value={contactForm.company}
-                onChange={(e) => setContactForm({ ...contactForm, company: e.target.value })}
-                className="w-full text-xs p-2.5 rounded-xl border border-gray-300 focus:outline-hidden focus:border-[#00668F]"
+                onChange={(val) => {
+                  const matched = (partners || []).find(
+                    (p: any) =>
+                      p.tipo !== 'persona' &&
+                      (p.id === val || String(p.nombre || p.razonSocial || p.name || '').toLowerCase() === (val || '').toLowerCase())
+                  ) as any;
+                  if (matched) {
+                    const companyName = matched.nombre || matched.razonSocial || matched.name || val;
+                    setContactForm({
+                      ...contactForm,
+                      company: companyName,
+                      empresaVinculadaId: matched.id,
+                      empresaVinculadaNombre: companyName,
+                    } as any);
+                  } else {
+                    setContactForm({
+                      ...contactForm,
+                      company: val,
+                      empresaVinculadaId: '',
+                      empresaVinculadaNombre: '',
+                    } as any);
+                  }
+                }}
+                options={(partners || [])
+                  .filter((p: any) => p.tipo !== 'persona')
+                  .map((p: any) => ({
+                    id: p.id,
+                    name: String(p.nombre || p.razonSocial || p.name || p.id).trim(),
+                    code: p.nit || p.taxId || undefined,
+                  }))}
+                placeholder="Seleccionar o escribir empresa..."
+                allowCustomText={true}
+                inputClassName="bg-[#323846]"
               />
             </div>
 
@@ -188,7 +259,7 @@ export const NewContactModal: React.FC<NewContactModalProps> = ({
 
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <label className="block text-xs font-extrabold text-[#050C1A]">Etiquetas del Contacto</label>
+                <label className="block text-xs font-semibold text-neutral-200">Etiquetas del Contacto</label>
                 {contactForm.tags.length > 0 && (
                   <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-[#E0F2FE] text-[#0369A1]">
                     {contactForm.tags.length} asignada(s)
@@ -242,7 +313,7 @@ export const NewContactModal: React.FC<NewContactModalProps> = ({
               )}
 
               <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                <span className="text-[10.5px] text-[#334155] font-extrabold">Añadir rápido:</span>
+                <span className="text-xs text-neutral-300 font-medium">Añadir rápido:</span>
                 {SUGGESTED_CONTACT_TAGS.map((sug) => {
                   const isSelected = (contactForm.tags || []).includes(sug);
                   return (
@@ -250,10 +321,10 @@ export const NewContactModal: React.FC<NewContactModalProps> = ({
                       key={sug}
                       type="button"
                       onClick={() => (isSelected ? handleRemoveTag(sug) : handleAddTag(sug))}
-                      className={`text-[10.5px] px-2.5 py-1 rounded-full font-extrabold transition-all cursor-pointer ${
+                      className={`text-xs px-3 py-1.5 rounded-xl font-medium transition-colors cursor-pointer ${
                         isSelected
                           ? 'bg-[#0284C7] text-white'
-                          : 'bg-[#EBF2FA] hover:bg-[#0284C7] text-[#035388] hover:text-white'
+                          : 'bg-[#262B38] hover:bg-[#323846] text-neutral-200'
                       }`}
                     >
                       {isSelected ? `✓ ${sug}` : `+ ${sug}`}
@@ -264,17 +335,22 @@ export const NewContactModal: React.FC<NewContactModalProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2.5 px-5 py-3.5 bg-[#EBF2FA] shrink-0">
+          {formError && (
+            <p className="text-orange-400 text-xs font-medium px-5 pt-2 bg-[#161920]">
+              {formError}
+            </p>
+          )}
+          <div className="flex items-center justify-end gap-3 px-5 py-4 bg-[#161920] shrink-0">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2.5 text-xs font-extrabold text-[#050C1A] bg-white hover:bg-rose-600 hover:text-white rounded-2xl transition-all cursor-pointer"
+              className="px-5 py-2.5 text-xs font-medium text-neutral-200 bg-[#262B38] hover:bg-[#323846] rounded-xl transition-colors cursor-pointer"
             >
               Cancelar
             </button>
             <button
               type="submit"
-              className="px-5 py-2.5 text-xs font-black bg-[#0284C7] hover:bg-[#0369A1] text-white rounded-2xl transition-all cursor-pointer"
+              className="px-5 py-2.5 text-xs font-semibold bg-[#0284C7] hover:bg-[#0369A1] text-white rounded-xl transition-colors cursor-pointer"
             >
               Guardar Contacto
             </button>

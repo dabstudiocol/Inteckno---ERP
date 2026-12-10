@@ -20,46 +20,67 @@ import {
   writeBatch,
   Unsubscribe,
 } from 'firebase/firestore';
-import { getFirebaseDb } from './firebaseClient';
+import {
+  getFirebaseDb,
+  reportSnapshotSyncMeta,
+  clearSnapshotSyncMeta,
+} from './firebaseClient';
 import { createSystemBackup } from './backupService';
+import { stripUndefinedDeep } from './firestoreClient';
+import {
+  COLECCIONES_V3,
+  SUBCOLECCIONES_PROYECTO_V3,
+  oportunidadFromFirestore,
+  oportunidadToFirestore,
+  terceroFromFirestore,
+  terceroToFirestore,
+  presupuestoApuFromFirestore,
+  presupuestoApuToFirestore,
+  propuestaFromFirestore,
+  propuestaToFirestore,
+  contratoFromFirestore,
+  contratoToFirestore,
+  proyectoFromFirestore,
+  proyectoToFirestore,
+} from './spanishSchemaV3';
 
 export const GRANULAR_COLLECTIONS = {
   // Proyectos & Finanzas
-  projects: 'projects',
+  projects: COLECCIONES_V3.proyectos,
   tasks: 'tasks',
   milestones: 'milestones',
   // Abastecimiento & Inventario Unificado
-  purchaseOrders: 'purchase_orders',
-  requisitions: 'requisitions',
+  purchaseOrders: COLECCIONES_V3.ordenesCompra,
+  requisitions: COLECCIONES_V3.requisiciones,
   equipment: 'equipment',
-  partners: 'clients_suppliers',
-  inventoryWriteOffs: 'inventory_writeoffs',
-  products: 'erp_products',
-  kardex: 'erp_kardex',
+  partners: COLECCIONES_V3.terceros,
+  inventoryWriteOffs: 'bajas_inventario',
+  products: COLECCIONES_V3.productos,
+  kardex: COLECCIONES_V3.movimientosKardex,
   // Operaciones de Campo & EAM
-  timesheets: 'timesheets',
+  timesheets: COLECCIONES_V3.registroHoras,
   expenses: 'expenses',
   ddrs: 'ddrs',
-  remissions: 'remissions',
+  remissions: COLECCIONES_V3.remisiones,
   workOrders: 'work_orders',
   // Talento Humano & HSEQ
-  employees: 'employees',
+  employees: COLECCIONES_V3.colaboradores,
   novelties: 'novelties',
-  sstInspections: 'sst_inspections',
-  jobPositions: 'job_positions',
+  sstInspections: COLECCIONES_V3.inspeccionesSst,
+  jobPositions: COLECCIONES_V3.cargos,
   candidates: 'candidates',
   payrollRuns: 'payroll_runs',
   contractSettlements: 'contract_settlements',
   internationalAssignments: 'international_assignments',
   // Comercial & Internacional
-  opportunities: 'opportunities',
-  contacts: 'contacts',
+  opportunities: COLECCIONES_V3.oportunidades,
+  contacts: COLECCIONES_V3.terceros,
   leads: 'leads',
   // Productividad & EDMS
-  todos: 'todos',
+  todos: COLECCIONES_V3.tareasPendientes,
   calendarEvents: 'calendar_events',
   documents: 'documents',
-  documentFolders: 'document_folders',
+  documentFolders: 'carpetas_documentos',
   chatGroups: 'chat_groups',
   // Fiscal DIAN
   dianInvoices: 'dian_invoices',
@@ -67,14 +88,23 @@ export const GRANULAR_COLLECTIONS = {
   dianPayroll: 'dian_payroll',
   // Sistema & Transaccional
   counters: 'counters',
-  erpConfig: 'erp_config',
-  erpSystem: 'erp_system',
+  erpConfig: COLECCIONES_V3.configuracionErp,
+  radarOpportunities: 'radar_opportunities',
+  inventoryReservations: 'reservas_inventario',
+  quotes: 'quotes',
+  bankTransactions: 'bank_transactions',
+  aiProposals: 'ai_proposals',
 } as const;
 
 export const PROJECT_SUBCOLLECTIONS = {
   deliverables: 'deliverables',
   trainingAttendees: 'training_attendees',
   wbsTasks: 'wbs_tasks',
+  costItems: SUBCOLECCIONES_PROYECTO_V3.partidasCosto,
+  changeOrders: SUBCOLECCIONES_PROYECTO_V3.otrosies,
+  ebomItems: SUBCOLECCIONES_PROYECTO_V3.listaMateriales,
+  engineeringRevisions: 'engineering_revisions',
+  risks: 'risks',
 } as const;
 
 // Caché de hashes por colección e ID para escrituras delta mínimas ($0 USD en ítems sin cambio)
@@ -83,7 +113,8 @@ const lastSyncedHashes: Record<string, Record<string, string>> = {};
 const lastCollectionSyncAt: Record<string, number> = {};
 
 function sanitizePayload<T extends Record<string, any>>(obj: T): Record<string, any> {
-  const clean = JSON.parse(JSON.stringify(obj)) as Record<string, any>;
+  const stripped = stripUndefinedDeep(obj);
+  const clean = JSON.parse(JSON.stringify(stripped)) as Record<string, any>;
   if ('password' in clean) delete clean.password;
   return clean;
 }
@@ -134,6 +165,107 @@ export async function loadGranularCollection<T extends { id?: string }>(
 /**
  * Suscripción en tiempo real a una colección granular de Cloud Firestore
  */
+async function consolidateLegacyTerceros(
+  db: NonNullable<ReturnType<typeof getFirebaseDb>>,
+  rawDocs: Array<{ id: string; data: Record<string, unknown> }>
+): Promise<void> {
+  const legacyDocs = rawDocs.filter((d) => d.id.startsWith('PARTNER-') || d.id.startsWith('CNT-'));
+  if (legacyDocs.length === 0) return;
+
+  try {
+    const groups = new Map<string, Array<{ id: string; data: Record<string, unknown> }>>();
+    for (const item of rawDocs) {
+      const emailKey = String(item.data.correo || item.data.contactoCorreo || item.data.email || '').trim().toLowerCase();
+      const phoneKey = String(item.data.telefono || item.data.contactoTelefono || item.data.phone || '').replace(/\D/g, '');
+      const nameKey = String(item.data.nombre || item.data.razonSocial || item.data.name || '').trim().toLowerCase();
+      const existingKey = Array.from(groups.keys()).find((k) => {
+        const groupItems = groups.get(k) || [];
+        return groupItems.some((g) => {
+          const gEmail = String(g.data.correo || g.data.contactoCorreo || g.data.email || '').trim().toLowerCase();
+          const gPhone = String(g.data.telefono || g.data.contactoTelefono || g.data.phone || '').replace(/\D/g, '');
+          const gName = String(g.data.nombre || g.data.razonSocial || g.data.name || '').trim().toLowerCase();
+          return (emailKey && gEmail && emailKey === gEmail) || (phoneKey && gPhone && phoneKey === gPhone) || (nameKey && gName && nameKey === gName);
+        });
+      });
+      const key = existingKey || nameKey || emailKey || item.id;
+      const bucket = groups.get(key) || [];
+      bucket.push(item);
+      groups.set(key, bucket);
+    }
+
+    const idRedirects = new Map<string, string>();
+
+    for (const [, group] of groups) {
+      const hasLegacy = group.some((g) => g.id.startsWith('PARTNER-') || g.id.startsWith('CNT-'));
+      if (!hasLegacy) continue;
+
+      const existingTer = group.find((g) => g.id.startsWith('TER-'));
+      const primaryLegacy = group.find((g) => g.id.startsWith('PARTNER-')) || group.find((g) => g.id.startsWith('CNT-')) || group[0];
+      const targetId = existingTer ? existingTer.id : `TER-${primaryLegacy.id.replace(/^(PARTNER-|CNT-)/i, '')}`;
+
+      const sortedGroup = [...group].sort((a, b) => (a.id.startsWith('TER-') ? -1 : b.id.startsWith('TER-') ? 1 : 0));
+      const merged: Record<string, any> = { id: targetId };
+      for (const g of sortedGroup) {
+        if (g.id !== targetId) idRedirects.set(g.id, targetId);
+        for (const [k, v] of Object.entries(g.data)) {
+          if (v !== undefined && v !== null && v !== '' && (!Array.isArray(v) || v.length > 0)) {
+            if (!merged[k] || (Array.isArray(merged[k]) && merged[k].length === 0)) {
+              merged[k] = v;
+            }
+          }
+        }
+      }
+      if (!existingTer) {
+        merged.id = targetId;
+        merged.codigo = targetId;
+        const cleanPayload = stripUndefinedDeep(terceroToFirestore(merged));
+        try {
+          await setDoc(doc(db, COLECCIONES_V3.terceros, targetId), cleanPayload, { merge: true });
+        } catch (err) {
+          console.error(`[GranularRepo] Error guardando tercero consolidado ${targetId}:`, err);
+        }
+      }
+
+      for (const g of sortedGroup) {
+        if (g.id !== targetId) {
+          try {
+            await deleteDoc(doc(db, COLECCIONES_V3.terceros, g.id));
+          } catch (err) {
+            console.error(`[GranularRepo] Error eliminando tercero legacy ${g.id}:`, err);
+          }
+        }
+      }
+    }
+
+    if (idRedirects.size > 0) {
+      try {
+        const oppsSnap = await getDocs(collection(db, COLECCIONES_V3.oportunidades));
+        for (const oDoc of oppsSnap.docs) {
+          const oData = oDoc.data() as Record<string, unknown>;
+          const oldTerceroId = String(oData.terceroId || oData.clientId || '');
+          const oldContactoId = String(oData.contactoId || oData.contactId || '');
+          const nextTerceroId = idRedirects.get(oldTerceroId) || idRedirects.get(oldContactoId);
+          if (nextTerceroId) {
+            await setDoc(
+              doc(db, COLECCIONES_V3.oportunidades, oDoc.id),
+              {
+                terceroId: nextTerceroId,
+                contactoId: nextTerceroId,
+                actualizadoEn: new Date().toISOString(),
+              },
+              { merge: true }
+            );
+          }
+        }
+      } catch (err) {
+        console.error('[GranularRepo] Error redirigiendo oportunidades legacy:', err);
+      }
+    }
+  } catch (err) {
+    console.error('[GranularRepo] Error consolidando terceros legacy con writeBatch:', err);
+  }
+}
+
 export function subscribeToGranularCollection<T extends { id?: string }>(
   collectionName: string,
   onUpdate: (items: T[], removedIds: string[]) => void,
@@ -143,13 +275,21 @@ export function subscribeToGranularCollection<T extends { id?: string }>(
   if (!db) return null;
   try {
     const colRef = collection(db, collectionName);
+    const cap = Math.max(1, Math.min(options?.maxDocs || 250, 1000));
     const q = options?.orderByField
-      ? query(colRef, orderBy(options.orderByField, 'desc'), limit(options.maxDocs || 1500))
-      : query(colRef, limit(options?.maxDocs || 1500));
+      ? query(colRef, orderBy(options.orderByField, 'desc'), limit(cap))
+      : query(colRef, limit(cap));
+    const sourceKey = `repo:${collectionName}`;
 
-    return onSnapshot(
+    const unsub = onSnapshot(
       q,
+      { includeMetadataChanges: true },
       (snap) => {
+        reportSnapshotSyncMeta(sourceKey, {
+          hasPendingWrites: snap.metadata.hasPendingWrites,
+          fromCache: snap.metadata.fromCache,
+        });
+
         // Evitar eco inmediato generado por este mismo cliente (<350ms)
         const lastWrite = lastCollectionSyncAt[collectionName] || 0;
         if (snap.metadata.hasPendingWrites && Date.now() - lastWrite < 1500) {
@@ -167,13 +307,32 @@ export function subscribeToGranularCollection<T extends { id?: string }>(
           }
         });
 
+        const rawDocsForConsolidation: Array<{ id: string; data: Record<string, unknown> }> = [];
         snap.forEach((d) => {
           const data = d.data() as T & { isDeleted?: boolean };
           if (!data || data.isDeleted) {
             removedIds.push(d.id);
             return;
           }
-          const normalized = { ...data, id: data.id || d.id } as T;
+          const baseNormalized = { ...data, id: data.id || d.id } as Record<string, unknown>;
+          if (collectionName === COLECCIONES_V3.terceros) {
+            rawDocsForConsolidation.push({ id: d.id, data: baseNormalized });
+          }
+          const normalized = (
+            collectionName === COLECCIONES_V3.oportunidades
+              ? oportunidadFromFirestore(d.id, baseNormalized)
+              : collectionName === COLECCIONES_V3.terceros
+                ? terceroFromFirestore(d.id, baseNormalized)
+                : collectionName === COLECCIONES_V3.presupuestosApu
+                  ? presupuestoApuFromFirestore(d.id, baseNormalized)
+                  : collectionName === COLECCIONES_V3.propuestasComerciales
+                    ? propuestaFromFirestore(d.id, baseNormalized)
+                    : collectionName === COLECCIONES_V3.contratos
+                      ? contratoFromFirestore(d.id, baseNormalized)
+                      : collectionName === COLECCIONES_V3.proyectos
+                        ? proyectoFromFirestore(d.id, baseNormalized)
+                        : baseNormalized
+          ) as T;
           if ('password' in (normalized as any)) delete (normalized as any).password;
           items.push(normalized);
           try {
@@ -181,15 +340,28 @@ export function subscribeToGranularCollection<T extends { id?: string }>(
           } catch {}
         });
 
+        if (rawDocsForConsolidation.length > 0) {
+          void consolidateLegacyTerceros(db, rawDocsForConsolidation);
+        }
+
+        const emittedItems =
+          collectionName === COLECCIONES_V3.terceros && items.some((it: any) => String(it.id || '').startsWith('TER-'))
+            ? items.filter((it: any) => !String(it.id || '').startsWith('CNT-') && !String(it.id || '').startsWith('PARTNER-'))
+            : items;
+
         lastSyncedHashes[collectionName] = hashBucket;
-        if (items.length > 0 || removedIds.length > 0) {
-          onUpdate(items, removedIds);
+        if (snap.empty || emittedItems.length > 0 || removedIds.length > 0) {
+          onUpdate(emittedItems, removedIds);
         }
       },
       (err) => {
         console.warn(`[GranularRepo] Error listener ${collectionName}:`, err);
       }
     );
+    return () => {
+      unsub();
+      clearSnapshotSyncMeta(sourceKey);
+    };
   } catch (err) {
     console.warn(`[GranularRepo] Error suscribiendo ${collectionName}:`, err);
     return null;
@@ -218,13 +390,30 @@ export async function syncGranularCollection<T extends { id: string; _version?: 
 
     for (const item of items) {
       if (!item?.id) continue;
+      if (collectionName === COLECCIONES_V3.terceros && (item.id.startsWith('CNT-') || item.id.startsWith('PARTNER-'))) {
+        continue;
+      }
       const clean = sanitizePayload(item);
       const serialized = JSON.stringify(clean);
       if (prevHashes[item.id] === serialized) {
         continue;
       }
+      const v3Payload =
+        collectionName === COLECCIONES_V3.oportunidades
+          ? oportunidadToFirestore(clean)
+          : collectionName === COLECCIONES_V3.terceros
+            ? terceroToFirestore(clean)
+            : collectionName === COLECCIONES_V3.presupuestosApu
+              ? presupuestoApuToFirestore(clean)
+              : collectionName === COLECCIONES_V3.propuestasComerciales
+                ? propuestaToFirestore(clean)
+                : collectionName === COLECCIONES_V3.contratos
+                  ? contratoToFirestore(clean)
+                  : collectionName === COLECCIONES_V3.proyectos
+                    ? proyectoToFirestore(clean)
+                    : clean;
       const nextPayload = {
-        ...clean,
+        ...v3Payload,
         _version: (typeof clean._version === 'number' ? clean._version : 0) + 1,
         _updatedAt: new Date().toISOString(),
         _updatedBy: userId || 'system',
@@ -702,7 +891,7 @@ export async function migrateLegacyMegaDocsToGranular(actorId = 'system'): Promi
     counts.jobPositions = await writeBatchItems(GRANULAR_COLLECTIONS.jobPositions, hData.jobPositions || [], actorId);
     counts.candidates = await writeBatchItems(GRANULAR_COLLECTIONS.candidates, hData.candidates || [], actorId);
 
-    counts.opportunities = await writeBatchItems(GRANULAR_COLLECTIONS.opportunities, cData.opportunities || [], actorId);
+    counts.opportunities = 0;
     counts.contacts = await writeBatchItems(GRANULAR_COLLECTIONS.contacts, cData.contacts || [], actorId);
     counts.leads = await writeBatchItems(GRANULAR_COLLECTIONS.leads, cData.leads || [], actorId);
 
@@ -713,7 +902,7 @@ export async function migrateLegacyMegaDocsToGranular(actorId = 'system'): Promi
 
     if (delSnap && delSnap.exists() && Array.isArray(delSnap.data()?.deletedIds)) {
       await setDoc(
-        doc(db, GRANULAR_COLLECTIONS.erpSystem, 'deleted_registry'),
+        doc(db, GRANULAR_COLLECTIONS.erpConfig, 'deleted_registry'),
         {
           id: 'deleted_registry',
           deletedIds: delSnap.data()!.deletedIds,

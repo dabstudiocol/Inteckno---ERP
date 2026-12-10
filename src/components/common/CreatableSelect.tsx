@@ -27,6 +27,7 @@ interface CreatableSelectProps {
   required?: boolean;
   helpText?: string;
   isClearable?: boolean;
+  compact?: boolean;
   menuPlacement?: 'bottom' | 'top' | 'auto';
   onOpenConfig?: () => void;
 }
@@ -47,6 +48,7 @@ export const CreatableSelect: React.FC<CreatableSelectProps> = ({
   required = false,
   helpText,
   isClearable = true,
+  compact = false,
   menuPlacement = 'auto',
   onOpenConfig,
 }) => {
@@ -221,8 +223,19 @@ export const CreatableSelect: React.FC<CreatableSelectProps> = ({
         </label>
       )}
 
-      {/* Input de búsqueda / escritura interactiva */}
-      <div className="relative flex items-center">
+      {/* Input de búsqueda / escritura interactiva con layout flex unificado sin solapamientos */}
+      <div
+        className={`flex items-center justify-between gap-1.5 w-full min-h-[44px] rounded-xl bg-[#323846] hover:bg-[#3A4152] transition-all px-3.5 py-1 text-white border-none ${
+          disabled ? 'opacity-60 cursor-not-allowed' : 'cursor-text'
+        } ${inputClassName}`}
+        onClick={() => {
+          if (!disabled) {
+            setSearchTerm(displayLabel);
+            setIsOpen(true);
+            inputRef.current?.focus();
+          }
+        }}
+      >
         <input
           ref={inputRef}
           type="text"
@@ -240,13 +253,12 @@ export const CreatableSelect: React.FC<CreatableSelectProps> = ({
             setIsOpen(true);
           }}
           placeholder={placeholder}
-          className={`w-full py-2 pl-3 !pr-12 rounded-xl bg-[#EBF2FA] text-[#0F172A] text-xs font-bold focus:bg-[#DCEBFA] focus:outline-hidden transition-all truncate ${
-            disabled ? 'opacity-60 cursor-not-allowed' : 'cursor-text'
-          } ${inputClassName}`}
+          className="login-capsule-input flex-1 min-w-0 h-full !bg-transparent text-[#F3F4F6] text-xs font-semibold placeholder:text-[#6E7480] focus:outline-none border-none p-0 truncate cursor-text"
         />
 
-        <div className="absolute right-1.5 flex items-center gap-0.5 z-10">
-          {(displayLabel || searchTerm) && !disabled && isClearable && (
+        {/* Grupo de controles a la derecha siempre en flex shrink-0 para evitar cualquier solapamiento */}
+        <div className="flex items-center gap-1.5 shrink-0 select-none">
+          {(displayLabel || searchTerm) && !disabled && isClearable && !compact && (
             <button
               type="button"
               onMouseDown={(e) => {
@@ -262,16 +274,17 @@ export const CreatableSelect: React.FC<CreatableSelectProps> = ({
                 inputRef.current?.focus();
               }}
               title="Limpiar y ver todas las opciones"
-              className="w-5 h-5 rounded-full flex items-center justify-center shrink-0 aspect-square text-[#475569] hover:text-white hover:bg-rose-600 transition-colors cursor-pointer"
+              className="w-5 h-5 rounded-full flex items-center justify-center shrink-0 bg-[rgba(239,68,68,0.16)] text-[#F87171] hover:bg-[rgba(239,68,68,0.25)] transition-colors cursor-pointer border-none"
             >
-              <X size={12} />
+              <X size={11} />
             </button>
           )}
 
           <button
             type="button"
             disabled={disabled}
-            onClick={() => {
+            onClick={(e) => {
+              e.stopPropagation();
               if (isOpen) {
                 setIsOpen(false);
               } else {
@@ -280,10 +293,10 @@ export const CreatableSelect: React.FC<CreatableSelectProps> = ({
                 inputRef.current?.focus();
               }
             }}
-            className="p-1 rounded-md text-[#0284C7] hover:text-white hover:bg-[#0284C7] transition-all duration-200 cursor-pointer"
+            className="w-4 h-4 text-[#93C5FD] hover:text-white transition-colors cursor-pointer shrink-0 border-none flex items-center justify-center"
           >
             <ChevronDown
-              size={13}
+              size={14}
               className={`transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}
             />
           </button>
@@ -302,7 +315,7 @@ export const CreatableSelect: React.FC<CreatableSelectProps> = ({
 
       {/* MENÚ DESPLEGABLE CON FILTRADO Y ESCRITURA LIBRE (Adaptable y Reactivo) */}
       {isOpen && !disabled && (
-        <div className={`absolute left-0 right-0 z-50 bg-[#08172B] text-white rounded-2xl p-2 space-y-1 max-h-64 overflow-y-auto scrollbar-thin w-full max-w-full whitespace-normal break-words animate-in fade-in-50 zoom-in-95 shadow-2xl border border-slate-700/50 ${
+        <div className={`absolute left-0 right-0 z-50 bg-[#1E2026] text-[#F3F4F6] rounded-2xl p-2 space-y-1 max-h-64 overflow-y-auto scrollbar-thin w-full max-w-full whitespace-normal break-words animate-in fade-in-50 zoom-in-95 border-none shadow-none ${
           dropdownPosition === 'top' ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
         }`}>
           {/* Indicador de escritura rápida */}

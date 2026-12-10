@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useErp } from '../../core/storage/erpStore';
 import { useModuleCatalog } from '../../core/services/moduleConfigService';
+import { resolveCatalogLabel } from '../../core/services/spanishSchemaV3';
 import { CreatableSelect } from '../../components/common/CreatableSelect';
 import { EntityCommentsPanel } from '../../components/common/EntityCommentsPanel';
 import { CRMContact, User as ErpUser } from '../../types';
@@ -59,49 +60,59 @@ export const ContactDetailModal: React.FC<ContactDetailModalProps> = ({
     'contactos' | 'ventas_compras' | 'facturacion' | 'notas' | 'dian'
   >('contactos');
 
-  const [formData, setFormData] = useState<CRMContact>({
-    ...contact,
-    name: contact.name || '',
-    company: contact.company || '',
-    role: contact.role || '',
-    stcSystem: contact.stcSystem || '',
-    email: contact.email || '',
-    phone: contact.phone || '',
-    country: contact.country || 'Colombia',
-    notes: contact.notes || '',
-    tags: contact.tags || [],
-    nit: contact.nit || '',
-    dunsId: contact.dunsId || '',
-    website: contact.website || '',
-    relatedContacts: contact.relatedContacts || [],
-    linkedContactIds: contact.linkedContactIds || [],
+  const buildHydratedForm = (c: any): CRMContact => ({
+    ...c,
+    name: c.contactoPrincipal || c.name || '',
+    company: c.nombre || c.razonSocial || c.company || '',
+    role: c.contactoCargo || c.role || '',
+    stcSystem: c.sistemaStc || c.stcSystem || c.tipoSistema || c.cableType || '',
+    email: c.correo || c.contactoCorreo || c.email || '',
+    phone: c.telefono || c.contactoTelefono || c.phone || '',
+    country: c.pais || c.country || 'Colombia',
+    notes: c.notasInternas || c.notes || '',
+    tags: c.etiquetas || c.tags || [],
+    nit: c.nit || c.taxId || '',
+    dunsId: c.duns || c.dunsId || '',
+    website: c.sitioWeb || c.website || '',
+    contactos: c.contactos ?? c.relatedContacts ?? [],
+    relatedContacts: c.contactos ?? c.relatedContacts ?? [],
+    linkedContactIds: c.aliadosVinculados || c.linkedContactIds || [],
     salesPurchases: {
-      assignedSalespersonId: contact.salesPurchases?.assignedSalespersonId || erpUsers?.[0]?.id || '',
-      assignedSalespersonName: contact.salesPurchases?.assignedSalespersonName || erpUsers?.[0]?.name || '',
-      priceListCurrency: contact.salesPurchases?.priceListCurrency || 'USD',
-      paymentTermsSales: contact.salesPurchases?.paymentTermsSales || '30 días',
-      paymentMethodSales: contact.salesPurchases?.paymentMethodSales || 'Transferencia Bancaria',
-      incoterm: contact.salesPurchases?.incoterm || 'DDP',
-      incotermLocation: contact.salesPurchases?.incotermLocation || '',
-      paymentTermsPurchases: contact.salesPurchases?.paymentTermsPurchases || '30 días',
-      paymentMethodPurchases: contact.salesPurchases?.paymentMethodPurchases || 'Transferencia Bancaria',
-      fiscalPosition: contact.salesPurchases?.fiscalPosition || 'Régimen Ordinario / Común',
-      internalReference: contact.salesPurchases?.internalReference || `REF-${contact.id}`,
-      industry: contact.salesPurchases?.industry || 'Transporte por Cable / STC',
+      assignedSalespersonId: c.vendedorAsignadoId || c.salesPurchases?.assignedSalespersonId || erpUsers?.[0]?.id || '',
+      assignedSalespersonName: c.vendedorAsignadoNombre || c.salesPurchases?.assignedSalespersonName || erpUsers?.[0]?.name || '',
+      priceListCurrency: c.monedaListaPrecios || c.salesPurchases?.priceListCurrency || 'USD ($ - Dólar Estadounidense)',
+      paymentTermsSales: c.condicionesPago || c.salesPurchases?.paymentTermsSales || '30 días',
+      paymentMethodSales: c.metodoPagoVentas || c.salesPurchases?.paymentMethodSales || 'Transferencia Bancaria Electrónica',
+      incoterm: c.incoterm || c.salesPurchases?.incoterm || 'DDP',
+      incotermLocation: c.ubicacionIncoterm || c.salesPurchases?.incotermLocation || '',
+      paymentTermsPurchases: c.condicionesPagoCompras || c.salesPurchases?.paymentTermsPurchases || '30 días fecha factura (30 F/F)',
+      paymentMethodPurchases: c.metodoPagoCompras || c.salesPurchases?.paymentMethodPurchases || 'Transferencia Bancaria Electrónica',
+      fiscalPosition: c.posicionFiscal || c.salesPurchases?.fiscalPosition || 'Régimen Ordinario / Común',
+      internalReference: c.referenciaInterna || c.salesPurchases?.internalReference || `REF-${c.id}`,
+      industry: c.industria || c.salesPurchases?.industry || 'Transporte por Cable / STC',
     },
     billing: {
-      bankAccounts: contact.billing?.bankAccounts || [],
-      qrCodePaymentUrl: contact.billing?.qrCodePaymentUrl || '',
-      routingId: contact.billing?.routingId || '',
+      bankAccounts: c.cuentasBancarias || c.billing?.bankAccounts || c.bankAccounts || [],
+      qrCodePaymentUrl: c.qrPagoUrl || c.billing?.qrCodePaymentUrl || c.paymentQrUrl || '',
+      routingId: c.swiftRoutingId || c.billing?.routingId || '',
     },
-    internalNotes: contact.internalNotes || contact.notes || '',
+    internalNotes: c.notasInternas || c.internalNotes || c.notes || '',
     dianBilling: {
-      responsibilities: contact.dianBilling?.responsibilities || ['O-13'],
-      fiscalRegime: contact.dianBilling?.fiscalRegime || 'IVA',
-      isLargeTaxpayer: contact.dianBilling?.isLargeTaxpayer ?? false,
-      commercialName: contact.dianBilling?.commercialName || contact.company || '',
+      responsibilities: Array.isArray(c.obligacionesDian) && c.obligacionesDian.length > 0
+        ? c.obligacionesDian
+        : (c.dianBilling?.responsibilities || ['O-13']),
+      fiscalRegime: c.regimenFiscal || c.dianBilling?.fiscalRegime || 'IVA',
+      isLargeTaxpayer: Boolean(c.granContribuyente ?? c.dianBilling?.isLargeTaxpayer),
+      commercialName: c.nombreComercialDian || c.dianBilling?.commercialName || c.nombre || c.company || '',
     },
   });
+
+  const [formData, setFormData] = useState<CRMContact>(() => buildHydratedForm(contact));
+
+  React.useEffect(() => {
+    setFormData(buildHydratedForm(contact));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [contact.id]);
 
   const [newTagInput, setNewTagInput] = useState('');
   const [isEnriching, setIsEnriching] = useState(false);
@@ -154,37 +165,97 @@ export const ContactDetailModal: React.FC<ContactDetailModalProps> = ({
   };
 
   const handleSave = () => {
-    onSave(formData);
+    const f = formData as any;
+    const isPersona = f.tipo === 'persona';
+    onSave({
+      ...f,
+      empresaVinculadaId: isPersona ? (f.empresaVinculadaId || '') : '',
+      empresaVinculadaNombre: isPersona ? (f.empresaVinculadaNombre || '') : '',
+      nombre: f.company || '',
+      razonSocial: f.company || '',
+      company: f.company || '',
+      contactoPrincipal: f.name || '',
+      name: f.name || '',
+      contactoCargo: f.role || '',
+      role: f.role || '',
+      sistemaStc: f.stcSystem || '',
+      stcSystem: f.stcSystem || '',
+      tipoSistema: f.stcSystem || '',
+      correo: f.email || '',
+      email: f.email || '',
+      telefono: f.phone || '',
+      phone: f.phone || '',
+      pais: f.country || 'Colombia',
+      country: f.country || 'Colombia',
+      nit: f.nit || '',
+      taxId: f.nit || '',
+      duns: f.dunsId || '',
+      sitioWeb: f.website || '',
+      website: f.website || '',
+      etiquetas: f.tags || [],
+      tags: f.tags || [],
+      contactos: f.contactos ?? f.relatedContacts ?? [],
+      relatedContacts: f.contactos ?? f.relatedContacts ?? [],
+      vendedorAsignadoId: f.vendedorAsignadoId || f.salesPurchases?.assignedSalespersonId || '',
+      vendedorAsignadoNombre: f.vendedorAsignadoNombre || f.salesPurchases?.assignedSalespersonName || '',
+      monedaListaPrecios: f.salesPurchases?.priceListCurrency || f.salesPurchases?.priceList || 'USD ($ - Dólar Estadounidense)',
+      condicionesPago: resolveCatalogLabel(f.salesPurchases?.paymentTermsSales || f.salesPurchases?.paymentTerms || '30 días', '30 días'),
+      metodoPagoVentas: resolveCatalogLabel(f.salesPurchases?.paymentMethodSales || f.salesPurchases?.paymentMethod || 'Transferencia Bancaria'),
+      incoterm: f.salesPurchases?.incoterm || 'DDP - Entregado Derechos Pagados',
+      ubicacionIncoterm: f.salesPurchases?.incotermLocation || '',
+      condicionesPagoCompras: resolveCatalogLabel(f.salesPurchases?.paymentTermsPurchases || f.salesPurchases?.purchasePaymentTerms || '30 días'),
+      metodoPagoCompras: resolveCatalogLabel(f.salesPurchases?.paymentMethodPurchases || f.salesPurchases?.purchasePaymentMethod || 'Transferencia Bancaria'),
+      posicionFiscal: f.salesPurchases?.fiscalPosition || 'Régimen Ordinario / Común',
+      referenciaInterna: f.salesPurchases?.internalReference || `REF-${f.id}`,
+      industria: f.salesPurchases?.industry || 'Transporte por Cable / STC',
+      cuentasBancarias: f.billing?.bankAccounts || f.bankAccounts || [],
+      bankAccounts: f.billing?.bankAccounts || f.bankAccounts || [],
+      qrPagoUrl: f.billing?.qrCodePaymentUrl || f.paymentQrUrl || '',
+      swiftRoutingId: f.billing?.routingId || f.swiftRoutingId || '',
+      aliadosVinculados: f.linkedContactIds || [],
+      notasInternas: f.internalNotes || '',
+      nombreComercialDian: f.dianBilling?.commercialName || f.company || '',
+      regimenFiscal: f.dianBilling?.fiscalRegime || 'IVA',
+      granContribuyente: Boolean(f.dianBilling?.isLargeTaxpayer),
+      obligacionesDian: f.dianBilling?.responsibilities || [],
+    } as any);
     onClose();
   };
 
   return (
-    <div className="bg-white rounded-2xl shadow-sm flex flex-col min-h-[600px] overflow-hidden">
-      <div className="bg-[#00668F] text-white px-6 py-4 shrink-0 flex items-center justify-between gap-4">
+    <div className="bg-[#161920] text-neutral-100 rounded-2xl flex flex-col min-h-[600px] overflow-hidden">
+      <div className="bg-[#161922] text-white px-6 py-5 shrink-0 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
           <button
             onClick={onClose}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-black/15 hover:bg-black/25 text-white text-xs font-bold transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#252B3B] hover:bg-[#2F364A] text-neutral-100 text-xs font-bold transition-colors cursor-pointer"
             title="Volver al Directorio"
           >
             <ArrowLeft size={16} />
             <span className="hidden sm:inline">Volver</span>
           </button>
-          <div className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center text-white shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-[#0284C7]/20 flex items-center justify-center text-[#38BDF8] shrink-0">
             <User size={20} />
           </div>
           <div className="min-w-0">
-            <span className="text-[10px] font-bold uppercase tracking-widest text-sky-200 block">
-              Ficha de Contacto
+            <span className="text-[10px] font-bold uppercase tracking-widest text-[#38BDF8] block">
+              Ficha de Tercero • {formData.id}
             </span>
             <h2 className="text-lg sm:text-xl font-bold text-white truncate">
-              {formData.name || formData.company || 'Nuevo Contacto'}
+              {(formData as any).tipo === 'persona'
+                ? (formData.name || formData.company || 'Nuevo Contacto')
+                : (formData.company || formData.name || 'Nuevo Contacto')}
             </h2>
-            {formData.company && (
-              <span className="text-xs text-sky-100 block truncate">
-                {formData.company} {formData.role ? `• ${formData.role}` : ''}
-              </span>
-            )}
+            <span className="text-xs text-sky-100 block truncate">
+              {(formData as any).tipo === 'persona'
+                ? (formData.company && formData.company.toLowerCase() !== (formData.name || '').toLowerCase()
+                    ? formData.company
+                    : '')
+                : (formData.name && formData.name.toLowerCase() !== (formData.company || '').toLowerCase()
+                    ? formData.name
+                    : '')}{' '}
+              {formData.role ? `• ${formData.role}` : ''}
+            </span>
           </div>
         </div>
 
@@ -354,9 +425,99 @@ export const ContactDetailModal: React.FC<ContactDetailModalProps> = ({
               moduleId="crm"
               catalogKey="countries"
               allowCustomText={true}
-              inputClassName="bg-white"
+              inputClassName="bg-[#323846]"
             />
           </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div>
+            <label className="block text-xs font-bold text-neutral-200 mb-1">
+              Tipo de Tercero
+            </label>
+            <CreatableSelect
+              value={(formData as any).tipo || 'cliente'}
+              onChange={(val) =>
+                setFormData({
+                  ...formData,
+                  tipo: val,
+                  ...(val !== 'persona' ? { empresaVinculadaId: '', empresaVinculadaNombre: '' } : {}),
+                } as any)
+              }
+              options={[
+                { id: 'cliente', name: 'Cliente' },
+                { id: 'proveedor', name: 'Proveedor' },
+                { id: 'ambos', name: 'Cliente y Proveedor' },
+                { id: 'aliado', name: 'Aliado / Contratista' },
+                { id: 'persona', name: 'Persona' },
+              ]}
+              placeholder="Tipo de tercero..."
+              allowCustomText={false}
+              inputClassName="bg-[#323846]"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-neutral-200 mb-1">
+              Ciudad
+            </label>
+            <input
+              type="text"
+              value={(formData as any).ciudad || ''}
+              onChange={(e) => setFormData({ ...formData, ciudad: e.target.value } as any)}
+              placeholder="Ej: Medellín / Envigado"
+              className="w-full text-xs p-2.5 h-11 rounded-xl bg-[#323846] text-white placeholder-neutral-400 focus:bg-[#3A4152] focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-neutral-200 mb-1">
+              Dirección Física
+            </label>
+            <input
+              type="text"
+              value={(formData as any).direccion || ''}
+              onChange={(e) => setFormData({ ...formData, direccion: e.target.value } as any)}
+              placeholder="Ej: Calle 44 # 46-001"
+              className="w-full text-xs p-2.5 h-11 rounded-xl bg-[#323846] text-white placeholder-neutral-400 focus:bg-[#3A4152] focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-neutral-200 mb-1">
+              Criticidad Operativa
+            </label>
+            <CreatableSelect
+              value={(formData as any).criticidad || 'media'}
+              onChange={(val) => setFormData({ ...formData, criticidad: val } as any)}
+              options={[
+                { id: 'alta', name: 'Alta' },
+                { id: 'media', name: 'Media' },
+                { id: 'baja', name: 'Baja' },
+              ]}
+              placeholder="Criticidad..."
+              allowCustomText={false}
+              inputClassName="bg-[#323846]"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <label className="flex items-center gap-3 bg-[#323846] rounded-xl px-4 py-3 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={Boolean((formData as any).homologadoLegal)}
+              onChange={(e) => setFormData({ ...formData, homologadoLegal: e.target.checked } as any)}
+              className="w-4 h-4 rounded accent-[#0284C7]"
+            />
+            <span className="text-xs font-semibold text-white">Homologación Legal</span>
+          </label>
+          <label className="flex items-center gap-3 bg-[#323846] rounded-xl px-4 py-3 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={Boolean((formData as any).homologadoTecnico)}
+              onChange={(e) => setFormData({ ...formData, homologadoTecnico: e.target.checked } as any)}
+              className="w-4 h-4 rounded accent-[#0284C7]"
+            />
+            <span className="text-xs font-semibold text-white">Homologación Técnica</span>
+          </label>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -483,7 +644,7 @@ export const ContactDetailModal: React.FC<ContactDetailModalProps> = ({
           }`}
         >
           <Users size={14} className="shrink-0" />
-          <span className="truncate">Contactos ({formData.relatedContacts?.length || 0})</span>
+          <span className="truncate">Contactos ({formData.relatedContacts?.length || ((formData.name || formData.email || formData.phone) ? 1 : 0)})</span>
         </button>
 
         <button
@@ -585,30 +746,6 @@ export const ContactDetailModal: React.FC<ContactDetailModalProps> = ({
             setFormData={setFormData}
           />
         )}
-      </div>
-
-      <div className="bg-white px-6 py-3.5 shrink-0 flex items-center justify-between">
-        <div className="text-xs text-gray-500 hidden sm:block">
-          Contacto: <span className="font-semibold text-gray-800">{formData.name}</span> {formData.company && <span className="text-gray-400">({formData.company})</span>}
-        </div>
-
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 text-xs font-semibold text-gray-600 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
-          >
-            Volver sin Guardar
-          </button>
-          <button
-            type="button"
-            onClick={handleSave}
-            className="flex items-center gap-2 px-5 py-2.5 bg-[#00668F] hover:bg-[#005273] text-white text-xs font-bold rounded-xl shadow-xs transition-transform active:scale-95 cursor-pointer"
-          >
-            <Save size={15} />
-            <span>Guardar Ficha</span>
-          </button>
-        </div>
       </div>
     </div>
   );

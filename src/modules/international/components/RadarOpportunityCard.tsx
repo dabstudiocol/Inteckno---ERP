@@ -45,23 +45,23 @@ export const RadarOpportunityCard: React.FC<RadarOpportunityCardProps> = ({
   const localBudgetFormatted = formatBudgetCOP(opp.budgetUSD, currentRates);
 
   return (
-    <div className="bg-white rounded-xl p-3.5 sm:p-5 hover:bg-slate-50/50 transition-colors flex flex-col justify-between gap-3.5">
-      <div className="space-y-3">
+    <div className="bg-[#262930] rounded-3xl p-5 sm:p-6 transition-all flex flex-col justify-between gap-4 border-none">
+      <div className="space-y-3.5">
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap min-w-0">
             <span className="text-base">{opp.flag}</span>
-            <span className="text-xs font-bold text-slate-800">{opp.country}</span>
-            <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-semibold break-words">
+            <span className="text-xs font-bold text-[#FFFFFF]">{opp.country}</span>
+            <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-[#31353F] text-[#E5E7EB] font-semibold break-words border-none">
               {opp.categoryLabel}
             </span>
-            <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold flex items-center gap-1 shrink-0">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+            <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-[rgba(16,185,129,0.22)] text-[#34D399] font-bold flex items-center gap-1 shrink-0 border-none">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#10B981] animate-pulse" />
               {opp.status === 'abierta' ? 'Vigente' : 'Próxima'}
             </span>
           </div>
 
           <div
-            className="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-sky-50 text-[#00668F] font-black text-xs shrink-0"
+            className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-[rgba(25,103,158,0.28)] text-[#93C5FD] font-black text-xs shrink-0 border-none"
             title={opp.matchReason}
           >
             <Sparkles size={12} />
@@ -70,33 +70,34 @@ export const RadarOpportunityCard: React.FC<RadarOpportunityCardProps> = ({
         </div>
 
         <div>
-          <h3 className="text-xs sm:text-sm font-bold text-slate-900 leading-snug break-words">{opp.title}</h3>
-          <div className="flex items-center gap-1.5 text-xs text-[#00668F] font-semibold mt-1">
+          <h3 className="text-xs sm:text-sm font-bold text-[#FFFFFF] leading-snug break-words">{opp.title}</h3>
+          <div className="flex items-center gap-1.5 text-xs text-[#93C5FD] font-semibold mt-1">
             <Building2 size={13} className="shrink-0" />
             <span className="break-words">{opp.entity}</span>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3 bg-slate-50/70 p-3 rounded-2xl text-xs">
+        {/* Bloque de Presupuesto y Cierre oscuro #31353F */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3 bg-[#31353F] p-4 rounded-2xl text-xs border-none">
           <div>
-            <span className="text-[10px] text-slate-400 block font-bold uppercase tracking-wider">
+            <span className="text-[10px] text-[#7C828E] block font-bold uppercase tracking-wider">
               Presupuesto Estimado
             </span>
             {opp.country === 'Colombia' && opp.budgetLocal ? (
               <>
-                <span className="text-sm sm:text-base font-black text-slate-900 block truncate">
+                <span className="text-sm sm:text-base font-black text-[#FFFFFF] block truncate">
                   {opp.budgetLocal}
                 </span>
-                <span className="text-[10.5px] text-[#00668F] block font-semibold truncate">
+                <span className="text-[10.5px] text-[#93C5FD] block font-semibold truncate">
                   ≈ ${opp.budgetUSD.toLocaleString()} USD
                 </span>
               </>
             ) : (
               <>
-                <span className="text-sm sm:text-base font-black text-slate-900 block truncate">
+                <span className="text-sm sm:text-base font-black text-[#FFFFFF] block truncate">
                   {localBudgetFormatted}
                 </span>
-                <span className="text-[10.5px] text-[#00668F] block font-semibold truncate">
+                <span className="text-[10.5px] text-[#93C5FD] block font-semibold truncate">
                   ≈ {opp.budgetLocal || `$${opp.budgetUSD.toLocaleString()} USD`}
                 </span>
               </>
@@ -104,26 +105,26 @@ export const RadarOpportunityCard: React.FC<RadarOpportunityCardProps> = ({
           </div>
 
           <div>
-            <span className="text-[10px] text-slate-400 block font-bold uppercase tracking-wider">
+            <span className="text-[10px] text-[#7C828E] block font-bold uppercase tracking-wider">
               Cierre / Presentación
             </span>
-            <span className="text-xs sm:text-sm font-bold text-slate-800 flex items-center gap-1 mt-0.5">
-              <Calendar size={13} className="text-slate-400 shrink-0" />
+            <span className="text-xs sm:text-sm font-bold text-[#FFFFFF] flex items-center gap-1 mt-0.5">
+              <Calendar size={13} className="text-[#A1A7B3] shrink-0" />
               <span>{opp.deadline}</span>
             </span>
             {opp.procurementCode && (
               <div className="flex items-center gap-1.5 mt-1 min-w-0">
-                <span className="text-[10px] text-slate-700 font-mono font-bold bg-white px-2 py-0.5 rounded-lg truncate max-w-[160px] sm:max-w-[200px]">
+                <span className="text-[10px] text-[#E5E7EB] font-mono font-bold bg-[#262930] px-2 py-0.5 rounded-lg truncate max-w-[160px] sm:max-w-[200px] border-none">
                   {opp.procurementCode}
                 </span>
                 <button
                   type="button"
                   onClick={(e) => onCopyCode(opp.procurementCode!, e)}
                   title="Copiar código del expediente"
-                  className="text-slate-400 hover:text-[#00668F] cursor-pointer transition-colors shrink-0"
+                  className="text-[#A1A7B3] hover:text-[#93C5FD] cursor-pointer transition-colors shrink-0 border-none"
                 >
                   {isCodeCopied ? (
-                    <Check size={12} className="text-emerald-600" />
+                    <Check size={12} className="text-[#34D399]" />
                   ) : (
                     <Copy size={12} />
                   )}
@@ -134,14 +135,14 @@ export const RadarOpportunityCard: React.FC<RadarOpportunityCardProps> = ({
         </div>
 
         <div className="space-y-1.5">
-          <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+          <span className="text-[10px] font-bold text-[#7C828E] uppercase tracking-wider block">
             Alcance & Suministros Requeridos:
           </span>
           <div className="flex flex-wrap gap-1.5">
             {opp.productsRequired.map((prod, idx) => (
               <span
                 key={idx}
-                className="text-[10.5px] px-2.5 py-1 rounded-xl bg-slate-100 text-slate-700 font-medium"
+                className="text-[10.5px] px-2.5 py-1 rounded-xl bg-[#31353F] text-[#E5E7EB] font-medium border-none"
               >
                 {prod}
               </span>
@@ -149,57 +150,59 @@ export const RadarOpportunityCard: React.FC<RadarOpportunityCardProps> = ({
           </div>
         </div>
 
-        <div className="bg-sky-50/60 p-3 rounded-2xl text-xs space-y-1">
-          <div className="flex items-center gap-1 font-bold text-[#00668F]">
+        {/* Bloque de Estrategia con fondo oscuro y texto claro #E5E7EB */}
+        <div className="bg-[#31353F] p-3.5 rounded-2xl text-xs space-y-1 border-none">
+          <div className="flex items-center gap-1 font-bold text-[#93C5FD]">
             <Sparkles size={13} />
             <span>Estrategia de Oferta Inteckno:</span>
           </div>
-          <p className="text-[11px] text-slate-600 leading-relaxed">{opp.aiStrategy}</p>
+          <p className="text-[11px] text-[#E5E7EB] leading-relaxed">{opp.aiStrategy}</p>
         </div>
       </div>
 
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 pt-3 border-t border-slate-100/60">
-        <div className="flex flex-wrap items-center gap-2">
+      {/* Barra de Acciones Unificada con whitespace-nowrap y sin botones viejos oscuros */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3 border-none">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <a
             href={directTargetUrl}
             target="_blank"
             rel="noreferrer"
-            className="flex-1 sm:flex-none px-3 py-2 sm:py-1.5 bg-[#00668F] hover:bg-[#005073] text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-transform active:scale-95 shadow-2xs"
+            className="px-4 py-2.5 bg-[rgba(37,99,235,0.92)] hover:bg-[rgba(29,78,216,1)] text-white font-semibold rounded-2xl text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap border-none"
           >
-            <span>Abrir Licitación Oficial</span>
-            <ExternalLink size={13} />
+            <span className="whitespace-nowrap">Abrir Licitación Oficial</span>
+            <ExternalLink size={13} className="shrink-0" />
           </a>
 
           <button
             type="button"
             onClick={() => onVerify(opp)}
-            className="flex-1 sm:flex-none text-xs font-bold text-slate-600 hover:text-[#00668F] hover:bg-slate-100 px-2.5 py-2 sm:py-1.5 rounded-xl border border-slate-200 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+            className="text-xs font-bold text-[#93C5FD] bg-[rgba(37,99,235,0.28)] hover:bg-[rgba(37,99,235,0.38)] px-3 py-2.5 rounded-2xl flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap border-none"
           >
-            <FileText size={13} />
-            <span>Ficha & Pliego</span>
+            <FileText size={13} className="shrink-0" />
+            <span className="whitespace-nowrap">Ficha & Pliego</span>
           </button>
         </div>
 
-        <div className="flex items-center gap-2 w-full sm:w-auto">
+        <div className="flex items-center gap-2 shrink-0 flex-wrap">
           <button
             type="button"
             onClick={() => (isConverted ? onViewInCrm(opp) : onConvertToCrm(opp))}
-            className={`w-full sm:w-auto justify-center px-3 py-2 sm:py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+            className={`px-4 py-2.5 rounded-2xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap border-none ${
               isConverted
-                ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800'
-                : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                ? 'bg-[rgba(16,185,129,0.32)] text-[#6EE7B7]'
+                : 'bg-[rgba(16,185,129,0.26)] hover:bg-[rgba(16,185,129,0.36)] text-[#6EE7B7]'
             }`}
             title={isConverted ? 'Ver Oportunidad en el CRM Comercial' : 'Incorporar Licitación al Pipeline Comercial'}
           >
             {isConverted ? (
               <>
-                <CheckCircle2 size={13} className="text-emerald-600" />
-                <span>En CRM ➔</span>
+                <CheckCircle2 size={13} className="text-[#6EE7B7] shrink-0" />
+                <span className="whitespace-nowrap">En CRM ➔</span>
               </>
             ) : (
               <>
-                <Plus size={13} />
-                <span>Pasar a CRM</span>
+                <Plus size={13} className="shrink-0" />
+                <span className="whitespace-nowrap">+ Pasar a CRM</span>
               </>
             )}
           </button>
@@ -208,20 +211,20 @@ export const RadarOpportunityCard: React.FC<RadarOpportunityCardProps> = ({
             <button
               type="button"
               onClick={() => onSelectForQuotation(opp)}
-              className="px-3.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold shadow-2xs flex items-center gap-1 transition-transform active:scale-95 cursor-pointer"
+              className="px-4 py-2.5 bg-[rgba(139,92,246,0.28)] hover:bg-[rgba(139,92,246,0.38)] text-[#DDD6FE] font-bold rounded-2xl text-xs flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap border-none"
             >
-              <Calculator size={13} />
-              <span>Cotizar</span>
+              <Calculator size={13} className="shrink-0" />
+              <span className="whitespace-nowrap">Cotizar</span>
             </button>
           )}
 
           <button
             type="button"
             onClick={() => onRequestDelete(opp)}
-            className="p-1.5 rounded-xl bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white transition-colors cursor-pointer"
+            className="w-9 h-9 rounded-2xl bg-[rgba(239,68,68,0.26)] hover:bg-[rgba(239,68,68,0.36)] text-[#FCA5A5] flex items-center justify-center transition-colors cursor-pointer border-none shrink-0"
             title="Descartar / Eliminar Oportunidad del Radar"
           >
-            <Trash2 size={13} />
+            <Trash2 size={14} />
           </button>
         </div>
       </div>

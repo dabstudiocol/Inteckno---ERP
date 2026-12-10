@@ -281,4 +281,161 @@ describe('Fase 3 — Calculadora Internacional, Exportación Temporal END, Contr
     expect(project.costBudgetBaseline).toBe(0);
     expect(project.projectItems?.[0]?.budgetPlanned).toBe(0);
   });
+
+  it('calcula Cupo RUP Comprometido y K Residual ponderado por % Consorcio y cascada de Otrosí', async () => {
+    const { computeRupResidualSummary, applyContractAddendumWithPolicyAlert } = await import(
+      '../src/core/services/contractService'
+    );
+    const rup = {
+      id: 'rup_profile',
+      rupNumber: 'RUP-001',
+      rupRenewalDate: '2027-01-01',
+      kMaxContractingCOP: 100_000_000,
+      unspscCodes: [],
+    };
+    const contracts: any[] = [
+      {
+        id: 'CTR-1',
+        contractNumber: 'CTR-2026-001',
+        title: 'Contrato Consorcio',
+        modality: 'global',
+        clientName: 'Cliente A',
+        clientNit: '9001',
+        contractValueCOP: 40_000_000,
+        status: 'activo',
+        isConsortium: true,
+        intecknoParticipationPct: 50,
+        startDate: '2026-01-01',
+        endDate: '2026-12-31',
+        policies: [
+          {
+            id: 'POL-1',
+            contractId: 'CTR-1',
+            policyType: 'cumplimiento',
+            policyNumber: 'P-100',
+            insurerName: 'Seguros',
+            insuredAmountCOP: 8_000_000,
+            startDate: '2026-01-01',
+            expiryDate: '2027-01-01',
+            status: 'vigente',
+          },
+        ],
+        addendums: [],
+      },
+    ];
+
+    const summary = computeRupResidualSummary(rup, contracts);
+    expect(summary.committedCOP).toBe(20_000_000);
+    expect(summary.kResidualCOP).toBe(80_000_000);
+
+    const { updatedContract, affectedPoliciesCount } = applyContractAddendumWithPolicyAlert({
+      contract: contracts[0],
+      addendum: {
+        id: 'OTR-1',
+        contractId: 'CTR-1',
+        code: 'OTR-01',
+        title: 'Adición en valor',
+        type: 'valor',
+        valueDeltaCOP: 10_000_000,
+        approvedAt: '2026-06-01',
+        approvedBy: 'Gerencia',
+      },
+    });
+    expect(updatedContract.contractValueCOP).toBe(50_000_000);
+    expect(affectedPoliciesCount).toBe(1);
+    expect(updatedContract.policies[0].status).toBe('requiere_ampliacion');
+  });
+
+  it('asigna vigencias legales diferenciadas en buildStandardPoliciesForContract y libera cupo RUP al liquidar', async () => {
+    const { buildStandardPoliciesForContract, computeRupResidualSummary } = await import(
+      '../src/core/services/contractService'
+    );
+    const pols = buildStandardPoliciesForContract({
+      id: 'CTR-2026-010',
+      contractNumber: 'CTR-2026-010',
+      title: 'Obra STC',
+      modality: 'global',
+      clientName: 'Cliente',
+      clientNit: '9001',
+      contractValueCOP: 100_000_000,
+      advancePercentage: 0,
+      retentionPercentage: 5,
+      penaltyClausePct: 10,
+      startDate: '2026-01-15',
+      endDate: '2026-02-15',
+      status: 'activo',
+      isConsortium: false,
+      intecknoParticipationPct: 100,
+      policies: [],
+      addendums: [],
+      createdAt: '2026-01-15T00:00:00Z',
+    });
+
+    expect(pols.every((p) => (p.status as string) === 'pendiente_emision')).toBe(true);
+    expect(pols.find((p) => p.policyType === 'buen_manejo_anticipo')).toBeUndefined();
+    expect(pols.find((p) => p.policyType === 'cumplimiento')?.expiryDate).toBe('2026-08-15');
+    expect(pols.find((p) => p.policyType === 'salarios_prestaciones')?.expiryDate).toBe('2029-02-15');
+    expect(pols.find((p) => p.policyType === 'estabilidad_obra')?.expiryDate).toBe('2031-02-15');
+
+    const rup = {
+      id: 'rup_profile',
+      rupNumber: 'RUP-001',
+      rupRenewalDate: '2027-01-01',
+      kMaxContractingCOP: 100_000_000,
+      unspscCodes: [],
+    };
+    const summaryLiquidado = computeRupResidualSummary(rup, [
+      { id: 'CTR-LIQ', contractValueCOP: 80_000_000, status: 'liquidado', isConsortium: false, intecknoParticipationPct: 100 } as any,
+    ]);
+    expect(summaryLiquidado.committedCOP).toBe(0);
+    expect(summaryLiquidado.kResidualCOP).toBe(100_000_000);
+  });
+
+  it('calcula el 5to día hábil de abril en Colombia y recalcula pólizas pendiente_emision al editar contrato', async () => {
+    const { getNextColombiaRupRenewalDate, reconcilePoliciesOnContractEdit } = await import(
+      '../src/core/services/contractService'
+    );
+    // 2026: 1=mié, 2=jue, 3=vie, 4=sáb, 5=dom, 6=lun, 7=mar -> 5to día hábil = 2026-04-07
+    expect(getNextColombiaRupRenewalDate(new Date('2026-02-01T12:00:00Z'))).toBe('2026-04-07');
+
+    const prevContract: any = {
+      id: 'CTR-1',
+      contractNumber: 'CTR-2026-001',
+      contractValueCOP: 100_000_000,
+      advancePercentage: 0,
+      startDate: '2026-01-01',
+      endDate: '2026-02-01',
+    };
+    const nextContract: any = {
+      ...prevContract,
+      contractValueCOP: 150_000_000,
+      advancePercentage: 20,
+      endDate: '2026-03-01',
+    };
+    const existingPolicies: any[] = [
+      {
+        id: 'POL-1',
+        contractId: 'CTR-1',
+        policyType: 'cumplimiento',
+        policyNumber: 'PEND-CTR-2026-001-1',
+        insurerName: 'Por asignar aseguradora',
+        insuredAmountCOP: 20_000_000,
+        porcentajeAmparo: 20,
+        startDate: '2026-01-01',
+        expiryDate: '2026-08-01',
+        status: 'pendiente_emision',
+      },
+    ];
+    const { updatedPolicies, createdPolicies, affectedCount } = reconcilePoliciesOnContractEdit(
+      prevContract,
+      nextContract,
+      existingPolicies
+    );
+    expect(affectedCount).toBe(1);
+    expect(updatedPolicies[0].insuredAmountCOP).toBe(30_000_000);
+    expect(updatedPolicies[0].expiryDate).toBe('2026-09-01');
+    expect(createdPolicies.length).toBe(1);
+    expect(createdPolicies[0].policyType).toBe('buen_manejo_anticipo');
+    expect(createdPolicies[0].insuredAmountCOP).toBe(30_000_000);
+  });
 });

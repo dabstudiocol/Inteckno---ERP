@@ -335,9 +335,9 @@ export const UserProfileModule: React.FC = () => {
   const [nationalId, setNationalId] = useState(currentUser?.nationalId || (currentUser as any)?.cedula || '');
   const [email, setEmail] = useState(currentUser?.email || '');
   const [phone, setPhone] = useState(currentUser?.phone || '');
-  const [birthDate, setBirthDate] = useState(currentUser?.birthDate || '1990-01-01');
-  const [bloodType, setBloodType] = useState(currentUser?.bloodType || 'O+');
-  const [city, setCity] = useState(currentUser?.city || 'Medellín, Antioquia');
+  const [birthDate, setBirthDate] = useState(currentUser?.birthDate || '');
+  const [bloodType, setBloodType] = useState(currentUser?.bloodType || '');
+  const [city, setCity] = useState(currentUser?.city || '');
   const [address, setAddress] = useState(currentUser?.address || '');
   const [emergencyContactName, setEmergencyContactName] = useState(currentUser?.emergencyContactName || '');
   const [emergencyContactPhone, setEmergencyContactPhone] = useState(currentUser?.emergencyContactPhone || '');
@@ -527,9 +527,9 @@ export const UserProfileModule: React.FC = () => {
       setNationalId(currentUser.nationalId || (currentUser as any)?.cedula || '');
       setEmail(currentUser.email || '');
       setPhone(currentUser.phone || '');
-      setBirthDate(currentUser.birthDate || '1990-01-01');
-      setBloodType(currentUser.bloodType || 'O+');
-      setCity(currentUser.city || 'Medellín, Antioquia');
+      setBirthDate(currentUser.birthDate || '');
+      setBloodType(currentUser.bloodType || '');
+      setCity(currentUser.city || '');
       setAddress(currentUser.address || '');
       setEmergencyContactName(currentUser.emergencyContactName || '');
       setEmergencyContactPhone(currentUser.emergencyContactPhone || '');
@@ -650,6 +650,45 @@ export const UserProfileModule: React.FC = () => {
     };
 
     updateUserProfile(currentUser.id, profileData);
+
+    // Persistencia SSOT bidireccional en español: datos personales en colaboradores/{colaboradorId}, solo acceso en usuarios/{uid}
+    try {
+      const { doc, setDoc } = await import('firebase/firestore');
+      const { getFirebaseDb } = await import('../../core/services/firebaseClient');
+      const { COLECCIONES_V3, colaboradorToFirestore, usuarioAccesoToFirestore, toColaboradorId } = await import('../../core/services/spanishSchemaV3');
+      const db = getFirebaseDb();
+      if (db) {
+        const colId = currentUser.employeeId || toColaboradorId(nationalId || (currentUser as any)?.cedula);
+        const colaboradorPayload = JSON.parse(JSON.stringify(colaboradorToFirestore({
+          id: colId,
+          usuarioAuthUid: currentUser.id,
+          cedula: nationalId,
+          nombre: name,
+          correo: email.toLowerCase().trim(),
+          telefono: phone,
+          fotoUrl: photoUrl || undefined,
+          colorAvatar: avatarColor,
+          direccion: address,
+          ciudad: city,
+          fechaNacimiento: birthDate,
+          grupoSanguineo: bloodType,
+          contactoEmergenciaNombre: emergencyContactName,
+          contactoEmergenciaTelefono: emergencyContactPhone,
+        })));
+        const usuarioPayload = JSON.parse(JSON.stringify(usuarioAccesoToFirestore({
+          ...currentUser,
+          uid: currentUser.id,
+          colaboradorId: colId,
+          correo: email.toLowerCase().trim(),
+        })));
+        await Promise.all([
+          setDoc(doc(db, COLECCIONES_V3.colaboradores, colId), colaboradorPayload, { merge: true }),
+          setDoc(doc(db, COLECCIONES_V3.usuarios, currentUser.id), usuarioPayload),
+        ]);
+      }
+    } catch {
+      // non-blocking SSOT sync
+    }
 
     const fullUser: ErpUser = {
       ...currentUser,

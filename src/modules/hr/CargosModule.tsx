@@ -216,24 +216,24 @@ export const CargosModule: React.FC = () => {
 
   return (
     <div className="space-y-4 max-w-7xl mx-auto pb-12 font-sans">
-      <div className="bg-white rounded-xl p-4 sm:p-5 border border-slate-200 shadow-xs">
+      <div className="bg-[rgba(15,23,42,0.035)] rounded-2xl p-4 sm:p-5 border-none">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <span className="p-1.5 rounded-lg bg-[#00668F] text-white"><Briefcase size={18} /></span>
-              <h1 className="text-xl sm:text-2xl font-black text-gray-900 tracking-tight">Gestión de Cargos, Vacantes & Reclutamiento IA</h1>
+              <span className="p-2 rounded-xl bg-[rgba(37,99,235,0.12)] text-[#1D4ED8]"><Briefcase size={18} /></span>
+              <h1 className="text-xl sm:text-2xl font-bold text-[#0F172A] tracking-tight">Gestión de Cargos, Vacantes & Reclutamiento IA</h1>
             </div>
-            <p className="text-xs text-gray-500">Estructuración organizacional oficial de Inteckno S.A.S. (8 Pilares), ATS y evaluaciones.</p>
+            <p className="text-xs text-[#64748B]">Estructuración organizacional oficial de Inteckno S.A.S. (8 Pilares), ATS y evaluaciones.</p>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
-            <span className={`px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1.5 ${canManage ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700'}`}>
+            <span className={`px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 border-none ${canManage ? 'bg-[rgba(5,150,105,0.11)] text-[#047857]' : 'bg-[rgba(15,23,42,0.06)] text-[#475569]'}`}>
               {canManage ? <ShieldCheck size={14} /> : <Eye size={14} />}
               <span>{canManage ? 'Gestor Autorizado (RBAC)' : 'Modo Consulta'}</span>
             </span>
             {canManage && (
               <>
-                <button type="button" onClick={() => setIsConfigModalOpen(true)} className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl cursor-pointer"><Settings size={15} /></button>
-                <button type="button" onClick={() => { setEditingPosition(null); setIsPosModalOpen(true); }} className="px-3.5 py-2 bg-[#00668F] hover:bg-[#005273] text-white text-xs font-bold rounded-xl flex items-center gap-1.5 cursor-pointer">
+                <button type="button" onClick={() => setIsConfigModalOpen(true)} className="p-2 bg-[rgba(15,23,42,0.06)] hover:bg-[rgba(15,23,42,0.10)] text-[#475569] rounded-xl cursor-pointer border-none"><Settings size={15} /></button>
+                <button type="button" onClick={() => { setEditingPosition(null); setIsPosModalOpen(true); }} className="px-4 py-2 bg-[rgba(37,99,235,0.90)] hover:bg-[rgba(29,78,216,0.96)] text-white text-xs font-semibold rounded-full flex items-center gap-1.5 cursor-pointer border-none">
                   <Plus size={15} /> <span>Crear Ficha de Cargo</span>
                 </button>
               </>
@@ -241,7 +241,7 @@ export const CargosModule: React.FC = () => {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 bg-slate-100 p-1.5 rounded-2xl mt-5 gap-1.5 w-full">
+        <div className="grid grid-cols-2 sm:grid-cols-4 bg-[rgba(15,23,42,0.05)] p-1.5 rounded-2xl mt-5 gap-1.5 w-full border-none">
           {[
             { id: 'cargos', label: `Cargos ITK (${jobPositions.length})`, icon: Briefcase },
             { id: 'vacantes', label: `Vacantes (${jobPositions.filter((p) => p.status === 'vacante_abierta').length})`, icon: Sparkles },
@@ -249,8 +249,16 @@ export const CargosModule: React.FC = () => {
             { id: 'evaluaciones', label: 'Evaluaciones', icon: ClipboardCheck },
           ].map((t) => {
             const Icon = t.icon;
+            const isSelected = activeTab === t.id;
             return (
-              <button key={t.id} type="button" onClick={() => setActiveTab(t.id as typeof activeTab)} className={`px-3 py-2.5 text-xs font-bold rounded-xl flex items-center justify-center gap-2 cursor-pointer ${activeTab === t.id ? 'bg-[#00668F] text-white shadow-xs' : 'text-gray-600 hover:bg-white/70'}`}>
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setActiveTab(t.id as typeof activeTab)}
+                className={`px-3 py-2.5 text-xs font-semibold rounded-xl flex items-center justify-center gap-2 cursor-pointer transition-all border-none ${
+                  isSelected ? 'bg-[rgba(37,99,235,0.90)] text-white' : 'text-[#475569] hover:bg-white/60'
+                }`}
+              >
                 <Icon size={15} /> <span className="truncate">{t.label}</span>
               </button>
             );

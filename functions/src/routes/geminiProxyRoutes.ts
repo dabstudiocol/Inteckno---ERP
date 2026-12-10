@@ -103,7 +103,7 @@ async function recordProxyAiAuditLog(params: {
   try {
     const db = admin.firestore();
     const id = `AIPROXY-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
-    await db.collection('ai_audit_log').doc(id).set({
+    await db.collection('ia_auditoria').doc(id).set({
       id,
       timestamp: new Date().toISOString(),
       environment: getRuntimeEnvironment(),

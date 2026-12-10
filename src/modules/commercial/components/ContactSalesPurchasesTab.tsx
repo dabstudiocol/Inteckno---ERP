@@ -2,6 +2,7 @@ import React from 'react';
 import { Briefcase, Plus, ArrowRight, CreditCard } from 'lucide-react';
 import { CreatableSelect } from '../../../components/common/CreatableSelect';
 import { useModuleCatalog } from '../../../core/services/moduleConfigService';
+import { useErp } from '../../../core/storage/erpStore';
 import { CRMContact, Opportunity, User as ErpUser } from '../../../types';
 
 const INDUSTRIES_PRESETS = [
@@ -59,15 +60,19 @@ export const ContactSalesPurchasesTab: React.FC<ContactSalesPurchasesTabProps> =
   onClose,
   navigateWithContext,
 }) => {
+  const { employees } = useErp();
   const catalogCurrencies = useModuleCatalog('crm', 'currencies');
   const catalogPaymentTerms = useModuleCatalog('crm', 'paymentTerms');
   const catalogPaymentMethods = useModuleCatalog('crm', 'paymentMethods');
 
-  const linkedOpps = opportunities.filter(
-    (o) =>
-      o.clientId === formData.id ||
-      o.clientName.toLowerCase() === (formData.company || formData.name).toLowerCase()
-  );
+  const linkedOpps = (opportunities || []).filter((o: any) => {
+    const fId = String(formData.id || '').trim();
+    const oTercero = String(o.terceroId || o.clientId || '').trim();
+    const oContacto = String(o.contactoId || o.contactId || '').trim();
+    const oName = String(o.clienteNombre || o.clientName || '').trim().toLowerCase();
+    const fName = String((formData as any).nombre || (formData as any).razonSocial || formData.company || formData.name || '').trim().toLowerCase();
+    return (fId && (oTercero === fId || oContacto === fId)) || (fName && oName && oName === fName);
+  });
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
@@ -99,7 +104,7 @@ export const ContactSalesPurchasesTab: React.FC<ContactSalesPurchasesTabProps> =
             className="px-3 py-1.5 bg-[#00668F] hover:bg-[#005073] text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all shadow-2xs cursor-pointer"
           >
             <Plus size={13} />
-            <span>+ Nueva Oportunidad</span>
+            <span>Nueva Oportunidad</span>
           </button>
         </div>
 
@@ -152,26 +157,35 @@ export const ContactSalesPurchasesTab: React.FC<ContactSalesPurchasesTabProps> =
           <div>
             <CreatableSelect
               label="Vendedor Asignado"
-              value={formData.salesPurchases?.assignedSalespersonName || ''}
+              value={formData.salesPurchases?.assignedSalespersonName || (formData as any).vendedorAsignadoNombre || ''}
               onChange={(val) => {
-                const user = erpUsers.find((u) => u.name.toLowerCase() === val.toLowerCase() || u.id === val);
+                const activeEmps = (employees || []).filter((e: any) => e.activo !== false);
+                const pool = activeEmps.length > 0 ? activeEmps : erpUsers;
+                const user = pool.find((u: any) => String(u.name || u.nombre || '').toLowerCase() === (val || '').toLowerCase() || u.id === val);
+                const resolvedName = (user as any)?.name || (user as any)?.nombre || val;
+                const resolvedId = user?.id || val;
                 setFormData({
                   ...formData,
+                  vendedorAsignadoId: resolvedId,
+                  vendedorAsignadoNombre: resolvedName,
                   salesPurchases: {
                     ...formData.salesPurchases,
-                    assignedSalespersonId: user?.id || val,
-                    assignedSalespersonName: user?.name || val,
+                    assignedSalespersonId: resolvedId,
+                    assignedSalespersonName: resolvedName,
                   },
-                });
+                } as any);
               }}
-              options={erpUsers.map((u) => ({
+              options={((employees || []).filter((e: any) => e.activo !== false).length > 0
+                ? (employees || []).filter((e: any) => e.activo !== false)
+                : erpUsers
+              ).map((u: any) => ({
                 id: u.id,
-                name: u.name,
+                name: u.name || u.nombre,
                 code: u.role,
               }))}
               placeholder="Seleccionar o escribir vendedor..."
               allowCustomText={true}
-              inputClassName="bg-slate-50"
+              inputClassName="bg-[#323846]"
             />
           </div>
 
@@ -206,7 +220,7 @@ export const ContactSalesPurchasesTab: React.FC<ContactSalesPurchasesTabProps> =
               moduleId="crm"
               catalogKey="currencies"
               allowCustomText={true}
-              inputClassName="bg-slate-50"
+              inputClassName="bg-[#323846]"
             />
           </div>
 
@@ -232,7 +246,7 @@ export const ContactSalesPurchasesTab: React.FC<ContactSalesPurchasesTabProps> =
               moduleId="crm"
               catalogKey="paymentTerms"
               allowCustomText={true}
-              inputClassName="bg-slate-50"
+              inputClassName="bg-[#323846]"
             />
           </div>
 
@@ -264,7 +278,7 @@ export const ContactSalesPurchasesTab: React.FC<ContactSalesPurchasesTabProps> =
               moduleId="crm"
               catalogKey="paymentMethods"
               allowCustomText={true}
-              inputClassName="bg-slate-50"
+              inputClassName="bg-[#323846]"
             />
           </div>
 
@@ -288,7 +302,7 @@ export const ContactSalesPurchasesTab: React.FC<ContactSalesPurchasesTabProps> =
               }))}
               placeholder="Seleccionar Incoterm..."
               allowCustomText={true}
-              inputClassName="bg-slate-50"
+              inputClassName="bg-[#323846]"
             />
           </div>
 
@@ -347,7 +361,7 @@ export const ContactSalesPurchasesTab: React.FC<ContactSalesPurchasesTabProps> =
               moduleId="crm"
               catalogKey="paymentTerms"
               allowCustomText={true}
-              inputClassName="bg-slate-50"
+              inputClassName="bg-[#323846]"
             />
           </div>
 
@@ -377,7 +391,7 @@ export const ContactSalesPurchasesTab: React.FC<ContactSalesPurchasesTabProps> =
               moduleId="crm"
               catalogKey="paymentMethods"
               allowCustomText={true}
-              inputClassName="bg-slate-50"
+              inputClassName="bg-[#323846]"
             />
           </div>
         </div>
@@ -409,7 +423,7 @@ export const ContactSalesPurchasesTab: React.FC<ContactSalesPurchasesTabProps> =
               ]}
               placeholder="Seleccionar o escribir posición fiscal..."
               allowCustomText={true}
-              inputClassName="bg-slate-50"
+              inputClassName="bg-[#323846]"
             />
           </div>
 
@@ -447,7 +461,7 @@ export const ContactSalesPurchasesTab: React.FC<ContactSalesPurchasesTabProps> =
               options={INDUSTRIES_PRESETS.map((ind) => ({ id: ind, name: ind }))}
               placeholder="Seleccionar o escribir sector..."
               allowCustomText={true}
-              inputClassName="bg-slate-50"
+              inputClassName="bg-[#323846]"
             />
           </div>
         </div>

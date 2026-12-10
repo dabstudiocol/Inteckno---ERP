@@ -15,8 +15,8 @@ import {
 import { Product, DispatchRemission } from '../../../types';
 
 interface InventoryHeaderBarProps {
-  activeTab: 'unified' | 'dispatch' | 'return' | 'history' | 'barcode' | 'audit' | 'writeoffs';
-  onTabChange: (tab: 'unified' | 'dispatch' | 'return' | 'history' | 'barcode' | 'audit' | 'writeoffs') => void;
+  activeTab: 'unified' | 'dispatch' | 'return' | 'logistics' | 'history' | 'barcode' | 'audit' | 'writeoffs';
+  onTabChange: (tab: 'unified' | 'dispatch' | 'return' | 'logistics' | 'history' | 'barcode' | 'audit' | 'writeoffs') => void;
   products: Product[];
   remissions: DispatchRemission[];
   auditCount: number;
@@ -25,6 +25,7 @@ interface InventoryHeaderBarProps {
   onOpenClear: () => void;
   onOpenReceipt: () => void;
   onNewProduct: () => void;
+  onOpenSettings?: () => void;
 }
 
 export const InventoryHeaderBar: React.FC<InventoryHeaderBarProps> = ({
@@ -38,9 +39,13 @@ export const InventoryHeaderBar: React.FC<InventoryHeaderBarProps> = ({
   onOpenClear,
   onOpenReceipt,
   onNewProduct,
+  onOpenSettings,
 }) => {
   const activeFieldCount = remissions.filter(
-    (r) => r.status === 'en_campo' || r.status === 'retornado_parcial'
+    (r) =>
+      (r.status === 'en_campo' || r.status === 'retornado_parcial') &&
+      (r as any).estado !== 'cerrada' &&
+      !(r as any).reingresoCompletado
   ).length;
 
   const tabs: Array<{ id: InventoryHeaderBarProps['activeTab']; label: string; icon: React.ReactNode }> = [
@@ -54,13 +59,13 @@ export const InventoryHeaderBar: React.FC<InventoryHeaderBarProps> = ({
   ];
 
   return (
-    <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-2xs space-y-4">
+    <div className="bg-[#1E222B] rounded-2xl p-4 sm:p-5   shadow-2xs space-y-4">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>
           <span className="text-[10px] font-bold uppercase tracking-wider text-[#00668F] block">
             Almacén, Bodega & Custodia STC
           </span>
-          <h2 className="text-xl font-black text-slate-900">
+          <h2 className="text-xl font-black text-[#F8FAFC]">
             Control de Inventarios y Logística de Campo
           </h2>
         </div>
@@ -78,7 +83,7 @@ export const InventoryHeaderBar: React.FC<InventoryHeaderBarProps> = ({
           <button
             type="button"
             onClick={onOpenExcelUpload}
-            className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
+            className="px-3.5 py-2 rounded-xl bg-[#262B38] hover:bg-[#323846] text-[#F8FAFC] text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
           >
             <Upload size={14} />
             <span>Importar Excel</span>
@@ -88,7 +93,7 @@ export const InventoryHeaderBar: React.FC<InventoryHeaderBarProps> = ({
             <button
               type="button"
               onClick={onOpenClear}
-              className="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
+              className="px-3.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
             >
               <Trash2 size={14} />
               <span>Vaciar Catálogo</span>
@@ -106,25 +111,140 @@ export const InventoryHeaderBar: React.FC<InventoryHeaderBarProps> = ({
         </div>
       </div>
 
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 min-w-0">
-        {tabs.map((tab) => {
-          const isActive = activeTab === tab.id;
-          return (
+      <div className="space-y-2">
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 min-w-0">
+          {[
+            {
+              key: 'area_catalogo',
+              label: `1. Catálogo y Existencias (${products.length})`,
+              icon: <Package size={14} />,
+              active: activeTab === 'unified',
+              onClick: () => onTabChange('unified'),
+            },
+            {
+              key: 'area_movimientos',
+              label: `2. Movimientos (${activeFieldCount})`,
+              icon: <Truck size={14} />,
+              active: activeTab === 'dispatch' || activeTab === 'return' || activeTab === 'logistics',
+              onClick: () => onTabChange('dispatch'),
+            },
+            {
+              key: 'area_kardex',
+              label: `3. Kardex Valorizado (NIC 2) (${remissions.length})`,
+              icon: <History size={14} />,
+              active: activeTab === 'history',
+              onClick: () => onTabChange('history'),
+            },
+            {
+              key: 'area_bajas_calib',
+              label: `4. Bajas, Calibración y Configuración (${auditCount})`,
+              icon: <Scissors size={14} />,
+              active: activeTab === 'writeoffs' || activeTab === 'barcode' || activeTab === 'audit',
+              onClick: () => onTabChange('writeoffs'),
+            },
+          ].map((area) => (
             <button
-              key={tab.id}
+              key={area.key}
               type="button"
-              onClick={() => onTabChange(tab.id)}
+              onClick={area.onClick}
               className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-all ${
-                isActive
-                  ? 'bg-[#0B1E38] text-white shadow-xs'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                area.active
+                  ? 'bg-[#F97316] text-white shadow-xs'
+                  : 'bg-[#262B38] text-[#94A3B8] hover:bg-[#323846]'
               }`}
             >
-              {tab.icon}
-              <span>{tab.label}</span>
+              {area.icon}
+              <span>{area.label}</span>
             </button>
-          );
-        })}
+          ))}
+        </div>
+
+        {(activeTab === 'dispatch' || activeTab === 'return' || activeTab === 'logistics') && (
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 min-w-0">
+            <button
+              type="button"
+              onClick={onOpenReceipt}
+              className="px-3 py-1.5 rounded-lg text-[11px] font-bold bg-[#161920] text-emerald-400 hover:bg-[#262B38] flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+            >
+              <FileCheck2 size={13} />
+              <span>Entradas (OC)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onTabChange('dispatch')}
+              className={`px-3 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                activeTab === 'dispatch' ? 'bg-[#0284C7] text-white' : 'bg-[#161920] text-[#94A3B8] hover:bg-[#262B38]'
+              }`}
+            >
+              <Truck size={13} />
+              <span>Despachos / Remisiones</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onTabChange('return')}
+              className={`px-3 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                activeTab === 'return' ? 'bg-[#0284C7] text-white' : 'bg-[#161920] text-[#94A3B8] hover:bg-[#262B38]'
+              }`}
+            >
+              <RotateCcw size={13} />
+              <span>Reingresos desde Obra ({activeFieldCount})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onTabChange('logistics')}
+              className={`px-3 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                activeTab === 'logistics' ? 'bg-[#0284C7] text-white' : 'bg-[#161920] text-[#94A3B8] hover:bg-[#262B38]'
+              }`}
+            >
+              <Package size={13} />
+              <span>Traslados / Logística</span>
+            </button>
+          </div>
+        )}
+
+        {(activeTab === 'writeoffs' || activeTab === 'barcode' || activeTab === 'audit') && (
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 min-w-0">
+            <button
+              type="button"
+              onClick={() => onTabChange('writeoffs')}
+              className={`px-3 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                activeTab === 'writeoffs' ? 'bg-[#0284C7] text-white' : 'bg-[#161920] text-[#94A3B8] hover:bg-[#262B38]'
+              }`}
+            >
+              <Scissors size={13} />
+              <span>Bajas y Mermas</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onTabChange('barcode')}
+              className={`px-3 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                activeTab === 'barcode' ? 'bg-[#0284C7] text-white' : 'bg-[#161920] text-[#94A3B8] hover:bg-[#262B38]'
+              }`}
+            >
+              <Barcode size={13} />
+              <span>Escáner Óptico / Placas</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onTabChange('audit')}
+              className={`px-3 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                activeTab === 'audit' ? 'bg-[#0284C7] text-white' : 'bg-[#161920] text-[#94A3B8] hover:bg-[#262B38]'
+              }`}
+            >
+              <ShieldCheck size={13} />
+              <span>Auditoría Forense ({auditCount})</span>
+            </button>
+            {onOpenSettings && (
+              <button
+                type="button"
+                onClick={onOpenSettings}
+                className="px-3 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer bg-[#161920] text-[#F97316] hover:bg-[#262B38]"
+              >
+                <span>Configuración</span>
+              </button>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

@@ -37,11 +37,11 @@ export const InventoryForensicsTab: React.FC<InventoryForensicsTabProps> = ({ lo
   return (
     <div className="space-y-4 animate-in fade-in duration-200">
       {/* Tabla de Movimientos y Filtros - Ancho Completo */}
-      <div className="w-full bg-white rounded-2xl p-4 shadow-2xs border border-slate-200/90 space-y-3.5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2 border-b border-slate-100 text-xs">
+      <div className="w-full bg-[#1E222B] rounded-2xl p-4 shadow-2xs   space-y-3.5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2   text-xs">
             <div>
-              <h4 className="font-bold text-sm text-slate-900">Historial Detallado de Movimientos</h4>
-              <p className="text-slate-500 text-[11px]">Control cronológico por código, responsable y origen</p>
+              <h4 className="font-bold text-sm text-[#F8FAFC]">Historial Detallado de Movimientos</h4>
+              <p className="text-[#94A3B8] text-[11px]">Control cronológico por código, responsable y origen</p>
             </div>
             <div className="flex items-center gap-2">
               <button
@@ -49,8 +49,8 @@ export const InventoryForensicsTab: React.FC<InventoryForensicsTabProps> = ({ lo
                 onClick={() => setAnomalyFilter(anomalyFilter === 'todos' ? 'anomalias_solamente' : 'todos')}
                 className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
                   anomalyFilter === 'anomalias_solamente'
-                    ? 'bg-amber-100 text-amber-900 border border-amber-300'
-                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200'
+                    ? 'bg-amber-100 text-amber-900  '
+                    : 'bg-[#262B38] text-slate-200 hover:bg-[#323846]  '
                 }`}
               >
                 <AlertTriangle size={13} />
@@ -68,7 +68,7 @@ export const InventoryForensicsTab: React.FC<InventoryForensicsTabProps> = ({ lo
                 placeholder="Buscar por código, repuesto, usuario, proyecto o motivo..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs focus:bg-white focus:outline-hidden focus:border-[#00668F]"
+                className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#161920]   text-[#F8FAFC] text-xs focus:bg-[#1E222B] focus:outline-hidden focus:]"
               />
             </div>
             <div className="w-56 shrink-0">
@@ -96,15 +96,15 @@ export const InventoryForensicsTab: React.FC<InventoryForensicsTabProps> = ({ lo
                 placeholder="Origen..."
                 
                 allowCustomText={false}
-                inputClassName="p-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs font-semibold focus:outline-hidden"
+                inputClassName="p-2 rounded-xl bg-[#161920]   text-[#F8FAFC] text-xs font-semibold focus:outline-hidden"
               />
             </div>
           </div>
 
           {/* Tabla de Logs */}
-          <div className="border border-slate-200 rounded-xl overflow-hidden max-h-[500px] overflow-y-auto">
+          <div className="  rounded-xl overflow-hidden max-h-[500px] overflow-y-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 text-slate-600 font-bold text-[11px] sticky top-0 z-10 border-b border-slate-200">
+              <thead className="bg-[#161920] text-[#94A3B8] font-bold text-[11px] sticky top-0 z-10  ">
                 <tr>
                   <th className="p-2.5">Fecha</th>
                   <th className="p-2.5">Artículo</th>
@@ -114,12 +114,12 @@ export const InventoryForensicsTab: React.FC<InventoryForensicsTabProps> = ({ lo
                   <th className="p-2.5">Canal</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-slate-700">
+              <tbody className="divide-y divide-slate-100 text-slate-200">
                 {filteredLogs.length > 0 ? (
                   filteredLogs.map((log) => (
-                    <tr key={log.id} className="hover:bg-slate-50/80 transition-colors">
+                    <tr key={log.id} className="hover:bg-[#161920]/80 transition-colors">
                       <td className="p-2.5 whitespace-nowrap">
-                        <div className="font-mono text-[10px] text-slate-500">
+                        <div className="font-mono text-[10px] text-[#94A3B8]">
                           {new Date(log.timestamp).toLocaleDateString('es-CO')}
                         </div>
                         <div className="text-[10px] text-slate-400">
@@ -132,9 +132,9 @@ export const InventoryForensicsTab: React.FC<InventoryForensicsTabProps> = ({ lo
                       </td>
 
                       <td className="p-2.5">
-                        <div className="font-bold text-slate-900">{log.productName}</div>
+                        <div className="font-bold text-[#F8FAFC]">{log.productName}</div>
                         <div className="text-[10px] font-mono text-[#00668F]">{log.productSku}</div>
-                        <div className="text-[10px] text-slate-500 mt-0.5 truncate max-w-[200px]" title={log.reason}>
+                        <div className="text-[10px] text-[#94A3B8] mt-0.5 truncate max-w-[200px]" title={log.reason}>
                           {log.reason}
                         </div>
                       </td>
@@ -143,10 +143,10 @@ export const InventoryForensicsTab: React.FC<InventoryForensicsTabProps> = ({ lo
                         <span
                           className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[11px] font-bold ${
                             log.delta > 0
-                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                              ? 'bg-emerald-50 text-emerald-700  '
                               : log.delta < 0
-                              ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                              : 'bg-slate-100 text-slate-700'
+                              ? 'bg-rose-50 text-rose-700  '
+                              : 'bg-[#262B38] text-slate-200'
                           }`}
                         >
                           {log.delta > 0 ? (
@@ -161,15 +161,15 @@ export const InventoryForensicsTab: React.FC<InventoryForensicsTabProps> = ({ lo
                       <td className="p-2.5 text-center font-mono text-[11px]">
                         <span className="text-slate-400">{log.previousStock}</span>
                         <span className="text-slate-300 mx-1">→</span>
-                        <span className="font-bold text-slate-900">{log.newStock}</span>
+                        <span className="font-bold text-[#F8FAFC]">{log.newStock}</span>
                       </td>
 
                       <td className="p-2.5 whitespace-nowrap">
-                        <div className="font-bold text-slate-900 text-[11px]">
+                        <div className="font-bold text-[#F8FAFC] text-[11px]">
                           {log.userName || (log.source === 'm365_excel_online' ? 'Excel Online (Sincronización)' : 'Almacén ITK')}
                         </div>
                         {log.projectCode && (
-                          <span className="text-[9px] px-1.5 py-0.5 bg-slate-100 text-slate-600 rounded font-mono">
+                          <span className="text-[9px] px-1.5 py-0.5 bg-[#262B38] text-[#94A3B8] rounded font-mono">
                             {log.projectCode}
                           </span>
                         )}
@@ -179,10 +179,10 @@ export const InventoryForensicsTab: React.FC<InventoryForensicsTabProps> = ({ lo
                         <span
                           className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                             log.source === 'm365_excel_online'
-                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                              ? 'bg-emerald-50 text-emerald-700  '
                               : log.source === 'qr_scanner_movil'
-                              ? 'bg-purple-50 text-purple-700 border border-purple-200'
-                              : 'bg-sky-50 text-[#00668F] border border-sky-200'
+                              ? 'bg-purple-50 text-purple-700  '
+                              : 'bg-sky-50 text-[#00668F]  '
                           }`}
                         >
                           {log.source === 'm365_excel_online'

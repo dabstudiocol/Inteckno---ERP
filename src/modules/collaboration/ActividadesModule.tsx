@@ -543,17 +543,17 @@ export const ActividadesModule: React.FC = () => {
       {/* ========================================================================= */}
       {/* WIDGET COLAPSABLE: "EL FOCO DE HOY POR LUC-IA-NA" */}
       {/* ========================================================================= */}
-      <div className="bg-amber-50/80 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800 rounded-[22px] p-4 shadow-2xs">
+      <div className="bg-[#262930] rounded-[22px] p-4">
         <div className="flex items-center justify-between pb-2">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-full shrink-0 aspect-square bg-amber-500 text-white flex items-center justify-center shadow-2xs">
+            <div className="w-8 h-8 rounded-full shrink-0 aspect-square bg-[#D9822B] text-white flex items-center justify-center">
               <MargaritaIcon size={16} petalColor="#FFFFFF" centerColor="#FEF08A" />
             </div>
             <div>
-              <span className="text-xs font-black text-amber-950 dark:text-amber-200 block">
+              <span className="text-xs font-black text-[#FFFFFF] block">
                 El Foco de Hoy por LUC-IA-NA (Priorización Inteligente)
               </span>
-              <span className="text-[10.5px] text-gray-600 dark:text-gray-400">
+              <span className="text-[10.5px] text-[#A1A7B3]">
                 Compromisos críticos según vencimiento e hitos contractuales de 48h de Inteckno
               </span>
             </div>
@@ -562,7 +562,7 @@ export const ActividadesModule: React.FC = () => {
           <button
             type="button"
             onClick={() => setIsFocusWidgetOpen(!isFocusWidgetOpen)}
-            className="text-gray-500 hover:text-gray-800 dark:text-gray-400 p-1 cursor-pointer"
+            className="text-[#A1A7B3] hover:text-[#FFFFFF] p-1 cursor-pointer"
           >
             {isFocusWidgetOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
           </button>
@@ -579,13 +579,13 @@ export const ActividadesModule: React.FC = () => {
                   <div
                     key={task.id}
                     onClick={() => setSelectedTodoForModal(task)}
-                    className="p-3 bg-white dark:bg-slate-800 rounded-2xl border border-slate-200/80 dark:border-slate-700 hover:border-amber-400 transition-all cursor-pointer shadow-2xs space-y-2 group"
+                    className="p-3 bg-[#31353F] hover:bg-[#3C414E] rounded-2xl transition-all cursor-pointer space-y-2 group"
                   >
                     <div className="flex items-center justify-between text-[10px]">
-                      <span className="font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
+                      <span className="font-bold text-[#D9822B] flex items-center gap-1.5">
                         <span>Foco #{idx + 1}</span>
                         {task.priority === 'alta' && (
-                          <span className="text-rose-600 font-extrabold uppercase text-[9px] px-1.5 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900">
+                          <span className="text-rose-400 font-extrabold uppercase text-[9px] px-1.5 py-0.5 rounded-md bg-rose-950/60">
                             Urgente
                           </span>
                         )}
@@ -594,27 +594,27 @@ export const ActividadesModule: React.FC = () => {
                       <span
                         className={`font-bold px-1.5 py-0.5 rounded-md ${
                           status === 'overdue'
-                            ? 'bg-rose-100 text-rose-800 animate-pulse'
+                            ? 'bg-rose-900/60 text-rose-300 animate-pulse'
                             : status === 'today'
-                            ? 'bg-amber-100 text-amber-800'
-                            : 'bg-slate-100 text-slate-700'
+                            ? 'bg-amber-900/60 text-amber-300'
+                            : 'bg-[#262930] text-[#A1A7B3]'
                         }`}
                       >
                         {status === 'overdue' ? 'VENCIDA' : status === 'today' ? 'VENCE HOY' : task.dueDate}
                       </span>
                     </div>
 
-                    <h4 className="text-xs font-bold text-gray-900 dark:text-white line-clamp-2 group-hover:text-[#00668F] transition-colors">
+                    <h4 className="text-xs font-bold text-[#FFFFFF] line-clamp-2 group-hover:text-[#93C5FD] transition-colors">
                       {task.title}
                     </h4>
 
                     {progress.total > 0 && (
                       <div className="space-y-1">
-                        <div className="flex items-center justify-between text-[9.5px] text-gray-500">
+                        <div className="flex items-center justify-between text-[9.5px] text-[#A1A7B3]">
                           <span>Checklist: {progress.completed}/{progress.total}</span>
                           <span>{progress.percent}%</span>
                         </div>
-                        <div className="w-full h-1.5 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
+                        <div className="w-full h-1.5 bg-[#262930] rounded-full overflow-hidden">
                           <div
                             className="h-full bg-emerald-500 rounded-full transition-all"
                             style={{ width: `${progress.percent}%` }}
@@ -623,9 +623,9 @@ export const ActividadesModule: React.FC = () => {
                       </div>
                     )}
 
-                    <div className="flex items-center justify-between text-[10px] text-gray-500 pt-1">
+                    <div className="flex items-center justify-between text-[10px] text-[#A1A7B3] pt-1">
                       <span className="truncate max-w-[120px] font-medium">{task.assignedToName || 'Inteckno'}</span>
-                      <span className="font-bold text-[#00668F] group-hover:underline flex items-center gap-0.5">
+                      <span className="font-bold text-[#93C5FD] group-hover:underline flex items-center gap-0.5">
                         <span>Ver</span>
                         <ArrowRight size={10} />
                       </span>
@@ -634,7 +634,7 @@ export const ActividadesModule: React.FC = () => {
                 );
               })
             ) : (
-              <div className="sm:col-span-3 p-4 text-center text-xs text-gray-500 bg-white/70 dark:bg-slate-800/70 rounded-2xl">
+              <div className="sm:col-span-3 p-4 text-center text-xs text-[#A1A7B3] bg-[#31353F] rounded-2xl">
                 🌼 ¡Felicitaciones! No tienes tareas de alta prioridad atrasadas ni venciendo en la jornada de hoy.
               </div>
             )}

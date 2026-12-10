@@ -559,7 +559,7 @@ export const UniversalModuleConfigModal: React.FC<UniversalModuleConfigModalProp
                           />
                           <span
                             className={`text-xs font-medium truncate ${
-                              !item.isActive ? 'line-through text-slate-400' : ''
+                              !item.isActive ? 'text-[#9CA3AF]' : ''
                             }`}
                           >
                             {item.name}

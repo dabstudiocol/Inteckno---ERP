@@ -188,6 +188,7 @@ export const CostMatrixTables: React.FC<CostMatrixTablesProps> = ({
                               calculationLogic: `Valor Imputado: ${formatCOP(valBase)} COP (IVA ${taxRateLabel})`,
                               status: 'verified',
                             }}
+                            position="bottom"
                           />
                           {(c.originType === 'PURCHASE_ORDER' || c.id.startsWith('cost-po-')) && (
                             <button

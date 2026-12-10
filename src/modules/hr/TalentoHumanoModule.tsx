@@ -99,8 +99,8 @@ export const TalentoHumanoModule: React.FC<TalentoHumanoProps> = ({ initialTab =
                 key={t.id}
                 type="button"
                 onClick={() => setActiveTab(t.id)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-all ${
-                  active ? 'bg-[#0B1E38] text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-all border-none ${
+                  active ? 'bg-[#19679E] text-white' : 'bg-[#323640] text-[#E5E7EB] hover:bg-[#3E4350]'
                 }`}
               >
                 <Icon size={14} /> {t.label}
@@ -113,14 +113,14 @@ export const TalentoHumanoModule: React.FC<TalentoHumanoProps> = ({ initialTab =
           <button
             type="button"
             onClick={() => navigateWithContext('hseq', 'open_permits')}
-            className="px-3 py-2 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+            className="px-3.5 py-2 rounded-xl bg-[rgba(16,185,129,0.26)] hover:bg-[rgba(16,185,129,0.36)] text-[#6EE7B7] text-xs font-bold flex items-center gap-1.5 cursor-pointer border-none"
           >
             <ShieldCheck size={14} /> Módulo HSEQ
           </button>
           <button
             type="button"
             onClick={() => setIsConfigModalOpen(true)}
-            className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+            className="px-3.5 py-2 rounded-xl bg-[#323640] hover:bg-[#3E4350] text-[#E5E7EB] text-xs font-bold flex items-center gap-1.5 cursor-pointer border-none"
           >
             <Settings size={14} /> Catálogos
           </button>

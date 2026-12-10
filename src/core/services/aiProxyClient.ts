@@ -67,10 +67,11 @@ export async function syncFirebaseAuthRoleClaims(): Promise<{
         'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`,
       },
-    });
-    if (!res.ok) return { synced: false };
-    const data = await res.json();
-    await user.getIdToken(true);
+    }).catch(() => null);
+    if (!res || !res.ok) return { synced: false };
+    const data = await res.json().catch(() => null);
+    if (!data) return { synced: false };
+    await user.getIdToken(true).catch(() => null);
     return {
       synced: Boolean(data?.synced),
       role: data?.role,

@@ -1,8 +1,11 @@
 import React, { useState } from 'react';
-import { X } from 'lucide-react';
+import { X, Check } from 'lucide-react';
 import { CreatableSelect } from '../../../components/common/CreatableSelect';
 import { CRMContact, Opportunity, OpportunityStage } from '../../../types';
 import { getStoredTRM } from '../../../core/services/trmService';
+import { useModuleCatalog } from '../../../core/services/moduleConfigService';
+import { useErp } from '../../../core/storage/erpStore';
+import { syncContactToTercero } from '../utils/syncContactToTercero';
 import { CRM_STAGES } from './CrmPipelineBoard';
 import { OppDealScoreCard } from './OppDealScoreCard';
 
@@ -29,6 +32,32 @@ export const OppGeneralTab: React.FC<OppGeneralTabProps> = ({
   onOpenConfig,
   notify,
 }) => {
+  const { employees } = useErp();
+  const currencyCatalog = useModuleCatalog('crm', 'currencies');
+  const { partners, createPartner, updatePartner } = useErp();
+  const [contactSynced, setContactSynced] = useState(false);
+
+  const handleSyncContact = () => {
+    const resolvedId = syncContactToTercero({
+      clientId: editingOpp.clientId,
+      clientName: editingOpp.clientName,
+      clientNit: editingOpp.clientNit,
+      contactName: editingOpp.clientContactPerson,
+      contactPhone: editingOpp.clientPhone,
+      contactEmail: editingOpp.clientEmail,
+      country: editingOpp.country,
+      cableType: editingOpp.cableType,
+      partners,
+      createPartner,
+      updatePartner,
+    });
+    if (resolvedId) {
+      if (!editingOpp.clientId) {
+        setEditingOpp((prev) => (prev ? { ...prev, clientId: resolvedId } : prev));
+      }
+      setContactSynced(true);
+    }
+  };
   const [newEditTagInput, setNewEditTagInput] = useState('');
 
   const handleAddTag = (tagToAdd?: string) => {
@@ -72,7 +101,7 @@ export const OppGeneralTab: React.FC<OppGeneralTabProps> = ({
             required
             value={editingOpp.clientName}
             onChange={(val) => {
-              const match = contacts.find((c) => c.company.toLowerCase() === val.toLowerCase());
+              const match = contacts.find((c) => (c.company ?? c.name ?? '').toLowerCase() === (val ?? '').toLowerCase());
               if (match) {
                 setEditingOpp({
                   ...editingOpp,
@@ -138,11 +167,7 @@ export const OppGeneralTab: React.FC<OppGeneralTabProps> = ({
           <div>
             <label className="block text-xs font-bold text-gray-700 mb-1">Moneda</label>
             <CreatableSelect
-              options={[
-                { id: 'COP', name: 'COP ($ Pesos)' },
-                { id: 'USD', name: 'USD ($ Dólares)' },
-                { id: 'EUR', name: 'EUR (€ Euros)' },
-              ]}
+              options={currencyCatalog.map((c) => ({ id: c.code || c.id, name: `${c.code || c.id} (${c.name})` }))}
               value={editingOpp.currency || 'USD'}
               onChange={(val) => {
                 const newCurr = val as 'COP' | 'USD' | 'EUR';
@@ -214,19 +239,50 @@ export const OppGeneralTab: React.FC<OppGeneralTabProps> = ({
 
         <div>
           <label className="block text-xs font-bold text-gray-700 mb-1">Responsable Comercial</label>
-          <input
-            type="text"
-            value={editingOpp.assignedOwnerName}
-            onChange={(e) => setEditingOpp({ ...editingOpp, assignedOwnerName: e.target.value })}
+          <select
+            value={editingOpp.assignedOwnerId || ''}
+            onChange={(e) => {
+              const emp = (employees || []).find((x) => x.id === e.target.value);
+              setEditingOpp({
+                ...editingOpp,
+                assignedOwnerId: e.target.value,
+                assignedOwnerName: emp ? emp.name : editingOpp.assignedOwnerName,
+              });
+            }}
             className="w-full text-xs p-2.5 rounded-xl border border-gray-300 focus:outline-hidden focus:border-[#00668F]"
-          />
+          >
+            <option value="">Seleccionar responsable...</option>
+            {(() => {
+              const activeEmps = (employees || []).filter((e) => (e as any).isActive !== false && (e as any).status !== 'Inactivo');
+              const comerciales = activeEmps.filter((e) => {
+                const txt = `${e.department || ''} ${(e as any).area || ''} ${e.role || ''} ${(e as any).cargo || ''}`
+                  .normalize('NFD')
+                  .replace(/[\u0300-\u036f]/g, '')
+                  .toLowerCase();
+                return txt.includes('comercial') || txt.includes('ventas');
+              });
+              const list = comerciales.length > 0 ? comerciales : activeEmps;
+              return list.map((emp) => (
+                <option key={emp.id} value={emp.id}>
+                  {emp.name}
+                </option>
+              ));
+            })()}
+          </select>
         </div>
       </div>
 
-      <div className="p-3.5 bg-slate-50 rounded-xl border border-gray-200/80 space-y-2">
-        <span className="text-[11px] font-bold text-[#00668F] uppercase tracking-wide block">
-          Contacto Principal del Cliente
-        </span>
+      <div className="p-3.5 bg-slate-50 rounded-xl space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[11px] font-bold text-[#00668F] uppercase tracking-wide block">
+            Contacto Principal del Cliente
+          </span>
+          {contactSynced && (
+            <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-600">
+              <Check className="w-3 h-3" /> Contacto sincronizado en ficha del cliente
+            </span>
+          )}
+        </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           <div>
             <label className="block text-[11px] font-semibold text-gray-700 mb-0.5">Nombre y Cargo</label>
@@ -234,7 +290,8 @@ export const OppGeneralTab: React.FC<OppGeneralTabProps> = ({
               type="text"
               placeholder="Ej: Ing. Jorge Restrepo"
               value={editingOpp.clientContactPerson || ''}
-              onChange={(e) => setEditingOpp({ ...editingOpp, clientContactPerson: e.target.value })}
+              onChange={(e) => { setContactSynced(false); setEditingOpp({ ...editingOpp, clientContactPerson: e.target.value }); }}
+              onBlur={handleSyncContact}
               className="w-full text-xs p-2 rounded-lg border border-gray-300 bg-white focus:outline-hidden focus:border-[#00668F]"
             />
           </div>
@@ -244,7 +301,8 @@ export const OppGeneralTab: React.FC<OppGeneralTabProps> = ({
               type="text"
               placeholder="+57 310 123 4567"
               value={editingOpp.clientPhone || ''}
-              onChange={(e) => setEditingOpp({ ...editingOpp, clientPhone: e.target.value })}
+              onChange={(e) => { setContactSynced(false); setEditingOpp({ ...editingOpp, clientPhone: e.target.value }); }}
+              onBlur={handleSyncContact}
               className="w-full text-xs p-2 rounded-lg border border-gray-300 bg-white focus:outline-hidden focus:border-[#00668F]"
             />
           </div>
@@ -254,7 +312,8 @@ export const OppGeneralTab: React.FC<OppGeneralTabProps> = ({
               type="email"
               placeholder="contacto@operador.com"
               value={editingOpp.clientEmail || ''}
-              onChange={(e) => setEditingOpp({ ...editingOpp, clientEmail: e.target.value })}
+              onChange={(e) => { setContactSynced(false); setEditingOpp({ ...editingOpp, clientEmail: e.target.value }); }}
+              onBlur={handleSyncContact}
               className="w-full text-xs p-2 rounded-lg border border-gray-300 bg-white focus:outline-hidden focus:border-[#00668F]"
             />
           </div>

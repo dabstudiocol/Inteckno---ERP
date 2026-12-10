@@ -5,12 +5,15 @@
  * Incluye Persistencia Offline-First con IndexedDB multi-pestaña (Auditoría Nivel 4 - Trabajo en Pilonas STC).
  */
 
+import { useEffect, useState } from 'react';
 import { initializeApp, getApps, getApp, FirebaseApp } from 'firebase/app';
 import {
   getFirestore,
   initializeFirestore,
   persistentLocalCache,
   persistentMultipleTabManager,
+  persistentSingleTabManager,
+  memoryLocalCache,
   Firestore,
 } from 'firebase/firestore';
 import {
@@ -23,6 +26,7 @@ import {
   updatePassword,
   signOut,
 } from 'firebase/auth';
+import { getStorage, FirebaseStorage } from 'firebase/storage';
 
 // Configuración oficial de Firebase para el proyecto 'inteckno-erp'
 const firebaseConfig = {
@@ -38,6 +42,115 @@ const firebaseConfig = {
 let app: FirebaseApp | null = null;
 let db: Firestore | null = null;
 let auth: Auth | null = null;
+let storage: FirebaseStorage | null = null;
+
+// ============================================================================
+// ESTADO GLOBAL DE SINCRONIZACIÓN Y CACHÉ OFFLINE (TOPBAR + FORMULARIOS CAMPO)
+// ============================================================================
+
+export interface FirestoreSyncStatus {
+  isOnline: boolean;
+  hasPendingWrites: boolean;
+  fromCache: boolean;
+  activeListeners: number;
+  state: 'synced' | 'syncing' | 'offline';
+}
+
+const snapshotMetaMap = new Map<string, { hasPendingWrites: boolean; fromCache: boolean }>();
+const syncStatusListeners = new Set<() => void>();
+let browserNetworkListenersAttached = false;
+
+function computeSyncStatus(): FirestoreSyncStatus {
+  const isOnline = typeof navigator !== 'undefined' ? navigator.onLine : true;
+  let hasPendingWrites = false;
+  let fromCacheCount = 0;
+
+  for (const meta of snapshotMetaMap.values()) {
+    if (meta.hasPendingWrites) hasPendingWrites = true;
+    if (meta.fromCache) fromCacheCount += 1;
+  }
+
+  const activeListeners = snapshotMetaMap.size;
+  // Consideramos fromCache real solo si todos los listeners activos provienen de caché o no hay red
+  const fromCache = !isOnline || (activeListeners > 0 && fromCacheCount === activeListeners);
+  const state: FirestoreSyncStatus['state'] =
+    !isOnline || fromCache
+      ? 'offline'
+      : hasPendingWrites
+        ? 'syncing'
+        : 'synced';
+
+  return { isOnline, hasPendingWrites, fromCache, activeListeners, state };
+}
+
+let cachedSyncStatus: FirestoreSyncStatus = computeSyncStatus();
+
+function emitSyncStatusChange(): void {
+  const next = computeSyncStatus();
+  if (
+    next.isOnline === cachedSyncStatus.isOnline &&
+    next.hasPendingWrites === cachedSyncStatus.hasPendingWrites &&
+    next.fromCache === cachedSyncStatus.fromCache &&
+    next.activeListeners === cachedSyncStatus.activeListeners &&
+    next.state === cachedSyncStatus.state
+  ) {
+    return;
+  }
+  cachedSyncStatus = next;
+  syncStatusListeners.forEach((cb) => {
+    try {
+      cb();
+    } catch {
+      // ignorar errores de suscriptores individuales
+    }
+  });
+}
+
+function ensureNetworkListeners(): void {
+  if (browserNetworkListenersAttached || typeof window === 'undefined') return;
+  browserNetworkListenersAttached = true;
+  window.addEventListener('online', emitSyncStatusChange);
+  window.addEventListener('offline', emitSyncStatusChange);
+}
+
+export function reportSnapshotSyncMeta(
+  sourceKey: string,
+  meta: { hasPendingWrites: boolean; fromCache: boolean }
+): void {
+  ensureNetworkListeners();
+  snapshotMetaMap.set(sourceKey, {
+    hasPendingWrites: Boolean(meta.hasPendingWrites),
+    fromCache: Boolean(meta.fromCache),
+  });
+  emitSyncStatusChange();
+}
+
+export function clearSnapshotSyncMeta(sourceKey: string): void {
+  if (snapshotMetaMap.delete(sourceKey)) {
+    emitSyncStatusChange();
+  }
+}
+
+export function getFirestoreSyncStatus(): FirestoreSyncStatus {
+  ensureNetworkListeners();
+  return computeSyncStatus();
+}
+
+export function useFirestoreSyncStatus(): FirestoreSyncStatus {
+  const [status, setStatus] = useState<FirestoreSyncStatus>(() => getFirestoreSyncStatus());
+
+  useEffect(() => {
+    ensureNetworkListeners();
+    const onChange = () => setStatus(computeSyncStatus());
+    syncStatusListeners.add(onChange);
+    onChange();
+    return () => {
+      syncStatusListeners.delete(onChange);
+    };
+  }, []);
+
+  return status;
+}
 
 export function getFirebaseApp(): FirebaseApp | null {
   if (app) return app;
@@ -59,8 +172,8 @@ export function getFirebaseDb(): Firestore | null {
   if (db) return db;
   const currentApp = getFirebaseApp();
   if (currentApp) {
+    // Inicialización escalonada: Multi-Tab IndexedDB -> Single-Tab IndexedDB -> Memory Cache -> getFirestore
     try {
-      // Auditoría Nivel 4 (Sección 3): Persistencia Offline-First con IndexedDB multi-pestaña
       db = initializeFirestore(currentApp, {
         localCache: persistentLocalCache({
           tabManager: persistentMultipleTabManager(),
@@ -68,9 +181,23 @@ export function getFirebaseDb(): Firestore | null {
       });
     } catch {
       try {
-        db = getFirestore(currentApp);
-      } catch (e) {
-        console.warn('Error inicializando Firestore:', e);
+        db = initializeFirestore(currentApp, {
+          localCache: persistentLocalCache({
+            tabManager: persistentSingleTabManager({ forceOwnership: false }),
+          }),
+        });
+      } catch {
+        try {
+          db = initializeFirestore(currentApp, {
+            localCache: memoryLocalCache(),
+          });
+        } catch {
+          try {
+            db = getFirestore(currentApp);
+          } catch (e) {
+            console.warn('Error inicializando Firestore:', e);
+          }
+        }
       }
     }
   }
@@ -88,6 +215,19 @@ export function getFirebaseAuth(): Auth | null {
     }
   }
   return auth;
+}
+
+export function getFirebaseStorage(): FirebaseStorage | null {
+  if (storage) return storage;
+  const currentApp = getFirebaseApp();
+  if (currentApp) {
+    try {
+      storage = getStorage(currentApp);
+    } catch (e) {
+      console.warn('Error inicializando Firebase Storage:', e);
+    }
+  }
+  return storage;
 }
 
 export const isFirebaseConfigured = (): boolean => {

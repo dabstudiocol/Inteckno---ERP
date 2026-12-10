@@ -15,6 +15,7 @@ interface OfferBudgetConsolidadoProps {
   onUpdateItemValue: (index: number, val: number) => void;
   onToggleProfitIva: () => void;
   onUpdateProfit: (val: number) => void;
+  onSyncFromApu?: () => void;
 }
 
 export const OfferBudgetConsolidado: React.FC<OfferBudgetConsolidadoProps> = ({
@@ -28,6 +29,7 @@ export const OfferBudgetConsolidado: React.FC<OfferBudgetConsolidadoProps> = ({
   onUpdateItemValue,
   onToggleProfitIva,
   onUpdateProfit,
+  onSyncFromApu,
 }) => {
   return (
     <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden animate-in fade-in duration-150">
@@ -38,16 +40,19 @@ export const OfferBudgetConsolidado: React.FC<OfferBudgetConsolidadoProps> = ({
               <FileSpreadsheet size={18} />
             </span>
             <h3 className="text-sm font-bold text-slate-900">
-              Consolidado de Oferta • Presupuesto Estimado Inicial
+              Presupuesto del Proyecto
             </h3>
           </div>
           <p className="text-[11px] text-slate-500 mt-0.5">
-            Estimación de oferta comercial previa a la creación de ITEMS y rubros reales de ejecución.
+            Desglose presupuestal aprobado desde oferta comercial y APU / AIU.
           </p>
         </div>
         <div className="flex items-center gap-2">
           <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-sky-100 text-[#00668F] font-mono">
             IVA {taxRateInfo.countryName}: {taxRateInfo.label}
+          </span>
+          <span className="bg-[#262B38] text-xs text-slate-300 px-3 py-1.5 rounded-xl font-medium">
+            Sincronizado con APU
           </span>
           <button
             type="button"
@@ -61,27 +66,31 @@ export const OfferBudgetConsolidado: React.FC<OfferBudgetConsolidadoProps> = ({
       </div>
 
       <div className="overflow-x-auto -mx-2 px-2 sm:mx-0 sm:px-0">
-        <table className="w-full min-w-[700px] text-xs text-left border-collapse table-fixed">
+        <table className="w-full min-w-[860px] text-xs text-left border-collapse table-fixed">
           <colgroup>
-            <col className="w-[28%]" />
+            <col className="w-[16%]" />
             <col />
+            <col className="w-24" />
             <col className="w-32" />
-            <col className="w-56" />
-            <col className="w-20" />
+            <col className="w-28" />
+            <col className="w-44" />
+            <col className="w-24" />
           </colgroup>
           <thead>
             <tr className="bg-[#0B1E38] text-white border-b border-slate-200 text-[10px] font-bold uppercase tracking-wider">
               <th className="py-3 px-4">Rubro</th>
-              <th className="py-3 px-4">Descripción</th>
+              <th className="py-3 px-4">Descripción y Recurso</th>
+              <th className="py-3 px-3 text-center">Cant. / Und.</th>
+              <th className="py-3 px-3 text-right">Vr. Unitario</th>
               <th className="py-3 px-3 text-center">¿Aplica IVA?</th>
               <th className="py-3 px-4 text-right">Valor Presupuestado</th>
-              <th className="py-3 px-3 text-center">Acciones</th>
+              <th className="py-3 pr-4 pl-2 text-right min-w-[96px]">Acciones</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 font-sans">
             {offerBudget.items.length === 0 ? (
               <tr>
-                <td colSpan={5} className="py-10 text-center text-slate-400">
+                <td colSpan={7} className="py-10 text-center text-slate-400">
                   <div className="flex flex-col items-center justify-center gap-2">
                     <FileSpreadsheet size={32} className="opacity-30 text-slate-400" />
                     <p className="font-bold text-xs text-slate-600">
@@ -110,13 +119,42 @@ export const OfferBudgetConsolidado: React.FC<OfferBudgetConsolidadoProps> = ({
                       </div>
                     </td>
                     <td className="py-3 px-4 text-slate-600 align-top">
-                      <textarea
-                        rows={2}
-                        value={row.description || ''}
-                        placeholder="Descripción o alcance de este rubro..."
-                        onChange={(e) => onUpdateDescription(idx, e.target.value)}
-                        className="w-full px-2.5 py-1.5 bg-slate-50 border border-transparent hover:border-slate-200 focus:border-[#00668F] focus:bg-white rounded-lg text-xs transition-all resize-none leading-relaxed"
-                      />
+                      {(row as any).roleOrItemName ? (
+                        <div className="space-y-1">
+                          <div className="text-xs font-bold text-slate-900">{(row as any).roleOrItemName}</div>
+                          <div className="text-[11px] text-slate-500 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                            {(row as any).employeeName && (
+                              <span>
+                                Empleado: <span className="text-sky-600 font-semibold">{(row as any).employeeName}</span>
+                              </span>
+                            )}
+                            {((row as any).chapterLabel || (row as any).partidaLabel) && (
+                              <span>
+                                {(row as any).chapterLabel}
+                                {(row as any).partidaLabel ? ` · ${(row as any).partidaLabel}` : ''}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      ) : (
+                        <textarea
+                          rows={2}
+                          value={row.description || ''}
+                          placeholder="Descripción o alcance de este rubro..."
+                          onChange={(e) => onUpdateDescription(idx, e.target.value)}
+                          className="w-full px-2.5 py-1.5 bg-slate-50 border border-transparent hover:border-slate-200 focus:border-[#00668F] focus:bg-white rounded-lg text-xs transition-all resize-none leading-relaxed"
+                        />
+                      )}
+                    </td>
+                    <td className="py-3 px-3 text-center align-top pt-3.5 font-mono text-xs text-slate-700">
+                      {(row as any).quantity !== undefined
+                        ? `${(row as any).quantity} ${(row as any).unit || 'und'}`
+                        : '1 gl'}
+                    </td>
+                    <td className="py-3 px-3 text-right align-top pt-3.5 font-mono text-xs text-slate-700">
+                      {(row as any).unitPrice !== undefined
+                        ? `$ ${formatThousands(Math.round(Number((row as any).unitPrice) || 0))} / ${(row as any).unit || 'und'}`
+                        : `$ ${formatThousands(Math.round(Number(row.budgetPlanned) || 0))}`}
                     </td>
                     <td className="py-3 px-3 text-center align-top pt-3.5">
                       <button
@@ -146,7 +184,7 @@ export const OfferBudgetConsolidado: React.FC<OfferBudgetConsolidadoProps> = ({
                             type="text"
                             inputMode="numeric"
                             placeholder="0"
-                            value={formatThousands(row.budgetPlanned)}
+                            value={formatThousands(Math.round(Number(row.budgetPlanned) || 0))}
                             onChange={(e) => onUpdateItemValue(idx, parseThousands(e.target.value))}
                             className="w-full pl-6 pr-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-right font-mono font-bold text-xs text-slate-800 focus:bg-white focus:border-[#00668F] transition-all"
                           />

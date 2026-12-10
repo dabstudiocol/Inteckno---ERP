@@ -1,4 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { doc, onSnapshot } from 'firebase/firestore';
+import { getFirebaseDb } from '../../../core/services/firebaseClient';
+import { COLECCIONES_V3 } from '../../../core/services/spanishSchemaV3';
+import { normalizeOpportunityStage } from '../../../core/services/spanishSchemaV3';
 import {
   Plus,
   Building2,
@@ -19,23 +23,23 @@ import { getStoredTRM, convertUSDToCOP, formatCOP, formatUSD } from '../../../co
 import { calculateDealScore } from '../../../core/services/lucianaService';
 
 export const CRM_STAGES: { id: OpportunityStage; label: string; color: string; badge: string }[] = [
-  { id: 'prospecting', label: 'Prospección', color: 'border-slate-300', badge: 'bg-slate-100 text-slate-700' },
-  { id: 'qualification', label: 'Calificación', color: 'border-blue-300', badge: 'bg-blue-100 text-blue-700' },
-  { id: 'technical_proposal', label: 'Oferta Técnica', color: 'border-indigo-300', badge: 'bg-indigo-100 text-indigo-700' },
-  { id: 'economic_proposal', label: 'Oferta Económica', color: 'border-amber-300', badge: 'bg-amber-100 text-amber-700' },
-  { id: 'under_review', label: 'Revisión Cliente', color: 'border-purple-300', badge: 'bg-purple-100 text-purple-700' },
-  { id: 'awarded', label: 'Adjudicada', color: 'border-emerald-400', badge: 'bg-emerald-100 text-emerald-800' },
+  { id: 'prospecting', label: 'Prospección', color: 'border-none', badge: 'bg-[rgba(37,99,235,0.28)] text-[#93C5FD]' },
+  { id: 'qualification', label: 'Calificación', color: 'border-none', badge: 'bg-[rgba(6,182,212,0.24)] text-[#67E8F9]' },
+  { id: 'technical_proposal', label: 'Oferta Técnica', color: 'border-none', badge: 'bg-[rgba(139,92,246,0.28)] text-[#DDD6FE]' },
+  { id: 'economic_proposal', label: 'Oferta Económica', color: 'border-none', badge: 'bg-[rgba(245,158,11,0.26)] text-[#FCD34D]' },
+  { id: 'under_review', label: 'Revisión Cliente', color: 'border-none', badge: 'bg-[rgba(217,130,43,0.26)] text-[#FBBF24]' },
+  { id: 'awarded', label: 'Adjudicada', color: 'border-none', badge: 'bg-[rgba(16,185,129,0.26)] text-[#6EE7B7]' },
 ];
 
 export function getOppFinancialBreakdown(opp: Opportunity, currentTrm: number) {
   const trm = currentTrm > 0 ? currentTrm : getStoredTRM();
-  const rawCurr = opp.currency;
+  const rawCurr = String((opp as any).moneda || opp.currency || 'COP').trim().toUpperCase();
   const isCop =
     rawCurr === 'COP' ||
     (!rawCurr && (opp.estimatedValueUSD > 2000000 || (opp.estimatedValue && opp.estimatedValue > 2000000)));
 
   if (isCop) {
-    const copVal = opp.estimatedValue || opp.estimatedValueUSD || 0;
+    const copVal = Number((opp as any).valorEstimadoCOP ?? (opp as any).valorEstimado ?? opp.estimatedValue ?? opp.estimatedValueUSD ?? 0);
     const usdVal = Math.round(copVal / trm);
     return {
       primary: formatCOP(copVal),
@@ -97,18 +101,39 @@ export const CrmPipelineBoard: React.FC<CrmPipelineBoardProps> = ({
 }) => {
   const [draggedOppId, setDraggedOppId] = useState<string | null>(null);
   const [dragOverStage, setDragOverStage] = useState<OpportunityStage | null>(null);
+  const [tenderLogsByOpp, setTenderLogsByOpp] = useState<Record<string, { count: number; lastTitle: string }>>({});
 
-  const activeOpportunities = opportunities.filter(
-    (o) => o.stage !== 'lost' && o.stage !== 'awarded' && !o.awardedProjectId
-  );
+  useEffect(() => {
+    const db = getFirebaseDb();
+    if (!db) return;
+    return onSnapshot(doc(db, COLECCIONES_V3.configuracionErp, 'tender_addendums_log'), (snap) => {
+      if (!snap.exists() || !Array.isArray(snap.data()?.items)) {
+        setTenderLogsByOpp({});
+        return;
+      }
+      const map: Record<string, { count: number; lastTitle: string }> = {};
+      for (const item of snap.data()!.items as any[]) {
+        const oid = item.opportunityId;
+        if (!oid) continue;
+        if (!map[oid]) map[oid] = { count: 0, lastTitle: item.title || item.code || '' };
+        map[oid].count += 1;
+      }
+      setTenderLogsByOpp(map);
+    });
+  }, []);
+
+  const activeOpportunities = opportunities.filter((o) => {
+    const norm = normalizeOpportunityStage(o.stage || (o as any).etapa);
+    return norm !== 'lost' && norm !== 'awarded' && !o.awardedProjectId;
+  });
   const totalPipelineValueCOP = activeOpportunities.reduce(
     (sum, o) => sum + getOppFinancialBreakdown(o, currentTrm).copVal,
     0
   );
   const totalPipelineValue = Math.round(totalPipelineValueCOP / (currentTrm > 0 ? currentTrm : getStoredTRM()));
 
-  const awardedCount = opportunities.filter((o) => o.stage === 'awarded' || o.awardedProjectId).length;
-  const lostCount = opportunities.filter((o) => o.stage === 'lost').length;
+  const awardedCount = opportunities.filter((o) => normalizeOpportunityStage(o.stage || (o as any).etapa) === 'awarded' || o.awardedProjectId).length;
+  const lostCount = opportunities.filter((o) => normalizeOpportunityStage(o.stage || (o as any).etapa) === 'lost').length;
   const closedTotal = awardedCount + lostCount;
   const winRate = closedTotal > 0 ? Math.round((awardedCount / closedTotal) * 100) : 0;
 
@@ -234,12 +259,15 @@ export const CrmPipelineBoard: React.FC<CrmPipelineBoardProps> = ({
 
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 items-start w-full">
         {CRM_STAGES.map((stg) => {
-          const oppsInStage = activeOpportunities.filter((o) => {
-            const matchStage = o.stage === stg.id;
+          const oppsInStage = opportunities.filter((o) => {
+            const rawSt = String(o.stage || (o as any).etapa || (o as any).status || (o as any).estado || '').toLowerCase().trim();
+            const isAwardedAlias = ['adjudicada', 'ganada', 'won', 'awarded', 'cerrada ganada', 'cerrada_ganada'].includes(rawSt);
+            const normalizedStage = isAwardedAlias ? 'awarded' : normalizeOpportunityStage(o.stage || (o as any).etapa);
+            const matchStage = normalizedStage === stg.id;
             const matchSearch =
-              o.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-              o.clientName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-              (o.clientContactPerson && o.clientContactPerson.toLowerCase().includes(searchQuery.toLowerCase()));
+              (o.title ?? '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+              (o.clientName ?? '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+              (o.clientContactPerson ?? '').toLowerCase().includes(searchQuery.toLowerCase());
             return matchStage && matchSearch;
           });
 
@@ -253,24 +281,24 @@ export const CrmPipelineBoard: React.FC<CrmPipelineBoardProps> = ({
               onDragOver={(e) => handleDragOver(e, stg.id)}
               onDragLeave={(e) => handleDragLeave(e, stg.id)}
               onDrop={(e) => handleDrop(e, stg.id)}
-              className={`w-full min-w-0 rounded-2xl p-2.5 flex flex-col justify-between transition-all duration-150 ${
+              className={`w-full min-w-0 rounded-2xl p-2.5 flex flex-col justify-between transition-all duration-150 border-none ${
                 dragOverStage === stg.id && draggedOppId
-                  ? 'bg-sky-50/90 ring-2 ring-[#00668F] ring-dashed shadow-md'
-                  : 'bg-slate-50/90 border border-gray-200/90'
+                  ? 'bg-[#3E4350]'
+                  : 'bg-[#262930]'
               }`}
             >
               <div>
-                <div className="flex items-center justify-between pb-1.5 mb-1.5 border-b border-gray-200">
+                <div className="flex items-center justify-between pb-1.5 mb-1.5 border-none">
                   <div className="flex items-center gap-1 min-w-0">
-                    <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full truncate ${stg.badge}`}>
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full truncate border-none ${stg.badge}`}>
                       {stg.label}
                     </span>
-                    <span className="text-[10px] font-bold text-gray-500 shrink-0">({oppsInStage.length})</span>
+                    <span className="text-[10px] font-bold text-[#B0B7C3] shrink-0">({oppsInStage.length})</span>
                   </div>
                   <button
                     onClick={() => onOpenNewOppModal(stg.id)}
                     title={`Agregar oportunidad en ${stg.label}`}
-                    className="w-5 h-5 rounded-md bg-white border border-gray-200 hover:bg-[#00668F] hover:text-white hover:border-[#00668F] text-gray-600 flex items-center justify-center transition-colors cursor-pointer shadow-2xs shrink-0"
+                    className="w-5 h-5 rounded-md bg-[#323640] hover:bg-[#19679E] text-[#FFFFFF] flex items-center justify-center transition-colors cursor-pointer shrink-0 border-none"
                   >
                     <Plus size={11} />
                   </button>
@@ -312,7 +340,13 @@ export const CrmPipelineBoard: React.FC<CrmPipelineBoardProps> = ({
                       !isNaN(closeDateMs) && closeDateMs - Date.now() < 7 * 24 * 60 * 60 * 1000 && !isOverdue;
                     const linkedProject =
                       opp.stage === 'awarded'
-                        ? projects.find((p) => p.opportunityId === opp.id || p.id === opp.awardedProjectId)
+                        ? projects.find(
+                            (p) =>
+                              p.opportunityId === opp.id ||
+                              (p as any).oportunidadId === opp.id ||
+                              p.id === opp.awardedProjectId ||
+                              (opp.awardedProjectId && p.code === opp.awardedProjectId)
+                          )
                         : undefined;
 
                     return (
@@ -321,29 +355,29 @@ export const CrmPipelineBoard: React.FC<CrmPipelineBoardProps> = ({
                         draggable={true}
                         onDragStart={(e) => handleDragStart(e, opp.id)}
                         onDragEnd={handleDragEnd}
-                        className={`bg-white p-2.5 rounded-xl border border-gray-200/90 shadow-2xs hover:shadow-xs transition-all relative group cursor-grab active:cursor-grabbing select-none ${
-                          draggedOppId === opp.id ? 'opacity-40 scale-95 ring-2 ring-[#00668F]' : ''
+                        className={`bg-[#323640] p-2.5 rounded-xl transition-all relative group cursor-grab active:cursor-grabbing select-none border-none ${
+                          draggedOppId === opp.id ? 'opacity-40 scale-95 ring-2 ring-[#19679E]' : ''
                         }`}
                       >
-                        <div className="flex items-center justify-between gap-1 mb-1.5">
-                          <div className="flex items-center gap-1 min-w-0 flex-1">
-                            <span title="Arrastrar para mover de etapa" className="text-gray-400 group-hover:text-[#00668F] transition-colors shrink-0 cursor-grab">
+                        <div className="flex items-center justify-between gap-1.5 mb-1.5 w-full">
+                          <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
+                            <span title="Arrastrar para mover de etapa" className="text-[#A1A7B3] group-hover:text-[#93C5FD] transition-colors shrink-0 cursor-grab">
                               <GripVertical size={13} />
                             </span>
-                            <span className="font-bold text-[#00668F] text-[10.5px] whitespace-nowrap tracking-tight shrink-0">
+                            <span className="font-bold text-[#93C5FD] text-[11px] whitespace-nowrap tracking-tight shrink-0">
                               {opp.code}
                             </span>
                             <span
-                              className="bg-slate-100 px-1.5 py-0.5 rounded text-[8.5px] font-semibold text-gray-600 truncate max-w-[55px]"
+                              className="bg-[#262930] px-1.5 py-0.5 rounded text-[8.5px] font-semibold text-[#E5E7EB] truncate max-w-[55px] shrink-0 border-none"
                               title={opp.country}
                             >
                               {opp.country}
                             </span>
                           </div>
 
-                          <div className="flex items-center gap-1 shrink-0">
+                          <div className="flex items-center gap-1 shrink-0 ml-auto">
                             <span
-                              className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[8.5px] font-bold border ${colorClass}`}
+                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[8.5px] font-bold bg-[rgba(245,158,11,0.26)] text-[#FCD34D] shrink-0 border-none"
                               title={`Deal Score IA: ${score}%\n${opp.aiDealScoreDetails || ds.details}`}
                             >
                               <Sparkles size={8.5} />
@@ -357,7 +391,7 @@ export const CrmPipelineBoard: React.FC<CrmPipelineBoardProps> = ({
                                 onSelectOppToEdit(opp);
                               }}
                               title="Gestionar Oportunidad (Consola Integral)"
-                              className="p-1 rounded-md text-gray-400 hover:text-[#00668F] hover:bg-sky-50 transition-colors cursor-pointer shrink-0"
+                              className="p-1 rounded-md text-[#A1A7B3] hover:text-[#93C5FD] hover:bg-[#3E4350] transition-colors cursor-pointer shrink-0 border-none"
                             >
                               <Pencil size={11} />
                             </button>
@@ -368,7 +402,7 @@ export const CrmPipelineBoard: React.FC<CrmPipelineBoardProps> = ({
                                 onRequestDelete(opp);
                               }}
                               title="Eliminar Oportunidad"
-                              className="p-1 rounded-md text-gray-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer shrink-0"
+                              className="p-1 rounded-md text-[#A1A7B3] hover:text-[#FCA5A5] hover:bg-[rgba(239,68,68,0.26)] transition-colors cursor-pointer shrink-0 border-none"
                             >
                               <Trash2 size={11} />
                             </button>
@@ -379,6 +413,14 @@ export const CrmPipelineBoard: React.FC<CrmPipelineBoardProps> = ({
                           <h4 className="text-[11px] font-bold text-gray-900 leading-snug line-clamp-2 hover:text-[#00668F] transition-colors">
                             {opp.title}
                           </h4>
+                          {tenderLogsByOpp[opp.id] && (
+                            <span
+                              title={tenderLogsByOpp[opp.id].lastTitle}
+                              className="inline-block px-2 py-0.5 rounded-full bg-[#0284C7] text-white text-[9px] font-bold"
+                            >
+                              {tenderLogsByOpp[opp.id].count} {tenderLogsByOpp[opp.id].count === 1 ? 'Adenda / Q&A' : 'Adendas / Q&A'}
+                            </span>
+                          )}
 
                           <div className="text-[10px] text-gray-700 font-medium flex items-center justify-between gap-1">
                             <div className="flex items-center gap-1 truncate min-w-0">
@@ -542,30 +584,23 @@ export const CrmPipelineBoard: React.FC<CrmPipelineBoardProps> = ({
                           </div>
                         )}
 
-                        {opp.stage === 'awarded' && (
-                          <div className="mt-1.5 pt-1.5 border-t border-emerald-100">
-                            {linkedProject ? (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  navigateWithContext('proyectos', 'view_project', {
-                                    projectId: linkedProject.id,
-                                    tab: 'dashboard',
-                                  });
-                                }}
-                                className="w-full flex items-center justify-between text-[9px] text-emerald-800 hover:text-emerald-950 font-bold bg-emerald-50 hover:bg-emerald-100 px-2 py-1 rounded-lg transition-colors cursor-pointer"
-                                title={`Abrir Proyecto ${linkedProject.code}`}
-                              >
-                                <span className="truncate">Ver Proyecto ({linkedProject.code})</span>
-                                <ArrowRight size={10} className="shrink-0" />
-                              </button>
-                            ) : (
-                              <div className="flex items-center justify-between text-[9px] text-emerald-700 font-bold bg-emerald-50 px-1.5 py-0.5 rounded-lg">
-                                <span>Proyecto Creado</span>
-                                <CheckCircle2 size={11} />
-                              </div>
-                            )}
+                        {opp.stage === 'awarded' && linkedProject && (
+                          <div className="mt-1.5 pt-1.5">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                navigateWithContext('proyectos', 'view_project', {
+                                  projectId: linkedProject.id,
+                                  tab: 'dashboard',
+                                });
+                              }}
+                              className="w-full flex items-center justify-between text-[9px] text-emerald-800 hover:text-emerald-950 font-bold bg-emerald-50 hover:bg-emerald-100 px-2 py-1 rounded-lg transition-colors cursor-pointer"
+                              title={`Abrir Proyecto ${linkedProject.code}`}
+                            >
+                              <span className="truncate">Ver Proyecto ({linkedProject.code})</span>
+                              <ArrowRight size={10} className="shrink-0" />
+                            </button>
                           </div>
                         )}
                       </div>

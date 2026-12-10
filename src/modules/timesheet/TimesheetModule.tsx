@@ -244,27 +244,27 @@ export const TimesheetModule: React.FC<TimesheetModuleProps> = ({ initialProject
               <Clock size={16} />
             </div>
             <div>
-              <h3 className="text-sm sm:text-base font-bold text-slate-900">Radicación de Horas con Adjudicación Granular</h3>
-              <p className="text-xs text-slate-500">Imputación por ÍTEM Contractual, Orden de Trabajo EAM y recargos (Ley 2101/2021)</p>
+              <h3 className="text-sm sm:text-base font-bold text-[#FFFFFF]">Radicación de Horas con Adjudicación Granular</h3>
+              <p className="text-xs text-[#B0B7C3]">Imputación por ÍTEM Contractual, Orden de Trabajo EAM y recargos (Ley 2101/2021)</p>
             </div>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
             <button
               type="button"
               onClick={() => setIsDetailedLaborMode(!isDetailedLaborMode)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl border transition-all cursor-pointer ${
-                isDetailedLaborMode ? 'bg-sky-50 text-[#00668F] border-sky-300 shadow-xs' : 'bg-slate-50 text-slate-700 hover:bg-slate-100 border-slate-200'
+              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl transition-all cursor-pointer border-none ${
+                isDetailedLaborMode ? 'bg-[rgba(25,103,158,0.28)] text-[#93C5FD]' : 'bg-[#323640] text-[#E5E7EB] hover:bg-[#3E4350]'
               }`}
             >
-              <Zap size={14} className={isDetailedLaborMode ? 'text-[#00668F]' : 'text-slate-500'} />
+              <Zap size={14} className={isDetailedLaborMode ? 'text-[#93C5FD]' : 'text-[#A1A7B3]'} />
               <span>{isDetailedLaborMode ? 'Desglose Ley 2101 Activo' : 'Activar Desglose Recargos'}</span>
             </button>
             <button
               type="button"
               onClick={() => setIsConfigModalOpen(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl transition-all cursor-pointer shadow-2xs"
+              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-[#E5E7EB] bg-[#323640] hover:bg-[#3E4350] rounded-xl transition-all cursor-pointer border-none"
             >
-              <Settings size={14} className="text-[#00668F]" />
+              <Settings size={14} className="text-[#93C5FD]" />
               <span>Configuración</span>
             </button>
           </div>
@@ -273,7 +273,7 @@ export const TimesheetModule: React.FC<TimesheetModuleProps> = ({ initialProject
         <form onSubmit={handleQuickSubmit} className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">1. Colaborador / Técnico Responsable</label>
+              <label className="block text-xs font-bold text-[#E5E7EB] mb-1">1. Colaborador / Técnico Responsable</label>
               <SmartEmployeeSelect
                 value={selectedUserId}
                 isHeightTask={/altura|pilona|polea|cable|torre/i.test(taskName)}
@@ -284,7 +284,7 @@ export const TimesheetModule: React.FC<TimesheetModuleProps> = ({ initialProject
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">2. Proyecto STC Asignado</label>
+              <label className="block text-xs font-bold text-[#E5E7EB] mb-1">2. Proyecto STC Asignado</label>
               <CreatableSelect
                 options={[
                   ...projects.map((p) => ({ id: p.id, name: `${p.code} — ${p.name}`, code: p.code })),
@@ -299,7 +299,7 @@ export const TimesheetModule: React.FC<TimesheetModuleProps> = ({ initialProject
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">3. Ítem Contractual / Carpeta de Obra</label>
+              <label className="block text-xs font-bold text-[#E5E7EB] mb-1">3. Ítem Contractual / Carpeta de Obra</label>
               <SmartProjectItemSelect
                 projectId={selectedProject?.id || selectedProjectId}
                 value={selectedItemCode}
@@ -309,7 +309,7 @@ export const TimesheetModule: React.FC<TimesheetModuleProps> = ({ initialProject
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">4. Labor Técnica / Tarea WBS</label>
+              <label className="block text-xs font-bold text-[#E5E7EB] mb-1">4. Labor Técnica / Tarea WBS</label>
               <CreatableSelect
                 key={selectedProjectId}
                 value={taskName}

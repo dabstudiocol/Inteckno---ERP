@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { collection, doc, onSnapshot, setDoc } from 'firebase/firestore';
-import { getFirebaseDb } from '../../../core/services/firebaseClient';
+import { collection, doc, limit, onSnapshot, query, setDoc } from 'firebase/firestore';
+import { getFirebaseDb, reportSnapshotSyncMeta, clearSnapshotSyncMeta } from '../../../core/services/firebaseClient';
+import { stripUndefinedDeep } from '../../../core/services/firestoreClient';
 import { Radar, Sparkles, RefreshCw, Settings } from 'lucide-react';
 import { GlobalOpportunity } from '../types';
 import { getStoredOpportunities, scanOpportunitiesWithAi } from '../services/opportunityScannerService';
@@ -57,11 +58,16 @@ export const GlobalOpportunityRadar: React.FC<GlobalOpportunityRadarProps> = ({
         const parsed = JSON.parse(legacy);
         if (Array.isArray(parsed) && parsed.length > 0) {
           setDeletedRadarIds(parsed);
-          setDoc(
-            doc(db, 'erp_system', 'deleted_radar_opps'),
-            { id: 'deleted_radar_opps', ids: parsed, updatedAt: new Date().toISOString() },
-            { merge: true }
-          ).catch((err) => console.warn('[Radar] Error migrando deleted_radar_opps:', err));
+          const now = new Date().toISOString();
+          parsed.slice(0, 50).forEach((oppId: string) => {
+            if (typeof oppId === 'string' && oppId.trim()) {
+              setDoc(
+                doc(db, 'radar_opportunities', oppId),
+                stripUndefinedDeep({ id: oppId, title: oppId, dismissed: true, status: 'dismissed', updatedAt: now }),
+                { merge: true }
+              ).catch(() => {});
+            }
+          });
         }
         localStorage.removeItem('ITK_DELETED_RADAR_OPPS');
       }
@@ -69,24 +75,64 @@ export const GlobalOpportunityRadar: React.FC<GlobalOpportunityRadarProps> = ({
       console.warn('[Radar] Error leyendo localStorage:', err);
     }
 
-    const unsubDeleted = onSnapshot(doc(db, 'erp_system', 'deleted_radar_opps'), (snap) => {
-      if (snap.exists() && Array.isArray(snap.data()?.ids)) {
-        setDeletedRadarIds(snap.data().ids);
-      }
-    });
+    const radarQuery = query(collection(db, 'radar_opportunities'), limit(200));
+    const unsubRadar = onSnapshot(
+      radarQuery,
+      { includeMetadataChanges: true },
+      (snap) => {
+        reportSnapshotSyncMeta('radar_opportunities', {
+          hasPendingWrites: snap.metadata.hasPendingWrites,
+          fromCache: snap.metadata.fromCache,
+        });
+        const dismissedIds: string[] = [];
+        const activeDocs: GlobalOpportunity[] = [];
+        snap.docs.forEach((d) => {
+          const data = { id: d.id, ...(d.data() as Record<string, unknown>) } as GlobalOpportunity & {
+            dismissed?: boolean;
+          };
+          if (data.dismissed || data.status === ('dismissed' as any)) {
+            dismissedIds.push(d.id);
+          } else if (data.title) {
+            activeDocs.push(data);
+          }
+        });
+        setDeletedRadarIds(dismissedIds);
+        if (activeDocs.length > 0) {
+          setOpportunities((prev) => {
+            const byId = new Map<string, GlobalOpportunity>();
+            prev.forEach((p) => byId.set(p.id, p));
+            activeDocs.forEach((a) => byId.set(a.id, a));
+            return Array.from(byId.values()).filter((item) => !dismissedIds.includes(item.id));
+          });
+        }
+      },
+      (err) => console.warn('[Radar] Snapshot radar_opportunities:', err?.code || err)
+    );
 
-    const unsubLeads = onSnapshot(collection(db, 'leads'), (snap) => {
-      const nextMap: Record<string, boolean> = {};
-      snap.docs.forEach((d) => {
-        const data = d.data() as { radarOppId?: string };
-        if (data?.radarOppId) nextMap[data.radarOppId] = true;
-      });
-      setConvertedIds(nextMap);
-    });
+    const leadsQuery = query(collection(db, 'leads'), limit(200));
+    const unsubLeads = onSnapshot(
+      leadsQuery,
+      { includeMetadataChanges: true },
+      (snap) => {
+        reportSnapshotSyncMeta('radar_leads', {
+          hasPendingWrites: snap.metadata.hasPendingWrites,
+          fromCache: snap.metadata.fromCache,
+        });
+        const nextMap: Record<string, boolean> = {};
+        snap.docs.forEach((d) => {
+          const data = d.data() as { radarOppId?: string };
+          if (data?.radarOppId) nextMap[data.radarOppId] = true;
+        });
+        setConvertedIds(nextMap);
+      },
+      (err) => console.warn('[Radar] Snapshot leads:', err?.code || err)
+    );
 
     return () => {
-      unsubDeleted();
+      unsubRadar();
       unsubLeads();
+      clearSnapshotSyncMeta('radar_opportunities');
+      clearSnapshotSyncMeta('radar_leads');
     };
   }, []);
 
@@ -466,10 +512,17 @@ export const GlobalOpportunityRadar: React.FC<GlobalOpportunityRadarProps> = ({
             const db = getFirebaseDb();
             if (db) {
               setDoc(
-                doc(db, 'erp_system', 'deleted_radar_opps'),
-                { id: 'deleted_radar_opps', ids: nextDel, updatedAt: new Date().toISOString() },
+                doc(db, 'radar_opportunities', radarOppToDelete.id),
+                stripUndefinedDeep({
+                  id: radarOppToDelete.id,
+                  title: radarOppToDelete.title,
+                  country: radarOppToDelete.country,
+                  dismissed: true,
+                  status: 'dismissed',
+                  updatedAt: new Date().toISOString(),
+                }),
                 { merge: true }
-              ).catch((err) => console.warn('[Radar] Error guardando deleted_radar_opps:', err));
+              ).catch((err) => console.warn('[Radar] Error marcando oportunidad como dismissed:', err));
             }
             setOpportunities((prev) => prev.filter((o) => o.id !== radarOppToDelete.id));
             notify('info', 'Oportunidad Retirada', `Se eliminó "${radarOppToDelete.title}" del Radar.`);

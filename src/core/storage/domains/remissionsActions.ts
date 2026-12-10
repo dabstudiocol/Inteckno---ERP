@@ -15,6 +15,7 @@ import {
   upsertGranularDoc,
 } from '../../services/granularRepositories';
 import { recordKardexAndStockAtomic } from '../../services/bloqueB2Repositories';
+import { createRemissionAtomicWithConsecutive } from '../../services/atomicDomainTransactions';
 import { reportSyncError } from '../../services/syncErrorReporter';
 import type { MetrologicalInstrumentInput } from '../../../utils/calibrationUtils';
 import type { ErpSliceDeps } from '../erpStoreTypes';
@@ -93,25 +94,25 @@ export function createRemissionsActions(deps: ErpSliceDeps) {
       }),
     };
 
-    getNextAtomicConsecutive({
-      counterKey: 'REM',
-      prefix: 'REM-OUT',
-      padLength: 3,
-      includeYear: true,
-      actorId: remData.responsibleTechnicianId || 'system',
+    // Transacción Atómica T8: consecutivo único counters/REM + escritura de remisión + audit_logs
+    createRemissionAtomicWithConsecutive({
+      remission: newRemission as unknown as Record<string, unknown> & { id: string },
+      actorId: deps.getState().currentUser?.id || remData.responsibleTechnicianId || 'system',
+      actorName: deps.getState().currentUser?.name || remData.responsibleTechnicianName || 'Almacén Inteckno',
     })
-      .then(({ formattedCode }) => {
+      .then((res) => {
+        if (!res.ok) {
+          reportSyncError('remissionsActions:T8', new Error(res.userMessage));
+          return;
+        }
         deps.setState((prev) => ({
           ...prev,
-          remissions: prev.remissions.map((r) => (r.id === newRemission.id ? { ...r, remissionNumber: formattedCode } : r)),
+          remissions: prev.remissions.map((r) =>
+            r.id === newRemission.id ? { ...r, remissionNumber: res.data.remissionNumber } : r
+          ),
         }));
-        upsertGranularDoc(
-          GRANULAR_COLLECTIONS.remissions,
-          { ...newRemission, remissionNumber: formattedCode },
-          remData.responsibleTechnicianId
-        ).catch((err) => reportSyncError('remissionsActions', err));
       })
-      .catch((err) => reportSyncError('remissionsActions', err));
+      .catch((err) => reportSyncError('remissionsActions:T8', err));
 
     deps.setState((prev) => {
       const updatedProducts = prev.products.map((p) => {

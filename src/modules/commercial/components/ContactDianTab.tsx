@@ -92,7 +92,7 @@ export const ContactDianTab: React.FC<ContactDianTabProps> = ({
               options={FISCAL_REGIME_OPTIONS.map((regime) => ({ id: regime, name: regime }))}
               placeholder="Seleccionar régimen fiscal..."
               allowCustomText={true}
-              inputClassName="bg-slate-50 font-semibold"
+              inputClassName="bg-[#323846] font-semibold"
             />
             <p className="text-[11px] text-gray-500 mt-1">
               Régimen de impuesto sobre las ventas e impuesto nacional al consumo.
@@ -126,10 +126,10 @@ export const ContactDianTab: React.FC<ContactDianTabProps> = ({
               className="w-5 h-5 rounded text-[#00668F] focus:ring-[#00668F] cursor-pointer"
             />
             <div>
-              <span className="text-xs font-bold text-amber-950 block">
+              <span className="text-sm font-semibold text-[#F97316] block">
                 Calidad de Gran Contribuyente (DIAN - Código O-13)
               </span>
-              <span className="text-[11px] text-amber-900/80 block">
+              <span className="text-xs text-neutral-200 mt-0.5 block">
                 Aplica retención en la fuente especial según resolución oficial de la DIAN.
               </span>
             </div>

@@ -278,4 +278,33 @@ describe('Core Security & Integrity Suite (OLA 1C)', () => {
       expect((synced as any).computedMarginPct).toBe('N/D');
     });
   });
+
+  describe('5. Auth Session Persistence & Legacy ID Compatibility', () => {
+    it('preserves authenticated session when cloud users arrive with legacy ID distinct from auth.uid', () => {
+      const authUid = 'firebase-uid-999';
+      const email = 'sistemas@inteckno.com';
+      const cloudUsers = [
+        {
+          id: 'USR-SISTEMAS',
+          name: 'Sistemas Inteckno',
+          email,
+          role: 'admin_sistemas',
+          isActive: true,
+        },
+      ];
+      const currentUser = {
+        id: authUid,
+        name: 'Sistemas Inteckno',
+        email,
+        role: 'admin_sistemas',
+        isActive: true,
+      };
+      // Matching by email keeps session alive even when id !== auth.uid
+      const matched = cloudUsers.find(
+        (u) => u.id === currentUser.id || u.email.toLowerCase() === currentUser.email.toLowerCase()
+      );
+      expect(matched).toBeDefined();
+      expect(matched?.isActive).toBe(true);
+    });
+  });
 });

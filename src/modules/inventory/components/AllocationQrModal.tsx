@@ -57,7 +57,7 @@ export const AllocationQrModal: React.FC<AllocationQrModalProps> = ({
               font-family: 'SF Pro Display', 'SF Pro Text', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
               margin: 0;
               padding: 2mm;
-              box-sizing: border-box;
+              box-sizing: ;
               display: flex;
               flex-direction: row;
               align-items: center;
@@ -116,10 +116,10 @@ export const AllocationQrModal: React.FC<AllocationQrModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-6 bg-slate-900/60 backdrop-blur-xs overflow-y-auto animate-in fade-in duration-150">
-      <div className="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-gray-100 overflow-hidden max-h-[90vh] flex flex-col overflow-y-auto animate-in zoom-in-95 duration-150">
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-6 bg-black/70 backdrop-blur-xs overflow-y-auto animate-in fade-in duration-150">
+      <div className="w-full max-w-md bg-[#1E222B] rounded-2xl shadow-2xl   overflow-hidden max-h-[90vh] flex flex-col overflow-y-auto animate-in zoom-in-95 duration-150">
         {/* Cabecera */}
-        <div className="flex items-center justify-between px-5 py-4 bg-slate-50 border-b border-gray-100">
+        <div className="flex items-center justify-between px-5 py-4 bg-[#161920]  ">
           <div className="flex items-center gap-2">
             <div className="p-2 rounded-xl bg-amber-50 text-[#F39200]">
               <QrCode size={18} />
@@ -140,8 +140,8 @@ export const AllocationQrModal: React.FC<AllocationQrModalProps> = ({
 
         {/* Contenido Visual */}
         <div className="p-5 space-y-4 text-xs" ref={printAreaRef}>
-          <div className="p-4 rounded-2xl border border-amber-200 bg-amber-50/40 flex flex-col items-center justify-center text-center space-y-3">
-            <div className="p-2.5 bg-white rounded-xl shadow-xs border border-amber-100 inline-block">
+          <div className="p-4 rounded-2xl   bg-amber-50/40 flex flex-col items-center justify-center text-center space-y-3">
+            <div className="p-2.5 bg-[#1E222B] rounded-xl shadow-xs   inline-block">
               <img
                 src={qrImageUrl}
                 alt={`QR Asignación ${product.sku}`}
@@ -156,7 +156,7 @@ export const AllocationQrModal: React.FC<AllocationQrModalProps> = ({
               <p className="font-bold text-gray-800 text-xs mt-0.5 max-w-xs">{product.name}</p>
             </div>
 
-            <div className="grid grid-cols-2 gap-2 w-full text-left bg-white p-3 rounded-xl border border-amber-100 text-[11px]">
+            <div className="grid grid-cols-2 gap-2 w-full text-left bg-[#1E222B] p-3 rounded-xl   text-[11px]">
               <div>
                 <span className="text-[10px] text-gray-400 block font-medium">Proyecto Asignado</span>
                 <span className="font-bold text-[#00668F]">{projectCode}</span>
@@ -172,8 +172,8 @@ export const AllocationQrModal: React.FC<AllocationQrModalProps> = ({
             </div>
           </div>
 
-          <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 text-[11px] text-slate-600 space-y-1">
-            <div className="font-bold flex items-center gap-1.5 text-slate-800">
+          <div className="p-3 bg-[#161920] rounded-xl   text-[11px] text-[#94A3B8] space-y-1">
+            <div className="font-bold flex items-center gap-1.5 text-[#F8FAFC]">
               <Tag size={13} className="text-[#00668F]" />
               <span>Compatibilidad de Impresión</span>
             </div>
@@ -184,7 +184,7 @@ export const AllocationQrModal: React.FC<AllocationQrModalProps> = ({
         </div>
 
         {/* Acciones */}
-        <div className="flex items-center justify-between px-5 py-3.5 bg-gray-50 border-t border-gray-100">
+        <div className="flex items-center justify-between px-5 py-3.5 bg-gray-50  ">
           <button
             type="button"
             onClick={onClose}

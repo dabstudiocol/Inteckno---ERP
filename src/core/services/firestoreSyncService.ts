@@ -1,4 +1,5 @@
 import { reportSyncError } from './syncErrorReporter';
+import { colaboradorFromFirestore, terceroFromFirestore, oportunidadFromFirestore } from './spanishSchemaV3';
 /**
  * CLOUD FIRESTORE SYNCHRONIZATION SERVICE FOR INTECKNO ERP
  * - Keeps user profiles, chat messages, and corporate records synchronized across users in real-time.
@@ -21,7 +22,13 @@ import {
   Unsubscribe,
   runTransaction,
 } from 'firebase/firestore';
-import { getFirebaseDb } from './firebaseClient';
+import {
+  getFirebaseDb,
+  getFirebaseAuth,
+  reportSnapshotSyncMeta,
+  clearSnapshotSyncMeta,
+} from './firebaseClient';
+import { stripUndefinedDeep } from './firestoreClient';
 import {
   syncDomainSliceGranular,
   subscribeDomainSliceGranular,
@@ -53,7 +60,7 @@ export async function syncUserToCloud(user: User): Promise<boolean> {
   if (!db || !user?.id) return false;
 
   try {
-    const userRef = doc(db, 'users', user.id);
+    const userRef = doc(db, 'usuarios', user.id);
 
     // Construct clean, schema-compliant user payload
     const payload: Partial<User> = {
@@ -99,7 +106,8 @@ export async function syncUserToCloud(user: User): Promise<boolean> {
     if (user.inductionPath) payload.inductionPath = user.inductionPath;
     if (user.onboardingCompleted !== undefined) payload.onboardingCompleted = user.onboardingCompleted;
 
-    await setDoc(userRef, payload, { merge: true });
+    const cleanPayload = stripUndefinedDeep(payload);
+    await setDoc(userRef, cleanPayload, { merge: true });
     // Sincronizar proyección pública sin PII (user_directory) para selectores de personal
     await setDoc(
       doc(db, 'user_directory', user.id),
@@ -141,7 +149,7 @@ export async function syncUserRoleIndexToCloud(
   if (!db || !cleanEmail || !role) return false;
   try {
     await setDoc(
-      doc(db, 'user_roles_by_email', cleanEmail),
+      doc(db, 'roles_por_correo', cleanEmail),
       {
         email: cleanEmail,
         role,
@@ -161,17 +169,157 @@ export async function syncUserRoleIndexToCloud(
  * Busca un usuario en Cloud Firestore por su correo electrónico (limpiando cualquier campo legacy).
  */
 export async function loadUserByEmailFromCloud(email: string): Promise<User | null> {
-  const db = getFirebaseDb();
   const cleanEmail = email?.toLowerCase().trim();
-  if (!db || !cleanEmail) return null;
+  if (!cleanEmail) return null;
+
+  const db = getFirebaseDb();
+  if (!db) return null;
   try {
-    const q = query(collection(db, 'users'), where('email', '==', cleanEmail), limit(1));
-    const snap = await getDocs(q);
-    if (!snap.empty) {
-      const raw = { ...(snap.docs[0].data() as Record<string, unknown>) };
-      delete raw.password;
-      const u = raw as unknown as User & { isDeleted?: boolean };
-      if (!u.isDeleted && u.id) return u;
+    const auth = getFirebaseAuth();
+    const fbUser = auth?.currentUser;
+    const isCurrentAuthUser = Boolean(fbUser && fbUser.email?.toLowerCase().trim() === cleanEmail);
+
+    // 1. Consultar en paralelo: doc por UID + docs por email (minúsculas y original)
+    const [byUidSnap, snapLower, snapTrimmed] = await Promise.all([
+      isCurrentAuthUser && fbUser ? getDoc(doc(db, 'usuarios', fbUser.uid)).catch(() => null) : Promise.resolve(null),
+      getDocs(query(collection(db, 'usuarios'), where('email', '==', cleanEmail))).catch(() => null),
+      email.trim() !== cleanEmail
+        ? getDocs(query(collection(db, 'usuarios'), where('email', '==', email.trim()))).catch(() => null)
+        : Promise.resolve(null),
+    ]);
+
+    const candidateDocs: Array<{ id: string; data: Record<string, unknown> }> = [];
+    const seenIds = new Set<string>();
+    const pushDoc = (id: string, data: Record<string, unknown> | undefined) => {
+      if (!data || seenIds.has(id)) return;
+      const clean = { ...data };
+      delete clean.password;
+      if ((clean as { isDeleted?: boolean }).isDeleted) return;
+      seenIds.add(id);
+      candidateDocs.push({ id, data: clean });
+    };
+
+    if (byUidSnap && byUidSnap.exists()) {
+      pushDoc(byUidSnap.id, byUidSnap.data() as Record<string, unknown>);
+    }
+    snapLower?.docs.forEach((d) => pushDoc(d.id, d.data() as Record<string, unknown>));
+    snapTrimmed?.docs.forEach((d) => pushDoc(d.id, d.data() as Record<string, unknown>));
+
+    if (candidateDocs.length > 0) {
+      const uidDoc = isCurrentAuthUser && fbUser ? candidateDocs.find((d) => d.id === fbUser.uid) : undefined;
+      const richDoc =
+        candidateDocs.find((d) => Boolean(d.data.photoUrl) || Boolean(d.data.position) || Boolean(d.data.professionalProfile)) ||
+        candidateDocs.find((d) => d.id !== fbUser?.uid) ||
+        candidateDocs[0];
+
+      const base = uidDoc?.data || {};
+      const hist = richDoc?.data || {};
+      const pick = <T,>(a: T | undefined, b: T | undefined): T | undefined => {
+        if (typeof a === 'string') return (a.trim() ? a : b) as T | undefined;
+        if (Array.isArray(a)) return (a.length > 0 ? a : b) as T | undefined;
+        return a !== undefined && a !== null ? a : b;
+      };
+
+      const merged: User = {
+        ...(hist as unknown as User),
+        ...(base as unknown as User),
+        id: (isCurrentAuthUser && fbUser ? fbUser.uid : undefined) || String(base.id || hist.id || richDoc.id),
+        email: cleanEmail,
+        name: String(pick(hist.name as string, base.name as string) || 'Usuario Inteckno'),
+        role: (base.role || hist.role || (cleanEmail === 'sistemas@inteckno.com' ? 'admin_sistemas' : 'tecnico_stc')) as UserRole,
+        roleLabel: String(pick(base.roleLabel as string, hist.roleLabel as string) || ''),
+        position: pick(hist.position as string, base.position as string),
+        department: String(pick(hist.department as string, base.department as string) || ''),
+        departmentId: pick(hist.departmentId as string, base.departmentId as string),
+        phone: String(pick(hist.phone as string, base.phone as string) || ''),
+        photoUrl: pick(hist.photoUrl as string, base.photoUrl as string),
+        avatar: String(pick(hist.avatar as string, base.avatar as string) || ''),
+        birthDate: pick(hist.birthDate as string, base.birthDate as string),
+        bloodType: pick(hist.bloodType as string, base.bloodType as string),
+        address: pick(hist.address as string, base.address as string),
+        city: pick(hist.city as string, base.city as string),
+        nationalId: pick(hist.nationalId as string, base.nationalId as string),
+        employeeId: pick(hist.employeeId as string, base.employeeId as string),
+        jobPositionId: pick(hist.jobPositionId as string, base.jobPositionId as string),
+        linkedInUrl: pick(hist.linkedInUrl as string, base.linkedInUrl as string),
+        emergencyContactName: pick(hist.emergencyContactName as string, base.emergencyContactName as string),
+        emergencyContactPhone: pick(hist.emergencyContactPhone as string, base.emergencyContactPhone as string),
+        competencies: (pick(hist.competencies as string[], base.competencies as string[]) || []) as string[],
+        verifiedSkills: pick(hist.verifiedSkills as User['verifiedSkills'], base.verifiedSkills as User['verifiedSkills']),
+        certifications: (pick(hist.certifications as User['certifications'], base.certifications as User['certifications']) || []) as User['certifications'],
+        professionalProfile: pick(hist.professionalProfile as User['professionalProfile'], base.professionalProfile as User['professionalProfile']),
+        jobPosition: pick(hist.jobPosition as User['jobPosition'], base.jobPosition as User['jobPosition']),
+        preferences: pick(hist.preferences as User['preferences'], base.preferences as User['preferences']),
+        isActive: base.isActive !== false && hist.isActive !== false,
+        accountStatus: (base.accountStatus || hist.accountStatus || 'activa') as User['accountStatus'],
+      };
+
+      // Si el stub por UID no tenía photoUrl/position y la fusión aportó datos reales, persistir en users/{uid}
+      if (isCurrentAuthUser && fbUser && (!base.photoUrl && merged.photoUrl || !base.position && merged.position)) {
+        setDoc(
+          doc(db, 'usuarios', fbUser.uid),
+          stripUndefinedDeep({ ...merged, authUid: fbUser.uid, updatedAt: new Date().toISOString() }),
+          { merge: true }
+        ).catch(() => {});
+      }
+
+      return merged;
+    }
+
+    // 3. Fallback determinista por Custom Claims de Firebase Auth, user_roles_by_email o superadmin bootstrap
+    if (fbUser && fbUser.email?.toLowerCase().trim() === cleanEmail) {
+      const [tokenResult, roleSnap] = await Promise.all([
+        fbUser.getIdTokenResult().catch(() => null),
+        getDoc(doc(db, 'roles_por_correo', cleanEmail)).catch(() => null),
+      ]);
+      const roleData = roleSnap?.exists() ? roleSnap.data() : null;
+      const isBootstrapAdmin = cleanEmail === 'sistemas@inteckno.com';
+      const resolvedRole = (
+        (tokenResult?.claims?.role as UserRole | undefined) ||
+        (roleData?.role as UserRole | undefined) ||
+        (isBootstrapAdmin ? ('admin_sistemas' as UserRole) : undefined)
+      );
+      if (resolvedRole && tokenResult?.claims?.active !== false && roleData?.active !== false) {
+        const erpUserId = isBootstrapAdmin
+          ? fbUser.uid
+          : String(tokenResult?.claims?.erpUserId || roleData?.userId || fbUser.uid);
+        const now = new Date().toISOString();
+        const repairedUser: User = {
+          id: erpUserId,
+          name: isBootstrapAdmin
+            ? 'Sistemas Inteckno'
+            : fbUser.displayName || String(roleData?.name || cleanEmail.split('@')[0]),
+          email: cleanEmail,
+          role: resolvedRole,
+          roleLabel: isBootstrapAdmin
+            ? 'Administrador de Sistemas & TI'
+            : String(roleData?.roleLabel || resolvedRole),
+          department: isBootstrapAdmin ? 'Sistemas & TI' : String(roleData?.department || 'Operaciones'),
+          phone: '',
+          avatar: isBootstrapAdmin ? 'SI' : (fbUser.displayName || cleanEmail).slice(0, 2).toUpperCase(),
+          avatarColor: '#E7FA70',
+          isActive: true,
+          accountStatus: 'activa',
+          competencies: [],
+          hseqStatus: 'valid',
+          hseqExpiresAt: '2030-12-31',
+          canWorkHeights: false,
+        };
+
+        // Auto-reparar ficha en Firestore para sesiones posteriores
+        setDoc(
+          doc(db, 'usuarios', fbUser.uid),
+          stripUndefinedDeep({ ...repairedUser, authUid: fbUser.uid, updatedAt: now }),
+          { merge: true }
+        ).catch(() => {});
+        setDoc(
+          doc(db, 'roles_por_correo', cleanEmail),
+          stripUndefinedDeep({ email: cleanEmail, role: resolvedRole, userId: erpUserId, active: true, updatedAt: now }),
+          { merge: true }
+        ).catch(() => {});
+
+        return repairedUser;
+      }
     }
     return null;
   } catch (err) {
@@ -188,7 +336,7 @@ let legacyDeletedImported = false;
 function persistDeletedIdsToCloud(list: string[]): void {
   const db = getFirebaseDb();
   if (!db) return;
-  const regRef = doc(db, GRANULAR_COLLECTIONS.erpSystem, 'deleted_registry');
+  const regRef = doc(db, GRANULAR_COLLECTIONS.erpConfig, 'deleted_registry');
   setDoc(
     regRef,
     { id: 'deleted_registry', deletedIds: list, updatedAt: new Date().toISOString() },
@@ -268,16 +416,7 @@ export function unmarkEntityAsDeletedPermanent(idsOrEmails: (string | undefined)
   }
 }
 
-const PROTECTED_SYSTEM_IDENTIFIERS = new Set([
-  'sistemas@inteckno.com',
-  'usr-99',
-  'emp-usr-99',
-  'sistemas',
-]);
-
 export function isEntityDeletedPermanent(id?: string, email?: string): boolean {
-  if (id && PROTECTED_SYSTEM_IDENTIFIERS.has(id.toLowerCase().trim())) return false;
-  if (email && PROTECTED_SYSTEM_IDENTIFIERS.has(email.toLowerCase().trim())) return false;
   const set = getDeletedEntityIds();
   if (id && (set.has(id) || set.has(id.toLowerCase()))) return true;
   if (email && (set.has(email) || set.has(email.toLowerCase().trim()))) return true;
@@ -328,12 +467,9 @@ export async function loadUsersFromCloud(): Promise<User[]> {
   if (!db) return [];
 
   try {
-    // Sincronizar primero el registro global de eliminados si existe en la nube
+    // Sincronizar primero el registro global de eliminados en erp_config/deleted_registry
     try {
-      let regSnap = await getDoc(doc(db, GRANULAR_COLLECTIONS.erpSystem, 'deleted_registry'));
-      if (!regSnap.exists()) {
-        regSnap = await getDoc(doc(db, 'erp_modules', 'deleted_registry'));
-      }
+      const regSnap = await getDoc(doc(db, GRANULAR_COLLECTIONS.erpConfig, 'deleted_registry'));
       if (regSnap.exists()) {
         const cloudDeleted = regSnap.data()?.deletedIds;
         if (Array.isArray(cloudDeleted) && cloudDeleted.length > 0) {
@@ -342,7 +478,7 @@ export async function loadUsersFromCloud(): Promise<User[]> {
       }
     } catch (err) { reportSyncError('firestoreSyncService', err); }
 
-    const usersCol = collection(db, 'users');
+    const usersCol = query(collection(db, 'usuarios'), limit(300));
     const snap = await getDocs(usersCol);
     const users: User[] = [];
     snap.forEach((d) => {
@@ -392,9 +528,9 @@ export async function syncLocalCustomUsersToCloud(localUsers: User[]): Promise<n
           ...(c || {}),
           ...u,
           photoUrl: u.photoUrl || c?.photoUrl || '',
-          bloodType: u.bloodType || c?.bloodType || 'O+',
+          bloodType: u.bloodType || c?.bloodType || '',
           phone: u.phone || c?.phone || '',
-          birthDate: u.birthDate || c?.birthDate || '1995-01-29',
+          birthDate: u.birthDate || c?.birthDate || '',
         };
         const ok = await syncUserToCloud(merged);
         if (ok) pushed++;
@@ -427,11 +563,17 @@ export function subscribeToCloudUsers(
   if (!db) return null;
 
   try {
-    const targetColName = userRole && FULL_USERS_READ_ROLES.has(userRole) ? 'users' : 'user_directory';
-    const usersCol = collection(db, targetColName);
-    return onSnapshot(
+    const targetColName = userRole && FULL_USERS_READ_ROLES.has(userRole) ? 'usuarios' : 'colaboradores';
+    const usersCol = query(collection(db, targetColName), limit(300));
+    const sourceKey = `cloudUsers:${targetColName}`;
+    const unsub = onSnapshot(
       usersCol,
+      { includeMetadataChanges: true },
       (snap) => {
+        reportSnapshotSyncMeta(sourceKey, {
+          hasPendingWrites: snap.metadata.hasPendingWrites,
+          fromCache: snap.metadata.fromCache,
+        });
         const users: User[] = [];
         const removedIds: string[] = [];
 
@@ -466,6 +608,10 @@ export function subscribeToCloudUsers(
         console.warn(`[FirestoreSync] Listener error on ${targetColName}:`, error);
       }
     );
+    return () => {
+      unsub();
+      clearSnapshotSyncMeta(sourceKey);
+    };
   } catch (err) {
     console.warn('[FirestoreSync] Error configurando suscripción a usuarios:', err);
     return null;
@@ -480,7 +626,7 @@ export async function syncChatMessageToCloud(message: ChatMessage): Promise<bool
   if (!db || !message?.id) return false;
 
   try {
-    const msgRef = doc(db, 'chat_messages', message.id);
+    const msgRef = doc(db, 'mensajes_chat', message.id);
     const payload: Partial<ChatMessage> = {
       id: message.id,
       channel: message.channel,
@@ -528,7 +674,7 @@ export async function deleteChatMessageFromCloud(messageId: string): Promise<boo
   if (!db || !messageId) return false;
 
   try {
-    const msgRef = doc(db, 'chat_messages', messageId);
+    const msgRef = doc(db, 'mensajes_chat', messageId);
     await setDoc(msgRef, { isDeleted: true, text: '' }, { merge: true }).catch((err) => reportSyncError('firestoreSyncService', err));
     await deleteDoc(msgRef);
     return true;
@@ -548,7 +694,7 @@ export function subscribeToCloudChatMessages(
   if (!db) return null;
 
   try {
-    const chatCol = collection(db, 'chat_messages');
+    const chatCol = collection(db, 'mensajes_chat');
     const q = query(chatCol, orderBy('timestamp', 'desc'), limit(150));
 
     return onSnapshot(
@@ -622,7 +768,7 @@ export async function syncModuleToCloud(
       return true;
     }
 
-    const modRef = doc(db, GRANULAR_COLLECTIONS.erpSystem, moduleKey);
+    const modRef = doc(db, GRANULAR_COLLECTIONS.erpConfig, moduleKey);
     const now = new Date().toISOString();
     lastLocalWriteTimestamps[moduleKey] = now;
     lastSyncedModuleHashes[moduleKey] = serialized;
@@ -659,7 +805,7 @@ export function subscribeToCloudModule(
   if (!db) return null;
 
   try {
-    const modRef = doc(db, GRANULAR_COLLECTIONS.erpSystem, moduleKey);
+    const modRef = doc(db, GRANULAR_COLLECTIONS.erpConfig, moduleKey);
     return onSnapshot(
       modRef,
       (snap) => {
@@ -691,7 +837,7 @@ export async function loadModuleFromCloud(moduleKey: ErpModuleKey): Promise<Reco
   if (!db) return null;
 
   try {
-    const sysRef = doc(db, GRANULAR_COLLECTIONS.erpSystem, moduleKey);
+    const sysRef = doc(db, GRANULAR_COLLECTIONS.erpConfig, moduleKey);
     const sysSnap = await getDoc(sysRef);
     if (sysSnap.exists()) {
       return sysSnap.data() || null;
@@ -765,7 +911,7 @@ export async function loadKardexFromCloud(limitCount: number = 300): Promise<Inv
   const db = getFirebaseDb();
   if (!db) return null;
   try {
-    const q = query(collection(db, 'erp_kardex'), orderBy('timestamp', 'desc'), limit(limitCount));
+    const q = query(collection(db, 'movimientos_kardex'), orderBy('timestamp', 'desc'), limit(limitCount));
     const snap = await getDocs(q);
     if (snap.empty) return null;
     return snap.docs.map((d) => d.data() as InventoryAuditLog);
@@ -872,7 +1018,7 @@ export async function loadAllModulesFromCloud(
     loadGranularCollection(GRANULAR_COLLECTIONS.sstInspections, 1000),
     loadGranularCollection(GRANULAR_COLLECTIONS.jobPositions, 500),
     loadGranularCollection(GRANULAR_COLLECTIONS.candidates, 1000),
-    canReadOpp ? loadGranularCollection(GRANULAR_COLLECTIONS.opportunities, 1000) : Promise.resolve([]),
+    Promise.resolve([]),
     loadGranularCollection(GRANULAR_COLLECTIONS.contacts, 1500),
     loadGranularCollection(GRANULAR_COLLECTIONS.leads, 1000),
     loadGranularCollection(GRANULAR_COLLECTIONS.todos, 1500),
@@ -893,7 +1039,7 @@ export async function loadAllModulesFromCloud(
       purchaseOrders: poList || [],
       requisitions: reqList || [],
       equipment: eqList || [],
-      partners: partnersList || [],
+      partners: ((partnersList || []) as any[]).map((p) => terceroFromFirestore(String(p?.id || ''), p || {})) as any,
       inventoryWriteOffs: writeOffList || [],
     },
     operations: {
@@ -903,7 +1049,7 @@ export async function loadAllModulesFromCloud(
       remissions: remissionsList || [],
     },
     hr: {
-      employees: employeesList || [],
+      employees: ((employeesList || []) as any[]).map((e) => colaboradorFromFirestore(String(e?.id || ''), e || {})) as any,
       novelties: noveltiesList || [],
       sstInspections: sstList || [],
       jobPositions: jobPositionsList || [],
@@ -978,7 +1124,7 @@ export async function recordKardexEntryCloud(entry: InventoryAuditLog): Promise<
   const db = getFirebaseDb();
   if (!db || !entry?.id) return false;
   try {
-    const kardexRef = doc(db, 'erp_kardex', entry.id);
+    const kardexRef = doc(db, 'movimientos_kardex', entry.id);
     const cleanEntry = JSON.parse(JSON.stringify(entry));
     await setDoc(kardexRef, {
       ...cleanEntry,
@@ -998,7 +1144,7 @@ export function subscribeToCloudKardex(onUpdate: (logs: InventoryAuditLog[]) => 
   const db = getFirebaseDb();
   if (!db) return null;
   try {
-    const q = query(collection(db, 'erp_kardex'), orderBy('timestamp', 'desc'), limit(300));
+    const q = query(collection(db, 'movimientos_kardex'), orderBy('timestamp', 'desc'), limit(300));
     return onSnapshot(q, (snap) => {
       if (snap.empty) return;
       const logs = snap.docs.map((d) => d.data() as InventoryAuditLog);
@@ -1027,7 +1173,7 @@ export async function atomicStockTransaction(
   try {
     const prodRef = doc(db, 'erp_products', productId);
     const kardexId = 'KDX-' + Date.now() + '-' + Math.floor(100 + Math.random() * 900);
-    const kardexRef = doc(db, 'erp_kardex', kardexId);
+    const kardexRef = doc(db, 'movimientos_kardex', kardexId);
     const timestamp = new Date().toISOString();
 
     const resultStock = await runTransaction(db, async (tx) => {

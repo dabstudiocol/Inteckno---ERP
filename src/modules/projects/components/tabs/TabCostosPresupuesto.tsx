@@ -1,4 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { collection, doc, getDoc, getDocs, query, where } from 'firebase/firestore';
+import { getFirebaseDb } from '../../../../core/services/firebaseClient';
+import { COLECCIONES_V3 } from '../../../../core/services/spanishSchemaV3';
+import { sincronizarApuHaciaProyecto, type PresupuestoApu } from '../../../../core/services/apuEngine';
 import {
   FileSpreadsheet,
   Folder,
@@ -75,6 +79,58 @@ export const TabCostosPresupuesto: React.FC<TabCostosPresupuestoProps> = ({
     setProjectItems(ensureProjectItems(project));
     setBillingItems(project.billingItems || []);
   }, [project.id, project.costMatrix, project.projectItems, project.billingItems]);
+
+  const autoSyncedProjectRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!project.id || autoSyncedProjectRef.current === project.id) return;
+    const oppId = (project as any).oportunidadId || (project as any).opportunityId || '';
+    const presupuestoId = (project as any).presupuestoId || '';
+    if (!oppId && !presupuestoId) return;
+    const hasIssuedInvoices = (project.billingItems || []).some((b) => b.status === 'invoiced' || b.status === 'paid');
+    const hasExecutedCosts = (project.costMatrix || []).length > 0;
+    if (hasIssuedInvoices || hasExecutedCosts) return;
+    autoSyncedProjectRef.current = project.id;
+
+    void (async () => {
+      try {
+        const db = getFirebaseDb();
+        if (!db) return;
+        let apu: PresupuestoApu | null = null;
+        if (presupuestoId) {
+          const directSnap = await getDoc(doc(db, COLECCIONES_V3.presupuestosApu, presupuestoId));
+          if (directSnap.exists()) {
+            apu = { id: directSnap.id, ...(directSnap.data() as any) } as PresupuestoApu;
+          }
+        }
+        if (!apu && oppId) {
+          const apuSnap = await getDocs(query(collection(db, COLECCIONES_V3.presupuestosApu), where('oportunidadId', '==', oppId)));
+          if (!apuSnap.empty) {
+            apu = apuSnap.docs
+              .map((d) => ({ id: d.id, ...(d.data() as any) } as PresupuestoApu))
+              .sort((a, b) => String(b.actualizadoEn || '').localeCompare(String(a.actualizadoEn || '')))[0];
+          }
+        }
+        if (!apu) return;
+        const existingOffer = (project as any).offerBudget;
+        const hasGenericItems = Array.isArray(existingOffer?.items) && existingOffer.items.some((i: any) => i.category === 'Partida APU');
+        const needsSync =
+          !existingOffer ||
+          !Array.isArray(existingOffer.items) ||
+          existingOffer.items.length === 0 ||
+          hasGenericItems ||
+          Math.round(Number(existingOffer.grandTotalOffer) || 0) !== Math.round(Number(apu.valorTotalOferta) || 0);
+        if (!needsSync) return;
+
+        let opp: any = null;
+        const oppSnap = await getDocs(query(collection(db, COLECCIONES_V3.oportunidades), where('id', '==', oppId)));
+        if (!oppSnap.empty) opp = { id: oppSnap.docs[0].id, ...oppSnap.docs[0].data() };
+        const payload = await sincronizarApuHaciaProyecto(project.id, opp, apu);
+        onUpdateProject(payload.proyectoPatch as any);
+      } catch {
+        // Silencioso en auto-sincronización de fondo
+      }
+    })();
+  }, [project.id]);
 
   const recalculateOffer = (
     items: ProjectOfferBudgetItem[],
@@ -397,11 +453,11 @@ export const TabCostosPresupuesto: React.FC<TabCostosPresupuestoProps> = ({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
+      <div className="flex flex-wrap items-center gap-2 border-b border-transparent pb-3">
         {[
           { id: 'dashboard_graficos', label: 'Panel Financiero & EVM', icon: PieChartIcon },
           { id: 'items_costos', label: `Carpetas ITEM & Costos (${allAvailableItems.length})`, icon: Folder },
-          { id: 'consolidado_oferta', label: `Consolidado de Oferta (${offerBudget.items.length})`, icon: FileSpreadsheet },
+          { id: 'consolidado_oferta', label: `Presupuesto (${offerBudget.items.length})`, icon: FileSpreadsheet },
         ].map((tab) => {
           const Icon = tab.icon;
           const active = activeMainView === tab.id;
@@ -410,10 +466,12 @@ export const TabCostosPresupuesto: React.FC<TabCostosPresupuestoProps> = ({
               key={tab.id}
               type="button"
               onClick={() => setActiveMainView(tab.id as any)}
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer border-none ${
                 active
-                  ? 'bg-[#00668F] text-white shadow-xs'
-                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+                  ? tab.id === 'dashboard_graficos'
+                    ? 'bg-[#D9822B] text-[#181A1F] font-bold shadow-none'
+                    : 'bg-[#19679E] text-white shadow-none'
+                  : 'bg-[#262930] text-[#9CA3AF] hover:bg-[#31353F] hover:text-[#F3F4F6]'
               }`}
             >
               <Icon size={14} />

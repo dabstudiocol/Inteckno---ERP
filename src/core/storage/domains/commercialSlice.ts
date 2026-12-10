@@ -1,4 +1,10 @@
+import { doc, deleteDoc } from 'firebase/firestore';
+import { getFirebaseDb } from '../../services/firebaseClient';
+import { COLECCIONES_V3, oportunidadToFirestore } from '../../services/spanishSchemaV3';
 import { getStoredTRM } from '../../services/trmService';
+
+const safeLower = (v: unknown): string =>
+  typeof v === 'string' ? v.toLowerCase() : v == null ? '' : String(v).toLowerCase();
 import { checkThirdPartyCompliance } from '../../services/complianceGateService';
 import type { DueDiligenceRecord } from '../../../types/compliance';
 import { getProjectTaxRate } from '../../services/taxService';
@@ -15,6 +21,9 @@ import {
   appendReturnToExcelEntradas,
 } from '../../services/m365Sync';
 import { createSystemBackup } from '../../services/backupService';
+import { collection, getDocs, query, where } from 'firebase/firestore';
+import { sincronizarApuHaciaProyecto, type PresupuestoApu } from '../../services/apuEngine';
+import { awardOpportunityAtomic } from '../../services/atomicDomainTransactions';
 import { undoRedoService } from '../../services/undoRedoService';
 import {
   GRANULAR_COLLECTIONS,
@@ -112,7 +121,7 @@ export function buildAwardedProjectPayload(params: {
     clientName: customData?.clientName || opp.clientName,
     lineOfBusiness:
       (customData?.lineOfBusiness as any) ||
-      (opp.title.toLowerCase().includes('overhaul') ? 'Mantenimiento' : 'Montaje'),
+      (safeLower(opp.title).includes('overhaul') ? 'Mantenimiento' : 'Montaje'),
     serviceType: customData?.serviceType || opp.cableType,
     status: 'kickoff',
     startDate: customData?.startDate || new Date().toISOString().split('T')[0],
@@ -187,7 +196,47 @@ export function createCommercialActions(deps: ErpSliceDeps) {
           previousData: target,
         });
       }
-      deleteGranularDoc(GRANULAR_COLLECTIONS.opportunities, id).catch((err) => reportSyncError('commercialSlice', err));
+      const db = getFirebaseDb();
+      if (db) {
+        deleteDoc(doc(db, COLECCIONES_V3.oportunidades, id)).catch((err) => reportSyncError('commercialSlice', err));
+        deleteDoc(doc(db, 'opportunities', id)).catch(() => {});
+        // Borrado en cascada de documentos por codigo/code + presupuestos APU, propuestas y contratos huérfanos vinculados
+        void (async () => {
+          try {
+            const activeProjects = deps.getState().projects || [];
+            const oppCode = target?.code || (target as any)?.codigo || '';
+            const codeQueries = [
+              getDocs(query(collection(db, COLECCIONES_V3.oportunidades), where('id', '==', id))),
+              getDocs(query(collection(db, COLECCIONES_V3.oportunidades), where('codigo', '==', id))),
+              ...(oppCode
+                ? [
+                    getDocs(query(collection(db, COLECCIONES_V3.oportunidades), where('codigo', '==', oppCode))),
+                    getDocs(query(collection(db, COLECCIONES_V3.oportunidades), where('code', '==', oppCode))),
+                  ]
+                : []),
+            ];
+            const [apuSnap, propSnap, ctrSnap, ...codeSnaps] = await Promise.all([
+              getDocs(query(collection(db, COLECCIONES_V3.presupuestosApu), where('oportunidadId', '==', id))),
+              getDocs(query(collection(db, COLECCIONES_V3.propuestasComerciales), where('oportunidadId', '==', id))),
+              getDocs(query(collection(db, COLECCIONES_V3.contratos), where('oportunidadId', '==', id))),
+              ...codeQueries,
+            ]);
+            await Promise.all([
+              ...codeSnaps.flatMap((s) => s.docs.map((d) => deleteDoc(d.ref))),
+              ...apuSnap.docs.map((d) => deleteDoc(d.ref)),
+              ...propSnap.docs.map((d) => deleteDoc(d.ref)),
+              ...ctrSnap.docs
+                .filter((d) => {
+                  const pId = d.data()?.proyectoId;
+                  return !pId || !activeProjects.some((p) => p.id === pId || p.code === pId);
+                })
+                .map((d) => deleteDoc(d.ref)),
+            ]);
+          } catch (err) {
+            reportSyncError('commercialSlice', err);
+          }
+        })();
+      }
       deps.setState((prev) => ({
         ...prev,
         opportunities: prev.opportunities.filter((o) => o.id !== id),
@@ -222,7 +271,24 @@ export function createCommercialActions(deps: ErpSliceDeps) {
           previousData: target,
         });
       }
-      deleteGranularDoc(GRANULAR_COLLECTIONS.contacts, id).catch((err) => reportSyncError('commercialSlice', err));
+      deleteGranularDoc(COLECCIONES_V3.terceros, id).catch((err) => reportSyncError('commercialSlice', err));
+      const db = getFirebaseDb();
+      if (db) {
+        void Promise.all([
+          getDocs(query(collection(db, COLECCIONES_V3.terceros), where('id', '==', id))),
+          getDocs(query(collection(db, COLECCIONES_V3.terceros), where('codigo', '==', id))),
+        ]).then(([snapId, snapCode]) => {
+          const refs = new Map<string, any>();
+          snapId.docs.forEach((d) => refs.set(d.id, d.ref));
+          snapCode.docs.forEach((d) => refs.set(d.id, d.ref));
+          refs.forEach((ref) => void deleteGranularDoc(COLECCIONES_V3.terceros, ref.id).catch(() => {}));
+        }).catch(() => {});
+      }
+      if (GRANULAR_COLLECTIONS.contacts !== COLECCIONES_V3.terceros) {
+        deleteGranularDoc(GRANULAR_COLLECTIONS.contacts, id).catch(() => {});
+      }
+      deleteGranularDoc('crm_contacts', id).catch(() => {});
+      deleteGranularDoc('contacts', id).catch(() => {});
       deps.setState((prev) => ({
         ...prev,
         contacts: prev.contacts.filter((c) => c.id !== id),
@@ -236,50 +302,28 @@ export function createCommercialActions(deps: ErpSliceDeps) {
       const code = `OPP-2026-${String(deps.getState().opportunities.length + 1).padStart(3, '0')}`;
       const newOpp: Opportunity = {
         ...oppData,
-        id: `OPP-${Date.now()}`,
+        id: `OPO-${Date.now()}`,
         code,
         createdAt: new Date().toISOString().split('T')[0],
       };
 
-      // Si se ingresó cliente y no existe en contactos, agregar automáticamente
-      const clientName = oppData.clientName?.trim();
-      const clientEmail = oppData.clientEmail?.trim();
-      const clientPhone = oppData.clientPhone?.trim();
-
-      const contactExists = deps.getState().contacts.some(
-        (c) =>
-          (clientEmail && c.email.toLowerCase() === clientEmail.toLowerCase()) ||
-          c.company.toLowerCase() === clientName.toLowerCase()
-      );
-
-      let newContact: CRMContact | null = null;
-      if (!contactExists && clientName) {
-        newContact = {
-          id: `CNT-${Date.now()}`,
-          name: oppData.clientContactPerson?.trim() || clientName,
-          company: clientName,
-          role: 'Contacto Comercial / Operador STC',
-          email: clientEmail || '',
-          phone: clientPhone || '',
-          stcSystem: oppData.cableType || 'Sistema Teleférico',
-          country: oppData.country || 'Colombia',
-          opportunityId: newOpp.id,
-          opportunityCode: code,
-          notes: `Registrado automáticamente desde la oportunidad ${code}: ${oppData.title}`,
-        };
-        newOpp.contactId = newContact.id;
-      }
-
       deps.setState((prev) => ({
         ...prev,
         opportunities: [newOpp, ...prev.opportunities],
-        contacts: newContact ? [newContact, ...prev.contacts] : prev.contacts,
       }));
+
+      upsertGranularDoc(
+        COLECCIONES_V3.oportunidades,
+        { ...oportunidadToFirestore(newOpp), id: newOpp.id },
+        deps.getState().currentUser?.id
+      ).catch((err) => {
+        console.error('[createOpportunity] Error persistiendo oportunidad en Firestore:', err);
+      });
 
       deps.notify(
         'success',
         'Oportunidad Creada',
-        `${code}: ${oppData.title} registrada en el pipeline${newContact ? ' y cliente añadido a Contactos.' : '.'}`
+        `${code}: ${oppData.title} registrada en el pipeline.`
       );
       return newOpp;
   };
@@ -394,8 +438,8 @@ export function createCommercialActions(deps: ErpSliceDeps) {
       const targetFamilyName = (customData?.templateName || '').trim();
       const matchedTpl = targetFamilyName
         ? allTemplates.find((t) =>
-            t.title.toLowerCase().includes(targetFamilyName.toLowerCase()) ||
-            targetFamilyName.toLowerCase().includes(t.title.toLowerCase())
+            safeLower(t.title).includes(safeLower(targetFamilyName)) ||
+            safeLower(targetFamilyName).includes(safeLower(t.title))
           )
         : undefined;
 
@@ -432,6 +476,87 @@ export function createCommercialActions(deps: ErpSliceDeps) {
         milestones: [...initialMilestones, ...prev.milestones],
         activeModuleId: 'proyectos',
       }));
+
+      // Transacción Atómica T1: Oportunidad -> Contrato + Proyecto + WBS + Costos + Hitos + Audit Logs
+      const actor = deps.getState().currentUser;
+      const matchedDdId = options?.dueDiligenceRecords?.find(
+        (r) =>
+          (newProject.clientId && (r.entityId === newProject.clientId || r.entityDocument === newProject.clientId)) ||
+          (newProject.clientNit && (r.entityId === newProject.clientNit || r.entityDocument === newProject.clientNit))
+      )?.id;
+
+      // Sincronizar automáticamente Presupuesto APU/AIU -> Consolidado de Oferta y Carpetas ITEM & Costos
+      const db = getFirebaseDb();
+      if (db) {
+        void (async () => {
+          try {
+            const apuSnap = await getDocs(
+              query(collection(db, COLECCIONES_V3.presupuestosApu), where('oportunidadId', '==', oppId))
+            );
+            if (!apuSnap.empty) {
+              const apuDoc = apuSnap.docs[0];
+              const apuData = { id: apuDoc.id, ...(apuDoc.data() as any) } as PresupuestoApu;
+              const synced = await sincronizarApuHaciaProyecto(projectId, opp, apuData);
+              deps.setState((prev) => ({
+                ...prev,
+                projects: prev.projects.map((p) =>
+                  p.id === projectId
+                    ? {
+                        ...p,
+                        budgetPV: synced.proyectoPatch.budgetPV,
+                        contractAmount: synced.proyectoPatch.contractAmount,
+                        leaderId: synced.proyectoPatch.leaderId || (p as any).leaderId,
+                        leaderName: synced.proyectoPatch.leaderName || (p as any).leaderName,
+                        offerBudget: synced.offerBudget as any,
+                        projectItems: synced.projectItems as any,
+                        costMatrix: synced.costMatrix as any,
+                      }
+                    : p
+                ),
+              }));
+            }
+          } catch {
+            // Silencioso si no hay APU previo
+          }
+        })();
+      }
+
+      awardOpportunityAtomic({
+        opportunityId: oppId,
+        project: newProject as unknown as Record<string, unknown> & { id: string; code?: string; name: string; budgetPV?: number; contractAmount?: number },
+        wbsTasks: standardTasks as unknown as Array<Record<string, unknown> & { id: string; plannedHours?: number }>,
+        costItems: ((newProject as any).costMatrix || []).map((ci: any, idx: number) => ({
+          ...ci,
+          id: ci.id || `ci-${projectId}-${idx + 1}`,
+          itemCode: ci.itemCode || ci.code || `ITEM-${idx + 1}`,
+          costType: ci.costType === 'indirecto' ? 'indirecto' : 'directo',
+          plannedTotal: Number(ci.plannedTotal || ci.budgetedCost || 0),
+        })),
+        milestones: initialMilestones as unknown as Array<Record<string, unknown> & { id: string }>,
+        dueDiligenceDocId: matchedDdId,
+        actorId: actor?.id || 'system',
+        actorName: actor?.name || 'Sistema Inteckno',
+      })
+        .then((res) => {
+          if (!res.ok) {
+            reportSyncError('commercialSlice:T1', new Error(res.userMessage));
+            return;
+          }
+          if (res.data.projectCode && res.data.projectCode !== projectCode) {
+            deps.setState((prev) => ({
+              ...prev,
+              projects: prev.projects.map((p) =>
+                p.id === projectId
+                  ? { ...p, code: res.data.projectCode, costCenter: res.data.projectCode }
+                  : p
+              ),
+              milestones: prev.milestones.map((m) =>
+                m.projectId === projectId ? { ...m, projectCode: res.data.projectCode } : m
+              ),
+            }));
+          }
+        })
+        .catch((err) => reportSyncError('commercialSlice:T1', err));
 
       // Agente Guardián: Respaldo continuo al adjudicar proyecto (Regla 14)
       createSystemBackup(
@@ -480,10 +605,24 @@ export function createCommercialActions(deps: ErpSliceDeps) {
   // ============================================================================
 
   const updateOpportunity = (id: string, data: Partial<Opportunity>) => {
+    let updatedOpp: Opportunity | undefined;
     deps.setState((prev) => ({
       ...prev,
-      opportunities: prev.opportunities.map((o) => (o.id === id ? { ...o, ...data } : o)),
+      opportunities: prev.opportunities.map((o) => {
+        if (o.id === id || o.code === id || (o as any).codigo === id) {
+          updatedOpp = { ...o, ...data };
+          return updatedOpp;
+        }
+        return o;
+      }),
     }));
+    if (updatedOpp) {
+      upsertGranularDoc(
+        COLECCIONES_V3.oportunidades,
+        { ...oportunidadToFirestore(updatedOpp), id: updatedOpp.id },
+        deps.getState().currentUser?.id
+      ).catch((err) => reportSyncError('commercialSlice', err));
+    }
     deps.notify('success', 'Oportunidad Actualizada', 'Datos comerciales guardados.');
   };
 

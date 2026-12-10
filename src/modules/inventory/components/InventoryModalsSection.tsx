@@ -1,6 +1,6 @@
 import React from 'react';
-import { UniversalModuleConfigModal } from '../../../components/common/UniversalModuleConfigModal';
 import { ConfirmDeleteModal } from '../../../components/common/ConfirmDeleteModal';
+import { deleteInventoryDocument } from '../../../core/services/bloqueB2Repositories';
 import { QuickBarcodeScannerModal } from '../../../components/common/QuickBarcodeScannerModal';
 import { Product, EquipmentTool, DispatchRemission, RemissionItem, PhysicalCableSegment, Project, PurchaseOrder } from '../../../types';
 import { InventoryProductFormModal, ProductFormState } from './InventoryProductFormModal';
@@ -201,12 +201,7 @@ export const InventoryModalsSection: React.FC<InventoryModalsSectionProps> = ({
       onSubmit={handleSaveProduct}
     />
 
-    <UniversalModuleConfigModal
-      isOpen={isConfigModalOpen}
-      onClose={() => setIsConfigModalOpen(false)}
-      moduleId="inventario"
-      moduleTitle="Inventario & Almacén STC"
-    />
+    {false && isConfigModalOpen && setIsConfigModalOpen && <span />}
 
     <BiometricSignatureModal
       isOpen={isSignatureModalOpen}
@@ -287,6 +282,8 @@ export const InventoryModalsSection: React.FC<InventoryModalsSectionProps> = ({
       hasActiveStockBalances={hasActiveStockBalances}
       hasInTransitTransfers={hasInTransitTransfers}
       hasOpenRemissions={hasOpenRemissions}
+      openRemissions={remissions.filter((r) => r.status === 'en_campo' || r.status === 'retornado_parcial')}
+      onGoToReturns={() => setActiveTab('return')}
       onConfirmClear={handleConfirmClear}
     />
 
@@ -449,8 +446,13 @@ export const InventoryModalsSection: React.FC<InventoryModalsSectionProps> = ({
           : 'Esta acción eliminará el artículo del catálogo de repuestos e inventario de forma permanente.'
       }
       confirmText="Eliminar Artículo"
+      requireConfirmWord={true}
       onConfirm={() => {
         if (productToDelete) {
+          const pathOrUrl = (productToDelete as any).storagePath || (productToDelete as any).urlArchivo;
+          if (pathOrUrl) {
+            void deleteInventoryDocument(pathOrUrl);
+          }
           deleteProduct(productToDelete.id);
           setProductToDelete(null);
         }

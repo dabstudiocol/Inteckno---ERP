@@ -1064,12 +1064,12 @@ export const CalendarioModule: React.FC = () => {
                 <div
                   key={idx}
                   onClick={() => handleOpenNewModal(cell.dateStr)}
-                  className={`h-[78px] sm:h-[88px] lg:h-[94px] p-2 rounded-xl transition-all group flex flex-col justify-between cursor-pointer ${
+                  className={`h-[78px] sm:h-[88px] lg:h-[94px] p-2 rounded-xl transition-all group flex flex-col justify-between cursor-pointer border-none ${
                     cell.isCurrentMonth
                       ? isToday
-                        ? 'bg-sky-100 hover:bg-sky-200/80 shadow-xs ring-2 ring-[#00668F]/30'
-                        : 'bg-[#F1F5F9] hover:bg-[#E2E8F0] shadow-2xs'
-                      : 'bg-slate-50/70 hover:bg-slate-100/60 text-slate-300'
+                        ? 'bg-[rgba(25,103,158,0.25)] text-[#93C5FD]'
+                        : 'bg-[#262930] hover:bg-[#31353F]'
+                      : 'bg-[#181A1F] text-[#6E7480] hover:bg-[#262930]'
                   }`}
                 >
                   {/* Cabecera del Día */}
@@ -1077,10 +1077,10 @@ export const CalendarioModule: React.FC = () => {
                     <span
                       className={`text-xs font-bold leading-none ${
                         isToday
-                          ? 'text-[#00668F] font-black'
+                          ? 'w-5 h-5 rounded-full bg-[#19679E] text-white flex items-center justify-center font-bold text-[11px]'
                           : cell.isCurrentMonth
-                          ? 'text-slate-800'
-                          : 'text-slate-400'
+                          ? 'text-[#F3F4F6]'
+                          : 'text-[#6E7480]'
                       }`}
                     >
                       {cell.day}
@@ -1092,7 +1092,7 @@ export const CalendarioModule: React.FC = () => {
                         handleOpenNewModal(cell.dateStr);
                       }}
                       title="Añadir evento en este día"
-                      className="opacity-0 group-hover:opacity-100 p-0.5 text-gray-400 hover:text-[#00668F] transition-opacity"
+                      className="opacity-0 group-hover:opacity-100 p-0.5 text-gray-400 hover:text-gray-900 transition-opacity"
                     >
                       <Plus size={12} />
                     </button>
