@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   X,
   Package,
+  ImageOff,
   Layers,
   MapPin,
   DollarSign,
@@ -50,6 +51,12 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   onRequestWriteOff,
 }) => {
   const [activeTab, setActiveTab] = useState<TabType>('tecnica');
+  const resolvedPhotoUrl = (product as any)?.photoUrl || (product as any)?.fotoUrl || '';
+  const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [resolvedPhotoUrl]);
 
   if (!isOpen || !product) return null;
 
@@ -120,7 +127,33 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
       <div className="bg-[#1E222B] w-full max-w-3xl rounded-t-[28px] sm:rounded-2xl shadow-2xl   overflow-hidden flex flex-col max-h-[88vh] sm:max-h-[92vh] animate-in fade-in zoom-in-95 duration-200">
         
         {/* ENCABEZADO CON COLOR SÓLIDO CORPORATIVO */}
-        <div className="p-4 sm:p-5 bg-[#003650] text-white flex items-start justify-between relative shrink-0">
+        <div className="p-4 sm:p-5 bg-[#003650] text-white flex items-start justify-between gap-3 relative shrink-0">
+          <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-xl overflow-hidden bg-[#161920]/80 shrink-0">
+            {resolvedPhotoUrl && !imgError ? (
+              <a
+                href={resolvedPhotoUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Abrir foto en tamaño completo"
+                className="group relative block w-full h-full"
+              >
+                <img
+                  src={resolvedPhotoUrl}
+                  alt={product.name}
+                  onError={() => setImgError(true)}
+                  className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-105"
+                />
+                <span className="absolute inset-x-0 bottom-0 py-0.5 text-center text-[10px] font-bold bg-black/65 text-white opacity-0 group-hover:opacity-100 transition-opacity">
+                  Ver foto
+                </span>
+              </a>
+            ) : (
+              <div className="w-full h-full flex flex-col items-center justify-center gap-1 bg-[#161920]/70 text-[#64748B]">
+                <ImageOff size={18} />
+                <span className="text-[11px] font-medium">Sin foto</span>
+              </div>
+            )}
+          </div>
           <div className="min-w-0 pr-3 flex-1">
             <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
               <span className="font-mono text-xs font-black px-2.5 py-0.5 rounded-md bg-[#1E222B]/20 text-white tracking-wider">
@@ -488,16 +521,6 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             >
               <QrCode size={14} /> Etiqueta QR
             </button>
-            {((product as any).urlArchivo || (product as any).imageUrl) && (
-              <a
-                href={(product as any).urlArchivo || (product as any).imageUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#0284C7] hover:bg-[#0284C7]/90 text-white text-xs font-bold transition-colors cursor-pointer shadow-xs"
-              >
-                <ExternalLink size={14} /> Ver Foto / Ficha
-              </a>
-            )}
             <button
               onClick={() => {
                 onClose();
