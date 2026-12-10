@@ -78,6 +78,7 @@ export const Sprint14LogisticsPanel: React.FC<{ onOpenSettings?: () => void }> =
   }, [catalogWarehouses, firestoreWarehouses]);
 
   const [transfers, setTransfers] = useState<WarehouseTransfer[]>([]);
+  const [saldosBodega, setSaldosBodega] = useState<any[]>([]);
   const [trFrom, setTrFrom] = useState('');
   const [trTo, setTrTo] = useState('');
   const [trSku, setTrSku] = useState('');
@@ -119,11 +120,61 @@ export const Sprint14LogisticsPanel: React.FC<{ onOpenSettings?: () => void }> =
     const u3 = subscribeGranularCollection<OemImportShipment>('import_shipments', setShipments);
     const u4 = subscribeGranularCollection<SupplierEvaluation>(COLECCIONES_V3.evaluacionesProveedores, setEvals);
     const u5 = subscribeGranularCollection<QcQuarantineRecord>(COLECCIONES_V3.cuarentenaCalidad, setQcRecords);
-    return () => { u1(); u2(); u3(); u4(); u5(); };
+    const u6 = subscribeGranularCollection<any>(COLECCIONES_V3.saldosInventario, setSaldosBodega);
+    return () => { u1(); u2(); u3(); u4(); u5(); u6(); };
   }, []);
 
+  const selectedTransferProduct = React.useMemo(
+    () => products.find((p) => p.sku === trSku || p.id === trSku),
+    [products, trSku]
+  );
+
+  const stockDisponibleOrigen = React.useMemo(() => {
+    if (!selectedTransferProduct || !trFrom) return 0;
+    const saldoMatch = saldosBodega.find(
+      (s) =>
+        (s.bodegaId === trFrom || s.warehouseId === trFrom || s.bodegaCodigo === trFrom) &&
+        (s.productoId === selectedTransferProduct.id || s.sku === selectedTransferProduct.sku)
+    );
+    if (saldoMatch) {
+      return Number(saldoMatch.cantidadDisponible ?? 0);
+    }
+    const hasAnySaldoForSku = saldosBodega.some(
+      (s) => s.productoId === selectedTransferProduct.id || s.sku === selectedTransferProduct.sku
+    );
+    if (!hasAnySaldoForSku && (!selectedTransferProduct.locationName || selectedTransferProduct.locationName === trFrom)) {
+      return Number(selectedTransferProduct.availableStock ?? 0);
+    }
+    return 0;
+  }, [selectedTransferProduct, trFrom, saldosBodega]);
+
+  const isTransferInvalid =
+    !trFrom ||
+    !trTo ||
+    trFrom === trTo ||
+    !trSku ||
+    !Number.isFinite(trQty) ||
+    trQty <= 0 ||
+    stockDisponibleOrigen <= 0 ||
+    trQty > stockDisponibleOrigen;
+
   const handleAddTransfer = async () => {
-    if (!trSku.trim() || trQty <= 0) return;
+    if (!trFrom || !trTo || trFrom === trTo) {
+      notify('urgent', 'Traslado Inválido', 'La bodega origen y destino no pueden ser la misma.');
+      return;
+    }
+    if (!trSku.trim() || trQty <= 0) {
+      notify('urgent', 'Datos Incompletos', 'Selecciona un producto y una cantidad mayor a cero.');
+      return;
+    }
+    if (stockDisponibleOrigen <= 0 || trQty > stockDisponibleOrigen) {
+      notify(
+        'urgent',
+        'Stock Insuficiente',
+        `Disponible en origen: ${stockDisponibleOrigen}. No puedes trasladar ${trQty}.`
+      );
+      return;
+    }
     const next: WarehouseTransfer = {
       id: `tr-${Date.now()}`,
       transferNumber: `TR-${String(transfers.length + 1).padStart(3, '0')}`,
@@ -376,7 +427,12 @@ export const Sprint14LogisticsPanel: React.FC<{ onOpenSettings?: () => void }> =
                 <CreatableSelect
                   label="Bodega Origen"
                   value={trFrom}
-                  onChange={(val) => setTrFrom(val)}
+                  onChange={(val) => {
+                    setTrFrom(val);
+                    if (val && val === trTo) {
+                      setTrTo('');
+                    }
+                  }}
                   options={warehouses.map((w) => ({ value: w.id, label: w.name }))}
                   placeholder="Origen..."
                   allowCreate={false}
@@ -387,7 +443,7 @@ export const Sprint14LogisticsPanel: React.FC<{ onOpenSettings?: () => void }> =
                   label="Bodega Destino"
                   value={trTo}
                   onChange={(val) => setTrTo(val)}
-                  options={warehouses.map((w) => ({ value: w.id, label: w.name }))}
+                  options={warehouses.filter((w) => w.id !== trFrom).map((w) => ({ value: w.id, label: w.name }))}
                   placeholder="Destino..."
                   allowCreate={false}
                 />
@@ -402,14 +458,34 @@ export const Sprint14LogisticsPanel: React.FC<{ onOpenSettings?: () => void }> =
                   allowCreate={false}
                 />
               </div>
-              <div className="flex gap-1 items-end">
-                <div className="flex-1">
-                  <label className="block text-xs font-medium text-[#94A3B8] mb-1">Cant.</label>
-                  <input type="number" value={trQty || ''} placeholder="0" onChange={(e) => setTrQty(Number(e.target.value) || 0)} className="w-full px-2 py-1.5 rounded-xl bg-[#161920] text-[#F8FAFC] text-xs" />
+              <div className="space-y-1">
+                <div className="flex gap-1 items-end">
+                  <div className="flex-1">
+                    <label className="block text-xs font-medium text-[#94A3B8] mb-1">Cant.</label>
+                    <input type="number" min="1" value={trQty || ''} placeholder="0" onChange={(e) => setTrQty(Number(e.target.value) || 0)} className="w-full px-2 py-1.5 rounded-xl bg-[#161920] text-[#F8FAFC] text-xs" />
+                  </div>
+                  <button
+                    type="button"
+                    disabled={isTransferInvalid}
+                    onClick={handleAddTransfer}
+                    className={`px-2.5 py-1.5 bg-emerald-600 text-white rounded-xl text-xs font-bold ${
+                      isTransferInvalid ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer hover:bg-emerald-700'
+                    }`}
+                  >
+                    <Plus size={13} />
+                  </button>
                 </div>
-                <button type="button" onClick={handleAddTransfer} className="px-2.5 py-1.5 bg-emerald-600 text-white rounded-xl text-xs font-bold cursor-pointer">
-                  <Plus size={13} />
-                </button>
+                {trSku && (
+                  <span
+                    className={`block text-[11px] font-medium ${
+                      trQty > stockDisponibleOrigen || stockDisponibleOrigen <= 0
+                        ? 'text-[#FCA5A5]'
+                        : 'text-[#94A3B8]'
+                    }`}
+                  >
+                    Disponible en origen: {stockDisponibleOrigen} {selectedTransferProduct?.unit || ''}
+                  </span>
+                )}
               </div>
             </div>
             <div className="space-y-1.5">
