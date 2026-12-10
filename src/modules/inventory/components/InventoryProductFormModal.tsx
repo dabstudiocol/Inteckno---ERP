@@ -59,27 +59,70 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
   onSubmit,
 }) => {
   const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   if (!isOpen) return null;
 
   const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const pending = (prodForm as any)._pendingFile as File | undefined;
-    if (pending) {
+    setUploadError(null);
+    const formAny = prodForm as any;
+    const pendingFoto = formAny._pendingFotoFile as File | undefined;
+    const pendingFicha = (formAny._pendingFichaFile || formAny._pendingFile) as File | undefined;
+    const pendingMsds = formAny._pendingMsdsFile as File | undefined;
+    const pendingCalib = formAny._pendingCalibFile as File | undefined;
+
+    if (pendingFoto || pendingFicha || pendingMsds || pendingCalib) {
       setUploading(true);
       try {
-        const previousPathOrUrl = (prodForm as any).storagePath || (prodForm as any).urlArchivo;
-        const res = await uploadInventoryDocument(`productos/${prodForm.sku || 'general'}`, pending);
-        if (previousPathOrUrl) {
-          await deleteInventoryDocument(previousPathOrUrl);
-        }
-        setProdForm((prev) => ({
-          ...(prev as any),
-          technicalDataSheetUrl: res.urlArchivo,
-          urlArchivo: res.urlArchivo,
-          storagePath: res.storagePath,
-          nombreArchivo: res.nombreArchivo,
+        const skuFolder = `productos/${prodForm.sku || 'general'}`;
+        const updates: Record<string, any> = {
           _pendingFile: null,
-        }));
+          _pendingFotoFile: null,
+          _pendingFichaFile: null,
+          _pendingMsdsFile: null,
+          _pendingCalibFile: null,
+        };
+
+        if (pendingFoto) {
+          const prev = formAny.fotoStoragePath;
+          const res = await uploadInventoryDocument(skuFolder, pendingFoto);
+          if (prev) await deleteInventoryDocument(prev);
+          updates.fotoUrl = res.urlArchivo;
+          updates.fotoStoragePath = res.storagePath;
+        }
+        if (pendingFicha) {
+          const prev = formAny.fichaTecnicaStoragePath || formAny.storagePath;
+          const res = await uploadInventoryDocument(skuFolder, pendingFicha);
+          if (prev) await deleteInventoryDocument(prev);
+          updates.fichaTecnicaUrl = res.urlArchivo;
+          updates.technicalDataSheetUrl = res.urlArchivo;
+          updates.urlArchivo = res.urlArchivo;
+          updates.fichaTecnicaStoragePath = res.storagePath;
+          updates.storagePath = res.storagePath;
+          updates.nombreArchivo = res.nombreArchivo;
+        }
+        if (pendingMsds) {
+          const prev = formAny.msdsStoragePath;
+          const res = await uploadInventoryDocument(skuFolder, pendingMsds);
+          if (prev) await deleteInventoryDocument(prev);
+          updates.msdsUrl = res.urlArchivo;
+          updates.safetyDataSheetUrl = res.urlArchivo;
+          updates.msdsStoragePath = res.storagePath;
+        }
+        if (pendingCalib) {
+          const prev = formAny.calibrationCertStoragePath;
+          const res = await uploadInventoryDocument(skuFolder, pendingCalib);
+          if (prev) await deleteInventoryDocument(prev);
+          updates.calibrationCertUrl = res.urlArchivo;
+          updates.calibracionCertificadoUrl = res.urlArchivo;
+          updates.calibrationCertStoragePath = res.storagePath;
+        }
+
+        setProdForm((prev) => ({ ...(prev as any), ...updates }));
+      } catch (err: any) {
+        setUploadError(err?.message || 'Error al subir documentos a Firebase Storage.');
+        setUploading(false);
+        return;
       } finally {
         setUploading(false);
       }
@@ -341,49 +384,150 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="font-bold text-gray-700 mb-1 flex items-center text-xs">Hoja de Seguridad (MSDS / Link)</label>
-                  <input
-                    type="text"
-                    placeholder="URL de SharePoint o enlace de SDS"
-                    value={prodForm.safetyDataSheetUrl || ''}
-                    onChange={(e) => setProdForm({ ...prodForm, safetyDataSheetUrl: e.target.value })}
-                    className="w-full p-2.5 rounded-xl bg-[#1E222B]   text-gray-800 text-xs focus:bg-[#1E222B] focus:outline-hidden"
-                  />
+              {uploadError && (
+                <div className="p-2.5 rounded-xl bg-rose-500/15 text-rose-300 text-xs font-bold">
+                  {uploadError}
                 </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {/* 1. Foto del Artículo */}
                 <div>
-                  <label className="font-bold text-slate-300 mb-1 flex items-center text-xs">Foto / Ficha Técnica PDF</label>
+                  <label className="font-bold text-[#94A3B8] mb-1 flex items-center text-xs">Foto del Artículo (Imagen)</label>
                   <div className="flex flex-wrap items-center gap-2">
-                    <label className="px-3 py-1.5 rounded-xl bg-[#262B38] hover:bg-[#323846] text-[#38BDF8] text-xs font-bold cursor-pointer">
-                      <span>{(prodForm as any)._pendingFile ? `Listo: ${(prodForm as any)._pendingFile.name}` : 'Seleccionar PDF / Foto'}</span>
+                    <label className="px-3 py-1.5 rounded-xl bg-[#262B38] hover:bg-[#323846] text-[#0284C7] text-xs font-bold cursor-pointer">
+                      <span>{(prodForm as any)._pendingFotoFile ? `Listo: ${(prodForm as any)._pendingFotoFile.name}` : 'Seleccionar Foto'}</span>
                       <input
                         type="file"
-                        accept=".pdf,.png,.jpg,.jpeg,.webp"
+                        accept="image/*"
                         className="hidden"
                         onChange={(e) => {
                           const f = e.target.files?.[0];
-                          if (f) setProdForm({ ...(prodForm as any), _pendingFile: f });
+                          if (f) setProdForm({ ...(prodForm as any), _pendingFotoFile: f });
                         }}
                       />
                     </label>
-                    {(prodForm as any)._pendingFile && (
+                    {(prodForm as any)._pendingFotoFile && (
                       <button
                         type="button"
-                        onClick={() => setProdForm({ ...(prodForm as any), _pendingFile: null })}
+                        onClick={() => setProdForm({ ...(prodForm as any), _pendingFotoFile: null })}
                         className="px-2.5 py-1.5 rounded-xl bg-[#262B38] hover:bg-rose-500/20 text-rose-400 text-xs font-bold cursor-pointer"
                       >
                         Quitar
                       </button>
                     )}
-                    {prodForm.technicalDataSheetUrl && (
+                    {(prodForm as any).fotoUrl && (
+                      <a href={(prodForm as any).fotoUrl} target="_blank" rel="noreferrer" className="px-2.5 py-1.5 rounded-xl bg-[#262B38] text-emerald-400 text-xs font-bold">
+                        Ver Foto
+                      </a>
+                    )}
+                  </div>
+                </div>
+
+                {/* 2. Ficha Técnica Oficial PDF */}
+                <div>
+                  <label className="font-bold text-[#94A3B8] mb-1 flex items-center text-xs">Ficha Técnica Oficial (PDF)</label>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="px-3 py-1.5 rounded-xl bg-[#262B38] hover:bg-[#323846] text-[#0284C7] text-xs font-bold cursor-pointer">
+                      <span>{(prodForm as any)._pendingFichaFile ? `Listo: ${(prodForm as any)._pendingFichaFile.name}` : 'Seleccionar PDF'}</span>
+                      <input
+                        type="file"
+                        accept="application/pdf"
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (f) setProdForm({ ...(prodForm as any), _pendingFichaFile: f });
+                        }}
+                      />
+                    </label>
+                    {(prodForm as any)._pendingFichaFile && (
+                      <button
+                        type="button"
+                        onClick={() => setProdForm({ ...(prodForm as any), _pendingFichaFile: null })}
+                        className="px-2.5 py-1.5 rounded-xl bg-[#262B38] hover:bg-rose-500/20 text-rose-400 text-xs font-bold cursor-pointer"
+                      >
+                        Quitar
+                      </button>
+                    )}
+                    {((prodForm as any).fichaTecnicaUrl || prodForm.technicalDataSheetUrl) && (
                       <a
-                        href={prodForm.technicalDataSheetUrl}
+                        href={(prodForm as any).fichaTecnicaUrl || prodForm.technicalDataSheetUrl}
                         target="_blank"
                         rel="noreferrer"
                         className="px-2.5 py-1.5 rounded-xl bg-[#262B38] text-emerald-400 text-xs font-bold"
                       >
-                        Ver Foto / Ficha
+                        Ver PDF
+                      </a>
+                    )}
+                  </div>
+                </div>
+
+                {/* 3. Hoja de Seguridad MSDS PDF */}
+                <div>
+                  <label className="font-bold text-[#94A3B8] mb-1 flex items-center text-xs">Hoja de Seguridad MSDS (PDF)</label>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="px-3 py-1.5 rounded-xl bg-[#262B38] hover:bg-[#323846] text-[#0284C7] text-xs font-bold cursor-pointer">
+                      <span>{(prodForm as any)._pendingMsdsFile ? `Listo: ${(prodForm as any)._pendingMsdsFile.name}` : 'Seleccionar MSDS PDF'}</span>
+                      <input
+                        type="file"
+                        accept="application/pdf"
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (f) setProdForm({ ...(prodForm as any), _pendingMsdsFile: f });
+                        }}
+                      />
+                    </label>
+                    {(prodForm as any)._pendingMsdsFile && (
+                      <button
+                        type="button"
+                        onClick={() => setProdForm({ ...(prodForm as any), _pendingMsdsFile: null })}
+                        className="px-2.5 py-1.5 rounded-xl bg-[#262B38] hover:bg-rose-500/20 text-rose-400 text-xs font-bold cursor-pointer"
+                      >
+                        Quitar
+                      </button>
+                    )}
+                    {((prodForm as any).msdsUrl || prodForm.safetyDataSheetUrl) && (
+                      <a
+                        href={(prodForm as any).msdsUrl || prodForm.safetyDataSheetUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="px-2.5 py-1.5 rounded-xl bg-[#262B38] text-emerald-400 text-xs font-bold"
+                      >
+                        Ver PDF
+                      </a>
+                    )}
+                  </div>
+                </div>
+
+                {/* 4. Certificado de Calibración de Laboratorio PDF */}
+                <div>
+                  <label className="font-bold text-[#94A3B8] mb-1 flex items-center text-xs">Certificado de Calibración (PDF)</label>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="px-3 py-1.5 rounded-xl bg-[#262B38] hover:bg-[#323846] text-[#0284C7] text-xs font-bold cursor-pointer">
+                      <span>{(prodForm as any)._pendingCalibFile ? `Listo: ${(prodForm as any)._pendingCalibFile.name}` : 'Seleccionar Certificado'}</span>
+                      <input
+                        type="file"
+                        accept="application/pdf"
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (f) setProdForm({ ...(prodForm as any), _pendingCalibFile: f });
+                        }}
+                      />
+                    </label>
+                    {(prodForm as any)._pendingCalibFile && (
+                      <button
+                        type="button"
+                        onClick={() => setProdForm({ ...(prodForm as any), _pendingCalibFile: null })}
+                        className="px-2.5 py-1.5 rounded-xl bg-[#262B38] hover:bg-rose-500/20 text-rose-400 text-xs font-bold cursor-pointer"
+                      >
+                        Quitar
+                      </button>
+                    )}
+                    {(prodForm as any).calibrationCertUrl && (
+                      <a href={(prodForm as any).calibrationCertUrl} target="_blank" rel="noreferrer" className="px-2.5 py-1.5 rounded-xl bg-[#262B38] text-emerald-400 text-xs font-bold">
+                        Ver PDF
                       </a>
                     )}
                   </div>
