@@ -9,6 +9,7 @@ import {
   DocumentReference,
 } from 'firebase/firestore';
 import { deleteObject, getDownloadURL, ref, uploadBytes } from 'firebase/storage';
+import { COLECCIONES_V3 } from './spanishSchemaV3';
 import {
   getFirebaseDb,
   getFirebaseStorage,
@@ -248,7 +249,7 @@ export async function confirmWarehouseTransferAtomic(params: {
   const transferRef = doc(db, 'warehouse_transfers', transferId);
   const fromBalRef = doc(db, 'stock_balances', `${fromWarehouseId}_${sku}`);
   const toBalRef = doc(db, 'stock_balances', `${toWarehouseId}_${sku}`);
-  const prodRef: DocumentReference | null = productId ? doc(db, 'erp_products', productId) : null;
+  const prodRef: DocumentReference | null = productId ? doc(db, COLECCIONES_V3.productos, productId) : null;
   const kardexRef = doc(collection(db, 'movimientos_kardex'));
   const auditRef = doc(collection(db, 'audit_logs'));
   const resolvedActorId = actorUserId || actorName || 'system';
@@ -435,7 +436,7 @@ export async function recordKardexAndStockAtomic(params: {
 
   const now = new Date().toISOString();
   const balRef = doc(db, 'stock_balances', `${warehouseId}_${sku}`);
-  const prodRef: DocumentReference | null = productId ? doc(db, 'erp_products', productId) : null;
+  const prodRef: DocumentReference | null = productId ? doc(db, COLECCIONES_V3.productos, productId) : null;
   const kardexRef = doc(collection(db, 'movimientos_kardex'));
   const auditRef = doc(collection(db, 'audit_logs'));
   const resolvedActorId = actorUserId || actorName || 'system';

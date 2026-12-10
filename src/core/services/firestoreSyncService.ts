@@ -1,5 +1,5 @@
 import { reportSyncError } from './syncErrorReporter';
-import { colaboradorFromFirestore, terceroFromFirestore, oportunidadFromFirestore } from './spanishSchemaV3';
+import { COLECCIONES_V3, colaboradorFromFirestore, terceroFromFirestore, oportunidadFromFirestore } from './spanishSchemaV3';
 /**
  * CLOUD FIRESTORE SYNCHRONIZATION SERVICE FOR INTECKNO ERP
  * - Keeps user profiles, chat messages, and corporate records synchronized across users in real-time.
@@ -1087,7 +1087,7 @@ export async function syncSingleProductToCloud(product: Product): Promise<boolea
   const db = getFirebaseDb();
   if (!db || !product?.id) return false;
   try {
-    const prodRef = doc(db, 'erp_products', product.id);
+    const prodRef = doc(db, COLECCIONES_V3.productos, product.id);
     const cleanProd = JSON.parse(JSON.stringify(product));
     await setDoc(prodRef, {
       ...cleanProd,
@@ -1108,7 +1108,7 @@ export async function deleteProductFromCloud(productId: string): Promise<boolean
   const db = getFirebaseDb();
   if (!db || !productId) return false;
   try {
-    const prodRef = doc(db, 'erp_products', productId);
+    const prodRef = doc(db, COLECCIONES_V3.productos, productId);
     await deleteDoc(prodRef);
     return true;
   } catch (err) {
@@ -1171,7 +1171,7 @@ export async function atomicStockTransaction(
   if (!db || !productId) return { success: false, newStock: 0, error: 'DB no inicializada o ID faltante' };
 
   try {
-    const prodRef = doc(db, 'erp_products', productId);
+    const prodRef = doc(db, COLECCIONES_V3.productos, productId);
     const kardexId = 'KDX-' + Date.now() + '-' + Math.floor(100 + Math.random() * 900);
     const kardexRef = doc(db, 'movimientos_kardex', kardexId);
     const timestamp = new Date().toISOString();
