@@ -1,4 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { doc, updateDoc } from 'firebase/firestore';
+import { uploadInventoryDocument, deleteInventoryDocument } from '../../../core/services/bloqueB2Repositories';
+import { getFirebaseDb } from '../../../core/services/firebaseClient';
+import { COLECCIONES_V3 } from '../../../core/services/spanishSchemaV3';
 import { Paperclip } from 'lucide-react';
 import { DispatchRemission } from '../../../types';
 
@@ -17,6 +21,7 @@ export const InventoryItemTraceabilityModal: React.FC<InventoryItemTraceabilityM
   updateProduct,
   notify,
 }) => {
+  const [uploading, setUploading] = useState(false);
   if (!detailModalProduct) return null;
 
   const activeRems = (remissions || []).filter(
@@ -60,20 +65,48 @@ export const InventoryItemTraceabilityModal: React.FC<InventoryItemTraceabilityM
               <span className="font-bold text-slate-200 flex items-center gap-1.5">
                 <Paperclip size={14} /> Fotos y Documentos / Certificados
               </span>
-              <label className="px-3 py-1.5 rounded-lg bg-[#00668F] hover:bg-[#005073] text-white font-bold cursor-pointer text-[11px]">
-                + Adjuntar Archivo
+              <label className="px-3 py-1.5 rounded-lg bg-[#0284C7] hover:bg-[#0284C7]/90 text-white font-bold cursor-pointer text-[11px]">
+                {uploading ? 'Subiendo...' : '+ Adjuntar Archivo'}
                 <input
                   type="file"
                   className="hidden"
-                  accept="image/*,.pdf,.doc,.docx"
-                  onChange={(e) => {
+                  disabled={uploading}
+                  accept="image/*,.pdf"
+                  onChange={async (e) => {
                     const file = e.target.files?.[0];
+                    e.target.value = '';
                     if (!file) return;
-                    const existing = Array.isArray(detailModalProduct.attachments) ? detailModalProduct.attachments : [];
-                    const updated = [...existing, { id: `att-${Date.now()}`, name: file.name, date: new Date().toISOString().split('T')[0] }];
-                    updateProduct(detailModalProduct.id, { attachments: updated } as any);
-                    setDetailModalProduct({ ...detailModalProduct, attachments: updated });
-                    notify('success', 'Adjunto Guardado', `Se vinculó "${file.name}" al artículo.`);
+                    setUploading(true);
+                    try {
+                      const uploaded = await uploadInventoryDocument(
+                        `productos/${detailModalProduct.sku || detailModalProduct.id}`,
+                        file
+                      );
+                      const existing = Array.isArray(detailModalProduct.attachments)
+                        ? detailModalProduct.attachments
+                        : [];
+                      const nextAtt = {
+                        id: `att-${Date.now()}`,
+                        name: uploaded.nombreArchivo,
+                        urlArchivo: uploaded.urlArchivo,
+                        storagePath: uploaded.storagePath,
+                        date: new Date().toISOString().split('T')[0],
+                      };
+                      const updated = [...existing, nextAtt];
+                      const db = getFirebaseDb();
+                      if (db) {
+                        await updateDoc(doc(db, COLECCIONES_V3.productos, detailModalProduct.id), {
+                          attachments: updated,
+                        });
+                      }
+                      updateProduct(detailModalProduct.id, { attachments: updated } as any);
+                      setDetailModalProduct({ ...detailModalProduct, attachments: updated });
+                      notify('success', 'Adjunto Guardado', `Se subió y vinculó "${file.name}" al artículo.`);
+                    } catch (err: any) {
+                      notify('urgent', 'Error al Adjuntar', err?.message || 'No se pudo subir el archivo.');
+                    } finally {
+                      setUploading(false);
+                    }
                   }}
                 />
               </label>
@@ -81,9 +114,47 @@ export const InventoryItemTraceabilityModal: React.FC<InventoryItemTraceabilityM
             <div className="space-y-1.5 max-h-36 overflow-y-auto">
               {Array.isArray(detailModalProduct.attachments) && detailModalProduct.attachments.length > 0 ? (
                 detailModalProduct.attachments.map((att: any) => (
-                  <div key={att.id} className="flex items-center justify-between p-2 rounded-lg bg-[#161920]  ">
-                    <span className="font-semibold text-[#F8FAFC] truncate">{att.name}</span>
-                    <span className="text-[10px] text-slate-400 font-mono">{att.date}</span>
+                  <div key={att.id} className="flex items-center justify-between gap-2 p-2 rounded-lg bg-[#161920]">
+                    <div className="min-w-0 flex-1">
+                      {att.urlArchivo ? (
+                        <a
+                          href={att.urlArchivo}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-semibold text-[#0284C7] hover:underline truncate block"
+                        >
+                          {att.name}
+                        </a>
+                      ) : (
+                        <span className="font-semibold text-[#F8FAFC] truncate block">{att.name}</span>
+                      )}
+                      <span className="text-[10px] text-[#94A3B8] font-mono">{att.date}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          if (att.storagePath || att.urlArchivo) {
+                            await deleteInventoryDocument(att.storagePath || att.urlArchivo);
+                          }
+                          const updated = (detailModalProduct.attachments || []).filter((a: any) => a.id !== att.id);
+                          const db = getFirebaseDb();
+                          if (db) {
+                            await updateDoc(doc(db, COLECCIONES_V3.productos, detailModalProduct.id), {
+                              attachments: updated,
+                            });
+                          }
+                          updateProduct(detailModalProduct.id, { attachments: updated } as any);
+                          setDetailModalProduct({ ...detailModalProduct, attachments: updated });
+                          notify('info', 'Adjunto Eliminado', `Se eliminó "${att.name}".`);
+                        } catch (err: any) {
+                          notify('urgent', 'Error al Eliminar', err?.message || 'No se pudo eliminar el adjunto.');
+                        }
+                      }}
+                      className="px-2 py-1 rounded bg-[#262B38] hover:bg-rose-500/20 text-rose-400 text-[10px] font-bold cursor-pointer shrink-0"
+                    >
+                      Eliminar
+                    </button>
                   </div>
                 ))
               ) : (

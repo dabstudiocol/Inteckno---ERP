@@ -361,10 +361,14 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                     </span>
                   </div>
 
-                  <div className="p-2.5 rounded-lg bg-[#161920]  ">
-                    <span className="text-gray-400 font-medium block text-[11px]">Proveedor Registrado:</span>
-                    <span className="font-bold text-gray-800 text-sm mt-0.5 block">
-                      {product.providerName || 'Proveedor homologado Inteckno'}
+                  <div className="p-2.5 rounded-lg bg-[#161920]">
+                    <span className="text-[#94A3B8] font-medium block text-[11px]">Proveedor Registrado:</span>
+                    <span className="font-bold text-[#F8FAFC] text-sm mt-0.5 block">
+                      {(product as any).proveedorNombre ||
+                        (product as any).proveedor ||
+                        (product as any).terceroNombre ||
+                        product.providerName ||
+                        'Sin proveedor asignado'}
                     </span>
                   </div>
 
