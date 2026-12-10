@@ -8,11 +8,51 @@ import {
   QueryConstraint,
   DocumentReference,
 } from 'firebase/firestore';
+import { deleteObject, getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 import {
   getFirebaseDb,
+  getFirebaseStorage,
   reportSnapshotSyncMeta,
   clearSnapshotSyncMeta,
 } from './firebaseClient';
+
+export async function uploadInventoryDocument(
+  folderPath: string,
+  file: File
+): Promise<{ urlArchivo: string; storagePath: string; nombreArchivo: string }> {
+  const allowedExt = /\.(pdf|png|jpe?g|webp)$/i;
+  if (!allowedExt.test(file.name)) {
+    throw new Error('Formato no permitido. Solo se aceptan PDF, PNG, JPG, JPEG o WEBP.');
+  }
+  if (file.size > 15 * 1024 * 1024) {
+    throw new Error('El archivo supera el tamaño máximo de 15 MB.');
+  }
+  const storage = getFirebaseStorage();
+  if (!storage) {
+    throw new Error('Firebase Storage no está inicializado.');
+  }
+  const safeName = file.name.replace(/[^a-zA-Z0-9._-]+/g, '_');
+  const cleanFolder = folderPath.replace(/^\/+|\/+$/g, '');
+  const storagePath = `${cleanFolder}/${Date.now()}_${safeName}`;
+  const storageRef = ref(storage, storagePath);
+  await uploadBytes(storageRef, file);
+  const urlArchivo = await getDownloadURL(storageRef);
+  return { urlArchivo, storagePath, nombreArchivo: file.name };
+}
+
+export async function deleteInventoryDocument(storagePathOrUrl?: string): Promise<void> {
+  if (!storagePathOrUrl) return;
+  try {
+    const storage = getFirebaseStorage();
+    if (!storage) return;
+    const fileRef = ref(storage, storagePathOrUrl);
+    await deleteObject(fileRef);
+  } catch (err: any) {
+    if (err?.code !== 'storage/object-not-found') {
+      console.warn('[InventoryStorage] No se pudo eliminar archivo de Storage:', err);
+    }
+  }
+}
 import {
   FirestoreResult,
   stripUndefinedDeep,
