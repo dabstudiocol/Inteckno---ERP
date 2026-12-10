@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   FileSpreadsheet,
   Upload,
@@ -15,11 +15,14 @@ import {
   Pencil,
   Trash2,
   Truck,
+  Warehouse,
 } from 'lucide-react';
 import { Product } from '../../../types';
 import { formatCOP, formatUSD, formatTRM, fetchLiveTRM } from '../../../core/services/trmService';
 import { getCalibrationStatus } from '../../../utils/calibrationUtils';
 import { InventoryCatalogTable } from './InventoryCatalogTable';
+import { subscribeGranularCollection } from '../../../core/services/bloqueB2Repositories';
+import { COLECCIONES_V3 } from '../../../core/services/spanishSchemaV3';
 
 interface InventoryCatalogTabProps {
   products: Product[];
@@ -95,7 +98,16 @@ export const InventoryCatalogTab: React.FC<InventoryCatalogTabProps> = ({
   onRequestDelete,
   onQuickDispatch,
   updateProductStockDirect,
-}) => (
+}) => {
+  const [saldosBodega, setSaldosBodega] = useState<any[]>([]);
+  const [showSaldosPanel, setShowSaldosPanel] = useState(false);
+
+  useEffect(() => {
+    const unsub = subscribeGranularCollection<any>(COLECCIONES_V3.saldosInventario, setSaldosBodega);
+    return () => unsub();
+  }, []);
+
+  return (
   <div className="space-y-3.5">
     {products.length === 0 && (
       <div className="bg-[#1E222B] rounded-2xl p-8 sm:p-12    text-center flex flex-col items-center justify-center max-w-xl mx-auto my-6 space-y-4 shadow-2xs animate-in fade-in duration-200">
@@ -182,6 +194,15 @@ export const InventoryCatalogTab: React.FC<InventoryCatalogTabProps> = ({
             >
               <Barcode size={15} />
               <span className="hidden md:inline">Escanear Código</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowSaldosPanel((prev) => !prev)}
+              className="px-3.5 py-2 rounded-xl bg-[#262B38] hover:bg-[#323846] text-[#F8FAFC] text-xs font-bold shrink-0 flex items-center gap-1.5 transition-colors cursor-pointer"
+              title="Ver saldos por bodega (saldos_inventario)"
+            >
+              <Warehouse size={15} />
+              <span className="hidden md:inline">Saldos por Bodega ({saldosBodega.length})</span>
             </button>
           </div>
         </div>
@@ -374,6 +395,60 @@ export const InventoryCatalogTab: React.FC<InventoryCatalogTabProps> = ({
         onOpenEdit={onOpenEdit}
         onQuickDispatch={onQuickDispatch}
       />
+
+      {showSaldosPanel && (
+        <div className="p-4 rounded-xl bg-[#161920] space-y-2.5">
+          <div className="flex items-center justify-between">
+            <h4 className="text-xs font-bold text-[#F8FAFC]">
+              Saldos por Bodega (saldos_inventario)
+            </h4>
+            <button
+              type="button"
+              onClick={() => setShowSaldosPanel(false)}
+              className="text-xs text-[#94A3B8] hover:text-[#F8FAFC] cursor-pointer"
+            >
+              Cerrar
+            </button>
+          </div>
+          <div className="overflow-x-auto rounded-lg bg-[#1E222B]">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-[#262B38] text-[#F8FAFC] font-bold text-[11px]">
+                <tr>
+                  <th className="p-2">Bodega</th>
+                  <th className="p-2">Producto / SKU</th>
+                  <th className="p-2 text-right">Disponible</th>
+                  <th className="p-2 text-right">Reservado</th>
+                  <th className="p-2 text-right">Costo Promedio ($ COP)</th>
+                  <th className="p-2 text-right">Valor Total ($ COP)</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#262B38] text-[#F8FAFC]">
+                {saldosBodega.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="p-3 text-center text-[#94A3B8]">
+                      Sin saldos por bodega registrados aún.
+                    </td>
+                  </tr>
+                ) : (
+                  saldosBodega.slice(0, 50).map((s) => (
+                    <tr key={s.id} className="hover:bg-[#262B38]/60">
+                      <td className="p-2 font-mono text-[#0284C7]">{s.bodegaId || s.warehouseId || 'BOD-01'}</td>
+                      <td className="p-2">{s.sku || s.productoId || s.id}</td>
+                      <td className="p-2 text-right font-mono font-bold">{Number(s.cantidadDisponible ?? 0)}</td>
+                      <td className="p-2 text-right font-mono text-[#94A3B8]">{Number(s.cantidadReservada ?? 0)}</td>
+                      <td className="p-2 text-right font-mono">{formatCOP(Number(s.costoPromedioCOP ?? 0))}</td>
+                      <td className="p-2 text-right font-mono font-bold text-[#F97316]">
+                        {formatCOP(Number(s.valorTotalCOP ?? 0))}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
     </div>
   </div>
-);
+  );
+};

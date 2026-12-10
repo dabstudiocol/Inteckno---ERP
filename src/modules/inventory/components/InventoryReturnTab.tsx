@@ -51,10 +51,10 @@ export const InventoryReturnTab: React.FC<InventoryReturnTabProps> = ({
           </span>
           <span className="text-xs text-gray-400 font-mono">REM-IN-2026</span>
         </div>
-        <h3 className="text-xl font-black text-gray-900 mt-1">
+        <h3 className="text-xl font-black text-[#F8FAFC] mt-1">
           Remisión de Reingreso y Liquidación de Consumos
         </h3>
-        <p className="text-xs text-gray-500">
+        <p className="text-xs text-[#94A3B8]">
           Compara lo despachado vs lo retornado. Los artículos no devueltos o gastados se imputan como costo directo al proyecto.
         </p>
       </div>
