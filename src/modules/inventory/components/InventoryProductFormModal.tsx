@@ -84,29 +84,33 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
         };
 
         if (pendingFoto) {
-          const prev = formAny.fotoStoragePath;
+          const prev = formAny.photoStoragePath || formAny.fotoStoragePath;
           const res = await uploadInventoryDocument(skuFolder, pendingFoto);
           if (prev) await deleteInventoryDocument(prev);
+          updates.photoUrl = res.urlArchivo;
           updates.fotoUrl = res.urlArchivo;
+          updates.photoStoragePath = res.storagePath;
           updates.fotoStoragePath = res.storagePath;
         }
         if (pendingFicha) {
-          const prev = formAny.fichaTecnicaStoragePath || formAny.storagePath;
+          const prev = formAny.technicalDataSheetStoragePath || formAny.fichaTecnicaStoragePath || formAny.storagePath;
           const res = await uploadInventoryDocument(skuFolder, pendingFicha);
           if (prev) await deleteInventoryDocument(prev);
           updates.fichaTecnicaUrl = res.urlArchivo;
           updates.technicalDataSheetUrl = res.urlArchivo;
           updates.urlArchivo = res.urlArchivo;
+          updates.technicalDataSheetStoragePath = res.storagePath;
           updates.fichaTecnicaStoragePath = res.storagePath;
           updates.storagePath = res.storagePath;
           updates.nombreArchivo = res.nombreArchivo;
         }
         if (pendingMsds) {
-          const prev = formAny.msdsStoragePath;
+          const prev = formAny.safetyDataSheetStoragePath || formAny.msdsStoragePath;
           const res = await uploadInventoryDocument(skuFolder, pendingMsds);
           if (prev) await deleteInventoryDocument(prev);
           updates.msdsUrl = res.urlArchivo;
           updates.safetyDataSheetUrl = res.urlArchivo;
+          updates.safetyDataSheetStoragePath = res.storagePath;
           updates.msdsStoragePath = res.storagePath;
         }
         if (pendingCalib) {

@@ -213,15 +213,22 @@ export function useInventoryCatalogActions({
     e.preventDefault();
     if (!prodForm.sku || !prodForm.name) return;
 
+    const cleanForm: Record<string, any> = {};
+    Object.entries(prodForm as Record<string, any>).forEach(([k, v]) => {
+      if (!k.startsWith('_pending') && !(typeof File !== 'undefined' && v instanceof File) && v !== undefined) {
+        cleanForm[k] = v;
+      }
+    });
+
     if (editingProduct) {
       updateProduct(editingProduct.id, {
-        ...prodForm,
+        ...cleanForm,
         availableStock: Math.max(0, prodForm.realStock - prodForm.reservedStock),
       });
       setEditingProduct(null);
     } else {
       createProduct({
-        ...prodForm,
+        ...cleanForm,
         availableStock: Math.max(0, prodForm.realStock - prodForm.reservedStock),
       });
     }

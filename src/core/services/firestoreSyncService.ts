@@ -858,9 +858,35 @@ export async function loadModuleFromCloud(moduleKey: ErpModuleKey): Promise<Reco
  * Carga unificada del inventario desde Cloud Firestore (`erp_products` como Única Fuente de Verdad).
  * Si `erp_products` está vacío y existen chunks heredados en `erp_inventory`, los promueve automáticamente una sola vez.
  */
+let legacyErpProductsMigrated = false;
+
+export async function migrateLegacyErpProductsOnce(db: any): Promise<void> {
+  if (legacyErpProductsMigrated || !db) return;
+  legacyErpProductsMigrated = true;
+  try {
+    const legacySnap = await getDocs(collection(db, 'erp_products'));
+    if (legacySnap.empty) return;
+    for (const snapDoc of legacySnap.docs) {
+      const raw = snapDoc.data() as Record<string, any>;
+      const clean: Record<string, any> = {};
+      Object.entries(raw).forEach(([k, v]) => {
+        if (!k.startsWith('_pending') && v !== undefined) {
+          clean[k] = v;
+        }
+      });
+      await setDoc(doc(db, COLECCIONES_V3.productos, snapDoc.id), clean, { merge: true });
+      await deleteDoc(snapDoc.ref);
+    }
+  } catch (err) {
+    console.warn('[FirestoreSync] Error migrando erp_products -> productos:', err);
+  }
+}
+
 export async function loadInventoryFromCloud(): Promise<Product[] | null> {
   const db = getFirebaseDb();
   if (!db) return null;
+
+  await migrateLegacyErpProductsOnce(db);
 
   try {
     const granularProducts = await loadGranularCollection<Product>(GRANULAR_COLLECTIONS.products, 2000);
