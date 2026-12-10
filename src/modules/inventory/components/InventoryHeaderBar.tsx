@@ -88,7 +88,7 @@ export const InventoryHeaderBar: React.FC<InventoryHeaderBarProps> = ({
             <button
               type="button"
               onClick={onOpenClear}
-              className="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700   text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
+              className="px-3.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
             >
               <Trash2 size={14} />
               <span>Vaciar Catálogo</span>
@@ -106,25 +106,121 @@ export const InventoryHeaderBar: React.FC<InventoryHeaderBarProps> = ({
         </div>
       </div>
 
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 min-w-0">
-        {tabs.map((tab) => {
-          const isActive = activeTab === tab.id;
-          return (
+      <div className="space-y-2">
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 min-w-0">
+          {[
+            {
+              key: 'area_catalogo',
+              label: `1. Catálogo y Existencias (${products.length})`,
+              icon: <Package size={14} />,
+              active: activeTab === 'unified',
+              onClick: () => onTabChange('unified'),
+            },
+            {
+              key: 'area_movimientos',
+              label: `2. Movimientos (${activeFieldCount})`,
+              icon: <Truck size={14} />,
+              active: activeTab === 'dispatch' || activeTab === 'return',
+              onClick: () => onTabChange('dispatch'),
+            },
+            {
+              key: 'area_kardex',
+              label: `3. Kardex Valorizado (NIC 2) (${remissions.length})`,
+              icon: <History size={14} />,
+              active: activeTab === 'history',
+              onClick: () => onTabChange('history'),
+            },
+            {
+              key: 'area_bajas_calib',
+              label: `4. Bajas, Calibración y Configuración (${auditCount})`,
+              icon: <Scissors size={14} />,
+              active: activeTab === 'writeoffs' || activeTab === 'barcode' || activeTab === 'audit',
+              onClick: () => onTabChange('writeoffs'),
+            },
+          ].map((area) => (
             <button
-              key={tab.id}
+              key={area.key}
               type="button"
-              onClick={() => onTabChange(tab.id)}
+              onClick={area.onClick}
               className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-all ${
-                isActive
-                  ? 'bg-[#161920] text-white shadow-xs'
+                area.active
+                  ? 'bg-[#F97316] text-white shadow-xs'
                   : 'bg-[#262B38] text-[#94A3B8] hover:bg-[#323846]'
               }`}
             >
-              {tab.icon}
-              <span>{tab.label}</span>
+              {area.icon}
+              <span>{area.label}</span>
             </button>
-          );
-        })}
+          ))}
+        </div>
+
+        {(activeTab === 'dispatch' || activeTab === 'return') && (
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 min-w-0">
+            <button
+              type="button"
+              onClick={onOpenReceipt}
+              className="px-3 py-1.5 rounded-lg text-[11px] font-bold bg-[#161920] text-emerald-400 hover:bg-[#262B38] flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+            >
+              <FileCheck2 size={13} />
+              <span>Entradas (OC)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onTabChange('dispatch')}
+              className={`px-3 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                activeTab === 'dispatch' ? 'bg-[#0284C7] text-white' : 'bg-[#161920] text-[#94A3B8] hover:bg-[#262B38]'
+              }`}
+            >
+              <Truck size={13} />
+              <span>Despachos / Remisiones</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onTabChange('return')}
+              className={`px-3 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                activeTab === 'return' ? 'bg-[#0284C7] text-white' : 'bg-[#161920] text-[#94A3B8] hover:bg-[#262B38]'
+              }`}
+            >
+              <RotateCcw size={13} />
+              <span>Reingresos desde Obra ({activeFieldCount})</span>
+            </button>
+          </div>
+        )}
+
+        {(activeTab === 'writeoffs' || activeTab === 'barcode' || activeTab === 'audit') && (
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 min-w-0">
+            <button
+              type="button"
+              onClick={() => onTabChange('writeoffs')}
+              className={`px-3 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                activeTab === 'writeoffs' ? 'bg-[#0284C7] text-white' : 'bg-[#161920] text-[#94A3B8] hover:bg-[#262B38]'
+              }`}
+            >
+              <Scissors size={13} />
+              <span>Bajas y Mermas</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onTabChange('barcode')}
+              className={`px-3 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                activeTab === 'barcode' ? 'bg-[#0284C7] text-white' : 'bg-[#161920] text-[#94A3B8] hover:bg-[#262B38]'
+              }`}
+            >
+              <Barcode size={13} />
+              <span>Escáner Óptico / Placas</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onTabChange('audit')}
+              className={`px-3 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                activeTab === 'audit' ? 'bg-[#0284C7] text-white' : 'bg-[#161920] text-[#94A3B8] hover:bg-[#262B38]'
+              }`}
+            >
+              <ShieldCheck size={13} />
+              <span>Auditoría Forense ({auditCount})</span>
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
