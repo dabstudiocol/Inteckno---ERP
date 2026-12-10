@@ -25,6 +25,7 @@ interface InventoryHeaderBarProps {
   onOpenClear: () => void;
   onOpenReceipt: () => void;
   onNewProduct: () => void;
+  onOpenSettings?: () => void;
 }
 
 export const InventoryHeaderBar: React.FC<InventoryHeaderBarProps> = ({
@@ -38,6 +39,7 @@ export const InventoryHeaderBar: React.FC<InventoryHeaderBarProps> = ({
   onOpenClear,
   onOpenReceipt,
   onNewProduct,
+  onOpenSettings,
 }) => {
   const activeFieldCount = remissions.filter(
     (r) => r.status === 'en_campo' || r.status === 'retornado_parcial'
@@ -219,6 +221,15 @@ export const InventoryHeaderBar: React.FC<InventoryHeaderBarProps> = ({
               <ShieldCheck size={13} />
               <span>Auditoría Forense ({auditCount})</span>
             </button>
+            {onOpenSettings && (
+              <button
+                type="button"
+                onClick={onOpenSettings}
+                className="px-3 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer bg-[#161920] text-[#F97316] hover:bg-[#262B38]"
+              >
+                <span>Configuración</span>
+              </button>
+            )}
           </div>
         )}
       </div>

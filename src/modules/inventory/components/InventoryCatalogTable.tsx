@@ -166,6 +166,7 @@ interface InventoryCatalogTableProps {
   onOpenEdit: (p: Product) => void;
   onQuickDispatch: (p: Product) => void;
   onRequestReplenishment?: (p: Product) => void;
+  onOpenPhysicalCount?: (p: Product) => void;
 }
 
 export const InventoryCatalogTable: React.FC<InventoryCatalogTableProps> = ({
@@ -191,6 +192,7 @@ export const InventoryCatalogTable: React.FC<InventoryCatalogTableProps> = ({
   onOpenEdit,
   onQuickDispatch,
   onRequestReplenishment,
+  onOpenPhysicalCount,
 }) => {
   const headerShared = {
     activeFilterCol,
@@ -360,6 +362,16 @@ export const InventoryCatalogTable: React.FC<InventoryCatalogTableProps> = ({
                     <button onClick={() => onQuickDispatch(p)} title="Despachar a frente de obra" className="p-1.5 rounded-lg text-gray-400 hover:text-emerald-700 hover:bg-emerald-50 transition-colors cursor-pointer">
                       <Truck size={14} />
                     </button>
+                    {onOpenPhysicalCount && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenPhysicalCount(p)}
+                        title="Conteo Físico / Ajuste NIC 2"
+                        className="px-2 py-1 rounded-lg bg-[#262B38] hover:bg-[#323846] text-[#F8FAFC] text-[10px] font-bold transition-colors cursor-pointer"
+                      >
+                        Conteo Físico
+                      </button>
+                    )}
                     {onRequestReplenishment &&
                       (p.availableStock ?? ((p.realStock ?? 0) - (p.reservedStock ?? 0))) <= (p.minStock || 0) && (
                         <button

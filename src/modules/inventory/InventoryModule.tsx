@@ -75,6 +75,7 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
 
   const defaultTab = initialTab || 'unified';
   const [isPhysicalCountOpen, setIsPhysicalCountOpen] = useState(false);
+  const [physicalCountProduct, setPhysicalCountProduct] = useState<Product | null>(null);
   const [showSettingsPanel, setShowSettingsPanel] = useState(false);
 
   const [activeTab, setActiveTab] = useState<
@@ -302,6 +303,7 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
         onOpenExcelUpload={() => setIsExcelUploadModalOpen(true)}
         onOpenClear={() => setIsClearInventoryModalOpen(true)}
         onOpenReceipt={() => setIsWarehouseReceiptModalOpen(true)}
+        onOpenSettings={() => setShowSettingsPanel(true)}
         onNewProduct={openNewProduct}
       />
 
@@ -360,6 +362,10 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
               cantidadSugerida: Math.max(1, maxStock - avail),
               bodegaId: p.locationName || 'BOD-01',
             });
+          }}
+          onOpenPhysicalCount={(p) => {
+            setPhysicalCountProduct(p);
+            setIsPhysicalCountOpen(true);
           }}
           onQuickDispatch={(p) => {
             setDispatchItems([
@@ -529,11 +535,15 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
 
       <InventoryPhysicalCountModal
         isOpen={isPhysicalCountOpen}
-        onClose={() => setIsPhysicalCountOpen(false)}
+        onClose={() => {
+          setIsPhysicalCountOpen(false);
+          setPhysicalCountProduct(null);
+        }}
         products={products}
         warehouses={[]}
         motivosAjuste={['Diferencia de conteo', 'Obsolescencia', 'Daño en obra', 'Merma operativa', 'Vencimiento']}
         responsableDefault={currentUser?.name || 'Almacén'}
+        initialProduct={physicalCountProduct}
         notify={notify}
       />
 
