@@ -90,6 +90,19 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
   }, [initialTab, activeModuleId]);
 
   useEffect(() => {
+    if (
+      navigationContext &&
+      (navigationContext.targetModule === 'inventario' ||
+        navigationContext.targetModule === 'almacen' ||
+        navigationContext.targetModule === 'bodega') &&
+      navigationContext.action === 'settings'
+    ) {
+      setShowSettingsPanel(true);
+      clearNavigationContext();
+    }
+  }, [navigationContext, clearNavigationContext]);
+
+  useEffect(() => {
     const handleOpenReceipt = () => setIsWarehouseReceiptModalOpen(true);
     window.addEventListener('inteckno:open-po-receipt', handleOpenReceipt);
     return () => window.removeEventListener('inteckno:open-po-receipt', handleOpenReceipt);

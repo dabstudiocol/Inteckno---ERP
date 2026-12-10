@@ -1078,7 +1078,13 @@ export const AppShell: React.FC<AppShellProps> = ({
             {/* Botón Universal Configuración del Módulo Activo */}
             <button
               type="button"
-              onClick={() => setIsModuleConfigOpen(true)}
+              onClick={() => {
+                if (activeModuleId === 'inventario') {
+                  navigateWithContext('inventario', 'settings', {});
+                } else {
+                  setIsModuleConfigOpen(true);
+                }
+              }}
               title={`Configurar opciones desplegables y catálogos de ${activeTitle}`}
               className="hidden sm:flex items-center gap-2 h-9 px-3.5 rounded-full bg-[#262930] hover:bg-[#31353F] text-[#F3F4F6] text-xs font-semibold transition-all active:scale-95 cursor-pointer group"
             >
