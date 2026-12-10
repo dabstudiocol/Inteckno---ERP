@@ -370,9 +370,8 @@ service cloud.firestore {
     }
 
     match /erp_kardex/{kardexId} {
-      allow read: if isAuthenticated();
-      allow create: if rSupply() && isValidKardex(request.resource.data, kardexId);
-      allow update, delete: if false;
+      allow read: if isAdmin();
+      allow write: if false;
     }
 
     match /erp_backups/{backupId} {
@@ -393,14 +392,8 @@ service cloud.firestore {
     }
 
     match /inventory_reservations/{resId} {
-      allow read: if hasErpAccess();
-      allow create, update: if rSupply() && isBase(request.resource.data, resId) && sameId()
-        && request.resource.data.keys().hasAll(['id','productId','sku','warehouseId','projectId','quantity','status'])
-        && reqStr(request.resource.data.productId, 128) && reqStr(request.resource.data.sku, 80)
-        && reqStr(request.resource.data.warehouseId, 128) && reqStr(request.resource.data.projectId, 128)
-        && request.resource.data.quantity is number && request.resource.data.quantity > 0
-        && request.resource.data.status in ['reserved','kitted','dispatched','released'];
-      allow delete: if isAdmin();
+      allow read: if isAdmin();
+      allow write: if false;
     }
 
     match /erp_module_configs/{configId} {
@@ -619,21 +612,8 @@ service cloud.firestore {
     }
 
     match /inventory_writeoffs/{woId} {
-      allow read: if isAuthenticated();
-      allow create: if rSupply() && isBase(request.resource.data, woId)
-        && request.resource.data.keys().hasAll(['id','productId','productName','cantidad','estado'])
-        && reqStr(request.resource.data.productId, 128) && reqStr(request.resource.data.productName, 250)
-        && request.resource.data.cantidad is number && request.resource.data.cantidad > 0
-        && request.resource.data.estado in ['PENDIENTE_APROBACION_GERENCIA','APROBADO_GERENCIA','RECHAZADO_GERENCIA']
-        && (request.resource.data.estado == 'PENDIENTE_APROBACION_GERENCIA' || isManager());
-      allow update: if rSupply() && isBase(request.resource.data, woId) && sameId()
-        && request.resource.data.cantidad is number && request.resource.data.cantidad > 0
-        && request.resource.data.estado in ['PENDIENTE_APROBACION_GERENCIA','APROBADO_GERENCIA','RECHAZADO_GERENCIA']
-        && (
-          (resource.data.estado == 'PENDIENTE_APROBACION_GERENCIA' && request.resource.data.estado == 'PENDIENTE_APROBACION_GERENCIA')
-          || (isManager() && (!(resource.data.estado == 'PENDIENTE_APROBACION_GERENCIA' && request.resource.data.estado != 'PENDIENTE_APROBACION_GERENCIA') || !isSelfErpUser(resource.data.get('solicitanteId', ''))))
-        );
-      allow delete: if isAdmin();
+      allow read: if isAdmin();
+      allow write: if false;
     }
 
     match /qc_quarantine/{docId} {

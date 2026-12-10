@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Settings, DollarSign } from 'lucide-react';
-import { uploadInventoryDocument } from '../../../core/services/bloqueB2Repositories';
+import { deleteInventoryDocument, uploadInventoryDocument } from '../../../core/services/bloqueB2Repositories';
 import { Product } from '../../../types';
 import { formatTRM, convertCOPToUSD, convertUSDToCOP } from '../../../core/services/trmService';
 import { getCalibrationStatus } from '../../../utils/calibrationUtils';
@@ -67,10 +67,15 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
     if (pending) {
       setUploading(true);
       try {
+        const previousPathOrUrl = (prodForm as any).storagePath || (prodForm as any).urlArchivo;
         const res = await uploadInventoryDocument(`productos/${prodForm.sku || 'general'}`, pending);
+        if (previousPathOrUrl) {
+          await deleteInventoryDocument(previousPathOrUrl);
+        }
         setProdForm((prev) => ({
           ...(prev as any),
           technicalDataSheetUrl: res.urlArchivo,
+          urlArchivo: res.urlArchivo,
           storagePath: res.storagePath,
           nombreArchivo: res.nombreArchivo,
           _pendingFile: null,
