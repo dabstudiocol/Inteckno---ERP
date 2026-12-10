@@ -206,7 +206,14 @@ export const InventoryRemissionDetailModal: React.FC<InventoryRemissionDetailMod
           </div>
         </div>
 
-        <div className="flex items-center justify-end px-5 py-3.5 bg-[#161920]  ">
+        <div className="flex items-center justify-end gap-2 px-5 py-3.5 bg-[#161920] print:hidden">
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="px-4 py-2 rounded-xl bg-[#0284C7] hover:bg-[#0284C7]/90 text-white font-bold cursor-pointer transition-colors"
+          >
+            Imprimir / Guardar PDF Remisión
+          </button>
           <button
             type="button"
             onClick={onClose}

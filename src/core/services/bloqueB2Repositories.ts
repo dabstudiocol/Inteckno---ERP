@@ -665,3 +665,89 @@ export async function voidImmutableDoc(
     );
   });
 }
+
+export async function registerPhysicalCountAdjustmentAtomic(params: {
+  productoId: string;
+  sku?: string;
+  productoNombre?: string;
+  bodegaId: string;
+  stockSistema: number;
+  conteoFisico: number;
+  motivo: string;
+  responsable: string;
+  observaciones?: string;
+}): Promise<FirestoreResult<{ diferencia: number; documentoOrigen: string }>> {
+  const db = getFirebaseDb();
+  if (!db) {
+    return {
+      ok: false,
+      code: 'unavailable',
+      userMessage: 'No hay conexión inicializada con Cloud Firestore.',
+      retryable: true,
+    };
+  }
+  const now = new Date().toISOString();
+  const diferencia = Number(params.conteoFisico) - Number(params.stockSistema);
+  const documentoOrigen = `AJU-FIS-${Date.now().toString().slice(-6)}`;
+  const saldoId = `${params.bodegaId}__${params.productoId}`;
+
+  return runFirestoreTransaction('registerPhysicalCountAdjustmentAtomic', async (tx) => {
+    const saldoRef = doc(db, 'saldos_inventario', saldoId);
+    const saldoSnap = await tx.get(saldoRef);
+    const currentData = saldoSnap.exists() ? (saldoSnap.data() as any) : {};
+    const costoPromedioCOP = Number(currentData.costoPromedioCOP ?? 0);
+    const valorTotalCOP = Number(params.conteoFisico) * costoPromedioCOP;
+
+    if (diferencia !== 0) {
+      tx.set(
+        saldoRef,
+        stripUndefinedDeep({
+          id: saldoId,
+          bodegaId: params.bodegaId,
+          productoId: params.productoId,
+          sku: params.sku || currentData.sku || params.productoId,
+          cantidadDisponible: Number(params.conteoFisico),
+          cantidadReservada: Number(currentData.cantidadReservada ?? 0),
+          costoPromedioCOP,
+          valorTotalCOP,
+          updatedAt: now,
+        }),
+        { merge: true }
+      );
+    }
+
+    const kardexRef = doc(collection(db, 'movimientos_kardex'));
+    const tipoMovimiento =
+      diferencia === 0
+        ? 'conteo_verificado'
+        : diferencia > 0
+        ? 'ajuste_positivo'
+        : 'ajuste_negativo';
+
+    tx.set(
+      kardexRef,
+      stripUndefinedDeep({
+        id: kardexRef.id,
+        fecha: now,
+        documentoOrigen,
+        bodegaId: params.bodegaId,
+        productoId: params.productoId,
+        sku: params.sku || currentData.sku || params.productoId,
+        productoNombre: params.productoNombre || '',
+        tipoMovimiento,
+        cantidad: diferencia,
+        costoUnitarioCOP: costoPromedioCOP,
+        costoTotalCOP: Math.abs(diferencia) * costoPromedioCOP,
+        saldoCantidad: Number(params.conteoFisico),
+        saldoCostoPromedioCOP: costoPromedioCOP,
+        saldoValorTotalCOP: valorTotalCOP,
+        motivo: params.motivo,
+        responsable: params.responsable,
+        observaciones: params.observaciones || '',
+        createdAt: now,
+      })
+    );
+
+    return { diferencia, documentoOrigen };
+  });
+}

@@ -10,6 +10,8 @@ import { InventoryModalsSection } from './components/InventoryModalsSection';
 import { InventoryForensicsTab } from './components/InventoryForensicsTab';
 import { OpticalBarcodeScannerTab } from './components/OpticalBarcodeScannerTab';
 import { InventoryWriteOffsTab } from './components/InventoryWriteOffsTab';
+import { InventoryPhysicalCountModal } from './components/InventoryPhysicalCountModal';
+import { InventorySettingsTab } from './components/InventorySettingsTab';
 import { useInventoryCatalogFilters } from './hooks/useInventoryCatalogFilters';
 import { useInventoryCatalogActions } from './useInventoryCatalogActions';
 import { useInventoryDispatchAndReturns } from './useInventoryDispatchAndReturns';
@@ -72,6 +74,9 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
   const [productToDelete, setProductToDelete] = useState<Product | null>(null);
 
   const defaultTab = initialTab || 'unified';
+  const [isPhysicalCountOpen, setIsPhysicalCountOpen] = useState(false);
+  const [showSettingsPanel, setShowSettingsPanel] = useState(false);
+
   const [activeTab, setActiveTab] = useState<
     'unified' | 'dispatch' | 'return' | 'history' | 'barcode' | 'audit' | 'writeoffs'
   >(defaultTab);
@@ -253,6 +258,40 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
 
   return (
     <div className="space-y-4 animate-in fade-in duration-200">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-[#1E222B] text-xs">
+        <div className="flex flex-wrap items-center gap-2 text-[#94A3B8]">
+          <span className="font-bold text-[#F8FAFC]">Flujo Operativo:</span>
+          <span>1. Recibir OC / Ingresar Stock</span>
+          <span>→</span>
+          <span>2. Despachar con Remisión</span>
+          <span>→</span>
+          <span>3. Reingresar Sobrante o Dar de Baja</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setIsPhysicalCountOpen(true)}
+            className="px-3 py-1.5 rounded-xl bg-[#F97316] hover:bg-[#F97316]/90 text-white font-bold cursor-pointer"
+          >
+            + Toma Física / Ajuste
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowSettingsPanel((prev) => !prev)}
+            className="px-3 py-1.5 rounded-xl bg-[#262B38] hover:bg-[#323846] text-[#F8FAFC] font-bold cursor-pointer"
+          >
+            {showSettingsPanel ? 'Cerrar Configuración' : 'Configuración'}
+          </button>
+        </div>
+      </div>
+
+      {showSettingsPanel && (
+        <InventorySettingsTab
+          actorName={currentUser?.name || 'Almacén'}
+          notify={notify}
+        />
+      )}
+
       <InventoryHeaderBar
         activeTab={activeTab}
         onTabChange={(tab) => setActiveTab(tab as any)}
@@ -476,6 +515,16 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
           }}
         />
       )}
+
+      <InventoryPhysicalCountModal
+        isOpen={isPhysicalCountOpen}
+        onClose={() => setIsPhysicalCountOpen(false)}
+        products={products}
+        warehouses={[]}
+        motivosAjuste={['Diferencia de conteo', 'Obsolescencia', 'Daño en obra', 'Merma operativa', 'Vencimiento']}
+        responsableDefault={currentUser?.name || 'Almacén'}
+        notify={notify}
+      />
 
       <InventoryModalsSection
         products={products}
