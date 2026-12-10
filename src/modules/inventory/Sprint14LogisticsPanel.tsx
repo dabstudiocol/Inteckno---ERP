@@ -111,13 +111,13 @@ export const Sprint14LogisticsPanel: React.FC<{ onOpenSettings?: () => void }> =
   const [evQual, setEvQual] = useState<number>(5);
 
   useEffect(() => {
-    const u1 = subscribeGranularCollection<Warehouse>('warehouses', (list) => {
+    const u1 = subscribeGranularCollection<Warehouse>(COLECCIONES_V3.bodegas, (list) => {
       setFirestoreWarehouses(list);
       if (list.length > 0 && !trFrom) setTrFrom(list[0].id);
       if (list.length > 1 && !trTo) setTrTo(list[1].id);
     });
     const u2 = subscribeGranularCollection<WarehouseTransfer>(COLECCIONES_V3.trasladosBodega, setTransfers);
-    const u3 = subscribeGranularCollection<OemImportShipment>('import_shipments', setShipments);
+    const u3 = subscribeGranularCollection<OemImportShipment>(COLECCIONES_V3.importacionesOem, setShipments);
     const u4 = subscribeGranularCollection<SupplierEvaluation>(COLECCIONES_V3.evaluacionesProveedores, setEvals);
     const u5 = subscribeGranularCollection<QcQuarantineRecord>(COLECCIONES_V3.cuarentenaCalidad, setQcRecords);
     const u6 = subscribeGranularCollection<any>(COLECCIONES_V3.saldosInventario, setSaldosBodega);
@@ -255,7 +255,7 @@ export const Sprint14LogisticsPanel: React.FC<{ onOpenSettings?: () => void }> =
       weightedAvgCostCOP,
       createdAt: new Date().toISOString(),
     };
-    await saveGranularRecord('import_shipments', rec, currentUser?.name, 'REGISTRAR_LANDED_COST');
+    await saveGranularRecord(COLECCIONES_V3.importacionesOem, rec, currentUser?.name, 'REGISTRAR_LANDED_COST');
     await recordKardexAndStockAtomic({
       warehouseId: warehouses[0]?.id || 'wh-central',
       sku: rec.sku,

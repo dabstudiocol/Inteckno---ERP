@@ -255,7 +255,7 @@ export const BiometricSignatureModal: React.FC<BiometricSignatureModalProps> = (
             }
             return (
               <div className="px-3 py-1.5 rounded-lg bg-rose-50   text-rose-800 text-[11px] font-bold">
-                🔴 Alerta HSEQ: {emp.fullName} tiene vencido: {expiredItems.join(', ')}
+                Alerta HSEQ: {emp.fullName} tiene vencido: {expiredItems.join(', ')}
               </div>
             );
           })()}

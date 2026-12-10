@@ -28,6 +28,7 @@ export const COLECCIONES_V3 = {
   trasladosBodega: 'traslados_bodega',
   cuarentenaCalidad: 'cuarentena_calidad',
   evaluacionesProveedores: 'evaluaciones_proveedores',
+  importacionesOem: 'importaciones_oem',
   requisiciones: 'requisiciones',
   ordenesCompra: 'ordenes_compra',
   remisiones: 'remisiones',
