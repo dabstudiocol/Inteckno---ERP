@@ -36,7 +36,9 @@ export async function uploadInventoryDocument(
   const cleanFolder = folderPath.replace(/^\/+|\/+$/g, '');
   const storagePath = `${cleanFolder}/${Date.now()}_${safeName}`;
   const storageRef = ref(storage, storagePath);
-  await uploadBytes(storageRef, file);
+  await uploadBytes(storageRef, file, {
+    contentType: file.type || 'application/octet-stream',
+  });
   const urlArchivo = await getDownloadURL(storageRef);
   return { urlArchivo, storagePath, nombreArchivo: file.name };
 }

@@ -187,7 +187,7 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
           </div>
         </div>
 
-        <form onSubmit={onSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden text-xs">
+        <form onSubmit={handleFormSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden text-xs">
           <div className="p-4 sm:p-5 overflow-y-auto flex-1 space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
               <div>
