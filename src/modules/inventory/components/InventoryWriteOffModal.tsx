@@ -48,6 +48,7 @@ export const InventoryWriteOffModal: React.FC<InventoryWriteOffModalProps> = ({
   const [selectedProjectId, setSelectedProjectId] = useState<string>('');
   const [selectedItemCode, setSelectedItemCode] = useState<string>('');
   const [descripcion, setDescripcion] = useState<string>('');
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [isConfigModalOpen, setIsConfigModalOpen] = useState<boolean>(false);
 
@@ -393,22 +394,26 @@ export const InventoryWriteOffModal: React.FC<InventoryWriteOffModalProps> = ({
             </label>
             <div className="flex flex-wrap items-center gap-2">
               <label className="px-3 py-1.5 rounded-xl bg-[#262B38] hover:bg-[#323846] text-[#38BDF8] text-xs font-bold cursor-pointer">
-                <span>{(window as any).__pendingWriteOffFile ? `Listo: ${(window as any).__pendingWriteOffFile.name}` : 'Seleccionar PDF / Foto'}</span>
+                <span>{pendingFile ? `Listo para subir: ${pendingFile.name}` : 'Seleccionar PDF / Foto'}</span>
                 <input
                   type="file"
                   accept=".pdf,.png,.jpg,.jpeg,.webp"
                   className="hidden"
                   onChange={(e) => {
                     const f = e.target.files?.[0];
-                    if (f) {
-                      (window as any).__pendingWriteOffFile = f;
-                      void uploadInventoryDocument(`bajas/${activeProduct?.id || 'general'}`, f).then((res) => {
-                        setDescripcion((prev) => (prev.includes(res.urlArchivo) ? prev : `${prev}\nSoporte: ${res.urlArchivo}`.trim()));
-                      });
-                    }
+                    if (f) setPendingFile(f);
                   }}
                 />
               </label>
+              {pendingFile && (
+                <button
+                  type="button"
+                  onClick={() => setPendingFile(null)}
+                  className="px-2.5 py-1.5 rounded-xl bg-[#262B38] hover:bg-rose-500/20 text-rose-400 text-xs font-bold cursor-pointer"
+                >
+                  Quitar
+                </button>
+              )}
             </div>
           </div>
 

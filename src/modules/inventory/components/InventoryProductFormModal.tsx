@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Settings, DollarSign } from 'lucide-react';
+import { uploadInventoryDocument } from '../../../core/services/bloqueB2Repositories';
 import { Product } from '../../../types';
 import { formatTRM, convertCOPToUSD, convertUSDToCOP } from '../../../core/services/trmService';
 import { getCalibrationStatus } from '../../../utils/calibrationUtils';
@@ -322,14 +323,40 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
                   />
                 </div>
                 <div>
-                  <label className="font-bold text-gray-700 mb-1 flex items-center text-xs">Ficha Técnica (Datasheet / Link)</label>
-                  <input
-                    type="text"
-                    placeholder="URL o código de ficha técnica"
-                    value={prodForm.technicalDataSheetUrl || ''}
-                    onChange={(e) => setProdForm({ ...prodForm, technicalDataSheetUrl: e.target.value })}
-                    className="w-full p-2.5 rounded-xl bg-[#1E222B]   text-gray-800 text-xs focus:bg-[#1E222B] focus:outline-hidden"
-                  />
+                  <label className="font-bold text-slate-300 mb-1 flex items-center text-xs">Foto / Ficha Técnica PDF</label>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="px-3 py-1.5 rounded-xl bg-[#262B38] hover:bg-[#323846] text-[#38BDF8] text-xs font-bold cursor-pointer">
+                      <span>{(prodForm as any)._pendingFile ? `Listo: ${(prodForm as any)._pendingFile.name}` : 'Seleccionar PDF / Foto'}</span>
+                      <input
+                        type="file"
+                        accept=".pdf,.png,.jpg,.jpeg,.webp"
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (f) setProdForm({ ...(prodForm as any), _pendingFile: f });
+                        }}
+                      />
+                    </label>
+                    {(prodForm as any)._pendingFile && (
+                      <button
+                        type="button"
+                        onClick={() => setProdForm({ ...(prodForm as any), _pendingFile: null })}
+                        className="px-2.5 py-1.5 rounded-xl bg-[#262B38] hover:bg-rose-500/20 text-rose-400 text-xs font-bold cursor-pointer"
+                      >
+                        Quitar
+                      </button>
+                    )}
+                    {prodForm.technicalDataSheetUrl && (
+                      <a
+                        href={prodForm.technicalDataSheetUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="px-2.5 py-1.5 rounded-xl bg-[#262B38] text-emerald-400 text-xs font-bold"
+                      >
+                        Ver Foto / Ficha
+                      </a>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
