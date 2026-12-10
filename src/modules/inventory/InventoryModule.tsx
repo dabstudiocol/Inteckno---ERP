@@ -560,14 +560,14 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
 
       <div className="mt-6 space-y-6">
         <Sprint14LogisticsPanel />
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 flex flex-wrap items-center justify-between gap-4">
+        <div className="bg-[#1E222B] rounded-2xl   p-5 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-start gap-3">
-            <div className="p-2.5 rounded-xl bg-sky-50 text-[#00668F] border border-sky-200">
+            <div className="p-2.5 rounded-xl bg-sky-50 text-[#00668F]  ">
               <Gauge size={18} />
             </div>
             <div>
-              <h3 className="text-sm font-extrabold text-[#0B1E38]">Aseguramiento Metrológico ISO 9001 (7.1.5) & ISO/IEC 17025</h3>
-              <p className="text-xs text-slate-600 mt-0.5">
+              <h3 className="text-sm font-extrabold text-[#F8FAFC]">Aseguramiento Metrológico ISO 9001 (7.1.5) & ISO/IEC 17025</h3>
+              <p className="text-xs text-[#94A3B8] mt-0.5">
                 Consulta certificados vigentes, bloqueos por fuera de tolerancia y trazabilidad ONAC/ILAC/NIST en el módulo unificado EAM & Metrología.
               </p>
             </div>

@@ -48,7 +48,7 @@ const ColumnHeaderWithFilter: React.FC<ColumnHeaderWithFilterProps> = ({
             setActiveFilterCol(activeFilterCol === colKey ? null : colKey);
             setColSearchQuery('');
           }}
-          className={`p-1 rounded hover:bg-slate-200 transition-colors ${
+          className={`p-1 rounded hover:bg-[#323846] transition-colors ${
             isActive ? 'text-[#00668F] font-black' : 'text-slate-400'
           }`}
           title="Filtrar u ordenar columna"
@@ -58,18 +58,18 @@ const ColumnHeaderWithFilter: React.FC<ColumnHeaderWithFilterProps> = ({
       </div>
       {activeFilterCol === colKey && (
         <div
-          className="absolute left-0 top-full mt-1 w-56 bg-white border border-slate-200 rounded-xl shadow-xl z-50 p-2.5 text-xs font-normal text-left"
+          className="absolute left-0 top-full mt-1 w-56 bg-[#1E222B]   rounded-xl shadow-xl z-50 p-2.5 text-xs font-normal text-left"
           onClick={(e) => e.stopPropagation()}
         >
           {sortable && (
-            <div className="flex flex-col gap-1 pb-2 border-b border-slate-100">
+            <div className="flex flex-col gap-1 pb-2  ">
               <button
                 type="button"
                 onClick={() => {
                   setColSort({ col: colKey, dir: 'asc' });
                   setActiveFilterCol(null);
                 }}
-                className="text-left px-2 py-1 rounded hover:bg-slate-100 flex items-center justify-between font-medium text-slate-700"
+                className="text-left px-2 py-1 rounded hover:bg-[#262B38] flex items-center justify-between font-medium text-slate-200"
               >
                 <span>Ordenar A a Z</span>
                 <span className="text-[10px] text-slate-400 font-bold">↑</span>
@@ -80,7 +80,7 @@ const ColumnHeaderWithFilter: React.FC<ColumnHeaderWithFilterProps> = ({
                   setColSort({ col: colKey, dir: 'desc' });
                   setActiveFilterCol(null);
                 }}
-                className="text-left px-2 py-1 rounded hover:bg-slate-100 flex items-center justify-between font-medium text-slate-700"
+                className="text-left px-2 py-1 rounded hover:bg-[#262B38] flex items-center justify-between font-medium text-slate-200"
               >
                 <span>Ordenar Z a A</span>
                 <span className="text-[10px] text-slate-400 font-bold">↓</span>
@@ -93,7 +93,7 @@ const ColumnHeaderWithFilter: React.FC<ColumnHeaderWithFilterProps> = ({
               placeholder="Buscar en lista..."
               value={colSearchQuery}
               onChange={(e) => setColSearchQuery(e.target.value)}
-              className="w-full px-2 py-1 text-xs border border-slate-200 rounded-lg mb-2 focus:outline-hidden text-slate-800"
+              className="w-full px-2 py-1 text-xs   rounded-lg mb-2 focus:outline-hidden text-[#F8FAFC]"
             />
             <div className="max-h-36 overflow-y-auto space-y-1">
               {values
@@ -102,7 +102,7 @@ const ColumnHeaderWithFilter: React.FC<ColumnHeaderWithFilterProps> = ({
                 .map((val) => {
                   const isChecked = colFilters[colKey]?.includes(val) ?? false;
                   return (
-                    <label key={val} className="flex items-center gap-2 px-1 py-0.5 hover:bg-slate-50 rounded cursor-pointer text-slate-700">
+                    <label key={val} className="flex items-center gap-2 px-1 py-0.5 hover:bg-[#161920] rounded cursor-pointer text-slate-200">
                       <input
                         type="checkbox"
                         checked={isChecked}
@@ -113,14 +113,14 @@ const ColumnHeaderWithFilter: React.FC<ColumnHeaderWithFilterProps> = ({
                             : prev.filter((v) => v !== val);
                           setColFilters({ ...colFilters, [colKey]: next });
                         }}
-                        className="rounded border-slate-300 text-[#00668F]"
+                        className="rounded  text-[#00668F]"
                       />
                       <span className="truncate font-mono">{val}</span>
                     </label>
                   );
                 })}
             </div>
-            <div className="pt-2 mt-2 border-t border-slate-100 flex justify-between">
+            <div className="pt-2 mt-2   flex justify-between">
               <button
                 type="button"
                 onClick={() => setColFilters({ ...colFilters, [colKey]: [] })}
@@ -202,11 +202,11 @@ export const InventoryCatalogTable: React.FC<InventoryCatalogTableProps> = ({
   };
 
   return (
-    <div className="hidden md:block rounded-xl overflow-hidden bg-white w-full max-w-full min-w-0 border border-gray-100 shadow-2xs">
+    <div className="hidden md:block rounded-xl overflow-hidden bg-[#1E222B] w-full max-w-full min-w-0   shadow-2xs">
       <div className="overflow-x-auto w-full max-w-full">
-        <table className="w-full text-left text-xs border-collapse min-w-[760px]">
+        <table className="w-full text-left text-xs  min-w-[760px]">
           <thead>
-            <tr className="bg-[#0B1E38] text-white font-bold text-[11px]">
+            <tr className="bg-[#161920] text-white font-bold text-[11px]">
               <ColumnHeaderWithFilter colKey="sku" label="Código Referencia" values={Array.from(new Set(products.map((p) => p.sku)))} {...headerShared} />
               <ColumnHeaderWithFilter colKey="name" label="Descripción" values={Array.from(new Set(products.map((p) => p.name)))} {...headerShared} />
               <ColumnHeaderWithFilter colKey="category" label="Categoría" values={Array.from(new Set(products.map((p) => p.category)))} {...headerShared} />
@@ -232,7 +232,7 @@ export const InventoryCatalogTable: React.FC<InventoryCatalogTableProps> = ({
                 title="Haz clic para ver la ficha completa, especificaciones técnicas y hoja de seguridad"
               >
                 <td className="p-3 font-mono font-bold text-gray-900 whitespace-nowrap">
-                  <span className="px-2 py-0.5 rounded-md bg-slate-100 group-hover:bg-white group-hover:shadow-2xs transition-all">
+                  <span className="px-2 py-0.5 rounded-md bg-[#262B38] group-hover:bg-[#1E222B] group-hover:shadow-2xs transition-all">
                     {p.sku}
                   </span>
                 </td>
@@ -246,7 +246,7 @@ export const InventoryCatalogTable: React.FC<InventoryCatalogTableProps> = ({
                       </span>
                     )}
                     {p.physicalState && (
-                      <span className="whitespace-nowrap inline-flex items-center justify-center leading-none shrink-0 text-[9px] font-semibold text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded capitalize">
+                      <span className="whitespace-nowrap inline-flex items-center justify-center leading-none shrink-0 text-[9px] font-semibold text-[#94A3B8] bg-[#262B38] px-1.5 py-0.5 rounded capitalize">
                         {p.physicalState}
                       </span>
                     )}
@@ -270,10 +270,10 @@ export const InventoryCatalogTable: React.FC<InventoryCatalogTableProps> = ({
                 </td>
 
                 <td className="p-3 text-center whitespace-nowrap">
-                  <div className="inline-flex items-center gap-1.5 bg-slate-50 rounded-xl p-1" onClick={(e) => e.stopPropagation()}>
+                  <div className="inline-flex items-center gap-1.5 bg-[#161920] rounded-xl p-1" onClick={(e) => e.stopPropagation()}>
                     <span
                       title="Stock operativo disponible (usar Movimiento formal de Ajuste para modificar)"
-                      className="px-2 py-1 text-center font-black text-xs rounded-lg bg-white text-slate-900 border border-slate-200"
+                      className="px-2 py-1 text-center font-black text-xs rounded-lg bg-[#1E222B] text-[#F8FAFC]  "
                     >
                       {p.availableStock}
                     </span>
@@ -294,7 +294,7 @@ export const InventoryCatalogTable: React.FC<InventoryCatalogTableProps> = ({
                 </td>
 
                 <td className="p-3 text-[11px] whitespace-nowrap">
-                  <span className="font-mono font-bold text-gray-900 bg-slate-100 px-2 py-0.5 rounded-md inline-block">
+                  <span className="font-mono font-bold text-gray-900 bg-[#262B38] px-2 py-0.5 rounded-md inline-block">
                     {p.shelf && !p.shelf.toLowerCase().includes('bodega central')
                       ? p.shelf
                       : p.locationName && !p.locationName.toLowerCase().includes('bodega central')
@@ -315,7 +315,7 @@ export const InventoryCatalogTable: React.FC<InventoryCatalogTableProps> = ({
                     const isExpiredCal = cal && (cal.status === 'expired' || cal.status === 'critical_1m');
                     if (p.availableStock <= 0 || isExpiredCal) {
                       return (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700  ">
                           <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
                           {p.availableStock <= 0 ? 'Sin Stock' : 'Calibración Vencida'}
                         </span>
@@ -323,14 +323,14 @@ export const InventoryCatalogTable: React.FC<InventoryCatalogTableProps> = ({
                     }
                     if (p.availableStock <= p.minStock) {
                       return (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700  ">
                           <span className="w-2 h-2 rounded-full bg-amber-500" />
                           Bajo Mínimo ({p.minStock})
                         </span>
                       );
                     }
                     return (
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700  ">
                         <span className="w-2 h-2 rounded-full bg-emerald-500" />
                         Óptimo Operativo
                       </span>
@@ -346,7 +346,7 @@ export const InventoryCatalogTable: React.FC<InventoryCatalogTableProps> = ({
                     <button title="Solicitar Baja por Retazo, Merma o Daño" onClick={() => onOpenWriteOff(p)} className="p-1.5 rounded-lg text-gray-400 hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer">
                       <Scissors size={14} />
                     </button>
-                    <button onClick={() => onOpenTraceability(p)} className="p-1.5 rounded-lg text-slate-500 hover:text-[#00668F] hover:bg-blue-50 transition-colors cursor-pointer" title="Ver Trazabilidad y Adjuntos Técnicos">
+                    <button onClick={() => onOpenTraceability(p)} className="p-1.5 rounded-lg text-[#94A3B8] hover:text-[#00668F] hover:bg-blue-50 transition-colors cursor-pointer" title="Ver Trazabilidad y Adjuntos Técnicos">
                       <Eye size={13} />
                     </button>
                     <button onClick={() => onOpenQr(p)} title="Generar Etiqueta QR" className="p-1.5 rounded-lg text-gray-400 hover:text-amber-600 hover:bg-amber-50 transition-colors cursor-pointer">
@@ -367,7 +367,7 @@ export const InventoryCatalogTable: React.FC<InventoryCatalogTableProps> = ({
       </div>
 
       {totalPages > 1 && (
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-3 bg-slate-50 border-t border-gray-100 rounded-b-xl text-xs text-gray-600">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-3 bg-[#161920]   rounded-b-xl text-xs text-gray-600">
           <div>
             Mostrando <span className="font-bold text-gray-900">{(currentPage - 1) * itemsPerPage + 1}</span> a{' '}
             <span className="font-bold text-gray-900">{Math.min(currentPage * itemsPerPage, filteredTotal)}</span> de{' '}
@@ -377,7 +377,7 @@ export const InventoryCatalogTable: React.FC<InventoryCatalogTableProps> = ({
             <button
               onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
               disabled={currentPage === 1}
-              className="px-3 py-1.5 rounded-lg border border-gray-200 bg-white font-medium hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              className="px-3 py-1.5 rounded-lg   bg-[#1E222B] font-medium hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
             >
               Anterior
             </button>
@@ -385,7 +385,7 @@ export const InventoryCatalogTable: React.FC<InventoryCatalogTableProps> = ({
             <button
               onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages))}
               disabled={currentPage === totalPages}
-              className="px-3 py-1.5 rounded-lg border border-gray-200 bg-white font-medium hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              className="px-3 py-1.5 rounded-lg   bg-[#1E222B] font-medium hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
             >
               Siguiente
             </button>

@@ -94,10 +94,10 @@ export const BomExtractorModal: React.FC<BomExtractorModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-6 bg-slate-900/60 backdrop-blur-xs overflow-y-auto animate-in fade-in duration-150">
-      <div className="w-full max-w-3xl bg-white rounded-2xl shadow-2xl border border-gray-100 overflow-hidden flex flex-col max-h-[90vh] animate-in zoom-in-95 duration-150">
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-6 bg-black/70 backdrop-blur-xs overflow-y-auto animate-in fade-in duration-150">
+      <div className="w-full max-w-3xl bg-[#1E222B] rounded-2xl shadow-2xl   overflow-hidden flex flex-col max-h-[90vh] animate-in zoom-in-95 duration-150">
         {/* Cabecera */}
-        <div className="flex items-center justify-between px-5 py-4 bg-slate-50 border-b border-gray-100">
+        <div className="flex items-center justify-between px-5 py-4 bg-[#161920]  ">
           <div className="flex items-center gap-2.5">
             <div className="p-2 rounded-xl bg-sky-50 text-[#00668F]">
               <Layers size={18} />
@@ -123,7 +123,7 @@ export const BomExtractorModal: React.FC<BomExtractorModalProps> = ({
         {/* Cuerpo */}
         <div className="p-5 overflow-y-auto flex-1 space-y-4 text-xs">
           {/* Subida de archivo */}
-          <div className="border-2 border-dashed border-gray-300 rounded-2xl p-6 text-center bg-slate-50 hover:bg-slate-100/60 transition-colors">
+          <div className="   rounded-2xl p-6 text-center bg-[#161920] hover:bg-[#262B38]/60 transition-colors">
             <UploadCloud size={32} className="mx-auto text-[#00668F] mb-2" />
             <p className="font-bold text-gray-700 text-sm">
               Arrastra o selecciona el documento PDF o imagen técnica
@@ -135,7 +135,7 @@ export const BomExtractorModal: React.FC<BomExtractorModalProps> = ({
               type="file"
               accept=".pdf,image/png,image/jpeg"
               onChange={handleFileUpload}
-              className="mt-3 text-xs text-gray-600 cursor-pointer file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:bg-[#00668F] file:text-white file:font-bold file:cursor-pointer"
+              className="mt-3 text-xs text-gray-600 cursor-pointer file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file: file:bg-[#00668F] file:text-white file:font-bold file:cursor-pointer"
             />
             {fileName && (
               <p className="mt-2 text-xs text-emerald-700 font-bold">
@@ -159,7 +159,7 @@ export const BomExtractorModal: React.FC<BomExtractorModalProps> = ({
 
           {isExtracting && (
             <div className="py-12 flex flex-col items-center justify-center text-center space-y-3">
-              <div className="w-8 h-8 border-3 border-[#00668F] border-t-transparent rounded-full animate-spin"></div>
+              <div className="w-8 h-8  ]  rounded-full animate-spin"></div>
               <p className="font-bold text-gray-800 text-sm">
                 LUC-IA-NA está analizando el documento con visión multimodal...
               </p>
@@ -171,7 +171,7 @@ export const BomExtractorModal: React.FC<BomExtractorModalProps> = ({
 
           {bomResult && (
             <div className="space-y-4 animate-in fade-in duration-200">
-              <div className="p-3.5 bg-amber-50/70 border border-amber-200/80 rounded-xl text-amber-950 space-y-1">
+              <div className="p-3.5 bg-amber-50/70   rounded-xl text-amber-950 space-y-1">
                 <span className="font-bold text-[11px] flex items-center gap-1.5">
                   <Sparkles size={13} className="text-amber-700" /> Diagnóstico de LUC-IA-NA:
                 </span>
@@ -179,15 +179,15 @@ export const BomExtractorModal: React.FC<BomExtractorModalProps> = ({
               </div>
 
               <div className="grid grid-cols-3 gap-2 text-center">
-                <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                <div className="p-3 bg-[#161920] rounded-xl  ">
                   <span className="text-[10px] text-gray-400 block font-medium">Ítems Extraídos</span>
                   <span className="font-black text-lg text-gray-900">{bomResult.totalItems}</span>
                 </div>
-                <div className="p-3 bg-rose-50 rounded-xl border border-rose-100">
+                <div className="p-3 bg-rose-50 rounded-xl  ">
                   <span className="text-[10px] text-rose-700 block font-medium">Faltantes Requeridos</span>
                   <span className="font-black text-lg text-rose-800">{bomResult.totalMissingItems}</span>
                 </div>
-                <div className="p-3 bg-sky-50 rounded-xl border border-sky-100">
+                <div className="p-3 bg-sky-50 rounded-xl  ">
                   <span className="text-[10px] text-[#00668F] block font-medium">Costo Total Estimado</span>
                   <span className="font-black text-lg text-[#00668F]">
                     ${bomResult.totalEstimatedCostUSD.toLocaleString()} USD
@@ -196,8 +196,8 @@ export const BomExtractorModal: React.FC<BomExtractorModalProps> = ({
               </div>
 
               {/* Tabla de ítems desglosados */}
-              <div className="border border-gray-100 rounded-xl overflow-hidden">
-                <div className="bg-slate-50 p-2.5 font-bold text-gray-600 text-[11px] grid grid-cols-12 gap-2">
+              <div className="  rounded-xl overflow-hidden">
+                <div className="bg-[#161920] p-2.5 font-bold text-gray-600 text-[11px] grid grid-cols-12 gap-2">
                   <div className="col-span-4">Código / Repuesto Identificado</div>
                   <div className="col-span-2 text-center">Requerido</div>
                   <div className="col-span-2 text-center">Existencias en Bodega</div>
@@ -207,7 +207,7 @@ export const BomExtractorModal: React.FC<BomExtractorModalProps> = ({
 
                 <div className="divide-y divide-gray-100 max-h-60 overflow-y-auto">
                   {bomResult.extractedItems.map((item, idx) => (
-                    <div key={idx} className="p-2.5 grid grid-cols-12 gap-2 items-center hover:bg-slate-50 text-[11px]">
+                    <div key={idx} className="p-2.5 grid grid-cols-12 gap-2 items-center hover:bg-[#161920] text-[11px]">
                       <div className="col-span-4">
                         <span className="font-mono font-bold text-[#00668F] block">{item.skuSuggested}</span>
                         <span className="text-gray-800 font-medium truncate block">{item.name}</span>
@@ -240,7 +240,7 @@ export const BomExtractorModal: React.FC<BomExtractorModalProps> = ({
           )}
 
           {reqCreatedSuccess && (
-            <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-900 font-bold flex items-center gap-2">
+            <div className="p-3 bg-emerald-50   rounded-xl text-xs text-emerald-900 font-bold flex items-center gap-2">
               <CheckCircle2 size={16} className="text-emerald-600" />
               <span>¡Requisición de compra creada con éxito en el ERP!</span>
             </div>
@@ -248,7 +248,7 @@ export const BomExtractorModal: React.FC<BomExtractorModalProps> = ({
         </div>
 
         {/* Pie */}
-        <div className="flex items-center justify-between px-5 py-3.5 bg-gray-50 border-t border-gray-100">
+        <div className="flex items-center justify-between px-5 py-3.5 bg-gray-50  ">
           <button
             type="button"
             onClick={onClose}

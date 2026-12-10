@@ -13,8 +13,8 @@ export const InventoryHistoryTab: React.FC<InventoryHistoryTabProps> = ({
   onSelectRemission,
   navigateWithContext,
 }) => (
-  <div className="bg-white rounded-xl p-3.5 sm:p-5 space-y-3.5">
-    <div className="flex items-center justify-between pb-2 border-b border-gray-100">
+  <div className="bg-[#1E222B] rounded-xl p-3.5 sm:p-5 space-y-3.5">
+    <div className="flex items-center justify-between pb-2  ">
       <div>
         <h3 className="text-lg font-bold text-gray-900">
           Historial de Remisiones y Custodia en Terreno
@@ -30,7 +30,7 @@ export const InventoryHistoryTab: React.FC<InventoryHistoryTabProps> = ({
         <div
           key={rem.id}
           onClick={() => onSelectRemission(rem)}
-          className="p-3.5 bg-slate-50 rounded-xl space-y-2.5 cursor-pointer hover:bg-slate-100 transition-colors border border-slate-200/80"
+          className="p-3.5 bg-[#161920] rounded-xl space-y-2.5 cursor-pointer hover:bg-[#262B38] transition-colors  "
         >
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 flex-wrap">
@@ -98,7 +98,7 @@ export const InventoryHistoryTab: React.FC<InventoryHistoryTabProps> = ({
             </div>
           </div>
 
-          <div className="pt-2 flex items-center justify-between text-xs bg-white p-2.5 rounded-lg">
+          <div className="pt-2 flex items-center justify-between text-xs bg-[#1E222B] p-2.5 rounded-lg">
             <span className="text-gray-500 text-[11px] font-medium">Costo Consumido:</span>
             <span className="font-mono font-bold text-gray-900">
               ${rem.totalConsumedValueUSD.toLocaleString()} USD
@@ -108,11 +108,11 @@ export const InventoryHistoryTab: React.FC<InventoryHistoryTabProps> = ({
       ))}
     </div>
 
-    <div className="hidden md:block rounded-xl overflow-hidden bg-white w-full max-w-full min-w-0">
+    <div className="hidden md:block rounded-xl overflow-hidden bg-[#1E222B] w-full max-w-full min-w-0">
       <div className="overflow-x-auto w-full max-w-full">
-        <table className="w-full text-left text-xs border-collapse min-w-[700px]">
+        <table className="w-full text-left text-xs  min-w-[700px]">
           <thead>
-            <tr className="bg-[#0B1E38] text-white font-bold text-[11px]">
+            <tr className="bg-[#161920] text-white font-bold text-[11px]">
               <th className="p-3">Remisión Salida</th>
               <th className="p-3">Remisión Reingreso</th>
               <th className="p-3">Proyecto STC</th>
@@ -128,7 +128,7 @@ export const InventoryHistoryTab: React.FC<InventoryHistoryTabProps> = ({
               <tr
                 key={rem.id}
                 onClick={() => onSelectRemission(rem)}
-                className="hover:bg-slate-50 cursor-pointer transition-colors"
+                className="hover:bg-[#161920] cursor-pointer transition-colors"
                 title="Haz clic para ver el detalle completo de la remisión y firmas"
               >
                 <td className="p-3 font-mono font-bold text-[#00668F]">{rem.remissionNumber}</td>

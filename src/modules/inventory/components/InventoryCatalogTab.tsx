@@ -98,13 +98,13 @@ export const InventoryCatalogTab: React.FC<InventoryCatalogTabProps> = ({
 }) => (
   <div className="space-y-3.5">
     {products.length === 0 && (
-      <div className="bg-white rounded-2xl p-8 sm:p-12 border-2 border-dashed border-slate-200 text-center flex flex-col items-center justify-center max-w-xl mx-auto my-6 space-y-4 shadow-2xs animate-in fade-in duration-200">
+      <div className="bg-[#1E222B] rounded-2xl p-8 sm:p-12    text-center flex flex-col items-center justify-center max-w-xl mx-auto my-6 space-y-4 shadow-2xs animate-in fade-in duration-200">
         <div className="w-16 h-16 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shadow-xs">
           <FileSpreadsheet size={32} />
         </div>
         <div className="space-y-1">
-          <h4 className="text-base font-bold text-slate-900">Catálogo de Inventario Vacío</h4>
-          <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
+          <h4 className="text-base font-bold text-[#F8FAFC]">Catálogo de Inventario Vacío</h4>
+          <p className="text-xs text-[#94A3B8] max-w-md mx-auto leading-relaxed">
             No hay artículos registrados actualmente en el ERP. Sube tu archivo Excel (.xlsx) oficial una sola vez para inicializar el catálogo de repuestos y materiales de Inteckno S.A.S.
           </p>
         </div>
@@ -120,7 +120,7 @@ export const InventoryCatalogTab: React.FC<InventoryCatalogTabProps> = ({
           <button
             type="button"
             onClick={onOpenNewProduct}
-            className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center gap-1.5 cursor-pointer transition-all"
+            className="px-4 py-2.5 rounded-xl bg-[#262B38] hover:bg-[#323846] text-slate-200 font-bold text-xs flex items-center gap-1.5 cursor-pointer transition-all"
           >
             <Plus size={15} />
             <span>Crear Artículo Manual</span>
@@ -129,8 +129,8 @@ export const InventoryCatalogTab: React.FC<InventoryCatalogTabProps> = ({
       </div>
     )}
 
-    <div className="bg-white rounded-xl p-3.5 sm:p-5 space-y-3.5">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-gray-100">
+    <div className="bg-[#1E222B] rounded-xl p-3.5 sm:p-5 space-y-3.5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3  ">
         <div>
           <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
             <span>Catálogo e Inventario General Unificado</span>
@@ -145,7 +145,7 @@ export const InventoryCatalogTab: React.FC<InventoryCatalogTabProps> = ({
 
         <div className="flex items-center gap-2 w-full sm:w-auto">
           <div
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#323640] text-xs font-bold text-[#B0B7C3] shrink-0 border-none"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#323640] text-xs font-bold text-[#B0B7C3] shrink-0 "
             title="Tasa Representativa del Mercado oficial de Colombia (Superfinanciera)"
           >
             <DollarSign size={13} className="text-[#6EE7B7]" />
@@ -157,7 +157,7 @@ export const InventoryCatalogTab: React.FC<InventoryCatalogTabProps> = ({
                 if (fresh) setCurrentTRM(fresh);
               }}
               title="Actualizar TRM oficial en tiempo real desde Superfinanciera"
-              className="p-1 hover:bg-[#3E4350] rounded-md text-[#B0B7C3] hover:text-[#FFFFFF] transition-colors cursor-pointer border-none"
+              className="p-1 hover:bg-[#3E4350] rounded-md text-[#B0B7C3] hover:text-[#FFFFFF] transition-colors cursor-pointer "
             >
               <RotateCcw size={11} />
             </button>
@@ -171,13 +171,13 @@ export const InventoryCatalogTab: React.FC<InventoryCatalogTabProps> = ({
                 placeholder="Buscar por código, descripción, ubicación..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-gray-200 focus:outline-hidden focus:border-[#00668F] bg-slate-50/50"
+                className="w-full pl-9 pr-3 py-2 text-xs rounded-xl   focus:outline-hidden focus:] bg-[#161920]/50"
               />
             </div>
             <button
               type="button"
               onClick={onOpenScannerSearch}
-              className="px-3.5 py-2 rounded-xl bg-[#19679E] hover:bg-[#1E78B8] text-white text-xs font-bold shrink-0 flex items-center gap-1.5 transition-colors cursor-pointer border-none"
+              className="px-3.5 py-2 rounded-xl bg-[#19679E] hover:bg-[#1E78B8] text-white text-xs font-bold shrink-0 flex items-center gap-1.5 transition-colors cursor-pointer "
               title="Escanear Código de Barras o QR para Búsqueda"
             >
               <Barcode size={15} />
@@ -211,7 +211,7 @@ export const InventoryCatalogTab: React.FC<InventoryCatalogTabProps> = ({
 
       <div className="flex flex-wrap items-center justify-between gap-2.5 py-1 text-xs">
         <div className="flex items-center gap-2">
-          <span className="text-slate-500 font-medium">
+          <span className="text-[#94A3B8] font-medium">
             Tip: Haz clic en el encabezado de cualquier columna para ordenar (A-Z) o filtrar por valores específicos como en Excel.
           </span>
           {(Object.keys(colFilters).some((k) => colFilters[k]?.length > 0) || colSort || hasActiveFilters) && (
@@ -230,8 +230,8 @@ export const InventoryCatalogTab: React.FC<InventoryCatalogTabProps> = ({
           )}
         </div>
 
-        <div className="text-[11px] font-semibold text-slate-500 shrink-0">
-          Mostrando <strong className="text-slate-900">{filteredProducts.length}</strong> de {products.length} artículos
+        <div className="text-[11px] font-semibold text-[#94A3B8] shrink-0">
+          Mostrando <strong className="text-[#F8FAFC]">{filteredProducts.length}</strong> de {products.length} artículos
         </div>
       </div>
 
@@ -242,12 +242,12 @@ export const InventoryCatalogTab: React.FC<InventoryCatalogTabProps> = ({
             <div
               key={p.id}
               onClick={() => onSelectDetail(p)}
-              className="p-3.5 bg-slate-50 hover:bg-sky-50/50 transition-colors rounded-xl space-y-2.5 cursor-pointer border border-transparent hover:border-sky-200"
+              className="p-3.5 bg-[#161920] hover:bg-sky-50/50 transition-colors rounded-xl space-y-2.5 cursor-pointer   hover:"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="font-mono font-bold text-xs px-2 py-0.5 rounded-md bg-white text-gray-900 shadow-2xs">
+                    <span className="font-mono font-bold text-xs px-2 py-0.5 rounded-md bg-[#1E222B] text-gray-900 shadow-2xs">
                       {p.sku}
                     </span>
                     <span className="whitespace-nowrap inline-flex items-center justify-center leading-none shrink-0 px-2.5 py-1 rounded-full text-[10px] font-bold bg-sky-50 text-[#00668F]">
@@ -278,25 +278,25 @@ export const InventoryCatalogTab: React.FC<InventoryCatalogTabProps> = ({
                 </div>
 
                 <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
-                  <button onClick={() => onSelectDetail(p)} title="Ver Ficha Completa del Artículo" className="p-2 rounded-xl text-sky-700 hover:text-sky-800 bg-white transition-colors cursor-pointer shadow-2xs">
+                  <button onClick={() => onSelectDetail(p)} title="Ver Ficha Completa del Artículo" className="p-2 rounded-xl text-sky-700 hover:text-sky-800 bg-[#1E222B] transition-colors cursor-pointer shadow-2xs">
                     <Eye size={14} />
                   </button>
-                  <button onClick={() => onOpenQr(p)} title="Generar Etiqueta QR de Asignación por Proyecto" className="p-2 rounded-xl text-amber-600 hover:text-amber-700 bg-white transition-colors cursor-pointer shadow-2xs">
+                  <button onClick={() => onOpenQr(p)} title="Generar Etiqueta QR de Asignación por Proyecto" className="p-2 rounded-xl text-amber-600 hover:text-amber-700 bg-[#1E222B] transition-colors cursor-pointer shadow-2xs">
                     <QrCode size={14} />
                   </button>
-                  <button onClick={() => onOpenEdit(p)} title="Editar Ficha del Artículo" className="p-2 rounded-xl text-gray-500 hover:text-[#00668F] bg-white transition-colors cursor-pointer shadow-2xs">
+                  <button onClick={() => onOpenEdit(p)} title="Editar Ficha del Artículo" className="p-2 rounded-xl text-gray-500 hover:text-[#00668F] bg-[#1E222B] transition-colors cursor-pointer shadow-2xs">
                     <Pencil size={14} />
                   </button>
-                  <button onClick={() => onRequestDelete(p)} title="Eliminar este artículo" className="p-2 rounded-xl text-gray-500 hover:text-rose-600 bg-white transition-colors cursor-pointer shadow-2xs">
+                  <button onClick={() => onRequestDelete(p)} title="Eliminar este artículo" className="p-2 rounded-xl text-gray-500 hover:text-rose-600 bg-[#1E222B] transition-colors cursor-pointer shadow-2xs">
                     <Trash2 size={14} />
                   </button>
-                  <button onClick={() => onQuickDispatch(p)} title="Despachar este artículo" className="p-2 rounded-xl text-emerald-700 hover:text-emerald-800 bg-white transition-colors cursor-pointer shadow-2xs">
+                  <button onClick={() => onQuickDispatch(p)} title="Despachar este artículo" className="p-2 rounded-xl text-emerald-700 hover:text-emerald-800 bg-[#1E222B] transition-colors cursor-pointer shadow-2xs">
                     <Truck size={14} />
                   </button>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2 text-xs bg-white p-2.5 rounded-lg shadow-2xs">
+              <div className="grid grid-cols-2 gap-2 text-xs bg-[#1E222B] p-2.5 rounded-lg shadow-2xs">
                 <div>
                   <span className="text-[10px] text-gray-400 block font-medium">Stock Disponible:</span>
                   <div className="inline-flex items-center gap-1 mt-1" onClick={(e) => e.stopPropagation()}>
@@ -305,7 +305,7 @@ export const InventoryCatalogTab: React.FC<InventoryCatalogTabProps> = ({
                       min="0"
                       value={p.availableStock}
                       onChange={(e) => updateProductStockDirect(p.id, Number(e.target.value))}
-                      className="w-16 p-1 text-center font-black text-xs rounded-lg bg-slate-50 focus:outline-hidden"
+                      className="w-16 p-1 text-center font-black text-xs rounded-lg bg-[#161920] focus:outline-hidden"
                     />
                     <span className="text-[10px] text-gray-500 font-bold">{p.unit}</span>
                   </div>

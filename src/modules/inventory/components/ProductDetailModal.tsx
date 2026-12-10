@@ -89,27 +89,27 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     const s = state.toLowerCase();
     if (s.includes('liq') || s.includes('líq')) {
       return (
-        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700  ">
           <Droplets size={13} /> Líquido
         </span>
       );
     }
     if (s.includes('gas') || s.includes('vapor')) {
       return (
-        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-teal-50 text-teal-700 border border-teal-200">
+        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-teal-50 text-teal-700  ">
           <Wind size={13} /> Gas / Vapor
         </span>
       );
     }
     if (s.includes('sol') || s.includes('sól')) {
       return (
-        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700  ">
           <Boxes size={13} /> Sólido
         </span>
       );
     }
     return (
-      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-700 border border-gray-200">
+      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-700  ">
         <Package size={13} /> {state}
       </span>
     );
@@ -117,13 +117,13 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-[9999] bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto pt-16 sm:pt-4">
-      <div className="bg-white w-full max-w-3xl rounded-t-[28px] sm:rounded-2xl shadow-2xl border border-gray-100 overflow-hidden flex flex-col max-h-[88vh] sm:max-h-[92vh] animate-in fade-in zoom-in-95 duration-200">
+      <div className="bg-[#1E222B] w-full max-w-3xl rounded-t-[28px] sm:rounded-2xl shadow-2xl   overflow-hidden flex flex-col max-h-[88vh] sm:max-h-[92vh] animate-in fade-in zoom-in-95 duration-200">
         
         {/* ENCABEZADO CON COLOR SÓLIDO CORPORATIVO */}
         <div className="p-4 sm:p-5 bg-[#003650] text-white flex items-start justify-between relative shrink-0">
           <div className="min-w-0 pr-3 flex-1">
             <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-              <span className="font-mono text-xs font-black px-2.5 py-0.5 rounded-md bg-white/20 text-white tracking-wider">
+              <span className="font-mono text-xs font-black px-2.5 py-0.5 rounded-md bg-[#1E222B]/20 text-white tracking-wider">
                 {product.sku}
               </span>
               <span className="text-xs px-2.5 py-0.5 rounded-md bg-sky-500/30 text-sky-100 font-semibold truncate max-w-[200px]">
@@ -135,7 +135,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 </span>
               )}
               {product.trackingType === 'SERIALIZADO' && (
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-indigo-500/30 text-indigo-100 border border-indigo-400/40">
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-indigo-500/30 text-indigo-100  ">
                   ACTIVO SERIALIZADO
                 </span>
               )}
@@ -159,7 +159,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                   <span className="flex items-center gap-1 text-slate-300">
                     <MapPin size={12} className="text-sky-300" />
                     <span>Ubicación:</span>
-                    <strong className="text-white font-mono bg-white/10 px-1.5 py-0.5 rounded">{loc}</strong>
+                    <strong className="text-white font-mono bg-[#1E222B]/10 px-1.5 py-0.5 rounded">{loc}</strong>
                   </span>
                 );
               })()}
@@ -167,7 +167,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer shrink-0"
+            className="p-1.5 rounded-xl bg-[#1E222B]/10 hover:bg-[#1E222B]/20 text-white transition-colors cursor-pointer shrink-0"
             title="Cerrar ventana"
           >
             <X size={20} />
@@ -175,7 +175,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
         </div>
 
         {/* RESUMEN RÁPIDO: STOCK OPERATIVO VS FÍSICO */}
-        <div className="bg-slate-100 px-3 sm:px-4 py-2.5 border-b border-slate-200 flex items-center justify-between flex-wrap gap-2 text-xs shrink-0">
+        <div className="bg-[#262B38] px-3 sm:px-4 py-2.5   flex items-center justify-between flex-wrap gap-2 text-xs shrink-0">
           <div className="flex items-center gap-2 sm:gap-4 flex-wrap">
             <div>
               <span className="text-gray-500 block text-[9px] sm:text-[10px] uppercase font-bold">Disponible</span>
@@ -183,13 +183,13 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 {operativeStock} {product.unit}
               </span>
             </div>
-            <div className="border-l border-slate-300 pl-2 sm:pl-4">
+            <div className="  pl-2 sm:pl-4">
               <span className="text-gray-500 block text-[9px] sm:text-[10px] uppercase font-bold">Físico</span>
               <span className="text-xs sm:text-sm font-bold text-gray-700">
                 {product.stockFisico ?? product.realStock ?? 0} {product.unit}
               </span>
             </div>
-            <div className="border-l border-slate-300 pl-2 sm:pl-4">
+            <div className="  pl-2 sm:pl-4">
               <span className="text-gray-500 block text-[9px] sm:text-[10px] uppercase font-bold">Reservado</span>
               <span className="text-xs sm:text-sm font-bold text-amber-600">
                 {product.stockReservado ?? product.reservedStock ?? 0} {product.unit}
@@ -199,11 +199,11 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 
           <div>
             {isLowStock ? (
-              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-full">
+              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-700 bg-rose-50   px-2 py-0.5 rounded-full">
                 <AlertTriangle size={12} /> Stock Crítico
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50   px-2 py-0.5 rounded-full">
                 <CheckCircle2 size={12} /> Nivel Óptimo
               </span>
             )}
@@ -211,13 +211,13 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
         </div>
 
         {/* SELECTOR DE PESTAÑAS (TABS) */}
-        <div className="flex items-center border-b border-gray-200 bg-white px-4 overflow-x-auto shrink-0 gap-1">
+        <div className="flex items-center   bg-[#1E222B] px-4 overflow-x-auto shrink-0 gap-1">
           <button
             onClick={() => setActiveTab('tecnica')}
-            className={`py-2.5 px-3.5 text-xs font-bold border-b-2 flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
+            className={`py-2.5 px-3.5 text-xs font-bold  flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
               activeTab === 'tecnica'
-                ? 'border-[#00668F] text-[#00668F]'
-                : 'border-transparent text-gray-500 hover:text-gray-700'
+                ? '] text-[#00668F]'
+                : ' text-gray-500 hover:text-gray-700'
             }`}
           >
             <FileText size={14} /> Ficha Técnica & Costos
@@ -225,10 +225,10 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
           
           <button
             onClick={() => setActiveTab('hseq')}
-            className={`py-2.5 px-3.5 text-xs font-bold border-b-2 flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
+            className={`py-2.5 px-3.5 text-xs font-bold  flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
               activeTab === 'hseq'
-                ? 'border-[#00668F] text-[#00668F]'
-                : 'border-transparent text-gray-500 hover:text-gray-700'
+                ? '] text-[#00668F]'
+                : ' text-gray-500 hover:text-gray-700'
             }`}
           >
             <Activity size={14} /> Seguridad (SST) & Calibración
@@ -236,10 +236,10 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 
           <button
             onClick={() => setActiveTab('trazabilidad')}
-            className={`py-2.5 px-3.5 text-xs font-bold border-b-2 flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
+            className={`py-2.5 px-3.5 text-xs font-bold  flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
               activeTab === 'trazabilidad'
-                ? 'border-[#00668F] text-[#00668F]'
-                : 'border-transparent text-gray-500 hover:text-gray-700'
+                ? '] text-[#00668F]'
+                : ' text-gray-500 hover:text-gray-700'
             }`}
           >
             <Clock size={14} /> Trazabilidad & Vencimiento (FEFO)
@@ -248,10 +248,10 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
           {isCableDimensional && (
             <button
               onClick={() => setActiveTab('dimensional')}
-              className={`py-2.5 px-3.5 text-xs font-bold border-b-2 flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
+              className={`py-2.5 px-3.5 text-xs font-bold  flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
                 activeTab === 'dimensional'
-                  ? 'border-[#00668F] text-[#00668F]'
-                  : 'border-transparent text-gray-500 hover:text-gray-700'
+                  ? '] text-[#00668F]'
+                  : ' text-gray-500 hover:text-gray-700'
               }`}
             >
               <Scissors size={14} /> Tramos de Cable
@@ -261,10 +261,10 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
           {isKitInspection && (
             <button
               onClick={() => setActiveTab('kit')}
-              className={`py-2.5 px-3.5 text-xs font-bold border-b-2 flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
+              className={`py-2.5 px-3.5 text-xs font-bold  flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
                 activeTab === 'kit'
-                  ? 'border-[#00668F] text-[#00668F]'
-                  : 'border-transparent text-gray-500 hover:text-gray-700'
+                  ? '] text-[#00668F]'
+                  : ' text-gray-500 hover:text-gray-700'
               }`}
             >
               <CheckSquare size={14} /> Maletín de Inspección END
@@ -279,7 +279,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
           {activeTab === 'tecnica' && (
             <div className="space-y-4 animate-in fade-in duration-150">
               {/* Costos Oficiales COP / USD */}
-              <div className="bg-emerald-50/50 border border-emerald-200/80 rounded-xl p-4">
+              <div className="bg-emerald-50/50   rounded-xl p-4">
                 <div className="flex items-center justify-between mb-2">
                   <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-800 flex items-center gap-1.5">
                     <DollarSign size={15} className="text-emerald-600" /> Valorización Oficial (COP / USD)
@@ -290,7 +290,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
-                  <div className="bg-white p-3 rounded-xl border border-emerald-100 shadow-xs">
+                  <div className="bg-[#1E222B] p-3 rounded-xl   shadow-xs">
                     <span className="text-[11px] font-bold text-gray-500 block uppercase">
                       Costo Unitario
                     </span>
@@ -304,7 +304,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                     </div>
                   </div>
 
-                  <div className="bg-white p-3 rounded-xl border border-emerald-100 shadow-xs">
+                  <div className="bg-[#1E222B] p-3 rounded-xl   shadow-xs">
                     <span className="text-[11px] font-bold text-gray-500 block uppercase">
                       Valor Total en Stock ({operativeStock} {product.unit})
                     </span>
@@ -321,20 +321,20 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               </div>
 
               {/* Especificaciones Técnicas */}
-              <div className="bg-white border border-gray-200 rounded-xl p-4 shadow-xs">
+              <div className="bg-[#1E222B]   rounded-xl p-4 shadow-xs">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-gray-500 flex items-center gap-1.5 mb-3">
                   <FileText size={15} className="text-[#00668F]" /> Parámetros Técnicos y Documentales
                 </h3>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                  <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-100">
+                  <div className="p-2.5 rounded-lg bg-[#161920]  ">
                     <span className="text-gray-400 font-medium block text-[11px]">Grupo / Familia de Repuesto:</span>
                     <span className="font-bold text-[#00668F] text-sm mt-0.5 block">
                       {product.category || 'General'}
                     </span>
                   </div>
 
-                  <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-100">
+                  <div className="p-2.5 rounded-lg bg-[#161920]  ">
                     <span className="text-gray-400 font-medium block text-[11px] flex items-center gap-1">
                       <Calendar size={12} /> Año de Compra / Adquisición:
                     </span>
@@ -343,7 +343,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                     </span>
                   </div>
 
-                  <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-100">
+                  <div className="p-2.5 rounded-lg bg-[#161920]  ">
                     <span className="text-gray-400 font-medium block text-[11px] flex items-center gap-1">
                       <Truck size={12} className="text-emerald-600" /> Histórico de Entradas a Bodega:
                     </span>
@@ -352,7 +352,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                     </span>
                   </div>
 
-                  <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-100">
+                  <div className="p-2.5 rounded-lg bg-[#161920]  ">
                     <span className="text-gray-400 font-medium block text-[11px] flex items-center gap-1">
                       <RotateCcw size={12} className="text-amber-600" /> Histórico de Salidas / Despachos:
                     </span>
@@ -361,21 +361,21 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                     </span>
                   </div>
 
-                  <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-100">
+                  <div className="p-2.5 rounded-lg bg-[#161920]  ">
                     <span className="text-gray-400 font-medium block text-[11px]">Proveedor Registrado:</span>
                     <span className="font-bold text-gray-800 text-sm mt-0.5 block">
                       {product.providerName || 'Proveedor homologado Inteckno'}
                     </span>
                   </div>
 
-                  <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-100">
+                  <div className="p-2.5 rounded-lg bg-[#161920]  ">
                     <span className="text-gray-400 font-medium block text-[11px]">Número de Serie / Lote Padre:</span>
                     <span className="font-mono font-bold text-gray-800 text-sm mt-0.5 block">
                       {product.serialNumber || 'N/A (Lote agregado)'}
                     </span>
                   </div>
 
-                  <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-100 sm:col-span-2">
+                  <div className="p-2.5 rounded-lg bg-[#161920]   sm:col-span-2">
                     <span className="text-gray-400 font-medium block text-[11px]">Regla de Conversión de Unidad de Medida:</span>
                     <span className="font-semibold text-gray-800 text-sm mt-0.5 block">
                       {product.uomConversion ? (
@@ -387,7 +387,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                   </div>
 
                   {/* Enlace Ficha Técnica */}
-                  <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-100 sm:col-span-2">
+                  <div className="p-2.5 rounded-lg bg-[#161920]   sm:col-span-2">
                     <span className="text-gray-400 font-medium block text-[11px] flex items-center gap-1">
                       <FileText size={12} className="text-[#00668F]" /> Ficha Técnica Oficial:
                     </span>
@@ -398,7 +398,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                             href={product.technicalDataSheetUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-700 bg-sky-50 hover:bg-sky-100 px-3 py-1.5 rounded-lg border border-sky-200 transition-colors"
+                            className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-700 bg-sky-50 hover:bg-sky-100 px-3 py-1.5 rounded-lg   transition-colors"
                           >
                             Abrir Ficha Técnica <ExternalLink size={13} />
                           </a>
@@ -416,7 +416,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                   </div>
 
                   {/* Enlace MSDS */}
-                  <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-100 sm:col-span-2">
+                  <div className="p-2.5 rounded-lg bg-[#161920]   sm:col-span-2">
                     <span className="text-gray-400 font-medium block text-[11px] flex items-center gap-1">
                       <ShieldAlert size={12} className="text-amber-600" /> Hoja de Datos de Seguridad de Materiales:
                     </span>
@@ -427,7 +427,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                             href={product.safetyDataSheetUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 px-3 py-1.5 rounded-lg border border-amber-200 transition-colors"
+                            className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 px-3 py-1.5 rounded-lg   transition-colors"
                           >
                             Abrir Hoja de Seguridad <ExternalLink size={13} />
                           </a>
@@ -448,7 +448,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 
               {/* Observaciones */}
               {product.observations && (
-                <div className="bg-amber-50/50 border border-amber-200/70 rounded-xl p-3.5">
+                <div className="bg-amber-50/50   rounded-xl p-3.5">
                   <span className="text-[11px] font-bold text-amber-800 block uppercase">
                     Observaciones y Notas Técnicas:
                   </span>
@@ -473,7 +473,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
         </div>
 
         {/* PIE CON ACCIONES ADAPTADAS */}
-        <div className="p-3 sm:p-4 bg-gray-50 border-t border-gray-200 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-2 sm:gap-3 shrink-0">
+        <div className="p-3 sm:p-4 bg-gray-50   flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-2 sm:gap-3 shrink-0">
           <div className="grid grid-cols-2 sm:flex sm:items-center gap-2">
             <button
               onClick={() => {
@@ -489,7 +489,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 onClose();
                 onEdit(product);
               }}
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition-colors cursor-pointer shadow-xs"
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#323846] hover:bg-[#262B38] text-white text-xs font-bold transition-colors cursor-pointer shadow-xs"
             >
               <Pencil size={14} /> Editar
             </button>
@@ -499,7 +499,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                   onClose();
                   onRequestWriteOff(product);
                 }}
-                className="col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 text-xs font-bold transition-colors cursor-pointer"
+                className="col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-rose-50 text-rose-700 hover:bg-rose-100   text-xs font-bold transition-colors cursor-pointer"
               >
                 <Scissors size={14} /> Solicitar Baja
               </button>

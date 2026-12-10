@@ -320,17 +320,17 @@ export const OpticalBarcodeScannerTab: React.FC<OpticalBarcodeScannerTabProps> =
   return (
     <div className="space-y-4 animate-in fade-in duration-150">
       {/* Encabezado y Selector de Modo */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+      <div className="bg-[#1E222B] rounded-2xl   p-4 sm:p-5 shadow-xs">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3  ">
           <div>
-            <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2 flex-wrap">
+            <h3 className="text-lg font-bold text-[#F8FAFC] flex items-center gap-2 flex-wrap">
               <Barcode className="text-[#00668F]" size={22} />
               <span>Estación Óptica de Código de Barras & QR STC</span>
-              <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+              <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700  ">
                 Lector Universal Activo
               </span>
             </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-[#94A3B8] mt-0.5">
               Escaneo en tiempo real por cámara óptica universal (ZXing 1D/2D + QR), pistola láser USB/Bluetooth o búsqueda directa de referencias.
             </p>
           </div>
@@ -351,10 +351,10 @@ export const OpticalBarcodeScannerTab: React.FC<OpticalBarcodeScannerTabProps> =
                   <button
                     type="button"
                     onClick={toggleTorch}
-                    className={`p-2 rounded-xl text-xs font-bold transition-all border cursor-pointer ${
+                    className={`p-2 rounded-xl text-xs font-bold transition-all  cursor-pointer ${
                       isTorchOn
-                        ? 'bg-amber-100 text-amber-900 border-amber-300'
-                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border-slate-200'
+                        ? 'bg-amber-100 text-amber-900 '
+                        : 'bg-[#262B38] text-slate-200 hover:bg-[#323846] '
                     }`}
                     title={isTorchOn ? 'Apagar Linterna' : 'Encender Linterna'}
                   >
@@ -364,7 +364,7 @@ export const OpticalBarcodeScannerTab: React.FC<OpticalBarcodeScannerTabProps> =
                 <button
                   type="button"
                   onClick={toggleCameraFacing}
-                  className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-all border border-slate-200 cursor-pointer"
+                  className="p-2 rounded-xl bg-[#262B38] hover:bg-[#323846] text-slate-200 text-xs font-bold transition-all   cursor-pointer"
                   title="Cambiar Cámara (Frontal / Trasera)"
                 >
                   <RotateCw size={16} />
@@ -372,7 +372,7 @@ export const OpticalBarcodeScannerTab: React.FC<OpticalBarcodeScannerTabProps> =
                 <button
                   type="button"
                   onClick={stopCamera}
-                  className="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
+                  className="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700   text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
                 >
                   <CameraOff size={15} />
                   <span>Pausar</span>
@@ -384,7 +384,7 @@ export const OpticalBarcodeScannerTab: React.FC<OpticalBarcodeScannerTabProps> =
 
         {/* Viewport de Cámara Óptica Activa */}
         {isCameraActive && (
-          <div className="mt-4 relative max-w-lg mx-auto bg-slate-950 rounded-2xl overflow-hidden border-2 border-[#00668F] shadow-lg">
+          <div className="mt-4 relative max-w-lg mx-auto bg-[#161920] rounded-2xl overflow-hidden  ] shadow-lg">
             <video
               ref={videoRef}
               className="w-full h-64 sm:h-80 object-cover"
@@ -395,12 +395,12 @@ export const OpticalBarcodeScannerTab: React.FC<OpticalBarcodeScannerTabProps> =
 
             {/* Retícula de Enfoque Láser Visual */}
             <div className="absolute inset-0 pointer-events-none flex items-center justify-center p-6">
-              <div className="relative w-48 h-48 sm:w-64 sm:h-64 border-2 border-dashed border-sky-400/80 rounded-2xl flex items-center justify-center shadow-[0_0_20px_rgba(56,189,248,0.25)]">
+              <div className="relative w-48 h-48 sm:w-64 sm:h-64    rounded-2xl flex items-center justify-center shadow-[0_0_20px_rgba(56,189,248,0.25)]">
                 {/* Esquinas sólidas de encuadre */}
-                <div className="absolute top-0 left-0 w-6 h-6 border-t-4 border-l-4 border-white rounded-tl-lg" />
-                <div className="absolute top-0 right-0 w-6 h-6 border-t-4 border-r-4 border-white rounded-tr-lg" />
-                <div className="absolute bottom-0 left-0 w-6 h-6 border-b-4 border-l-4 border-white rounded-bl-lg" />
-                <div className="absolute bottom-0 right-0 w-6 h-6 border-b-4 border-r-4 border-white rounded-br-lg" />
+                <div className="absolute top-0 left-0 w-6 h-6    rounded-tl-lg" />
+                <div className="absolute top-0 right-0 w-6 h-6    rounded-tr-lg" />
+                <div className="absolute bottom-0 left-0 w-6 h-6    rounded-bl-lg" />
+                <div className="absolute bottom-0 right-0 w-6 h-6    rounded-br-lg" />
 
                 {/* Línea Láser Animada */}
                 <div className="w-full h-0.5 bg-rose-500 shadow-[0_0_8px_#f43f5e] animate-pulse" />
@@ -408,7 +408,7 @@ export const OpticalBarcodeScannerTab: React.FC<OpticalBarcodeScannerTabProps> =
             </div>
 
             <div className="absolute bottom-2 inset-x-0 text-center">
-              <span className="inline-block px-3 py-1 rounded-full bg-slate-900/80 backdrop-blur-xs text-[11px] font-bold text-sky-200">
+              <span className="inline-block px-3 py-1 rounded-full bg-[#161920] backdrop-blur-xs text-[11px] font-bold text-sky-200">
                 Apunta el código de barras o QR dentro del recuadro
               </span>
             </div>
@@ -416,7 +416,7 @@ export const OpticalBarcodeScannerTab: React.FC<OpticalBarcodeScannerTabProps> =
         )}
 
         {cameraError && (
-          <div className="mt-3 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-center gap-2">
+          <div className="mt-3 p-3 rounded-xl bg-amber-50   text-xs text-amber-800 flex items-center gap-2">
             <AlertTriangle size={16} className="shrink-0 text-amber-600" />
             <span>{cameraError} Puedes ingresar el código manualmente o conectar una pistola USB/Bluetooth.</span>
           </div>
@@ -431,7 +431,7 @@ export const OpticalBarcodeScannerTab: React.FC<OpticalBarcodeScannerTabProps> =
               placeholder="Escanea con la pistola USB o escribe el SKU (ej: CAB-001, PIN-1709)..."
               value={manualInput}
               onChange={(e) => setManualInput(e.target.value)}
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 text-xs font-mono font-bold text-slate-800 placeholder-slate-400 focus:outline-hidden focus:border-[#00668F] focus:ring-1 focus:ring-[#00668F]"
+              className="w-full pl-10 pr-4 py-2.5 rounded-xl   text-xs font-mono font-bold text-[#F8FAFC] placeholder-slate-400 focus:outline-hidden focus:] focus:ring-1 focus:ring-[#00668F]"
             />
           </div>
           <button
@@ -456,7 +456,7 @@ export const OpticalBarcodeScannerTab: React.FC<OpticalBarcodeScannerTabProps> =
                   playBeep();
                   handleLookupCode(p.sku);
                 }}
-                className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-mono font-semibold transition-colors cursor-pointer"
+                className="px-2.5 py-1 rounded-lg bg-[#262B38] hover:bg-[#323846] text-slate-200 text-[11px] font-mono font-semibold transition-colors cursor-pointer"
               >
                 {p.sku}
               </button>
@@ -469,8 +469,8 @@ export const OpticalBarcodeScannerTab: React.FC<OpticalBarcodeScannerTabProps> =
           <div
             className={`mt-3 p-3 rounded-xl text-xs font-bold text-center ${
               scanMessage.startsWith('✓')
-                ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                : 'bg-amber-50 text-amber-800 border border-amber-200'
+                ? 'bg-emerald-50 text-emerald-800  '
+                : 'bg-amber-50 text-amber-800  '
             }`}
           >
             {scanMessage}

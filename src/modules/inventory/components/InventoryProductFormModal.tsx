@@ -60,9 +60,9 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150 pt-16 sm:pt-4">
-      <div className="w-full max-w-xl bg-white rounded-t-[28px] sm:rounded-2xl shadow-2xl border border-gray-100 max-h-[88vh] sm:max-h-[90vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-150">
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-gray-100 bg-slate-50/60 shrink-0">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/70 backdrop-blur-xs animate-in fade-in duration-150 pt-16 sm:pt-4">
+      <div className="w-full max-w-xl bg-[#1E222B] rounded-t-[28px] sm:rounded-2xl shadow-2xl   max-h-[88vh] sm:max-h-[90vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-150">
+        <div className="flex items-center justify-between px-5 py-3.5   bg-[#161920]/60 shrink-0">
           <div>
             <span className="text-[10px] font-bold text-[#00668F] uppercase tracking-wider block">
               Ficha Técnica de Bodega
@@ -75,7 +75,7 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
             <button
               type="button"
               onClick={onOpenConfig}
-              className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
+              className="px-2.5 py-1.5 rounded-xl bg-[#262B38] hover:bg-[#323846] text-slate-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
               title="Configurar bodegas, categorías y unidades"
             >
               <Settings size={13} className="text-[#00668F]" />
@@ -101,7 +101,7 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
                   required
                   value={prodForm.sku}
                   onChange={(e) => setProdForm({ ...prodForm, sku: e.target.value })}
-                  className="w-full p-2.5 rounded-xl bg-slate-100 text-gray-800 font-bold focus:bg-white focus:outline-hidden"
+                  className="w-full p-2.5 rounded-xl bg-[#262B38] text-gray-800 font-bold focus:bg-[#1E222B] focus:outline-hidden"
                 />
               </div>
               <div>
@@ -125,7 +125,7 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
                 placeholder="Ej: Cable tractor 52mm galvanizado..."
                 value={prodForm.name}
                 onChange={(e) => setProdForm({ ...prodForm, name: e.target.value })}
-                className="w-full p-2.5 rounded-xl bg-slate-100 text-gray-800 focus:bg-white focus:outline-hidden"
+                className="w-full p-2.5 rounded-xl bg-[#262B38] text-gray-800 focus:bg-[#1E222B] focus:outline-hidden"
               />
             </div>
 
@@ -155,7 +155,7 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
                       availableStock: Number(e.target.value) || 0,
                     })
                   }
-                  className="w-full p-2.5 rounded-xl bg-slate-100 text-gray-800 font-bold text-center focus:bg-white focus:outline-hidden"
+                  className="w-full p-2.5 rounded-xl bg-[#262B38] text-gray-800 font-bold text-center focus:bg-[#1E222B] focus:outline-hidden"
                 />
               </div>
               <div>
@@ -166,12 +166,12 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
                   value={prodForm.minStock || ''}
                   placeholder="0"
                   onChange={(e) => setProdForm({ ...prodForm, minStock: Number(e.target.value) || 0 })}
-                  className="w-full p-2.5 rounded-xl bg-slate-100 text-gray-800 text-center focus:bg-white focus:outline-hidden"
+                  className="w-full p-2.5 rounded-xl bg-[#262B38] text-gray-800 text-center focus:bg-[#1E222B] focus:outline-hidden"
                 />
               </div>
             </div>
 
-            <div className="bg-emerald-50/50 p-3.5 rounded-xl border border-emerald-100">
+            <div className="bg-emerald-50/50 p-3.5 rounded-xl  ">
               <div className="flex items-center justify-between mb-2">
                 <span className="text-xs font-bold text-emerald-800 uppercase flex items-center gap-1">
                   <DollarSign size={14} /> Precios & Costeo (TRM Oficial del Día: ${formatTRM(currentTRM)} COP)
@@ -195,7 +195,7 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
                         costPriceUSD: convertCOPToUSD(valCOP, currentTRM),
                       });
                     }}
-                    className="w-full p-2.5 rounded-xl bg-white border border-emerald-200 text-gray-900 font-bold focus:bg-white focus:outline-hidden"
+                    className="w-full p-2.5 rounded-xl bg-[#1E222B]   text-gray-900 font-bold focus:bg-[#1E222B] focus:outline-hidden"
                   />
                 </div>
                 <div>
@@ -216,7 +216,7 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
                         costPriceCOP: convertUSDToCOP(valUSD, currentTRM),
                       });
                     }}
-                    className="w-full p-2.5 rounded-xl bg-white border border-gray-200 text-gray-800 font-bold focus:bg-white focus:outline-hidden"
+                    className="w-full p-2.5 rounded-xl bg-[#1E222B]   text-gray-800 font-bold focus:bg-[#1E222B] focus:outline-hidden"
                   />
                 </div>
               </div>
@@ -247,7 +247,7 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
               </div>
             </div>
 
-            <div className="p-3.5 bg-slate-50 border border-slate-200/80 rounded-xl space-y-3">
+            <div className="p-3.5 bg-[#161920]   rounded-xl space-y-3">
               <span className="text-xs font-bold text-gray-700 uppercase block">
                 Especificaciones Técnicas & Seguridad Industrial
               </span>
@@ -271,7 +271,7 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
                     options={['Sólido', 'Líquido', 'Gas / Vapor', 'Otro']}
                     placeholder="Estado físico..."
                     allowCustomText={false}
-                    inputClassName="w-full p-2.5 rounded-xl bg-white border border-gray-200 text-gray-800 text-xs"
+                    inputClassName="w-full p-2.5 rounded-xl bg-[#1E222B]   text-gray-800 text-xs"
                   />
                 </div>
                 <div>
@@ -280,7 +280,7 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
                     type="date"
                     value={prodForm.purchaseDate || ''}
                     onChange={(e) => setProdForm({ ...prodForm, purchaseDate: e.target.value })}
-                    className="w-full p-2.5 rounded-xl bg-white border border-gray-200 text-gray-800 text-xs focus:bg-white focus:outline-hidden"
+                    className="w-full p-2.5 rounded-xl bg-[#1E222B]   text-gray-800 text-xs focus:bg-[#1E222B] focus:outline-hidden"
                   />
                 </div>
                 <div>
@@ -305,7 +305,7 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
                     type="date"
                     value={prodForm.calibrationInfo || ''}
                     onChange={(e) => setProdForm({ ...prodForm, calibrationInfo: e.target.value })}
-                    className="w-full p-2.5 rounded-xl bg-white border border-gray-200 text-gray-800 text-xs focus:bg-white focus:outline-hidden"
+                    className="w-full p-2.5 rounded-xl bg-[#1E222B]   text-gray-800 text-xs focus:bg-[#1E222B] focus:outline-hidden"
                   />
                 </div>
               </div>
@@ -318,7 +318,7 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
                     placeholder="URL de SharePoint o enlace de SDS"
                     value={prodForm.safetyDataSheetUrl || ''}
                     onChange={(e) => setProdForm({ ...prodForm, safetyDataSheetUrl: e.target.value })}
-                    className="w-full p-2.5 rounded-xl bg-white border border-gray-200 text-gray-800 text-xs focus:bg-white focus:outline-hidden"
+                    className="w-full p-2.5 rounded-xl bg-[#1E222B]   text-gray-800 text-xs focus:bg-[#1E222B] focus:outline-hidden"
                   />
                 </div>
                 <div>
@@ -328,7 +328,7 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
                     placeholder="URL o código de ficha técnica"
                     value={prodForm.technicalDataSheetUrl || ''}
                     onChange={(e) => setProdForm({ ...prodForm, technicalDataSheetUrl: e.target.value })}
-                    className="w-full p-2.5 rounded-xl bg-white border border-gray-200 text-gray-800 text-xs focus:bg-white focus:outline-hidden"
+                    className="w-full p-2.5 rounded-xl bg-[#1E222B]   text-gray-800 text-xs focus:bg-[#1E222B] focus:outline-hidden"
                   />
                 </div>
               </div>
@@ -341,12 +341,12 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
                 value={prodForm.observations}
                 onChange={(e) => setProdForm({ ...prodForm, observations: e.target.value })}
                 placeholder="Detalles sobre certificados de calidad, lubricantes recomendados, etc."
-                className="w-full p-2.5 rounded-xl bg-slate-100 text-gray-800 focus:bg-white focus:outline-hidden"
+                className="w-full p-2.5 rounded-xl bg-[#262B38] text-gray-800 focus:bg-[#1E222B] focus:outline-hidden"
               />
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2 px-5 py-3 bg-gray-50 border-t border-gray-200/80 shrink-0">
+          <div className="flex items-center justify-end gap-2 px-5 py-3 bg-gray-50   shrink-0">
             <button
               type="button"
               onClick={onClose}

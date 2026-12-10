@@ -153,13 +153,13 @@ export const InventoryWriteOffModal: React.FC<InventoryWriteOffModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-[9999] bg-black/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
-      <div className="bg-white w-full max-w-xl rounded-2xl shadow-2xl border border-gray-100 overflow-hidden flex flex-col max-h-[90vh] animate-in fade-in zoom-in-95 duration-200">
+      <div className="bg-[#1E222B] w-full max-w-xl rounded-2xl shadow-2xl   overflow-hidden flex flex-col max-h-[90vh] animate-in fade-in zoom-in-95 duration-200">
         
         {/* ENCABEZADO */}
         <div className="p-4 sm:p-5 bg-rose-900 text-white flex items-start justify-between relative shrink-0">
           <div>
             <div className="flex items-center gap-2">
-              <span className="font-mono text-xs font-black px-2 py-0.5 rounded-md bg-white/20 text-white tracking-wider">
+              <span className="font-mono text-xs font-black px-2 py-0.5 rounded-md bg-[#1E222B]/20 text-white tracking-wider">
                 BAJA DE INVENTARIO
               </span>
               <span className="text-[11px] px-2 py-0.5 rounded-md bg-rose-500/40 text-rose-100 font-bold">
@@ -179,13 +179,13 @@ export const InventoryWriteOffModal: React.FC<InventoryWriteOffModalProps> = ({
               type="button"
               onClick={() => setIsConfigModalOpen(true)}
               title="Configurar Opciones y Catálogos de Almacén"
-              className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-rose-200 hover:text-white transition-colors cursor-pointer"
+              className="p-1.5 rounded-xl bg-[#1E222B]/10 hover:bg-[#1E222B]/20 text-rose-200 hover:text-white transition-colors cursor-pointer"
             >
               <Settings size={18} />
             </button>
             <button
               onClick={onClose}
-              className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
+              className="p-1.5 rounded-xl bg-[#1E222B]/10 hover:bg-[#1E222B]/20 text-white transition-colors cursor-pointer"
             >
               <X size={20} />
             </button>
@@ -193,7 +193,7 @@ export const InventoryWriteOffModal: React.FC<InventoryWriteOffModalProps> = ({
         </div>
 
         {/* ALERTA DE GOBERNANZA */}
-        <div className="bg-amber-50 border-b border-amber-200 p-3 flex items-start gap-2.5 text-xs text-amber-900 shrink-0">
+        <div className="bg-amber-50   p-3 flex items-start gap-2.5 text-xs text-amber-900 shrink-0">
           <AlertTriangle size={16} className="text-amber-600 shrink-0 mt-0.5" />
           <div>
             <strong className="font-bold">Regla de Aprobación de Gerencia:</strong>
@@ -233,11 +233,11 @@ export const InventoryWriteOffModal: React.FC<InventoryWriteOffModalProps> = ({
           
           {/* Tramo Físico si aplica */}
           {tramo && (
-            <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl">
+            <div className="p-3 bg-[#161920]   rounded-xl">
               <span className="text-[11px] font-bold text-gray-500 uppercase block">Tramo Físico Identificado:</span>
               <div className="flex items-center justify-between mt-1">
                 <span className="font-mono font-bold text-gray-900 text-sm">{tramo.idTramo}</span>
-                <span className="font-bold text-sky-700 bg-sky-50 px-2 py-0.5 rounded border border-sky-200">
+                <span className="font-bold text-sky-700 bg-sky-50 px-2 py-0.5 rounded  ">
                   {tramo.longitudMetros} metros (Carrete: {tramo.carreteNumero || 'S/N'})
                 </span>
               </div>
@@ -298,7 +298,7 @@ export const InventoryWriteOffModal: React.FC<InventoryWriteOffModalProps> = ({
                 value={cantidad || ''}
                 placeholder="0"
                 onChange={(e) => setCantidad(parseFloat(e.target.value) || 0)}
-                className="w-full p-2.5 border border-gray-300 rounded-xl font-bold bg-white focus:outline-hidden focus:ring-2 focus:ring-[#00668F]"
+                className="w-full p-2.5   rounded-xl font-bold bg-[#1E222B] focus:outline-hidden focus:ring-2 focus:ring-[#00668F]"
                 required
               />
             </div>
@@ -311,7 +311,7 @@ export const InventoryWriteOffModal: React.FC<InventoryWriteOffModalProps> = ({
                 type="text"
                 value={tramo ? 'metros' : (activeProduct?.unit || 'UND')}
                 readOnly
-                className="w-full p-2.5 border border-gray-200 bg-gray-100 rounded-xl font-mono font-bold text-gray-600 cursor-not-allowed"
+                className="w-full p-2.5   bg-gray-100 rounded-xl font-mono font-bold text-gray-600 cursor-not-allowed"
               />
             </div>
           </div>
@@ -332,7 +332,7 @@ export const InventoryWriteOffModal: React.FC<InventoryWriteOffModalProps> = ({
                 code: proj.costCenter,
               }))}
               placeholder="Buscar o seleccionar proyecto..."
-              inputClassName="bg-white border-gray-300"
+              inputClassName="bg-[#1E222B] "
             />
             <span className="text-[10px] text-gray-500 mt-1 block">
               Código de imputación contable: <strong>{projectCode}</strong>
@@ -353,13 +353,13 @@ export const InventoryWriteOffModal: React.FC<InventoryWriteOffModalProps> = ({
                 }}
                 options={availableProjectItems}
                 placeholder="Seleccionar Ítem del proyecto (ej: ITEM 01)..."
-                inputClassName="bg-white border-gray-300"
+                inputClassName="bg-[#1E222B] "
               />
             </div>
           )}
 
           {/* Impacto Económico */}
-          <div className="p-3 bg-emerald-50/60 border border-emerald-200 rounded-xl flex items-center justify-between">
+          <div className="p-3 bg-emerald-50/60   rounded-xl flex items-center justify-between">
             <div>
               <span className="text-[11px] font-bold text-emerald-800 uppercase block">Impacto en Pérdida / Merma:</span>
               <span className="text-[10px] text-emerald-700">Calculado a costo unitario promedio ponderado</span>
@@ -381,13 +381,13 @@ export const InventoryWriteOffModal: React.FC<InventoryWriteOffModalProps> = ({
               onChange={(e) => setDescripcion(e.target.value)}
               rows={3}
               placeholder="Explica la causa técnica (ej. tramo final de carrete no empalmable según norma UNE EN 12927, producto con fecha vencida en inspección mensual HSEQ, etc.)..."
-              className="w-full p-2.5 border border-gray-300 rounded-xl text-xs bg-white focus:outline-hidden focus:ring-2 focus:ring-[#00668F]"
+              className="w-full p-2.5   rounded-xl text-xs bg-[#1E222B] focus:outline-hidden focus:ring-2 focus:ring-[#00668F]"
               required
             />
           </div>
 
           {/* PIE DE FORMULARIO */}
-          <div className="pt-3 border-t border-gray-200 flex items-center justify-end gap-2">
+          <div className="pt-3   flex items-center justify-end gap-2">
             <button
               type="button"
               onClick={onClose}

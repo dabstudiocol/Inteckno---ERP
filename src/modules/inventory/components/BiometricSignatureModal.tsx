@@ -128,10 +128,10 @@ export const BiometricSignatureModal: React.FC<BiometricSignatureModalProps> = (
   };
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-6 bg-slate-900/60 backdrop-blur-xs overflow-y-auto animate-in fade-in duration-150">
-      <div className="w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-gray-100 overflow-hidden max-h-[90vh] flex flex-col overflow-y-auto animate-in zoom-in-95 duration-150">
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-6 bg-black/70 backdrop-blur-xs overflow-y-auto animate-in fade-in duration-150">
+      <div className="w-full max-w-lg bg-[#1E222B] rounded-2xl shadow-2xl   overflow-hidden max-h-[90vh] flex flex-col overflow-y-auto animate-in zoom-in-95 duration-150">
         {/* Cabecera */}
-        <div className="flex items-center justify-between px-5 py-4 bg-slate-50 border-b border-gray-100">
+        <div className="flex items-center justify-between px-5 py-4 bg-[#161920]  ">
           <div className="flex items-center gap-2.5">
             <div className="p-2 rounded-xl bg-sky-50 text-[#00668F]">
               <PenTool size={18} />
@@ -177,7 +177,7 @@ export const BiometricSignatureModal: React.FC<BiometricSignatureModalProps> = (
                 value={signerDoc}
                 onChange={(e) => setSignerDoc(e.target.value)}
                 placeholder="Ej. C.C. 1.037.620.119"
-                className="w-full p-2.5 rounded-xl border border-gray-200 bg-slate-50 focus:bg-white focus:outline-hidden focus:border-[#00668F]"
+                className="w-full p-2.5 rounded-xl   bg-[#161920] focus:bg-[#1E222B] focus:outline-hidden focus:]"
               />
             </div>
           </div>
@@ -202,7 +202,7 @@ export const BiometricSignatureModal: React.FC<BiometricSignatureModalProps> = (
               </button>
             </div>
 
-            <div className="border-2 border-dashed border-gray-300 rounded-xl overflow-hidden bg-slate-50 relative touch-none">
+            <div className="   rounded-xl overflow-hidden bg-[#161920] relative touch-none">
               <canvas
                 ref={canvasRef}
                 width={460}
@@ -214,7 +214,7 @@ export const BiometricSignatureModal: React.FC<BiometricSignatureModalProps> = (
                 onTouchStart={startDrawing}
                 onTouchMove={draw}
                 onTouchEnd={stopDrawing}
-                className="w-full h-40 cursor-crosshair bg-white"
+                className="w-full h-40 cursor-crosshair bg-[#1E222B]"
               />
               {!hasDrawn && (
                 <div className="absolute inset-0 flex items-center justify-center pointer-events-none text-gray-300 font-medium text-xs">
@@ -229,7 +229,7 @@ export const BiometricSignatureModal: React.FC<BiometricSignatureModalProps> = (
         </div>
 
         {/* Pie */}
-        <div className="flex items-center justify-end gap-2.5 px-5 py-3.5 bg-gray-50 border-t border-gray-100">
+        <div className="flex items-center justify-end gap-2.5 px-5 py-3.5 bg-gray-50  ">
           <button
             type="button"
             onClick={onClose}
@@ -248,13 +248,13 @@ export const BiometricSignatureModal: React.FC<BiometricSignatureModalProps> = (
             if (emp.heightsCertExpiry && new Date(emp.heightsCertExpiry).getTime() < now) expiredItems.push('Curso de Alturas');
             if (expiredItems.length === 0) {
               return (
-                <div className="px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-semibold">
+                <div className="px-3 py-1.5 rounded-lg bg-emerald-50   text-emerald-800 text-[11px] font-semibold">
                   🟢 Vigencia HSEQ al día para {emp.fullName}
                 </div>
               );
             }
             return (
-              <div className="px-3 py-1.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-[11px] font-bold">
+              <div className="px-3 py-1.5 rounded-lg bg-rose-50   text-rose-800 text-[11px] font-bold">
                 🔴 Alerta HSEQ: {emp.fullName} tiene vencido: {expiredItems.join(', ')}
               </div>
             );

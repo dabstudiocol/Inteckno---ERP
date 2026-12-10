@@ -288,9 +288,9 @@ export const Sprint14LogisticsPanel: React.FC = () => {
   };
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-        <h3 className="text-sm font-extrabold text-slate-800">
+    <div className="bg-[#1E222B] rounded-2xl   p-4 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2   pb-3">
+        <h3 className="text-sm font-extrabold text-[#F8FAFC]">
           Logística Multi-Bodega, Landed Cost OEM & Compuerta QC
         </h3>
         <div className="flex flex-wrap gap-1.5">
@@ -298,7 +298,7 @@ export const Sprint14LogisticsPanel: React.FC = () => {
             type="button"
             onClick={() => setTab('bodegas')}
             className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
-              tab === 'bodegas' ? 'bg-[#0B1E38] text-white' : 'bg-slate-100 text-slate-600'
+              tab === 'bodegas' ? 'bg-[#161920] text-white' : 'bg-[#262B38] text-[#94A3B8]'
             }`}
           >
             <WarehouseIcon size={13} /> Multi-Bodega & Traslados
@@ -307,7 +307,7 @@ export const Sprint14LogisticsPanel: React.FC = () => {
             type="button"
             onClick={() => setTab('importaciones')}
             className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
-              tab === 'importaciones' ? 'bg-[#0B1E38] text-white' : 'bg-slate-100 text-slate-600'
+              tab === 'importaciones' ? 'bg-[#161920] text-white' : 'bg-[#262B38] text-[#94A3B8]'
             }`}
           >
             <Ship size={13} /> Importaciones & Landed Cost
@@ -316,7 +316,7 @@ export const Sprint14LogisticsPanel: React.FC = () => {
             type="button"
             onClick={() => setTab('qc_otif')}
             className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
-              tab === 'qc_otif' ? 'bg-[#0B1E38] text-white' : 'bg-slate-100 text-slate-600'
+              tab === 'qc_otif' ? 'bg-[#161920] text-white' : 'bg-[#262B38] text-[#94A3B8]'
             }`}
           >
             <ShieldCheck size={13} /> Compuerta QC & OTIF
@@ -327,18 +327,18 @@ export const Sprint14LogisticsPanel: React.FC = () => {
       {tab === 'bodegas' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div className="space-y-2">
-            <h4 className="text-xs font-extrabold text-slate-700 uppercase">Bodegas Activas ({warehouses.length})</h4>
+            <h4 className="text-xs font-extrabold text-slate-200 uppercase">Bodegas Activas ({warehouses.length})</h4>
             <div className="grid grid-cols-3 gap-2">
               <input
                 value={whName}
                 placeholder="Nombre bodega..."
                 onChange={(e) => setWhName(e.target.value)}
-                className="px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs"
+                className="px-2.5 py-1.5 rounded-xl   text-xs"
               />
               <select
                 value={whType}
                 onChange={(e) => setWhType(e.target.value as WarehouseType)}
-                className="px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-bold"
+                className="px-2.5 py-1.5 rounded-xl   text-xs font-bold"
               >
                 {WAREHOUSE_TYPES.map((t) => (
                   <option key={t} value={t}>{t}</option>
@@ -354,28 +354,28 @@ export const Sprint14LogisticsPanel: React.FC = () => {
             </div>
             <div className="space-y-1.5">
               {warehouses.map((w) => (
-                <div key={w.id} className="p-2.5 rounded-xl border border-slate-200 text-xs flex justify-between">
-                  <span className="font-bold text-slate-800">{w.code} — {w.name}</span>
-                  <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-bold text-[10px]">{w.type}</span>
+                <div key={w.id} className="p-2.5 rounded-xl   text-xs flex justify-between">
+                  <span className="font-bold text-[#F8FAFC]">{w.code} — {w.name}</span>
+                  <span className="px-2 py-0.5 rounded-full bg-[#262B38] text-slate-200 font-bold text-[10px]">{w.type}</span>
                 </div>
               ))}
             </div>
           </div>
 
           <div className="space-y-2">
-            <h4 className="text-xs font-extrabold text-slate-700 uppercase flex items-center gap-1.5">
+            <h4 className="text-xs font-extrabold text-slate-200 uppercase flex items-center gap-1.5">
               <ArrowLeftRight size={13} /> Traslados entre Bodegas
             </h4>
             <div className="grid grid-cols-4 gap-2">
-              <select value={trFrom} onChange={(e) => setTrFrom(e.target.value)} className="px-2 py-1.5 rounded-xl border border-slate-200 text-xs">
+              <select value={trFrom} onChange={(e) => setTrFrom(e.target.value)} className="px-2 py-1.5 rounded-xl   text-xs">
                 {warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
               </select>
-              <select value={trTo} onChange={(e) => setTrTo(e.target.value)} className="px-2 py-1.5 rounded-xl border border-slate-200 text-xs">
+              <select value={trTo} onChange={(e) => setTrTo(e.target.value)} className="px-2 py-1.5 rounded-xl   text-xs">
                 {warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
               </select>
-              <input value={trSku} placeholder="SKU / Ítem" onChange={(e) => setTrSku(e.target.value)} className="px-2 py-1.5 rounded-xl border border-slate-200 text-xs" />
+              <input value={trSku} placeholder="SKU / Ítem" onChange={(e) => setTrSku(e.target.value)} className="px-2 py-1.5 rounded-xl   text-xs" />
               <div className="flex gap-1">
-                <input type="number" value={trQty || ''} placeholder="Cant." onChange={(e) => setTrQty(Number(e.target.value) || 0)} className="w-16 px-2 py-1.5 rounded-xl border border-slate-200 text-xs" />
+                <input type="number" value={trQty || ''} placeholder="Cant." onChange={(e) => setTrQty(Number(e.target.value) || 0)} className="w-16 px-2 py-1.5 rounded-xl   text-xs" />
                 <button type="button" onClick={handleAddTransfer} className="px-2.5 py-1.5 bg-emerald-600 text-white rounded-xl text-xs font-bold cursor-pointer">
                   <Plus size={13} />
                 </button>
@@ -383,12 +383,12 @@ export const Sprint14LogisticsPanel: React.FC = () => {
             </div>
             <div className="space-y-1.5">
               {transfers.map((t) => (
-                <div key={t.id} className="p-2.5 rounded-xl border border-slate-200 text-xs flex items-center justify-between">
-                  <span className="font-bold text-slate-800">{t.transferNumber}: {t.sku} (x{t.quantity})</span>
+                <div key={t.id} className="p-2.5 rounded-xl   text-xs flex items-center justify-between">
+                  <span className="font-bold text-[#F8FAFC]">{t.transferNumber}: {t.sku} (x{t.quantity})</span>
                   <div className="flex items-center gap-2">
                     <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-[10px] uppercase">{t.status}</span>
                     {t.status !== 'recibido' && (
-                      <button type="button" onClick={() => advanceTransfer(t.id)} className="px-2 py-1 bg-[#0B1E38] text-white rounded-lg text-[10px] font-bold cursor-pointer">
+                      <button type="button" onClick={() => advanceTransfer(t.id)} className="px-2 py-1 bg-[#161920] text-white rounded-lg text-[10px] font-bold cursor-pointer">
                         Avanzar
                       </button>
                     )}
@@ -403,23 +403,23 @@ export const Sprint14LogisticsPanel: React.FC = () => {
       {tab === 'importaciones' && (
         <div className="space-y-3">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-            <input value={bl} placeholder="BL / AWB" onChange={(e) => setBl(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
-            <select value={impSupplier} onChange={(e) => setImpSupplier(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium bg-white">
+            <input value={bl} placeholder="BL / AWB" onChange={(e) => setBl(e.target.value)} className="px-3 py-2 rounded-xl   text-xs" />
+            <select value={impSupplier} onChange={(e) => setImpSupplier(e.target.value)} className="px-3 py-2 rounded-xl   text-xs font-medium bg-[#1E222B]">
               <option value="">Proveedor OEM...</option>
               {partners.filter((p) => p.type === 'supplier' || p.type === 'both').map((p) => (
                 <option key={p.id} value={p.name}>{p.name}</option>
               ))}
             </select>
-            <input value={impSku} placeholder="SKU OEM" onChange={(e) => setImpSku(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
-            <input value={hsCode} placeholder="Partida Arancelaria" onChange={(e) => setHsCode(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
-            <input type="number" value={impQty || ''} placeholder="Cantidad" onChange={(e) => setImpQty(Number(e.target.value) || 0)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
-            <input type="number" value={fobUsd || ''} placeholder="FOB Total (USD)" onChange={(e) => setFobUsd(Number(e.target.value) || 0)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
-            <input type="number" value={freightUsd || ''} placeholder="Flete Intl (USD)" onChange={(e) => setFreightUsd(Number(e.target.value) || 0)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
-            <input type="number" value={insuranceUsd || ''} placeholder="Seguro Intl (USD)" onChange={(e) => setInsuranceUsd(Number(e.target.value) || 0)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
-            <input type="number" value={tariffCop || ''} placeholder="Arancel (COP)" onChange={(e) => setTariffCop(Number(e.target.value) || 0)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
-            <input type="number" value={importVatCop || ''} placeholder="IVA Importación (COP)" onChange={(e) => setImportVatCop(Number(e.target.value) || 0)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
-            <input type="number" value={customsBrokerCop || ''} placeholder="Agente Aduanero (COP)" onChange={(e) => setCustomsBrokerCop(Number(e.target.value) || 0)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
-            <input type="number" value={localCop || ''} placeholder="Flete Local (COP)" onChange={(e) => setLocalCop(Number(e.target.value) || 0)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+            <input value={impSku} placeholder="SKU OEM" onChange={(e) => setImpSku(e.target.value)} className="px-3 py-2 rounded-xl   text-xs" />
+            <input value={hsCode} placeholder="Partida Arancelaria" onChange={(e) => setHsCode(e.target.value)} className="px-3 py-2 rounded-xl   text-xs" />
+            <input type="number" value={impQty || ''} placeholder="Cantidad" onChange={(e) => setImpQty(Number(e.target.value) || 0)} className="px-3 py-2 rounded-xl   text-xs" />
+            <input type="number" value={fobUsd || ''} placeholder="FOB Total (USD)" onChange={(e) => setFobUsd(Number(e.target.value) || 0)} className="px-3 py-2 rounded-xl   text-xs" />
+            <input type="number" value={freightUsd || ''} placeholder="Flete Intl (USD)" onChange={(e) => setFreightUsd(Number(e.target.value) || 0)} className="px-3 py-2 rounded-xl   text-xs" />
+            <input type="number" value={insuranceUsd || ''} placeholder="Seguro Intl (USD)" onChange={(e) => setInsuranceUsd(Number(e.target.value) || 0)} className="px-3 py-2 rounded-xl   text-xs" />
+            <input type="number" value={tariffCop || ''} placeholder="Arancel (COP)" onChange={(e) => setTariffCop(Number(e.target.value) || 0)} className="px-3 py-2 rounded-xl   text-xs" />
+            <input type="number" value={importVatCop || ''} placeholder="IVA Importación (COP)" onChange={(e) => setImportVatCop(Number(e.target.value) || 0)} className="px-3 py-2 rounded-xl   text-xs" />
+            <input type="number" value={customsBrokerCop || ''} placeholder="Agente Aduanero (COP)" onChange={(e) => setCustomsBrokerCop(Number(e.target.value) || 0)} className="px-3 py-2 rounded-xl   text-xs" />
+            <input type="number" value={localCop || ''} placeholder="Flete Local (COP)" onChange={(e) => setLocalCop(Number(e.target.value) || 0)} className="px-3 py-2 rounded-xl   text-xs" />
           </div>
           <div className="flex justify-end">
             <button type="button" onClick={handleAddShipment} className="px-4 py-2 bg-[#00668F] text-white rounded-xl text-xs font-bold cursor-pointer">
@@ -428,8 +428,8 @@ export const Sprint14LogisticsPanel: React.FC = () => {
           </div>
           <div className="space-y-1.5">
             {shipments.map((s) => (
-              <div key={s.id} className="p-3 rounded-xl border border-slate-200 text-xs flex flex-wrap justify-between gap-2">
-                <span className="font-extrabold text-slate-800">
+              <div key={s.id} className="p-3 rounded-xl   text-xs flex flex-wrap justify-between gap-2">
+                <span className="font-extrabold text-[#F8FAFC]">
                   BL/AWB: {s.blOrAwb} — {s.supplierName} — {s.sku} (x{s.quantity}){s.hsCode ? ` • P.A. ${s.hsCode}` : ''}
                 </span>
                 <span className="font-bold text-emerald-700">
@@ -445,16 +445,16 @@ export const Sprint14LogisticsPanel: React.FC = () => {
       {tab === 'qc_otif' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div className="space-y-2">
-            <h4 className="text-xs font-extrabold text-slate-700 uppercase">Compuerta QC / Cuarentena (Certificado 3.1)</h4>
+            <h4 className="text-xs font-extrabold text-slate-200 uppercase">Compuerta QC / Cuarentena (Certificado 3.1)</h4>
             <div className="grid grid-cols-4 gap-2">
-              <input value={qcSku} placeholder="SKU" onChange={(e) => setQcSku(e.target.value)} className="px-2 py-1.5 rounded-xl border border-slate-200 text-xs" />
-              <input type="number" value={qcQty || ''} placeholder="Cant." onChange={(e) => setQcQty(Number(e.target.value) || 0)} className="px-2 py-1.5 rounded-xl border border-slate-200 text-xs" />
-              <input value={qcCert} placeholder="Ref. Cert 3.1 / Calib." onChange={(e) => setQcCert(e.target.value)} className="px-2 py-1.5 rounded-xl border border-slate-200 text-xs" />
+              <input value={qcSku} placeholder="SKU" onChange={(e) => setQcSku(e.target.value)} className="px-2 py-1.5 rounded-xl   text-xs" />
+              <input type="number" value={qcQty || ''} placeholder="Cant." onChange={(e) => setQcQty(Number(e.target.value) || 0)} className="px-2 py-1.5 rounded-xl   text-xs" />
+              <input value={qcCert} placeholder="Ref. Cert 3.1 / Calib." onChange={(e) => setQcCert(e.target.value)} className="px-2 py-1.5 rounded-xl   text-xs" />
               <button type="button" onClick={handleAddQc} className="px-2 py-1.5 bg-[#00668F] text-white rounded-xl text-xs font-bold cursor-pointer">Registrar</button>
             </div>
             {qcRecords.map((q) => (
-              <div key={q.id} className="p-2.5 rounded-xl border border-slate-200 text-xs flex justify-between items-center gap-2">
-                <span className="font-bold text-slate-800">{q.sku} (x{q.quantity})</span>
+              <div key={q.id} className="p-2.5 rounded-xl   text-xs flex justify-between items-center gap-2">
+                <span className="font-bold text-[#F8FAFC]">{q.sku} (x{q.quantity})</span>
                 {q.released ? (
                   <span className="text-emerald-700 font-bold flex items-center gap-1"><CheckCircle2 size={13} /> Liberado ({q.cert31OrCalibrationRef})</span>
                 ) : (
@@ -474,16 +474,16 @@ export const Sprint14LogisticsPanel: React.FC = () => {
           </div>
 
           <div className="space-y-2">
-            <h4 className="text-xs font-extrabold text-slate-700 uppercase">Evaluación Periódica Proveedores (OTIF / Calidad)</h4>
+            <h4 className="text-xs font-extrabold text-slate-200 uppercase">Evaluación Periódica Proveedores (OTIF / Calidad)</h4>
             <div className="grid grid-cols-4 gap-2">
-              <input value={evSupplier} placeholder="Proveedor" onChange={(e) => setEvSupplier(e.target.value)} className="px-2 py-1.5 rounded-xl border border-slate-200 text-xs" />
-              <input type="number" value={evOtif || ''} placeholder="OTIF %" onChange={(e) => setEvOtif(Number(e.target.value) || 0)} className="px-2 py-1.5 rounded-xl border border-slate-200 text-xs" />
-              <input type="number" value={evQual || ''} placeholder="Calidad 1-5" onChange={(e) => setEvQual(Number(e.target.value) || 0)} className="px-2 py-1.5 rounded-xl border border-slate-200 text-xs" />
-              <button type="button" onClick={handleAddEval} className="px-2 py-1.5 bg-[#0B1E38] text-white rounded-xl text-xs font-bold cursor-pointer">Evaluar</button>
+              <input value={evSupplier} placeholder="Proveedor" onChange={(e) => setEvSupplier(e.target.value)} className="px-2 py-1.5 rounded-xl   text-xs" />
+              <input type="number" value={evOtif || ''} placeholder="OTIF %" onChange={(e) => setEvOtif(Number(e.target.value) || 0)} className="px-2 py-1.5 rounded-xl   text-xs" />
+              <input type="number" value={evQual || ''} placeholder="Calidad 1-5" onChange={(e) => setEvQual(Number(e.target.value) || 0)} className="px-2 py-1.5 rounded-xl   text-xs" />
+              <button type="button" onClick={handleAddEval} className="px-2 py-1.5 bg-[#161920] text-white rounded-xl text-xs font-bold cursor-pointer">Evaluar</button>
             </div>
             {evals.map((e) => (
-              <div key={e.id} className="p-2.5 rounded-xl border border-slate-200 text-xs flex justify-between">
-                <span className="font-bold text-slate-800">{e.supplierName}</span>
+              <div key={e.id} className="p-2.5 rounded-xl   text-xs flex justify-between">
+                <span className="font-bold text-[#F8FAFC]">{e.supplierName}</span>
                 <span className="font-bold text-[#00668F]">OTIF: {e.otifPct}% | Calidad: {e.qualityScore}/5</span>
               </div>
             ))}

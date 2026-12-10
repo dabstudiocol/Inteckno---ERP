@@ -29,13 +29,13 @@ export const ProductDetailSecondaryTabs: React.FC<ProductDetailTabsProps> = ({
   if (activeTab === 'hseq') {
     return (
       <div className="space-y-4 animate-in fade-in duration-150">
-        <div className="bg-white border border-gray-200 rounded-xl p-4 shadow-xs">
+        <div className="bg-[#1E222B]   rounded-xl p-4 shadow-xs">
           <h3 className="text-xs font-bold uppercase tracking-wider text-gray-500 flex items-center gap-1.5 mb-3">
             <Activity size={15} className="text-[#00668F]" /> Estado Metrológico & Calibración de Equipos END
           </h3>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-            <div className="p-3 rounded-lg bg-slate-50 border border-slate-100">
+            <div className="p-3 rounded-lg bg-[#161920]  ">
               <span className="text-gray-400 font-medium block text-[11px]">Vigencia de Calibración:</span>
               <div className="mt-1 flex items-center gap-2 flex-wrap">
                 <span className="font-bold text-gray-800 text-sm">
@@ -52,14 +52,14 @@ export const ProductDetailSecondaryTabs: React.FC<ProductDetailTabsProps> = ({
               </div>
             </div>
 
-            <div className="p-3 rounded-lg bg-slate-50 border border-slate-100">
+            <div className="p-3 rounded-lg bg-[#161920]  ">
               <span className="text-gray-400 font-medium block text-[11px]">Certificado de Laboratorio Acreditado:</span>
               {product.calibracionCertificadoUrl ? (
                 <a
                   href={product.calibracionCertificadoUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-1 inline-flex items-center gap-1.5 text-xs font-bold text-sky-700 bg-sky-50 px-2.5 py-1 rounded-md border border-sky-200"
+                  className="mt-1 inline-flex items-center gap-1.5 text-xs font-bold text-sky-700 bg-sky-50 px-2.5 py-1 rounded-md  "
                 >
                   Ver Certificado <ExternalLink size={12} />
                 </a>
@@ -69,7 +69,7 @@ export const ProductDetailSecondaryTabs: React.FC<ProductDetailTabsProps> = ({
             </div>
           </div>
 
-          <div className="mt-4 p-3 bg-sky-50 border border-sky-100 rounded-lg text-xs text-sky-950 flex items-start gap-2">
+          <div className="mt-4 p-3 bg-sky-50   rounded-lg text-xs text-sky-950 flex items-start gap-2">
             <Info size={15} className="text-sky-600 shrink-0 mt-0.5" />
             <div>
               <strong className="block font-bold">Regla de Seguridad y Salud (SST) para Equipos END (Yugos, Ultrasonido, Detectores):</strong>
@@ -78,14 +78,14 @@ export const ProductDetailSecondaryTabs: React.FC<ProductDetailTabsProps> = ({
           </div>
         </div>
 
-        <div className="bg-white border border-gray-200 rounded-xl p-4 shadow-xs">
+        <div className="bg-[#1E222B]   rounded-xl p-4 shadow-xs">
           <h4 className="text-xs font-bold uppercase tracking-wider text-gray-700 flex items-center gap-1.5 mb-2">
             <RotateCcw size={14} className="text-indigo-600" /> Registro de Retorno de Campo e Inspección Física
           </h4>
           {product.checkEvents && product.checkEvents.length > 0 ? (
             <div className="space-y-2 mt-2">
               {product.checkEvents.map((event) => (
-                <div key={event.id} className="p-2.5 rounded-lg border border-slate-200 bg-slate-50 text-xs flex items-center justify-between">
+                <div key={event.id} className="p-2.5 rounded-lg   bg-[#161920] text-xs flex items-center justify-between">
                   <div>
                     <span className="font-bold text-gray-800">{event.fecha} — {event.tecnicoNombre}</span>
                     <span className="block text-[11px] text-gray-500">Proyecto: {event.codigoProyecto}</span>
@@ -101,7 +101,7 @@ export const ProductDetailSecondaryTabs: React.FC<ProductDetailTabsProps> = ({
               ))}
             </div>
           ) : (
-            <div className="text-xs text-gray-500 italic p-3 bg-slate-50 rounded-lg border border-slate-100">
+            <div className="text-xs text-gray-500 italic p-3 bg-[#161920] rounded-lg  ">
               No hay eventos de retorno o daños reportados en campo para este activo.
             </div>
           )}
@@ -113,20 +113,20 @@ export const ProductDetailSecondaryTabs: React.FC<ProductDetailTabsProps> = ({
   if (activeTab === 'trazabilidad') {
     return (
       <div className="space-y-4 animate-in fade-in duration-150">
-        <div className="bg-white border border-gray-200 rounded-xl p-4 shadow-xs">
+        <div className="bg-[#1E222B]   rounded-xl p-4 shadow-xs">
           <div className="flex items-center justify-between mb-3">
             <h3 className="text-xs font-bold uppercase tracking-wider text-gray-500 flex items-center gap-1.5">
               <Clock size={15} className="text-[#00668F]" /> Control de Lotes y Despacho (Primero en Vencer, Primero en Salir - FEFO)
             </h3>
-            <span className="text-[11px] bg-slate-100 px-2.5 py-0.5 rounded-full font-bold text-slate-700">
+            <span className="text-[11px] bg-[#262B38] px-2.5 py-0.5 rounded-full font-bold text-slate-200">
               Aplica a Tintas, Partículas, Acoplantes y Lubricantes
             </span>
           </div>
 
           {product.lotesFEFO && product.lotesFEFO.length > 0 ? (
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs border border-gray-100 rounded-lg overflow-hidden">
-                <thead className="bg-slate-50 text-gray-600 font-bold border-b border-gray-200">
+              <table className="w-full text-left text-xs   rounded-lg overflow-hidden">
+                <thead className="bg-[#161920] text-gray-600 font-bold  ">
                   <tr>
                     <th className="p-2.5">Número de Lote</th>
                     <th className="p-2.5">Vencimiento</th>
@@ -139,17 +139,17 @@ export const ProductDetailSecondaryTabs: React.FC<ProductDetailTabsProps> = ({
                   {product.lotesFEFO.map((lote) => {
                     const isExpired = new Date(lote.fechaVencimiento) <= new Date();
                     return (
-                      <tr key={lote.numeroLote} className="hover:bg-slate-50/50">
+                      <tr key={lote.numeroLote} className="hover:bg-[#161920]/50">
                         <td className="p-2.5 font-mono font-bold text-gray-800">{lote.numeroLote}</td>
                         <td className="p-2.5 font-semibold text-gray-700">{lote.fechaVencimiento}</td>
                         <td className="p-2.5 font-bold text-gray-900">{lote.cantidadDisponible} {lote.unidad}</td>
                         <td className="p-2.5">
                           {isExpired || lote.estado === 'CUARENTENA' ? (
-                            <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200">
+                            <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-100 text-rose-800  ">
                               CUARENTENA / VENCIDO
                             </span>
                           ) : (
-                            <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                            <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-100 text-emerald-800  ">
                               VIGENTE (PRIORIDAD DE SALIDA)
                             </span>
                           )}
@@ -171,7 +171,7 @@ export const ProductDetailSecondaryTabs: React.FC<ProductDetailTabsProps> = ({
               </table>
             </div>
           ) : (
-            <div className="p-4 bg-slate-50 border border-slate-100 rounded-lg text-xs text-gray-500">
+            <div className="p-4 bg-[#161920]   rounded-lg text-xs text-gray-500">
               No hay sub-lotes FEFO individualizados cargados. El producto opera con lote general de inventario.
             </div>
           )}
@@ -183,7 +183,7 @@ export const ProductDetailSecondaryTabs: React.FC<ProductDetailTabsProps> = ({
   if (activeTab === 'dimensional') {
     return (
       <div className="space-y-4 animate-in fade-in duration-150">
-        <div className="bg-white border border-gray-200 rounded-xl p-4 shadow-xs">
+        <div className="bg-[#1E222B]   rounded-xl p-4 shadow-xs">
           <div className="flex items-center justify-between mb-3">
             <div>
               <h3 className="text-xs font-bold uppercase tracking-wider text-gray-500 flex items-center gap-1.5">
@@ -200,7 +200,7 @@ export const ProductDetailSecondaryTabs: React.FC<ProductDetailTabsProps> = ({
               {product.segmentosFisicos.map((tramo) => (
                 <div
                   key={tramo.idTramo}
-                  className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between flex-wrap gap-2 text-xs"
+                  className="p-3 bg-[#161920]   rounded-xl flex items-center justify-between flex-wrap gap-2 text-xs"
                 >
                   <div>
                     <div className="flex items-center gap-2">
@@ -231,7 +231,7 @@ export const ProductDetailSecondaryTabs: React.FC<ProductDetailTabsProps> = ({
                     {onRequestWriteOff && (
                       <button
                         onClick={() => onRequestWriteOff(product, tramo)}
-                        className="text-[11px] font-bold text-rose-700 hover:text-rose-900 bg-rose-50 border border-rose-200 px-2 py-1 rounded cursor-pointer"
+                        className="text-[11px] font-bold text-rose-700 hover:text-rose-900 bg-rose-50   px-2 py-1 rounded cursor-pointer"
                         title="Dar de baja este retazo"
                       >
                         Baja de Retazo
@@ -242,7 +242,7 @@ export const ProductDetailSecondaryTabs: React.FC<ProductDetailTabsProps> = ({
               ))}
             </div>
           ) : (
-            <div className="p-4 bg-slate-50 border border-slate-100 rounded-lg text-xs text-gray-500">
+            <div className="p-4 bg-[#161920]   rounded-lg text-xs text-gray-500">
               No hay tramos físicos individualizados para este cable. El inventario se mide por metros lineales globales ({operativeStock} m).
             </div>
           )}
@@ -253,7 +253,7 @@ export const ProductDetailSecondaryTabs: React.FC<ProductDetailTabsProps> = ({
 
   return (
     <div className="space-y-4 animate-in fade-in duration-150">
-      <div className="bg-white border border-gray-200 rounded-xl p-4 shadow-xs">
+      <div className="bg-[#1E222B]   rounded-xl p-4 shadow-xs">
         <h3 className="text-xs font-bold uppercase tracking-wider text-gray-500 flex items-center gap-1.5 mb-2">
           <CheckSquare size={15} className="text-[#00668F]" /> Componentes Requeridos del Maletín de Inspección END
         </h3>
@@ -263,8 +263,8 @@ export const ProductDetailSecondaryTabs: React.FC<ProductDetailTabsProps> = ({
 
         {product.kitItems && product.kitItems.length > 0 ? (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border border-gray-100 rounded-lg">
-              <thead className="bg-slate-50 text-gray-600 font-bold border-b border-gray-200">
+            <table className="w-full text-left text-xs   rounded-lg">
+              <thead className="bg-[#161920] text-gray-600 font-bold  ">
                 <tr>
                   <th className="p-2.5">Código de Artículo</th>
                   <th className="p-2.5">Componente / Insumo</th>
@@ -274,7 +274,7 @@ export const ProductDetailSecondaryTabs: React.FC<ProductDetailTabsProps> = ({
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {product.kitItems.map((item, idx) => (
-                  <tr key={idx} className="hover:bg-slate-50/50">
+                  <tr key={idx} className="hover:bg-[#161920]/50">
                     <td className="p-2.5 font-mono font-bold text-gray-800">{item.productSku}</td>
                     <td className="p-2.5 font-medium text-gray-800">{item.productName}</td>
                     <td className="p-2.5 font-bold text-gray-900">{item.quantityRequired} {item.unit}</td>
@@ -295,7 +295,7 @@ export const ProductDetailSecondaryTabs: React.FC<ProductDetailTabsProps> = ({
             </table>
           </div>
         ) : (
-          <div className="p-4 bg-slate-50 border border-slate-100 rounded-lg text-xs text-gray-500">
+          <div className="p-4 bg-[#161920]   rounded-lg text-xs text-gray-500">
             No se han registrado componentes hijos para este kit de inspección.
           </div>
         )}

@@ -67,10 +67,10 @@ export const NameplateVisionModal: React.FC<NameplateVisionModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-6 bg-slate-900/60 backdrop-blur-xs overflow-y-auto animate-in fade-in duration-150">
-      <div className="w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-gray-100 overflow-hidden flex flex-col max-h-[90vh] animate-in zoom-in-95 duration-150">
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-6 bg-black/70 backdrop-blur-xs overflow-y-auto animate-in fade-in duration-150">
+      <div className="w-full max-w-2xl bg-[#1E222B] rounded-2xl shadow-2xl   overflow-hidden flex flex-col max-h-[90vh] animate-in zoom-in-95 duration-150">
         {/* Cabecera */}
-        <div className="flex items-center justify-between px-5 py-4 bg-slate-50 border-b border-gray-100">
+        <div className="flex items-center justify-between px-5 py-4 bg-[#161920]  ">
           <div className="flex items-center gap-2.5">
             <div className="p-2 rounded-xl bg-purple-50 text-purple-700">
               <Cpu size={18} />
@@ -96,13 +96,13 @@ export const NameplateVisionModal: React.FC<NameplateVisionModalProps> = ({
         {/* Cuerpo */}
         <div className="p-5 overflow-y-auto flex-1 space-y-4 text-xs">
           {/* Captura / Subida */}
-          <div className="border-2 border-dashed border-gray-300 rounded-2xl p-6 text-center bg-slate-50 hover:bg-slate-100/60 transition-colors">
+          <div className="   rounded-2xl p-6 text-center bg-[#161920] hover:bg-[#262B38]/60 transition-colors">
             {imagePreview ? (
               <div className="space-y-3">
                 <img
                   src={imagePreview}
                   alt="Placa Capturada"
-                  className="max-h-48 mx-auto rounded-xl object-contain shadow-xs border border-gray-200"
+                  className="max-h-48 mx-auto rounded-xl object-contain shadow-xs  "
                 />
                 <div className="flex items-center justify-center gap-3">
                   <label className="text-xs font-bold text-[#00668F] hover:underline cursor-pointer">
@@ -156,7 +156,7 @@ export const NameplateVisionModal: React.FC<NameplateVisionModalProps> = ({
 
           {isScanning && (
             <div className="py-10 flex flex-col items-center justify-center text-center space-y-3">
-              <div className="w-8 h-8 border-3 border-purple-600 border-t-transparent rounded-full animate-spin"></div>
+              <div className="w-8 h-8    rounded-full animate-spin"></div>
               <p className="font-bold text-gray-800 text-sm">
                 Procesando imagen con modelo de Visión de Gemini...
               </p>
@@ -168,7 +168,7 @@ export const NameplateVisionModal: React.FC<NameplateVisionModalProps> = ({
 
           {visionResult && (
             <div className="space-y-4 animate-in fade-in duration-200">
-              <div className="p-3.5 bg-purple-50/70 border border-purple-200/80 rounded-xl text-purple-950 space-y-1">
+              <div className="p-3.5 bg-purple-50/70   rounded-xl text-purple-950 space-y-1">
                 <span className="font-bold text-[11px] flex items-center gap-1.5">
                   <Sparkles size={13} className="text-purple-700" /> Veredicto de Identificación:
                 </span>
@@ -176,7 +176,7 @@ export const NameplateVisionModal: React.FC<NameplateVisionModalProps> = ({
               </div>
 
               {/* Ficha técnica extraída */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-slate-50 p-3 rounded-xl border border-slate-100">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-[#161920] p-3 rounded-xl  ">
                 <div>
                   <span className="text-[10px] text-gray-400 block font-medium">Serial Extraído</span>
                   <span className="font-mono font-bold text-gray-900">{visionResult.serialNumber}</span>
@@ -196,7 +196,7 @@ export const NameplateVisionModal: React.FC<NameplateVisionModalProps> = ({
               </div>
 
               {visionResult.technicalSpecs && (
-                <div className="p-2.5 bg-white rounded-xl border border-gray-200 text-gray-700">
+                <div className="p-2.5 bg-[#1E222B] rounded-xl   text-gray-700">
                   <span className="font-bold text-gray-900 block mb-0.5">Especificaciones Detectadas:</span>
                   <p className="text-[11px] leading-relaxed">{visionResult.technicalSpecs}</p>
                 </div>
@@ -204,7 +204,7 @@ export const NameplateVisionModal: React.FC<NameplateVisionModalProps> = ({
 
               {/* Registro coincidente en ERP */}
               {visionResult.matchedEquipmentOrProduct && (
-                <div className="p-3 bg-emerald-50/70 border border-emerald-200 rounded-xl flex items-center justify-between gap-3">
+                <div className="p-3 bg-emerald-50/70   rounded-xl flex items-center justify-between gap-3">
                   <div>
                     <span className="text-[10px] font-bold text-emerald-800 uppercase block">
                       Elemento Registrado en Base de Datos
@@ -233,9 +233,9 @@ export const NameplateVisionModal: React.FC<NameplateVisionModalProps> = ({
                   <h4 className="font-bold text-gray-900 text-xs">
                     Repuestos Sustitutos o Compatibles (Twin Parts):
                   </h4>
-                  <div className="divide-y divide-gray-100 border border-gray-100 rounded-xl overflow-hidden">
+                  <div className="divide-y divide-gray-100   rounded-xl overflow-hidden">
                     {visionResult.twinPartsSuggested.map((twin, idx) => (
-                      <div key={idx} className="p-2.5 bg-white hover:bg-slate-50 flex items-center justify-between gap-3">
+                      <div key={idx} className="p-2.5 bg-[#1E222B] hover:bg-[#161920] flex items-center justify-between gap-3">
                         <div>
                           <span className="font-mono font-bold text-[#00668F] text-xs mr-2">{twin.sku}</span>
                           <span className="font-bold text-gray-800">{twin.name}</span>
@@ -251,7 +251,7 @@ export const NameplateVisionModal: React.FC<NameplateVisionModalProps> = ({
         </div>
 
         {/* Pie */}
-        <div className="flex items-center justify-end px-5 py-3.5 bg-gray-50 border-t border-gray-100">
+        <div className="flex items-center justify-end px-5 py-3.5 bg-gray-50  ">
           <button
             type="button"
             onClick={onClose}

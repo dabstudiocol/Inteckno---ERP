@@ -267,13 +267,13 @@ export const InventoryExcelUploadModal: React.FC<InventoryExcelUploadModalProps>
   };
 
   return (
-    <div className="fixed inset-0 z-[9999] p-3 sm:p-6 overflow-y-auto flex items-center justify-center bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
-      <div className="w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh] animate-in zoom-in-95 duration-150">
+    <div className="fixed inset-0 z-[9999] p-3 sm:p-6 overflow-y-auto flex items-center justify-center bg-black/70 backdrop-blur-xs animate-in fade-in duration-150">
+      <div className="w-full max-w-2xl bg-[#1E222B] rounded-2xl shadow-2xl   overflow-hidden flex flex-col max-h-[90vh] animate-in zoom-in-95 duration-150">
         
         {/* Cabecera */}
         <div className="flex items-center justify-between px-5 py-4 bg-[#003650] text-white shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-white/10 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-xl bg-[#1E222B]/10 flex items-center justify-center">
               <FileSpreadsheet size={20} className="text-emerald-400" />
             </div>
             <div>
@@ -288,7 +288,7 @@ export const InventoryExcelUploadModal: React.FC<InventoryExcelUploadModalProps>
           <button
             type="button"
             onClick={onClose}
-            className="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer transition-colors"
+            className="w-7 h-7 rounded-full bg-[#1E222B]/10 hover:bg-[#1E222B]/20 text-white flex items-center justify-center cursor-pointer transition-colors"
             title="Cerrar"
           >
             <X size={15} />
@@ -303,7 +303,7 @@ export const InventoryExcelUploadModal: React.FC<InventoryExcelUploadModalProps>
             onDragOver={(e) => e.preventDefault()}
             onDrop={handleDrop}
             onClick={() => fileInputRef.current?.click()}
-            className="border-2 border-dashed border-slate-300 hover:border-[#00668F] bg-slate-50/60 hover:bg-sky-50/30 rounded-2xl p-6 text-center cursor-pointer transition-all flex flex-col items-center justify-center gap-2"
+            className="   hover:] bg-[#161920]/60 hover:bg-sky-50/30 rounded-2xl p-6 text-center cursor-pointer transition-all flex flex-col items-center justify-center gap-2"
           >
             <input
               ref={fileInputRef}
@@ -315,17 +315,17 @@ export const InventoryExcelUploadModal: React.FC<InventoryExcelUploadModalProps>
             <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mb-1">
               <Upload size={24} />
             </div>
-            <p className="font-bold text-slate-800 text-sm">
+            <p className="font-bold text-[#F8FAFC] text-sm">
               {file ? file.name : 'Haz clic o arrastra aquí tu archivo Excel (.xlsx / .xls)'}
             </p>
-            <p className="text-slate-500 text-[11px]">
+            <p className="text-[#94A3B8] text-[11px]">
               Formato compatible con el inventario de Inteckno S.A.S. (columnas de Código, Descripción, Categoría, Stock, etc.)
             </p>
           </div>
 
           {/* Mensajes de error */}
           {errorMessage && (
-            <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 flex items-center gap-2">
+            <div className="p-3.5 rounded-xl bg-rose-50   text-rose-800 flex items-center gap-2">
               <AlertTriangle size={16} className="shrink-0 text-rose-600" />
               <span>{errorMessage}</span>
             </div>
@@ -335,28 +335,28 @@ export const InventoryExcelUploadModal: React.FC<InventoryExcelUploadModalProps>
           {parsedItems.length > 0 && (
             <div className="space-y-3">
               
-              <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between">
+              <div className="p-3.5 rounded-xl bg-emerald-50   flex items-center justify-between">
                 <div className="flex items-center gap-2 text-emerald-900 font-bold">
                   <CheckCircle2 size={18} className="text-emerald-600" />
                   <span>
                     Se identificaron <strong className="font-mono text-emerald-950 font-black text-sm">{parsedItems.length.toLocaleString('es-CO')} artículos</strong> listos para el ERP.
                   </span>
                 </div>
-                <span className="text-[11px] text-emerald-700 font-mono bg-white px-2 py-0.5 rounded-md border border-emerald-200 font-bold">
+                <span className="text-[11px] text-emerald-700 font-mono bg-[#1E222B] px-2 py-0.5 rounded-md   font-bold">
                   Hoja: {selectedSheet}
                 </span>
               </div>
 
               {/* Modo de Incorporación */}
-              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-                <label className="font-bold text-slate-800 block">Modo de Importación:</label>
+              <div className="p-3 rounded-xl bg-[#161920]   space-y-2">
+                <label className="font-bold text-[#F8FAFC] block">Modo de Importación:</label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <label
                     onClick={() => setIsReplaceMode(true)}
-                    className={`p-3 rounded-xl border flex items-start gap-2.5 cursor-pointer transition-all ${
+                    className={`p-3 rounded-xl  flex items-start gap-2.5 cursor-pointer transition-all ${
                       isReplaceMode
-                        ? 'border-[#00668F] bg-sky-50/50 text-[#003650]'
-                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                        ? '] bg-sky-50/50 text-[#003650]'
+                        : ' bg-[#1E222B] text-[#94A3B8] hover:bg-[#161920]'
                     }`}
                   >
                     <input
@@ -368,7 +368,7 @@ export const InventoryExcelUploadModal: React.FC<InventoryExcelUploadModalProps>
                     />
                     <div>
                       <p className="font-bold text-xs">Carga Limpia (Reemplazar Todo)</p>
-                      <p className="text-[10px] text-slate-500">
+                      <p className="text-[10px] text-[#94A3B8]">
                         Sustituye el catálogo actual por los {parsedItems.length} artículos del Excel.
                       </p>
                     </div>
@@ -376,10 +376,10 @@ export const InventoryExcelUploadModal: React.FC<InventoryExcelUploadModalProps>
 
                   <label
                     onClick={() => setIsReplaceMode(false)}
-                    className={`p-3 rounded-xl border flex items-start gap-2.5 cursor-pointer transition-all ${
+                    className={`p-3 rounded-xl  flex items-start gap-2.5 cursor-pointer transition-all ${
                       !isReplaceMode
-                        ? 'border-[#00668F] bg-sky-50/50 text-[#003650]'
-                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                        ? '] bg-sky-50/50 text-[#003650]'
+                        : ' bg-[#1E222B] text-[#94A3B8] hover:bg-[#161920]'
                     }`}
                   >
                     <input
@@ -391,7 +391,7 @@ export const InventoryExcelUploadModal: React.FC<InventoryExcelUploadModalProps>
                     />
                     <div>
                       <p className="font-bold text-xs">Agregar y Actualizar</p>
-                      <p className="text-[10px] text-slate-500">
+                      <p className="text-[10px] text-[#94A3B8]">
                         Combina los nuevos artículos con los que ya existan en el ERP.
                       </p>
                     </div>
@@ -401,15 +401,15 @@ export const InventoryExcelUploadModal: React.FC<InventoryExcelUploadModalProps>
 
               {/* Previsualización de Primeros Artículos con las 11 columnas */}
               <div className="space-y-1.5">
-                <p className="font-bold text-slate-700 flex items-center justify-between text-[11px]">
+                <p className="font-bold text-slate-200 flex items-center justify-between text-[11px]">
                   <span>Muestra de verificación de columnas (primeros 5 de {parsedItems.length} artículos):</span>
                   <span className="text-[10px] text-emerald-700 font-semibold bg-emerald-50 px-2 py-0.5 rounded">
                     ✓ 11 columnas reconocidas
                   </span>
                 </p>
-                <div className="border border-slate-200 rounded-xl overflow-x-auto max-h-56 overflow-y-auto">
-                  <table className="w-full text-left text-[11px] min-w-[850px] border-collapse">
-                    <thead className="bg-slate-100 text-slate-700 font-bold border-b border-slate-200 sticky top-0 text-[10px]">
+                <div className="  rounded-xl overflow-x-auto max-h-56 overflow-y-auto">
+                  <table className="w-full text-left text-[11px] min-w-[850px] ">
+                    <thead className="bg-[#262B38] text-slate-200 font-bold   sticky top-0 text-[10px]">
                       <tr>
                         <th className="p-2 whitespace-nowrap">Código</th>
                         <th className="p-2 whitespace-nowrap">Descripción</th>
@@ -424,26 +424,26 @@ export const InventoryExcelUploadModal: React.FC<InventoryExcelUploadModalProps>
                         <th className="p-2 whitespace-nowrap">Observaciones</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 bg-white">
+                    <tbody className="divide-y divide-slate-100 bg-[#1E222B]">
                       {parsedItems.slice(0, 5).map((it, idx) => (
-                        <tr key={idx} className="hover:bg-slate-50 text-[11px]">
-                          <td className="p-2 font-mono font-bold text-slate-800 whitespace-nowrap">{it.sku}</td>
-                          <td className="p-2 font-medium text-slate-900 max-w-xs truncate" title={it.name}>{it.name}</td>
+                        <tr key={idx} className="hover:bg-[#161920] text-[11px]">
+                          <td className="p-2 font-mono font-bold text-[#F8FAFC] whitespace-nowrap">{it.sku}</td>
+                          <td className="p-2 font-medium text-[#F8FAFC] max-w-xs truncate" title={it.name}>{it.name}</td>
                           <td className="p-2 whitespace-nowrap">
                             <span className="px-1.5 py-0.5 rounded bg-sky-50 text-sky-800 text-[10px] font-semibold">
                               {it.category}
                             </span>
                           </td>
-                          <td className="p-2 text-center font-mono text-slate-600 whitespace-nowrap">{it.unit}</td>
+                          <td className="p-2 text-center font-mono text-[#94A3B8] whitespace-nowrap">{it.unit}</td>
                           <td className="p-2 text-center font-bold font-mono text-emerald-700 whitespace-nowrap">{it.realStock}</td>
-                          <td className="p-2 text-slate-600 whitespace-nowrap">{it.shelf}</td>
-                          <td className="p-2 text-center font-mono text-slate-600 whitespace-nowrap">{it.totalEntradas}</td>
-                          <td className="p-2 text-center font-mono text-slate-600 whitespace-nowrap">{it.totalSalidas}</td>
-                          <td className="p-2 text-right font-mono text-slate-800 font-semibold whitespace-nowrap">
+                          <td className="p-2 text-[#94A3B8] whitespace-nowrap">{it.shelf}</td>
+                          <td className="p-2 text-center font-mono text-[#94A3B8] whitespace-nowrap">{it.totalEntradas}</td>
+                          <td className="p-2 text-center font-mono text-[#94A3B8] whitespace-nowrap">{it.totalSalidas}</td>
+                          <td className="p-2 text-right font-mono text-[#F8FAFC] font-semibold whitespace-nowrap">
                             ${it.costPriceCOP.toLocaleString('es-CO')}
                           </td>
-                          <td className="p-2 text-center font-mono text-slate-600 whitespace-nowrap">{it.purchaseYear || '-'}</td>
-                          <td className="p-2 text-slate-500 max-w-xs truncate text-[10px]" title={it.observations}>
+                          <td className="p-2 text-center font-mono text-[#94A3B8] whitespace-nowrap">{it.purchaseYear || '-'}</td>
+                          <td className="p-2 text-[#94A3B8] max-w-xs truncate text-[10px]" title={it.observations}>
                             {it.observations || '-'}
                           </td>
                         </tr>
@@ -458,12 +458,12 @@ export const InventoryExcelUploadModal: React.FC<InventoryExcelUploadModalProps>
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex items-center justify-end gap-2.5 shrink-0">
+        <div className="px-5 py-3.5   bg-[#161920] flex items-center justify-end gap-2.5 shrink-0">
           <button
             type="button"
             disabled={isUploading}
             onClick={onClose}
-            className="px-4 py-2 rounded-xl text-slate-600 font-bold hover:bg-slate-200 text-xs cursor-pointer transition-colors"
+            className="px-4 py-2 rounded-xl text-[#94A3B8] font-bold hover:bg-[#323846] text-xs cursor-pointer transition-colors"
           >
             Cancelar
           </button>
@@ -474,12 +474,12 @@ export const InventoryExcelUploadModal: React.FC<InventoryExcelUploadModalProps>
             className={`px-5 py-2.5 rounded-xl font-bold text-xs flex items-center gap-2 cursor-pointer shadow-xs transition-all ${
               parsedItems.length > 0 && !isUploading && !isProcessing
                 ? 'bg-[#003650] hover:bg-[#00283c] text-white active:scale-95'
-                : 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                : 'bg-[#323846] text-slate-400 cursor-not-allowed'
             }`}
           >
             {isUploading ? (
               <>
-                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                <div className="w-4 h-4    rounded-full animate-spin" />
                 <span>Guardando en ERP...</span>
               </>
             ) : (
