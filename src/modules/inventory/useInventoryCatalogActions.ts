@@ -209,12 +209,13 @@ export function useInventoryCatalogActions({
     );
   };
 
-  const handleSaveProduct = (e: React.FormEvent) => {
+  const handleSaveProduct = (e: React.FormEvent, overrideForm?: ProductFormState) => {
     e.preventDefault();
-    if (!prodForm.sku || !prodForm.name) return;
+    const sourceForm = overrideForm || prodForm;
+    if (!sourceForm.sku || !sourceForm.name) return;
 
     const cleanForm: Record<string, any> = {};
-    Object.entries(prodForm as Record<string, any>).forEach(([k, v]) => {
+    Object.entries(sourceForm as Record<string, any>).forEach(([k, v]) => {
       if (!k.startsWith('_pending') && !(typeof File !== 'undefined' && v instanceof File) && v !== undefined) {
         cleanForm[k] = v;
       }
@@ -223,13 +224,13 @@ export function useInventoryCatalogActions({
     if (editingProduct) {
       updateProduct(editingProduct.id, {
         ...cleanForm,
-        availableStock: Math.max(0, prodForm.realStock - prodForm.reservedStock),
+        availableStock: Math.max(0, sourceForm.realStock - sourceForm.reservedStock),
       });
       setEditingProduct(null);
     } else {
       createProduct({
         ...cleanForm,
-        availableStock: Math.max(0, prodForm.realStock - prodForm.reservedStock),
+        availableStock: Math.max(0, sourceForm.realStock - sourceForm.reservedStock),
       });
     }
 

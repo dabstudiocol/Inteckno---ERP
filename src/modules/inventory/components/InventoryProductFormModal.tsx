@@ -41,7 +41,7 @@ interface InventoryProductFormModalProps {
   catalogShelves: any[];
   onClose: () => void;
   onOpenConfig: () => void;
-  onSubmit: (e: React.FormEvent) => void;
+  onSubmit: (e: React.FormEvent, overrideForm?: ProductFormState) => void;
 }
 
 export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps> = ({
@@ -122,7 +122,19 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
           updates.calibrationCertStoragePath = res.storagePath;
         }
 
-        setProdForm((prev) => ({ ...(prev as any), ...updates }));
+        const mergedCleanPayload: any = {
+          ...prodForm,
+          ...updates,
+        };
+        delete mergedCleanPayload._pendingFile;
+        delete mergedCleanPayload._pendingFotoFile;
+        delete mergedCleanPayload._pendingFichaFile;
+        delete mergedCleanPayload._pendingMsdsFile;
+        delete mergedCleanPayload._pendingCalibFile;
+
+        setProdForm(mergedCleanPayload);
+        onSubmit(e, mergedCleanPayload);
+        return;
       } catch (err: any) {
         setUploadError(err?.message || 'Error al subir documentos a Firebase Storage.');
         setUploading(false);
@@ -131,7 +143,13 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
         setUploading(false);
       }
     }
-    onSubmit(e);
+    const cleanCurrent: any = { ...prodForm };
+    delete cleanCurrent._pendingFile;
+    delete cleanCurrent._pendingFotoFile;
+    delete cleanCurrent._pendingFichaFile;
+    delete cleanCurrent._pendingMsdsFile;
+    delete cleanCurrent._pendingCalibFile;
+    onSubmit(e, cleanCurrent);
   };
 
   return (
@@ -373,7 +391,7 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
                           {cal.status === 'warning_2m'
                             ? '🟠 < 2 meses'
                             : cal.status === 'critical_1m' || cal.status === 'expired'
-                            ? '🔴 < 1 mes'
+                            ? '< 1 mes'
                             : '🟢 Vigente'}
                         </span>
                       );
