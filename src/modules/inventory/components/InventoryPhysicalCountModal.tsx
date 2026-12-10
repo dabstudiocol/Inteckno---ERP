@@ -3,6 +3,7 @@ import { ClipboardCheck, X } from 'lucide-react';
 import { Product } from '../../../types';
 import { formatCOP } from '../../../core/services/trmService';
 import { registerPhysicalCountAdjustmentAtomic } from '../../../core/services/bloqueB2Repositories';
+import { CreatableSelect } from '../../../components/common/CreatableSelect';
 
 interface InventoryPhysicalCountModalProps {
   isOpen: boolean;
@@ -118,43 +119,33 @@ export const InventoryPhysicalCountModal: React.FC<InventoryPhysicalCountModalPr
         <form onSubmit={handleSubmit} className="p-5 overflow-y-auto space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] font-bold text-[#94A3B8] mb-1">Bodega</label>
-              <select
+              <CreatableSelect
+                label="Bodega"
                 value={bodegaId}
-                onChange={(e) => setBodegaId(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-[#161920] text-[#F8FAFC]"
-              >
-                {warehouses.length === 0 ? (
-                  <option value="BOD-01">BOD-01 — Bodega Principal</option>
-                ) : (
-                  warehouses.map((w) => (
-                    <option key={w.id} value={w.id}>
-                      {w.code ? `${w.code} — ${w.name}` : w.name}
-                    </option>
-                  ))
-                )}
-              </select>
+                onChange={(val) => setBodegaId(val)}
+                options={
+                  warehouses.length === 0
+                    ? [{ value: 'BOD-01', label: 'BOD-01 — Bodega Principal' }]
+                    : warehouses.map((w) => ({ value: w.id, label: w.code ? `${w.code} — ${w.name}` : w.name }))
+                }
+                placeholder="Seleccionar bodega..."
+                allowCreate={false}
+              />
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-[#94A3B8] mb-1">Producto</label>
-              <select
+              <CreatableSelect
+                label="Producto"
                 value={productoId}
-                onChange={(e) => {
-                  const nextId = e.target.value;
+                onChange={(nextId) => {
                   setProductoId(nextId);
                   const prod = products.find((p) => p.id === nextId);
                   setConteoFisico(prod ? String(prod.availableStock ?? prod.realStock ?? 0) : '');
                 }}
-                className="w-full px-3 py-2 rounded-xl bg-[#161920] text-[#F8FAFC]"
-              >
-                <option value="">Seleccionar producto...</option>
-                {products.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.sku} — {p.name}
-                  </option>
-                ))}
-              </select>
+                options={products.map((p) => ({ value: p.id, label: `${p.sku} — ${p.name}` }))}
+                placeholder="Seleccionar producto..."
+                allowCreate={false}
+              />
             </div>
           </div>
 
@@ -193,16 +184,14 @@ export const InventoryPhysicalCountModal: React.FC<InventoryPhysicalCountModalPr
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] font-bold text-[#94A3B8] mb-1">Motivo del Ajuste</label>
-              <select
+              <CreatableSelect
+                label="Motivo del Ajuste"
                 value={motivo}
-                onChange={(e) => setMotivo(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-[#161920] text-[#F8FAFC]"
-              >
-                {motivosAjuste.map((m) => (
-                  <option key={m} value={m}>{m}</option>
-                ))}
-              </select>
+                onChange={(val) => setMotivo(val)}
+                options={motivosAjuste}
+                placeholder="Seleccionar motivo..."
+                allowCreate={false}
+              />
             </div>
             <div>
               <label className="block text-[11px] font-bold text-[#94A3B8] mb-1">Responsable del Conteo</label>

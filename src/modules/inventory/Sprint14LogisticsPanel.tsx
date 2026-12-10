@@ -27,6 +27,7 @@ import { formatCOP, getStoredTRM } from '../../core/services/trmService';
 import { calculateOemLandedCost, calculateWeightedAverageCostCOP } from '../../core/services/inventoryCostEngine';
 import { useModuleCatalog } from '../../core/services/moduleConfigService';
 import { COLECCIONES_V3 } from '../../core/services/spanishSchemaV3';
+import { CreatableSelect } from '../../components/common/CreatableSelect';
 
 const WAREHOUSE_TYPES: WarehouseType[] = [
   'Central',
@@ -349,16 +350,36 @@ export const Sprint14LogisticsPanel: React.FC<{ onOpenSettings?: () => void }> =
             <h4 className="text-xs font-extrabold text-slate-200 uppercase flex items-center gap-1.5">
               <ArrowLeftRight size={13} /> Traslados entre Bodegas
             </h4>
-            <div className="grid grid-cols-4 gap-2">
-              <select value={trFrom} onChange={(e) => setTrFrom(e.target.value)} className="px-2 py-1.5 rounded-xl   text-xs">
-                {warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
-              </select>
-              <select value={trTo} onChange={(e) => setTrTo(e.target.value)} className="px-2 py-1.5 rounded-xl   text-xs">
-                {warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
-              </select>
-              <input value={trSku} placeholder="SKU / Ítem" onChange={(e) => setTrSku(e.target.value)} className="px-2 py-1.5 rounded-xl   text-xs" />
-              <div className="flex gap-1">
-                <input type="number" value={trQty || ''} placeholder="Cant." onChange={(e) => setTrQty(Number(e.target.value) || 0)} className="w-16 px-2 py-1.5 rounded-xl   text-xs" />
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 items-end">
+              <div>
+                <CreatableSelect
+                  label="Bodega Origen"
+                  value={trFrom}
+                  onChange={(val) => setTrFrom(val)}
+                  options={warehouses.map((w) => ({ value: w.id, label: w.name }))}
+                  placeholder="Origen..."
+                  allowCreate={false}
+                />
+              </div>
+              <div>
+                <CreatableSelect
+                  label="Bodega Destino"
+                  value={trTo}
+                  onChange={(val) => setTrTo(val)}
+                  options={warehouses.map((w) => ({ value: w.id, label: w.name }))}
+                  placeholder="Destino..."
+                  allowCreate={false}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[#94A3B8] mb-1">SKU / Ítem</label>
+                <input value={trSku} placeholder="SKU / Ítem" onChange={(e) => setTrSku(e.target.value)} className="w-full px-2 py-1.5 rounded-xl bg-[#161920] text-[#F8FAFC] text-xs" />
+              </div>
+              <div className="flex gap-1 items-end">
+                <div className="flex-1">
+                  <label className="block text-xs font-medium text-[#94A3B8] mb-1">Cant.</label>
+                  <input type="number" value={trQty || ''} placeholder="0" onChange={(e) => setTrQty(Number(e.target.value) || 0)} className="w-full px-2 py-1.5 rounded-xl bg-[#161920] text-[#F8FAFC] text-xs" />
+                </div>
                 <button type="button" onClick={handleAddTransfer} className="px-2.5 py-1.5 bg-emerald-600 text-white rounded-xl text-xs font-bold cursor-pointer">
                   <Plus size={13} />
                 </button>
@@ -391,13 +412,16 @@ export const Sprint14LogisticsPanel: React.FC<{ onOpenSettings?: () => void }> =
               <input value={bl} placeholder="BL / AWB" onChange={(e) => setBl(e.target.value)} className="w-full px-3 py-2 rounded-xl bg-[#161920] text-[#F8FAFC] text-xs" />
             </div>
             <div>
-              <label className="block text-xs font-medium text-[#94A3B8] mb-1">Proveedor OEM</label>
-              <select value={impSupplier} onChange={(e) => setImpSupplier(e.target.value)} className="w-full px-3 py-2 rounded-xl bg-[#161920] text-[#F8FAFC] text-xs font-medium">
-                <option value="">Proveedor OEM...</option>
-                {partners.filter((p) => p.type === 'supplier' || p.type === 'both').map((p) => (
-                  <option key={p.id} value={p.name}>{p.name}</option>
-                ))}
-              </select>
+              <CreatableSelect
+                label="Proveedor OEM"
+                value={impSupplier}
+                onChange={(val) => setImpSupplier(val)}
+                options={partners
+                  .filter((p) => p.type === 'supplier' || p.type === 'both')
+                  .map((p) => ({ value: p.name, label: p.name }))}
+                placeholder="Proveedor OEM..."
+                allowCreate={false}
+              />
             </div>
             <div>
               <label className="block text-xs font-medium text-[#94A3B8] mb-1">SKU OEM</label>
@@ -467,15 +491,14 @@ export const Sprint14LogisticsPanel: React.FC<{ onOpenSettings?: () => void }> =
             <h4 className="text-xs font-extrabold text-[#F8FAFC] uppercase">Compuerta QC / Cuarentena (Certificado 3.1)</h4>
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 items-end">
               <div>
-                <label className="block text-xs font-medium text-[#94A3B8] mb-1">Producto / SKU</label>
-                <select value={qcSku} onChange={(e) => setQcSku(e.target.value)} className="w-full px-2 py-1.5 rounded-xl bg-[#161920] text-[#F8FAFC] text-xs">
-                  <option value="">Seleccionar producto...</option>
-                  {products.map((p) => (
-                    <option key={p.id} value={p.sku}>
-                      {p.sku} — {p.name}
-                    </option>
-                  ))}
-                </select>
+                <CreatableSelect
+                  label="Producto / SKU"
+                  value={qcSku}
+                  onChange={(val) => setQcSku(val)}
+                  options={products.map((p) => ({ value: p.sku, label: `${p.sku} — ${p.name}` }))}
+                  placeholder="Seleccionar producto..."
+                  allowCreate={false}
+                />
               </div>
               <div>
                 <label className="block text-xs font-medium text-[#94A3B8] mb-1">Cantidad</label>
@@ -512,17 +535,16 @@ export const Sprint14LogisticsPanel: React.FC<{ onOpenSettings?: () => void }> =
             <h4 className="text-xs font-extrabold text-[#F8FAFC] uppercase">Evaluación Periódica Proveedores (OTIF / Calidad)</h4>
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 items-end">
               <div>
-                <label className="block text-xs font-medium text-[#94A3B8] mb-1">Proveedor</label>
-                <select value={evSupplier} onChange={(e) => setEvSupplier(e.target.value)} className="w-full px-2 py-1.5 rounded-xl bg-[#161920] text-[#F8FAFC] text-xs">
-                  <option value="">Seleccionar proveedor...</option>
-                  {partners
+                <CreatableSelect
+                  label="Proveedor"
+                  value={evSupplier}
+                  onChange={(val) => setEvSupplier(val)}
+                  options={partners
                     .filter((p) => p.type === 'supplier' || p.type === 'both')
-                    .map((p) => (
-                      <option key={p.id} value={p.name}>
-                        {p.nit ? `${p.nit} — ${p.name}` : p.name}
-                      </option>
-                    ))}
-                </select>
+                    .map((p) => ({ value: p.name, label: p.nit ? `${p.nit} — ${p.name}` : p.name }))}
+                  placeholder="Seleccionar proveedor..."
+                  allowCreate={false}
+                />
               </div>
               <div>
                 <label className="block text-xs font-medium text-[#94A3B8] mb-1">OTIF (%)</label>

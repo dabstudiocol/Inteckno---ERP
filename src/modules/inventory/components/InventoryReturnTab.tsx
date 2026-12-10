@@ -308,22 +308,24 @@ export const InventoryReturnTab: React.FC<InventoryReturnTabProps> = ({
                         </div>
 
                         <div className="col-span-2 text-center space-y-1">
-                          <select
+                          <CreatableSelect
                             value={itemState.condition}
-                            onChange={(e) => {
-                              const cond = e.target.value as 'bueno' | 'regular' | 'danado' | 'consumido';
+                            onChange={(val) => {
+                              const cond = (val || 'bueno') as 'bueno' | 'regular' | 'danado' | 'consumido';
                               setReturnItemsState({
                                 ...returnItemsState,
                                 [item.id]: { ...itemState, condition: cond },
                               });
                             }}
-                            className="w-full h-9 px-2 text-xs rounded-lg bg-[#262B38]   font-semibold text-[#F8FAFC] focus:bg-[#1E222B] focus:] focus:outline-none"
-                          >
-                            <option value="bueno">Buen Estado (Reintegro Stock)</option>
-                            <option value="regular">Requiere Mantenimiento</option>
-                            <option value="danado">Dañado (Enviar a Bajas/Mermas)</option>
-                            <option value="consumido">Consumido en Obra</option>
-                          </select>
+                            options={[
+                              { value: 'bueno', label: 'Buen Estado (Reintegro Stock)' },
+                              { value: 'regular', label: 'Requiere Mantenimiento' },
+                              { value: 'danado', label: 'Dañado (Enviar a Bajas/Mermas)' },
+                              { value: 'consumido', label: 'Consumido en Obra' },
+                            ]}
+                            allowCreate={false}
+                            compact={true}
+                          />
                         </div>
                       </div>
                     );
@@ -335,22 +337,24 @@ export const InventoryReturnTab: React.FC<InventoryReturnTabProps> = ({
         </div>
 
         <div>
-          <label className="block text-[11px] font-bold text-[#94A3B8] mb-1">
-            Estado Físico del Material Reingresado
-          </label>
-          <select
-            defaultValue="Bueno - Disponible en Bodega"
-            onChange={(e) => {
-              const estado = e.target.value;
+          <CreatableSelect
+            label="Estado Físico del Material Reingresado"
+            value={
+              returnNotes.match(/\[Estado Físico: ([^\]]+)\]/)?.[1] ||
+              'Bueno - Disponible en Bodega'
+            }
+            onChange={(estado) => {
               const clean = returnNotes.replace(/\[Estado Físico: [^\]]+\]\s*/g, '').trim();
-              setReturnNotes(`[Estado Físico: ${estado}]${clean ? ` ${clean}` : ''}`);
+              setReturnNotes(`[Estado Físico: ${estado || 'Bueno - Disponible en Bodega'}]${clean ? ` ${clean}` : ''}`);
             }}
-            className="w-full px-3 py-2 rounded-xl bg-[#161920] text-[#F8FAFC] mb-3"
-          >
-            <option value="Bueno - Disponible en Bodega">Bueno - Disponible en Bodega</option>
-            <option value="Requiere Mantenimiento">Requiere Mantenimiento</option>
-            <option value="Dañado - Para Baja">Dañado - Para Baja</option>
-          </select>
+            options={[
+              'Bueno - Disponible en Bodega',
+              'Requiere Mantenimiento',
+              'Dañado - Para Baja',
+            ]}
+            allowCreate={false}
+            className="mb-3"
+          />
 
           <label className="block font-bold text-[#94A3B8] mb-1">
             Observaciones de Reingreso y Recepción en Bodega

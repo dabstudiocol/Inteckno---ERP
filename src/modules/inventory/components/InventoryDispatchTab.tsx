@@ -233,14 +233,18 @@ export const InventoryDispatchTab: React.FC<InventoryDispatchTabProps> = ({
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between mb-1 gap-2">
                       <label className="text-[10px] font-bold text-[#94A3B8] block">Repuesto o Artículo</label>
-                      <select
-                        value={(item as any).itemType || (prod?.category?.toLowerCase().includes('herramienta') || prod?.category?.toLowerCase().includes('instrumento') ? 'herramienta' : 'consumible')}
-                        onChange={(e) => updateDispatchItem(item.id, 'itemType' as any, e.target.value)}
-                        className="px-2 py-0.5 rounded-lg   bg-[#161920] text-[10px] font-bold text-slate-200 focus:outline-none focus:]"
-                      >
-                        <option value="herramienta">🔧 Herramienta (Retorno obligatorio)</option>
-                        <option value="consumible">📦 Consumible (Retorno opcional)</option>
-                      </select>
+                      <div className="w-56">
+                        <CreatableSelect
+                          value={(item as any).itemType || (prod?.category?.toLowerCase().includes('herramienta') || prod?.category?.toLowerCase().includes('instrumento') ? 'herramienta' : 'consumible')}
+                          onChange={(val) => updateDispatchItem(item.id, 'itemType' as any, val)}
+                          options={[
+                            { value: 'herramienta', label: 'Herramienta (Retorno obligatorio)' },
+                            { value: 'consumible', label: 'Consumible (Retorno opcional)' },
+                          ]}
+                          allowCreate={false}
+                          compact={true}
+                        />
+                      </div>
                       <button
                         type="button"
                         onClick={() => onOpenScannerForItem(item.id)}

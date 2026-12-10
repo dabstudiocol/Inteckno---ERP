@@ -5,6 +5,7 @@ import { subscribeGranularCollection } from '../../../core/services/bloqueB2Repo
 import { COLECCIONES_V3 } from '../../../core/services/spanishSchemaV3';
 import { formatCOP } from '../../../core/services/trmService';
 import { useErp } from '../../../core/storage/erpStore';
+import { CreatableSelect } from '../../../components/common/CreatableSelect';
 
 function formatKardexDate(mov: any): string {
   const raw =
@@ -373,30 +374,24 @@ export const InventoryHistoryTab: React.FC<InventoryHistoryTabProps> = ({
           />
         </div>
         <div>
-          <label className="block text-[11px] font-bold text-[#94A3B8] mb-1">Bodega</label>
-          <select
+          <CreatableSelect
+            label="Bodega"
             value={kardexWarehouse}
-            onChange={(e) => setKardexWarehouse(e.target.value)}
-            className="w-full px-3 py-2 rounded-xl bg-[#161920] text-[#F8FAFC]"
-          >
-            <option value="">Todas las bodegas</option>
-            {warehouseOptions.map((wh) => (
-              <option key={wh} value={wh}>{wh}</option>
-            ))}
-          </select>
+            onChange={(val) => setKardexWarehouse(val)}
+            options={warehouseOptions}
+            placeholder="Todas las bodegas"
+            allowCreate={false}
+          />
         </div>
         <div>
-          <label className="block text-[11px] font-bold text-[#94A3B8] mb-1">Tipo de Movimiento</label>
-          <select
+          <CreatableSelect
+            label="Tipo de Movimiento"
             value={kardexType}
-            onChange={(e) => setKardexType(e.target.value)}
-            className="w-full px-3 py-2 rounded-xl bg-[#161920] text-[#F8FAFC]"
-          >
-            <option value="">Todos los tipos</option>
-            {movementTypes.map((mt) => (
-              <option key={mt} value={mt}>{mt}</option>
-            ))}
-          </select>
+            onChange={(val) => setKardexType(val)}
+            options={movementTypes}
+            placeholder="Todos los tipos"
+            allowCreate={false}
+          />
         </div>
         <div>
           <label className="block text-[11px] font-bold text-[#94A3B8] mb-1">Desde</label>

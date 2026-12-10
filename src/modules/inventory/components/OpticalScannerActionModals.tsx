@@ -208,17 +208,18 @@ export const OpticalScannerActionModals: React.FC<OpticalScannerActionModalsProp
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-200 mb-1">Bodega de Destino:</label>
-              <select
+              <CreatableSelect
+                label="Bodega de Destino"
                 value={quickEntryWarehouse}
-                onChange={(e) => setQuickEntryWarehouse(e.target.value)}
-                className="w-full p-2.5 rounded-xl   text-xs font-medium focus:outline-hidden focus:]"
-              >
-                <option value="Almacén Central Medellín">Almacén Central Medellín (Sede Poblado)</option>
-                <option value="Taller Central Guayabal">Taller Central Guayabal (Banco Ensayos)</option>
-                <option value="Vehículo Cuadrilla Móvil">Vehículo Cuadrilla Móvil STC</option>
-                <option value="Bodega en Sitio Proyecto">Bodega en Sitio de Obra / Proyecto</option>
-              </select>
+                onChange={(val) => setQuickEntryWarehouse(val)}
+                options={[
+                  { value: 'Almacén Central Medellín', label: 'Almacén Central Medellín (Sede Poblado)' },
+                  { value: 'Taller Central Guayabal', label: 'Taller Central Guayabal (Banco Ensayos)' },
+                  { value: 'Vehículo Cuadrilla Móvil', label: 'Vehículo Cuadrilla Móvil STC' },
+                  { value: 'Bodega en Sitio Proyecto', label: 'Bodega en Sitio de Obra / Proyecto' },
+                ]}
+                allowCreate={false}
+              />
             </div>
 
             <div>
