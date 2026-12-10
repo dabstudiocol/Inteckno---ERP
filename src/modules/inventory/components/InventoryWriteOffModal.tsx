@@ -19,6 +19,7 @@ import {
 } from '../../../types';
 import { useErp, ensureProjectItems } from '../../../core/storage/erpStore';
 import { formatCOP } from '../../../core/services/trmService';
+import { uploadInventoryDocument } from '../../../core/services/bloqueB2Repositories';
 import { CreatableSelect } from '../../../components/common/CreatableSelect';
 import { UniversalModuleConfigModal } from '../../../components/common/UniversalModuleConfigModal';
 
@@ -373,7 +374,7 @@ export const InventoryWriteOffModal: React.FC<InventoryWriteOffModalProps> = ({
 
           {/* Justificación Detallada */}
           <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">
+            <label className="block text-xs font-bold text-slate-300 mb-1">
               Justificación Técnica Detallada:
             </label>
             <textarea
@@ -381,9 +382,34 @@ export const InventoryWriteOffModal: React.FC<InventoryWriteOffModalProps> = ({
               onChange={(e) => setDescripcion(e.target.value)}
               rows={3}
               placeholder="Explica la causa técnica (ej. tramo final de carrete no empalmable según norma UNE EN 12927, producto con fecha vencida en inspección mensual HSEQ, etc.)..."
-              className="w-full p-2.5   rounded-xl text-xs bg-[#1E222B] focus:outline-hidden focus:ring-2 focus:ring-[#00668F]"
+              className="w-full p-2.5 rounded-xl text-xs bg-[#262B38] text-white outline-none"
               required
             />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-300 mb-1">
+              Evidencia Fotográfica o Acta PDF (Opcional)
+            </label>
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="px-3 py-1.5 rounded-xl bg-[#262B38] hover:bg-[#323846] text-[#38BDF8] text-xs font-bold cursor-pointer">
+                <span>{(window as any).__pendingWriteOffFile ? `Listo: ${(window as any).__pendingWriteOffFile.name}` : 'Seleccionar PDF / Foto'}</span>
+                <input
+                  type="file"
+                  accept=".pdf,.png,.jpg,.jpeg,.webp"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) {
+                      (window as any).__pendingWriteOffFile = f;
+                      void uploadInventoryDocument(`bajas/${activeProduct?.id || 'general'}`, f).then((res) => {
+                        setDescripcion((prev) => (prev.includes(res.urlArchivo) ? prev : `${prev}\nSoporte: ${res.urlArchivo}`.trim()));
+                      });
+                    }
+                  }}
+                />
+              </label>
+            </div>
           </div>
 
           {/* PIE DE FORMULARIO */}
