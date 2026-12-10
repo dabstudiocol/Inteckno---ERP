@@ -9,6 +9,8 @@ interface ClearInventoryModalProps {
   hasActiveStockBalances?: boolean;
   hasInTransitTransfers?: boolean;
   hasOpenRemissions?: boolean;
+  openRemissions?: Array<{ id: string; remissionNumber?: string; projectCode?: string; departureDate?: string }>;
+  onGoToReturns?: () => void;
   onConfirmClear: () => Promise<void> | void;
 }
 
@@ -20,6 +22,8 @@ export const ClearInventoryModal: React.FC<ClearInventoryModalProps> = ({
   hasActiveStockBalances = false,
   hasInTransitTransfers = false,
   hasOpenRemissions = false,
+  openRemissions = [],
+  onGoToReturns,
   onConfirmClear,
 }) => {
   const [confirmationPhrase, setConfirmationPhrase] = useState('');
@@ -141,6 +145,33 @@ export const ClearInventoryModal: React.FC<ClearInventoryModalProps> = ({
                   <li key={msg}>{msg}</li>
                 ))}
               </ul>
+              {hasOpenRemissions && openRemissions.length > 0 && (
+                <div className="pt-2 space-y-1.5">
+                  <span className="font-bold block text-rose-900">
+                    Remisiones abiertas bloqueantes ({openRemissions.length}):
+                  </span>
+                  <ul className="space-y-1 max-h-24 overflow-y-auto text-[11px] font-mono">
+                    {openRemissions.map((rem) => (
+                      <li key={rem.id} className="px-2 py-1 rounded bg-[#161920] text-[#F8FAFC] flex justify-between">
+                        <span>{rem.remissionNumber || rem.id} — {rem.projectCode || 'Sin proyecto'}</span>
+                        <span className="text-[#94A3B8]">{rem.departureDate || ''}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  {onGoToReturns && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onGoToReturns();
+                      }}
+                      className="mt-1 px-3 py-1.5 rounded-xl bg-[#F97316] hover:bg-[#F97316]/90 text-white text-xs font-bold cursor-pointer"
+                    >
+                      Ir a Reingresos para Cerrar Remisiones
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           )}
 

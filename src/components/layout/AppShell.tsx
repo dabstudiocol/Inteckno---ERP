@@ -1075,22 +1075,18 @@ export const AppShell: React.FC<AppShellProps> = ({
               </button>
             </div>
 
-            {/* Botón Universal Configuración del Módulo Activo */}
-            <button
-              type="button"
-              onClick={() => {
-                if (activeModuleId === 'inventario') {
-                  navigateWithContext('inventario', 'settings', {});
-                } else {
-                  setIsModuleConfigOpen(true);
-                }
-              }}
-              title={`Configurar opciones desplegables y catálogos de ${activeTitle}`}
-              className="hidden sm:flex items-center gap-2 h-9 px-3.5 rounded-full bg-[#262930] hover:bg-[#31353F] text-[#F3F4F6] text-xs font-semibold transition-all active:scale-95 cursor-pointer group"
-            >
-              <Settings size={14} className="group-hover:rotate-90 transition-transform duration-500 shrink-0 text-[#9CA3AF]" />
-              <span className="hidden sm:inline">Configurar Módulo</span>
-            </button>
+            {/* Botón Universal Configuración del Módulo Activo (oculto en Inventario donde existe panel unificado) */}
+            {activeModuleId !== 'inventario' && (
+              <button
+                type="button"
+                onClick={() => setIsModuleConfigOpen(true)}
+                title={`Configurar opciones desplegables y catálogos de ${activeTitle}`}
+                className="hidden sm:flex items-center gap-2 h-9 px-3.5 rounded-full bg-[#262930] hover:bg-[#31353F] text-[#F3F4F6] text-xs font-semibold transition-all active:scale-95 cursor-pointer group"
+              >
+                <Settings size={14} className="group-hover:rotate-90 transition-transform duration-500 shrink-0 text-[#9CA3AF]" />
+                <span className="hidden sm:inline">Configurar Módulo</span>
+              </button>
+            )}
 
             {/* Buscador Spotlight */}
             <button

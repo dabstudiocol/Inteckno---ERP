@@ -340,7 +340,9 @@ export const Sprint14LogisticsPanel: React.FC<{ onOpenSettings?: () => void }> =
               {warehouses.map((w) => (
                 <div key={w.id} className="p-2.5 rounded-xl bg-[#161920] text-xs flex justify-between">
                   <span className="font-bold text-[#F8FAFC]">{w.code} — {w.name}</span>
-                  <span className="px-2 py-0.5 rounded-full bg-[#262B38] text-[#94A3B8] font-bold text-[10px]">{w.type || 'Bodega'}</span>
+                  <span className="px-2 py-0.5 rounded-full bg-[#262B38] text-[#94A3B8] font-bold text-[10px]">
+                    {(w as any).tipo || (w as any).categoria || (w as any).clasificacion || w.type || 'Bodega'}
+                  </span>
                 </div>
               ))}
             </div>
@@ -372,8 +374,14 @@ export const Sprint14LogisticsPanel: React.FC<{ onOpenSettings?: () => void }> =
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#94A3B8] mb-1">SKU / Ítem</label>
-                <input value={trSku} placeholder="SKU / Ítem" onChange={(e) => setTrSku(e.target.value)} className="w-full px-2 py-1.5 rounded-xl bg-[#161920] text-[#F8FAFC] text-xs" />
+                <CreatableSelect
+                  label="Producto / SKU"
+                  value={trSku}
+                  onChange={(val) => setTrSku(val)}
+                  options={products.map((p) => ({ value: p.sku, label: `${p.sku} — ${p.name}` }))}
+                  placeholder="Seleccionar artículo..."
+                  allowCreate={false}
+                />
               </div>
               <div className="flex gap-1 items-end">
                 <div className="flex-1">

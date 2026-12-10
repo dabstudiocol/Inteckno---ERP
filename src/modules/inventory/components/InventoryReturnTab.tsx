@@ -2,6 +2,7 @@ import React from 'react';
 import { Barcode, PenTool, CheckCircle2 } from 'lucide-react';
 import { DispatchRemission, RemissionItem } from '../../../types';
 import { CreatableSelect } from '../../../components/common/CreatableSelect';
+import { formatCOP } from '../../../core/services/trmService';
 
 interface InventoryReturnTabProps {
   remissions: DispatchRemission[];
@@ -143,7 +144,7 @@ export const InventoryReturnTab: React.FC<InventoryReturnTabProps> = ({
               };
               const qtyReturned = Math.min(item.qtyDispatched, Math.max(0, Number(itemState.qtyReturned) || 0));
               const qtyConsumed = Math.max(0, item.qtyDispatched - qtyReturned);
-              const costUSD = qtyConsumed * item.unitCostUSD;
+              const costCOP = qtyConsumed * (item.unitCostCOP || 0);
 
               return (
                 <div key={item.id} className="bg-[#1E222B] p-4 rounded-2xl shadow-xs space-y-3">
@@ -219,7 +220,7 @@ export const InventoryReturnTab: React.FC<InventoryReturnTabProps> = ({
 
                     <div className="flex items-center justify-between sm:justify-end gap-2 pt-1 sm:pt-0">
                       <span className="text-[10px] text-slate-400 font-medium">Costo Imputable:</span>
-                      <span className="text-xs font-black font-mono text-[#F8FAFC]">${costUSD.toLocaleString()} USD</span>
+                      <span className="text-xs font-black font-mono text-[#F8FAFC]">{formatCOP(costCOP)}</span>
                     </div>
                   </div>
                 </div>
@@ -260,7 +261,7 @@ export const InventoryReturnTab: React.FC<InventoryReturnTabProps> = ({
                     };
                     const qtyReturned = Math.min(item.qtyDispatched, Math.max(0, Number(itemState.qtyReturned) || 0));
                     const qtyConsumed = Math.max(0, item.qtyDispatched - qtyReturned);
-                    const costUSD = qtyConsumed * item.unitCostUSD;
+                    const costCOP = qtyConsumed * (item.unitCostCOP || 0);
 
                     return (
                       <div key={item.id} className="grid grid-cols-12 gap-2 p-3 items-center hover:bg-[#161920]/50">
@@ -303,8 +304,8 @@ export const InventoryReturnTab: React.FC<InventoryReturnTabProps> = ({
                           </span>
                         </div>
 
-                        <div className="col-span-2 text-right font-mono font-black text-gray-900">
-                          ${costUSD.toLocaleString()} USD
+                        <div className="col-span-2 text-right font-mono font-black text-[#F8FAFC]">
+                          {formatCOP(costCOP)}
                         </div>
 
                         <div className="col-span-2 text-center space-y-1">
@@ -337,25 +338,6 @@ export const InventoryReturnTab: React.FC<InventoryReturnTabProps> = ({
         </div>
 
         <div>
-          <CreatableSelect
-            label="Estado Físico del Material Reingresado"
-            value={
-              returnNotes.match(/\[Estado Físico: ([^\]]+)\]/)?.[1] ||
-              'Bueno - Disponible en Bodega'
-            }
-            onChange={(estado) => {
-              const clean = returnNotes.replace(/\[Estado Físico: [^\]]+\]\s*/g, '').trim();
-              setReturnNotes(`[Estado Físico: ${estado || 'Bueno - Disponible en Bodega'}]${clean ? ` ${clean}` : ''}`);
-            }}
-            options={[
-              'Bueno - Disponible en Bodega',
-              'Requiere Mantenimiento',
-              'Dañado - Para Baja',
-            ]}
-            allowCreate={false}
-            className="mb-3"
-          />
-
           <label className="block font-bold text-[#94A3B8] mb-1">
             Observaciones de Reingreso y Recepción en Bodega
           </label>

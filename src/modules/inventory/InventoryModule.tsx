@@ -111,7 +111,7 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
   const collaboratorsList = useMemo(() => {
     const map = new Map<string, { id: string; name: string; role: string }>();
     users.forEach((u) => {
-      map.set(u.id, { id: u.id, name: u.name, role: u.roleLabel || u.department || 'Colaborador ITK' });
+      map.set(u.id, { id: u.id, name: u.name, role: u.roleLabel || u.department || 'Sin cargo' });
     });
     employees.forEach((emp) => {
       if (!map.has(emp.id)) {

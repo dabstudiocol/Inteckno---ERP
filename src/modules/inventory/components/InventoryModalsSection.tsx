@@ -282,6 +282,8 @@ export const InventoryModalsSection: React.FC<InventoryModalsSectionProps> = ({
       hasActiveStockBalances={hasActiveStockBalances}
       hasInTransitTransfers={hasInTransitTransfers}
       hasOpenRemissions={hasOpenRemissions}
+      openRemissions={remissions.filter((r) => r.status === 'en_campo' || r.status === 'retornado_parcial')}
+      onGoToReturns={() => setActiveTab('return')}
       onConfirmClear={handleConfirmClear}
     />
 
