@@ -46,14 +46,33 @@ export const Sprint14LogisticsPanel: React.FC<{ onOpenSettings?: () => void }> =
   // Bodegas y Traslados (Firestore en tiempo real)
   const [firestoreWarehouses, setFirestoreWarehouses] = useState<Warehouse[]>([]);
   const warehouses = React.useMemo(() => {
+    const WAREHOUSE_TYPE_BY_CODE: Record<string, string> = {
+      'BOD-MED-01': 'Central',
+      'TAL-GBL-02': 'Taller',
+      'BOD-METRO-03': 'Obra',
+      'BOD-BOL-04': 'Internacional',
+      'BOD-RD-05': 'Internacional',
+      'BOD-MOV-06': 'Móvil',
+    };
     const map = new Map<string, any>();
     catalogWarehouses.forEach((cw: any) => {
       const code = cw.value || cw.code || cw.id;
-      map.set(code, { id: code, code, name: cw.label || cw.name || code, type: 'Central' });
+      map.set(code, {
+        id: code,
+        code,
+        name: cw.label || cw.name || code,
+        type: cw.tipo || cw.type || WAREHOUSE_TYPE_BY_CODE[code] || 'Bodega',
+      });
     });
     firestoreWarehouses.forEach((fw: any) => {
       const code = fw.code || fw.id;
-      map.set(code, { ...map.get(code), ...fw, code });
+      const existing = map.get(code) || {};
+      map.set(code, {
+        ...existing,
+        ...fw,
+        code,
+        type: fw.tipo || fw.type || existing.type || WAREHOUSE_TYPE_BY_CODE[code] || 'Bodega',
+      });
     });
     return Array.from(map.values());
   }, [catalogWarehouses, firestoreWarehouses]);

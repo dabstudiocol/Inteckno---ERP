@@ -34,7 +34,6 @@ export const ClearInventoryModal: React.FC<ClearInventoryModalProps> = ({
 
   const blockers: string[] = [];
   if (!isAuthorizedRole) blockers.push('Solo el Administrador de Sistemas o Gerencia General puede vaciar el inventario.');
-  if (hasActiveStockBalances) blockers.push('Existen saldos de inventario activos (stock_balances > 0) en bodegas.');
   if (hasInTransitTransfers) blockers.push('Existen traslados entre bodegas en tránsito (traslados_bodega).');
   if (hasOpenRemissions) blockers.push('Existen remisiones de despacho abiertas en campo o retorno parcial.');
 

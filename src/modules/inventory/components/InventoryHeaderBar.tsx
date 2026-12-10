@@ -42,7 +42,10 @@ export const InventoryHeaderBar: React.FC<InventoryHeaderBarProps> = ({
   onOpenSettings,
 }) => {
   const activeFieldCount = remissions.filter(
-    (r) => r.status === 'en_campo' || r.status === 'retornado_parcial'
+    (r) =>
+      (r.status === 'en_campo' || r.status === 'retornado_parcial') &&
+      (r as any).estado !== 'cerrada' &&
+      !(r as any).reingresoCompletado
   ).length;
 
   const tabs: Array<{ id: InventoryHeaderBarProps['activeTab']; label: string; icon: React.ReactNode }> = [

@@ -78,7 +78,16 @@ export const InventoryReturnTab: React.FC<InventoryReturnTabProps> = ({
             );
             if (match) setSelectedReturnRemissionId(match.id);
           }}
-          options={remissions.map((r) => ({
+          options={remissions
+            .filter(
+              (r) =>
+                r.status !== 'retornado_total' &&
+                (r as any).estado !== 'cerrada' &&
+                (r as any).estado !== 'reingresada' &&
+                (r as any).estado !== 'liquidada' &&
+                !(r as any).reingresoCompletado
+            )
+            .map((r) => ({
             id: r.id,
             name: `${r.remissionNumber} — ${r.projectName} (${r.responsibleTechnicianName} | Salida: ${r.departureDate} | Estado: ${r.status})`,
             code: r.remissionNumber,
@@ -403,7 +412,74 @@ export const InventoryReturnTab: React.FC<InventoryReturnTabProps> = ({
         </div>
       </form>
     ) : (
-      <p className="text-xs text-gray-400 py-6 text-center">No hay remisiones seleccionadas.</p>
+      <p className="text-xs text-[#94A3B8] py-6 text-center">No hay remisiones seleccionadas.</p>
     )}
+
+    {/* Historial de Reingresos y Liquidaciones Cerradas */}
+    <div className="pt-4 space-y-2.5">
+      <h4 className="text-sm font-bold text-[#F8FAFC]">
+        Historial de Reingresos y Liquidaciones Cerradas
+      </h4>
+      <div className="overflow-x-auto rounded-xl bg-[#161920]">
+        <table className="w-full text-left text-xs">
+          <thead className="bg-[#262B38] text-[#94A3B8] font-bold text-[11px]">
+            <tr>
+              <th className="p-2.5">ACTA REINGRESO</th>
+              <th className="p-2.5">REMISIÓN ORIGEN</th>
+              <th className="p-2.5">PROYECTO / OBRA</th>
+              <th className="p-2.5">ENCARGADO QUE RECIBE</th>
+              <th className="p-2.5">FECHA CIERRE</th>
+              <th className="p-2.5 text-right">COSTO IMPUTADO ($ COP)</th>
+              <th className="p-2.5 text-center">ESTADO</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[#262B38] text-[#F8FAFC]">
+            {remissions.filter(
+              (r) =>
+                r.status === 'retornado_total' ||
+                r.status === 'retornado_parcial' ||
+                (r as any).estado === 'cerrada' ||
+                (r as any).reingresoCompletado
+            ).length === 0 ? (
+              <tr>
+                <td colSpan={7} className="p-4 text-center text-[#94A3B8]">
+                  Sin reingresos cerrados registrados aún.
+                </td>
+              </tr>
+            ) : (
+              remissions
+                .filter(
+                  (r) =>
+                    r.status === 'retornado_total' ||
+                    r.status === 'retornado_parcial' ||
+                    (r as any).estado === 'cerrada' ||
+                    (r as any).reingresoCompletado
+                )
+                .map((rem) => (
+                  <tr key={rem.id} className="bg-[#1E222B] hover:bg-[#262B38]">
+                    <td className="p-2.5 font-mono font-bold text-[#0284C7]">
+                      {rem.returnRemissionNumber || (rem as any).numeroActaReingreso || `REM-IN-${rem.id.slice(-4)}`}
+                    </td>
+                    <td className="p-2.5 font-mono">{rem.remissionNumber}</td>
+                    <td className="p-2.5">{rem.projectCode} — {rem.projectName}</td>
+                    <td className="p-2.5">{rem.returnSignerName || rem.responsibleTechnicianName}</td>
+                    <td className="p-2.5 font-mono text-[#94A3B8]">
+                      {rem.actualReturnDate || (rem as any).fechaCierre?.slice(0, 10) || rem.departureDate}
+                    </td>
+                    <td className="p-2.5 text-right font-mono font-bold text-[#F97316]">
+                      {formatCOP(Number(rem.totalConsumedValueUSD || 0))}
+                    </td>
+                    <td className="p-2.5 text-center">
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 text-[10px] font-bold">
+                        Cerrada / Liquidada
+                      </span>
+                    </td>
+                  </tr>
+                ))
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
   </div>
 );
