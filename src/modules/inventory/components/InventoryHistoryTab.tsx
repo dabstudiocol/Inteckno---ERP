@@ -1,6 +1,9 @@
-import React from 'react';
-import { ArrowRight, ShieldCheck } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ArrowRight, Download, ShieldCheck } from 'lucide-react';
 import { DispatchRemission } from '../../../types';
+import { subscribeGranularCollection } from '../../../core/services/bloqueB2Repositories';
+import { COLECCIONES_V3 } from '../../../core/services/spanishSchemaV3';
+import { formatCOP } from '../../../core/services/trmService';
 
 interface InventoryHistoryTabProps {
   remissions: DispatchRemission[];
@@ -12,14 +15,105 @@ export const InventoryHistoryTab: React.FC<InventoryHistoryTabProps> = ({
   remissions,
   onSelectRemission,
   navigateWithContext,
-}) => (
-  <div className="bg-[#1E222B] rounded-xl p-3.5 sm:p-5 space-y-3.5">
-    <div className="flex items-center justify-between pb-2  ">
+}) => {
+  const [kardexRows, setKardexRows] = useState<any[]>([]);
+  const [kardexSearch, setKardexSearch] = useState('');
+  const [kardexWarehouse, setKardexWarehouse] = useState('');
+  const [kardexType, setKardexType] = useState('');
+  const [kardexFrom, setKardexFrom] = useState('');
+  const [kardexTo, setKardexTo] = useState('');
+
+  useEffect(() => {
+    const unsub = subscribeGranularCollection<any>(COLECCIONES_V3.movimientosKardex, (rows) => {
+      const sorted = [...rows].sort((a, b) =>
+        String(b.fecha || b.createdAt || '').localeCompare(String(a.fecha || a.createdAt || ''))
+      );
+      setKardexRows(sorted);
+    });
+    return () => unsub();
+  }, []);
+
+  const filteredKardex = useMemo(() => {
+    return kardexRows.filter((row) => {
+      const fecha = String(row.fecha || row.createdAt || '').slice(0, 10);
+      const q = kardexSearch.trim().toLowerCase();
+      const matchQuery =
+        !q ||
+        String(row.productoNombre || row.productName || '').toLowerCase().includes(q) ||
+        String(row.sku || row.productSku || '').toLowerCase().includes(q) ||
+        String(row.documentoOrigen || row.documentRef || '').toLowerCase().includes(q);
+      const matchWh = !kardexWarehouse || String(row.bodegaId || row.warehouseId || '') === kardexWarehouse;
+      const matchType = !kardexType || String(row.tipoMovimiento || row.type || '') === kardexType;
+      const matchFrom = !kardexFrom || (fecha && fecha >= kardexFrom);
+      const matchTo = !kardexTo || (fecha && fecha <= kardexTo);
+      return matchQuery && matchWh && matchType && matchFrom && matchTo;
+    });
+  }, [kardexRows, kardexSearch, kardexWarehouse, kardexType, kardexFrom, kardexTo]);
+
+  const warehouseOptions = useMemo(
+    () => Array.from(new Set(kardexRows.map((r) => String(r.bodegaId || r.warehouseId || '')).filter(Boolean))),
+    [kardexRows]
+  );
+
+  const movementTypes = useMemo(
+    () => Array.from(new Set(kardexRows.map((r) => String(r.tipoMovimiento || r.type || '')).filter(Boolean))),
+    [kardexRows]
+  );
+
+  const handleExportCsv = () => {
+    const headers = [
+      'Fecha',
+      'Documento Origen',
+      'Bodega',
+      'Movimiento',
+      'Producto / SKU',
+      'Entrada Cant',
+      'Entrada Valor COP',
+      'Salida Cant',
+      'Salida Valor COP',
+      'Saldo Cant',
+      'Costo Promedio COP',
+      'Saldo Valor COP',
+    ];
+    const lines = filteredKardex.map((r) => {
+      const qty = Number(r.cantidad ?? r.delta ?? 0);
+      const val = Number(r.costoTotalCOP ?? Math.abs(qty) * Number(r.costoUnitarioCOP || 0));
+      const isIn = qty >= 0;
+      return [
+        String(r.fecha || r.createdAt || '').slice(0, 10),
+        r.documentoOrigen || r.documentRef || r.id,
+        r.bodegaId || r.warehouseId || 'BOD-01',
+        r.tipoMovimiento || r.type || 'ajuste',
+        `${r.sku || r.productSku || ''} ${r.productoNombre || r.productName || ''}`.trim(),
+        isIn ? Math.abs(qty) : 0,
+        isIn ? val : 0,
+        !isIn ? Math.abs(qty) : 0,
+        !isIn ? val : 0,
+        Number(r.saldoCantidad ?? r.newStock ?? 0),
+        Number(r.saldoCostoPromedioCOP ?? r.costoUnitarioCOP ?? 0),
+        Number(r.saldoValorTotalCOP ?? 0),
+      ]
+        .map((c) => `"${String(c).replace(/"/g, '""')}"`)
+        .join(',');
+    });
+    const csv = [headers.join(','), ...lines].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `kardex_nic2_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+  <div className="bg-[#1E222B] rounded-xl p-3.5 sm:p-5 space-y-5">
+    <div className="flex items-center justify-between pb-2">
       <div>
-        <h3 className="text-lg font-bold text-gray-900">
+        <h3 className="text-lg font-bold text-[#F8FAFC]">
           Historial de Remisiones y Custodia en Terreno
         </h3>
-        <p className="text-xs text-gray-500">
+        <p className="text-xs text-[#94A3B8]">
           Trazabilidad completa de responsables, fechas de despacho, reingresos y costos liquidados.
         </p>
       </div>
@@ -203,5 +297,144 @@ export const InventoryHistoryTab: React.FC<InventoryHistoryTabProps> = ({
         </table>
       </div>
     </div>
+
+    {/* Kardex Histórico Valorizado NIIF NIC 2 */}
+    <div className="pt-4 space-y-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h3 className="text-base font-bold text-[#F8FAFC]">
+            Kardex Histórico Valorizado (NIIF NIC 2)
+          </h3>
+          <p className="text-xs text-[#94A3B8]">
+            Movimientos por bodega, costo promedio ponderado y saldos valorizados en tiempo real.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={handleExportCsv}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0284C7] hover:bg-[#0284C7]/90 text-white text-xs font-bold cursor-pointer self-start sm:self-auto"
+        >
+          <Download size={13} /> Exportar CSV
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 text-xs">
+        <div>
+          <label className="block text-[11px] font-bold text-[#94A3B8] mb-1">Producto / Documento</label>
+          <input
+            type="text"
+            value={kardexSearch}
+            onChange={(e) => setKardexSearch(e.target.value)}
+            placeholder="SKU, nombre o documento..."
+            className="w-full px-3 py-2 rounded-xl bg-[#161920] text-[#F8FAFC] placeholder-[#94A3B8]/60"
+          />
+        </div>
+        <div>
+          <label className="block text-[11px] font-bold text-[#94A3B8] mb-1">Bodega</label>
+          <select
+            value={kardexWarehouse}
+            onChange={(e) => setKardexWarehouse(e.target.value)}
+            className="w-full px-3 py-2 rounded-xl bg-[#161920] text-[#F8FAFC]"
+          >
+            <option value="">Todas las bodegas</option>
+            {warehouseOptions.map((wh) => (
+              <option key={wh} value={wh}>{wh}</option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className="block text-[11px] font-bold text-[#94A3B8] mb-1">Tipo de Movimiento</label>
+          <select
+            value={kardexType}
+            onChange={(e) => setKardexType(e.target.value)}
+            className="w-full px-3 py-2 rounded-xl bg-[#161920] text-[#F8FAFC]"
+          >
+            <option value="">Todos los tipos</option>
+            {movementTypes.map((mt) => (
+              <option key={mt} value={mt}>{mt}</option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className="block text-[11px] font-bold text-[#94A3B8] mb-1">Desde</label>
+          <input
+            type="date"
+            value={kardexFrom}
+            onChange={(e) => setKardexFrom(e.target.value)}
+            className="w-full px-3 py-2 rounded-xl bg-[#161920] text-[#F8FAFC]"
+          />
+        </div>
+        <div>
+          <label className="block text-[11px] font-bold text-[#94A3B8] mb-1">Hasta</label>
+          <input
+            type="date"
+            value={kardexTo}
+            onChange={(e) => setKardexTo(e.target.value)}
+            className="w-full px-3 py-2 rounded-xl bg-[#161920] text-[#F8FAFC]"
+          />
+        </div>
+      </div>
+
+      <div className="overflow-x-auto rounded-xl bg-[#161920]">
+        <table className="w-full text-left text-xs">
+          <thead className="bg-[#262B38] text-[#F8FAFC] font-bold text-[11px]">
+            <tr>
+              <th className="p-2.5">Fecha</th>
+              <th className="p-2.5">Documento Origen</th>
+              <th className="p-2.5">Bodega</th>
+              <th className="p-2.5">Movimiento</th>
+              <th className="p-2.5 text-right">Entrada (Cant / $)</th>
+              <th className="p-2.5 text-right">Salida (Cant / $)</th>
+              <th className="p-2.5 text-right">Saldo Cant.</th>
+              <th className="p-2.5 text-right">Costo Promedio ($)</th>
+              <th className="p-2.5 text-right">Saldo Valor ($)</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[#262B38] text-[#F8FAFC]">
+            {filteredKardex.length === 0 ? (
+              <tr>
+                <td colSpan={9} className="p-4 text-center text-[#94A3B8]">
+                  Sin movimientos registrados en Kardex para los filtros seleccionados.
+                </td>
+              </tr>
+            ) : (
+              filteredKardex.slice(0, 100).map((row) => {
+                const qty = Number(row.cantidad ?? row.delta ?? 0);
+                const val = Number(row.costoTotalCOP ?? Math.abs(qty) * Number(row.costoUnitarioCOP || 0));
+                const isIn = qty >= 0;
+                return (
+                  <tr key={row.id} className="hover:bg-[#262B38]/60">
+                    <td className="p-2.5 font-mono text-[#94A3B8]">
+                      {String(row.fecha || row.createdAt || '').slice(0, 10)}
+                    </td>
+                    <td className="p-2.5 font-mono text-[#0284C7]">
+                      {row.documentoOrigen || row.documentRef || row.id}
+                    </td>
+                    <td className="p-2.5">{row.bodegaId || row.warehouseId || 'BOD-01'}</td>
+                    <td className="p-2.5">{row.tipoMovimiento || row.type || 'ajuste'}</td>
+                    <td className="p-2.5 text-right font-mono text-emerald-400">
+                      {isIn ? `${Math.abs(qty)} / ${formatCOP(val)}` : '—'}
+                    </td>
+                    <td className="p-2.5 text-right font-mono text-rose-400">
+                      {!isIn ? `${Math.abs(qty)} / ${formatCOP(val)}` : '—'}
+                    </td>
+                    <td className="p-2.5 text-right font-mono font-bold">
+                      {Number(row.saldoCantidad ?? row.newStock ?? 0)}
+                    </td>
+                    <td className="p-2.5 text-right font-mono">
+                      {formatCOP(Number(row.saldoCostoPromedioCOP ?? row.costoUnitarioCOP ?? 0))}
+                    </td>
+                    <td className="p-2.5 text-right font-mono font-bold text-[#F97316]">
+                      {formatCOP(Number(row.saldoValorTotalCOP ?? 0))}
+                    </td>
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
   </div>
-);
+  );
+};
