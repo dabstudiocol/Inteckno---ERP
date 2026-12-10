@@ -17,6 +17,7 @@ export const InventoryHistoryTab: React.FC<InventoryHistoryTabProps> = ({
   navigateWithContext,
 }) => {
   const [kardexRows, setKardexRows] = useState<any[]>([]);
+  const [warehouses, setWarehouses] = useState<any[]>([]);
   const [kardexSearch, setKardexSearch] = useState('');
   const [kardexWarehouse, setKardexWarehouse] = useState('');
   const [kardexType, setKardexType] = useState('');
@@ -30,7 +31,11 @@ export const InventoryHistoryTab: React.FC<InventoryHistoryTabProps> = ({
       );
       setKardexRows(sorted);
     });
-    return () => unsub();
+    const unsubWh = subscribeGranularCollection<any>(COLECCIONES_V3.bodegas, setWarehouses);
+    return () => {
+      unsub();
+      unsubWh();
+    };
   }, []);
 
   const filteredKardex = useMemo(() => {
@@ -42,7 +47,10 @@ export const InventoryHistoryTab: React.FC<InventoryHistoryTabProps> = ({
         String(row.productoNombre || row.productName || '').toLowerCase().includes(q) ||
         String(row.sku || row.productSku || '').toLowerCase().includes(q) ||
         String(row.documentoOrigen || row.documentRef || '').toLowerCase().includes(q);
-      const matchWh = !kardexWarehouse || String(row.bodegaId || row.warehouseId || '') === kardexWarehouse;
+      const matchWh =
+        !kardexWarehouse ||
+        String(row.bodegaId || row.warehouseId || '') === kardexWarehouse ||
+        String(row.bodegaNombre || '') === kardexWarehouse;
       const matchType = !kardexType || String(row.tipoMovimiento || row.type || '') === kardexType;
       const matchFrom = !kardexFrom || (fecha && fecha >= kardexFrom);
       const matchTo = !kardexTo || (fecha && fecha <= kardexTo);
@@ -50,10 +58,11 @@ export const InventoryHistoryTab: React.FC<InventoryHistoryTabProps> = ({
     });
   }, [kardexRows, kardexSearch, kardexWarehouse, kardexType, kardexFrom, kardexTo]);
 
-  const warehouseOptions = useMemo(
-    () => Array.from(new Set(kardexRows.map((r) => String(r.bodegaId || r.warehouseId || '')).filter(Boolean))),
-    [kardexRows]
-  );
+  const warehouseOptions = useMemo(() => {
+    const fromKardex = kardexRows.map((r) => String(r.bodegaId || r.warehouseId || '')).filter(Boolean);
+    const fromBodegas = warehouses.map((w) => String(w.code || w.id || '')).filter(Boolean);
+    return Array.from(new Set([...fromBodegas, ...fromKardex]));
+  }, [kardexRows, warehouses]);
 
   const movementTypes = useMemo(
     () => Array.from(new Set(kardexRows.map((r) => String(r.tipoMovimiento || r.type || '')).filter(Boolean))),

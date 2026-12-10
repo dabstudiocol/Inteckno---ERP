@@ -319,10 +319,10 @@ export const InventoryReturnTab: React.FC<InventoryReturnTabProps> = ({
                             }}
                             className="w-full h-9 px-2 text-xs rounded-lg bg-[#262B38]   font-semibold text-[#F8FAFC] focus:bg-[#1E222B] focus:] focus:outline-none"
                           >
-                            <option value="bueno">✓ Buen Estado (Reintegro Stock)</option>
-                            <option value="regular">⚠️ Requiere Mantenimiento</option>
-                            <option value="danado">❌ Dañado (Enviar a Bajas/Mermas)</option>
-                            <option value="consumido">📦 Consumido en Obra</option>
+                            <option value="bueno">Buen Estado (Reintegro Stock)</option>
+                            <option value="regular">Requiere Mantenimiento</option>
+                            <option value="danado">Dañado (Enviar a Bajas/Mermas)</option>
+                            <option value="consumido">Consumido en Obra</option>
                           </select>
                         </div>
                       </div>
