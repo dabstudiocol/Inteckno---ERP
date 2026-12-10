@@ -59,6 +59,7 @@ interface InventoryCatalogTabProps {
   onOpenEdit: (p: Product) => void;
   onRequestDelete: (p: Product) => void;
   onQuickDispatch: (p: Product) => void;
+  onRequestReplenishment?: (p: Product) => void;
   updateProductStockDirect: (id: string, stock: number) => void;
 }
 
@@ -97,6 +98,7 @@ export const InventoryCatalogTab: React.FC<InventoryCatalogTabProps> = ({
   onOpenEdit,
   onRequestDelete,
   onQuickDispatch,
+  onRequestReplenishment,
   updateProductStockDirect,
 }) => {
   const [saldosBodega, setSaldosBodega] = useState<any[]>([]);
@@ -394,6 +396,7 @@ export const InventoryCatalogTab: React.FC<InventoryCatalogTabProps> = ({
         onOpenQr={onOpenQr}
         onOpenEdit={onOpenEdit}
         onQuickDispatch={onQuickDispatch}
+        onRequestReplenishment={onRequestReplenishment}
       />
 
       {showSaldosPanel && (

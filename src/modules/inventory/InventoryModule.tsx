@@ -350,6 +350,17 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
           }}
           onOpenEdit={handleOpenEditProduct}
           onRequestDelete={setProductToDelete}
+          onRequestReplenishment={(p) => {
+            const avail = p.availableStock ?? ((p.realStock ?? 0) - (p.reservedStock ?? 0));
+            const maxStock = (p as any).maxStock || (p.minStock || 1) * 2;
+            navigateWithContext('requisiciones', 'create', {
+              productoId: p.id,
+              sku: p.sku,
+              nombre: p.name,
+              cantidadSugerida: Math.max(1, maxStock - avail),
+              bodegaId: p.locationName || 'BOD-01',
+            });
+          }}
           onQuickDispatch={(p) => {
             setDispatchItems([
               {

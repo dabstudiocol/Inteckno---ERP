@@ -335,7 +335,24 @@ export const InventoryReturnTab: React.FC<InventoryReturnTabProps> = ({
         </div>
 
         <div>
-          <label className="block font-bold text-gray-700 mb-1">
+          <label className="block text-[11px] font-bold text-[#94A3B8] mb-1">
+            Estado Físico del Material Reingresado
+          </label>
+          <select
+            defaultValue="Bueno - Disponible en Bodega"
+            onChange={(e) => {
+              const estado = e.target.value;
+              const clean = returnNotes.replace(/\[Estado Físico: [^\]]+\]\s*/g, '').trim();
+              setReturnNotes(`[Estado Físico: ${estado}]${clean ? ` ${clean}` : ''}`);
+            }}
+            className="w-full px-3 py-2 rounded-xl bg-[#161920] text-[#F8FAFC] mb-3"
+          >
+            <option value="Bueno - Disponible en Bodega">Bueno - Disponible en Bodega</option>
+            <option value="Requiere Mantenimiento">Requiere Mantenimiento</option>
+            <option value="Dañado - Para Baja">Dañado - Para Baja</option>
+          </select>
+
+          <label className="block font-bold text-[#94A3B8] mb-1">
             Observaciones de Reingreso y Recepción en Bodega
           </label>
           <textarea

@@ -165,6 +165,7 @@ interface InventoryCatalogTableProps {
   onOpenQr: (p: Product) => void;
   onOpenEdit: (p: Product) => void;
   onQuickDispatch: (p: Product) => void;
+  onRequestReplenishment?: (p: Product) => void;
 }
 
 export const InventoryCatalogTable: React.FC<InventoryCatalogTableProps> = ({
@@ -189,6 +190,7 @@ export const InventoryCatalogTable: React.FC<InventoryCatalogTableProps> = ({
   onOpenQr,
   onOpenEdit,
   onQuickDispatch,
+  onRequestReplenishment,
 }) => {
   const headerShared = {
     activeFilterCol,
@@ -358,6 +360,17 @@ export const InventoryCatalogTable: React.FC<InventoryCatalogTableProps> = ({
                     <button onClick={() => onQuickDispatch(p)} title="Despachar a frente de obra" className="p-1.5 rounded-lg text-gray-400 hover:text-emerald-700 hover:bg-emerald-50 transition-colors cursor-pointer">
                       <Truck size={14} />
                     </button>
+                    {onRequestReplenishment &&
+                      (p.availableStock ?? ((p.realStock ?? 0) - (p.reservedStock ?? 0))) <= (p.minStock || 0) && (
+                        <button
+                          type="button"
+                          onClick={() => onRequestReplenishment(p)}
+                          title="Solicitar Reposición (SOLPED)"
+                          className="px-2 py-1 rounded-lg bg-[#F97316] hover:bg-[#F97316]/90 text-white text-[10px] font-bold transition-colors cursor-pointer"
+                        >
+                          Solicitar Reposición (SOLPED)
+                        </button>
+                      )}
                   </div>
                 </td>
               </tr>
