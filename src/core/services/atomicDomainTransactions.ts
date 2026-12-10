@@ -677,7 +677,7 @@ export async function receivePurchaseOrderAtomic(
         );
       }
 
-      const kardexRef = doc(collection(db, 'erp_kardex'));
+      const kardexRef = doc(collection(db, 'movimientos_kardex'));
       tx.set(
         kardexRef,
         stripUndefinedDeep({
@@ -850,7 +850,7 @@ export async function reserveInventoryForProjectAtomic(params: {
     const now = new Date().toISOString();
     const nextReserved = reservedStock + params.quantity;
     const nextAvailable = Math.max(0, realStock - nextReserved);
-    const resRef = doc(collection(db, 'inventory_reservations'));
+    const resRef = doc(collection(db, 'reservas_inventario'));
 
     tx.set(
       prodRef,
@@ -907,7 +907,7 @@ export async function reserveInventoryForProjectAtomic(params: {
       })
     );
 
-    const kardexRef = doc(collection(db, 'erp_kardex'));
+    const kardexRef = doc(collection(db, 'movimientos_kardex'));
     tx.set(
       kardexRef,
       stripUndefinedDeep({
@@ -959,7 +959,7 @@ export async function releaseInventoryReservationAtomic(params: {
   }
 
   return runFirestoreTransaction('T4:releaseInventoryReservationAtomic', async (tx) => {
-    const resRef = doc(db, 'inventory_reservations', params.reservationId);
+    const resRef = doc(db, 'reservas_inventario', params.reservationId);
     const resSnap = await tx.get(resRef);
     if (!resSnap.exists()) {
       throw new Error(`Reserva ${params.reservationId} no encontrada.`);
@@ -1026,7 +1026,7 @@ export async function releaseInventoryReservationAtomic(params: {
       { merge: true }
     );
 
-    const kardexRef = doc(collection(db, 'erp_kardex'));
+    const kardexRef = doc(collection(db, 'movimientos_kardex'));
     tx.set(
       kardexRef,
       stripUndefinedDeep({
@@ -1665,7 +1665,7 @@ export async function deliverPpeAtomic(params: {
       })
     );
 
-    const kardexRef = doc(collection(db, 'erp_kardex'));
+    const kardexRef = doc(collection(db, 'movimientos_kardex'));
     tx.set(
       kardexRef,
       stripUndefinedDeep({

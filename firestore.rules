@@ -1333,13 +1333,13 @@ service cloud.firestore {
       match /bitacora_obra/{registroId} { allow read, write: if hasErpAccess(); }
     }
     match /registro_horas/{registroId} { allow read, write: if hasErpAccess(); }
-    match /productos/{sku} { allow read, write: if hasErpAccess(); }
-    match /bodegas/{bodegaId} { allow read, write: if hasErpAccess(); }
-    match /saldos_inventario/{saldoId} { allow read, write: if hasErpAccess(); }
-    match /movimientos_kardex/{movimientoId} { allow read, create: if hasErpAccess(); allow update, delete: if isAdmin(); }
+    match /productos/{sku} { allow read: if hasErpAccess(); allow write: if rSupply() || isManager(); }
+    match /bodegas/{bodegaId} { allow read: if hasErpAccess(); allow write: if rSupply() || isManager(); }
+    match /saldos_inventario/{saldoId} { allow read: if hasErpAccess(); allow write: if rSupply() || isManager(); }
+    match /movimientos_kardex/{movimientoId} { allow read: if hasErpAccess(); allow create: if rSupply() || isManager(); allow update, delete: if isAdmin(); }
     match /requisiciones/{requisicionId} { allow read, write: if hasErpAccess(); }
     match /ordenes_compra/{ordenId} { allow read, write: if hasErpAccess(); }
-    match /remisiones/{remisionId} { allow read, write: if hasErpAccess(); }
+    match /remisiones/{remisionId} { allow read: if hasErpAccess(); allow write: if rSupply() || isManager(); }
     match /movimientos_financieros/{movId} { allow read, write: if hasErpAccess(); }
     match /activos_fijos/{activoId} { allow read, write: if hasErpAccess(); }
     match /inspecciones_sst/{inspeccionId} { allow read, write: if hasErpAccess(); }

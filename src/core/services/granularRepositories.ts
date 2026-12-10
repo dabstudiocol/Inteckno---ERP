@@ -54,7 +54,7 @@ export const GRANULAR_COLLECTIONS = {
   requisitions: COLECCIONES_V3.requisiciones,
   equipment: 'equipment',
   partners: COLECCIONES_V3.terceros,
-  inventoryWriteOffs: 'inventory_writeoffs',
+  inventoryWriteOffs: 'bajas_inventario',
   products: COLECCIONES_V3.productos,
   kardex: COLECCIONES_V3.movimientosKardex,
   // Operaciones de Campo & EAM
@@ -90,7 +90,7 @@ export const GRANULAR_COLLECTIONS = {
   counters: 'counters',
   erpConfig: COLECCIONES_V3.configuracionErp,
   radarOpportunities: 'radar_opportunities',
-  inventoryReservations: 'inventory_reservations',
+  inventoryReservations: 'reservas_inventario',
   quotes: 'quotes',
   bankTransactions: 'bank_transactions',
   aiProposals: 'ai_proposals',

@@ -209,7 +209,7 @@ export async function confirmWarehouseTransferAtomic(params: {
   const fromBalRef = doc(db, 'stock_balances', `${fromWarehouseId}_${sku}`);
   const toBalRef = doc(db, 'stock_balances', `${toWarehouseId}_${sku}`);
   const prodRef: DocumentReference | null = productId ? doc(db, 'erp_products', productId) : null;
-  const kardexRef = doc(collection(db, 'erp_kardex'));
+  const kardexRef = doc(collection(db, 'movimientos_kardex'));
   const auditRef = doc(collection(db, 'audit_logs'));
   const resolvedActorId = actorUserId || actorName || 'system';
 
@@ -396,7 +396,7 @@ export async function recordKardexAndStockAtomic(params: {
   const now = new Date().toISOString();
   const balRef = doc(db, 'stock_balances', `${warehouseId}_${sku}`);
   const prodRef: DocumentReference | null = productId ? doc(db, 'erp_products', productId) : null;
-  const kardexRef = doc(collection(db, 'erp_kardex'));
+  const kardexRef = doc(collection(db, 'movimientos_kardex'));
   const auditRef = doc(collection(db, 'audit_logs'));
   const resolvedActorId = actorUserId || actorName || 'system';
 
@@ -493,7 +493,7 @@ export async function recordKardexAndStockAtomic(params: {
       stripUndefinedDeep({
         id: auditRef.id,
         timestamp: now,
-        module: 'erp_kardex',
+        module: 'movimientos_kardex',
         action: type,
         performedByUserId: resolvedActorId,
         performedByName: actorName,

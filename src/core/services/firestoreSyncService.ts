@@ -911,7 +911,7 @@ export async function loadKardexFromCloud(limitCount: number = 300): Promise<Inv
   const db = getFirebaseDb();
   if (!db) return null;
   try {
-    const q = query(collection(db, 'erp_kardex'), orderBy('timestamp', 'desc'), limit(limitCount));
+    const q = query(collection(db, 'movimientos_kardex'), orderBy('timestamp', 'desc'), limit(limitCount));
     const snap = await getDocs(q);
     if (snap.empty) return null;
     return snap.docs.map((d) => d.data() as InventoryAuditLog);
@@ -1124,7 +1124,7 @@ export async function recordKardexEntryCloud(entry: InventoryAuditLog): Promise<
   const db = getFirebaseDb();
   if (!db || !entry?.id) return false;
   try {
-    const kardexRef = doc(db, 'erp_kardex', entry.id);
+    const kardexRef = doc(db, 'movimientos_kardex', entry.id);
     const cleanEntry = JSON.parse(JSON.stringify(entry));
     await setDoc(kardexRef, {
       ...cleanEntry,
@@ -1144,7 +1144,7 @@ export function subscribeToCloudKardex(onUpdate: (logs: InventoryAuditLog[]) => 
   const db = getFirebaseDb();
   if (!db) return null;
   try {
-    const q = query(collection(db, 'erp_kardex'), orderBy('timestamp', 'desc'), limit(300));
+    const q = query(collection(db, 'movimientos_kardex'), orderBy('timestamp', 'desc'), limit(300));
     return onSnapshot(q, (snap) => {
       if (snap.empty) return;
       const logs = snap.docs.map((d) => d.data() as InventoryAuditLog);
@@ -1173,7 +1173,7 @@ export async function atomicStockTransaction(
   try {
     const prodRef = doc(db, 'erp_products', productId);
     const kardexId = 'KDX-' + Date.now() + '-' + Math.floor(100 + Math.random() * 900);
-    const kardexRef = doc(db, 'erp_kardex', kardexId);
+    const kardexRef = doc(db, 'movimientos_kardex', kardexId);
     const timestamp = new Date().toISOString();
 
     const resultStock = await runTransaction(db, async (tx) => {
