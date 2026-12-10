@@ -24,7 +24,15 @@ export interface ProductFormState {
   observations: string;
   physicalState: string;
   safetyDataSheetUrl: string;
+  safetyDataSheetStoragePath?: string;
   technicalDataSheetUrl: string;
+  technicalDataSheetStoragePath?: string;
+  photoUrl?: string;
+  fotoUrl?: string;
+  photoStoragePath?: string;
+  calibrationCertUrl?: string;
+  calibracionCertificadoUrl?: string;
+  calibrationCertStoragePath?: string;
   calibrationInfo: string;
   purchaseDate: string;
 }
@@ -438,9 +446,9 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
                         Quitar
                       </button>
                     )}
-                    {(prodForm as any).fotoUrl && (
-                      <a href={(prodForm as any).fotoUrl} target="_blank" rel="noreferrer" className="px-2.5 py-1.5 rounded-xl bg-[#262B38] text-emerald-400 text-xs font-bold">
-                        Ver Foto
+                    {((prodForm as any).photoUrl || (prodForm as any).fotoUrl) && (
+                      <a href={(prodForm as any).photoUrl || (prodForm as any).fotoUrl} target="_blank" rel="noreferrer" className="px-2.5 py-1.5 rounded-xl bg-[#262B38] text-emerald-400 text-xs font-bold">
+                        Ver Archivo
                       </a>
                     )}
                   </div>
@@ -448,7 +456,7 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
 
                 {/* 2. Ficha Técnica Oficial PDF */}
                 <div>
-                  <label className="font-bold text-[#94A3B8] mb-1 flex items-center text-xs">Ficha Técnica Oficial (PDF)</label>
+                  <label className="font-bold text-[#94A3B8] mb-1 flex items-center text-xs">Ficha Técnica Oficial (PDF / Imagen / Office)</label>
                   <div className="flex flex-wrap items-center gap-2">
                     <label className="px-3 py-1.5 rounded-xl bg-[#262B38] hover:bg-[#323846] text-[#0284C7] text-xs font-bold cursor-pointer">
                       <span>{(prodForm as any)._pendingFichaFile ? `Listo: ${(prodForm as any)._pendingFichaFile.name}` : 'Seleccionar PDF'}</span>
@@ -486,7 +494,7 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
 
                 {/* 3. Hoja de Seguridad MSDS PDF */}
                 <div>
-                  <label className="font-bold text-[#94A3B8] mb-1 flex items-center text-xs">Hoja de Seguridad MSDS (PDF)</label>
+                  <label className="font-bold text-[#94A3B8] mb-1 flex items-center text-xs">Hoja de Seguridad MSDS (PDF / Imagen / Office)</label>
                   <div className="flex flex-wrap items-center gap-2">
                     <label className="px-3 py-1.5 rounded-xl bg-[#262B38] hover:bg-[#323846] text-[#0284C7] text-xs font-bold cursor-pointer">
                       <span>{(prodForm as any)._pendingMsdsFile ? `Listo: ${(prodForm as any)._pendingMsdsFile.name}` : 'Seleccionar MSDS PDF'}</span>
@@ -524,7 +532,7 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
 
                 {/* 4. Certificado de Calibración de Laboratorio PDF */}
                 <div>
-                  <label className="font-bold text-[#94A3B8] mb-1 flex items-center text-xs">Certificado de Calibración (PDF)</label>
+                  <label className="font-bold text-[#94A3B8] mb-1 flex items-center text-xs">Certificado de Calibración (PDF / Imagen / Office)</label>
                   <div className="flex flex-wrap items-center gap-2">
                     <label className="px-3 py-1.5 rounded-xl bg-[#262B38] hover:bg-[#323846] text-[#0284C7] text-xs font-bold cursor-pointer">
                       <span>{(prodForm as any)._pendingCalibFile ? `Listo: ${(prodForm as any)._pendingCalibFile.name}` : 'Seleccionar Certificado'}</span>
@@ -547,9 +555,9 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
                         Quitar
                       </button>
                     )}
-                    {(prodForm as any).calibrationCertUrl && (
-                      <a href={(prodForm as any).calibrationCertUrl} target="_blank" rel="noreferrer" className="px-2.5 py-1.5 rounded-xl bg-[#262B38] text-emerald-400 text-xs font-bold">
-                        Ver PDF
+                    {((prodForm as any).calibrationCertUrl || (prodForm as any).calibracionCertificadoUrl) && (
+                      <a href={(prodForm as any).calibrationCertUrl || (prodForm as any).calibracionCertificadoUrl} target="_blank" rel="noreferrer" className="px-2.5 py-1.5 rounded-xl bg-[#262B38] text-emerald-400 text-xs font-bold">
+                        Ver Archivo
                       </a>
                     )}
                   </div>
