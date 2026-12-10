@@ -1,6 +1,7 @@
 import React from 'react';
 import { UniversalModuleConfigModal } from '../../../components/common/UniversalModuleConfigModal';
 import { ConfirmDeleteModal } from '../../../components/common/ConfirmDeleteModal';
+import { deleteInventoryDocument } from '../../../core/services/bloqueB2Repositories';
 import { QuickBarcodeScannerModal } from '../../../components/common/QuickBarcodeScannerModal';
 import { Product, EquipmentTool, DispatchRemission, RemissionItem, PhysicalCableSegment, Project, PurchaseOrder } from '../../../types';
 import { InventoryProductFormModal, ProductFormState } from './InventoryProductFormModal';
@@ -449,8 +450,13 @@ export const InventoryModalsSection: React.FC<InventoryModalsSectionProps> = ({
           : 'Esta acción eliminará el artículo del catálogo de repuestos e inventario de forma permanente.'
       }
       confirmText="Eliminar Artículo"
+      requireConfirmWord={true}
       onConfirm={() => {
         if (productToDelete) {
+          const pathOrUrl = (productToDelete as any).storagePath || (productToDelete as any).urlArchivo;
+          if (pathOrUrl) {
+            void deleteInventoryDocument(pathOrUrl);
+          }
           deleteProduct(productToDelete.id);
           setProductToDelete(null);
         }
