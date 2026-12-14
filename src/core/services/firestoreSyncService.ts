@@ -858,6 +858,31 @@ export async function loadModuleFromCloud(moduleKey: ErpModuleKey): Promise<Reco
  * Carga unificada del inventario desde Cloud Firestore (`erp_products` como Única Fuente de Verdad).
  * Si `erp_products` está vacío y existen chunks heredados en `erp_inventory`, los promueve automáticamente una sola vez.
  */
+export function normalizeProductFromFirestore(raw: any): Product {
+  return {
+    ...raw,
+    name: raw.name ?? raw.nombre ?? '',
+    category: raw.category ?? raw.categoria ?? '',
+    unit: raw.unit ?? raw.unidad ?? 'unid',
+    costPriceCOP: Number(raw.costPriceCOP ?? raw.costoUnitarioCop ?? raw.costoUnitarioCOP ?? 0),
+    costPriceUSD: Number(raw.costPriceUSD ?? raw.costoUnitarioUsd ?? raw.costoUnitarioUSD ?? 0),
+    availableStock: Number(raw.availableStock ?? raw.stockDisponible ?? 0),
+    realStock: Number(raw.realStock ?? raw.stockFisico ?? 0),
+    reservedStock: Number(raw.reservedStock ?? raw.stockReservado ?? 0),
+    minStock: Number(raw.minStock ?? raw.stockMinimo ?? 0),
+    locationName: raw.locationName ?? raw.bodegaNombre ?? '',
+    shelf: raw.shelf ?? raw.estanteNombre ?? '',
+    technicalDataSheetUrl: raw.technicalDataSheetUrl ?? raw.fichaTecnicaUrl ?? raw.urlArchivo ?? '',
+    safetyDataSheetUrl: raw.safetyDataSheetUrl ?? raw.msdsUrl ?? '',
+    purchaseDate: raw.purchaseDate ?? raw.fechaCompra ?? '',
+    calibrationInfo: raw.calibrationInfo ?? raw.vigenciaCalibracion ?? '',
+    physicalState: raw.physicalState ?? raw.estadoFisico ?? 'solido',
+    isCriticalSpare: Boolean(raw.isCriticalSpare ?? raw.esRepuestoCritico ?? false),
+    isHomologatedITK: Boolean(raw.isHomologatedITK ?? raw.esHomologadoItk ?? true),
+    observations: raw.observations ?? raw.observaciones ?? '',
+  };
+}
+
 export async function loadInventoryFromCloud(): Promise<Product[] | null> {
   const db = getFirebaseDb();
   if (!db) return null;
@@ -865,7 +890,7 @@ export async function loadInventoryFromCloud(): Promise<Product[] | null> {
   try {
     const granularProducts = await loadGranularCollection<Product>(GRANULAR_COLLECTIONS.products, 2000);
     if (granularProducts && granularProducts.length > 0) {
-      return granularProducts.filter((p) => Boolean(p?.sku || p?.id));
+      return granularProducts.filter((p) => Boolean(p?.sku || p?.id)).map(normalizeProductFromFirestore);
     }
 
     const metaRef = doc(db, 'erp_inventory', 'meta');
@@ -1232,7 +1257,7 @@ export function subscribeToCloudInventory(
     GRANULAR_COLLECTIONS.products,
     (items) => {
       if (items.length > 0) {
-        onUpdate(items.filter((p) => Boolean(p?.sku || p?.id)));
+        onUpdate(items.filter((p) => Boolean(p?.sku || p?.id)).map(normalizeProductFromFirestore));
       }
     },
     { maxDocs: 2000 }
