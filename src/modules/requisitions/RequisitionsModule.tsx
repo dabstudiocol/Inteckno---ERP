@@ -34,7 +34,22 @@ export const RequisitionsModule: React.FC = () => {
   const [selectedReqForDetail, setSelectedReqForDetail] = useState<InternalRequisition | null>(null);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
   const [reqToDelete, setReqToDelete] = useState<InternalRequisition | null>(null);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'pending_approval' | 'approved' | 'rejected' | 'po_generated'>('all');
   const activeRequisitions = requisitions.filter((r) => !(r as any).isDeleted);
+  const filteredRequisitions = activeRequisitions.filter((req) => {
+    const matchesStatus = statusFilter === 'all' || req.status === statusFilter;
+    const q = searchTerm.trim().toLowerCase();
+    if (!q) return matchesStatus;
+    const itemNames = (req.items || []).map((it) => `${it.productName || ''} ${it.productSku || ''}`).join(' ').toLowerCase();
+    const matchesSearch =
+      (req.reqNumber || '').toLowerCase().includes(q) ||
+      (req.projectCode || '').toLowerCase().includes(q) ||
+      (req.projectName || '').toLowerCase().includes(q) ||
+      (req.requesterName || '').toLowerCase().includes(q) ||
+      itemNames.includes(q);
+    return matchesStatus && matchesSearch;
+  });
   const [initialModalData, setInitialModalData] = useState<{
     projectId?: string;
     category?: string;
@@ -98,7 +113,7 @@ export const RequisitionsModule: React.FC = () => {
       {/* Encabezado y Principio Humano (Lenguaje sin burocracia) */}
       <div className="flex flex-col 2xl:flex-row 2xl:items-center justify-between gap-3 pb-2 w-full min-w-0">
         <div className="min-w-0">
-          <h2 className="text-xl font-bold text-gray-900 tracking-tight">Pedir Materiales y Repuestos</h2>
+          <h2 className="text-xl font-bold text-[#F8FAFC] tracking-tight">Pedir Materiales y Repuestos</h2>
           <p className="text-xs text-gray-500 font-medium mt-0.5">
             Si hay existencias en bodega se autoriza la salida; si no hay existencias disponibles, el sistema genera la solicitud de compra.
           </p>
@@ -116,16 +131,45 @@ export const RequisitionsModule: React.FC = () => {
       </div>
 
       {/* Trazabilidad de Requisiciones */}
-      <div className="bg-white rounded-xl p-3.5 sm:p-5 space-y-3.5">
-        <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+      <div className="bg-[#1E222B] rounded-xl p-3.5 sm:p-5 space-y-3.5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2">
           <div>
-            <h3 className="text-base font-bold text-slate-900">Solicitudes Realizadas ({activeRequisitions.length})</h3>
-            <p className="text-xs text-slate-500">Trazabilidad desde el pedido en terreno hasta la recepción en almacén</p>
+            <h3 className="text-base font-bold text-[#F8FAFC]">Solicitudes Realizadas ({filteredRequisitions.length})</h3>
+            <p className="text-xs text-[#94A3B8]">Trazabilidad desde el pedido en terreno hasta la recepción en almacén</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Buscar SOLPED, proyecto, solicitante o material..."
+              className="px-3 py-1.5 rounded-xl bg-[#161920] text-[#F8FAFC] placeholder-[#94A3B8] text-xs w-64 focus:outline-hidden"
+            />
+            {([
+              { key: 'all', label: 'Todas' },
+              { key: 'pending_approval', label: 'Pendiente V°B°' },
+              { key: 'approved', label: 'Aprobadas' },
+              { key: 'rejected', label: 'Rechazadas' },
+              { key: 'po_generated', label: 'OC Generada' },
+            ] as const).map((st) => (
+              <button
+                key={st.key}
+                type="button"
+                onClick={() => setStatusFilter(st.key)}
+                className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold cursor-pointer transition-colors ${
+                  statusFilter === st.key
+                    ? 'bg-[#0284C7] text-white'
+                    : 'bg-[#262B38] text-[#94A3B8] hover:text-[#F8FAFC]'
+                }`}
+              >
+                {st.label}
+              </button>
+            ))}
           </div>
         </div>
 
         <LightTable
-          data={activeRequisitions}
+          data={filteredRequisitions}
           keyExtractor={(req) => req.id}
           onRowClick={(req) => {
             setSelectedReqForDetail(req);
@@ -172,7 +216,7 @@ export const RequisitionsModule: React.FC = () => {
                   </div>
                   <div className="text-[11px] text-gray-500">{req.projectName}</div>
                   {req.requisitionType && (
-                    <span className="inline-block mt-0.5 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-sky-50 text-[#00668F] border border-sky-200">
+                    <span className="inline-block mt-0.5 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-sky-50 text-[#00668F]  -sky-200">
                       {req.requisitionType}
                     </span>
                   )}
@@ -191,10 +235,10 @@ export const RequisitionsModule: React.FC = () => {
                   <span
                     className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
                       isImmediate
-                        ? 'bg-rose-100 text-rose-800 border border-rose-300'
+                        ? 'bg-rose-100 text-rose-800  -rose-300'
                         : isHigh
-                        ? 'bg-amber-100 text-amber-900 border border-amber-300'
-                        : 'bg-slate-100 text-slate-700 border border-slate-200'
+                        ? 'bg-amber-100 text-amber-900  -amber-300'
+                        : 'bg-[#262B38] text-[#94A3B8]  '
                     }`}
                   >
                     {prio}
@@ -208,7 +252,7 @@ export const RequisitionsModule: React.FC = () => {
               render: (req) => (
                 <div className="space-y-1">
                   {req.items.map((i, idx) => (
-                    <div key={idx} className="text-xs text-gray-800">
+                    <div key={idx} className="text-xs text-[#F8FAFC]">
                       <strong>{i.qtyRequested}x</strong> {i.productName}
                     </div>
                   ))}
@@ -223,7 +267,7 @@ export const RequisitionsModule: React.FC = () => {
                 if (req.status === 'auto_po_generated') {
                   return (
                     <div className="text-center">
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-purple-800 border border-purple-200">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-purple-800  -purple-200">
                         <ShoppingCart size={11} />
                         Orden de Compra Generada ({req.generatedPoNumber})
                       </span>
@@ -236,7 +280,7 @@ export const RequisitionsModule: React.FC = () => {
                 if (req.status === 'pending_wilson_approval' || req.status === 'pending_approval') {
                   const approverLabel = req.targetApproverName ? req.targetApproverName.split(' ')[0] : 'V°B°';
                   return (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-900 border border-amber-300">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-900  -amber-300">
                       <Clock size={11} />
                       Pendiente V°B° {approverLabel}
                     </span>
@@ -244,7 +288,7 @@ export const RequisitionsModule: React.FC = () => {
                 }
                 if (req.status === 'approved') {
                   return (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 text-[#00668F] border border-sky-200">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 text-[#00668F]  -sky-200">
                       <CheckCircle2 size={11} />
                       Aprobada (Lista para Compra)
                     </span>

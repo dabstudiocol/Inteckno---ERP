@@ -237,7 +237,25 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
     handleSaveChanges('pending_approval', currentApprover);
   };
 
+  const [isRejectModalOpen, setIsRejectModalOpen] = useState(false);
+  const [rejectReason, setRejectReason] = useState('');
+
+  const APPROVER_ROLES = new Set(['gerente_general', 'admin_sistemas', 'director_operaciones', 'compras']);
+  const isSelfRequest = Boolean(currentUser?.id && requisition?.requesterId && currentUser.id === requisition.requesterId);
+  const hasApproverRole = Boolean(currentUser?.role && APPROVER_ROLES.has(currentUser.role));
+  const canApproveOrReject = !isSelfRequest && hasApproverRole;
+
   const handleApproveByLeader = (approverName?: string) => {
+    if (!canApproveOrReject) {
+      notify(
+        'urgent',
+        'Bloqueo SoD / Permisos',
+        isSelfRequest
+          ? 'El solicitante no puede auto-aprobar su propia SOLPED.'
+          : 'Tu rol no tiene permisos para aprobar o rechazar SOLPED.'
+      );
+      return;
+    }
     const approverText = approverName || currentUser?.name || 'Dirección / Gerencia';
     updateRequisition(requisition!.id, {
       status: 'approved',
@@ -252,14 +270,30 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
     onClose();
   };
 
+  const handleConfirmReject = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canApproveOrReject || !rejectReason.trim()) return;
+    const rejector = currentUser?.name || 'Dirección / Gerencia';
+    updateRequisition(requisition!.id, {
+      status: 'rejected',
+      rejectionReason: rejectReason.trim(),
+      rejectedBy: rejector,
+      rejectedAt: new Date().toISOString(),
+    } as any);
+    notify('info', 'SOLPED Rechazada', `${requisition!.reqNumber} fue rechazada por ${rejector}.`);
+    setIsRejectModalOpen(false);
+    setRejectReason('');
+    onClose();
+  };
+
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-6 bg-slate-900/60 backdrop-blur-xs overflow-y-auto animate-in fade-in duration-150">
-      <div className="w-full max-w-5xl bg-white rounded-2xl shadow-2xl border border-slate-200 max-h-[90vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-150">
+      <div className="w-full max-w-5xl bg-[#1E222B] rounded-2xl shadow-2xl   max-h-[90vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-150">
         
         {/* Cabecera Modal */}
         <div className="flex items-center justify-between px-5 py-3.5 bg-[#003650] text-white shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center text-white shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-[#1E222B]/10 flex items-center justify-center text-white shrink-0">
               <FileText size={18} />
             </div>
             <div>
@@ -273,7 +307,7 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
                       ? 'bg-amber-400 text-slate-950'
                       : requisition.status === 'approved'
                       ? 'bg-emerald-400 text-slate-950'
-                      : 'bg-white/20 text-white'
+                      : 'bg-[#1E222B]/20 text-white'
                   }`}
                 >
                   {requisition.status === 'pending_wilson_approval'
@@ -311,7 +345,7 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
                     tab: 'costos',
                   });
                 }}
-                className="px-2.5 py-1 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center gap-1.5 transition-colors cursor-pointer text-xs font-semibold"
+                className="px-2.5 py-1 rounded-xl bg-[#1E222B]/10 hover:bg-[#1E222B]/20 text-white flex items-center gap-1.5 transition-colors cursor-pointer text-xs font-semibold"
                 title="Volver al Proyecto origen"
               >
                 <Building size={14} />
@@ -321,7 +355,7 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
+              className="w-8 h-8 rounded-full bg-[#1E222B]/10 hover:bg-[#1E222B]/20 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
               title="Cerrar"
             >
               <X size={16} />
@@ -333,30 +367,30 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
         <div className="p-4 sm:p-5 overflow-y-auto flex-1 space-y-4 text-xs">
           
         {/* Ficha Resumen de la Petición */}
-        <div className="space-y-3 p-4 rounded-xl bg-slate-50 border border-slate-200">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pb-3 border-b border-slate-200/80">
+        <div className="space-y-3 p-4 rounded-xl bg-[#161920]  ">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pb-3 -b /80">
             <div>
-              <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">
+              <span className="text-[11px] font-bold text-[#94A3B8] uppercase tracking-wider block">
                 Solicitante
               </span>
-              <div className="font-semibold text-slate-900 mt-0.5 flex items-center gap-1.5">
+              <div className="font-semibold text-[#F8FAFC] mt-0.5 flex items-center gap-1.5">
                 <User size={13} className="text-[#00668F]" />
                 <span>{requisition.requesterName}</span>
               </div>
-              <span className="text-[11px] text-slate-500">
+              <span className="text-[11px] text-[#94A3B8]">
                 Área: {requisition.department || 'Operaciones'}
               </span>
             </div>
 
             <div>
-              <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">
+              <span className="text-[11px] font-bold text-[#94A3B8] uppercase tracking-wider block">
                 Destino / Imputación
               </span>
               <div className="font-bold text-[#003650] mt-0.5 flex items-center gap-1.5">
                 <Building size={13} className="text-[#00668F]" />
                 <span>{requisition.projectCode ? requisition.projectCode : 'Insumos Generales'}</span>
               </div>
-              <span className="text-[11px] text-slate-600 line-clamp-1">
+              <span className="text-[11px] text-[#94A3B8] line-clamp-1">
                 {requisition.projectName || 'Oficina y Mantenimiento'}
               </span>
             </div>
@@ -364,19 +398,19 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
             <div className="min-w-0">
-              <label className="text-[11px] font-bold text-slate-600 uppercase tracking-wider block mb-1">
+              <label className="text-[11px] font-bold text-[#94A3B8] uppercase tracking-wider block mb-1">
                 Fecha Requerida
               </label>
               <input
                 type="date"
                 value={neededDate}
                 onChange={(e) => setNeededDate(e.target.value)}
-                className="w-full h-9 px-3 rounded-xl border border-slate-300 bg-white font-medium text-slate-800 text-xs focus:outline-hidden focus:border-[#00668F]"
+                className="w-full h-9 px-3 rounded-xl   bg-[#1E222B] font-medium text-[#F8FAFC] text-xs focus:outline-hidden focus:-[#00668F]"
               />
             </div>
 
             <div className="min-w-0">
-              <label className="text-[11px] font-bold text-slate-600 uppercase tracking-wider block mb-1">
+              <label className="text-[11px] font-bold text-[#94A3B8] uppercase tracking-wider block mb-1">
                 Tipo de Requisición
               </label>
               <CreatableSelect
@@ -397,7 +431,7 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
             </div>
 
             <div className="min-w-0">
-              <label className="text-[11px] font-bold text-slate-600 uppercase tracking-wider block mb-1">
+              <label className="text-[11px] font-bold text-[#94A3B8] uppercase tracking-wider block mb-1">
                 Nivel de Urgencia
               </label>
               <CreatableSelect
@@ -419,7 +453,7 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
 
           {/* Alerta si está pendiente de aprobación (Wilson, Clemencia, Gustavo u otro líder) */}
           {(requisition.status === 'pending_wilson_approval' || requisition.status === 'pending_approval') && (
-            <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-amber-900">
+            <div className="p-3.5 rounded-xl bg-amber-50  -amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-amber-900">
               <div className="flex items-center gap-2.5">
                 <Clock size={18} className="text-amber-600 shrink-0" />
                 <div>
@@ -431,14 +465,42 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
                   </div>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => handleApproveByLeader(requisition.targetApproverName)}
-                className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shrink-0 cursor-pointer flex items-center gap-1.5 shadow-2xs transition-colors self-end sm:self-auto"
-              >
-                <CheckCircle2 size={14} />
-                <span>Dar Visto Bueno (Aprobar)</span>
-              </button>
+              <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
+                <button
+                  type="button"
+                  disabled={!canApproveOrReject}
+                  onClick={() => {
+                    setRejectReason('');
+                    setIsRejectModalOpen(true);
+                  }}
+                  title={
+                    isSelfRequest
+                      ? 'Bloqueo SoD: El solicitante no puede rechazar su propia SOLPED'
+                      : !hasApproverRole
+                      ? 'Requiere rol Gerencia General, Admin Sistemas, Director Operaciones o Compras'
+                      : 'Rechazar SOLPED'
+                  }
+                  className="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-xs cursor-pointer transition-colors"
+                >
+                  Rechazar SOLPED
+                </button>
+                <button
+                  type="button"
+                  disabled={!canApproveOrReject}
+                  onClick={() => handleApproveByLeader(requisition.targetApproverName)}
+                  title={
+                    isSelfRequest
+                      ? 'Bloqueo SoD: El solicitante no puede auto-aprobar su propia SOLPED'
+                      : !hasApproverRole
+                      ? 'Requiere rol Gerencia General, Admin Sistemas, Director Operaciones o Compras'
+                      : 'Dar Visto Bueno (Aprobar)'
+                  }
+                  className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-xs cursor-pointer flex items-center gap-1.5 shadow-2xs transition-colors"
+                >
+                  <CheckCircle2 size={14} />
+                  <span>Dar Visto Bueno (Aprobar)</span>
+                </button>
+              </div>
             </div>
           )}
 
@@ -457,7 +519,7 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
 
           {/* Notas / Observaciones */}
           <div>
-            <label className="block font-bold text-slate-700 mb-1 text-xs">
+            <label className="block font-bold text-[#94A3B8] mb-1 text-xs">
               Observaciones y Justificación de la Petición:
             </label>
             <textarea
@@ -465,23 +527,23 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Detalles sobre urgencia, destino en obra o especificaciones requeridas..."
-              className="w-full p-2.5 rounded-xl border border-slate-300 text-xs focus:outline-hidden focus:border-[#003650]"
+              className="w-full p-2.5 rounded-xl   text-xs focus:outline-hidden focus:-[#003650]"
             />
           </div>
 
         </div>
 
         {/* Footer con Acciones */}
-        <div className="px-5 py-3 border-t border-slate-200 bg-slate-50 flex flex-col sm:flex-row items-center justify-between gap-2.5 shrink-0">
-          <div className="text-[11px] text-slate-500 font-medium">
-            Fecha de Creación: <span className="font-mono text-slate-700">{requisition.createdAt}</span>
+        <div className="px-5 py-3 -t  bg-[#161920] flex flex-col sm:flex-row items-center justify-between gap-2.5 shrink-0">
+          <div className="text-[11px] text-[#94A3B8] font-medium">
+            Fecha de Creación: <span className="font-mono text-[#94A3B8]">{requisition.createdAt}</span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
             <button
               type="button"
               onClick={onClose}
-              className="px-3.5 py-2 rounded-xl text-slate-600 font-bold hover:bg-slate-200 text-xs cursor-pointer"
+              className="px-3.5 py-2 rounded-xl text-[#94A3B8] font-bold hover:bg-slate-200 text-xs cursor-pointer"
             >
               Cerrar
             </button>
@@ -490,7 +552,7 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
               type="button"
               onClick={() => handleSaveChanges()}
               disabled={isSubmitting}
-              className="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-xs flex items-center gap-1.5 cursor-pointer transition-colors"
+              className="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-[#F8FAFC] font-bold text-xs flex items-center gap-1.5 cursor-pointer transition-colors"
             >
               <Save size={14} />
               <span>Guardar Cambios</span>
@@ -551,8 +613,8 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
             )}
 
             {/* SELECTOR DE APROBADOR Y NOTIFICACIÓN FORMAL */}
-            <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1.5 rounded-xl border border-slate-200">
-              <span className="text-[11px] font-bold text-slate-600 pl-1 whitespace-nowrap">Aprobador:</span>
+            <div className="flex flex-wrap items-center gap-1.5 bg-[#262B38] p-1.5 rounded-xl  ">
+              <span className="text-[11px] font-bold text-[#94A3B8] pl-1 whitespace-nowrap">Aprobador:</span>
               <div className="min-w-[240px]">
                 <CreatableSelect
                   options={approverOptions.map((a) => ({
@@ -581,6 +643,41 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
         </div>
 
       </div>
+
+      {isRejectModalOpen && (
+        <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs">
+          <form onSubmit={handleConfirmReject} className="w-full max-w-md bg-[#1E222B] rounded-2xl p-5 space-y-4">
+            <div>
+              <h4 className="text-sm font-bold text-[#F8FAFC]">Rechazar SOLPED {requisition.reqNumber}</h4>
+              <p className="text-xs text-[#94A3B8] mt-1">Ingresa el motivo del rechazo de esta requisición:</p>
+            </div>
+            <textarea
+              required
+              rows={3}
+              value={rejectReason}
+              onChange={(e) => setRejectReason(e.target.value)}
+              placeholder="Motivo del rechazo..."
+              className="w-full p-2.5 rounded-xl bg-[#262B38] text-[#F8FAFC] placeholder-[#94A3B8] text-xs focus:outline-hidden"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setIsRejectModalOpen(false)}
+                className="px-3 py-1.5 rounded-xl bg-[#262B38] hover:bg-[#323846] text-[#94A3B8] text-xs font-bold cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={!rejectReason.trim()}
+                className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+              >
+                Confirmar Rechazo
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 };

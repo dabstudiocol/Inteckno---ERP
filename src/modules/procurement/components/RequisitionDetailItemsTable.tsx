@@ -27,10 +27,10 @@ export const RequisitionDetailItemsTable: React.FC<Props> = ({
   <div className="space-y-2">
     <div className="flex items-center justify-between">
       <div>
-        <h4 className="font-bold text-slate-900 text-xs">
+        <h4 className="font-bold text-[#F8FAFC] text-xs">
           Materiales e Insumos de la Petición ({resolvedItems.length})
         </h4>
-        <p className="text-[11px] text-slate-500">
+        <p className="text-[11px] text-[#94A3B8]">
           Cruce automático con Bodega:{' '}
           <span className="font-bold text-emerald-700">{totalQtyFromStock} unid. disponibles en stock</span> y{' '}
           <span className="font-bold text-amber-700">{totalQtyToPurchase} unid. faltantes por comprar</span>.
@@ -39,15 +39,15 @@ export const RequisitionDetailItemsTable: React.FC<Props> = ({
       <button
         type="button"
         onClick={onAddItem}
-        className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-[#003650] font-bold text-xs border border-sky-200 transition-colors cursor-pointer"
+        className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-[#003650] font-bold text-xs  -sky-200 transition-colors cursor-pointer"
       >
         <Plus size={13} />
         <span>Agregar Ítem</span>
       </button>
     </div>
 
-    <div className="border border-slate-200 rounded-xl overflow-hidden bg-white shadow-2xs">
-      <div className="grid grid-cols-12 bg-slate-100 p-2.5 font-bold text-slate-700 text-[11px] border-b border-slate-200">
+    <div className="  rounded-xl overflow-hidden bg-[#1E222B] shadow-2xs">
+      <div className="grid grid-cols-12 bg-[#262B38] p-2.5 font-bold text-[#94A3B8] text-[11px] -b ">
         <div className="col-span-2">SKU / Ref</div>
         <div className="col-span-3">Descripción del Material</div>
         <div className="col-span-2">Medidas / Especif.</div>
@@ -59,7 +59,7 @@ export const RequisitionDetailItemsTable: React.FC<Props> = ({
 
       <div className="divide-y divide-slate-100 max-h-60 overflow-y-auto">
         {resolvedItems.map((item, idx) => (
-          <div key={item.id || idx} className="grid grid-cols-12 gap-2 p-2.5 items-center hover:bg-slate-50/60">
+          <div key={item.id || idx} className="grid grid-cols-12 gap-2 p-2.5 items-center hover:bg-[#161920]/60">
             <div className="col-span-2 flex items-center gap-1.5">
               <input
                 type="checkbox"
@@ -78,7 +78,7 @@ export const RequisitionDetailItemsTable: React.FC<Props> = ({
                 value={item.productSku || ''}
                 onChange={(e) => onItemChange(idx, 'productSku', e.target.value)}
                 placeholder="SKU"
-                className="w-full h-8 px-2 rounded-lg border border-slate-300 bg-white font-mono font-bold text-xs"
+                className="w-full h-8 px-2 rounded-lg   bg-[#1E222B] font-mono font-bold text-xs"
               />
             </div>
 
@@ -89,7 +89,7 @@ export const RequisitionDetailItemsTable: React.FC<Props> = ({
                 value={item.productName || ''}
                 onChange={(e) => onItemChange(idx, 'productName', e.target.value)}
                 placeholder="Nombre o descripción..."
-                className="w-full h-8 px-2 rounded-lg border border-slate-300 bg-white font-medium text-xs"
+                className="w-full h-8 px-2 rounded-lg   bg-[#1E222B] font-medium text-xs"
               />
             </div>
 
@@ -111,7 +111,7 @@ export const RequisitionDetailItemsTable: React.FC<Props> = ({
                 value={item.measures || ''}
                 onChange={(e) => onItemChange(idx, 'measures', e.target.value)}
                 placeholder="Medidas (opcional)"
-                className="w-full h-8 px-2 rounded-lg border border-slate-300 bg-white text-xs"
+                className="w-full h-8 px-2 rounded-lg   bg-[#1E222B] text-xs"
               />
             </div>
 
@@ -120,7 +120,7 @@ export const RequisitionDetailItemsTable: React.FC<Props> = ({
                 type="text"
                 value={item.unit || 'unid'}
                 onChange={(e) => onItemChange(idx, 'unit', e.target.value)}
-                className="w-full h-8 px-1 text-center rounded-lg border border-slate-300 bg-white font-bold text-xs"
+                className="w-full h-8 px-1 text-center rounded-lg   bg-[#1E222B] font-bold text-xs"
               />
             </div>
 
@@ -131,7 +131,7 @@ export const RequisitionDetailItemsTable: React.FC<Props> = ({
                 value={item.qtyRequested || ''}
                 placeholder="0"
                 onChange={(e) => onItemChange(idx, 'qtyRequested', Number(e.target.value) || 0)}
-                className="w-full h-8 px-1 text-center font-mono font-bold rounded-lg border border-slate-300 bg-white text-xs"
+                className="w-full h-8 px-1 text-center font-mono font-bold rounded-lg   bg-[#1E222B] text-xs"
               />
             </div>
 
@@ -139,14 +139,14 @@ export const RequisitionDetailItemsTable: React.FC<Props> = ({
               <span
                 className={`px-1.5 py-0.5 rounded font-bold ${
                   item.availableStock > 0
-                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                    : 'bg-slate-100 text-slate-500'
+                    ? 'bg-emerald-50 text-emerald-700  -emerald-200'
+                    : 'bg-[#262B38] text-[#94A3B8]'
                 }`}
               >
                 En Bodega: {item.availableStock} ({item.qtyFromStock} desp.)
               </span>
               {(item.qtyToPurchase || 0) > 0 && (
-                <span className="px-1.5 py-0.5 rounded font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                <span className="px-1.5 py-0.5 rounded font-bold bg-amber-50 text-amber-800  -amber-200">
                   Comprar: {item.qtyToPurchase}
                 </span>
               )}

@@ -62,22 +62,15 @@ export const CreateRequisitionModal: React.FC<CreateRequisitionModalProps> = ({
 
   const selectedProject = useMemo(() => {
     if (!selectedProjectId) return projects[0] || undefined;
-    return (
-      projects.find(
-        (p) =>
-          p.id === selectedProjectId ||
-          p.code === selectedProjectId ||
-          `${p.code} — ${p.name}` === selectedProjectId ||
-          p.name === selectedProjectId
-      ) || projects[0]
+    if (!selectedProjectId) return undefined;
+    return projects.find(
+      (p) =>
+        p.id === selectedProjectId ||
+        p.code === selectedProjectId ||
+        `${p.code} — ${p.name}` === selectedProjectId ||
+        p.name === selectedProjectId
     );
   }, [projects, selectedProjectId]);
-
-  useEffect(() => {
-    if (isOpen && reqType === 'project' && !selectedProjectId && projects.length > 0) {
-      setSelectedProjectId(projects[0].id);
-    }
-  }, [isOpen, reqType, selectedProjectId, projects]);
 
   const availableProjectItems = useMemo(() => {
     if (!selectedProject) return [];
@@ -230,6 +223,11 @@ export const CreateRequisitionModal: React.FC<CreateRequisitionModalProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
+    if (reqType === 'project' && !selectedProject) {
+      notify('warning', 'Proyecto Requerido', 'Debes seleccionar un Proyecto / Centro de Costos antes de enviar la SOLPED.');
+      return;
+    }
+
     // Validar ítems
     const validItems = items.filter((it) => it.name.trim().length > 0);
     if (validItems.length === 0) {
@@ -253,7 +251,7 @@ export const CreateRequisitionModal: React.FC<CreateRequisitionModalProps> = ({
         unit: it.unit || 'unid',
         inStock,
         availableStock: matchProd?.availableStock || 0,
-        itemCode: isProj ? (selectedItemCode || undefined) : undefined,
+        itemCode: isProj ? (selectedItemCode || '') : '',
       };
     });
 
@@ -287,12 +285,12 @@ export const CreateRequisitionModal: React.FC<CreateRequisitionModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-[9999] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 overflow-y-auto animate-in fade-in duration-150">
-      <div className="bg-white w-full max-w-3xl rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]">
+      <div className="bg-[#1E222B] w-full max-w-3xl rounded-2xl shadow-2xl   overflow-hidden flex flex-col max-h-[92vh]">
         
         {/* Cabecera */}
         <div className="p-4 bg-[#003650] text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-white/10 text-white">
+            <div className="p-2 rounded-xl bg-[#1E222B]/10 text-white">
               <FileText size={20} />
             </div>
             <div>
@@ -306,7 +304,7 @@ export const CreateRequisitionModal: React.FC<CreateRequisitionModalProps> = ({
             <button
               type="button"
               onClick={() => window.dispatchEvent(new CustomEvent('inteckno:open-module-config'))}
-              className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer flex items-center gap-1.5 text-xs font-semibold px-2.5"
+              className="p-1.5 rounded-xl bg-[#1E222B]/10 hover:bg-[#1E222B]/20 text-white transition-colors cursor-pointer flex items-center gap-1.5 text-xs font-semibold px-2.5"
               title="Configurar opciones de requisiciones"
             >
               <Settings size={15} />
@@ -315,7 +313,7 @@ export const CreateRequisitionModal: React.FC<CreateRequisitionModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
+              className="p-1.5 rounded-xl bg-[#1E222B]/10 hover:bg-[#1E222B]/20 text-white transition-colors cursor-pointer"
               title="Cerrar modal"
             >
               <X size={18} />
@@ -328,9 +326,9 @@ export const CreateRequisitionModal: React.FC<CreateRequisitionModalProps> = ({
           <div className="p-4 sm:p-5 overflow-y-auto flex-1 space-y-4">
             
             {/* Tipo de Petición: Proyecto vs General / Oficina */}
-            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+            <div className="p-4 rounded-xl bg-[#161920]   space-y-3">
               <div className="flex items-center justify-between pb-1">
-                <label className="font-bold text-slate-800 block text-xs">
+                <label className="font-bold text-[#F8FAFC] block text-xs">
                   1. Selecciona el Tipo y Destino de la Petición:
                 </label>
               </div>
@@ -339,32 +337,32 @@ export const CreateRequisitionModal: React.FC<CreateRequisitionModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setReqType('project')}
-                  className={`p-3 rounded-xl border text-left flex items-start gap-2.5 transition-all cursor-pointer ${
+                  className={`p-3 rounded-xl  text-left flex items-start gap-2.5 transition-all cursor-pointer ${
                     reqType === 'project'
-                      ? 'bg-sky-50/70 border-[#003650] shadow-2xs'
-                      : 'bg-white border-slate-200 hover:bg-slate-100'
+                      ? 'bg-sky-50/70 -[#003650] shadow-2xs'
+                      : 'bg-[#1E222B]  hover:bg-[#262B38]'
                   }`}
                 >
                   <Briefcase size={18} className={reqType === 'project' ? 'text-[#003650]' : 'text-slate-400'} />
                   <div>
-                    <strong className="block text-slate-900 text-xs font-bold">Materiales para Proyecto STC</strong>
-                    <span className="text-[11px] text-slate-500">Repuestos, cables, componentes técnicos y obra</span>
+                    <strong className="block text-[#F8FAFC] text-xs font-bold">Materiales para Proyecto STC</strong>
+                    <span className="text-[11px] text-[#94A3B8]">Repuestos, cables, componentes técnicos y obra</span>
                   </div>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setReqType('general')}
-                  className={`p-3 rounded-xl border text-left flex items-start gap-2.5 transition-all cursor-pointer ${
+                  className={`p-3 rounded-xl  text-left flex items-start gap-2.5 transition-all cursor-pointer ${
                     reqType === 'general'
-                      ? 'bg-sky-50/70 border-[#003650] shadow-2xs'
-                      : 'bg-white border-slate-200 hover:bg-slate-100'
+                      ? 'bg-sky-50/70 -[#003650] shadow-2xs'
+                      : 'bg-[#1E222B]  hover:bg-[#262B38]'
                   }`}
                 >
                   <Building2 size={18} className={reqType === 'general' ? 'text-[#003650]' : 'text-slate-400'} />
                   <div>
-                    <strong className="block text-slate-900 text-xs font-bold">Insumos de Oficina / Generales</strong>
-                    <span className="text-[11px] text-slate-500">Papelería, cafetería, aseo, TI, herramientas de taller</span>
+                    <strong className="block text-[#F8FAFC] text-xs font-bold">Insumos de Oficina / Generales</strong>
+                    <span className="text-[11px] text-[#94A3B8]">Papelería, cafetería, aseo, TI, herramientas de taller</span>
                   </div>
                 </button>
               </div>
@@ -374,7 +372,7 @@ export const CreateRequisitionModal: React.FC<CreateRequisitionModalProps> = ({
                 {reqType === 'project' ? (
                   <div className="space-y-2">
                     <div>
-                      <label className="font-bold text-slate-700 block mb-1">Proyecto STC Asociado:</label>
+                      <label className="font-bold text-[#94A3B8] block mb-1">Proyecto STC Asociado:</label>
                       <CreatableSelect
                         options={projects.map((p) => ({
                           id: p.id,
@@ -397,7 +395,7 @@ export const CreateRequisitionModal: React.FC<CreateRequisitionModalProps> = ({
                     </div>
                     <div>
                       <div className="flex items-center justify-between mb-1">
-                        <label className="font-bold text-slate-700 block text-xs">
+                        <label className="font-bold text-[#94A3B8] block text-xs">
                           Ítem Contractual del Proyecto:
                         </label>
                         <span className="text-[10px] text-[#00668F] font-bold">Mandatorio Plan 1</span>
@@ -412,7 +410,7 @@ export const CreateRequisitionModal: React.FC<CreateRequisitionModalProps> = ({
                   </div>
                 ) : (
                   <div>
-                    <label className="font-bold text-slate-700 block mb-1">Área o Departamento Solicitante:</label>
+                    <label className="font-bold text-[#94A3B8] block mb-1">Área o Departamento Solicitante:</label>
                     <CreatableSelect
                       options={[
                         { id: 'Administración & Gerencia', name: 'Dirección General & Gerencia' },
@@ -434,7 +432,7 @@ export const CreateRequisitionModal: React.FC<CreateRequisitionModalProps> = ({
                 )}
 
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">
+                  <label className="font-bold text-[#94A3B8] block mb-1">
                     Tipo de Requisición (Catálogo Configurable):
                   </label>
                   <CreatableSelect
@@ -457,7 +455,7 @@ export const CreateRequisitionModal: React.FC<CreateRequisitionModalProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">
+                  <label className="font-bold text-[#94A3B8] block mb-1">
                     Nivel de Urgencia / Prioridad (Catálogo Configurable):
                   </label>
                   <CreatableSelect
@@ -476,7 +474,7 @@ export const CreateRequisitionModal: React.FC<CreateRequisitionModalProps> = ({
                 </div>
 
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">
+                  <label className="font-bold text-[#94A3B8] block mb-1">
                     Fecha Estimada de Llegada / Requerida:
                   </label>
                   <input
@@ -484,7 +482,7 @@ export const CreateRequisitionModal: React.FC<CreateRequisitionModalProps> = ({
                     required
                     value={neededDate}
                     onChange={(e) => setNeededDate(e.target.value)}
-                    className="w-full h-10 px-3 rounded-xl border border-slate-300 bg-white font-medium text-slate-900 text-xs focus:outline-hidden focus:border-[#003650]"
+                    className="w-full h-10 px-3 rounded-xl   bg-[#1E222B] font-medium text-[#F8FAFC] text-xs focus:outline-hidden focus:-[#003650]"
                   />
                 </div>
               </div>
@@ -500,8 +498,8 @@ export const CreateRequisitionModal: React.FC<CreateRequisitionModalProps> = ({
             />
 
             {/* Versión de Plano de Ingeniería (BOM Drift Control) */}
-            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-              <label className="font-bold text-slate-800 block text-xs">
+            <div className="p-3.5 rounded-xl bg-[#161920]   space-y-1">
+              <label className="font-bold text-[#F8FAFC] block text-xs">
                 Versión del Plano / Lista de Materiales (BOM Version)
               </label>
               <input
@@ -509,9 +507,9 @@ export const CreateRequisitionModal: React.FC<CreateRequisitionModalProps> = ({
                 value={drawingVersion}
                 onChange={(e) => setDrawingVersion(e.target.value)}
                 placeholder="Ej: Rev-03 (Plano Mecánico Teleférico aprobado por Wilson Alzate)"
-                className="w-full h-9 px-2.5 rounded-lg border border-slate-300 bg-white text-xs font-mono font-medium"
+                className="w-full h-9 px-2.5 rounded-lg   bg-[#1E222B] text-xs font-mono font-medium"
               />
-              <p className="text-[10px] text-slate-500">
+              <p className="text-[10px] text-[#94A3B8]">
                 Se asocia a la solicitud para prevenir compras con planos u hojas de despiece desactualizadas.
               </p>
             </div>
@@ -519,7 +517,7 @@ export const CreateRequisitionModal: React.FC<CreateRequisitionModalProps> = ({
             {/* Justificación de la Petición y Alerta Dead-Man Switch */}
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="font-bold text-slate-800 block">
+                <label className="font-bold text-[#F8FAFC] block">
                   Justificación / Motivo de la Petición:
                 </label>
                 {priority.toLowerCase().includes('urgente') && (
@@ -533,22 +531,22 @@ export const CreateRequisitionModal: React.FC<CreateRequisitionModalProps> = ({
                 value={justification}
                 onChange={(e) => setJustification(e.target.value)}
                 placeholder="Indica para qué labor o frente se requieren estos materiales..."
-                className="w-full p-2.5 rounded-xl border border-slate-300 text-slate-900 text-xs focus:outline-hidden focus:border-[#003650]"
+                className="w-full p-2.5 rounded-xl   text-[#F8FAFC] text-xs focus:outline-hidden focus:-[#003650]"
               />
             </div>
 
           </div>
 
           {/* Pie de Acciones */}
-          <div className="p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-3 shrink-0">
-            <span className="text-[11px] text-slate-500 hidden sm:inline">
+          <div className="p-4 bg-[#161920] -t  flex items-center justify-between gap-3 shrink-0">
+            <span className="text-[11px] text-[#94A3B8] hidden sm:inline">
               La petición entrará a la bandeja del encargado de compras para cotización.
             </span>
             <div className="flex items-center gap-2 ml-auto">
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-200 font-bold cursor-pointer text-xs"
+                className="px-4 py-2 rounded-xl text-[#94A3B8] hover:bg-slate-200 font-bold cursor-pointer text-xs"
               >
                 Cancelar
               </button>

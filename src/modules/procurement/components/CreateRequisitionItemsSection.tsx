@@ -29,10 +29,10 @@ export const CreateRequisitionItemsSection: React.FC<Props> = ({
   setItems,
 }) => (
   <div className="space-y-2.5">
-    <div className="flex items-center justify-between pb-1 border-b border-slate-200">
+    <div className="flex items-center justify-between pb-1 -b ">
       <div>
-        <h4 className="font-bold text-slate-900 text-xs">2. Ítems Solicitados ({items.length})</h4>
-        <p className="text-[11px] text-slate-500">
+        <h4 className="font-bold text-[#F8FAFC] text-xs">2. Ítems Solicitados ({items.length})</h4>
+        <p className="text-[11px] text-[#94A3B8]">
           Ingresa los productos o materiales que necesitas que el área de compras adquiera.
         </p>
       </div>
@@ -48,9 +48,9 @@ export const CreateRequisitionItemsSection: React.FC<Props> = ({
 
     <div className="space-y-2">
       {items.map((item, idx) => (
-        <div key={item.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+        <div key={item.id} className="p-3 rounded-xl bg-[#161920]   space-y-2">
           <div className="flex items-center justify-between">
-            <span className="font-bold text-[11px] text-slate-700">Renglón #{idx + 1}</span>
+            <span className="font-bold text-[11px] text-[#94A3B8]">Renglón #{idx + 1}</span>
             {items.length > 1 && (
               <button
                 type="button"
@@ -94,7 +94,7 @@ export const CreateRequisitionItemsSection: React.FC<Props> = ({
                 placeholder="Código / Ref (Opcional)"
                 value={item.sku}
                 onChange={(e) => onUpdateItem(item.id, 'sku', e.target.value)}
-                className="w-full h-9 px-2 rounded-lg border border-slate-300 bg-white font-mono text-xs focus:outline-hidden"
+                className="w-full h-9 px-2 rounded-lg   bg-[#1E222B] font-mono text-xs focus:outline-hidden"
               />
             </div>
 
@@ -105,7 +105,7 @@ export const CreateRequisitionItemsSection: React.FC<Props> = ({
                 required
                 value={item.qty}
                 onChange={(e) => onUpdateItem(item.id, 'qty', Number(e.target.value) || 1)}
-                className="w-full h-9 px-1 text-center font-bold font-mono rounded-lg border border-slate-300 bg-white text-xs focus:outline-hidden"
+                className="w-full h-9 px-1 text-center font-bold font-mono rounded-lg   bg-[#1E222B] text-xs focus:outline-hidden"
                 title="Cantidad solicitada"
               />
             </div>
@@ -117,13 +117,13 @@ export const CreateRequisitionItemsSection: React.FC<Props> = ({
                 options={['unid', 'm (metros)', 'kg', 'gal (galón)', 'juego / set', 'par', 'caja', 'paquete', 'litro']}
                 placeholder="Unidad..."
                 allowCustomText={true}
-                inputClassName="w-full h-9 px-1 text-center font-bold rounded-lg border border-slate-300 bg-white text-[11px] focus:outline-hidden"
+                inputClassName="w-full h-9 px-1 text-center font-bold rounded-lg   bg-[#1E222B] text-[11px] focus:outline-hidden"
               />
             </div>
           </div>
 
           {item.availableStockInWarehouse !== undefined && item.availableStockInWarehouse > 0 && (
-            <div className="p-2 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-900 flex items-center justify-between">
+            <div className="p-2 rounded-lg bg-amber-50  -amber-200 text-[11px] text-amber-900 flex items-center justify-between">
               <div className="flex items-center gap-1.5 font-medium">
                 <AlertCircle size={14} className="text-amber-600 shrink-0" />
                 <span>
