@@ -210,55 +210,74 @@ export const InventoryRemissionDetailModal: React.FC<InventoryRemissionDetailMod
           <button
             type="button"
             onClick={() => {
-              const win = window.open('', '_blank', 'width=900,height=700');
-              if (!win) return;
-              const rem: any = remission;
-              const itemsRows = (rem.items || []).map((it: any) => `
-                <tr>
-                  <td style="padding:8px;border-bottom:1px solid #e2e8f0;"><strong>${it.productName || ''}</strong><br/><span style="color:#64748b;font-size:11px;">${it.productSku || ''}</span></td>
-                  <td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:center;">${it.dispatchedQty || 0} ${it.unit || ''}</td>
-                  <td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:center;">${it.returnedQty || 0} ${it.unit || ''}</td>
-                  <td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:center;">${it.consumedQty || 0} ${it.unit || ''}</td>
-                  <td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:center;">${it.returnCondition || 'Bueno'}</td>
-                </tr>
-              `).join('');
-              win.document.write(`<!DOCTYPE html><html><head><title>Remisión ${rem.remissionCode || rem.code || ''}</title></head><body style="font-family:Arial,sans-serif;padding:32px;color:#0f172a;">
-                <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #0B1E38;padding-bottom:12px;margin-bottom:20px;">
-                  <div>
-                    <div style="font-size:20px;font-weight:900;color:#0B1E38;">INTECKNO S.A.S.</div>
-                    <div style="font-size:11px;color:#475569;">Sistemas de Transporte por Cable (STC) &amp; END</div>
+              const w = window.open('', '_blank', 'width=900,height=700');
+              if (!w) return;
+              const rem = remission as any;
+              const rowsHtml = (rem.items || [])
+                .map((it: any) => {
+                  const disp = it.dispatchedQty ?? it.quantity ?? 0;
+                  const ret = it.returnedQty ?? it.returnedQuantity ?? 0;
+                  const cons = it.consumedQty ?? it.consumedQuantity ?? 0;
+                  const est = it.returnCondition || (ret + cons >= disp ? 'Cerrado' : 'En campo');
+                  return `<tr>
+                    <td style="padding:8px;border-bottom:1px solid #e2e8f0;">${it.productSku || it.sku || ''} — ${it.productName || it.name || ''}</td>
+                    <td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:center;">${disp} ${it.unit || ''}</td>
+                    <td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:center;">${ret}</td>
+                    <td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:center;">${cons}</td>
+                    <td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:center;">${est}</td>
+                  </tr>`;
+                })
+                .join('');
+              const code = rem.remissionCode || rem.code || rem.id || '';
+              const techName = rem.technicianName || rem.receiverName || '';
+              const techCedula = rem.technicianCedula || rem.receiverCedula || 'S/N';
+              const dispDate = rem.dispatchDate || rem.createdAt || '';
+              const techSig = rem.technicianSignatureDataUrl || rem.receiverSignature || '';
+              const whSig = rem.warehouseSignatureDataUrl || rem.warehouseSignature || '';
+              w.document.write(`<!doctype html><html><head><title>Remisión ${code}</title></head>
+                <body style="font-family:Arial,sans-serif;padding:24px;color:#0f172a;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #0B1E38;padding-bottom:12px;margin-bottom:16px;">
+                    <div>
+                      <h2 style="margin:0;color:#0B1E38;">INTECKNO S.A.S.</h2>
+                      <div style="font-size:12px;color:#475569;">Remisión de Almacén y Control de Campo</div>
+                    </div>
+                    <div style="text-align:right;">
+                      <div style="font-size:18px;font-weight:bold;color:#0B1E38;">${code}</div>
+                      <div style="font-size:12px;color:#475569;">Estado: ${rem.status || ''}</div>
+                    </div>
                   </div>
-                  <div style="text-align:right;">
-                    <div style="font-size:16px;font-weight:800;color:#0284C7;">${rem.remissionCode || rem.code || ''}</div>
-                    <div style="font-size:11px;color:#64748b;">${(rem.returnRemissionCode || rem.returnCode) ? 'Reingreso: ' + (rem.returnRemissionCode || rem.returnCode) : 'Remisión de Salida'}</div>
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12px;margin-bottom:16px;">
+                    <div><strong>Proyecto / Sede:</strong> ${rem.projectCode || ''} ${rem.projectName || ''}</div>
+                    <div><strong>Técnico:</strong> ${techName} (${techCedula})</div>
+                    <div><strong>Fecha Despacho:</strong> ${dispDate ? new Date(dispDate).toLocaleDateString('es-CO') : ''}</div>
+                    <div><strong>Retorno Estimado:</strong> ${rem.expectedReturnDate ? new Date(rem.expectedReturnDate).toLocaleDateString('es-CO') : 'N/A'}</div>
                   </div>
-                </div>
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px;font-size:12px;">
-                  <div><strong>Proyecto:</strong> ${rem.projectCode || ''} — ${rem.projectName || ''}</div>
-                  <div><strong>Responsable:</strong> ${rem.responsibleName || rem.technicianName || ''}</div>
-                  <div><strong>Fecha Salida:</strong> ${rem.dispatchDate || (rem.createdAt ? String(rem.createdAt).slice(0, 10) : '')}</div>
-                  <div><strong>Fecha Retorno:</strong> ${rem.actualReturnDate || rem.expectedReturnDate || 'Pendiente'}</div>
-                </div>
-                <table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:20px;">
-                  <thead><tr style="background:#0B1E38;color:#fff;"><th style="padding:8px;text-align:left;">Artículo / SKU</th><th style="padding:8px;">Despachado</th><th style="padding:8px;">Retornado</th><th style="padding:8px;">Consumido</th><th style="padding:8px;">Estado</th></tr></thead>
-                  <tbody>${itemsRows}</tbody>
-                </table>
-                ${rem.notes ? `<p style="font-size:12px;"><strong>Notas de Despacho:</strong> ${rem.notes}</p>` : ''}
-                ${rem.returnNotes ? `<p style="font-size:12px;"><strong>Notas de Reingreso:</strong> ${rem.returnNotes}</p>` : ''}
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:32px;font-size:11px;">
-                  <div style="border-top:1px solid #94a3b8;padding-top:8px;">
-                    ${(rem.signatureUrl || rem.signatureDataUrl) ? `<img src="${rem.signatureUrl || rem.signatureDataUrl}" style="max-height:60px;display:block;margin-bottom:4px;"/>` : ''}
-                    <strong>Firma de Salida / Entrega:</strong> ${rem.responsibleName || rem.technicianName || ''}
+                  <table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:24px;">
+                    <thead>
+                      <tr style="background:#0B1E38;color:#fff;">
+                        <th style="padding:8px;text-align:left;">Artículo</th>
+                        <th style="padding:8px;text-align:center;">Despachado</th>
+                        <th style="padding:8px;text-align:center;">Retornado</th>
+                        <th style="padding:8px;text-align:center;">Consumido</th>
+                        <th style="padding:8px;text-align:center;">Estado</th>
+                      </tr>
+                    </thead>
+                    <tbody>${rowsHtml}</tbody>
+                  </table>
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:32px;font-size:12px;">
+                    <div style="text-align:center;border-top:1px solid #94a3b8;padding-top:8px;">
+                      ${techSig ? `<img src="${techSig}" style="max-height:60px;display:block;margin:0 auto 6px;" />` : ''}
+                      <strong>Firma Técnico Receptor</strong><br/>${techName}
+                    </div>
+                    <div style="text-align:center;border-top:1px solid #94a3b8;padding-top:8px;">
+                      ${whSig ? `<img src="${whSig}" style="max-height:60px;display:block;margin:0 auto 6px;" />` : ''}
+                      <strong>Firma Almacén / Entrega</strong><br/>${rem.warehouseManagerName || 'Almacén'}
+                    </div>
                   </div>
-                  <div style="border-top:1px solid #94a3b8;padding-top:8px;">
-                    ${(rem.returnSignatureUrl || rem.returnSignatureDataUrl) ? `<img src="${rem.returnSignatureUrl || rem.returnSignatureDataUrl}" style="max-height:60px;display:block;margin-bottom:4px;"/>` : ''}
-                    <strong>Firma de Reingreso / Recepción:</strong> ${rem.returnReceivedBy || rem.responsibleName || rem.technicianName || ''}
-                  </div>
-                </div>
-              </body></html>`);
-              win.document.close();
-              win.focus();
-              setTimeout(() => win.print(), 250);
+                </body></html>`);
+              w.document.close();
+              w.focus();
+              setTimeout(() => w.print(), 250);
             }}
             className="px-4 py-2 rounded-xl bg-[#0284C7] hover:bg-[#0284C7]/90 text-white font-bold cursor-pointer transition-colors"
           >

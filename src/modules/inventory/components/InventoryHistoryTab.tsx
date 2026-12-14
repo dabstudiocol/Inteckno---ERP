@@ -99,6 +99,13 @@ export const InventoryHistoryTab: React.FC<InventoryHistoryTabProps> = ({
     [kardexRows]
   );
 
+  const resolveWarehouseName = (idOrCode?: string, fallbackName?: string) => {
+    if (fallbackName) return fallbackName;
+    const key = String(idOrCode || 'BOD-01');
+    const found = warehouses.find((w) => w.id === key || w.code === key);
+    return found?.name || key;
+  };
+
   const handleExportCsv = () => {
     const headers = [
       'Fecha',
@@ -126,7 +133,7 @@ export const InventoryHistoryTab: React.FC<InventoryHistoryTabProps> = ({
       return [
         formatKardexDate(r),
         r.documentoOrigen || r.documentRef || r.id,
-        r.bodegaId || r.warehouseId || 'BOD-01',
+        resolveWarehouseName(r.bodegaId || r.warehouseId, r.bodegaNombre),
         r.tipoMovimiento || r.type || 'ajuste',
         `${r.sku || r.productSku || ''} ${r.productoNombre || r.productName || ''}`.trim(),
         isIn ? Math.abs(qty) : 0,
@@ -455,14 +462,7 @@ export const InventoryHistoryTab: React.FC<InventoryHistoryTabProps> = ({
                     <td className="p-2.5 font-mono text-[#0284C7]">
                       {row.documentoOrigen || row.documentRef || row.id}
                     </td>
-                    <td className="p-2.5">
-                      {(() => {
-                        const raw = row.bodegaNombre || row.bodegaId || row.warehouseId || 'BOD-01';
-                        if (raw === 'wh-1' || raw === 'wh-central' || raw === 'BOD-01') return 'Almacén Central Medellín';
-                        const found = warehouses.find((w) => w.id === raw || w.code === raw);
-                        return found ? found.name : raw;
-                      })()}
-                    </td>
+                    <td className="p-2.5">{resolveWarehouseName(row.bodegaId || row.warehouseId, row.bodegaNombre)}</td>
                     <td className="p-2.5">{row.tipoMovimiento || row.type || 'ajuste'}</td>
                     <td className="p-2.5 text-right font-mono text-emerald-400">
                       {isIn ? `${Math.abs(qty)} / ${formatCOP(val)}` : '—'}
