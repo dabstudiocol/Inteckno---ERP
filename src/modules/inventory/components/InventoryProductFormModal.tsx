@@ -75,10 +75,9 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
       w.name?.toLowerCase() === prodForm.locationName?.toLowerCase() ||
       w.code?.toLowerCase() === prodForm.locationName?.toLowerCase()
   );
-  const shelfOptions =
-    Array.isArray(selectedWarehouse?.estantes) && selectedWarehouse.estantes.length > 0
-      ? selectedWarehouse.estantes
-      : catalogShelves;
+  const shelfOptions = prodForm.locationName
+    ? (Array.isArray(selectedWarehouse?.estantes) ? selectedWarehouse.estantes : [])
+    : catalogShelves;
 
   const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

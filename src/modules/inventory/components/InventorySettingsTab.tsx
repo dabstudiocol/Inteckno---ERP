@@ -10,6 +10,7 @@ import { useModuleCatalog } from '../../../core/services/moduleConfigService';
 interface InventorySettingsTabProps {
   actorName: string;
   notify: (type: 'success' | 'warning' | 'urgent' | 'info', title: string, message: string) => void;
+  onClose?: () => void;
 }
 
 export interface InventoryCatalogConfig {
@@ -32,7 +33,7 @@ const DEFAULT_CONFIG: InventoryCatalogConfig = {
   prefijoAjustes: 'AJU-FIS',
 };
 
-export const InventorySettingsTab: React.FC<InventorySettingsTabProps> = ({ actorName, notify }) => {
+export const InventorySettingsTab: React.FC<InventorySettingsTabProps> = ({ actorName, notify, onClose }) => {
   const catalogWarehouses = useModuleCatalog('inventario', 'warehouses');
   const catalogCategories = useModuleCatalog('inventario', 'categories');
   const catalogUnits = useModuleCatalog('inventario', 'units');
@@ -169,16 +170,27 @@ export const InventorySettingsTab: React.FC<InventorySettingsTabProps> = ({ acto
 
   return (
     <div className="bg-[#1E222B] rounded-xl p-4 sm:p-5 space-y-6 text-xs">
-      <div className="flex items-center gap-2.5">
-        <div className="p-2 rounded-xl bg-[#262B38] text-[#F97316]">
-          <Settings size={18} />
+      <div className="flex items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2.5">
+          <div className="p-2 rounded-xl bg-[#262B38] text-[#F97316]">
+            <Settings size={18} />
+          </div>
+          <div>
+            <h3 className="text-base font-bold text-[#F8FAFC]">Configuración y Catálogos de Inventario</h3>
+            <p className="text-[11px] text-[#94A3B8]">
+              Administra bodegas, categorías, unidades de medida, motivos de baja/ajuste y parámetros globales.
+            </p>
+          </div>
         </div>
-        <div>
-          <h3 className="text-base font-bold text-[#F8FAFC]">Configuración y Catálogos de Inventario</h3>
-          <p className="text-[11px] text-[#94A3B8]">
-            Administra bodegas, categorías, unidades de medida, motivos de baja/ajuste y parámetros globales.
-          </p>
-        </div>
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-3 py-1.5 rounded-xl bg-[#262B38] hover:bg-[#323846] text-[#F8FAFC] text-xs font-bold cursor-pointer shrink-0"
+          >
+            Cerrar ✕
+          </button>
+        )}
       </div>
 
       {/* Bodegas */}

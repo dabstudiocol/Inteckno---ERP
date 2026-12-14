@@ -321,6 +321,7 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
         <InventorySettingsTab
           actorName={currentUser?.name || 'Almacén'}
           notify={notify}
+          onClose={() => setShowSettingsPanel(false)}
         />
       )}
 
@@ -334,7 +335,7 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
         onOpenExcelUpload={() => setIsExcelUploadModalOpen(true)}
         onOpenClear={() => setIsClearInventoryModalOpen(true)}
         onOpenReceipt={() => setIsWarehouseReceiptModalOpen(true)}
-        onOpenSettings={() => setShowSettingsPanel(true)}
+        onOpenSettings={() => setShowSettingsPanel((prev) => !prev)}
         onNewProduct={openNewProduct}
       />
 

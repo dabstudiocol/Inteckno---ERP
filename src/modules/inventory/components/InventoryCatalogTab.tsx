@@ -438,7 +438,14 @@ export const InventoryCatalogTab: React.FC<InventoryCatalogTabProps> = ({
                 ) : (
                   saldosBodega.slice(0, 50).map((s) => (
                     <tr key={s.id} className="hover:bg-[#262B38]/60">
-                      <td className="p-2 font-mono text-[#0284C7]">{s.bodegaNombre || s.warehouseName || s.bodegaId || s.warehouseId || 'BOD-01'}</td>
+                      <td className="p-2 font-mono text-[#0284C7]">
+                        {(() => {
+                          const rawId = s.bodegaId || s.warehouseId || 'BOD-01';
+                          if (s.bodegaNombre || s.warehouseName) return s.bodegaNombre || s.warehouseName;
+                          if (rawId === 'wh-1' || rawId === 'wh-central') return 'Almacén Central Medellín';
+                          return rawId;
+                        })()}
+                      </td>
                       <td className="p-2">{s.sku || s.productoId || s.id}</td>
                       <td className="p-2 text-right font-mono font-bold">{Number(s.cantidadDisponible ?? 0)}</td>
                       <td className="p-2 text-right font-mono text-[#94A3B8]">{Number(s.cantidadReservada ?? 0)}</td>

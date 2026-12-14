@@ -102,6 +102,9 @@ export const InventoryHistoryTab: React.FC<InventoryHistoryTabProps> = ({
   const resolveWarehouseName = (idOrCode?: string, fallbackName?: string) => {
     if (fallbackName) return fallbackName;
     const key = String(idOrCode || 'BOD-01');
+    if (key === 'wh-1' || key === 'wh-central') {
+      return warehouses.find((w) => w.esPrincipal)?.name || 'Almacén Central Medellín';
+    }
     const found = warehouses.find((w) => w.id === key || w.code === key);
     return found?.name || key;
   };
