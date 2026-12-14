@@ -356,15 +356,15 @@ export const InventoryDispatchTab: React.FC<InventoryDispatchTabProps> = ({
                 <div className="col-span-1 text-center">Acción</div>
               </div>
 
-              <div className="divide-y divide-gray-100 max-h-72 overflow-y-auto">
+              <div className="divide-y divide-[#262B38]">
                 {dispatchItems.map((item) => {
                   const prod = products.find((p) => p.id === item.productId);
                   const effectiveCostCOP = item.approvedCostCOP !== undefined ? item.approvedCostCOP : (item.unitCostCOP || prod?.costPriceCOP || 0);
 
                   return (
-                    <div key={item.id} className="grid grid-cols-12 gap-2 p-2.5 items-center hover:bg-sky-50/30">
+                    <div key={item.id} className="grid grid-cols-12 gap-2 p-2.5 items-center bg-[#161920] hover:bg-[#1E222B]/80">
                       <div className="col-span-4 flex items-center gap-1.5">
-                        <div className="flex-1 min-w-0">
+                        <div className="flex-1 min-w-0 relative z-50">
                           <CreatableSelect
                             value={
                               prod

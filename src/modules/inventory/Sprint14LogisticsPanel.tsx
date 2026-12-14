@@ -124,6 +124,11 @@ export const Sprint14LogisticsPanel: React.FC<{ onOpenSettings?: () => void }> =
 
   const handleAddTransfer = async () => {
     if (!trSku.trim() || trQty <= 0) return;
+    const prod = products.find((p) => p.sku.toLowerCase() === trSku.trim().toLowerCase());
+    if (prod && trQty > (prod.availableStock ?? 0)) {
+      notify('urgent', 'Stock Insuficiente', `Stock disponible de ${prod.sku}: ${prod.availableStock ?? 0} ${prod.unit}. No puedes trasladar ${trQty}.`);
+      return;
+    }
     const next: WarehouseTransfer = {
       id: `tr-${Date.now()}`,
       transferNumber: `TR-${String(transfers.length + 1).padStart(3, '0')}`,
