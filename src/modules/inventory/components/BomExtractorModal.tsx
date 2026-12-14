@@ -103,7 +103,7 @@ export const BomExtractorModal: React.FC<BomExtractorModalProps> = ({
               <Layers size={18} />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-gray-900">
+              <h3 className="text-sm font-bold text-[#F8FAFC]">
                 Extractor Inteligente de Lista de Materiales y Repuestos (BOM) con LUC-IA-NA
               </h3>
               <p className="text-[11px] text-gray-500">
@@ -125,7 +125,7 @@ export const BomExtractorModal: React.FC<BomExtractorModalProps> = ({
           {/* Subida de archivo */}
           <div className="   rounded-2xl p-6 text-center bg-[#161920] hover:bg-[#262B38]/60 transition-colors">
             <UploadCloud size={32} className="mx-auto text-[#00668F] mb-2" />
-            <p className="font-bold text-gray-700 text-sm">
+            <p className="font-bold text-[#94A3B8] text-sm">
               Arrastra o selecciona el documento PDF o imagen técnica
             </p>
             <p className="text-gray-400 text-xs mt-1">
@@ -160,7 +160,7 @@ export const BomExtractorModal: React.FC<BomExtractorModalProps> = ({
           {isExtracting && (
             <div className="py-12 flex flex-col items-center justify-center text-center space-y-3">
               <div className="w-8 h-8  ]  rounded-full animate-spin"></div>
-              <p className="font-bold text-gray-800 text-sm">
+              <p className="font-bold text-[#F8FAFC] text-sm">
                 LUC-IA-NA está analizando el documento con visión multimodal...
               </p>
               <p className="text-gray-400 text-xs max-w-sm">
@@ -181,7 +181,7 @@ export const BomExtractorModal: React.FC<BomExtractorModalProps> = ({
               <div className="grid grid-cols-3 gap-2 text-center">
                 <div className="p-3 bg-[#161920] rounded-xl  ">
                   <span className="text-[10px] text-gray-400 block font-medium">Ítems Extraídos</span>
-                  <span className="font-black text-lg text-gray-900">{bomResult.totalItems}</span>
+                  <span className="font-black text-lg text-[#F8FAFC]">{bomResult.totalItems}</span>
                 </div>
                 <div className="p-3 bg-rose-50 rounded-xl  ">
                   <span className="text-[10px] text-rose-700 block font-medium">Faltantes Requeridos</span>
@@ -210,9 +210,9 @@ export const BomExtractorModal: React.FC<BomExtractorModalProps> = ({
                     <div key={idx} className="p-2.5 grid grid-cols-12 gap-2 items-center hover:bg-[#161920] text-[11px]">
                       <div className="col-span-4">
                         <span className="font-mono font-bold text-[#00668F] block">{item.skuSuggested}</span>
-                        <span className="text-gray-800 font-medium truncate block">{item.name}</span>
+                        <span className="text-[#F8FAFC] font-medium truncate block">{item.name}</span>
                       </div>
-                      <div className="col-span-2 text-center font-bold text-gray-700">
+                      <div className="col-span-2 text-center font-bold text-[#94A3B8]">
                         {item.quantityRequired} {item.unit}
                       </div>
                       <div className="col-span-2 text-center font-mono text-gray-600">
@@ -229,7 +229,7 @@ export const BomExtractorModal: React.FC<BomExtractorModalProps> = ({
                           </span>
                         )}
                       </div>
-                      <div className="col-span-2 text-right font-mono font-bold text-gray-900">
+                      <div className="col-span-2 text-right font-mono font-bold text-[#F8FAFC]">
                         ${item.totalCostUSD.toLocaleString()}
                       </div>
                     </div>

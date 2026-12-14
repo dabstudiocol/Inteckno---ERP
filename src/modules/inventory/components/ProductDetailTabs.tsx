@@ -38,7 +38,7 @@ export const ProductDetailSecondaryTabs: React.FC<ProductDetailTabsProps> = ({
             <div className="p-3 rounded-lg bg-[#161920]  ">
               <span className="text-gray-400 font-medium block text-[11px]">Vigencia de Calibración:</span>
               <div className="mt-1 flex items-center gap-2 flex-wrap">
-                <span className="font-bold text-gray-800 text-sm">
+                <span className="font-bold text-[#F8FAFC] text-sm">
                   {product.calibrationInfo || product.calibracionFechaVencimiento || 'No calibrable / Consumible'}
                 </span>
                 {product.calibrationInfo && (() => {
@@ -79,7 +79,7 @@ export const ProductDetailSecondaryTabs: React.FC<ProductDetailTabsProps> = ({
         </div>
 
         <div className="bg-[#1E222B]   rounded-xl p-4 shadow-xs">
-          <h4 className="text-xs font-bold uppercase tracking-wider text-gray-700 flex items-center gap-1.5 mb-2">
+          <h4 className="text-xs font-bold uppercase tracking-wider text-[#94A3B8] flex items-center gap-1.5 mb-2">
             <RotateCcw size={14} className="text-indigo-600" /> Registro de Retorno de Campo e Inspección Física
           </h4>
           {product.checkEvents && product.checkEvents.length > 0 ? (
@@ -87,7 +87,7 @@ export const ProductDetailSecondaryTabs: React.FC<ProductDetailTabsProps> = ({
               {product.checkEvents.map((event) => (
                 <div key={event.id} className="p-2.5 rounded-lg   bg-[#161920] text-xs flex items-center justify-between">
                   <div>
-                    <span className="font-bold text-gray-800">{event.fecha} — {event.tecnicoNombre}</span>
+                    <span className="font-bold text-[#F8FAFC]">{event.fecha} — {event.tecnicoNombre}</span>
                     <span className="block text-[11px] text-gray-500">Proyecto: {event.codigoProyecto}</span>
                   </div>
                   <span className={`px-2 py-0.5 rounded text-[11px] font-bold ${
@@ -140,9 +140,9 @@ export const ProductDetailSecondaryTabs: React.FC<ProductDetailTabsProps> = ({
                     const isExpired = new Date(lote.fechaVencimiento) <= new Date();
                     return (
                       <tr key={lote.numeroLote} className="hover:bg-[#161920]/50">
-                        <td className="p-2.5 font-mono font-bold text-gray-800">{lote.numeroLote}</td>
-                        <td className="p-2.5 font-semibold text-gray-700">{lote.fechaVencimiento}</td>
-                        <td className="p-2.5 font-bold text-gray-900">{lote.cantidadDisponible} {lote.unidad}</td>
+                        <td className="p-2.5 font-mono font-bold text-[#F8FAFC]">{lote.numeroLote}</td>
+                        <td className="p-2.5 font-semibold text-[#94A3B8]">{lote.fechaVencimiento}</td>
+                        <td className="p-2.5 font-bold text-[#F8FAFC]">{lote.cantidadDisponible} {lote.unidad}</td>
                         <td className="p-2.5">
                           {isExpired || lote.estado === 'CUARENTENA' ? (
                             <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-100 text-rose-800  ">
@@ -204,7 +204,7 @@ export const ProductDetailSecondaryTabs: React.FC<ProductDetailTabsProps> = ({
                 >
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="font-mono font-bold text-gray-800 text-sm">{tramo.idTramo}</span>
+                      <span className="font-mono font-bold text-[#F8FAFC] text-sm">{tramo.idTramo}</span>
                       <span className="bg-sky-100 text-sky-800 font-bold px-2 py-0.5 rounded text-[11px]">
                         {tramo.longitudMetros} metros
                       </span>
@@ -215,7 +215,7 @@ export const ProductDetailSecondaryTabs: React.FC<ProductDetailTabsProps> = ({
                       )}
                     </div>
                     <div className="text-[11px] text-gray-500 mt-1">
-                      Carrete: <strong className="text-gray-700">{tramo.carreteNumero || 'S/N'}</strong> — Ubicación: {tramo.ubicacionBodega || 'Bodega Central'}
+                      Carrete: <strong className="text-[#94A3B8]">{tramo.carreteNumero || 'S/N'}</strong> — Ubicación: {tramo.ubicacionBodega || 'Bodega Central'}
                     </div>
                   </div>
 
@@ -275,9 +275,9 @@ export const ProductDetailSecondaryTabs: React.FC<ProductDetailTabsProps> = ({
               <tbody className="divide-y divide-gray-100">
                 {product.kitItems.map((item, idx) => (
                   <tr key={idx} className="hover:bg-[#161920]/50">
-                    <td className="p-2.5 font-mono font-bold text-gray-800">{item.productSku}</td>
-                    <td className="p-2.5 font-medium text-gray-800">{item.productName}</td>
-                    <td className="p-2.5 font-bold text-gray-900">{item.quantityRequired} {item.unit}</td>
+                    <td className="p-2.5 font-mono font-bold text-[#F8FAFC]">{item.productSku}</td>
+                    <td className="p-2.5 font-medium text-[#F8FAFC]">{item.productName}</td>
+                    <td className="p-2.5 font-bold text-[#F8FAFC]">{item.quantityRequired} {item.unit}</td>
                     <td className="p-2.5">
                       {item.isConsumable ? (
                         <span className="bg-amber-100 text-amber-800 font-bold text-[10px] px-2 py-0.5 rounded">

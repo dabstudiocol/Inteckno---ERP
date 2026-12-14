@@ -26,6 +26,8 @@ export const COLECCIONES_V3 = {
   saldosInventario: 'saldos_inventario',
   movimientosKardex: 'movimientos_kardex',
   trasladosBodega: 'traslados_bodega',
+  importaciones: 'importaciones',
+  calibracionesMetrologia: 'calibraciones_metrologia',
   cuarentenaCalidad: 'cuarentena_calidad',
   evaluacionesProveedores: 'evaluaciones_proveedores',
   requisiciones: 'requisiciones',

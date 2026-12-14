@@ -72,13 +72,22 @@ export const InventoryWriteOffsTab: React.FC<InventoryWriteOffsTabProps> = ({ on
     }
   };
 
-  const handleReject = (solicitud: InventoryWriteOffRequest) => {
-    const razon = window.prompt('Ingresa el motivo del rechazo técnico de la baja:');
-    if (!razon) return;
+  const [rejectingTarget, setRejectingTarget] = useState<InventoryWriteOffRequest | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
 
+  const handleReject = (solicitud: InventoryWriteOffRequest) => {
+    setRejectingTarget(solicitud);
+    setRejectReason('');
+  };
+
+  const handleConfirmReject = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!rejectingTarget || !rejectReason.trim()) return;
     try {
-      rejectInventoryWriteOff(solicitud.id, razon);
-      notify?.('info', 'Baja Rechazada', `Solicitud ${solicitud.codigoSolicitud} RECHAZADA. El stock no fue modificado.`);
+      rejectInventoryWriteOff(rejectingTarget.id, rejectReason.trim());
+      notify?.('info', 'Baja Rechazada', `Solicitud ${rejectingTarget.codigoSolicitud} RECHAZADA. El stock no fue modificado.`);
+      setRejectingTarget(null);
+      setRejectReason('');
     } catch (err) {
       console.error('Error rechazando baja:', err);
       notify?.('urgent', 'Error en Rechazo', 'Error al registrar el rechazo de la baja');
@@ -169,7 +178,7 @@ export const InventoryWriteOffsTab: React.FC<InventoryWriteOffsTabProps> = ({ on
             >
               <div className="space-y-1.5 flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-mono font-bold text-gray-900 bg-[#262B38] px-2 py-0.5 rounded text-[11px]">
+                  <span className="font-mono font-bold text-[#F8FAFC] bg-[#262B38] px-2 py-0.5 rounded text-[11px]">
                     {sol.codigoSolicitud}
                   </span>
                   <span className={`px-2.5 py-0.5 rounded-full font-bold text-[10px] ${
@@ -262,6 +271,41 @@ export const InventoryWriteOffsTab: React.FC<InventoryWriteOffsTabProps> = ({ on
               )}
             </div>
           ))}
+        </div>
+      )}
+
+      {rejectingTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs">
+          <form onSubmit={handleConfirmReject} className="w-full max-w-md bg-[#1E222B] rounded-2xl p-5 space-y-4">
+            <div>
+              <h4 className="text-sm font-bold text-[#F8FAFC]">Rechazar Baja {rejectingTarget.codigoSolicitud}</h4>
+              <p className="text-xs text-[#94A3B8] mt-1">Ingresa el motivo del rechazo técnico de la baja:</p>
+            </div>
+            <textarea
+              required
+              rows={3}
+              value={rejectReason}
+              onChange={(e) => setRejectReason(e.target.value)}
+              placeholder="Motivo del rechazo técnico..."
+              className="w-full p-2.5 rounded-xl bg-[#262B38] text-[#F8FAFC] placeholder-[#94A3B8] text-xs focus:outline-hidden"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setRejectingTarget(null)}
+                className="px-3 py-1.5 rounded-xl bg-[#262B38] hover:bg-[#323846] text-[#94A3B8] text-xs font-bold cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={!rejectReason.trim()}
+                className="px-3 py-1.5 rounded-xl bg-[#F97316] hover:bg-[#EA580C] disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+              >
+                Confirmar Rechazo
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>

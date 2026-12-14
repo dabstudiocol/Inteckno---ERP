@@ -77,7 +77,7 @@ export const InventoryDispatchTab: React.FC<InventoryDispatchTabProps> = ({
           </span>
           <span className="text-xs text-gray-400 font-mono">REM-OUT-2026</span>
         </div>
-        <h3 className="text-xl font-black text-gray-900 mt-1">
+        <h3 className="text-xl font-black text-[#F8FAFC] mt-1">
           Generar Remisión de Salida Multi-Artículo
         </h3>
         <p className="text-xs text-gray-500">
@@ -169,7 +169,7 @@ export const InventoryDispatchTab: React.FC<InventoryDispatchTabProps> = ({
         </div>
 
         <div>
-          <label className="block font-bold text-gray-700 mb-1">Fecha de Salida</label>
+          <label className="block font-bold text-[#94A3B8] mb-1">Fecha de Salida</label>
           <input
             type="date"
             required
@@ -180,7 +180,7 @@ export const InventoryDispatchTab: React.FC<InventoryDispatchTabProps> = ({
         </div>
 
         <div>
-          <label className="block font-bold text-gray-700 mb-1">Fecha Estimada de Retorno</label>
+          <label className="block font-bold text-[#94A3B8] mb-1">Fecha Estimada de Retorno</label>
           <input
             type="date"
             required
@@ -194,7 +194,7 @@ export const InventoryDispatchTab: React.FC<InventoryDispatchTabProps> = ({
       <div className="space-y-3">
         <div className="flex items-center justify-between pb-1  ">
           <div>
-            <h4 className="font-black text-sm text-gray-900">
+            <h4 className="font-black text-sm text-[#F8FAFC]">
               Artículos y Herramientas Despachadas ({dispatchItems.length})
             </h4>
             <p className="text-[11px] text-gray-400">
@@ -389,7 +389,7 @@ export const InventoryDispatchTab: React.FC<InventoryDispatchTabProps> = ({
                         </button>
                       </div>
 
-                      <div className="col-span-1 text-center font-mono font-bold text-gray-700">{item.unit}</div>
+                      <div className="col-span-1 text-center font-mono font-bold text-[#94A3B8]">{item.unit}</div>
 
                       <div className="col-span-2 text-center">
                         <input
@@ -420,7 +420,7 @@ export const InventoryDispatchTab: React.FC<InventoryDispatchTabProps> = ({
                         </span>
                       </div>
 
-                      <div className="col-span-2 text-right font-mono font-bold text-gray-900 text-xs">
+                      <div className="col-span-2 text-right font-mono font-bold text-[#F8FAFC] text-xs">
                         ${((item.qtyDispatched || 1) * effectiveCostCOP).toLocaleString()} COP
                       </div>
 
@@ -448,7 +448,7 @@ export const InventoryDispatchTab: React.FC<InventoryDispatchTabProps> = ({
       </div>
 
       <div>
-        <label className="block font-bold text-gray-700 mb-1">
+        <label className="block font-bold text-[#94A3B8] mb-1">
           Observaciones del Despacho / Instrucciones de Transporte
         </label>
         <textarea
@@ -466,7 +466,7 @@ export const InventoryDispatchTab: React.FC<InventoryDispatchTabProps> = ({
             <PenTool size={16} />
           </div>
           <div>
-            <span className="font-bold text-gray-900 block text-xs">Firma del Responsable de lo que sale</span>
+            <span className="font-bold text-[#F8FAFC] block text-xs">Firma del Responsable de lo que sale</span>
             <p className="text-[11px] text-gray-500">
               {signatureData ? (
                 <span className="text-emerald-700 font-bold inline-flex items-center gap-1">

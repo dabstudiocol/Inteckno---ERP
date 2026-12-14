@@ -214,7 +214,7 @@ export const InventoryHistoryTab: React.FC<InventoryHistoryTabProps> = ({
                   <ArrowRight size={10} className="shrink-0" />
                 </button>
               ) : (
-                <span className="font-semibold text-gray-900 truncate block">{rem.projectCode}</span>
+                <span className="font-semibold text-[#F8FAFC] truncate block">{rem.projectCode}</span>
               )}
               {rem.itemCode && (
                 <span className="px-1.5 py-0.2 rounded-md bg-blue-100 text-blue-800 text-[10px] font-bold block mt-0.5">
@@ -224,7 +224,7 @@ export const InventoryHistoryTab: React.FC<InventoryHistoryTabProps> = ({
             </div>
             <div>
               <span className="text-[10px] text-gray-400 block font-medium">Técnico Responsable:</span>
-              <span className="font-medium text-gray-800 truncate block">{rem.responsibleTechnicianName}</span>
+              <span className="font-medium text-[#F8FAFC] truncate block">{rem.responsibleTechnicianName}</span>
             </div>
             <div>
               <span className="text-[10px] text-gray-400 block font-medium">Fecha Salida:</span>
@@ -238,7 +238,7 @@ export const InventoryHistoryTab: React.FC<InventoryHistoryTabProps> = ({
 
           <div className="pt-2 flex items-center justify-between text-xs bg-[#1E222B] p-2.5 rounded-lg">
             <span className="text-gray-500 text-[11px] font-medium">Costo Consumido:</span>
-            <span className="font-mono font-bold text-gray-900">
+            <span className="font-mono font-bold text-[#F8FAFC]">
               ${rem.totalConsumedValueUSD.toLocaleString()} USD
             </span>
           </div>
@@ -261,7 +261,7 @@ export const InventoryHistoryTab: React.FC<InventoryHistoryTabProps> = ({
               <th className="p-3 text-right">Costo Consumido Imputado</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-100 text-gray-700">
+          <tbody className="divide-y divide-gray-100 text-[#94A3B8]">
             {remissions.map((rem) => (
               <tr
                 key={rem.id}
@@ -271,7 +271,7 @@ export const InventoryHistoryTab: React.FC<InventoryHistoryTabProps> = ({
               >
                 <td className="p-3 font-mono font-bold text-[#00668F]">{rem.remissionNumber}</td>
                 <td className="p-3 font-mono text-gray-600">{rem.returnRemissionNumber || 'Pendiente'}</td>
-                <td className="p-3 font-semibold text-gray-900">
+                <td className="p-3 font-semibold text-[#F8FAFC]">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     {rem.projectId ? (
                       <button
@@ -300,7 +300,7 @@ export const InventoryHistoryTab: React.FC<InventoryHistoryTabProps> = ({
                     )}
                   </div>
                 </td>
-                <td className="p-3 font-medium text-gray-800">{rem.responsibleTechnicianName}</td>
+                <td className="p-3 font-medium text-[#F8FAFC]">{rem.responsibleTechnicianName}</td>
                 <td className="p-3 text-gray-500">{rem.departureDate}</td>
                 <td className="p-3 text-gray-500">{rem.actualReturnDate || rem.expectedReturnDate}</td>
                 <td className="p-3 text-center">

@@ -17,7 +17,9 @@ import { useInventoryCatalogActions } from './useInventoryCatalogActions';
 import { useInventoryDispatchAndReturns } from './useInventoryDispatchAndReturns';
 import { useErp } from '../../core/storage/erpStore';
 import { useModuleCatalog } from '../../core/services/moduleConfigService';
-import { Product, DispatchRemission, PhysicalCableSegment } from '../../types';
+import { Product, DispatchRemission, PhysicalCableSegment, Warehouse } from '../../types';
+import { subscribeGranularCollection } from '../../core/services/bloqueB2Repositories';
+import { COLECCIONES_V3 } from '../../core/services/spanishSchemaV3';
 import { getStoredTRM, fetchLiveTRM } from '../../core/services/trmService';
 import { syncInventoryToCloud } from '../../core/services/firestoreSyncService';
 
@@ -94,18 +96,22 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
       navigationContext &&
       (navigationContext.targetModule === 'inventario' ||
         navigationContext.targetModule === 'almacen' ||
-        navigationContext.targetModule === 'bodega') &&
-      navigationContext.action === 'settings'
+        navigationContext.targetModule === 'bodega')
     ) {
-      setShowSettingsPanel(true);
-      clearNavigationContext();
+      if (navigationContext.action === 'settings') {
+        setShowSettingsPanel(true);
+        clearNavigationContext();
+      } else if (navigationContext.action === 'open-po-receipt') {
+        setIsWarehouseReceiptModalOpen(true);
+        clearNavigationContext();
+      }
     }
   }, [navigationContext, clearNavigationContext]);
 
+  const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   useEffect(() => {
-    const handleOpenReceipt = () => setIsWarehouseReceiptModalOpen(true);
-    window.addEventListener('inteckno:open-po-receipt', handleOpenReceipt);
-    return () => window.removeEventListener('inteckno:open-po-receipt', handleOpenReceipt);
+    const unsub = subscribeGranularCollection<Warehouse>(COLECCIONES_V3.bodegas, setWarehouses);
+    return () => unsub();
   }, []);
 
   const collaboratorsList = useMemo(() => {
@@ -552,7 +558,7 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
           setPhysicalCountProduct(null);
         }}
         products={products}
-        warehouses={[]}
+        warehouses={warehouses}
         motivosAjuste={['Diferencia de conteo', 'Obsolescencia', 'Daño en obra', 'Merma operativa', 'Vencimiento']}
         responsableDefault={currentUser?.name || 'Almacén'}
         initialProduct={physicalCountProduct}

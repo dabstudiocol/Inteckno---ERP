@@ -41,7 +41,7 @@ interface InventoryProductFormModalProps {
   catalogShelves: any[];
   onClose: () => void;
   onOpenConfig: () => void;
-  onSubmit: (e: React.FormEvent) => void;
+  onSubmit: (e: React.FormEvent, updatedForm?: ProductFormState) => void;
 }
 
 export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps> = ({
@@ -63,6 +63,7 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
 
   const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    let updatedForm: ProductFormState = prodForm;
     const pending = (prodForm as any)._pendingFile as File | undefined;
     if (pending) {
       setUploading(true);
@@ -72,19 +73,20 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
         if (previousPathOrUrl) {
           await deleteInventoryDocument(previousPathOrUrl);
         }
-        setProdForm((prev) => ({
-          ...(prev as any),
+        updatedForm = {
+          ...(prodForm as any),
           technicalDataSheetUrl: res.urlArchivo,
           urlArchivo: res.urlArchivo,
           storagePath: res.storagePath,
           nombreArchivo: res.nombreArchivo,
           _pendingFile: null,
-        }));
+        };
+        setProdForm(updatedForm);
       } finally {
         setUploading(false);
       }
     }
-    onSubmit(e);
+    onSubmit(e, updatedForm);
   };
 
   return (
@@ -95,7 +97,7 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
             <span className="text-[10px] font-bold text-[#00668F] uppercase tracking-wider block">
               Ficha Técnica de Bodega
             </span>
-            <h3 className="text-base font-bold text-gray-900">
+            <h3 className="text-base font-bold text-[#F8FAFC]">
               {editingProduct ? 'Editar Artículo de Inventario' : 'Nuevo Artículo de Inventario'}
             </h3>
           </div>
@@ -122,17 +124,17 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
           </div>
         </div>
 
-        <form onSubmit={onSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden text-xs">
+        <form onSubmit={handleFormSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden text-xs">
           <div className="p-4 sm:p-5 overflow-y-auto flex-1 space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
               <div>
-                <label className="font-bold text-gray-700 mb-1 min-h-[22px] flex items-center">Código de Referencia (SKU)</label>
+                <label className="font-bold text-[#94A3B8] mb-1 min-h-[22px] flex items-center">Código de Referencia (SKU)</label>
                 <input
                   type="text"
                   required
                   value={prodForm.sku}
                   onChange={(e) => setProdForm({ ...prodForm, sku: e.target.value })}
-                  className="w-full p-2.5 rounded-xl bg-[#262B38] text-gray-800 font-bold focus:bg-[#1E222B] focus:outline-hidden"
+                  className="w-full p-2.5 rounded-xl bg-[#262B38] text-[#F8FAFC] font-bold focus:bg-[#1E222B] focus:outline-hidden"
                 />
               </div>
               <div>
@@ -149,14 +151,14 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
             </div>
 
             <div>
-              <label className="font-bold text-gray-700 mb-1 min-h-[22px] flex items-center">Descripción del Artículo</label>
+              <label className="font-bold text-[#94A3B8] mb-1 min-h-[22px] flex items-center">Descripción del Artículo</label>
               <input
                 type="text"
                 required
                 placeholder="Ej: Cable tractor 52mm galvanizado..."
                 value={prodForm.name}
                 onChange={(e) => setProdForm({ ...prodForm, name: e.target.value })}
-                className="w-full p-2.5 rounded-xl bg-[#262B38] text-gray-800 focus:bg-[#1E222B] focus:outline-hidden"
+                className="w-full p-2.5 rounded-xl bg-[#262B38] text-[#F8FAFC] focus:bg-[#1E222B] focus:outline-hidden"
               />
             </div>
 
@@ -173,7 +175,7 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
                 />
               </div>
               <div>
-                <label className="font-bold text-gray-700 mb-1 min-h-[22px] flex items-center">Stock Disponible</label>
+                <label className="font-bold text-[#94A3B8] mb-1 min-h-[22px] flex items-center">Stock Disponible</label>
                 <input
                   type="number"
                   min="0"
@@ -186,18 +188,18 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
                       availableStock: Number(e.target.value) || 0,
                     })
                   }
-                  className="w-full p-2.5 rounded-xl bg-[#262B38] text-gray-800 font-bold text-center focus:bg-[#1E222B] focus:outline-hidden"
+                  className="w-full p-2.5 rounded-xl bg-[#262B38] text-[#F8FAFC] font-bold text-center focus:bg-[#1E222B] focus:outline-hidden"
                 />
               </div>
               <div>
-                <label className="font-bold text-gray-700 mb-1 min-h-[22px] flex items-center">Stock Mínimo</label>
+                <label className="font-bold text-[#94A3B8] mb-1 min-h-[22px] flex items-center">Stock Mínimo</label>
                 <input
                   type="number"
                   min="0"
                   value={prodForm.minStock || ''}
                   placeholder="0"
                   onChange={(e) => setProdForm({ ...prodForm, minStock: Number(e.target.value) || 0 })}
-                  className="w-full p-2.5 rounded-xl bg-[#262B38] text-gray-800 text-center focus:bg-[#1E222B] focus:outline-hidden"
+                  className="w-full p-2.5 rounded-xl bg-[#262B38] text-[#F8FAFC] text-center focus:bg-[#1E222B] focus:outline-hidden"
                 />
               </div>
             </div>
@@ -226,11 +228,11 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
                         costPriceUSD: convertCOPToUSD(valCOP, currentTRM),
                       });
                     }}
-                    className="w-full p-2.5 rounded-xl bg-[#1E222B]   text-gray-900 font-bold focus:bg-[#1E222B] focus:outline-hidden"
+                    className="w-full p-2.5 rounded-xl bg-[#1E222B]   text-[#F8FAFC] font-bold focus:bg-[#1E222B] focus:outline-hidden"
                   />
                 </div>
                 <div>
-                  <label className="font-bold text-gray-700 mb-1 min-h-[22px] flex items-center text-xs">
+                  <label className="font-bold text-[#94A3B8] mb-1 min-h-[22px] flex items-center text-xs">
                     Costo Unitario USD (Equivalente)
                   </label>
                   <input
@@ -247,7 +249,7 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
                         costPriceCOP: convertUSDToCOP(valUSD, currentTRM),
                       });
                     }}
-                    className="w-full p-2.5 rounded-xl bg-[#1E222B]   text-gray-800 font-bold focus:bg-[#1E222B] focus:outline-hidden"
+                    className="w-full p-2.5 rounded-xl bg-[#1E222B]   text-[#F8FAFC] font-bold focus:bg-[#1E222B] focus:outline-hidden"
                   />
                 </div>
               </div>
@@ -279,12 +281,12 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
             </div>
 
             <div className="p-3.5 bg-[#161920]   rounded-xl space-y-3">
-              <span className="text-xs font-bold text-gray-700 uppercase block">
+              <span className="text-xs font-bold text-[#94A3B8] uppercase block">
                 Especificaciones Técnicas & Seguridad Industrial
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="font-bold text-gray-700 mb-1 flex items-center text-xs">Estado Físico / Materia</label>
+                  <label className="font-bold text-[#94A3B8] mb-1 flex items-center text-xs">Estado Físico / Materia</label>
                   <CreatableSelect
                     value={
                       prodForm.physicalState === 'liquido' ? 'Líquido' :
@@ -302,21 +304,21 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
                     options={['Sólido', 'Líquido', 'Gas / Vapor', 'Otro']}
                     placeholder="Estado físico..."
                     allowCustomText={false}
-                    inputClassName="w-full p-2.5 rounded-xl bg-[#1E222B]   text-gray-800 text-xs"
+                    inputClassName="w-full p-2.5 rounded-xl bg-[#1E222B]   text-[#F8FAFC] text-xs"
                   />
                 </div>
                 <div>
-                  <label className="font-bold text-gray-700 mb-1 flex items-center text-xs">Fecha de Compra</label>
+                  <label className="font-bold text-[#94A3B8] mb-1 flex items-center text-xs">Fecha de Compra</label>
                   <input
                     type="date"
                     value={prodForm.purchaseDate || ''}
                     onChange={(e) => setProdForm({ ...prodForm, purchaseDate: e.target.value })}
-                    className="w-full p-2.5 rounded-xl bg-[#1E222B]   text-gray-800 text-xs focus:bg-[#1E222B] focus:outline-hidden"
+                    className="w-full p-2.5 rounded-xl bg-[#1E222B]   text-[#F8FAFC] text-xs focus:bg-[#1E222B] focus:outline-hidden"
                   />
                 </div>
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="font-bold text-gray-700 flex items-center text-xs">
+                    <label className="font-bold text-[#94A3B8] flex items-center text-xs">
                       Vigencia de Calibración
                     </label>
                     {prodForm.calibrationInfo && (() => {
@@ -336,20 +338,20 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
                     type="date"
                     value={prodForm.calibrationInfo || ''}
                     onChange={(e) => setProdForm({ ...prodForm, calibrationInfo: e.target.value })}
-                    className="w-full p-2.5 rounded-xl bg-[#1E222B]   text-gray-800 text-xs focus:bg-[#1E222B] focus:outline-hidden"
+                    className="w-full p-2.5 rounded-xl bg-[#1E222B]   text-[#F8FAFC] text-xs focus:bg-[#1E222B] focus:outline-hidden"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="font-bold text-gray-700 mb-1 flex items-center text-xs">Hoja de Seguridad (MSDS / Link)</label>
+                  <label className="font-bold text-[#94A3B8] mb-1 flex items-center text-xs">Hoja de Seguridad (MSDS / Link)</label>
                   <input
                     type="text"
                     placeholder="URL de SharePoint o enlace de SDS"
                     value={prodForm.safetyDataSheetUrl || ''}
                     onChange={(e) => setProdForm({ ...prodForm, safetyDataSheetUrl: e.target.value })}
-                    className="w-full p-2.5 rounded-xl bg-[#1E222B]   text-gray-800 text-xs focus:bg-[#1E222B] focus:outline-hidden"
+                    className="w-full p-2.5 rounded-xl bg-[#1E222B]   text-[#F8FAFC] text-xs focus:bg-[#1E222B] focus:outline-hidden"
                   />
                 </div>
                 <div>
@@ -392,13 +394,13 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
             </div>
 
             <div>
-              <label className="font-bold text-gray-700 mb-1 min-h-[22px] flex items-center">Observaciones</label>
+              <label className="font-bold text-[#94A3B8] mb-1 min-h-[22px] flex items-center">Observaciones</label>
               <textarea
                 rows={2}
                 value={prodForm.observations}
                 onChange={(e) => setProdForm({ ...prodForm, observations: e.target.value })}
                 placeholder="Detalles sobre certificados de calidad, lubricantes recomendados, etc."
-                className="w-full p-2.5 rounded-xl bg-[#262B38] text-gray-800 focus:bg-[#1E222B] focus:outline-hidden"
+                className="w-full p-2.5 rounded-xl bg-[#262B38] text-[#F8FAFC] focus:bg-[#1E222B] focus:outline-hidden"
               />
             </div>
           </div>

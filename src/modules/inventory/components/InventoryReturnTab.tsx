@@ -63,7 +63,7 @@ export const InventoryReturnTab: React.FC<InventoryReturnTabProps> = ({
 
     <div className="grid grid-cols-1 md:grid-cols-2 gap-3 p-4 rounded-2xl bg-[#161920]  ">
       <div className="space-y-1.5">
-        <label className="block font-bold text-gray-700 text-xs">
+        <label className="block font-bold text-[#94A3B8] text-xs">
           Seleccionar Remisión de Salida a Reingresar: *
         </label>
         <CreatableSelect
@@ -99,7 +99,7 @@ export const InventoryReturnTab: React.FC<InventoryReturnTabProps> = ({
       </div>
 
       <div className="space-y-1.5">
-        <label className="block font-bold text-gray-700 text-xs">
+        <label className="block font-bold text-[#94A3B8] text-xs">
           Almacenista o Encargado que Recibe: * (Obligatorio)
         </label>
         <CreatableSelect
@@ -130,7 +130,7 @@ export const InventoryReturnTab: React.FC<InventoryReturnTabProps> = ({
       <form onSubmit={onSubmit} className="space-y-6 text-xs">
         <div className="space-y-3">
           <div className="flex items-center justify-between pb-1">
-            <h4 className="font-black text-sm text-gray-900">
+            <h4 className="font-black text-sm text-[#F8FAFC]">
               Detalle de Artículos y Conciliación (Salieron vs Retornaron)
             </h4>
             <button
@@ -275,14 +275,14 @@ export const InventoryReturnTab: React.FC<InventoryReturnTabProps> = ({
                     return (
                       <div key={item.id} className="grid grid-cols-12 gap-2 p-3 items-center hover:bg-[#161920]/50">
                         <div className="col-span-3">
-                          <div className="font-bold text-gray-900">{item.name}</div>
+                          <div className="font-bold text-[#F8FAFC]">{item.name}</div>
                           <div className="text-[10px] text-gray-400 font-mono">{item.sku}</div>
                           <span className={`inline-block mt-0.5 px-1.5 py-0.5 rounded text-[9px] font-bold ${(item as any).itemType === 'consumible' ? 'bg-amber-50 text-amber-700  ' : 'bg-blue-50 text-[#00668F]  '}`}>
                             {(item as any).itemType === 'consumible' ? '📦 Consumible (Retorno opcional)' : '🔧 Herramienta (Retorno obligatorio)'}
                           </span>
                         </div>
 
-                        <div className="col-span-1 text-center font-bold text-gray-700">
+                        <div className="col-span-1 text-center font-bold text-[#94A3B8]">
                           {item.qtyDispatched} {item.unit}
                         </div>
 

@@ -110,13 +110,13 @@ export const Sprint14LogisticsPanel: React.FC<{ onOpenSettings?: () => void }> =
   const [evQual, setEvQual] = useState<number>(5);
 
   useEffect(() => {
-    const u1 = subscribeGranularCollection<Warehouse>('warehouses', (list) => {
+    const u1 = subscribeGranularCollection<Warehouse>(COLECCIONES_V3.bodegas, (list) => {
       setFirestoreWarehouses(list);
       if (list.length > 0 && !trFrom) setTrFrom(list[0].id);
       if (list.length > 1 && !trTo) setTrTo(list[1].id);
     });
     const u2 = subscribeGranularCollection<WarehouseTransfer>(COLECCIONES_V3.trasladosBodega, setTransfers);
-    const u3 = subscribeGranularCollection<OemImportShipment>('import_shipments', setShipments);
+    const u3 = subscribeGranularCollection<OemImportShipment>(COLECCIONES_V3.importaciones, setShipments);
     const u4 = subscribeGranularCollection<SupplierEvaluation>(COLECCIONES_V3.evaluacionesProveedores, setEvals);
     const u5 = subscribeGranularCollection<QcQuarantineRecord>(COLECCIONES_V3.cuarentenaCalidad, setQcRecords);
     return () => { u1(); u2(); u3(); u4(); u5(); };
@@ -204,7 +204,7 @@ export const Sprint14LogisticsPanel: React.FC<{ onOpenSettings?: () => void }> =
       weightedAvgCostCOP,
       createdAt: new Date().toISOString(),
     };
-    await saveGranularRecord('import_shipments', rec, currentUser?.name, 'REGISTRAR_LANDED_COST');
+    await saveGranularRecord(COLECCIONES_V3.importaciones, rec, currentUser?.name, 'REGISTRAR_LANDED_COST');
     await recordKardexAndStockAtomic({
       warehouseId: warehouses[0]?.id || 'wh-central',
       sku: rec.sku,
@@ -267,12 +267,20 @@ export const Sprint14LogisticsPanel: React.FC<{ onOpenSettings?: () => void }> =
     notify('success', 'Compuerta QC', isReleased ? 'Registro QC liberado e ingresado a stock.' : 'Registro ingresado en cuarentena QC.');
   };
 
-  const handleReleaseQc = async (q: QcQuarantineRecord) => {
-    const certRef = window.prompt('Ingresa la referencia del Certificado 3.1 o Calibración para liberar QC:', q.cert31OrCalibrationRef || '');
-    if (!certRef || !certRef.trim()) return;
+  const [releasingQc, setReleasingQc] = useState<QcQuarantineRecord | null>(null);
+  const [releaseCertRef, setReleaseCertRef] = useState('');
+
+  const handleReleaseQc = (q: QcQuarantineRecord) => {
+    setReleasingQc(q);
+    setReleaseCertRef(q.cert31OrCalibrationRef || '');
+  };
+
+  const handleConfirmReleaseQc = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!releasingQc || !releaseCertRef.trim()) return;
     const updated: QcQuarantineRecord = {
-      ...q,
-      cert31OrCalibrationRef: certRef.trim(),
+      ...releasingQc,
+      cert31OrCalibrationRef: releaseCertRef.trim(),
       released: true,
       releasedAt: new Date().toISOString(),
     };
@@ -288,6 +296,8 @@ export const Sprint14LogisticsPanel: React.FC<{ onOpenSettings?: () => void }> =
       actorUserId: currentUser?.id,
     });
     notify('success', 'Liberación QC', `${updated.sku} (x${updated.quantity}) liberado con certificado ${updated.cert31OrCalibrationRef}.`);
+    setReleasingQc(null);
+    setReleaseCertRef('');
   };
 
   const handleAddEval = async () => {
@@ -590,6 +600,41 @@ export const Sprint14LogisticsPanel: React.FC<{ onOpenSettings?: () => void }> =
               </div>
             ))}
           </div>
+        </div>
+      )}
+
+      {releasingQc && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs">
+          <form onSubmit={handleConfirmReleaseQc} className="w-full max-w-md bg-[#1E222B] rounded-2xl p-5 space-y-4">
+            <div>
+              <h4 className="text-sm font-bold text-[#F8FAFC]">Liberar QC — {releasingQc.sku}</h4>
+              <p className="text-xs text-[#94A3B8] mt-1">Ingresa la referencia del Certificado 3.1 o Calibración para liberar QC:</p>
+            </div>
+            <input
+              type="text"
+              required
+              value={releaseCertRef}
+              onChange={(e) => setReleaseCertRef(e.target.value)}
+              placeholder="Ej. CERT-3.1-2026-001"
+              className="w-full p-2.5 rounded-xl bg-[#262B38] text-[#F8FAFC] placeholder-[#94A3B8] text-xs focus:outline-hidden"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setReleasingQc(null)}
+                className="px-3 py-1.5 rounded-xl bg-[#262B38] hover:bg-[#323846] text-[#94A3B8] text-xs font-bold cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={!releaseCertRef.trim()}
+                className="px-3 py-1.5 rounded-xl bg-[#F97316] hover:bg-[#EA580C] disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+              >
+                Liberar a Stock
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>

@@ -125,7 +125,7 @@ export const AllocationQrModal: React.FC<AllocationQrModalProps> = ({
               <QrCode size={18} />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-gray-900">QR de Asignación por Proyecto</h3>
+              <h3 className="text-sm font-bold text-[#F8FAFC]">QR de Asignación por Proyecto</h3>
               <p className="text-[11px] text-gray-500">Cruce de Andén y Material Reservado</p>
             </div>
           </div>
@@ -153,7 +153,7 @@ export const AllocationQrModal: React.FC<AllocationQrModalProps> = ({
               <span className="font-mono font-black text-sm text-[#00668F] block">
                 {product.sku}
               </span>
-              <p className="font-bold text-gray-800 text-xs mt-0.5 max-w-xs">{product.name}</p>
+              <p className="font-bold text-[#F8FAFC] text-xs mt-0.5 max-w-xs">{product.name}</p>
             </div>
 
             <div className="grid grid-cols-2 gap-2 w-full text-left bg-[#1E222B] p-3 rounded-xl   text-[11px]">
@@ -164,7 +164,7 @@ export const AllocationQrModal: React.FC<AllocationQrModalProps> = ({
               </div>
               <div>
                 <span className="text-[10px] text-gray-400 block font-medium">Lote y Trazabilidad</span>
-                <span className="font-bold text-gray-800">{batchNumber}</span>
+                <span className="font-bold text-[#F8FAFC]">{batchNumber}</span>
                 <span className="text-[10px] text-emerald-600 flex items-center gap-1 mt-0.5">
                   <ShieldCheck size={11} /> Reservado en ERP
                 </span>

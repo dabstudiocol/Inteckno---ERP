@@ -109,7 +109,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
       );
     }
     return (
-      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-700  ">
+      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-gray-100 text-[#94A3B8]  ">
         <Package size={13} /> {state}
       </span>
     );
@@ -185,7 +185,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             </div>
             <div className="  pl-2 sm:pl-4">
               <span className="text-gray-500 block text-[9px] sm:text-[10px] uppercase font-bold">Físico</span>
-              <span className="text-xs sm:text-sm font-bold text-gray-700">
+              <span className="text-xs sm:text-sm font-bold text-[#94A3B8]">
                 {product.stockFisico ?? product.realStock ?? 0} {product.unit}
               </span>
             </div>
@@ -217,7 +217,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             className={`py-2.5 px-3.5 text-xs font-bold  flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
               activeTab === 'tecnica'
                 ? '] text-[#00668F]'
-                : ' text-gray-500 hover:text-gray-700'
+                : ' text-gray-500 hover:text-[#94A3B8]'
             }`}
           >
             <FileText size={14} /> Ficha Técnica & Costos
@@ -228,7 +228,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             className={`py-2.5 px-3.5 text-xs font-bold  flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
               activeTab === 'hseq'
                 ? '] text-[#00668F]'
-                : ' text-gray-500 hover:text-gray-700'
+                : ' text-gray-500 hover:text-[#94A3B8]'
             }`}
           >
             <Activity size={14} /> Seguridad (SST) & Calibración
@@ -239,7 +239,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             className={`py-2.5 px-3.5 text-xs font-bold  flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
               activeTab === 'trazabilidad'
                 ? '] text-[#00668F]'
-                : ' text-gray-500 hover:text-gray-700'
+                : ' text-gray-500 hover:text-[#94A3B8]'
             }`}
           >
             <Clock size={14} /> Trazabilidad & Vencimiento (FEFO)
@@ -251,7 +251,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               className={`py-2.5 px-3.5 text-xs font-bold  flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
                 activeTab === 'dimensional'
                   ? '] text-[#00668F]'
-                  : ' text-gray-500 hover:text-gray-700'
+                  : ' text-gray-500 hover:text-[#94A3B8]'
               }`}
             >
               <Scissors size={14} /> Tramos de Cable
@@ -264,7 +264,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               className={`py-2.5 px-3.5 text-xs font-bold  flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
                 activeTab === 'kit'
                   ? '] text-[#00668F]'
-                  : ' text-gray-500 hover:text-gray-700'
+                  : ' text-gray-500 hover:text-[#94A3B8]'
               }`}
             >
               <CheckSquare size={14} /> Maletín de Inspección END
@@ -273,7 +273,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
         </div>
 
         {/* CONTENIDO SCROLLEABLE POR PESTAÑAS */}
-        <div className="p-4 sm:p-5 overflow-y-auto space-y-4 text-gray-800 flex-1">
+        <div className="p-4 sm:p-5 overflow-y-auto space-y-4 text-[#F8FAFC] flex-1">
           
           {/* PESTAÑA 1: TÉCNICA Y COSTOS */}
           {activeTab === 'tecnica' && (
@@ -309,7 +309,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                       Valor Total en Stock ({operativeStock} {product.unit})
                     </span>
                     <div className="mt-1">
-                      <span className="text-xl font-black text-gray-900 block">
+                      <span className="text-xl font-black text-[#F8FAFC] block">
                         {formatCOP(totalValueCOP)}
                       </span>
                       <span className="text-xs font-mono font-semibold text-gray-500 block mt-0.5">
@@ -338,7 +338,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                     <span className="text-gray-400 font-medium block text-[11px] flex items-center gap-1">
                       <Calendar size={12} /> Año de Compra / Adquisición:
                     </span>
-                    <span className="font-bold text-gray-800 text-sm mt-0.5 block">
+                    <span className="font-bold text-[#F8FAFC] text-sm mt-0.5 block">
                       {product.purchaseYear || (product.purchaseDate ? product.purchaseDate.split('-')[0] : 'No registrado')}
                     </span>
                   </div>
@@ -363,21 +363,21 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 
                   <div className="p-2.5 rounded-lg bg-[#161920]  ">
                     <span className="text-gray-400 font-medium block text-[11px]">Proveedor Registrado:</span>
-                    <span className="font-bold text-gray-800 text-sm mt-0.5 block">
+                    <span className="font-bold text-[#F8FAFC] text-sm mt-0.5 block">
                       {product.providerName || 'Proveedor homologado Inteckno'}
                     </span>
                   </div>
 
                   <div className="p-2.5 rounded-lg bg-[#161920]  ">
                     <span className="text-gray-400 font-medium block text-[11px]">Número de Serie / Lote Padre:</span>
-                    <span className="font-mono font-bold text-gray-800 text-sm mt-0.5 block">
+                    <span className="font-mono font-bold text-[#F8FAFC] text-sm mt-0.5 block">
                       {product.serialNumber || 'N/A (Lote agregado)'}
                     </span>
                   </div>
 
                   <div className="p-2.5 rounded-lg bg-[#161920]   sm:col-span-2">
                     <span className="text-gray-400 font-medium block text-[11px]">Regla de Conversión de Unidad de Medida:</span>
-                    <span className="font-semibold text-gray-800 text-sm mt-0.5 block">
+                    <span className="font-semibold text-[#F8FAFC] text-sm mt-0.5 block">
                       {product.uomConversion ? (
                         `1 ${product.uomConversion.unidadDeCompra} = ${product.uomConversion.factorDeConversion} ${product.uomConversion.unidadDeConsumo}`
                       ) : (
@@ -403,7 +403,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                             Abrir Ficha Técnica <ExternalLink size={13} />
                           </a>
                         ) : (
-                          <span className="font-semibold text-gray-800 bg-gray-100 px-2 py-1 rounded text-xs">
+                          <span className="font-semibold text-[#F8FAFC] bg-gray-100 px-2 py-1 rounded text-xs">
                             {product.technicalDataSheetUrl}
                           </span>
                         )}
@@ -432,7 +432,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                             Abrir Hoja de Seguridad <ExternalLink size={13} />
                           </a>
                         ) : (
-                          <span className="font-semibold text-gray-800 bg-gray-100 px-2 py-1 rounded text-xs">
+                          <span className="font-semibold text-[#F8FAFC] bg-gray-100 px-2 py-1 rounded text-xs">
                             {product.safetyDataSheetUrl}
                           </span>
                         )}

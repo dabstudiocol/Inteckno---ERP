@@ -137,7 +137,7 @@ export const BiometricSignatureModal: React.FC<BiometricSignatureModalProps> = (
               <PenTool size={18} />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-gray-900">{title}</h3>
+              <h3 className="text-sm font-bold text-[#F8FAFC]">{title}</h3>
               <p className="text-[11px] text-gray-500">{subtitle}</p>
             </div>
           </div>
@@ -154,7 +154,7 @@ export const BiometricSignatureModal: React.FC<BiometricSignatureModalProps> = (
         <div className="p-5 space-y-4 text-xs">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="font-bold text-gray-700 block mb-1">Responsable de la entrega</label>
+              <label className="font-bold text-[#94A3B8] block mb-1">Responsable de la entrega</label>
               <CreatableSelect
                 value={signerName}
                 options={peopleOptions.map((p) => ({ id: p.name, name: p.name }))}
@@ -170,7 +170,7 @@ export const BiometricSignatureModal: React.FC<BiometricSignatureModalProps> = (
               />
             </div>
             <div>
-              <label className="font-bold text-gray-700 block mb-1">Documento de Identidad (C.C.)</label>
+              <label className="font-bold text-[#94A3B8] block mb-1">Documento de Identidad (C.C.)</label>
               <input
                 type="text"
                 required
@@ -184,7 +184,7 @@ export const BiometricSignatureModal: React.FC<BiometricSignatureModalProps> = (
 
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label className="font-bold text-gray-700 flex items-center gap-1.5">
+              <label className="font-bold text-[#94A3B8] flex items-center gap-1.5">
                 <span>Firma en Pantalla (Táctil o Mouse)</span>
                 {hasDrawn && (
                   <span className="text-[10px] text-emerald-600 font-bold bg-emerald-50 px-2 py-0.5 rounded-full inline-flex items-center gap-1">

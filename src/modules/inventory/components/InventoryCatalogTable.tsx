@@ -294,11 +294,11 @@ export const InventoryCatalogTable: React.FC<InventoryCatalogTableProps> = ({
                 </td>
 
                 <td className="p-3 text-center">
-                  <span className="font-mono font-bold text-xs px-2 py-0.5 rounded bg-gray-100 text-gray-800">{p.unit}</span>
+                  <span className="font-mono font-bold text-xs px-2 py-0.5 rounded bg-gray-100 text-[#F8FAFC]">{p.unit}</span>
                 </td>
 
                 <td className="p-3 text-[11px] whitespace-nowrap">
-                  <span className="font-mono font-bold text-gray-900 bg-[#262B38] px-2 py-0.5 rounded-md inline-block">
+                  <span className="font-mono font-bold text-[#F8FAFC] bg-[#262B38] px-2 py-0.5 rounded-md inline-block">
                     {p.shelf && !p.shelf.toLowerCase().includes('bodega central')
                       ? p.shelf
                       : p.locationName && !p.locationName.toLowerCase().includes('bodega central')
@@ -309,7 +309,7 @@ export const InventoryCatalogTable: React.FC<InventoryCatalogTableProps> = ({
                 </td>
 
                 <td className="p-3 text-right whitespace-nowrap">
-                  <div className="font-mono font-bold text-gray-900 text-xs">{formatCOP(p.costPriceCOP)}</div>
+                  <div className="font-mono font-bold text-[#F8FAFC] text-xs">{formatCOP(p.costPriceCOP)}</div>
                   <div className="text-[10px] text-gray-400 font-mono">≈ {formatUSD(p.costPriceUSD)} USD</div>
                 </td>
 
@@ -394,9 +394,9 @@ export const InventoryCatalogTable: React.FC<InventoryCatalogTableProps> = ({
       {totalPages > 1 && (
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-3 bg-[#161920]   rounded-b-xl text-xs text-gray-600">
           <div>
-            Mostrando <span className="font-bold text-gray-900">{(currentPage - 1) * itemsPerPage + 1}</span> a{' '}
-            <span className="font-bold text-gray-900">{Math.min(currentPage * itemsPerPage, filteredTotal)}</span> de{' '}
-            <span className="font-bold text-gray-900">{filteredTotal}</span> artículos
+            Mostrando <span className="font-bold text-[#F8FAFC]">{(currentPage - 1) * itemsPerPage + 1}</span> a{' '}
+            <span className="font-bold text-[#F8FAFC]">{Math.min(currentPage * itemsPerPage, filteredTotal)}</span> de{' '}
+            <span className="font-bold text-[#F8FAFC]">{filteredTotal}</span> artículos
           </div>
           <div className="flex items-center gap-2">
             <button
@@ -406,7 +406,7 @@ export const InventoryCatalogTable: React.FC<InventoryCatalogTableProps> = ({
             >
               Anterior
             </button>
-            <span className="font-semibold text-gray-800">Página {currentPage} de {totalPages}</span>
+            <span className="font-semibold text-[#F8FAFC]">Página {currentPage} de {totalPages}</span>
             <button
               onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages))}
               disabled={currentPage === totalPages}
