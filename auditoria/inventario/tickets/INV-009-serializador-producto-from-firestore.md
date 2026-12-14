@@ -1,5 +1,5 @@
 # INV-009 — Falta serializador productoFromFirestore en src/core/: productos en español se ven vacíos en la UI
-**Estado:** HECHO POR DEV
+**Estado:** CERRADO
 **Severidad:** CRÍTICO
 **Módulo:** inventario · **Detectado en commit:** a0effae · **Fecha:** 2026-12-14
 **Depende de:** ninguno
