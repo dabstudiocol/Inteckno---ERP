@@ -1,5 +1,5 @@
 # INV-011 — Campos dispatchCategory y returnReason se piden en formularios de Remisión pero nunca se guardan
-**Estado:** ABIERTO
+**Estado:** HECHO POR DEV
 **Severidad:** CRÍTICO
 **Módulo:** inventario · **Detectado en commit:** c2442e3 · **Fecha:** 2026-12-14
 **Depende de:** ninguno
@@ -26,3 +26,16 @@ No aplica.
 - [ ] `git grep -n "dispatchCategory" -- src/modules/inventory/useInventoryDispatchAndReturns.ts` muestra su uso dentro de `handleCreateDispatch`.
 - [ ] `git grep -n "returnReason" -- src/modules/inventory/useInventoryDispatchAndReturns.ts` muestra su uso dentro de `handleProcessReturn`.
 - [ ] `npx tsc --noEmit` y `npm run build` terminan con código 0.
+
+
+## Reporte del Dev
+**Fecha:** 2026-12-14 · **Commit:** 345f3d2 · **Desplegado:** sí, hosting:inteckno (`https://inteckno.web.app`)
+**Causa raíz corregida:** `handleCreateDispatch` no incluía `dispatchCategory` al llamar `createDispatchRemission` y `handleProcessReturn` no incluía `returnReason` al llamar `processReturnRemission`. Se agregaron ambos en `useInventoryDispatchAndReturns.ts` y su mapeo opcional `categoriaDespacho` / `motivoReingreso` en `remisionToFirestore` / `remisionFromFirestore` (`spanishSchemaV3.ts`).
+**Archivos cambiados:** `src/modules/inventory/useInventoryDispatchAndReturns.ts` (+4 −1), `src/core/services/spanishSchemaV3.ts` (+4).
+**Lugares que usaban lo cambiado y se ajustaron:** `remisionToFirestore` y `remisionFromFirestore` en `spanishSchemaV3.ts` (con lectura tolerante opcional).
+**Test añadido:** no aplica.
+**Migración:** no aplica.
+**Criterios de aceptación:**
+- [x] `git grep -n "dispatchCategory" -- src/modules/inventory/useInventoryDispatchAndReturns.ts` — línea 389 dentro de `handleCreateDispatch`.
+- [x] `git grep -n "returnReason" -- src/modules/inventory/useInventoryDispatchAndReturns.ts` — líneas 477-478 dentro de `handleProcessReturn`.
+- [x] `npx tsc --noEmit` y `npm run build` terminan con código 0.
