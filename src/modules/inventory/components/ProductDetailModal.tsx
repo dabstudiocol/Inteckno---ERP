@@ -165,6 +165,21 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               })()}
             </div>
           </div>
+          {((product as any).imageUrl || (product as any).fotoUrl) && (
+            <a
+              href={(product as any).imageUrl || (product as any).fotoUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Ampliar foto del artículo"
+              className="shrink-0"
+            >
+              <img
+                src={(product as any).imageUrl || (product as any).fotoUrl}
+                alt={product.name}
+                className="w-16 h-16 sm:w-20 sm:h-20 object-cover rounded-xl bg-[#262B38] hover:opacity-90 transition-opacity"
+              />
+            </a>
+          )}
           <button
             onClick={onClose}
             className="p-1.5 rounded-xl bg-[#1E222B]/10 hover:bg-[#1E222B]/20 text-white transition-colors cursor-pointer shrink-0"
