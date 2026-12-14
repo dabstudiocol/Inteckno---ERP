@@ -130,7 +130,7 @@ export const CreateRequisitionItemsSection: React.FC<Props> = ({
                   Hay <strong>{item.availableStockInWarehouse} {item.unit || 'unid'}</strong> disponibles en bodega principal. ¿Deseas solicitar transferencia en vez de comprar?
                 </span>
               </div>
-              <span className="font-bold text-amber-950 uppercase text-[9px] bg-amber-200 px-2 py-0.5 rounded">
+              <span className="font-bold text-amber-300 uppercase text-[9px] bg-amber-500/20 px-2 py-0.5 rounded">
                 Existencias Disponibles
               </span>
             </div>
