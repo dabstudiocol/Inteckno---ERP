@@ -386,6 +386,7 @@ export function useInventoryDispatchAndReturns({
 
     createDispatchRemission({
       type: 'salida',
+      dispatchCategory,
       departureDate,
       expectedReturnDate,
       responsibleTechnicianId: tech.id,
@@ -473,7 +474,9 @@ export function useInventoryDispatchAndReturns({
     processReturnRemission(
       activeReturnRemission.id,
       returnedItemsPayload,
-      returnNotes || `Reingreso verificado por ${receiverUser.name} (${receiverUser.role}).`,
+      returnReason
+        ? (returnNotes ? `[${returnReason}] ${returnNotes}` : returnReason)
+        : (returnNotes || `Reingreso verificado por ${receiverUser.name} (${receiverUser.role}).`),
       new Date().toISOString().split('T')[0],
       {
         signatureUrl: returnSignatureData.signatureUrl,
