@@ -96,7 +96,7 @@ export const PoModalCorporateParamsSection: React.FC<Props> = ({
       </div>
 
       <div>
-        <label className="block text-[#94A3B8] font-semibold mb-1">Fecha Prometida de Entrega</label>
+        <label className="block text-[#94A3B8] font-semibold mb-1">Fecha Estimada / Límite de Entrega</label>
         <input
           type="date"
           value={estimatedArrivalDate}
