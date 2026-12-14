@@ -1,6 +1,7 @@
 import React, { useRef, useState, useEffect, useMemo } from 'react';
 import { PenTool, RotateCcw, Check, X, ShieldCheck } from 'lucide-react';
 import { useErp } from '../../../core/storage/erpStore';
+import { uploadInventoryDocument } from '../../../core/services/bloqueB2Repositories';
 import { CreatableSelect } from '../../../components/common/CreatableSelect';
 
 interface BiometricSignatureModalProps {
@@ -8,6 +9,7 @@ interface BiometricSignatureModalProps {
   onClose: () => void;
   onSave: (signatureData: {
     signatureUrl: string;
+    storagePath?: string;
     signerName: string;
     signerDoc: string;
     timestamp: string;
@@ -27,7 +29,8 @@ export const BiometricSignatureModal: React.FC<BiometricSignatureModalProps> = (
   defaultSignerName = '',
   defaultSignerDoc = '',
 }) => {
-  const { employees, users } = useErp();
+  const { employees, users, notify } = useErp();
+  const [isSaving, setIsSaving] = useState(false);
   const peopleOptions = useMemo(() => {
     const map = new Map<string, { id: string; name: string; doc: string }>();
     (employees || []).forEach((e) => {
@@ -113,18 +116,29 @@ export const BiometricSignatureModal: React.FC<BiometricSignatureModalProps> = (
     setHasDrawn(false);
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     const canvas = canvasRef.current;
-    if (!canvas || !hasDrawn) return;
+    if (!canvas || !hasDrawn || isSaving) return;
 
-    const dataUrl = canvas.toDataURL('image/png');
-    onSave({
-      signatureUrl: dataUrl,
-      signerName: signerName.trim() || 'Técnico Responsable',
-      signerDoc: signerDoc.trim() || 'C.C. Registrada',
-      timestamp: new Date().toISOString(),
-    });
-    onClose();
+    setIsSaving(true);
+    try {
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+      if (!blob) throw new Error('No se pudo generar la imagen de la firma.');
+      const file = new File([blob], `firma_${Date.now()}.png`, { type: 'image/png' });
+      const { urlArchivo, storagePath } = await uploadInventoryDocument('remisiones/firmas', file);
+      onSave({
+        signatureUrl: urlArchivo,
+        storagePath,
+        signerName: signerName.trim() || 'Técnico Responsable',
+        signerDoc: signerDoc.trim() || 'C.C. Registrada',
+        timestamp: new Date().toISOString(),
+      });
+      onClose();
+    } catch (err: any) {
+      notify('urgent', 'Error al guardar firma', err?.message || 'No se pudo subir la firma a Storage.');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
