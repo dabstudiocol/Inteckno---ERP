@@ -1,5 +1,5 @@
 # INV-010 — Formulario de producto no sube adjunto pendiente y tiene texto oscuro sobre fondo oscuro
-**Estado:** ABIERTO
+**Estado:** HECHO POR DEV
 **Severidad:** CRÍTICO
 **Módulo:** inventario · **Detectado en commit:** 785ca59 · **Fecha:** 2026-12-14
 **Depende de:** ninguno
@@ -27,3 +27,16 @@ No aplica.
 - [ ] `git grep -n "onSubmit={handleFormSubmit}" -- src/modules/inventory/components/InventoryProductFormModal.tsx` devuelve la línea del `<form>`.
 - [ ] `git grep -n "text-gray-700\|text-gray-800" -- src/modules/inventory/components/InventoryProductFormModal.tsx` no devuelve nada.
 - [ ] `npx tsc --noEmit` y `npm run build` terminan con código 0.
+
+
+## Reporte del Dev
+**Fecha:** 2026-12-14 · **Commit:** a4b6b6e · **Desplegado:** sí, hosting:inteckno (`https://inteckno.web.app`)
+**Causa raíz corregida:** `<form>` en `InventoryProductFormModal.tsx` usaba `onSubmit={onSubmit}` en lugar de `onSubmit={handleFormSubmit}`, por lo que `_pendingFile` nunca se subía a Storage, y `handleFormSubmit` dependía de `setProdForm` síncrono antes de llamar `onSubmit`. Se conectó `handleFormSubmit`, se pasó `updatedForm` directamente a `onSubmit(e, updatedForm)` (limpiando `_pendingFile` en `handleSaveProduct`), y se reemplazaron `text-gray-700`/`text-gray-800` por `text-[#94A3B8]`/`text-[#F8FAFC]`.
+**Archivos cambiados:** `src/modules/inventory/components/InventoryProductFormModal.tsx` (+29 −26), `src/modules/inventory/useInventoryCatalogActions.ts` (+9 −6), `src/modules/inventory/components/InventoryModalsSection.tsx` (+1 −1).
+**Lugares que usaban lo cambiado y se ajustaron:** `InventoryModalsSection.tsx` (firma de `handleSaveProduct`) y `useInventoryCatalogActions.ts` (`handleSaveProduct` acepta `overrideForm?` manteniendo compatibilidad).
+**Test añadido:** no aplica.
+**Migración:** no aplica.
+**Criterios de aceptación:**
+- [x] `git grep -n "onSubmit={handleFormSubmit}" -- src/modules/inventory/components/InventoryProductFormModal.tsx` — línea 128 (`<form onSubmit={handleFormSubmit} ...>`).
+- [x] `git grep -n "text-gray-700\|text-gray-800" -- src/modules/inventory/components/InventoryProductFormModal.tsx` — 0 coincidencias.
+- [x] `npx tsc --noEmit` y `npm run build` terminan con código 0.
