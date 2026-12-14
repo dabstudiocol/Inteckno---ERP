@@ -97,13 +97,13 @@ export const PoModalItemsAndTaxesSection: React.FC<Props> = ({
               return (
                 <tr key={it.id} className={isPriceAnomaly ? 'bg-amber-50/70' : 'hover:bg-[#161920]'}>
                   <td className="p-2 min-w-[260px] space-y-1">
-                    <textarea
-                      rows={2}
+                    <input
+                      type="text"
                       required
                       placeholder="Descripción detallada / especificaciones a la medida del repuesto o servicio..."
                       value={it.name}
                       onChange={(e) => onUpdateItem(it.id, 'name', e.target.value)}
-                      className="w-full px-2 py-1 text-xs rounded bg-[#262B38] font-semibold text-[#F8FAFC] resize-none"
+                      className="w-full px-2 py-1.5 text-xs rounded bg-[#262B38] font-semibold text-[#F8FAFC] focus:outline-hidden"
                     />
                     <div className="pt-0.5">
                       <CreatableSelect
@@ -192,14 +192,26 @@ export const PoModalItemsAndTaxesSection: React.FC<Props> = ({
       <div>
         <label className="block text-[#94A3B8] font-semibold mb-1">IVA</label>
         <div className="flex items-center gap-2">
-          <select
-            value={hasIva ? 'con_iva' : 'sin_iva'}
-            onChange={(e) => setHasIva(e.target.value === 'con_iva')}
-            className="px-2 py-1.5 rounded-lg   bg-[#262B38] text-[#F8FAFC] text-xs font-semibold"
-          >
-            <option value="con_iva">Con IVA</option>
-            <option value="sin_iva">Sin IVA (0%)</option>
-          </select>
+          <div className="inline-flex rounded-lg bg-[#262B38] p-0.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setHasIva(true)}
+              className={`px-2.5 py-1 rounded-md text-xs font-bold cursor-pointer transition-colors ${
+                hasIva ? 'bg-[#0284C7] text-white' : 'text-[#94A3B8] hover:text-[#F8FAFC]'
+              }`}
+            >
+              Con IVA
+            </button>
+            <button
+              type="button"
+              onClick={() => setHasIva(false)}
+              className={`px-2.5 py-1 rounded-md text-xs font-bold cursor-pointer transition-colors ${
+                !hasIva ? 'bg-[#F97316] text-white' : 'text-[#94A3B8] hover:text-[#F8FAFC]'
+              }`}
+            >
+              Sin IVA
+            </button>
+          </div>
           {hasIva && (
             <input
               type="number"

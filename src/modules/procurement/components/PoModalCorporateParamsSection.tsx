@@ -223,7 +223,7 @@ export const PoModalCorporateParamsSection: React.FC<Props> = ({
         />
       </div>
 
-      <div>
+      <div className="sm:col-span-2">
         <label className="block text-[#94A3B8] font-semibold mb-1">Dirección de Entrega</label>
         <input
           type="text"
