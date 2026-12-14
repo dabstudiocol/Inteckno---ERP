@@ -1,5 +1,5 @@
 # INV-011 — Campos dispatchCategory y returnReason se piden en formularios de Remisión pero nunca se guardan
-**Estado:** HECHO POR DEV
+**Estado:** CERRADO
 **Severidad:** CRÍTICO
 **Módulo:** inventario · **Detectado en commit:** c2442e3 · **Fecha:** 2026-12-14
 **Depende de:** ninguno
