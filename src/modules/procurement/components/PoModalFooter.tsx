@@ -38,11 +38,11 @@ export const PoModalFooter: React.FC<Props> = ({
       </div>
     </div>
 
-    <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-200">
+    <div className="flex items-center justify-end gap-2.5 pt-2 -t ">
       <button
         type="button"
         onClick={onClose}
-        className="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold transition-colors cursor-pointer"
+        className="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-[#94A3B8] font-bold transition-colors cursor-pointer"
       >
         Cancelar
       </button>

@@ -70,7 +70,7 @@ export const PoModalCorporateParamsSection: React.FC<Props> = ({
   <>
     <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
       <div>
-        <label className="block text-slate-700 font-semibold mb-1">Moneda de Negociación</label>
+        <label className="block text-[#94A3B8] font-semibold mb-1">Moneda de Negociación</label>
         <CreatableSelect
           value={activeCurrencies.find((c) => c.code === currency)?.name || currency}
           onChange={(val) => {
@@ -80,33 +80,33 @@ export const PoModalCorporateParamsSection: React.FC<Props> = ({
           options={activeCurrencies.map((c) => c.name)}
           placeholder="Moneda..."
           allowCustomText={false}
-          inputClassName="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white font-bold"
+          inputClassName="w-full px-3 py-1.5 rounded-lg   bg-[#1E222B] font-bold"
         />
       </div>
 
       <div>
-        <label className="block text-slate-700 font-semibold mb-1">Fecha de Emisión</label>
+        <label className="block text-[#94A3B8] font-semibold mb-1">Fecha de Emisión</label>
         <input
           type="date"
           required
           value={date}
           onChange={(e) => setDate(e.target.value)}
-          className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white"
+          className="w-full px-3 py-1.5 rounded-lg   bg-[#1E222B]"
         />
       </div>
 
       <div>
-        <label className="block text-slate-700 font-semibold mb-1">Fecha Prometida de Entrega</label>
+        <label className="block text-[#94A3B8] font-semibold mb-1">Fecha Prometida de Entrega</label>
         <input
           type="date"
           value={estimatedArrivalDate}
           onChange={(e) => setEstimatedArrivalDate(e.target.value)}
-          className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white"
+          className="w-full px-3 py-1.5 rounded-lg   bg-[#1E222B]"
         />
       </div>
 
       <div>
-        <label className="block text-slate-700 font-semibold mb-1"># SOLPED de Origen</label>
+        <label className="block text-[#94A3B8] font-semibold mb-1"># SOLPED de Origen</label>
         <CreatableSelect
           options={[
             { id: '', name: 'Sin SOLPED vinculada' },
@@ -123,32 +123,21 @@ export const PoModalCorporateParamsSection: React.FC<Props> = ({
       </div>
     </div>
 
-    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-4 bg-slate-50 border border-slate-200 rounded-xl">
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 bg-[#161920] rounded-xl">
       <div>
-        <label className="block text-slate-700 font-semibold mb-1">N° # SOLPED</label>
-        <input
-          type="text"
-          placeholder="ej. SOLPED-018"
-          value={solpedNumber}
-          onChange={(e) => setSolpedNumber(e.target.value)}
-          className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-xs"
-        />
-      </div>
-
-      <div>
-        <label className="block text-slate-700 font-semibold mb-1">Solicitante Técnico</label>
+        <label className="block text-[#94A3B8] font-semibold mb-1">Solicitante Técnico</label>
         <CreatableSelect
           options={staffNames.map((name) => ({ id: name, name }))}
           value={requesterName}
           onChange={(val) => setRequesterName(val)}
           allowCustomText={true}
           placeholder="Seleccionar o escribir solicitante..."
-          inputClassName="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
+          inputClassName="w-full px-3 py-1.5 rounded-lg   bg-[#1E222B] text-xs"
         />
       </div>
 
       <div>
-        <label className="block text-slate-700 font-semibold mb-1">
+        <label className="block text-[#94A3B8] font-semibold mb-1">
           Ítem Contractual / Carpeta Presupuestal *
           {selectedProject && (
             <span className="ml-1 text-[10px] text-emerald-600 font-normal">
@@ -193,15 +182,15 @@ export const PoModalCorporateParamsSection: React.FC<Props> = ({
       </div>
 
       <div>
-        <label className="block text-slate-700 font-semibold mb-1">Tipo de Costo Adjudicado *</label>
+        <label className="block text-[#94A3B8] font-semibold mb-1">Tipo de Costo Adjudicado *</label>
         <div className="grid grid-cols-2 gap-1.5 h-9">
           <button
             type="button"
             onClick={() => setCostType('directo')}
-            className={`rounded-lg text-xs font-bold transition-all cursor-pointer border ${
+            className={`rounded-lg text-xs font-bold transition-all cursor-pointer  ${
               costType === 'directo'
-                ? 'bg-[#003650] text-white border-[#003650] shadow-xs'
-                : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                ? 'bg-[#003650] text-white -[#003650] shadow-xs'
+                : 'bg-[#1E222B] text-[#94A3B8]  hover:bg-[#161920]'
             }`}
           >
             Directo (Obra)
@@ -209,10 +198,10 @@ export const PoModalCorporateParamsSection: React.FC<Props> = ({
           <button
             type="button"
             onClick={() => setCostType('indirecto')}
-            className={`rounded-lg text-xs font-bold transition-all cursor-pointer border ${
+            className={`rounded-lg text-xs font-bold transition-all cursor-pointer  ${
               costType === 'indirecto'
-                ? 'bg-purple-700 text-white border-purple-700 shadow-xs'
-                : 'bg-white text-purple-700 border-purple-200 hover:bg-purple-50'
+                ? 'bg-purple-700 text-white -purple-700 shadow-xs'
+                : 'bg-[#1E222B] text-purple-700 -purple-200 hover:bg-purple-50'
             }`}
           >
             Indirecto (Logística)
@@ -230,18 +219,18 @@ export const PoModalCorporateParamsSection: React.FC<Props> = ({
           moduleId="compras"
           catalogKey="paymentTerms"
           allowCustomText={true}
-          inputClassName="bg-white border-slate-300"
+          inputClassName="bg-[#1E222B] "
         />
       </div>
 
       <div>
-        <label className="block text-slate-700 font-semibold mb-1">Dirección de Entrega</label>
+        <label className="block text-[#94A3B8] font-semibold mb-1">Dirección de Entrega</label>
         <input
           type="text"
           value={deliveryAddress}
           onChange={(e) => setDeliveryAddress(e.target.value)}
           placeholder="Calle 31 # 65F - 71 - Belén Malibu"
-          className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
+          className="w-full px-3 py-1.5 rounded-lg   bg-[#1E222B] text-xs"
         />
       </div>
     </div>

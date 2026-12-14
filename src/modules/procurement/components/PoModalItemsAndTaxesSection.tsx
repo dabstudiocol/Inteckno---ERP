@@ -62,21 +62,21 @@ export const PoModalItemsAndTaxesSection: React.FC<Props> = ({
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <div>
-          <h4 className="font-bold text-slate-900 text-xs">Insumos y Repuestos de la Orden</h4>
-          <p className="text-[11px] text-slate-500">Detector de desvíos de precio &gt;25% activado</p>
+          <h4 className="font-bold text-[#F8FAFC] text-xs">Insumos y Repuestos de la Orden</h4>
+          <p className="text-[11px] text-[#94A3B8]">Detector de desvíos de precio &gt;25% activado</p>
         </div>
         <button
           type="button"
           onClick={onAddItem}
-          className="px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold flex items-center gap-1 transition-colors cursor-pointer"
+          className="px-2.5 py-1 rounded-xl bg-[#262B38] hover:bg-slate-200 text-[#94A3B8] font-bold flex items-center gap-1 transition-colors cursor-pointer"
         >
           <Plus size={13} /> Agregar Línea
         </button>
       </div>
 
-      <div className="w-full overflow-x-auto rounded-xl border border-slate-200">
+      <div className="w-full overflow-x-auto rounded-xl  ">
         <table className="w-full text-left">
-          <thead className="bg-slate-50 border-b border-slate-200 text-[10px] uppercase font-bold text-slate-700">
+          <thead className="bg-[#161920] -b  text-[10px] uppercase font-bold text-[#94A3B8]">
             <tr>
               <th className="p-2.5">Catálogo / Insumo</th>
               <th className="p-2.5">Referencia</th>
@@ -95,7 +95,7 @@ export const PoModalItemsAndTaxesSection: React.FC<Props> = ({
               const isPriceAnomaly = deviation > 0.25;
 
               return (
-                <tr key={it.id} className={isPriceAnomaly ? 'bg-amber-50/70' : 'hover:bg-slate-50'}>
+                <tr key={it.id} className={isPriceAnomaly ? 'bg-amber-50/70' : 'hover:bg-[#161920]'}>
                   <td className="p-2 min-w-[260px] space-y-1">
                     <textarea
                       rows={2}
@@ -103,7 +103,7 @@ export const PoModalItemsAndTaxesSection: React.FC<Props> = ({
                       placeholder="Descripción detallada / especificaciones a la medida del repuesto o servicio..."
                       value={it.name}
                       onChange={(e) => onUpdateItem(it.id, 'name', e.target.value)}
-                      className="w-full px-2 py-1 text-xs border border-slate-300 rounded bg-white font-semibold text-slate-800 resize-y"
+                      className="w-full px-2 py-1 text-xs   rounded bg-[#1E222B] font-semibold text-[#F8FAFC] resize-y"
                     />
                     <div className="pt-0.5">
                       <CreatableSelect
@@ -126,7 +126,7 @@ export const PoModalItemsAndTaxesSection: React.FC<Props> = ({
                       type="text"
                       value={it.sku}
                       onChange={(e) => onUpdateItem(it.id, 'sku', e.target.value)}
-                      className="w-full px-2 py-1 font-mono text-xs border rounded bg-white"
+                      className="w-full px-2 py-1 font-mono text-xs  rounded bg-[#1E222B]"
                     />
                   </td>
 
@@ -136,7 +136,7 @@ export const PoModalItemsAndTaxesSection: React.FC<Props> = ({
                       min={1}
                       value={it.qty}
                       onChange={(e) => onUpdateItem(it.id, 'qty', Number(e.target.value))}
-                      className="w-16 px-2 py-1 text-center font-bold text-xs border rounded bg-white"
+                      className="w-16 px-2 py-1 text-center font-bold text-xs  rounded bg-[#1E222B]"
                     />
                   </td>
 
@@ -152,8 +152,8 @@ export const PoModalItemsAndTaxesSection: React.FC<Props> = ({
                           Number(e.target.value)
                         )
                       }
-                      className={`w-full px-2 py-1 text-right font-mono font-bold text-xs border rounded ${
-                        isPriceAnomaly ? 'bg-amber-100 border-amber-400 text-amber-900' : 'bg-white'
+                      className={`w-full px-2 py-1 text-right font-mono font-bold text-xs  rounded ${
+                        isPriceAnomaly ? 'bg-amber-100 -amber-400 text-amber-900' : 'bg-[#1E222B]'
                       }`}
                     />
                     {isPriceAnomaly && (
@@ -163,7 +163,7 @@ export const PoModalItemsAndTaxesSection: React.FC<Props> = ({
                     )}
                   </td>
 
-                  <td className="p-2 text-right font-mono font-bold text-slate-900">
+                  <td className="p-2 text-right font-mono font-bold text-[#F8FAFC]">
                     {formatCOP(it.unitPriceCOP * it.qty)}
                   </td>
 
@@ -184,14 +184,14 @@ export const PoModalItemsAndTaxesSection: React.FC<Props> = ({
       </div>
     </div>
 
-    <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
+    <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 p-3 rounded-xl bg-[#161920]  ">
       <div>
-        <label className="block text-slate-700 font-semibold mb-1">IVA</label>
+        <label className="block text-[#94A3B8] font-semibold mb-1">IVA</label>
         <div className="flex items-center gap-2">
           <select
             value={hasIva ? 'con_iva' : 'sin_iva'}
             onChange={(e) => setHasIva(e.target.value === 'con_iva')}
-            className="px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold"
+            className="px-2 py-1.5 rounded-lg   bg-[#1E222B] text-xs font-semibold"
           >
             <option value="con_iva">Con IVA</option>
             <option value="sin_iva">Sin IVA (0%)</option>
@@ -204,42 +204,44 @@ export const PoModalItemsAndTaxesSection: React.FC<Props> = ({
               value={ivaRate || ''}
               onChange={(e) => setIvaRate(Number(e.target.value) || 0)}
               placeholder="19"
-              className="w-14 px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-mono text-right"
+              className="w-14 px-2 py-1.5 rounded-lg   bg-[#1E222B] text-xs font-mono text-right"
             />
           )}
         </div>
       </div>
       <div>
-        <label className="block text-slate-700 font-semibold mb-1">Descuento ({currency})</label>
+        <label className="block text-[#94A3B8] font-semibold mb-1">Descuento ({currency})</label>
         <input
           type="number"
           min={0}
           value={discountAmount || ''}
           onChange={(e) => setDiscountAmount(Number(e.target.value) || 0)}
           placeholder="0"
-          className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-mono text-right"
+          className="w-full px-3 py-1.5 rounded-lg   bg-[#1E222B] text-xs font-mono text-right"
         />
       </div>
       <div>
-        <label className="block text-slate-700 font-semibold mb-1">Retención ({currency})</label>
+        <label className="block text-[#94A3B8] font-semibold mb-1">Retención ({currency})</label>
         <input
           type="number"
           min={0}
           value={retentionAmount || ''}
           onChange={(e) => setRetentionAmount(Number(e.target.value) || 0)}
           placeholder="0"
-          className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-mono text-right"
+          className="w-full px-3 py-1.5 rounded-lg bg-[#262B38] text-[#F8FAFC] text-xs font-mono text-right"
         />
       </div>
-      <div>
-        <label className="block text-slate-700 font-semibold mb-1">Observaciones (PDF Proveedor)</label>
-        <textarea
-          rows={2}
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
-        />
-      </div>
+    </div>
+
+    <div className="p-4 bg-[#161920] rounded-xl">
+      <label className="block text-[#94A3B8] font-semibold mb-1">Observaciones (PDF Proveedor)</label>
+      <textarea
+        rows={2}
+        value={notes}
+        onChange={(e) => setNotes(e.target.value)}
+        placeholder="Instrucciones de entrega, condiciones comerciales o notas para el proveedor..."
+        className="w-full px-3 py-2 rounded-lg bg-[#262B38] text-[#F8FAFC] placeholder-[#94A3B8] text-xs focus:outline-hidden"
+      />
     </div>
   </>
 );

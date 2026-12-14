@@ -39,9 +39,9 @@ export const PoModalSupplierProjectSection: React.FC<Props> = ({
   onNavigateToCompliance,
 }) => (
   <>
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 rounded-xl bg-slate-50 border border-slate-200">
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 rounded-xl bg-[#161920]  ">
       <div>
-        <label className="block font-bold text-slate-800 mb-1">Proveedor de la Orden *</label>
+        <label className="block font-bold text-[#F8FAFC] mb-1">Proveedor de la Orden *</label>
         <CreatableSelect
           options={partners
             .filter((p) => p.type === 'supplier' || p.type === 'both')
@@ -56,7 +56,7 @@ export const PoModalSupplierProjectSection: React.FC<Props> = ({
         />
 
         {selectedSupplierId && supplierComplianceGate && !supplierComplianceGate.allowed && (
-          <div className="mt-2 p-2.5 rounded-xl bg-rose-50 border border-rose-300 text-rose-900 text-xs space-y-1.5">
+          <div className="mt-2 p-2.5 rounded-xl bg-rose-50  -rose-300 text-rose-900 text-xs space-y-1.5">
             <div className="flex items-start gap-2 font-bold">
               <ShieldAlert size={15} className="text-rose-600 shrink-0 mt-0.5" />
               <span>Bloqueo SAGRILAFT/PTEE: {supplierComplianceGate.reason}</span>
@@ -74,7 +74,7 @@ export const PoModalSupplierProjectSection: React.FC<Props> = ({
       </div>
 
       <div>
-        <label className="block font-bold text-slate-800 mb-1">
+        <label className="block font-bold text-[#F8FAFC] mb-1">
           Proyecto / Centro de Costos Imputado * (1 Proyecto = 1 Centro de Costos)
         </label>
         <CreatableSelect
@@ -88,16 +88,16 @@ export const PoModalSupplierProjectSection: React.FC<Props> = ({
           placeholder="Seleccionar o buscar proyecto..."
         />
 
-        <div className="mt-2 p-2.5 rounded-lg bg-white border border-slate-200 flex items-center justify-between">
+        <div className="mt-2 p-2.5 rounded-lg bg-[#1E222B]   flex items-center justify-between">
           <div>
-            <span className="text-[10px] text-slate-500 uppercase font-bold block">Saldo Disponible del Proyecto</span>
+            <span className="text-[10px] text-[#94A3B8] uppercase font-bold block">Saldo Disponible del Proyecto</span>
             <span className={`font-mono font-black ${availableBudget < totalAmountCOP ? 'text-rose-600' : 'text-emerald-700'}`}>
               {formatCOP(availableBudget)}
             </span>
           </div>
           <div className="text-right">
-            <span className="text-[10px] text-slate-500 uppercase font-bold block">Ejecución Proyectada</span>
-            <span className={`font-mono font-bold ${isBudgetOverdrawn ? 'text-rose-600' : 'text-slate-800'}`}>
+            <span className="text-[10px] text-[#94A3B8] uppercase font-bold block">Ejecución Proyectada</span>
+            <span className={`font-mono font-bold ${isBudgetOverdrawn ? 'text-rose-600' : 'text-[#F8FAFC]'}`}>
               {newProjectExpenseRatio.toFixed(1)}%
             </span>
           </div>
@@ -106,7 +106,7 @@ export const PoModalSupplierProjectSection: React.FC<Props> = ({
     </div>
 
     {isBudgetOverdrawn && (
-      <div className="p-3.5 rounded-xl border-2 border-rose-400 bg-rose-50 space-y-1.5">
+      <div className="p-3.5 rounded-xl -2 -rose-400 bg-rose-50 space-y-1.5">
         <div className="flex items-center gap-2 font-black text-rose-900 text-xs">
           <ShieldAlert size={16} /> Bloqueo Poka-Yoke: Presupuesto Sobregirado (&gt;100%)
         </div>

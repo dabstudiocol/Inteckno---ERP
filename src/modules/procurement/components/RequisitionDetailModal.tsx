@@ -311,6 +311,8 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
                 >
                   {requisition.status === 'pending_wilson_approval'
                     ? `Esperando Visto Bueno de ${requisition.targetApproverName || 'Coordinación de Operaciones'}`
+                    : requisition.status === 'pending_approval'
+                    ? 'Pendiente de Aprobación'
                     : requisition.status === 'approved'
                     ? 'Aprobada'
                     : requisition.status === 'submitted'
@@ -603,8 +605,13 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
                     },
                   });
                 }}
-                className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-xs transition-all"
-                title="Convertir esta SOLPED en Orden de Compra con las cantidades faltantes prellenadas (Exclusivo Compras)"
+                disabled={requisition.status !== 'approved'}
+                className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-xs transition-all"
+                title={
+                  requisition.status !== 'approved'
+                    ? 'Requiere aprobación previa de la SOLPED para generar OC'
+                    : 'Convertir esta SOLPED en Orden de Compra con las cantidades faltantes prellenadas (Exclusivo Compras)'
+                }
               >
                 <ShoppingCart size={14} />
                 <span>Generar OC desde SOLPED{totalQtyToPurchase > 0 ? ` (${totalQtyToPurchase} falt.)` : ''}</span>
