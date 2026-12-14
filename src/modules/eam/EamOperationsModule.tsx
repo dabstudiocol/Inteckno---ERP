@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { GitBranch, Wrench, Cable, Gauge, Truck, ArrowLeft, X } from 'lucide-react';
 import { subscribeGranularCollection, saveGranularRecord } from '../../core/services/bloqueB2Repositories';
+import { COLECCIONES_V3 } from '../../core/services/spanishSchemaV3';
 import { useErp } from '../../core/storage/erpStore';
 import { EamAssetsAndPlansTab } from './EamAssetsAndPlansTab';
 import { EamWorkOrdersTab } from './EamWorkOrdersTab';
@@ -38,7 +39,7 @@ export const EamOperationsModule: React.FC = () => {
     const u2 = subscribeGranularCollection<MaintenancePlanRecord>('maintenance_plans', setPlans);
     const u3 = subscribeGranularCollection<EamWorkOrderRecord>('work_orders', setWorkOrders);
     const u4 = subscribeGranularCollection<CableInspectionRecord>('cable_inspections', setCableInspections);
-    const u5 = subscribeGranularCollection<MetrologyCalibrationRecord>('metrology_calibrations', setCalibrations);
+    const u5 = subscribeGranularCollection<MetrologyCalibrationRecord>(COLECCIONES_V3.calibracionesMetrologia, setCalibrations);
     const u6 = subscribeGranularCollection<FleetVehicleRecord>('fleet_vehicles', setVehicles);
     const u7 = subscribeGranularCollection<FleetLogRecord>('fleet_logs', setFleetLogs);
     return () => { u1(); u2(); u3(); u4(); u5(); u6(); u7(); };

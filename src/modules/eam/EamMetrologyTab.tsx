@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { Gauge, AlertTriangle, CheckCircle2, Plus, FileText } from 'lucide-react';
 import { saveGranularRecord } from '../../core/services/bloqueB2Repositories';
+import { COLECCIONES_V3 } from '../../core/services/spanishSchemaV3';
 import { useErp } from '../../core/storage/erpStore';
 import { evaluateInstrumentBlock } from '../../utils/calibrationUtils';
 import { CreatableSelect } from '../../components/common/CreatableSelect';
@@ -43,7 +44,7 @@ export const EamMetrologyTab: React.FC<Props> = ({ calibrations }) => {
       certificateEdmsId: certificateEdmsId || undefined,
     };
 
-    await saveGranularRecord('metrology_calibrations', rec, currentUser?.name, 'REGISTRAR_CALIBRACION');
+    await saveGranularRecord(COLECCIONES_V3.calibracionesMetrologia, rec, currentUser?.name, 'REGISTRAR_CALIBRACION');
 
     if (asFoundStatus === 'fuera_tolerancia') {
       await saveGranularRecord(

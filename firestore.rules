@@ -948,6 +948,14 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    match /importaciones_oem/{docId} {
+      allow read: if isAuthenticated();
+      allow create, update: if rFinPur() && isBase(request.resource.data, docId) && sameId()
+        && 'totalLandedCostCOP' in request.resource.data && request.resource.data.totalLandedCostCOP is number && request.resource.data.totalLandedCostCOP >= 0
+        && optNum(request.resource.data, 'unitLandedCostCOP') && optNum(request.resource.data, 'fobTotalUSD') && optNum(request.resource.data, 'trm');
+      allow delete: if isAdmin();
+    }
+
     match /supplier_evaluations/{docId} {
       allow read: if isAuthenticated();
       allow create, update: if rSupply() && isBase(request.resource.data, docId) && sameId()
@@ -1098,6 +1106,15 @@ service cloud.firestore {
     }
 
     match /metrology_calibrations/{docId} {
+      allow read: if isAuthenticated();
+      allow create, update: if rOpsHseq() && isBase(request.resource.data, docId) && sameId()
+        && request.resource.data.keys().hasAll(['id','serial','validUntil','asFoundStatus'])
+        && reqStr(request.resource.data.serial, 120) && reqStr(request.resource.data.validUntil, 50)
+        && request.resource.data.asFoundStatus in ['en_tolerancia','fuera_tolerancia'];
+      allow delete: if false;
+    }
+
+    match /calibraciones_metrologia/{docId} {
       allow read: if isAuthenticated();
       allow create, update: if rOpsHseq() && isBase(request.resource.data, docId) && sameId()
         && request.resource.data.keys().hasAll(['id','serial','validUntil','asFoundStatus'])

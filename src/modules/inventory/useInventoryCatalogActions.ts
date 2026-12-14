@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Product, DispatchRemission, StockBalance, WarehouseTransfer } from '../../types';
 import { subscribeGranularCollection } from '../../core/services/bloqueB2Repositories';
+import { COLECCIONES_V3 } from '../../core/services/spanishSchemaV3';
 import { createSystemBackup } from '../../core/services/backupService';
 import { syncInventoryToCloud } from '../../core/services/firestoreSyncService';
 import { ProductFormState } from './components/InventoryProductFormModal';
@@ -85,14 +86,14 @@ export function useInventoryCatalogActions({
       serial: string;
       validUntil: string;
       asFoundStatus: 'en_tolerancia' | 'fuera_tolerancia';
-    }>('metrology_calibrations', setMetrologyCalibrations);
+    }>(COLECCIONES_V3.calibracionesMetrologia, setMetrologyCalibrations);
     return () => unsubMetrology();
   }, []);
 
   useEffect(() => {
     if (!isClearInventoryModalOpen) return;
-    const unsubBalances = subscribeGranularCollection<StockBalance>('stock_balances', setStockBalances);
-    const unsubTransfers = subscribeGranularCollection<WarehouseTransfer>('traslados_bodega', setWarehouseTransfers);
+    const unsubBalances = subscribeGranularCollection<StockBalance>(COLECCIONES_V3.saldosInventario, setStockBalances);
+    const unsubTransfers = subscribeGranularCollection<WarehouseTransfer>(COLECCIONES_V3.trasladosBodega, setWarehouseTransfers);
     return () => {
       unsubBalances();
       unsubTransfers();
