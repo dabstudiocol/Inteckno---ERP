@@ -103,7 +103,7 @@ export const PoModalItemsAndTaxesSection: React.FC<Props> = ({
                       placeholder="Descripción detallada / especificaciones a la medida del repuesto o servicio..."
                       value={it.name}
                       onChange={(e) => onUpdateItem(it.id, 'name', e.target.value)}
-                      className="w-full px-2 py-1 text-xs   rounded bg-[#1E222B] font-semibold text-[#F8FAFC] resize-y"
+                      className="w-full px-2 py-1 text-xs rounded bg-[#262B38] font-semibold text-[#F8FAFC] resize-none"
                     />
                     <div className="pt-0.5">
                       <CreatableSelect
@@ -243,7 +243,7 @@ export const PoModalItemsAndTaxesSection: React.FC<Props> = ({
         rows={2}
         value={notes}
         onChange={(e) => setNotes(e.target.value)}
-        placeholder="Instrucciones de entrega, condiciones comerciales o notas para el proveedor..."
+        placeholder="TODA FACTURA DEBE LLEVAR RELACIONADO EL NUMERO DE OC"
         className="w-full px-3 py-2 rounded-lg bg-[#262B38] text-[#F8FAFC] placeholder-[#94A3B8] text-xs focus:outline-hidden"
       />
     </div>

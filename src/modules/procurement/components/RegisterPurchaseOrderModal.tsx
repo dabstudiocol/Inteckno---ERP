@@ -87,7 +87,7 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
   const [estimatedArrivalDate, setEstimatedArrivalDate] = useState('');
   const [carrierName, setCarrierName] = useState('');
-  const [notes, setNotes] = useState('TODA FACTURA DEBE LLEVAR RELACIONADO EL NUMERO DE OC');
+  const [notes, setNotes] = useState('');
   const [deliveryAddress, setDeliveryAddress] = useState('Calle 31 # 65F - 71 - Belén Malibu');
   // Campos Oficiales de la Matriz Corporativa de Compras (BD COMPRAS)
   const [solpedNumber, setSolpedNumber] = useState('');
@@ -158,7 +158,7 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
       setCurrency(editingPo.currency || 'COP');
       setPaymentTermType(editingPo.paymentTerms || 'Contado');
       setDeliveryAddress(editingPo.deliveryAddress || 'Calle 31 # 65F - 71 - Belén Malibu');
-      setNotes(editingPo.notes || 'TODA FACTURA DEBE LLEVAR RELACIONADO EL NUMERO DE OC');
+      setNotes(editingPo.notes || '');
       setHasIva(editingPo.hasIva !== false);
       setIvaRate(editingPo.ivaRate ?? 19);
       setDiscountAmount(editingPo.discountAmount ?? 0);

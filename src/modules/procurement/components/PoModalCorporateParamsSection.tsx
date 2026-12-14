@@ -68,7 +68,7 @@ export const PoModalCorporateParamsSection: React.FC<Props> = ({
   setDeliveryAddress,
 }) => (
   <>
-    <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+    <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 bg-[#161920] rounded-2xl p-4">
       <div>
         <label className="block text-[#94A3B8] font-semibold mb-1">Moneda de Negociación</label>
         <CreatableSelect
