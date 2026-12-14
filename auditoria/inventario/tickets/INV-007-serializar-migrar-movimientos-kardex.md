@@ -1,5 +1,5 @@
 # INV-007 — Serializar y migrar a español los documentos de movimientos_kardex
-**Estado:** HECHO POR DEV
+**Estado:** CERRADO
 **Severidad:** CRÍTICO
 **Módulo:** inventario · **Detectado en commit:** c9ec087 · **Fecha:** 2026-12-14
 **Depende de:** ninguno
