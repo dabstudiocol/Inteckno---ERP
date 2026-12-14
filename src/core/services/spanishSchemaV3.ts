@@ -1,4 +1,4 @@
-import type { DispatchRemission, InventoryAuditLog, User } from '../../types';
+import type { DispatchRemission, InventoryAuditLog, Product, User } from '../../types';
 
 /**
  * Catálogo oficial de colecciones canónicas en español (Esquema V3) — Inteckno S.A.S. ERP
@@ -966,5 +966,70 @@ export function remisionFromFirestore(raw: Record<string, any>): DispatchRemissi
     totalDispatchedItems: Number(raw.totalDespachado ?? raw.totalDispatchedItems ?? 0),
     totalReturnedItems: Number(raw.totalRetornado ?? raw.totalReturnedItems ?? 0),
     items: Array.isArray(raw.items) ? raw.items : [],
+  };
+}
+
+
+export function productoToFirestore(prod: Product): { id: string } & Record<string, unknown> {
+  return JSON.parse(JSON.stringify({
+    id: prod.id,
+    sku: prod.sku,
+    nombre: prod.name,
+    categoria: prod.category,
+    unidad: prod.unit,
+    cantidadReal: prod.realStock ?? 0,
+    cantidadDisponible: prod.availableStock ?? 0,
+    cantidadReservada: prod.reservedStock ?? 0,
+    stockMinimo: prod.minStock ?? 0,
+    costoUnitarioCop: prod.costPriceCOP ?? 0,
+    costoUnitarioUsd: prod.costPriceUSD ?? 0,
+    bodegaNombre: prod.locationName || '',
+    estanteNombre: prod.shelf || '',
+    ...(prod.technicalDataSheetUrl ? { fichaTecnicaUrl: prod.technicalDataSheetUrl } : {}),
+    ...(prod.safetyDataSheetUrl ? { msdsUrl: prod.safetyDataSheetUrl } : {}),
+    ...((prod as any).photoUrl ? { fotoUrl: (prod as any).photoUrl } : {}),
+    ...(prod.calibracionCertificadoUrl || (prod as any).calibrationCertificateUrl
+      ? { certificadoCalibracionUrl: prod.calibracionCertificadoUrl || (prod as any).calibrationCertificateUrl }
+      : {}),
+    ...(prod.purchaseDate ? { fechaCompra: prod.purchaseDate } : {}),
+    ...((prod as any).calibrationExpiry ? { venceCalibracion: (prod as any).calibrationExpiry } : {}),
+    ...((prod as any).fichaTecnicaStoragePath ? { fichaTecnicaStoragePath: (prod as any).fichaTecnicaStoragePath } : {}),
+    ...((prod as any).msdsStoragePath ? { msdsStoragePath: (prod as any).msdsStoragePath } : {}),
+    ...((prod as any).fotoStoragePath ? { fotoStoragePath: (prod as any).fotoStoragePath } : {}),
+    ...((prod as any).certificadoCalibracionStoragePath ? { certificadoCalibracionStoragePath: (prod as any).certificadoCalibracionStoragePath } : {}),
+    actualizadoEn: new Date().toISOString(),
+  }));
+}
+
+export function productoFromFirestore(raw: Record<string, any>): Product {
+  return {
+    ...(raw as any),
+    id: String(raw.id || ''),
+    sku: String(raw.sku || raw.codigo || ''),
+    name: String(raw.nombre || raw.name || ''),
+    category: (raw.categoria || raw.category || 'Repuestos y Componentes') as Product['category'],
+    unit: String(raw.unidad || raw.unit || 'unid'),
+    realStock: Number(raw.cantidadReal ?? raw.realStock ?? raw.stockReal ?? 0),
+    availableStock: Number(raw.cantidadDisponible ?? raw.availableStock ?? raw.cantidadReal ?? raw.realStock ?? 0),
+    reservedStock: Number(raw.cantidadReservada ?? raw.reservedStock ?? 0),
+    minStock: Number(raw.stockMinimo ?? raw.minStock ?? 0),
+    costPriceCOP: Number(raw.costoUnitarioCop ?? raw.costPriceCOP ?? 0),
+    costPriceUSD: Number(raw.costoUnitarioUsd ?? raw.costPriceUSD ?? 0),
+    locationName: String(raw.bodegaNombre || raw.locationName || ''),
+    shelf: String(raw.estanteNombre || raw.shelf || ''),
+    ...(raw.fichaTecnicaUrl || raw.technicalDataSheetUrl
+      ? { technicalDataSheetUrl: String(raw.fichaTecnicaUrl || raw.technicalDataSheetUrl) }
+      : {}),
+    ...(raw.msdsUrl || raw.safetyDataSheetUrl
+      ? { safetyDataSheetUrl: String(raw.msdsUrl || raw.safetyDataSheetUrl) }
+      : {}),
+    ...(raw.fotoUrl || raw.photoUrl ? { photoUrl: String(raw.fotoUrl || raw.photoUrl) } : {}),
+    ...(raw.certificadoCalibracionUrl || raw.calibrationCertificateUrl
+      ? { calibrationCertificateUrl: String(raw.certificadoCalibracionUrl || raw.calibrationCertificateUrl) }
+      : {}),
+    ...(raw.fechaCompra || raw.purchaseDate ? { purchaseDate: String(raw.fechaCompra || raw.purchaseDate) } : {}),
+    ...(raw.venceCalibracion || raw.calibrationExpiry
+      ? { calibrationExpiry: String(raw.venceCalibracion || raw.calibrationExpiry) }
+      : {}),
   };
 }

@@ -43,6 +43,7 @@ import {
   proyectoFromFirestore,
   proyectoToFirestore,
   remisionToFirestore,
+  productoToFirestore,
 } from './spanishSchemaV3';
 
 export const GRANULAR_COLLECTIONS = {
@@ -875,7 +876,7 @@ export async function migrateLegacyMegaDocsToGranular(actorId = 'system'): Promi
     counts.inventoryWriteOffs = await writeBatchItems(GRANULAR_COLLECTIONS.inventoryWriteOffs, prData.inventoryWriteOffs || [], actorId);
 
     if (legacyChunkProducts.length > 0) {
-      counts.products = await writeBatchItems(GRANULAR_COLLECTIONS.products, legacyChunkProducts, actorId);
+      counts.products = await writeBatchItems(GRANULAR_COLLECTIONS.products, legacyChunkProducts.map(productoToFirestore), actorId);
     }
 
     counts.timesheets = await writeBatchItems(GRANULAR_COLLECTIONS.timesheets, oData.timesheets || [], actorId);

@@ -1,5 +1,5 @@
 import { reportSyncError } from './syncErrorReporter';
-import { COLECCIONES_V3, colaboradorFromFirestore, terceroFromFirestore, oportunidadFromFirestore, kardexFromFirestore, kardexToFirestore, remisionFromFirestore } from './spanishSchemaV3';
+import { COLECCIONES_V3, colaboradorFromFirestore, terceroFromFirestore, oportunidadFromFirestore, kardexFromFirestore, kardexToFirestore, remisionFromFirestore, productoFromFirestore, productoToFirestore } from './spanishSchemaV3';
 /**
  * CLOUD FIRESTORE SYNCHRONIZATION SERVICE FOR INTECKNO ERP
  * - Keeps user profiles, chat messages, and corporate records synchronized across users in real-time.
@@ -863,7 +863,8 @@ export async function loadInventoryFromCloud(): Promise<Product[] | null> {
   if (!db) return null;
 
   try {
-    const granularProducts = await loadGranularCollection<Product>(GRANULAR_COLLECTIONS.products, 2000);
+    const rawGranularProducts = await loadGranularCollection<any>(GRANULAR_COLLECTIONS.products, 2000);
+    const granularProducts = (rawGranularProducts || []).map(productoFromFirestore);
     if (granularProducts && granularProducts.length > 0) {
       return granularProducts.filter((p) => Boolean(p?.sku || p?.id));
     }
@@ -1080,7 +1081,7 @@ export async function syncInventoryToCloud(
   userId?: string
 ): Promise<boolean> {
   if (!Array.isArray(products) || !userId) return false;
-  return syncGranularCollection(GRANULAR_COLLECTIONS.products, products, userId);
+  return syncGranularCollection(GRANULAR_COLLECTIONS.products, products.map(productoToFirestore), userId);
 }
 
 export async function syncSingleProductToCloud(product: Product): Promise<boolean> {
@@ -1228,7 +1229,7 @@ export function subscribeToCloudInventory(
     GRANULAR_COLLECTIONS.products,
     (items) => {
       if (items.length > 0) {
-        onUpdate(items.filter((p) => Boolean(p?.sku || p?.id)));
+        onUpdate(items.map((p: any) => productoFromFirestore(p)).filter((p) => Boolean(p?.sku || p?.id)));
       }
     },
     { maxDocs: 2000 }
