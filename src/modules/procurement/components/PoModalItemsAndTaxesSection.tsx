@@ -33,8 +33,14 @@ interface Props {
   setIvaRate: (val: number) => void;
   discountAmount: number;
   setDiscountAmount: (val: number) => void;
+  discountMode?: 'amount' | 'percent';
+  setDiscountMode?: (mode: 'amount' | 'percent') => void;
+  discountCOP?: number;
   retentionAmount: number;
   setRetentionAmount: (val: number) => void;
+  retentionMode?: 'amount' | 'percent';
+  setRetentionMode?: (mode: 'amount' | 'percent') => void;
+  retentionCOP?: number;
   notes: string;
   setNotes: (val: string) => void;
 }
@@ -53,8 +59,14 @@ export const PoModalItemsAndTaxesSection: React.FC<Props> = ({
   setIvaRate,
   discountAmount,
   setDiscountAmount,
+  discountMode = 'amount',
+  setDiscountMode,
+  discountCOP = 0,
   retentionAmount,
   setRetentionAmount,
+  retentionMode = 'amount',
+  setRetentionMode,
+  retentionCOP = 0,
   notes,
   setNotes,
 }) => (
@@ -231,26 +243,90 @@ export const PoModalItemsAndTaxesSection: React.FC<Props> = ({
         </div>
       </div>
       <div>
-        <label className="block text-[#94A3B8] font-semibold mb-1">Descuento ({currency})</label>
+        <div className="flex items-center justify-between mb-1">
+          <label className="text-[#94A3B8] font-semibold">
+            Descuento ({discountMode === 'percent' ? '%' : currency})
+          </label>
+          {setDiscountMode && (
+            <div className="inline-flex rounded-md bg-[#262B38] p-0.5 text-[10px]">
+              <button
+                type="button"
+                onClick={() => setDiscountMode('amount')}
+                className={`px-1.5 py-0.5 rounded font-bold cursor-pointer ${
+                  discountMode === 'amount' ? 'bg-[#0284C7] text-white' : 'text-[#94A3B8]'
+                }`}
+              >
+                $
+              </button>
+              <button
+                type="button"
+                onClick={() => setDiscountMode('percent')}
+                className={`px-1.5 py-0.5 rounded font-bold cursor-pointer ${
+                  discountMode === 'percent' ? 'bg-[#0284C7] text-white' : 'text-[#94A3B8]'
+                }`}
+              >
+                %
+              </button>
+            </div>
+          )}
+        </div>
         <input
           type="number"
           min={0}
+          max={discountMode === 'percent' ? 100 : undefined}
           value={discountAmount || ''}
           onChange={(e) => setDiscountAmount(Number(e.target.value) || 0)}
           placeholder="0"
-          className="w-full px-3 py-1.5 rounded-lg   bg-[#262B38] text-[#F8FAFC] text-xs font-mono text-right"
+          className="w-full px-3 py-1.5 rounded-lg bg-[#262B38] text-[#F8FAFC] text-xs font-mono text-right"
         />
+        {discountMode === 'percent' && discountCOP > 0 && (
+          <div className="text-[10px] font-mono text-[#94A3B8] text-right mt-0.5">
+            {formatCOP(discountCOP)}
+          </div>
+        )}
       </div>
       <div>
-        <label className="block text-[#94A3B8] font-semibold mb-1">Retención ({currency})</label>
+        <div className="flex items-center justify-between mb-1">
+          <label className="text-[#94A3B8] font-semibold">
+            Retención ({retentionMode === 'percent' ? '%' : currency})
+          </label>
+          {setRetentionMode && (
+            <div className="inline-flex rounded-md bg-[#262B38] p-0.5 text-[10px]">
+              <button
+                type="button"
+                onClick={() => setRetentionMode('amount')}
+                className={`px-1.5 py-0.5 rounded font-bold cursor-pointer ${
+                  retentionMode === 'amount' ? 'bg-[#0284C7] text-white' : 'text-[#94A3B8]'
+                }`}
+              >
+                $
+              </button>
+              <button
+                type="button"
+                onClick={() => setRetentionMode('percent')}
+                className={`px-1.5 py-0.5 rounded font-bold cursor-pointer ${
+                  retentionMode === 'percent' ? 'bg-[#0284C7] text-white' : 'text-[#94A3B8]'
+                }`}
+              >
+                %
+              </button>
+            </div>
+          )}
+        </div>
         <input
           type="number"
           min={0}
+          max={retentionMode === 'percent' ? 100 : undefined}
           value={retentionAmount || ''}
           onChange={(e) => setRetentionAmount(Number(e.target.value) || 0)}
           placeholder="0"
           className="w-full px-3 py-1.5 rounded-lg bg-[#262B38] text-[#F8FAFC] text-xs font-mono text-right"
         />
+        {retentionMode === 'percent' && retentionCOP > 0 && (
+          <div className="text-[10px] font-mono text-[#94A3B8] text-right mt-0.5">
+            {formatCOP(retentionCOP)}
+          </div>
+        )}
       </div>
     </div>
 

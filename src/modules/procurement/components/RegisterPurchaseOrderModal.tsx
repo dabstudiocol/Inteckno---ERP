@@ -86,6 +86,8 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
   const [originReqId, setOriginReqId] = useState<string>('');
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
   const [estimatedArrivalDate, setEstimatedArrivalDate] = useState('');
+  const [discountMode, setDiscountMode] = useState<'amount' | 'percent'>('amount');
+  const [retentionMode, setRetentionMode] = useState<'amount' | 'percent'>('amount');
   const [carrierName, setCarrierName] = useState('');
   const [notes, setNotes] = useState('');
   const [deliveryAddress, setDeliveryAddress] = useState('Calle 31 # 65F - 71 - Belén Malibu');
@@ -210,9 +212,19 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
     (acc, it) => acc + (currency === 'COP' ? it.unitPriceCOP * it.qty : it.unitPriceUSD * currentTrm * it.qty),
     0
   );
-  const discountCOP = currency === 'COP' ? discountAmount : discountAmount * currentTrm;
-  const retentionCOP = currency === 'COP' ? retentionAmount : retentionAmount * currentTrm;
+  const discountCOP =
+    discountMode === 'percent'
+      ? Math.round(subtotalCOP * (discountAmount / 100))
+      : currency === 'COP'
+      ? discountAmount
+      : discountAmount * currentTrm;
   const subtotalAfterDiscountCOP = Math.max(0, subtotalCOP - discountCOP);
+  const retentionCOP =
+    retentionMode === 'percent'
+      ? Math.round(subtotalAfterDiscountCOP * (retentionAmount / 100))
+      : currency === 'COP'
+      ? retentionAmount
+      : retentionAmount * currentTrm;
   const ivaCOP = hasIva ? Math.round(subtotalAfterDiscountCOP * (ivaRate / 100)) : 0;
   const totalAmountCOP = Math.max(0, subtotalAfterDiscountCOP + ivaCOP - retentionCOP);
   const totalAmountUSD = currentTrm > 0 ? totalAmountCOP / currentTrm : 0;
@@ -540,8 +552,14 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
             setIvaRate={setIvaRate}
             discountAmount={discountAmount}
             setDiscountAmount={setDiscountAmount}
+            discountMode={discountMode}
+            setDiscountMode={setDiscountMode}
+            discountCOP={discountCOP}
             retentionAmount={retentionAmount}
             setRetentionAmount={setRetentionAmount}
+            retentionMode={retentionMode}
+            setRetentionMode={setRetentionMode}
+            retentionCOP={retentionCOP}
             notes={notes}
             setNotes={setNotes}
           />
