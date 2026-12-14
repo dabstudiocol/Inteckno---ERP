@@ -132,7 +132,7 @@ export const PoModalCorporateParamsSection: React.FC<Props> = ({
           onChange={(val) => setRequesterName(val)}
           allowCustomText={true}
           placeholder="Seleccionar o escribir solicitante..."
-          inputClassName="w-full px-3 py-1.5 rounded-lg   bg-[#1E222B] text-xs"
+          inputClassName="w-full px-3 py-1.5 rounded-lg   bg-[#262B38] text-[#F8FAFC] text-xs"
         />
       </div>
 
@@ -230,7 +230,7 @@ export const PoModalCorporateParamsSection: React.FC<Props> = ({
           value={deliveryAddress}
           onChange={(e) => setDeliveryAddress(e.target.value)}
           placeholder="Calle 31 # 65F - 71 - Belén Malibu"
-          className="w-full px-3 py-1.5 rounded-lg   bg-[#1E222B] text-xs"
+          className="w-full px-3 py-1.5 rounded-lg   bg-[#262B38] text-[#F8FAFC] text-xs"
         />
       </div>
     </div>

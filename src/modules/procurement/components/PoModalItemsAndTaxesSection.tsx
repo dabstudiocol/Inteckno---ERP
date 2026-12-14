@@ -112,7 +112,11 @@ export const PoModalItemsAndTaxesSection: React.FC<Props> = ({
                           name: `${p.name} (${p.sku})`,
                           code: p.sku,
                         }))}
-                        value={it.productId || ''}
+                        value={
+                          it.productId && String(it.productId).startsWith('REQ-ITEM-')
+                            ? 'Ítem libre de SOLPED'
+                            : (it.productId || '')
+                        }
                         onChange={(val) => {
                           if (val) onSelectProduct(it.id, val);
                         }}
@@ -191,7 +195,7 @@ export const PoModalItemsAndTaxesSection: React.FC<Props> = ({
           <select
             value={hasIva ? 'con_iva' : 'sin_iva'}
             onChange={(e) => setHasIva(e.target.value === 'con_iva')}
-            className="px-2 py-1.5 rounded-lg   bg-[#1E222B] text-xs font-semibold"
+            className="px-2 py-1.5 rounded-lg   bg-[#262B38] text-[#F8FAFC] text-xs font-semibold"
           >
             <option value="con_iva">Con IVA</option>
             <option value="sin_iva">Sin IVA (0%)</option>
@@ -204,7 +208,7 @@ export const PoModalItemsAndTaxesSection: React.FC<Props> = ({
               value={ivaRate || ''}
               onChange={(e) => setIvaRate(Number(e.target.value) || 0)}
               placeholder="19"
-              className="w-14 px-2 py-1.5 rounded-lg   bg-[#1E222B] text-xs font-mono text-right"
+              className="w-14 px-2 py-1.5 rounded-lg   bg-[#262B38] text-[#F8FAFC] text-xs font-mono text-right"
             />
           )}
         </div>
@@ -217,7 +221,7 @@ export const PoModalItemsAndTaxesSection: React.FC<Props> = ({
           value={discountAmount || ''}
           onChange={(e) => setDiscountAmount(Number(e.target.value) || 0)}
           placeholder="0"
-          className="w-full px-3 py-1.5 rounded-lg   bg-[#1E222B] text-xs font-mono text-right"
+          className="w-full px-3 py-1.5 rounded-lg   bg-[#262B38] text-[#F8FAFC] text-xs font-mono text-right"
         />
       </div>
       <div>
