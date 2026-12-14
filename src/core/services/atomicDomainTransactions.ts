@@ -1,5 +1,6 @@
 import { collection, doc, Transaction } from 'firebase/firestore';
 import { getFirebaseDb } from './firebaseClient';
+import { COLECCIONES_V3 } from './spanishSchemaV3';
 import {
   FirestoreResult,
   stripUndefinedDeep,
@@ -559,7 +560,7 @@ export async function receivePurchaseOrderAtomic(
     const lineStates = await Promise.all(
       validLines.map(async (line) => {
         const prodId = line.productId || `PRD-${line.sku}`;
-        const prodRef = doc(db, 'erp_products', prodId);
+        const prodRef = doc(db, COLECCIONES_V3.productos, prodId);
         const balRef = doc(db, 'stock_balances', `${params.warehouseId}_${line.sku}`);
         const [prodSnap, balSnap] = await Promise.all([tx.get(prodRef), tx.get(balRef)]);
         return { line, prodId, prodRef, balRef, prodSnap, balSnap };
@@ -825,7 +826,7 @@ export async function reserveInventoryForProjectAtomic(params: {
   }
 
   return runFirestoreTransaction('T4:reserveInventoryForProjectAtomic', async (tx) => {
-    const prodRef = doc(db, 'erp_products', params.productId);
+    const prodRef = doc(db, COLECCIONES_V3.productos, params.productId);
     const balRef = doc(db, 'stock_balances', `${params.warehouseId}_${params.sku}`);
     const [prodSnap, balSnap] = await Promise.all([tx.get(prodRef), tx.get(balRef)]);
 
@@ -970,7 +971,7 @@ export async function releaseInventoryReservationAtomic(params: {
     }
 
     const qty = Number(rData.quantity || 0);
-    const prodRef = doc(db, 'erp_products', String(rData.productId));
+    const prodRef = doc(db, COLECCIONES_V3.productos, String(rData.productId));
     const balRef = doc(db, 'stock_balances', `${rData.warehouseId}_${rData.sku}`);
     const [prodSnap, balSnap] = await Promise.all([tx.get(prodRef), tx.get(balRef)]);
     const now = new Date().toISOString();
@@ -1584,7 +1585,7 @@ export async function deliverPpeAtomic(params: {
   }
 
   return runFirestoreTransaction('T7:deliverPpeAtomic', async (tx) => {
-    const prodRef = doc(db, 'erp_products', params.productId);
+    const prodRef = doc(db, COLECCIONES_V3.productos, params.productId);
     const balRef = doc(db, 'stock_balances', `${params.warehouseId}_${params.sku}`);
     const [prodSnap, balSnap] = await Promise.all([tx.get(prodRef), tx.get(balRef)]);
 

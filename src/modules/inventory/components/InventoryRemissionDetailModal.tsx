@@ -1,6 +1,7 @@
 import React from 'react';
 import { FileText, X, ShieldCheck } from 'lucide-react';
 import { DispatchRemission } from '../../../types';
+import { formatCOP, getStoredTRM } from '../../../core/services/trmService';
 
 interface InventoryRemissionDetailModalProps {
   remission: DispatchRemission | null;
@@ -70,7 +71,7 @@ export const InventoryRemissionDetailModal: React.FC<InventoryRemissionDetailMod
             <div className="p-3 bg-[#161920] rounded-xl  ">
               <span className="text-[10px] text-[#94A3B8] block font-medium">Costo Consumido</span>
               <span className="font-bold font-mono text-[#00668F] block mt-0.5">
-                ${(remission.totalConsumedValueUSD || 0).toLocaleString()} USD
+                {formatCOP((remission as any).totalConsumedValueCOP ?? ((remission.totalConsumedValueUSD || 0) * getStoredTRM()))}
               </span>
             </div>
           </div>
@@ -105,7 +106,7 @@ export const InventoryRemissionDetailModal: React.FC<InventoryRemissionDetailMod
                         </span>
                       </td>
                       <td className="p-2.5 text-right font-mono font-bold text-[#F8FAFC]">
-                        ${((it.qtyConsumed || 0) * (it.unitCostUSD || 0)).toLocaleString()} USD
+                        {formatCOP((it.qtyConsumed || 0) * ((it as any).unitCostCOP ?? ((it.unitCostUSD || 0) * getStoredTRM())))}
                       </td>
                     </tr>
                   ))}

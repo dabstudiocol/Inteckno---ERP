@@ -1,4 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { doc, updateDoc } from 'firebase/firestore';
+import { getFirebaseDb } from '../../../core/services/firebaseClient';
+import { COLECCIONES_V3 } from '../../../core/services/spanishSchemaV3';
 import {
   Activity,
   ExternalLink,
@@ -26,6 +29,12 @@ export const ProductDetailSecondaryTabs: React.FC<ProductDetailTabsProps> = ({
   operativeStock,
   onRequestWriteOff,
 }) => {
+  const [showFefoForm, setShowFefoForm] = useState(false);
+  const [fefoLote, setFefoLote] = useState('');
+  const [fefoCantidad, setFefoCantidad] = useState('');
+  const [fefoVencimiento, setFefoVencimiento] = useState('');
+  const [localLotes, setLocalLotes] = useState<any[] | null>(null);
+  const activeLotes = localLotes ?? product.lotesFEFO ?? [];
   if (activeTab === 'hseq') {
     return (
       <div className="space-y-4 animate-in fade-in duration-150">
@@ -54,17 +63,17 @@ export const ProductDetailSecondaryTabs: React.FC<ProductDetailTabsProps> = ({
 
             <div className="p-3 rounded-lg bg-[#161920]  ">
               <span className="text-gray-400 font-medium block text-[11px]">Certificado de Laboratorio Acreditado:</span>
-              {product.calibracionCertificadoUrl ? (
+              {(product.calibracionCertificadoUrl || (product as any).calibrationCertUrl) ? (
                 <a
-                  href={product.calibracionCertificadoUrl}
+                  href={product.calibracionCertificadoUrl || (product as any).calibrationCertUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-1 inline-flex items-center gap-1.5 text-xs font-bold text-sky-700 bg-sky-50 px-2.5 py-1 rounded-md  "
+                  className="mt-1 inline-flex items-center gap-1.5 text-xs font-bold text-white bg-[#0284C7] hover:bg-[#0284C7]/90 px-2.5 py-1 rounded-md"
                 >
-                  Ver Certificado <ExternalLink size={12} />
+                  Ver Certificado PDF <ExternalLink size={12} />
                 </a>
               ) : (
-                <span className="font-medium text-gray-500 block mt-1">Sin certificado digital enlazado</span>
+                <span className="font-medium text-[#94A3B8] block mt-1">Sin certificado digital enlazado</span>
               )}
             </div>
           </div>
@@ -114,16 +123,86 @@ export const ProductDetailSecondaryTabs: React.FC<ProductDetailTabsProps> = ({
     return (
       <div className="space-y-4 animate-in fade-in duration-150">
         <div className="bg-[#1E222B]   rounded-xl p-4 shadow-xs">
-          <div className="flex items-center justify-between mb-3">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-gray-500 flex items-center gap-1.5">
-              <Clock size={15} className="text-[#00668F]" /> Control de Lotes y Despacho (Primero en Vencer, Primero en Salir - FEFO)
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[#94A3B8] flex items-center gap-1.5">
+              <Clock size={15} className="text-[#0284C7]" /> Control de Lotes y Despacho (Primero en Vencer, Primero en Salir - FEFO)
             </h3>
-            <span className="text-[11px] bg-[#262B38] px-2.5 py-0.5 rounded-full font-bold text-slate-200">
-              Aplica a Tintas, Partículas, Acoplantes y Lubricantes
-            </span>
+            <button
+              type="button"
+              onClick={() => setShowFefoForm((prev) => !prev)}
+              className="px-3 py-1.5 rounded-xl bg-[#F97316] hover:bg-[#F97316]/90 text-white text-[11px] font-bold cursor-pointer"
+            >
+              {showFefoForm ? 'Cancelar' : '+ Registrar Lote FEFO'}
+            </button>
           </div>
 
-          {product.lotesFEFO && product.lotesFEFO.length > 0 ? (
+          {showFefoForm && (
+            <div className="mb-3 p-3 rounded-xl bg-[#161920] grid grid-cols-1 sm:grid-cols-4 gap-2.5 items-end text-xs">
+              <div>
+                <label className="block text-[11px] font-bold text-[#94A3B8] mb-1">Número de Lote</label>
+                <input
+                  type="text"
+                  value={fefoLote}
+                  onChange={(e) => setFefoLote(e.target.value)}
+                  placeholder="Ej. LOT-2026-01"
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#262B38] text-[#F8FAFC]"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-[#94A3B8] mb-1">Cantidad</label>
+                <input
+                  type="number"
+                  min="1"
+                  value={fefoCantidad}
+                  onChange={(e) => setFefoCantidad(e.target.value)}
+                  placeholder="0"
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#262B38] text-[#F8FAFC]"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-[#94A3B8] mb-1">Fecha de Vencimiento</label>
+                <input
+                  type="date"
+                  value={fefoVencimiento}
+                  onChange={(e) => setFefoVencimiento(e.target.value)}
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#262B38] text-[#F8FAFC]"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={async () => {
+                  const qty = Number(fefoCantidad || 0);
+                  if (!fefoLote.trim() || qty <= 0 || !fefoVencimiento) return;
+                  const nextLote = {
+                    id: `lote-${Date.now()}`,
+                    numeroLote: fefoLote.trim(),
+                    cantidadDisponible: qty,
+                    unidad: product.unit,
+                    fechaVencimiento: fefoVencimiento,
+                    estado: 'VIGENTE',
+                    createdAt: new Date().toISOString(),
+                  };
+                  const updated = [...activeLotes, nextLote];
+                  const db = getFirebaseDb();
+                  if (db) {
+                    await updateDoc(doc(db, COLECCIONES_V3.productos, product.id), {
+                      lotesFEFO: updated,
+                    });
+                  }
+                  setLocalLotes(updated);
+                  setFefoLote('');
+                  setFefoCantidad('');
+                  setFefoVencimiento('');
+                  setShowFefoForm(false);
+                }}
+                className="px-3 py-1.5 rounded-lg bg-[#0284C7] hover:bg-[#0284C7]/90 text-white font-bold cursor-pointer"
+              >
+                Guardar Lote
+              </button>
+            </div>
+          )}
+
+          {activeLotes.length > 0 ? (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs   rounded-lg overflow-hidden">
                 <thead className="bg-[#161920] text-gray-600 font-bold  ">
@@ -136,7 +215,7 @@ export const ProductDetailSecondaryTabs: React.FC<ProductDetailTabsProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
-                  {product.lotesFEFO.map((lote) => {
+                  {activeLotes.map((lote) => {
                     const isExpired = new Date(lote.fechaVencimiento) <= new Date();
                     return (
                       <tr key={lote.numeroLote} className="hover:bg-[#161920]/50">

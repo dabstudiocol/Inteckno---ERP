@@ -2653,7 +2653,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     (productData: Omit<Product, 'id'>) => {
       const newProd: Product = {
         ...productData,
-        id: `PROD-${Date.now()}`,
+        id: (productData as any).id || `PROD-${Date.now()}`,
       };
       setState((prev) => ({
         ...prev,

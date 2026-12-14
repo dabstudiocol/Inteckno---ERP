@@ -9,6 +9,7 @@ import {
   DocumentReference,
 } from 'firebase/firestore';
 import { deleteObject, getDownloadURL, ref, uploadBytes } from 'firebase/storage';
+import { COLECCIONES_V3 } from './spanishSchemaV3';
 import {
   getFirebaseDb,
   getFirebaseStorage,
@@ -20,9 +21,9 @@ export async function uploadInventoryDocument(
   folderPath: string,
   file: File
 ): Promise<{ urlArchivo: string; storagePath: string; nombreArchivo: string }> {
-  const allowedExt = /\.(pdf|png|jpe?g|webp)$/i;
+  const allowedExt = /\.(pdf|png|jpe?g|webp|docx?|xlsx?)$/i;
   if (!allowedExt.test(file.name)) {
-    throw new Error('Formato no permitido. Solo se aceptan PDF, PNG, JPG, JPEG o WEBP.');
+    throw new Error('Formato no permitido. Solo se aceptan PDF, imágenes, Word o Excel.');
   }
   if (file.size > 15 * 1024 * 1024) {
     throw new Error('El archivo supera el tamaño máximo de 15 MB.');
@@ -35,7 +36,9 @@ export async function uploadInventoryDocument(
   const cleanFolder = folderPath.replace(/^\/+|\/+$/g, '');
   const storagePath = `${cleanFolder}/${Date.now()}_${safeName}`;
   const storageRef = ref(storage, storagePath);
-  await uploadBytes(storageRef, file);
+  await uploadBytes(storageRef, file, {
+    contentType: file.type || 'application/octet-stream',
+  });
   const urlArchivo = await getDownloadURL(storageRef);
   return { urlArchivo, storagePath, nombreArchivo: file.name };
 }
@@ -248,7 +251,7 @@ export async function confirmWarehouseTransferAtomic(params: {
   const transferRef = doc(db, 'warehouse_transfers', transferId);
   const fromBalRef = doc(db, 'stock_balances', `${fromWarehouseId}_${sku}`);
   const toBalRef = doc(db, 'stock_balances', `${toWarehouseId}_${sku}`);
-  const prodRef: DocumentReference | null = productId ? doc(db, 'erp_products', productId) : null;
+  const prodRef: DocumentReference | null = productId ? doc(db, COLECCIONES_V3.productos, productId) : null;
   const kardexRef = doc(collection(db, 'movimientos_kardex'));
   const auditRef = doc(collection(db, 'audit_logs'));
   const resolvedActorId = actorUserId || actorName || 'system';
@@ -435,7 +438,7 @@ export async function recordKardexAndStockAtomic(params: {
 
   const now = new Date().toISOString();
   const balRef = doc(db, 'stock_balances', `${warehouseId}_${sku}`);
-  const prodRef: DocumentReference | null = productId ? doc(db, 'erp_products', productId) : null;
+  const prodRef: DocumentReference | null = productId ? doc(db, COLECCIONES_V3.productos, productId) : null;
   const kardexRef = doc(collection(db, 'movimientos_kardex'));
   const auditRef = doc(collection(db, 'audit_logs'));
   const resolvedActorId = actorUserId || actorName || 'system';

@@ -1315,6 +1315,7 @@ service cloud.firestore {
     match /registro_horas/{registroId} { allow read, write: if hasErpAccess(); }
     match /productos/{sku} { allow read: if hasErpAccess(); allow write: if rSupply() || isManager(); }
     match /bodegas/{bodegaId} { allow read: if hasErpAccess(); allow write: if rSupply() || isManager(); }
+    match /importaciones_oem/{docId} { allow read: if hasErpAccess(); allow write: if rSupply() || isManager(); }
     match /saldos_inventario/{saldoId} { allow read: if hasErpAccess(); allow write: if rSupply() || isManager(); }
     match /movimientos_kardex/{movimientoId} { allow read: if hasErpAccess(); allow create: if rSupply() || isManager(); allow update, delete: if isAdmin(); }
     match /requisiciones/{requisicionId} { allow read, write: if hasErpAccess(); }
