@@ -420,7 +420,20 @@ export const Sprint14LogisticsPanel: React.FC<{ onOpenSettings?: () => void }> =
               <div className="flex gap-1 items-end">
                 <div className="flex-1">
                   <label className="block text-xs font-medium text-[#94A3B8] mb-1">Cant.</label>
-                  <input type="number" value={trQty || ''} placeholder="0" onChange={(e) => setTrQty(Number(e.target.value) || 0)} className="w-full px-2 py-1.5 rounded-xl bg-[#161920] text-[#F8FAFC] text-xs" />
+                  <input
+                    type="number"
+                    min="0.01"
+                    step="any"
+                    max={products.find((p) => p.sku.toLowerCase() === trSku.trim().toLowerCase())?.availableStock ?? undefined}
+                    value={trQty || ''}
+                    placeholder="0"
+                    onChange={(e) => {
+                      const val = Number(e.target.value) || 0;
+                      const maxStock = products.find((p) => p.sku.toLowerCase() === trSku.trim().toLowerCase())?.availableStock ?? Infinity;
+                      setTrQty(val > maxStock ? maxStock : val);
+                    }}
+                    className="w-full px-2 py-1.5 rounded-xl bg-[#161920] text-[#F8FAFC] text-xs"
+                  />
                 </div>
                 <button type="button" onClick={handleAddTransfer} className="px-2.5 py-1.5 bg-emerald-600 text-white rounded-xl text-xs font-bold cursor-pointer">
                   <Plus size={13} />

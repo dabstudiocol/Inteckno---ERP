@@ -455,7 +455,14 @@ export const InventoryHistoryTab: React.FC<InventoryHistoryTabProps> = ({
                     <td className="p-2.5 font-mono text-[#0284C7]">
                       {row.documentoOrigen || row.documentRef || row.id}
                     </td>
-                    <td className="p-2.5">{row.bodegaId || row.warehouseId || 'BOD-01'}</td>
+                    <td className="p-2.5">
+                      {(() => {
+                        const raw = row.bodegaNombre || row.bodegaId || row.warehouseId || 'BOD-01';
+                        if (raw === 'wh-1' || raw === 'wh-central' || raw === 'BOD-01') return 'Almacén Central Medellín';
+                        const found = warehouses.find((w) => w.id === raw || w.code === raw);
+                        return found ? found.name : raw;
+                      })()}
+                    </td>
                     <td className="p-2.5">{row.tipoMovimiento || row.type || 'ajuste'}</td>
                     <td className="p-2.5 text-right font-mono text-emerald-400">
                       {isIn ? `${Math.abs(qty)} / ${formatCOP(val)}` : '—'}

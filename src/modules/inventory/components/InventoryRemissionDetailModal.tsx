@@ -209,7 +209,57 @@ export const InventoryRemissionDetailModal: React.FC<InventoryRemissionDetailMod
         <div className="flex items-center justify-end gap-2 px-5 py-3.5 bg-[#161920] print:hidden">
           <button
             type="button"
-            onClick={() => window.print()}
+            onClick={() => {
+              const win = window.open('', '_blank', 'width=900,height=700');
+              if (!win) return;
+              const rem: any = remission;
+              const itemsRows = (rem.items || []).map((it: any) => `
+                <tr>
+                  <td style="padding:8px;border-bottom:1px solid #e2e8f0;"><strong>${it.productName || ''}</strong><br/><span style="color:#64748b;font-size:11px;">${it.productSku || ''}</span></td>
+                  <td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:center;">${it.dispatchedQty || 0} ${it.unit || ''}</td>
+                  <td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:center;">${it.returnedQty || 0} ${it.unit || ''}</td>
+                  <td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:center;">${it.consumedQty || 0} ${it.unit || ''}</td>
+                  <td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:center;">${it.returnCondition || 'Bueno'}</td>
+                </tr>
+              `).join('');
+              win.document.write(`<!DOCTYPE html><html><head><title>Remisión ${rem.remissionCode || rem.code || ''}</title></head><body style="font-family:Arial,sans-serif;padding:32px;color:#0f172a;">
+                <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #0B1E38;padding-bottom:12px;margin-bottom:20px;">
+                  <div>
+                    <div style="font-size:20px;font-weight:900;color:#0B1E38;">INTECKNO S.A.S.</div>
+                    <div style="font-size:11px;color:#475569;">Sistemas de Transporte por Cable (STC) &amp; END</div>
+                  </div>
+                  <div style="text-align:right;">
+                    <div style="font-size:16px;font-weight:800;color:#0284C7;">${rem.remissionCode || rem.code || ''}</div>
+                    <div style="font-size:11px;color:#64748b;">${(rem.returnRemissionCode || rem.returnCode) ? 'Reingreso: ' + (rem.returnRemissionCode || rem.returnCode) : 'Remisión de Salida'}</div>
+                  </div>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px;font-size:12px;">
+                  <div><strong>Proyecto:</strong> ${rem.projectCode || ''} — ${rem.projectName || ''}</div>
+                  <div><strong>Responsable:</strong> ${rem.responsibleName || rem.technicianName || ''}</div>
+                  <div><strong>Fecha Salida:</strong> ${rem.dispatchDate || (rem.createdAt ? String(rem.createdAt).slice(0, 10) : '')}</div>
+                  <div><strong>Fecha Retorno:</strong> ${rem.actualReturnDate || rem.expectedReturnDate || 'Pendiente'}</div>
+                </div>
+                <table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:20px;">
+                  <thead><tr style="background:#0B1E38;color:#fff;"><th style="padding:8px;text-align:left;">Artículo / SKU</th><th style="padding:8px;">Despachado</th><th style="padding:8px;">Retornado</th><th style="padding:8px;">Consumido</th><th style="padding:8px;">Estado</th></tr></thead>
+                  <tbody>${itemsRows}</tbody>
+                </table>
+                ${rem.notes ? `<p style="font-size:12px;"><strong>Notas de Despacho:</strong> ${rem.notes}</p>` : ''}
+                ${rem.returnNotes ? `<p style="font-size:12px;"><strong>Notas de Reingreso:</strong> ${rem.returnNotes}</p>` : ''}
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:32px;font-size:11px;">
+                  <div style="border-top:1px solid #94a3b8;padding-top:8px;">
+                    ${(rem.signatureUrl || rem.signatureDataUrl) ? `<img src="${rem.signatureUrl || rem.signatureDataUrl}" style="max-height:60px;display:block;margin-bottom:4px;"/>` : ''}
+                    <strong>Firma de Salida / Entrega:</strong> ${rem.responsibleName || rem.technicianName || ''}
+                  </div>
+                  <div style="border-top:1px solid #94a3b8;padding-top:8px;">
+                    ${(rem.returnSignatureUrl || rem.returnSignatureDataUrl) ? `<img src="${rem.returnSignatureUrl || rem.returnSignatureDataUrl}" style="max-height:60px;display:block;margin-bottom:4px;"/>` : ''}
+                    <strong>Firma de Reingreso / Recepción:</strong> ${rem.returnReceivedBy || rem.responsibleName || rem.technicianName || ''}
+                  </div>
+                </div>
+              </body></html>`);
+              win.document.close();
+              win.focus();
+              setTimeout(() => win.print(), 250);
+            }}
             className="px-4 py-2 rounded-xl bg-[#0284C7] hover:bg-[#0284C7]/90 text-white font-bold cursor-pointer transition-colors"
           >
             Imprimir / Guardar PDF Remisión

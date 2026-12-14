@@ -105,6 +105,12 @@ export const InventoryWriteOffModal: React.FC<InventoryWriteOffModalProps> = ({
       return;
     }
 
+    const currentProd = products.find((p) => p.id === selectedProductId);
+    if (currentProd && cantidad > (currentProd.availableStock ?? 0)) {
+      notify?.('urgent', 'Stock Insuficiente', `La cantidad a dar de baja (${cantidad}) supera el stock disponible (${currentProd.availableStock ?? 0} ${currentProd.unit}).`);
+      return;
+    }
+
     if (!descripcion.trim()) {
       notify?.('warning', 'Justificación Requerida', 'Debes ingresar una justificación técnica detallada para la baja');
       return;
@@ -303,13 +309,18 @@ export const InventoryWriteOffModal: React.FC<InventoryWriteOffModalProps> = ({
               <label className="block text-xs font-bold text-[#94A3B8] mb-1">
                 Cantidad a Dar de Baja:
               </label>
-              <input
+                <input
                 type="number"
                 min="0.01"
+                max={products.find((p) => p.id === selectedProductId)?.availableStock ?? undefined}
                 step="any"
                 value={cantidad || ''}
                 placeholder="0"
-                onChange={(e) => setCantidad(parseFloat(e.target.value) || 0)}
+                onChange={(e) => {
+                  const val = parseFloat(e.target.value) || 0;
+                  const maxStock = products.find((p) => p.id === selectedProductId)?.availableStock ?? Infinity;
+                  setCantidad(val > maxStock ? maxStock : val);
+                }}
                 className="w-full p-2.5   rounded-xl font-bold bg-[#1E222B] focus:outline-hidden focus:ring-2 focus:ring-[#00668F]"
                 required
               />
