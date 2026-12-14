@@ -90,6 +90,8 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
   const [notes, setNotes] = useState('');
   const [selectedApproverId, setSelectedApproverId] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isRejectModalOpen, setIsRejectModalOpen] = useState(false);
+  const [rejectReason, setRejectReason] = useState('');
 
   useEffect(() => {
     if (requisition) {
@@ -236,9 +238,6 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
   const handleNotifyApprover = () => {
     handleSaveChanges('pending_approval', currentApprover);
   };
-
-  const [isRejectModalOpen, setIsRejectModalOpen] = useState(false);
-  const [rejectReason, setRejectReason] = useState('');
 
   const APPROVER_ROLES = new Set(['gerente_general', 'admin_sistemas', 'director_operaciones', 'compras']);
   const isSelfRequest = Boolean(currentUser?.id && requisition?.requesterId && currentUser.id === requisition.requesterId);
