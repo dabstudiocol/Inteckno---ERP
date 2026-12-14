@@ -1,5 +1,5 @@
 # INV-009 — Falta serializador productoFromFirestore en src/core/: productos en español se ven vacíos en la UI
-**Estado:** REABIERTO
+**Estado:** HECHO POR DEV
 **Severidad:** CRÍTICO
 **Módulo:** inventario · **Detectado en commit:** a0effae · **Fecha:** 2026-12-14
 **Depende de:** ninguno
@@ -39,7 +39,7 @@ No aplica (los datos en Firestore ya están en español).
 
 
 ## Reporte del Dev
-**Fecha:** 2026-12-14 · **Commit:** 55ad461 · **Desplegado:** sí, hosting:inteckno (`https://inteckno.web.app`)
+**Fecha:** 2026-12-14 · **Commit:** 9c83e60 (sobre 55ad461) · **Desplegado:** sí, hosting:inteckno (`https://inteckno.web.app`)
 **Causa raíz corregida:** `loadAllModulesFromCloud` y `subscribeToCloudInventory` en `firestoreSyncService.ts` leían `productos` sin mapear las claves en español (`nombre`, `categoria`, `unidad`, `costoUnitarioCop`, `costoUnitarioUsd`, `bodegaNombre`, `estanteNombre`, `fichaTecnicaUrl`, `msdsUrl`, `fotoUrl`, `certificadoCalibracionUrl`, etc.) hacia `Product`. Se agregaron `productoFromFirestore` y `productoToFirestore` en `spanishSchemaV3.ts` y se conectaron en lectura (`firestoreSyncService.ts`) y escritura (`firestoreSyncService.ts` y `granularRepositories.ts`).
 **Archivos cambiados:** `src/core/services/spanishSchemaV3.ts` (+66 −1), `src/core/services/firestoreSyncService.ts` (+5 −4), `src/core/services/granularRepositories.ts` (+2 −1).
 **Lugares que usaban lo cambiado y se ajustaron:** `loadAllModulesFromCloud`, `syncInventoryToCloud` y `subscribeToCloudInventory` en `firestoreSyncService.ts`; `writeBatchItems` en `granularRepositories.ts`.
