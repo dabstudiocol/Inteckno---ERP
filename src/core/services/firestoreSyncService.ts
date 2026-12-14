@@ -1,5 +1,5 @@
 import { reportSyncError } from './syncErrorReporter';
-import { colaboradorFromFirestore, terceroFromFirestore, oportunidadFromFirestore } from './spanishSchemaV3';
+import { COLECCIONES_V3, colaboradorFromFirestore, terceroFromFirestore, oportunidadFromFirestore, kardexFromFirestore, kardexToFirestore } from './spanishSchemaV3';
 /**
  * CLOUD FIRESTORE SYNCHRONIZATION SERVICE FOR INTECKNO ERP
  * - Keeps user profiles, chat messages, and corporate records synchronized across users in real-time.
@@ -1124,12 +1124,8 @@ export async function recordKardexEntryCloud(entry: InventoryAuditLog): Promise<
   const db = getFirebaseDb();
   if (!db || !entry?.id) return false;
   try {
-    const kardexRef = doc(db, 'movimientos_kardex', entry.id);
-    const cleanEntry = JSON.parse(JSON.stringify(entry));
-    await setDoc(kardexRef, {
-      ...cleanEntry,
-      _recordedAt: new Date().toISOString(),
-    });
+    const kardexRef = doc(db, COLECCIONES_V3.movimientosKardex, entry.id);
+    await setDoc(kardexRef, kardexToFirestore(entry));
     return true;
   } catch (err) {
     console.error('[FirestoreSync] Error registrando kardex en Cloud:', err);
@@ -1144,10 +1140,10 @@ export function subscribeToCloudKardex(onUpdate: (logs: InventoryAuditLog[]) => 
   const db = getFirebaseDb();
   if (!db) return null;
   try {
-    const q = query(collection(db, 'movimientos_kardex'), orderBy('timestamp', 'desc'), limit(300));
+    const q = query(collection(db, COLECCIONES_V3.movimientosKardex), limit(300));
     return onSnapshot(q, (snap) => {
       if (snap.empty) return;
-      const logs = snap.docs.map((d) => d.data() as InventoryAuditLog);
+      const logs = snap.docs.map((d) => kardexFromFirestore(d.data()));
       onUpdate(logs);
     }, (err) => {
       console.warn('[FirestoreSync] Error en listener de Kardex:', err);

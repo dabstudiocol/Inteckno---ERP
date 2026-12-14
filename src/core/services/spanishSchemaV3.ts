@@ -1,4 +1,4 @@
-import type { User } from '../../types';
+import type { InventoryAuditLog, User } from '../../types';
 
 /**
  * Catálogo oficial de colecciones canónicas en español (Esquema V3) — Inteckno S.A.S. ERP
@@ -846,4 +846,44 @@ export function proyectoToFirestore(pry: Record<string, any>): Record<string, un
     creadoEn: firstNonEmpty(pry.creadoEn, pry.createdAt, now),
     actualizadoEn: now,
   });
+}
+
+
+export function kardexToFirestore(entry: InventoryAuditLog): Record<string, unknown> {
+  return JSON.parse(JSON.stringify({
+    id: entry.id,
+    fecha: entry.timestamp,
+    productoId: entry.productId,
+    productoNombre: entry.productName,
+    productoSku: entry.productSku,
+    variacion: entry.delta,
+    stockAnterior: entry.previousStock,
+    stockNuevo: entry.newStock,
+    motivo: entry.reason,
+    origen: entry.source,
+    usuarioId: entry.userId,
+    usuarioNombre: entry.userName,
+    usuarioCorreo: entry.userEmail,
+    ...(entry.projectCode ? { proyectoCodigo: entry.projectCode } : {}),
+    actualizadoEn: new Date().toISOString(),
+  }));
+}
+
+export function kardexFromFirestore(raw: Record<string, any>): InventoryAuditLog {
+  return {
+    id: String(raw.id || ''),
+    timestamp: String(raw.fecha || raw.timestamp || raw.actualizadoEn || raw._recordedAt || ''),
+    productId: String(raw.productoId || raw.productId || ''),
+    productName: String(raw.productoNombre || raw.productName || ''),
+    productSku: String(raw.productoSku || raw.productSku || raw.sku || ''),
+    delta: Number(raw.variacion ?? raw.delta ?? raw.cantidad ?? 0),
+    previousStock: Number(raw.stockAnterior ?? raw.previousStock ?? 0),
+    newStock: Number(raw.stockNuevo ?? raw.newStock ?? 0),
+    reason: String(raw.motivo || raw.reason || ''),
+    source: (raw.origen || raw.source || 'manual') as InventoryAuditLog['source'],
+    userId: String(raw.usuarioId || raw.userId || ''),
+    userName: String(raw.usuarioNombre || raw.userName || ''),
+    userEmail: String(raw.usuarioCorreo || raw.userEmail || ''),
+    ...(raw.proyectoCodigo || raw.projectCode ? { projectCode: String(raw.proyectoCodigo || raw.projectCode) } : {}),
+  };
 }
