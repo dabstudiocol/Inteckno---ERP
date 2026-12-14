@@ -206,14 +206,16 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
 
   if (!isOpen) return null;
 
-  const totalAmountCOP = items.reduce(
+  const subtotalCOP = items.reduce(
     (acc, it) => acc + (currency === 'COP' ? it.unitPriceCOP * it.qty : it.unitPriceUSD * currentTrm * it.qty),
     0
   );
-  const totalAmountUSD = items.reduce(
-    (acc, it) => acc + (currency === 'USD' ? it.unitPriceUSD * it.qty : (it.unitPriceCOP / currentTrm) * it.qty),
-    0
-  );
+  const discountCOP = currency === 'COP' ? discountAmount : discountAmount * currentTrm;
+  const retentionCOP = currency === 'COP' ? retentionAmount : retentionAmount * currentTrm;
+  const subtotalAfterDiscountCOP = Math.max(0, subtotalCOP - discountCOP);
+  const ivaCOP = hasIva ? Math.round(subtotalAfterDiscountCOP * (ivaRate / 100)) : 0;
+  const totalAmountCOP = Math.max(0, subtotalAfterDiscountCOP + ivaCOP - retentionCOP);
+  const totalAmountUSD = currentTrm > 0 ? totalAmountCOP / currentTrm : 0;
 
   const projectTotalBudget = selectedProject?.budgetPV || (selectedProject as any)?.budget || 0;
   const projectCurrentExpenses = selectedProject?.actualCostAC || (selectedProject as any)?.expenses || 0;
@@ -545,6 +547,12 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
           />
 
           <PoModalFooter
+            subtotalCOP={subtotalCOP}
+            ivaCOP={ivaCOP}
+            ivaRate={ivaRate}
+            hasIva={hasIva}
+            discountCOP={discountCOP}
+            retentionCOP={retentionCOP}
             totalAmountCOP={totalAmountCOP}
             totalAmountUSD={totalAmountUSD}
             signatureLevel={signatureLevel}

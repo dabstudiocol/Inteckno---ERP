@@ -156,10 +156,15 @@ export const PoModalItemsAndTaxesSection: React.FC<Props> = ({
                           Number(e.target.value)
                         )
                       }
-                      className={`w-full px-2 py-1 text-right font-mono font-bold text-xs  rounded ${
-                        isPriceAnomaly ? 'bg-amber-100 -amber-400 text-amber-900' : 'bg-[#1E222B]'
+                      className={`w-full px-2 py-1 text-right font-mono font-bold text-xs rounded bg-[#262B38] text-[#F8FAFC] ${
+                        isPriceAnomaly ? 'text-amber-300' : ''
                       }`}
                     />
+                    {currency === 'COP' && (
+                      <div className="text-[10px] font-mono text-[#94A3B8] text-right mt-0.5">
+                        {formatCOP(it.unitPriceCOP)}
+                      </div>
+                    )}
                     {isPriceAnomaly && (
                       <span className="block text-[9px] text-amber-800 font-bold mt-0.5">
                         ⚠️ Desvío del +{Math.round(deviation * 100)}%
