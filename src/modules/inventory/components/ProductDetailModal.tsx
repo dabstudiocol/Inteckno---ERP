@@ -148,21 +148,13 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               <span>
                 Unidad: <strong className="text-white font-mono">{product.unit}</strong>
               </span>
-              {(() => {
-                const loc = product.shelf && !product.shelf.toLowerCase().includes('bodega central')
-                  ? product.shelf
-                  : (product.locationName && !product.locationName.toLowerCase().includes('bodega central')
-                      ? product.locationName
-                      : (product.shelf || product.locationName));
-                if (!loc) return null;
-                return (
-                  <span className="flex items-center gap-1 text-slate-300">
-                    <MapPin size={12} className="text-sky-300" />
-                    <span>Ubicación:</span>
-                    <strong className="text-white font-mono bg-[#1E222B]/10 px-1.5 py-0.5 rounded">{loc}</strong>
-                  </span>
-                );
-              })()}
+              <span className="flex items-center gap-1 text-slate-300">
+                <MapPin size={12} className="text-sky-300" />
+                <span>Ubicación:</span>
+                <strong className="text-white font-mono bg-[#1E222B]/10 px-1.5 py-0.5 rounded">
+                  {[product.locationName, product.shelf].filter(Boolean).join(' · ') || 'Sin ubicación'}
+                </strong>
+              </span>
             </div>
           </div>
           {((product as any).imageUrl || (product as any).fotoUrl) && (
@@ -176,7 +168,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               <img
                 src={(product as any).imageUrl || (product as any).fotoUrl}
                 alt={product.name}
-                className="w-16 h-16 sm:w-20 sm:h-20 object-cover rounded-xl bg-[#262B38] hover:opacity-90 transition-opacity"
+                className="w-24 h-24 sm:w-28 sm:h-28 object-cover rounded-2xl bg-[#262B38] hover:opacity-90 transition-opacity"
               />
             </a>
           )}
