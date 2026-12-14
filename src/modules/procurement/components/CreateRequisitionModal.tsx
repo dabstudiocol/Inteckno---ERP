@@ -193,7 +193,11 @@ export const CreateRequisitionModal: React.FC<CreateRequisitionModalProps> = ({
     setItems(
       items.map((it) => {
         if (it.id === id) {
-          return { ...it, [field]: val };
+          const next = { ...it, [field]: val };
+          if (field === 'name' || field === 'sku') {
+            next.availableStockInWarehouse = 0;
+          }
+          return next;
         }
         return it;
       })
@@ -506,7 +510,7 @@ export const CreateRequisitionModal: React.FC<CreateRequisitionModalProps> = ({
                 type="text"
                 value={drawingVersion}
                 onChange={(e) => setDrawingVersion(e.target.value)}
-                placeholder="Ej: Rev-03 (Plano Mecánico Teleférico aprobado por Wilson Alzate)"
+                placeholder="Ej: Rev-03 (Plano Mecánico Teleférico aprobado)"
                 className="w-full h-9 px-2.5 rounded-lg   bg-[#1E222B] text-xs font-mono font-medium"
               />
               <p className="text-[10px] text-[#94A3B8]">
