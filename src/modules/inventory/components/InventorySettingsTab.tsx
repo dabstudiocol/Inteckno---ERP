@@ -46,8 +46,8 @@ export const InventorySettingsTab: React.FC<InventorySettingsTabProps> = ({ acto
       map.set(code, { id: code, code, name: cw.label || cw.name || code, responsable: 'Almacén', esPrincipal: false });
     });
     firestoreWarehouses.forEach((fw: any) => {
-      const code = fw.code || fw.id;
-      map.set(code, { ...map.get(code), ...fw, code });
+      const code = fw.codigo || fw.code || fw.id;
+      map.set(code, { ...map.get(code), ...fw, code, name: fw.nombre || fw.name || code });
     });
     return Array.from(map.values());
   }, [catalogWarehouses, firestoreWarehouses]);
@@ -99,8 +99,8 @@ export const InventorySettingsTab: React.FC<InventorySettingsTabProps> = ({ acto
     if (!db) return;
     await setDoc(doc(db, COLECCIONES_V3.configuracionErp, 'inventario_catalogos'), {
       ...next,
-      updatedAt: new Date().toISOString(),
-      updatedBy: actorName,
+      actualizadoEn: new Date().toISOString(),
+      actualizadoPor: actorName,
     }, { merge: true });
     setConfig(next);
     notify('success', 'Configuración Guardada', 'Catálogos y parámetros de Inventario actualizados en Firestore.');
@@ -113,8 +113,8 @@ export const InventorySettingsTab: React.FC<InventorySettingsTabProps> = ({ acto
       COLECCIONES_V3.bodegas,
       {
         id,
-        code: id,
-        name: newWhName.trim(),
+        codigo: id,
+        nombre: newWhName.trim(),
         responsable: newWhResp.trim() || actorName,
         esPrincipal: newWhPrincipal,
         activa: true,
