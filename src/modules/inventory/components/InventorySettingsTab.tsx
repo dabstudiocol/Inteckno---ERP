@@ -108,7 +108,7 @@ export const InventorySettingsTab: React.FC<InventorySettingsTabProps> = ({ acto
 
   const handleAddWarehouse = async () => {
     if (!newWhName.trim()) return;
-    const id = `BOD-${String(warehouses.length + 1).padStart(2, '0')}`;
+    const id = `BOD-${Date.now().toString().slice(-5)}`;
     await saveGranularRecord(
       COLECCIONES_V3.bodegas,
       {

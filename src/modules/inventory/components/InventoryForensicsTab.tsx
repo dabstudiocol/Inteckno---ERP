@@ -49,7 +49,7 @@ export const InventoryForensicsTab: React.FC<InventoryForensicsTabProps> = ({ lo
                 onClick={() => setAnomalyFilter(anomalyFilter === 'todos' ? 'anomalias_solamente' : 'todos')}
                 className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
                   anomalyFilter === 'anomalias_solamente'
-                    ? 'bg-amber-100 text-amber-900  '
+                    ? 'bg-[#F97316]/20 text-[#F97316]'
                     : 'bg-[#262B38] text-slate-200 hover:bg-[#323846]  '
                 }`}
               >
@@ -68,7 +68,7 @@ export const InventoryForensicsTab: React.FC<InventoryForensicsTabProps> = ({ lo
                 placeholder="Buscar por código, repuesto, usuario, proyecto o motivo..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#161920]   text-[#F8FAFC] text-xs focus:bg-[#1E222B] focus:outline-hidden focus:]"
+                className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#161920]   text-[#F8FAFC] text-xs focus:bg-[#1E222B] focus:outline-hidden"
               />
             </div>
             <div className="w-56 shrink-0">
@@ -114,7 +114,7 @@ export const InventoryForensicsTab: React.FC<InventoryForensicsTabProps> = ({ lo
                   <th className="p-2.5">Canal</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-slate-200">
+              <tbody className="divide-y divide-[#262B38] text-slate-200">
                 {filteredLogs.length > 0 ? (
                   filteredLogs.map((log) => (
                     <tr key={log.id} className="hover:bg-[#161920]/80 transition-colors">

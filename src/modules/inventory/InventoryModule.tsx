@@ -294,13 +294,6 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
           >
             + Toma Física / Ajuste
           </button>
-          <button
-            type="button"
-            onClick={() => setShowSettingsPanel((prev) => !prev)}
-            className="px-3 py-1.5 rounded-xl bg-[#262B38] hover:bg-[#323846] text-[#F8FAFC] font-bold cursor-pointer"
-          >
-            {showSettingsPanel ? 'Cerrar Configuración' : 'Configuración'}
-          </button>
         </div>
       </div>
 
