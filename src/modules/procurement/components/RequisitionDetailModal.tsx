@@ -242,7 +242,10 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
   const APPROVER_ROLES = new Set(['gerente_general', 'admin_sistemas', 'director_operaciones', 'compras']);
   const isSelfRequest = Boolean(currentUser?.id && requisition?.requesterId && currentUser.id === requisition.requesterId);
   const hasApproverRole = Boolean(currentUser?.role && APPROVER_ROLES.has(currentUser.role));
-  const canApproveOrReject = !isSelfRequest && hasApproverRole;
+  const isDesignatedAdmin =
+    (currentUser?.role === 'gerente_general' || currentUser?.role === 'admin_sistemas') &&
+    requisition?.targetApproverId === currentUser?.id;
+  const canApproveOrReject = (!isSelfRequest && hasApproverRole) || isDesignatedAdmin;
 
   const handleApproveByLeader = (approverName?: string) => {
     if (!canApproveOrReject) {
@@ -466,41 +469,50 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
                   </div>
                 </div>
               </div>
-              <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
-                <button
-                  type="button"
-                  disabled={!canApproveOrReject}
-                  onClick={() => {
-                    setRejectReason('');
-                    setIsRejectModalOpen(true);
-                  }}
-                  title={
-                    isSelfRequest
-                      ? 'Bloqueo SoD: El solicitante no puede rechazar su propia SOLPED'
-                      : !hasApproverRole
-                      ? 'Requiere rol Gerencia General, Admin Sistemas, Director Operaciones o Compras'
-                      : 'Rechazar SOLPED'
-                  }
-                  className="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-xs cursor-pointer transition-colors"
-                >
-                  Rechazar SOLPED
-                </button>
-                <button
-                  type="button"
-                  disabled={!canApproveOrReject}
-                  onClick={() => handleApproveByLeader(requisition.targetApproverName)}
-                  title={
-                    isSelfRequest
-                      ? 'Bloqueo SoD: El solicitante no puede auto-aprobar su propia SOLPED'
-                      : !hasApproverRole
-                      ? 'Requiere rol Gerencia General, Admin Sistemas, Director Operaciones o Compras'
-                      : 'Dar Visto Bueno (Aprobar)'
-                  }
-                  className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-xs cursor-pointer flex items-center gap-1.5 shadow-2xs transition-colors"
-                >
-                  <CheckCircle2 size={14} />
-                  <span>Dar Visto Bueno (Aprobar)</span>
-                </button>
+              <div className="flex flex-col items-end gap-1 shrink-0 self-end sm:self-auto">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={!canApproveOrReject}
+                    onClick={() => {
+                      setRejectReason('');
+                      setIsRejectModalOpen(true);
+                    }}
+                    title={
+                      isSelfRequest
+                        ? 'Bloqueo SoD: El solicitante no puede rechazar su propia SOLPED'
+                        : !hasApproverRole
+                        ? 'Requiere rol Gerencia General, Admin Sistemas, Director Operaciones o Compras'
+                        : 'Rechazar SOLPED'
+                    }
+                    className="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-xs cursor-pointer transition-colors"
+                  >
+                    Rechazar SOLPED
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!canApproveOrReject}
+                    onClick={() => handleApproveByLeader(requisition.targetApproverName)}
+                    title={
+                      isSelfRequest
+                        ? 'Bloqueo SoD: El solicitante no puede auto-aprobar su propia SOLPED'
+                        : !hasApproverRole
+                        ? 'Requiere rol Gerencia General, Admin Sistemas, Director Operaciones o Compras'
+                        : 'Dar Visto Bueno (Aprobar)'
+                    }
+                    className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-xs cursor-pointer flex items-center gap-1.5 shadow-2xs transition-colors"
+                  >
+                    <CheckCircle2 size={14} />
+                    <span>Dar Visto Bueno (Aprobar)</span>
+                  </button>
+                </div>
+                {!canApproveOrReject && (
+                  <span className="text-[10px] text-amber-300 font-medium">
+                    {isSelfRequest
+                      ? 'SoD: el solicitante no puede aprobar/rechazar su propia SOLPED'
+                      : 'Requiere rol autorizado (Gerencia, Admin, Operaciones o Compras)'}
+                  </span>
+                )}
               </div>
             </div>
           )}
@@ -582,6 +594,7 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
 
             {/* Botón de conversión a Orden de Compra: Exclusivo del Área de Compras */}
             {isComprasRole && (
+              <>
               <button
                 type="button"
                 onClick={() => {
@@ -616,6 +629,12 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
                 <ShoppingCart size={14} />
                 <span>Generar OC desde SOLPED{totalQtyToPurchase > 0 ? ` (${totalQtyToPurchase} falt.)` : ''}</span>
               </button>
+              {requisition.status !== 'approved' && (
+                <span className="text-[10px] text-amber-300 font-medium">
+                  Requiere aprobación previa para generar OC
+                </span>
+              )}
+              </>
             )}
 
             {/* SELECTOR DE APROBADOR Y NOTIFICACIÓN FORMAL */}
