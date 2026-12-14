@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ClipboardCheck, X } from 'lucide-react';
-import { Product } from '../../../types';
+import { Product, StockBalance } from '../../../types';
 import { formatCOP } from '../../../core/services/trmService';
-import { registerPhysicalCountAdjustmentAtomic } from '../../../core/services/bloqueB2Repositories';
+import { registerPhysicalCountAdjustmentAtomic, subscribeGranularCollection } from '../../../core/services/bloqueB2Repositories';
+import { COLECCIONES_V3 } from '../../../core/services/spanishSchemaV3';
 import { CreatableSelect } from '../../../components/common/CreatableSelect';
 
 interface InventoryPhysicalCountModalProps {
@@ -33,6 +34,13 @@ export const InventoryPhysicalCountModal: React.FC<InventoryPhysicalCountModalPr
   const [responsable, setResponsable] = useState(responsableDefault);
   const [observaciones, setObservaciones] = useState('');
   const [saving, setSaving] = useState(false);
+  const [saldos, setSaldos] = useState<StockBalance[]>([]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const unsub = subscribeGranularCollection<StockBalance>(COLECCIONES_V3.saldosInventario, setSaldos);
+    return () => unsub();
+  }, [isOpen]);
 
   useEffect(() => {
     if (isOpen) {
@@ -50,7 +58,14 @@ export const InventoryPhysicalCountModal: React.FC<InventoryPhysicalCountModalPr
     [products, productoId]
   );
 
-  const stockSistema = Number(selectedProduct?.availableStock ?? selectedProduct?.realStock ?? 0);
+  const saldoBodega = useMemo(() => {
+    if (!selectedProduct) return undefined;
+    return saldos.find(
+      (s) => s.id === `${bodegaId}__${selectedProduct.sku}` || (s.warehouseId === bodegaId && s.sku === selectedProduct.sku)
+    );
+  }, [saldos, bodegaId, selectedProduct]);
+
+  const stockSistema = Number(saldoBodega?.quantity ?? 0);
   const conteoNum = conteoFisico === '' ? stockSistema : Number(conteoFisico);
   const diferencia = conteoNum - stockSistema;
   const costoUnit = Number(selectedProduct?.costPriceCOP ?? 0);

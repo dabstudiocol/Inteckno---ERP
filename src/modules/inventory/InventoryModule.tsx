@@ -17,6 +17,8 @@ import { useInventoryCatalogActions } from './useInventoryCatalogActions';
 import { useInventoryDispatchAndReturns } from './useInventoryDispatchAndReturns';
 import { useErp } from '../../core/storage/erpStore';
 import { useModuleCatalog } from '../../core/services/moduleConfigService';
+import { subscribeGranularCollection } from '../../core/services/bloqueB2Repositories';
+import { COLECCIONES_V3 } from '../../core/services/spanishSchemaV3';
 import { Product, DispatchRemission, PhysicalCableSegment } from '../../types';
 import { getStoredTRM, fetchLiveTRM } from '../../core/services/trmService';
 import { syncInventoryToCloud } from '../../core/services/firestoreSyncService';
@@ -192,6 +194,20 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
   const catalogCategories = useModuleCatalog('inventario', 'categories');
   const catalogUnits = useModuleCatalog('inventario', 'units');
   const catalogWarehouses = useModuleCatalog('inventario', 'warehouses');
+  const [firestoreWarehouses, setFirestoreWarehouses] = useState<Array<{ id: string; code?: string; name: string }>>([]);
+
+  useEffect(() => {
+    const unsub = subscribeGranularCollection<any>(COLECCIONES_V3.bodegas, (list) => {
+      setFirestoreWarehouses(
+        list.map((fw) => ({
+          id: fw.id || fw.codigo || fw.code,
+          code: fw.codigo || fw.code || fw.id,
+          name: fw.nombre || fw.name || fw.id,
+        }))
+      );
+    });
+    return () => unsub();
+  }, []);
   const catalogShelves = useModuleCatalog('inventario', 'shelves');
 
   const {
@@ -552,7 +568,7 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
           setPhysicalCountProduct(null);
         }}
         products={products}
-        warehouses={[]}
+        warehouses={firestoreWarehouses}
         motivosAjuste={['Diferencia de conteo', 'Obsolescencia', 'Daño en obra', 'Merma operativa', 'Vencimiento']}
         responsableDefault={currentUser?.name || 'Almacén'}
         initialProduct={physicalCountProduct}
