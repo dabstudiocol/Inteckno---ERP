@@ -20,16 +20,18 @@ export const InventoryForensicsTab: React.FC<InventoryForensicsTabProps> = ({ lo
   const [anomalyFilter, setAnomalyFilter] = useState<'todos' | 'anomalias_solamente'>('todos');
 
   const filteredLogs = logs.filter((log) => {
+    const q = searchTerm.toLowerCase();
     const matchesSearch =
-      log.productSku.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      log.productName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      log.userName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      log.userEmail.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (log.projectCode && log.projectCode.toLowerCase().includes(searchTerm.toLowerCase())) ||
-      log.reason.toLowerCase().includes(searchTerm.toLowerCase());
+      (log.productSku || '').toLowerCase().includes(q) ||
+      (log.productName || '').toLowerCase().includes(q) ||
+      (log.userName || '').toLowerCase().includes(q) ||
+      (log.userEmail || '').toLowerCase().includes(q) ||
+      (log.projectCode || '').toLowerCase().includes(q) ||
+      (log.reason || '').toLowerCase().includes(q);
 
     const matchesSource = selectedSource === 'todos' || log.source === selectedSource;
-    const matchesAnomaly = anomalyFilter === 'todos' || log.flaggedAsAnomaly;
+    const isAnomaly = Boolean(log.flaggedAsAnomaly) || Math.abs(Number(log.delta || 0)) >= 50 || log.productSku === 'CLEAR-ALL';
+    const matchesAnomaly = anomalyFilter === 'todos' || isAnomaly;
 
     return matchesSearch && matchesSource && matchesAnomaly;
   });

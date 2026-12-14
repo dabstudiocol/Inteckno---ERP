@@ -154,6 +154,9 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
   const [selectedProductForDetail, setSelectedProductForDetail] = useState<Product | null>(null);
   const [currentTRM, setCurrentTRM] = useState<number>(getStoredTRM());
   const [showSettingsPanel, setShowSettingsPanel] = useState(false);
+  useEffect(() => {
+    setShowSettingsPanel(false);
+  }, [activeTab]);
 
   useEffect(() => {
     fetchLiveTRM().then((rate) => {
@@ -454,7 +457,11 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
             setIsScannerModalOpen(true);
           }}
           onOpenSignatureModal={() => setIsSignatureModalOpen(true)}
-          onCancel={() => setActiveTab('unified')}
+          onCancel={() => {
+            setDispatchProjectId('');
+            setDispatchItems([]);
+            setDispatchNotes('');
+          }}
           onSubmit={handleCreateDispatch}
         />
       )}

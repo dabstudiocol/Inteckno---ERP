@@ -100,6 +100,10 @@ export const InventoryDispatchTab: React.FC<InventoryDispatchTabProps> = ({
                 ? 'TAL-GBL-02 — Taller Central Guayabal (Banco de Ensayos)'
                 : dispatchProjectId === 'BOD-METRO-03'
                 ? 'BOD-METRO-03 — Bodega de Campo Metro Medellín'
+                : dispatchProjectId === 'BOD-BOL-04'
+                ? 'BOD-BOL-04 — Bodega de Tránsito Bolivia'
+                : dispatchProjectId === 'BOD-RD-05'
+                ? 'BOD-RD-05 — Bodega de Tránsito República Dominicana'
                 : dispatchProjectId === 'BOD-MOV-06'
                 ? 'BOD-MOV-06 — Contenedor Móvil de Obra STC'
                 : dispatchProjectId
@@ -110,6 +114,8 @@ export const InventoryDispatchTab: React.FC<InventoryDispatchTabProps> = ({
               else if (val.includes('BOD-MED-01')) setDispatchProjectId('SEDE-MED-01');
               else if (val.includes('TAL-GBL-02')) setDispatchProjectId('TAL-GBL-02');
               else if (val.includes('BOD-METRO-03')) setDispatchProjectId('BOD-METRO-03');
+              else if (val.includes('BOD-BOL-04')) setDispatchProjectId('BOD-BOL-04');
+              else if (val.includes('BOD-RD-05')) setDispatchProjectId('BOD-RD-05');
               else if (val.includes('BOD-MOV-06')) setDispatchProjectId('BOD-MOV-06');
               else setDispatchProjectId(val);
             }}
@@ -118,6 +124,8 @@ export const InventoryDispatchTab: React.FC<InventoryDispatchTabProps> = ({
               { id: 'SEDE-MED-01', name: 'BOD-MED-01 — Almacén Central Medellín (Poblado)', code: 'BOD-01' },
               { id: 'TAL-GBL-02', name: 'TAL-GBL-02 — Taller Central Guayabal (Banco de Ensayos)', code: 'TAL-02' },
               { id: 'BOD-METRO-03', name: 'BOD-METRO-03 — Bodega de Campo Metro Medellín', code: 'BOD-03' },
+              { id: 'BOD-BOL-04', name: 'BOD-BOL-04 — Bodega de Tránsito Bolivia', code: 'BOD-04' },
+              { id: 'BOD-RD-05', name: 'BOD-RD-05 — Bodega de Tránsito República Dominicana', code: 'BOD-05' },
               { id: 'BOD-MOV-06', name: 'BOD-MOV-06 — Contenedor Móvil de Obra STC', code: 'BOD-06' },
             ]}
             placeholder="Seleccionar destino..."
@@ -127,9 +135,9 @@ export const InventoryDispatchTab: React.FC<InventoryDispatchTabProps> = ({
             <label className="block text-[11px] font-bold text-slate-200 mb-1">Tipo de Salida *</label>
             <div className="grid grid-cols-3 gap-2">
               {([
-                { key: 'mixta', label: 'Mixta', activeCls: 'bg-[#161920] text-white ]' },
-                { key: 'herramienta', label: 'Herramientas', activeCls: 'bg-[#00668F] text-white ]' },
-                { key: 'consumible', label: 'Consumibles', activeCls: 'bg-[#D97706] text-white ]' },
+                { key: 'mixta', label: 'Mixta', activeCls: 'bg-[#0284C7] text-white' },
+                { key: 'herramienta', label: 'Herramientas', activeCls: 'bg-[#00668F] text-white' },
+                { key: 'consumible', label: 'Consumibles', activeCls: 'bg-[#D97706] text-white' },
               ] as const).map((opt) => (
                 <button
                   key={opt.key}
@@ -336,7 +344,7 @@ export const InventoryDispatchTab: React.FC<InventoryDispatchTabProps> = ({
           })}
         </div>
 
-        <div className="hidden md:block rounded-2xl overflow-hidden bg-[#1E222B] shadow-2xs w-full max-w-full min-w-0">
+        <div className="hidden md:block rounded-2xl bg-[#1E222B] shadow-2xs w-full max-w-full min-w-0">
           <div className="overflow-x-auto w-full max-w-full">
             <div className="min-w-[840px]">
               <div className="grid grid-cols-12 bg-[#161920] p-2.5 font-bold text-gray-600 text-[11px] items-center">
