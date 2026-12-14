@@ -33,7 +33,7 @@ interface InventoryModalsSectionProps {
   editingProduct: Product | null;
   prodForm: ProductFormState;
   setProdForm: React.Dispatch<React.SetStateAction<ProductFormState>>;
-  handleSaveProduct: (e: React.FormEvent) => void;
+  handleSaveProduct: (e: React.FormEvent, overrideForm?: any) => void;
   handleOpenEditProduct: (p: Product) => void;
   isConfigModalOpen: boolean;
   setIsConfigModalOpen: (v: boolean) => void;

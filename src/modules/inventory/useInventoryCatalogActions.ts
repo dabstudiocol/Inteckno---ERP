@@ -187,20 +187,23 @@ export function useInventoryCatalogActions({
     );
   };
 
-  const handleSaveProduct = (e: React.FormEvent) => {
+  const handleSaveProduct = (e: React.FormEvent, overrideForm?: ProductFormState) => {
     e.preventDefault();
-    if (!prodForm.sku || !prodForm.name) return;
+    const formToSave = overrideForm || prodForm;
+    if (!formToSave.sku || !formToSave.name) return;
+
+    const { _pendingFile: _ignored, ...cleanForm } = formToSave as ProductFormState & { _pendingFile?: unknown };
 
     if (editingProduct) {
       updateProduct(editingProduct.id, {
-        ...prodForm,
-        availableStock: Math.max(0, prodForm.realStock - prodForm.reservedStock),
+        ...cleanForm,
+        availableStock: Math.max(0, cleanForm.realStock - cleanForm.reservedStock),
       });
       setEditingProduct(null);
     } else {
       createProduct({
-        ...prodForm,
-        availableStock: Math.max(0, prodForm.realStock - prodForm.reservedStock),
+        ...cleanForm,
+        availableStock: Math.max(0, cleanForm.realStock - cleanForm.reservedStock),
       });
     }
 
