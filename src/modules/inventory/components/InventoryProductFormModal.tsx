@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Settings, DollarSign } from 'lucide-react';
-import { deleteInventoryDocument, uploadInventoryDocument } from '../../../core/services/bloqueB2Repositories';
+import { deleteInventoryDocument, uploadInventoryDocument, subscribeGranularCollection } from '../../../core/services/bloqueB2Repositories';
+import { COLECCIONES_V3 } from '../../../core/services/spanishSchemaV3';
 import { Product } from '../../../types';
 import { formatTRM, convertCOPToUSD, convertUSDToCOP } from '../../../core/services/trmService';
 import { getCalibrationStatus } from '../../../utils/calibrationUtils';
@@ -59,7 +60,25 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
   onSubmit,
 }) => {
   const [uploading, setUploading] = useState(false);
+  const [firestoreWarehouses, setFirestoreWarehouses] = useState<any[]>([]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const unsub = subscribeGranularCollection<any>(COLECCIONES_V3.bodegas, setFirestoreWarehouses);
+    return () => unsub();
+  }, [isOpen]);
+
   if (!isOpen) return null;
+
+  const selectedWarehouse = firestoreWarehouses.find(
+    (w) =>
+      w.name?.toLowerCase() === prodForm.locationName?.toLowerCase() ||
+      w.code?.toLowerCase() === prodForm.locationName?.toLowerCase()
+  );
+  const shelfOptions =
+    Array.isArray(selectedWarehouse?.estantes) && selectedWarehouse.estantes.length > 0
+      ? selectedWarehouse.estantes
+      : catalogShelves;
 
   const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -260,7 +279,7 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
                 <CreatableSelect
                   label="Ubicación / Bodega"
                   value={prodForm.locationName}
-                  onChange={(val) => setProdForm({ ...prodForm, locationName: val })}
+                  onChange={(val) => setProdForm({ ...prodForm, locationName: val, shelf: '' })}
                   options={catalogWarehouses}
                   moduleId="inventario"
                   catalogKey="warehouses"
@@ -269,10 +288,11 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
               </div>
               <div>
                 <CreatableSelect
+                  key={prodForm.locationName}
                   label="Estante / Fila"
                   value={prodForm.shelf}
                   onChange={(val) => setProdForm({ ...prodForm, shelf: val })}
-                  options={catalogShelves}
+                  options={shelfOptions}
                   moduleId="inventario"
                   catalogKey="shelves"
                   placeholder="Seleccionar o escribir estante..."

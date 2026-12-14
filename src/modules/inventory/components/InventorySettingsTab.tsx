@@ -54,6 +54,31 @@ export const InventorySettingsTab: React.FC<InventorySettingsTabProps> = ({ acto
   const [newWhName, setNewWhName] = useState('');
   const [newWhResp, setNewWhResp] = useState('');
   const [newWhPrincipal, setNewWhPrincipal] = useState(false);
+  const [newShelfByWh, setNewShelfByWh] = useState<Record<string, string>>({});
+
+  const handleAddWarehouseShelf = async (w: any) => {
+    const val = (newShelfByWh[w.id] || '').trim();
+    if (!val) return;
+    const current: string[] = Array.isArray(w.estantes) ? w.estantes : [];
+    if (current.some((s) => s.toLowerCase() === val.toLowerCase())) return;
+    await saveGranularRecord(
+      COLECCIONES_V3.bodegas,
+      { ...w, estantes: [...current, val] },
+      actorName,
+      'ACTUALIZAR_ESTANTES_BODEGA'
+    );
+    setNewShelfByWh((prev) => ({ ...prev, [w.id]: '' }));
+  };
+
+  const handleRemoveWarehouseShelf = async (w: any, shelf: string) => {
+    const current: string[] = Array.isArray(w.estantes) ? w.estantes : [];
+    await saveGranularRecord(
+      COLECCIONES_V3.bodegas,
+      { ...w, estantes: current.filter((s) => s !== shelf) },
+      actorName,
+      'ACTUALIZAR_ESTANTES_BODEGA'
+    );
+  };
 
   const [newCat, setNewCat] = useState('');
   const [newUnit, setNewUnit] = useState('');
@@ -202,28 +227,66 @@ export const InventorySettingsTab: React.FC<InventorySettingsTabProps> = ({ acto
           </div>
         </div>
         <div className="space-y-1.5">
-          {warehouses.map((w) => (
-            <div key={w.id} className="flex items-center justify-between px-3 py-2 rounded-lg bg-[#1E222B]">
-              <div>
-                <span className="font-mono font-bold text-[#0284C7] mr-2">{w.code || w.id}</span>
-                <span className="font-bold text-[#F8FAFC]">{w.name}</span>
-                <span className="text-[#94A3B8] ml-2">({w.responsable || 'Sin responsable'})</span>
-                {w.esPrincipal && (
-                  <span className="ml-2 px-2 py-0.5 rounded-full bg-[#F97316]/20 text-[#F97316] text-[10px] font-bold">
-                    Principal
-                  </span>
-                )}
+          {warehouses.map((w) => {
+            const estantes: string[] = Array.isArray((w as any).estantes) ? (w as any).estantes : [];
+            return (
+              <div key={w.id} className="px-3 py-2.5 rounded-lg bg-[#1E222B] space-y-2">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <span className="font-mono font-bold text-[#0284C7] mr-2">{w.code || w.id}</span>
+                    <span className="font-bold text-[#F8FAFC]">{w.name}</span>
+                    <span className="text-[#94A3B8] ml-2">({w.responsable || 'Sin responsable'})</span>
+                    {w.esPrincipal && (
+                      <span className="ml-2 px-2 py-0.5 rounded-full bg-[#F97316]/20 text-[#F97316] text-[10px] font-bold">
+                        Principal
+                      </span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setDeleteTarget({ kind: 'bodega', idOrValue: w.id, label: w.name })}
+                    className="p-1.5 rounded-lg text-rose-400 hover:bg-[#262B38] cursor-pointer"
+                    title="Eliminar bodega"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                  <span className="text-[11px] text-[#94A3B8] mr-1">Estantes:</span>
+                  {estantes.map((s) => (
+                    <span key={s} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#262B38] text-[#F8FAFC] text-[11px]">
+                      {s}
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveWarehouseShelf(w, s)}
+                        className="text-[#94A3B8] hover:text-rose-400 cursor-pointer"
+                        title="Quitar estante"
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                  <div className="inline-flex items-center gap-1">
+                    <input
+                      type="text"
+                      value={newShelfByWh[w.id] || ''}
+                      onChange={(e) => setNewShelfByWh((prev) => ({ ...prev, [w.id]: e.target.value }))}
+                      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAddWarehouseShelf(w); } }}
+                      placeholder="+ Estante (ej. A-01)"
+                      className="px-2 py-0.5 rounded-md bg-[#161920] text-[#F8FAFC] placeholder-[#94A3B8] text-[11px] w-32 focus:outline-hidden"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleAddWarehouseShelf(w)}
+                      className="px-2 py-0.5 rounded-md bg-[#262B38] hover:bg-[#323846] text-[#F8FAFC] text-[11px] font-bold cursor-pointer"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setDeleteTarget({ kind: 'bodega', idOrValue: w.id, label: w.name })}
-                className="p-1.5 rounded-lg text-rose-400 hover:bg-[#262B38] cursor-pointer"
-                title="Eliminar bodega"
-              >
-                <Trash2 size={14} />
-              </button>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
 
