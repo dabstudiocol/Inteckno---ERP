@@ -1,4 +1,4 @@
-import type { InventoryAuditLog, User } from '../../types';
+import type { DispatchRemission, InventoryAuditLog, User } from '../../types';
 
 /**
  * Catálogo oficial de colecciones canónicas en español (Esquema V3) — Inteckno S.A.S. ERP
@@ -885,5 +885,86 @@ export function kardexFromFirestore(raw: Record<string, any>): InventoryAuditLog
     userName: String(raw.usuarioNombre || raw.userName || ''),
     userEmail: String(raw.usuarioCorreo || raw.userEmail || ''),
     ...(raw.proyectoCodigo || raw.projectCode ? { projectCode: String(raw.proyectoCodigo || raw.projectCode) } : {}),
+  };
+}
+
+
+export function remisionToFirestore(rem: DispatchRemission): Record<string, unknown> {
+  return JSON.parse(JSON.stringify({
+    id: rem.id,
+    numeroRemision: rem.remissionNumber,
+    tipo: rem.type,
+    estado: rem.status,
+    fechaSalida: rem.departureDate,
+    ...(rem.expectedReturnDate ? { fechaRetornoEsperada: rem.expectedReturnDate } : {}),
+    proyectoId: rem.projectId,
+    proyectoCodigo: rem.projectCode,
+    proyectoNombre: rem.projectName,
+    ...(rem.itemCode ? { itemCodigo: rem.itemCode } : {}),
+    responsableId: rem.responsibleTechnicianId,
+    responsableNombre: rem.responsibleTechnicianName,
+    ...(rem.notes ? { notas: rem.notes } : {}),
+    ...(rem.recipientSignatureUrl ? { firmaEntregaUrl: rem.recipientSignatureUrl } : {}),
+    ...(rem.recipientSignerName ? { firmaEntregaNombre: rem.recipientSignerName } : {}),
+    ...(rem.recipientSignerDoc ? { firmaEntregaDocumento: rem.recipientSignerDoc } : {}),
+    ...(rem.recipientSignedAt ? { firmaEntregaFecha: rem.recipientSignedAt } : {}),
+    ...(rem.returnSignatureUrl ? { firmaRetornoUrl: rem.returnSignatureUrl } : {}),
+    ...(rem.returnSignerName ? { firmaRetornoNombre: rem.returnSignerName } : {}),
+    ...(rem.returnSignerDoc ? { firmaRetornoDocumento: rem.returnSignerDoc } : {}),
+    ...(rem.returnSignedAt ? { firmaRetornoFecha: rem.returnSignedAt } : {}),
+    valorConsumidoTotalCOP: rem.totalConsumedValueCOP ?? 0,
+    valorConsumidoTotalUSD: rem.totalConsumedValueUSD ?? 0,
+    totalDespachado: rem.totalDispatchedItems ?? 0,
+    totalRetornado: rem.totalReturnedItems ?? 0,
+    items: rem.items || [],
+    ...((rem as any).createdAt ? { creadoEn: (rem as any).createdAt } : {}),
+    actualizadoEn: new Date().toISOString(),
+  }));
+}
+
+export function remisionFromFirestore(raw: Record<string, any>): DispatchRemission {
+  return {
+    id: String(raw.id || ''),
+    remissionNumber: String(raw.numeroRemision || raw.remissionNumber || ''),
+    type: (raw.tipo || raw.type || 'herramienta_equipo') as DispatchRemission['type'],
+    status: (raw.estado || raw.status || 'en_campo') as DispatchRemission['status'],
+    departureDate: String(raw.fechaSalida || raw.departureDate || ''),
+    expectedReturnDate: String(raw.fechaRetornoEsperada || raw.expectedReturnDate || ''),
+    projectId: String(raw.proyectoId || raw.projectId || ''),
+    projectCode: String(raw.proyectoCodigo || raw.projectCode || ''),
+    projectName: String(raw.proyectoNombre || raw.projectName || ''),
+    ...(raw.itemCodigo || raw.itemCode ? { itemCode: String(raw.itemCodigo || raw.itemCode) } : {}),
+    responsibleTechnicianId: String(raw.responsableId || raw.responsibleTechnicianId || ''),
+    responsibleTechnicianName: String(raw.responsableNombre || raw.responsibleTechnicianName || ''),
+    ...(raw.notas || raw.notes ? { notes: String(raw.notas || raw.notes) } : {}),
+    ...(raw.firmaEntregaUrl || raw.recipientSignatureUrl
+      ? { recipientSignatureUrl: String(raw.firmaEntregaUrl || raw.recipientSignatureUrl) }
+      : {}),
+    ...(raw.firmaEntregaNombre || raw.recipientSignerName
+      ? { recipientSignerName: String(raw.firmaEntregaNombre || raw.recipientSignerName) }
+      : {}),
+    ...(raw.firmaEntregaDocumento || raw.recipientSignerDoc
+      ? { recipientSignerDoc: String(raw.firmaEntregaDocumento || raw.recipientSignerDoc) }
+      : {}),
+    ...(raw.firmaEntregaFecha || raw.recipientSignedAt
+      ? { recipientSignedAt: String(raw.firmaEntregaFecha || raw.recipientSignedAt) }
+      : {}),
+    ...(raw.firmaRetornoUrl || raw.returnSignatureUrl
+      ? { returnSignatureUrl: String(raw.firmaRetornoUrl || raw.returnSignatureUrl) }
+      : {}),
+    ...(raw.firmaRetornoNombre || raw.returnSignerName
+      ? { returnSignerName: String(raw.firmaRetornoNombre || raw.returnSignerName) }
+      : {}),
+    ...(raw.firmaRetornoDocumento || raw.returnSignerDoc
+      ? { returnSignerDoc: String(raw.firmaRetornoDocumento || raw.returnSignerDoc) }
+      : {}),
+    ...(raw.firmaRetornoFecha || raw.returnSignedAt
+      ? { returnSignedAt: String(raw.firmaRetornoFecha || raw.returnSignedAt) }
+      : {}),
+    totalConsumedValueCOP: Number(raw.valorConsumidoTotalCOP ?? raw.totalConsumedValueCOP ?? 0),
+    totalConsumedValueUSD: Number(raw.valorConsumidoTotalUSD ?? raw.totalConsumedValueUSD ?? 0),
+    totalDispatchedItems: Number(raw.totalDespachado ?? raw.totalDispatchedItems ?? 0),
+    totalReturnedItems: Number(raw.totalRetornado ?? raw.totalReturnedItems ?? 0),
+    items: Array.isArray(raw.items) ? raw.items : [],
   };
 }

@@ -42,6 +42,7 @@ import {
   contratoToFirestore,
   proyectoFromFirestore,
   proyectoToFirestore,
+  remisionToFirestore,
 } from './spanishSchemaV3';
 
 export const GRANULAR_COLLECTIONS = {
@@ -880,7 +881,7 @@ export async function migrateLegacyMegaDocsToGranular(actorId = 'system'): Promi
     counts.timesheets = await writeBatchItems(GRANULAR_COLLECTIONS.timesheets, oData.timesheets || [], actorId);
     counts.expenses = await writeBatchItems(GRANULAR_COLLECTIONS.expenses, oData.expenses || [], actorId);
     counts.ddrs = await writeBatchItems(GRANULAR_COLLECTIONS.ddrs, oData.ddrs || [], actorId);
-    counts.remissions = await writeBatchItems(GRANULAR_COLLECTIONS.remissions, oData.remissions || [], actorId);
+    counts.remissions = await writeBatchItems(GRANULAR_COLLECTIONS.remissions, (oData.remissions || []).map(remisionToFirestore), actorId);
     if (Array.isArray(oData.workOrders) && oData.workOrders.length > 0) {
       counts.workOrders = await writeBatchItems(GRANULAR_COLLECTIONS.workOrders, oData.workOrders, actorId);
     }
