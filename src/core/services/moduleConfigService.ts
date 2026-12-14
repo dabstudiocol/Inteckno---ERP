@@ -898,8 +898,24 @@ export const DEFAULT_MODULE_CONFIGS: Record<string, ModuleConfigGroup> = {
   // 15. REQUISICIONES DE MATERIALES
   requisitions: {
     moduleId: 'requisitions',
-    moduleName: 'Requisiciones y Pedidos Internos',
+    moduleName: 'Requisiciones / SOLPED',
     catalogs: {
+      departments: {
+        key: 'departments',
+        title: 'Áreas / Departamentos Solicitantes',
+        description: 'Áreas y dependencias internas habilitadas para solicitar compras.',
+        hasCode: false,
+        items: [
+          { id: 'dep-1', name: 'Dirección General & Gerencia', isActive: true },
+          { id: 'dep-2', name: 'Ingeniería & Proyectos STC', isActive: true },
+          { id: 'dep-3', name: 'Operaciones & Mantenimiento', isActive: true },
+          { id: 'dep-4', name: 'Taller Central Guayabal (Banco de Ensayos & Maquinado)', isActive: true },
+          { id: 'dep-5', name: 'Sistemas & TI (Equipos, licencias, consumibles)', isActive: true },
+          { id: 'dep-6', name: 'Gestión Humana & SST (Dotaciones, botiquín, aseo)', isActive: true },
+          { id: 'dep-7', name: 'Comercial & Licitaciones', isActive: true },
+          { id: 'dep-8', name: 'Cadena de Suministro & Almacén', isActive: true },
+        ],
+      },
       requisitionTypes: {
         key: 'requisitionTypes',
         title: 'Tipos de Requisición',
