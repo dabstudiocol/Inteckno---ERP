@@ -318,6 +318,19 @@ export function useInventoryDispatchAndReturns({
     const todayIso = new Date().toISOString().slice(0, 10);
     for (const it of dispatchItems) {
       const prod = products.find((p) => p.id === it.productId);
+      if (!it.productId || !prod) {
+        notify('urgent', 'Producto Inválido', 'Todas las filas de la remisión deben tener un producto válido seleccionado.');
+        return;
+      }
+      if (!(Number(it.qtyDispatched) > 0)) {
+        notify('urgent', 'Cantidad Inválida', `La cantidad a despachar para ${prod.name} debe ser mayor a 0.`);
+        return;
+      }
+      const available = Number(prod.availableStock ?? prod.realStock ?? 0);
+      if (Number(it.qtyDispatched) > available) {
+        notify('urgent', 'Stock Insuficiente', `No hay existencias suficientes para ${prod.name} (disponible: ${available}, solicitado: ${it.qtyDispatched}).`);
+        return;
+      }
       const itemLabel = (prod?.name || it.name || '').trim().toLowerCase();
       const itemSku = (prod?.sku || it.sku || '').trim().toLowerCase();
 
