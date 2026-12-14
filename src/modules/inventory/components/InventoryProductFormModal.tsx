@@ -68,8 +68,6 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
     return () => unsub();
   }, [isOpen]);
 
-  if (!isOpen) return null;
-
   const combinedWarehouses = React.useMemo(() => {
     const map = new Map<string, any>();
     firestoreWarehouses.forEach((w) => {
@@ -85,6 +83,8 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
     });
     return Array.from(map.values());
   }, [firestoreWarehouses, catalogWarehouses]);
+
+  if (!isOpen) return null;
 
   const selectedWarehouse = combinedWarehouses.find(
     (w) =>
