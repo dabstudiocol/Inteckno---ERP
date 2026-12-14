@@ -55,6 +55,7 @@ export const CreateRequisitionModal: React.FC<CreateRequisitionModalProps> = ({
   // Catálogos dinámicos configurables por el usuario para el módulo de requisiciones
   const requisitionTypeOptions = useModuleCatalog('requisitions', 'requisitionTypes');
   const urgencyOptions = useModuleCatalog('requisitions', 'urgencies');
+  const departmentOptions = useModuleCatalog('requisitions', 'departments');
 
   const [reqType, setReqType] = useState<'project' | 'general'>('project');
   const [selectedProjectId, setSelectedProjectId] = useState<string>('');
@@ -416,17 +417,9 @@ export const CreateRequisitionModal: React.FC<CreateRequisitionModalProps> = ({
                   <div>
                     <label className="font-bold text-[#94A3B8] block mb-1">Área o Departamento Solicitante:</label>
                     <CreatableSelect
-                      options={[
-                        { id: 'Administración & Gerencia', name: 'Dirección General & Gerencia' },
-                        { id: 'Ingeniería & Proyectos', name: 'Ingeniería & Proyectos STC' },
-                        { id: 'Operaciones & Mantenimiento', name: 'Operaciones & Mantenimiento' },
-                        { id: 'Taller Central Guayabal', name: 'Taller Central Guayabal (Banco de Ensayos & Maquinado)' },
-                        { id: 'Sistemas & TI', name: 'Sistemas & TI (Equipos, licencias, consumibles)' },
-                        { id: 'Gestión Humana & SST', name: 'Gestión Humana & SST (Dotaciones, botiquín, aseo)' },
-                        { id: 'Comercial & Licitaciones', name: 'Comercial & Licitaciones' },
-                        { id: 'Cadena de Suministro', name: 'Cadena de Suministro & Almacén' },
-                        { id: 'Negocios Internacionales', name: 'Negocios Internacionales & Exportación' },
-                      ]}
+                      options={departmentOptions}
+                      moduleId="requisitions"
+                      catalogKey="departments"
                       value={department}
                       onChange={(val) => setDepartment(val)}
                       allowCustomText={true}
