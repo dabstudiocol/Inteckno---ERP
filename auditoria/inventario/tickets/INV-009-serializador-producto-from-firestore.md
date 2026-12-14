@@ -1,5 +1,5 @@
 # INV-009 — Falta serializador productoFromFirestore en src/core/: productos en español se ven vacíos en la UI
-**Estado:** CERRADO
+**Estado:** REABIERTO
 **Severidad:** CRÍTICO
 **Módulo:** inventario · **Detectado en commit:** a0effae · **Fecha:** 2026-12-14
 **Depende de:** ninguno
@@ -30,6 +30,12 @@ No aplica (los datos en Firestore ya están en español).
 - [ ] `git grep -n "productoFromFirestore" -- src/core/` devuelve la función y su uso al cargar `productos`.
 - [ ] `git grep -n "costoUnitarioCop" -- src/core/` devuelve el mapeo hacia `costPriceCOP`.
 - [ ] `npx tsc --noEmit` y `npm run build` terminan con código 0.
+
+---
+## Verificación del Auditor (REABIERTO)
+- **Fecha:** 2026-12-14 · **Commit:** `55ad461`
+- **Qué sigue fallando:** En `src/core/services/spanishSchemaV3.ts:1012-1014` y `:1031`, `productoFromFirestore` no lee las claves reales de Firestore `stockFisico`, `stockDisponible`, `stockReservado` ni `vigenciaCalibracion` (solo busca `cantidadReal`, `cantidadDisponible`, `cantidadReservada`, `venceCalibracion`). Resultado: el stock disponible y físico aparecen en `0` en la tabla y el detalle.
+- **Cambio requerido:** Agregar `raw.stockFisico` a `realStock`, `raw.stockDisponible` a `availableStock`, `raw.stockReservado` a `reservedStock` y `raw.vigenciaCalibracion` a `calibrationExpiry` (y alinear `productoToFirestore` si aplica).
 
 
 ## Reporte del Dev
