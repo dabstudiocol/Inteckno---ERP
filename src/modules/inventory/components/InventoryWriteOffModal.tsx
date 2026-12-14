@@ -248,8 +248,8 @@ export const InventoryWriteOffModal: React.FC<InventoryWriteOffModalProps> = ({
             <div className="p-3 bg-[#161920]   rounded-xl">
               <span className="text-[11px] font-bold text-gray-500 uppercase block">Tramo Físico Identificado:</span>
               <div className="flex items-center justify-between mt-1">
-                <span className="font-mono font-bold text-gray-900 text-sm">{tramo.idTramo}</span>
-                <span className="font-bold text-sky-700 bg-sky-50 px-2 py-0.5 rounded  ">
+                <span className="font-mono font-bold text-[#F8FAFC] text-sm">{tramo.idTramo}</span>
+                <span className="font-bold text-sky-700 bg-[#0284C7]/15 px-2 py-0.5 rounded  ">
                   {tramo.longitudMetros} metros (Carrete: {tramo.carreteNumero || 'S/N'})
                 </span>
               </div>

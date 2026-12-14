@@ -76,7 +76,7 @@ export const NameplateVisionModal: React.FC<NameplateVisionModalProps> = ({
               <Cpu size={18} />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-gray-900">
+              <h3 className="text-sm font-bold text-[#F8FAFC]">
                 Lectura Óptica de Placas de Fabricante (Visión Artificial)
               </h3>
               <p className="text-[11px] text-gray-500">
@@ -179,11 +179,11 @@ export const NameplateVisionModal: React.FC<NameplateVisionModalProps> = ({
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-[#161920] p-3 rounded-xl  ">
                 <div>
                   <span className="text-[10px] text-gray-400 block font-medium">Serial Extraído</span>
-                  <span className="font-mono font-bold text-gray-900">{visionResult.serialNumber}</span>
+                  <span className="font-mono font-bold text-[#F8FAFC]">{visionResult.serialNumber}</span>
                 </div>
                 <div>
                   <span className="text-[10px] text-gray-400 block font-medium">Fabricante</span>
-                  <span className="font-bold text-gray-900">{visionResult.manufacturer}</span>
+                  <span className="font-bold text-[#F8FAFC]">{visionResult.manufacturer}</span>
                 </div>
                 <div>
                   <span className="text-[10px] text-gray-400 block font-medium">Código / Modelo</span>
@@ -197,7 +197,7 @@ export const NameplateVisionModal: React.FC<NameplateVisionModalProps> = ({
 
               {visionResult.technicalSpecs && (
                 <div className="p-2.5 bg-[#1E222B] rounded-xl   text-gray-700">
-                  <span className="font-bold text-gray-900 block mb-0.5">Especificaciones Detectadas:</span>
+                  <span className="font-bold text-[#F8FAFC] block mb-0.5">Especificaciones Detectadas:</span>
                   <p className="text-[11px] leading-relaxed">{visionResult.technicalSpecs}</p>
                 </div>
               )}
@@ -209,7 +209,7 @@ export const NameplateVisionModal: React.FC<NameplateVisionModalProps> = ({
                     <span className="text-[10px] font-bold text-emerald-800 uppercase block">
                       Elemento Registrado en Base de Datos
                     </span>
-                    <span className="font-mono font-bold text-xs text-gray-900">
+                    <span className="font-mono font-bold text-xs text-[#F8FAFC]">
                       {visionResult.matchedEquipmentOrProduct.sku}
                     </span>
                     <p className="font-bold text-emerald-950 text-xs">
@@ -230,7 +230,7 @@ export const NameplateVisionModal: React.FC<NameplateVisionModalProps> = ({
               {/* Repuestos Gemelos / Twin Parts */}
               {visionResult.twinPartsSuggested.length > 0 && (
                 <div className="space-y-2">
-                  <h4 className="font-bold text-gray-900 text-xs">
+                  <h4 className="font-bold text-[#F8FAFC] text-xs">
                     Repuestos Sustitutos o Compatibles (Twin Parts):
                   </h4>
                   <div className="divide-y divide-gray-100   rounded-xl overflow-hidden">

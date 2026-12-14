@@ -130,7 +130,7 @@ export const InventoryReturnTab: React.FC<InventoryReturnTabProps> = ({
       <form onSubmit={onSubmit} className="space-y-6 text-xs">
         <div className="space-y-3">
           <div className="flex items-center justify-between pb-1">
-            <h4 className="font-black text-sm text-gray-900">
+            <h4 className="font-black text-sm text-[#F8FAFC]">
               Detalle de Artículos y Conciliación (Salieron vs Retornaron)
             </h4>
             <button
@@ -275,7 +275,7 @@ export const InventoryReturnTab: React.FC<InventoryReturnTabProps> = ({
                     return (
                       <div key={item.id} className="grid grid-cols-12 gap-2 p-3 items-center hover:bg-[#161920]/50">
                         <div className="col-span-3">
-                          <div className="font-bold text-gray-900">{item.name}</div>
+                          <div className="font-bold text-[#F8FAFC]">{item.name}</div>
                           <div className="text-[10px] text-gray-400 font-mono">{item.sku}</div>
                           <span className={`inline-block mt-0.5 px-1.5 py-0.5 rounded text-[9px] font-bold ${(item as any).itemType === 'consumible' ? 'bg-amber-50 text-amber-700  ' : 'bg-blue-50 text-[#00668F]  '}`}>
                             {(item as any).itemType === 'consumible' ? '📦 Consumible (Retorno opcional)' : '🔧 Herramienta (Retorno obligatorio)'}
@@ -393,7 +393,7 @@ export const InventoryReturnTab: React.FC<InventoryReturnTabProps> = ({
             <button
               type="button"
               onClick={onOpenSignatureModal}
-              className="px-3.5 py-2 rounded-xl bg-[#1E222B] hover:bg-sky-50 text-[#00668F]   text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0 shadow-2xs"
+              className="px-3.5 py-2 rounded-xl bg-[#1E222B] hover:bg-[#0284C7]/15 text-[#00668F]   text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0 shadow-2xs"
             >
               <PenTool size={13} />
               <span>Estampar Firma Táctil</span>

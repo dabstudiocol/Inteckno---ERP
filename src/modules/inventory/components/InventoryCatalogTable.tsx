@@ -268,7 +268,7 @@ export const InventoryCatalogTable: React.FC<InventoryCatalogTableProps> = ({
                 </td>
 
                 <td className="p-3">
-                  <span className="whitespace-nowrap inline-flex items-center justify-center leading-none shrink-0 px-2.5 py-1 rounded-full text-[10px] font-bold bg-sky-50 text-[#00668F]">
+                  <span className="whitespace-nowrap inline-flex items-center justify-center leading-none shrink-0 px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#0284C7]/15 text-[#00668F]">
                     {p.category}
                   </span>
                 </td>
@@ -298,7 +298,7 @@ export const InventoryCatalogTable: React.FC<InventoryCatalogTableProps> = ({
                 </td>
 
                 <td className="p-3 text-[11px] whitespace-nowrap">
-                  <span className="font-mono font-bold text-gray-900 bg-[#262B38] px-2 py-0.5 rounded-md inline-block">
+                  <span className="font-mono font-bold text-[#F8FAFC] bg-[#262B38] px-2 py-0.5 rounded-md inline-block">
                     {p.shelf && !p.shelf.toLowerCase().includes('bodega central')
                       ? p.shelf
                       : p.locationName && !p.locationName.toLowerCase().includes('bodega central')
@@ -309,7 +309,7 @@ export const InventoryCatalogTable: React.FC<InventoryCatalogTableProps> = ({
                 </td>
 
                 <td className="p-3 text-right whitespace-nowrap">
-                  <div className="font-mono font-bold text-gray-900 text-xs">{formatCOP(p.costPriceCOP)}</div>
+                  <div className="font-mono font-bold text-[#F8FAFC] text-xs">{formatCOP(p.costPriceCOP)}</div>
                   <div className="text-[10px] text-gray-400 font-mono">≈ {formatUSD(p.costPriceUSD)} USD</div>
                 </td>
 
@@ -344,7 +344,7 @@ export const InventoryCatalogTable: React.FC<InventoryCatalogTableProps> = ({
 
                 <td className="p-3 text-center whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                   <div className="flex items-center justify-center gap-1">
-                    <button onClick={() => onSelectDetail(p)} title="Ver Ficha Técnica y Detalle Maestro" className="p-1.5 rounded-lg text-gray-400 hover:text-sky-700 hover:bg-sky-50 transition-colors cursor-pointer">
+                    <button onClick={() => onSelectDetail(p)} title="Ver Ficha Técnica y Detalle Maestro" className="p-1.5 rounded-lg text-gray-400 hover:text-sky-700 hover:bg-[#0284C7]/15 transition-colors cursor-pointer">
                       <Eye size={14} />
                     </button>
                     <button title="Solicitar Baja por Retazo, Merma o Daño" onClick={() => onOpenWriteOff(p)} className="p-1.5 rounded-lg text-gray-400 hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer">
@@ -356,7 +356,7 @@ export const InventoryCatalogTable: React.FC<InventoryCatalogTableProps> = ({
                     <button onClick={() => onOpenQr(p)} title="Generar Etiqueta QR" className="p-1.5 rounded-lg text-gray-400 hover:text-amber-600 hover:bg-amber-50 transition-colors cursor-pointer">
                       <QrCode size={14} />
                     </button>
-                    <button onClick={() => onOpenEdit(p)} title="Editar Ficha del Artículo" className="p-1.5 rounded-lg text-gray-400 hover:text-[#00668F] hover:bg-sky-50 transition-colors cursor-pointer">
+                    <button onClick={() => onOpenEdit(p)} title="Editar Ficha del Artículo" className="p-1.5 rounded-lg text-gray-400 hover:text-[#00668F] hover:bg-[#0284C7]/15 transition-colors cursor-pointer">
                       <Pencil size={14} />
                     </button>
                     <button onClick={() => onQuickDispatch(p)} title="Despachar a frente de obra" className="p-1.5 rounded-lg text-gray-400 hover:text-emerald-700 hover:bg-emerald-50 transition-colors cursor-pointer">
@@ -394,9 +394,9 @@ export const InventoryCatalogTable: React.FC<InventoryCatalogTableProps> = ({
       {totalPages > 1 && (
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-3 bg-[#161920]   rounded-b-xl text-xs text-gray-600">
           <div>
-            Mostrando <span className="font-bold text-gray-900">{(currentPage - 1) * itemsPerPage + 1}</span> a{' '}
-            <span className="font-bold text-gray-900">{Math.min(currentPage * itemsPerPage, filteredTotal)}</span> de{' '}
-            <span className="font-bold text-gray-900">{filteredTotal}</span> artículos
+            Mostrando <span className="font-bold text-[#F8FAFC]">{(currentPage - 1) * itemsPerPage + 1}</span> a{' '}
+            <span className="font-bold text-[#F8FAFC]">{Math.min(currentPage * itemsPerPage, filteredTotal)}</span> de{' '}
+            <span className="font-bold text-[#F8FAFC]">{filteredTotal}</span> artículos
           </div>
           <div className="flex items-center gap-2">
             <button

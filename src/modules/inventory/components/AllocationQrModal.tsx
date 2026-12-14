@@ -125,7 +125,7 @@ export const AllocationQrModal: React.FC<AllocationQrModalProps> = ({
               <QrCode size={18} />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-gray-900">QR de Asignación por Proyecto</h3>
+              <h3 className="text-sm font-bold text-[#F8FAFC]">QR de Asignación por Proyecto</h3>
               <p className="text-[11px] text-gray-500">Cruce de Andén y Material Reservado</p>
             </div>
           </div>

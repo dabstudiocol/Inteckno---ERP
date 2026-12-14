@@ -99,11 +99,11 @@ export const BomExtractorModal: React.FC<BomExtractorModalProps> = ({
         {/* Cabecera */}
         <div className="flex items-center justify-between px-5 py-4 bg-[#161920]  ">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-sky-50 text-[#00668F]">
+            <div className="p-2 rounded-xl bg-[#0284C7]/15 text-[#00668F]">
               <Layers size={18} />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-gray-900">
+              <h3 className="text-sm font-bold text-[#F8FAFC]">
                 Extractor Inteligente de Lista de Materiales y Repuestos (BOM) con LUC-IA-NA
               </h3>
               <p className="text-[11px] text-gray-500">
@@ -181,13 +181,13 @@ export const BomExtractorModal: React.FC<BomExtractorModalProps> = ({
               <div className="grid grid-cols-3 gap-2 text-center">
                 <div className="p-3 bg-[#161920] rounded-xl  ">
                   <span className="text-[10px] text-gray-400 block font-medium">Ítems Extraídos</span>
-                  <span className="font-black text-lg text-gray-900">{bomResult.totalItems}</span>
+                  <span className="font-black text-lg text-[#F8FAFC]">{bomResult.totalItems}</span>
                 </div>
                 <div className="p-3 bg-rose-50 rounded-xl  ">
                   <span className="text-[10px] text-rose-700 block font-medium">Faltantes Requeridos</span>
                   <span className="font-black text-lg text-rose-800">{bomResult.totalMissingItems}</span>
                 </div>
-                <div className="p-3 bg-sky-50 rounded-xl  ">
+                <div className="p-3 bg-[#0284C7]/15 rounded-xl  ">
                   <span className="text-[10px] text-[#00668F] block font-medium">Costo Total Estimado</span>
                   <span className="font-black text-lg text-[#00668F]">
                     ${bomResult.totalEstimatedCostUSD.toLocaleString()} USD
@@ -229,7 +229,7 @@ export const BomExtractorModal: React.FC<BomExtractorModalProps> = ({
                           </span>
                         )}
                       </div>
-                      <div className="col-span-2 text-right font-mono font-bold text-gray-900">
+                      <div className="col-span-2 text-right font-mono font-bold text-[#F8FAFC]">
                         ${item.totalCostUSD.toLocaleString()}
                       </div>
                     </div>

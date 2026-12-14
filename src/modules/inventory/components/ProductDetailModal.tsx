@@ -126,7 +126,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               <span className="font-mono text-xs font-black px-2.5 py-0.5 rounded-md bg-[#1E222B]/20 text-white tracking-wider">
                 {product.sku}
               </span>
-              <span className="text-xs px-2.5 py-0.5 rounded-md bg-sky-500/30 text-sky-100 font-semibold truncate max-w-[200px]">
+              <span className="text-xs px-2.5 py-0.5 rounded-md bg-[#0284C7]/150/30 text-sky-100 font-semibold truncate max-w-[200px]">
                 {product.category}
               </span>
               {product.isCriticalSpare && (
@@ -309,7 +309,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                       Valor Total en Stock ({operativeStock} {product.unit})
                     </span>
                     <div className="mt-1">
-                      <span className="text-xl font-black text-gray-900 block">
+                      <span className="text-xl font-black text-[#F8FAFC] block">
                         {formatCOP(totalValueCOP)}
                       </span>
                       <span className="text-xs font-mono font-semibold text-gray-500 block mt-0.5">
@@ -398,7 +398,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                             href={product.technicalDataSheetUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-700 bg-sky-50 hover:bg-sky-100 px-3 py-1.5 rounded-lg   transition-colors"
+                            className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-700 bg-[#0284C7]/15 hover:bg-sky-100 px-3 py-1.5 rounded-lg   transition-colors"
                           >
                             Abrir Ficha Técnica <ExternalLink size={13} />
                           </a>

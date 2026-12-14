@@ -95,7 +95,7 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
             <span className="text-[10px] font-bold text-[#00668F] uppercase tracking-wider block">
               Ficha Técnica de Bodega
             </span>
-            <h3 className="text-base font-bold text-gray-900">
+            <h3 className="text-base font-bold text-[#F8FAFC]">
               {editingProduct ? 'Editar Artículo de Inventario' : 'Nuevo Artículo de Inventario'}
             </h3>
           </div>
@@ -226,7 +226,7 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
                         costPriceUSD: convertCOPToUSD(valCOP, currentTRM),
                       });
                     }}
-                    className="w-full p-2.5 rounded-xl bg-[#1E222B]   text-gray-900 font-bold focus:bg-[#1E222B] focus:outline-hidden"
+                    className="w-full p-2.5 rounded-xl bg-[#1E222B]   text-[#F8FAFC] font-bold focus:bg-[#1E222B] focus:outline-hidden"
                   />
                 </div>
                 <div>

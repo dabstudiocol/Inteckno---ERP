@@ -77,7 +77,7 @@ export const InventoryDispatchTab: React.FC<InventoryDispatchTabProps> = ({
           </span>
           <span className="text-xs text-gray-400 font-mono">REM-OUT-2026</span>
         </div>
-        <h3 className="text-xl font-black text-gray-900 mt-1">
+        <h3 className="text-xl font-black text-[#F8FAFC] mt-1">
           Generar Remisión de Salida Multi-Artículo
         </h3>
         <p className="text-xs text-gray-500">
@@ -194,7 +194,7 @@ export const InventoryDispatchTab: React.FC<InventoryDispatchTabProps> = ({
       <div className="space-y-3">
         <div className="flex items-center justify-between pb-1  ">
           <div>
-            <h4 className="font-black text-sm text-gray-900">
+            <h4 className="font-black text-sm text-[#F8FAFC]">
               Artículos y Herramientas Despachadas ({dispatchItems.length})
             </h4>
             <p className="text-[11px] text-gray-400">
@@ -216,7 +216,7 @@ export const InventoryDispatchTab: React.FC<InventoryDispatchTabProps> = ({
             <button
               type="button"
               onClick={addDispatchItemRow}
-              className="px-3.5 py-1.5 rounded-xl bg-sky-50 text-[#00668F] font-bold hover:bg-sky-100 transition-colors flex items-center gap-1.5 cursor-pointer text-xs"
+              className="px-3.5 py-1.5 rounded-xl bg-[#0284C7]/15 text-[#00668F] font-bold hover:bg-sky-100 transition-colors flex items-center gap-1.5 cursor-pointer text-xs"
             >
               <Plus size={14} />
               <span>Agregar Artículo</span>
@@ -354,7 +354,7 @@ export const InventoryDispatchTab: React.FC<InventoryDispatchTabProps> = ({
                   const effectiveCostCOP = item.approvedCostCOP !== undefined ? item.approvedCostCOP : (item.unitCostCOP || prod?.costPriceCOP || 0);
 
                   return (
-                    <div key={item.id} className="grid grid-cols-12 gap-2 p-2.5 items-center hover:bg-sky-50/30">
+                    <div key={item.id} className="grid grid-cols-12 gap-2 p-2.5 items-center hover:bg-[#0284C7]/15/30">
                       <div className="col-span-4 flex items-center gap-1.5">
                         <div className="flex-1 min-w-0">
                           <CreatableSelect
@@ -382,7 +382,7 @@ export const InventoryDispatchTab: React.FC<InventoryDispatchTabProps> = ({
                         <button
                           type="button"
                           onClick={() => onOpenScannerForItem(item.id)}
-                          className="p-2.5 rounded-xl bg-[#262B38] hover:bg-sky-50 text-[#94A3B8] hover:text-[#00668F] transition-colors shrink-0 cursor-pointer"
+                          className="p-2.5 rounded-xl bg-[#262B38] hover:bg-[#0284C7]/15 text-[#94A3B8] hover:text-[#00668F] transition-colors shrink-0 cursor-pointer"
                           title="Escanear con cámara"
                         >
                           <Barcode size={15} />
@@ -420,7 +420,7 @@ export const InventoryDispatchTab: React.FC<InventoryDispatchTabProps> = ({
                         </span>
                       </div>
 
-                      <div className="col-span-2 text-right font-mono font-bold text-gray-900 text-xs">
+                      <div className="col-span-2 text-right font-mono font-bold text-[#F8FAFC] text-xs">
                         ${((item.qtyDispatched || 1) * effectiveCostCOP).toLocaleString()} COP
                       </div>
 
@@ -466,7 +466,7 @@ export const InventoryDispatchTab: React.FC<InventoryDispatchTabProps> = ({
             <PenTool size={16} />
           </div>
           <div>
-            <span className="font-bold text-gray-900 block text-xs">Firma del Responsable de lo que sale</span>
+            <span className="font-bold text-[#F8FAFC] block text-xs">Firma del Responsable de lo que sale</span>
             <p className="text-[11px] text-gray-500">
               {signatureData ? (
                 <span className="text-emerald-700 font-bold inline-flex items-center gap-1">
@@ -498,7 +498,7 @@ export const InventoryDispatchTab: React.FC<InventoryDispatchTabProps> = ({
           <button
             type="button"
             onClick={onOpenSignatureModal}
-            className="px-3.5 py-2 rounded-xl bg-[#1E222B] hover:bg-sky-50 text-[#00668F]   text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0 shadow-2xs"
+            className="px-3.5 py-2 rounded-xl bg-[#1E222B] hover:bg-[#0284C7]/15 text-[#00668F]   text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0 shadow-2xs"
           >
             <PenTool size={13} />
             <span>Estampar Firma Táctil</span>

@@ -169,7 +169,7 @@ export const InventoryWriteOffsTab: React.FC<InventoryWriteOffsTabProps> = ({ on
             >
               <div className="space-y-1.5 flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-mono font-bold text-gray-900 bg-[#262B38] px-2 py-0.5 rounded text-[11px]">
+                  <span className="font-mono font-bold text-[#F8FAFC] bg-[#262B38] px-2 py-0.5 rounded text-[11px]">
                     {sol.codigoSolicitud}
                   </span>
                   <span className={`px-2.5 py-0.5 rounded-full font-bold text-[10px] ${

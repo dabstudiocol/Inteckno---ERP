@@ -59,7 +59,7 @@ export const ProductDetailSecondaryTabs: React.FC<ProductDetailTabsProps> = ({
                   href={product.calibracionCertificadoUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-1 inline-flex items-center gap-1.5 text-xs font-bold text-sky-700 bg-sky-50 px-2.5 py-1 rounded-md  "
+                  className="mt-1 inline-flex items-center gap-1.5 text-xs font-bold text-sky-700 bg-[#0284C7]/15 px-2.5 py-1 rounded-md  "
                 >
                   Ver Certificado <ExternalLink size={12} />
                 </a>
@@ -69,7 +69,7 @@ export const ProductDetailSecondaryTabs: React.FC<ProductDetailTabsProps> = ({
             </div>
           </div>
 
-          <div className="mt-4 p-3 bg-sky-50   rounded-lg text-xs text-sky-950 flex items-start gap-2">
+          <div className="mt-4 p-3 bg-[#0284C7]/15   rounded-lg text-xs text-sky-950 flex items-start gap-2">
             <Info size={15} className="text-sky-600 shrink-0 mt-0.5" />
             <div>
               <strong className="block font-bold">Regla de Seguridad y Salud (SST) para Equipos END (Yugos, Ultrasonido, Detectores):</strong>
@@ -142,7 +142,7 @@ export const ProductDetailSecondaryTabs: React.FC<ProductDetailTabsProps> = ({
                       <tr key={lote.numeroLote} className="hover:bg-[#161920]/50">
                         <td className="p-2.5 font-mono font-bold text-gray-800">{lote.numeroLote}</td>
                         <td className="p-2.5 font-semibold text-gray-700">{lote.fechaVencimiento}</td>
-                        <td className="p-2.5 font-bold text-gray-900">{lote.cantidadDisponible} {lote.unidad}</td>
+                        <td className="p-2.5 font-bold text-[#F8FAFC]">{lote.cantidadDisponible} {lote.unidad}</td>
                         <td className="p-2.5">
                           {isExpired || lote.estado === 'CUARENTENA' ? (
                             <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-100 text-rose-800  ">
@@ -277,7 +277,7 @@ export const ProductDetailSecondaryTabs: React.FC<ProductDetailTabsProps> = ({
                   <tr key={idx} className="hover:bg-[#161920]/50">
                     <td className="p-2.5 font-mono font-bold text-gray-800">{item.productSku}</td>
                     <td className="p-2.5 font-medium text-gray-800">{item.productName}</td>
-                    <td className="p-2.5 font-bold text-gray-900">{item.quantityRequired} {item.unit}</td>
+                    <td className="p-2.5 font-bold text-[#F8FAFC]">{item.quantityRequired} {item.unit}</td>
                     <td className="p-2.5">
                       {item.isConsumable ? (
                         <span className="bg-amber-100 text-amber-800 font-bold text-[10px] px-2 py-0.5 rounded">

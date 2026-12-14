@@ -46,7 +46,7 @@ export const OpticalScannerDetectedCard: React.FC<OpticalScannerDetectedCardProp
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="font-mono font-black text-sm text-[#00668F] bg-sky-50 px-2.5 py-0.5 rounded-lg  ">
+                <span className="font-mono font-black text-sm text-[#00668F] bg-[#0284C7]/15 px-2.5 py-0.5 rounded-lg  ">
                   {(scannedItem as any).sku || (scannedItem as any).code}
                 </span>
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
@@ -188,7 +188,7 @@ export const OpticalScannerDetectedCard: React.FC<OpticalScannerDetectedCardProp
                     <span
                       className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                         item.type === 'repuesto'
-                          ? 'bg-sky-50 text-[#00668F]'
+                          ? 'bg-[#0284C7]/15 text-[#00668F]'
                           : item.type === 'equipo'
                           ? 'bg-purple-50 text-purple-700'
                           : 'bg-rose-50 text-rose-700'

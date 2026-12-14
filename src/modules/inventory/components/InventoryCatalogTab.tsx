@@ -148,7 +148,7 @@ export const InventoryCatalogTab: React.FC<InventoryCatalogTabProps> = ({
     <div className="bg-[#1E222B] rounded-xl p-3.5 sm:p-5 space-y-3.5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3  ">
         <div>
-          <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
+          <h3 className="text-lg font-bold text-[#F8FAFC] flex items-center gap-2">
             <span>Catálogo e Inventario General Unificado</span>
             <span className="text-xs font-normal text-gray-500">
               ({filteredProducts.length} de {products.length} artículos)
@@ -247,7 +247,7 @@ export const InventoryCatalogTab: React.FC<InventoryCatalogTabProps> = ({
                 setColFilters({});
                 setColSort(null);
               }}
-              className="px-2.5 py-1 rounded-lg bg-sky-50 text-[#00668F] hover:bg-sky-100 transition-colors flex items-center gap-1 cursor-pointer font-bold text-[11px]"
+              className="px-2.5 py-1 rounded-lg bg-[#0284C7]/15 text-[#00668F] hover:bg-sky-100 transition-colors flex items-center gap-1 cursor-pointer font-bold text-[11px]"
             >
               <X size={12} />
               <span>Limpiar todos los filtros y orden</span>
@@ -267,15 +267,15 @@ export const InventoryCatalogTab: React.FC<InventoryCatalogTabProps> = ({
             <div
               key={p.id}
               onClick={() => onSelectDetail(p)}
-              className="p-3.5 bg-[#161920] hover:bg-sky-50/50 transition-colors rounded-xl space-y-2.5 cursor-pointer   hover:"
+              className="p-3.5 bg-[#161920] hover:bg-[#0284C7]/15/50 transition-colors rounded-xl space-y-2.5 cursor-pointer   hover:"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="font-mono font-bold text-xs px-2 py-0.5 rounded-md bg-[#1E222B] text-gray-900 shadow-2xs">
+                    <span className="font-mono font-bold text-xs px-2 py-0.5 rounded-md bg-[#1E222B] text-[#F8FAFC] shadow-2xs">
                       {p.sku}
                     </span>
-                    <span className="whitespace-nowrap inline-flex items-center justify-center leading-none shrink-0 px-2.5 py-1 rounded-full text-[10px] font-bold bg-sky-50 text-[#00668F]">
+                    <span className="whitespace-nowrap inline-flex items-center justify-center leading-none shrink-0 px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#0284C7]/15 text-[#00668F]">
                       {p.category}
                     </span>
                     {p.physicalState && (
@@ -294,7 +294,7 @@ export const InventoryCatalogTab: React.FC<InventoryCatalogTabProps> = ({
                       );
                     })()}
                   </div>
-                  <h4 className="font-semibold text-gray-900 text-sm mt-1">{p.name}</h4>
+                  <h4 className="font-semibold text-[#F8FAFC] text-sm mt-1">{p.name}</h4>
                   {p.isCriticalSpare && (
                     <span className="whitespace-nowrap inline-flex items-center justify-center leading-none shrink-0 text-[9px] font-black text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded mt-1">
                       REPUESTO CRÍTICO STC
@@ -355,7 +355,7 @@ export const InventoryCatalogTab: React.FC<InventoryCatalogTabProps> = ({
                 </div>
                 <div>
                   <span className="text-[10px] text-gray-400 block font-medium">Ubicación:</span>
-                  <span className="font-mono font-bold text-gray-900 text-xs block mt-0.5">
+                  <span className="font-mono font-bold text-[#F8FAFC] text-xs block mt-0.5">
                     {p.shelf && !p.shelf.toLowerCase().includes('bodega central')
                       ? p.shelf
                       : p.locationName && !p.locationName.toLowerCase().includes('bodega central')

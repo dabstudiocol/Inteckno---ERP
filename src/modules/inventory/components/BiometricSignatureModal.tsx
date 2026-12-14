@@ -147,12 +147,12 @@ export const BiometricSignatureModal: React.FC<BiometricSignatureModalProps> = (
         {/* Cabecera */}
         <div className="flex items-center justify-between px-5 py-4 bg-[#161920]  ">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-sky-50 text-[#00668F]">
+            <div className="p-2 rounded-xl bg-[#0284C7]/15 text-[#38BDF8]">
               <PenTool size={18} />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-gray-900">{title}</h3>
-              <p className="text-[11px] text-gray-500">{subtitle}</p>
+              <h3 className="text-sm font-bold text-[#F8FAFC]">{title}</h3>
+              <p className="text-[11px] text-[#94A3B8]">{subtitle}</p>
             </div>
           </div>
           <button

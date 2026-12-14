@@ -303,7 +303,7 @@ export const InventoryExcelUploadModal: React.FC<InventoryExcelUploadModalProps>
             onDragOver={(e) => e.preventDefault()}
             onDrop={handleDrop}
             onClick={() => fileInputRef.current?.click()}
-            className="   hover:] bg-[#161920]/60 hover:bg-sky-50/30 rounded-2xl p-6 text-center cursor-pointer transition-all flex flex-col items-center justify-center gap-2"
+            className="   hover:] bg-[#161920]/60 hover:bg-[#0284C7]/15/30 rounded-2xl p-6 text-center cursor-pointer transition-all flex flex-col items-center justify-center gap-2"
           >
             <input
               ref={fileInputRef}
@@ -355,7 +355,7 @@ export const InventoryExcelUploadModal: React.FC<InventoryExcelUploadModalProps>
                     onClick={() => setIsReplaceMode(true)}
                     className={`p-3 rounded-xl  flex items-start gap-2.5 cursor-pointer transition-all ${
                       isReplaceMode
-                        ? '] bg-sky-50/50 text-[#003650]'
+                        ? '] bg-[#0284C7]/15/50 text-[#003650]'
                         : ' bg-[#1E222B] text-[#94A3B8] hover:bg-[#161920]'
                     }`}
                   >
@@ -378,7 +378,7 @@ export const InventoryExcelUploadModal: React.FC<InventoryExcelUploadModalProps>
                     onClick={() => setIsReplaceMode(false)}
                     className={`p-3 rounded-xl  flex items-start gap-2.5 cursor-pointer transition-all ${
                       !isReplaceMode
-                        ? '] bg-sky-50/50 text-[#003650]'
+                        ? '] bg-[#0284C7]/15/50 text-[#003650]'
                         : ' bg-[#1E222B] text-[#94A3B8] hover:bg-[#161920]'
                     }`}
                   >
@@ -430,7 +430,7 @@ export const InventoryExcelUploadModal: React.FC<InventoryExcelUploadModalProps>
                           <td className="p-2 font-mono font-bold text-[#F8FAFC] whitespace-nowrap">{it.sku}</td>
                           <td className="p-2 font-medium text-[#F8FAFC] max-w-xs truncate" title={it.name}>{it.name}</td>
                           <td className="p-2 whitespace-nowrap">
-                            <span className="px-1.5 py-0.5 rounded bg-sky-50 text-sky-800 text-[10px] font-semibold">
+                            <span className="px-1.5 py-0.5 rounded bg-[#0284C7]/15 text-sky-800 text-[10px] font-semibold">
                               {it.category}
                             </span>
                           </td>

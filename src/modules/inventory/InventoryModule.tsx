@@ -104,12 +104,6 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
     }
   }, [navigationContext, clearNavigationContext]);
 
-  useEffect(() => {
-    const handleOpenReceipt = () => setIsWarehouseReceiptModalOpen(true);
-    window.addEventListener('inteckno:open-po-receipt', handleOpenReceipt);
-    return () => window.removeEventListener('inteckno:open-po-receipt', handleOpenReceipt);
-  }, []);
-
   const collaboratorsList = useMemo(() => {
     const map = new Map<string, { id: string; name: string; role: string }>();
     users.forEach((u) => {
@@ -666,7 +660,7 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
       )}
         <div className="bg-[#1E222B] rounded-2xl   p-5 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-start gap-3">
-            <div className="p-2.5 rounded-xl bg-sky-50 text-[#00668F]  ">
+            <div className="p-2.5 rounded-xl bg-[#0284C7]/15 text-[#38BDF8]">
               <Gauge size={18} />
             </div>
             <div>

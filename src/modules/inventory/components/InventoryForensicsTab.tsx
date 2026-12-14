@@ -182,7 +182,7 @@ export const InventoryForensicsTab: React.FC<InventoryForensicsTabProps> = ({ lo
                               ? 'bg-emerald-50 text-emerald-700  '
                               : log.source === 'qr_scanner_movil'
                               ? 'bg-purple-50 text-purple-700  '
-                              : 'bg-sky-50 text-[#00668F]  '
+                              : 'bg-[#0284C7]/15 text-[#00668F]  '
                           }`}
                         >
                           {log.source === 'm365_excel_online'
