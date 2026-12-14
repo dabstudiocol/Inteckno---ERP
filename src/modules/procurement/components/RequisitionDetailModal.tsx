@@ -239,13 +239,11 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
     handleSaveChanges('pending_approval', currentApprover);
   };
 
+  const isAdminOrGerencia = currentUser?.role === 'admin_sistemas' || currentUser?.role === 'gerente_general';
   const APPROVER_ROLES = new Set(['gerente_general', 'admin_sistemas', 'director_operaciones', 'compras']);
-  const isSelfRequest = Boolean(currentUser?.id && requisition?.requesterId && currentUser.id === requisition.requesterId);
+  const isSelfRequest = !isAdminOrGerencia && Boolean(currentUser?.id && requisition?.requesterId && currentUser.id === requisition.requesterId);
   const hasApproverRole = Boolean(currentUser?.role && APPROVER_ROLES.has(currentUser.role));
-  const isDesignatedAdmin =
-    (currentUser?.role === 'gerente_general' || currentUser?.role === 'admin_sistemas') &&
-    requisition?.targetApproverId === currentUser?.id;
-  const canApproveOrReject = (!isSelfRequest && hasApproverRole) || isDesignatedAdmin;
+  const canApproveOrReject = !isSelfRequest && hasApproverRole;
 
   const handleApproveByLeader = (approverName?: string) => {
     if (!canApproveOrReject) {
