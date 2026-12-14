@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  Settings,
   Package,
   Truck,
   RotateCcw,
@@ -90,14 +89,15 @@ export const InventoryHeaderBar: React.FC<InventoryHeaderBarProps> = ({
             <span>Importar Excel</span>
           </button>
 
-          <button
-            type="button"
-            onClick={onOpenSettings}
-            className="px-3.5 py-2 rounded-xl bg-[#262B38] hover:bg-[#323846] text-[#F8FAFC] text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
-          >
-            <Settings size={14} className="text-[#F97316]" />
-            <span>Configuración</span>
-          </button>
+          {onOpenSettings && (
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              className="px-3.5 py-2 rounded-xl bg-[#262B38] hover:bg-[#323846] text-[#F97316] text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
+            >
+              <span>Configuración</span>
+            </button>
+          )}
 
           {canClear && products.length > 0 && (
             <button
@@ -244,15 +244,6 @@ export const InventoryHeaderBar: React.FC<InventoryHeaderBarProps> = ({
               <ShieldCheck size={13} />
               <span>Auditoría Forense ({auditCount})</span>
             </button>
-            {onOpenSettings && (
-              <button
-                type="button"
-                onClick={onOpenSettings}
-                className="px-3 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer bg-[#161920] text-[#F97316] hover:bg-[#262B38]"
-              >
-                <span>Configuración</span>
-              </button>
-            )}
           </div>
         )}
       </div>

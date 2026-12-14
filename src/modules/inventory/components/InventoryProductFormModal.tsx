@@ -93,18 +93,46 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
           await deleteInventoryDocument(previousPathOrUrl);
         }
         updatedForm = {
-          ...(prodForm as any),
+          ...(updatedForm as any),
           technicalDataSheetUrl: res.urlArchivo,
           urlArchivo: res.urlArchivo,
           storagePath: res.storagePath,
           nombreArchivo: res.nombreArchivo,
           _pendingFile: null,
         };
-        setProdForm(updatedForm);
       } finally {
         setUploading(false);
       }
     }
+    const pendingPhoto = (prodForm as any)._pendingPhoto as File | undefined;
+    if (pendingPhoto) {
+      setUploading(true);
+      try {
+        const resPhoto = await uploadInventoryDocument(`productos/${prodForm.sku || 'general'}/foto`, pendingPhoto);
+        updatedForm = {
+          ...(updatedForm as any),
+          imageUrl: resPhoto.urlArchivo,
+          _pendingPhoto: null,
+        };
+      } finally {
+        setUploading(false);
+      }
+    }
+    const pendingCalCert = (prodForm as any)._pendingCalCert as File | undefined;
+    if (pendingCalCert) {
+      setUploading(true);
+      try {
+        const resCal = await uploadInventoryDocument(`productos/${prodForm.sku || 'general'}/calibracion`, pendingCalCert);
+        updatedForm = {
+          ...(updatedForm as any),
+          calibracionCertificadoUrl: resCal.urlArchivo,
+          _pendingCalCert: null,
+        };
+      } finally {
+        setUploading(false);
+      }
+    }
+    setProdForm(updatedForm);
     onSubmit(e, updatedForm);
   };
 
@@ -361,6 +389,77 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
                     className="w-full p-2.5 rounded-xl bg-[#1E222B]   text-[#F8FAFC] text-xs focus:bg-[#1E222B] focus:outline-hidden"
                   />
                 </div>
+                <div>
+                  <label className="font-bold text-[#94A3B8] mb-1 flex items-center text-xs">Número de Serie / Lote</label>
+                  <input
+                    type="text"
+                    value={(prodForm as any).serialNumber || ''}
+                    onChange={(e) => setProdForm({ ...(prodForm as any), serialNumber: e.target.value })}
+                    placeholder="Ej. SN-2026-001"
+                    className="w-full p-2.5 rounded-xl bg-[#1E222B] text-[#F8FAFC] text-xs focus:outline-hidden"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-[#94A3B8] mb-1 flex items-center text-xs">Proveedor</label>
+                  <input
+                    type="text"
+                    value={(prodForm as any).supplierName || ''}
+                    onChange={(e) => setProdForm({ ...(prodForm as any), supplierName: e.target.value })}
+                    placeholder="Nombre del proveedor..."
+                    className="w-full p-2.5 rounded-xl bg-[#1E222B] text-[#F8FAFC] text-xs focus:outline-hidden"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-4 pt-1">
+                <label className="inline-flex items-center gap-2 text-xs text-[#F8FAFC] font-semibold cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(prodForm.isCriticalSpare)}
+                    onChange={(e) => setProdForm({ ...prodForm, isCriticalSpare: e.target.checked })}
+                    className="rounded accent-[#F97316]"
+                  />
+                  Repuesto Crítico STC
+                </label>
+                <label className="inline-flex items-center gap-2 text-xs text-[#F8FAFC] font-semibold cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(prodForm.isHomologatedITK)}
+                    onChange={(e) => setProdForm({ ...prodForm, isHomologatedITK: e.target.checked })}
+                    className="rounded accent-[#0284C7]"
+                  />
+                  Homologado ITK
+                </label>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+                <label className="px-3 py-2 rounded-xl bg-[#262B38] hover:bg-[#323846] text-[#F8FAFC] text-[11px] font-bold text-center cursor-pointer transition-colors">
+                  {(prodForm as any)._pendingPhoto ? `Foto: ${(prodForm as any)._pendingPhoto.name}` : 'Subir Foto del Producto'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => setProdForm({ ...(prodForm as any), _pendingPhoto: e.target.files?.[0] || null })}
+                  />
+                </label>
+                <label className="px-3 py-2 rounded-xl bg-[#262B38] hover:bg-[#323846] text-[#F8FAFC] text-[11px] font-bold text-center cursor-pointer transition-colors">
+                  {(prodForm as any)._pendingFile ? `PDF: ${(prodForm as any)._pendingFile.name}` : 'Subir Ficha Técnica (PDF)'}
+                  <input
+                    type="file"
+                    accept=".pdf,image/*"
+                    className="hidden"
+                    onChange={(e) => setProdForm({ ...(prodForm as any), _pendingFile: e.target.files?.[0] || null })}
+                  />
+                </label>
+                <label className="px-3 py-2 rounded-xl bg-[#262B38] hover:bg-[#323846] text-[#F8FAFC] text-[11px] font-bold text-center cursor-pointer transition-colors">
+                  {(prodForm as any)._pendingCalCert ? `Cert: ${(prodForm as any)._pendingCalCert.name}` : 'Subir Cert. Calibración'}
+                  <input
+                    type="file"
+                    accept=".pdf,image/*"
+                    className="hidden"
+                    onChange={(e) => setProdForm({ ...(prodForm as any), _pendingCalCert: e.target.files?.[0] || null })}
+                  />
+                </label>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

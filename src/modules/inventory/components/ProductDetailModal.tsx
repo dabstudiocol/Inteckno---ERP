@@ -168,7 +168,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               <img
                 src={(product as any).imageUrl || (product as any).fotoUrl}
                 alt={product.name}
-                className="w-24 h-24 sm:w-28 sm:h-28 object-cover rounded-2xl bg-[#262B38] hover:opacity-90 transition-opacity"
+                className="w-32 h-32 sm:w-36 sm:h-36 object-cover rounded-2xl bg-[#262B38] hover:opacity-90 transition-opacity"
               />
             </a>
           )}

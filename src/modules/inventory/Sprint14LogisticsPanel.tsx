@@ -420,22 +420,39 @@ export const Sprint14LogisticsPanel: React.FC<{ onOpenSettings?: () => void }> =
               <div className="flex gap-1 items-end">
                 <div className="flex-1">
                   <label className="block text-xs font-medium text-[#94A3B8] mb-1">Cant.</label>
-                  <input
-                    type="number"
-                    min="0.01"
-                    step="any"
-                    max={products.find((p) => p.sku.toLowerCase() === trSku.trim().toLowerCase())?.availableStock ?? undefined}
-                    value={trQty || ''}
-                    placeholder="0"
-                    onChange={(e) => {
-                      const val = Number(e.target.value) || 0;
-                      const maxStock = products.find((p) => p.sku.toLowerCase() === trSku.trim().toLowerCase())?.availableStock ?? Infinity;
-                      setTrQty(val > maxStock ? maxStock : val);
-                    }}
-                    className="w-full px-2 py-1.5 rounded-xl bg-[#161920] text-[#F8FAFC] text-xs"
-                  />
+                  {(() => {
+                    const selectedProd = products.find((p) => p.sku.toLowerCase() === trSku.trim().toLowerCase());
+                    const maxDisp = selectedProd?.availableStock;
+                    const exceeds = selectedProd !== undefined && trQty > (maxDisp ?? 0);
+                    return (
+                      <>
+                        <input
+                          type="number"
+                          min="1"
+                          max={maxDisp}
+                          value={trQty || ''}
+                          placeholder="0"
+                          onChange={(e) => setTrQty(Number(e.target.value) || 0)}
+                          className={`w-full px-2 py-1.5 rounded-xl bg-[#161920] text-[#F8FAFC] text-xs ${exceeds ? 'ring-1 ring-rose-500' : ''}`}
+                        />
+                        {selectedProd && (
+                          <span className={`block text-[10px] mt-0.5 ${exceeds ? 'text-rose-400 font-bold' : 'text-[#94A3B8]'}`}>
+                            Disp: {maxDisp ?? 0} {selectedProd.unit}
+                          </span>
+                        )}
+                      </>
+                    );
+                  })()}
                 </div>
-                <button type="button" onClick={handleAddTransfer} className="px-2.5 py-1.5 bg-emerald-600 text-white rounded-xl text-xs font-bold cursor-pointer">
+                <button
+                  type="button"
+                  onClick={handleAddTransfer}
+                  disabled={(() => {
+                    const selectedProd = products.find((p) => p.sku.toLowerCase() === trSku.trim().toLowerCase());
+                    return selectedProd !== undefined && trQty > (selectedProd.availableStock ?? 0);
+                  })()}
+                  className="px-2.5 py-1.5 bg-emerald-600 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-xl text-xs font-bold cursor-pointer"
+                >
                   <Plus size={13} />
                 </button>
               </div>

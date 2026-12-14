@@ -383,9 +383,12 @@ export const InventoryHistoryTab: React.FC<InventoryHistoryTabProps> = ({
         <div>
           <CreatableSelect
             label="Bodega"
-            value={kardexWarehouse}
-            onChange={(val) => setKardexWarehouse(val)}
-            options={warehouseOptions}
+            value={kardexWarehouse ? resolveWarehouseName(kardexWarehouse) : ''}
+            onChange={(val) => {
+              const found = warehouseOptions.find((id) => resolveWarehouseName(id) === val || id === val);
+              setKardexWarehouse(found || val);
+            }}
+            options={warehouseOptions.map((id) => ({ id, name: resolveWarehouseName(id) }))}
             placeholder="Todas las bodegas"
             allowCreate={false}
           />
