@@ -1,5 +1,5 @@
 import { reportSyncError } from './syncErrorReporter';
-import { COLECCIONES_V3, colaboradorFromFirestore, terceroFromFirestore, oportunidadFromFirestore } from './spanishSchemaV3';
+import { COLECCIONES_V3, colaboradorFromFirestore, terceroFromFirestore, oportunidadFromFirestore, productoToFirestore, productoFromFirestore } from './spanishSchemaV3';
 /**
  * CLOUD FIRESTORE SYNCHRONIZATION SERVICE FOR INTECKNO ERP
  * - Keeps user profiles, chat messages, and corporate records synchronized across users in real-time.
@@ -882,16 +882,49 @@ export async function migrateLegacyErpProductsOnce(db: any): Promise<void> {
   }
 }
 
+let productsSpanishV3Migrated = false;
+
+export async function migrateProductsToSpanishSchemaV3Once(db: any): Promise<void> {
+  if (productsSpanishV3Migrated || !db) return;
+  productsSpanishV3Migrated = true;
+  try {
+    const snap = await getDocs(collection(db, COLECCIONES_V3.productos));
+    if (snap.empty) return;
+    const legacyKeys = [
+      'name', 'category', 'unit', 'availableStock', 'realStock', 'reservedStock', 'minStock',
+      'costPriceCOP', 'costPriceUSD', 'locationName', 'shelf', 'physicalState', 'purchaseDate',
+      'calibrationInfo', 'providerId', 'providerName', 'serialNumber', 'observations',
+      'isCriticalSpare', 'isHomologatedITK', 'photoUrl', 'photoStoragePath',
+      'technicalDataSheetUrl', 'technicalDataSheetStoragePath', 'safetyDataSheetUrl',
+      'safetyDataSheetStoragePath', 'calibrationCertUrl', 'calibrationCertStoragePath',
+      '_lastUpdated', 'urlArchivo', 'storagePath', 'nombreArchivo',
+    ];
+    for (const snapDoc of snap.docs) {
+      const raw = snapDoc.data() as Record<string, any>;
+      const hasLegacy = legacyKeys.some((k) => k in raw);
+      if (!hasLegacy) continue;
+      const hydrated = productoFromFirestore(raw, snapDoc.id);
+      const cleanV3 = productoToFirestore(hydrated);
+      await setDoc(doc(db, COLECCIONES_V3.productos, snapDoc.id), cleanV3);
+    }
+  } catch (err) {
+    console.warn('[FirestoreSync] Error normalizando productos a Esquema Español V3:', err);
+  }
+}
+
 export async function loadInventoryFromCloud(): Promise<Product[] | null> {
   const db = getFirebaseDb();
   if (!db) return null;
 
   await migrateLegacyErpProductsOnce(db);
+  await migrateProductsToSpanishSchemaV3Once(db);
 
   try {
     const granularProducts = await loadGranularCollection<Product>(GRANULAR_COLLECTIONS.products, 2000);
     if (granularProducts && granularProducts.length > 0) {
-      return granularProducts.filter((p) => Boolean(p?.sku || p?.id));
+      return granularProducts
+        .filter((p) => Boolean(p?.sku || p?.id))
+        .map((p) => productoFromFirestore(p, p.id));
     }
 
     const metaRef = doc(db, 'erp_inventory', 'meta');
@@ -1114,12 +1147,8 @@ export async function syncSingleProductToCloud(product: Product): Promise<boolea
   if (!db || !product?.id) return false;
   try {
     const prodRef = doc(db, COLECCIONES_V3.productos, product.id);
-    const cleanProd = JSON.parse(JSON.stringify(product));
-    await setDoc(prodRef, {
-      ...cleanProd,
-      id: product.id,
-      _lastUpdated: new Date().toISOString(),
-    }, { merge: true });
+    const cleanV3 = productoToFirestore(product);
+    await setDoc(prodRef, cleanV3);
     return true;
   } catch (err) {
     console.error('[FirestoreSync] Error guardando producto individual:', err);

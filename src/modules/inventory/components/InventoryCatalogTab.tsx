@@ -22,7 +22,7 @@ import { formatCOP, formatUSD, formatTRM, fetchLiveTRM } from '../../../core/ser
 import { getCalibrationStatus } from '../../../utils/calibrationUtils';
 import { InventoryCatalogTable } from './InventoryCatalogTable';
 import { subscribeGranularCollection } from '../../../core/services/bloqueB2Repositories';
-import { COLECCIONES_V3 } from '../../../core/services/spanishSchemaV3';
+import { COLECCIONES_V3, resolveWarehouseAndShelfLabel } from '../../../core/services/spanishSchemaV3';
 
 interface InventoryCatalogTabProps {
   products: Product[];
@@ -356,11 +356,7 @@ export const InventoryCatalogTab: React.FC<InventoryCatalogTabProps> = ({
                 <div>
                   <span className="text-[10px] text-gray-400 block font-medium">Ubicación:</span>
                   <span className="font-mono font-bold text-gray-900 text-xs block mt-0.5">
-                    {p.shelf && !p.shelf.toLowerCase().includes('bodega central')
-                      ? p.shelf
-                      : p.locationName && !p.locationName.toLowerCase().includes('bodega central')
-                      ? p.locationName
-                      : p.shelf || p.locationName || 'Sin ubicación'}
+                      {resolveWarehouseAndShelfLabel(p).label}
                   </span>
                 </div>
                 <div>

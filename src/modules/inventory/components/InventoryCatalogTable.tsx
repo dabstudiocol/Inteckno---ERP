@@ -3,6 +3,7 @@ import { Filter, Activity, Eye, Scissors, QrCode, Pencil, Truck } from 'lucide-r
 import { Product } from '../../../types';
 import { getCalibrationStatus } from '../../../utils/calibrationUtils';
 import { formatCOP, formatUSD } from '../../../core/services/trmService';
+import { resolveWarehouseAndShelfLabel } from '../../../core/services/spanishSchemaV3';
 
 interface ColumnHeaderWithFilterProps {
   colKey: string;
@@ -219,7 +220,7 @@ export const InventoryCatalogTable: React.FC<InventoryCatalogTableProps> = ({
               <ColumnHeaderWithFilter
                 colKey="locationName"
                 label="Ubicación"
-                values={Array.from(new Set(products.map((p) => p.shelf || p.locationName || 'Sin ubicación')))}
+                values={Array.from(new Set(products.map((p) => resolveWarehouseAndShelfLabel(p).label)))}
                 {...headerShared}
               />
               <th className="p-2 text-right select-none">Valor Unit. COP</th>
@@ -299,11 +300,7 @@ export const InventoryCatalogTable: React.FC<InventoryCatalogTableProps> = ({
 
                 <td className="p-3 text-[11px] whitespace-nowrap">
                   <span className="font-mono font-bold text-gray-900 bg-[#262B38] px-2 py-0.5 rounded-md inline-block">
-                    {p.shelf && !p.shelf.toLowerCase().includes('bodega central')
-                      ? p.shelf
-                      : p.locationName && !p.locationName.toLowerCase().includes('bodega central')
-                      ? p.locationName
-                      : p.shelf || p.locationName || 'Sin ubicación'}
+                    {resolveWarehouseAndShelfLabel(p).label}
                   </span>
                   {p.purchaseYear && <div className="text-[10px] text-gray-400 mt-0.5 font-mono">Año: {p.purchaseYear}</div>}
                 </td>

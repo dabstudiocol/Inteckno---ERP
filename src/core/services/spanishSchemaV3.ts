@@ -846,3 +846,163 @@ export function proyectoToFirestore(pry: Record<string, any>): Record<string, un
     actualizadoEn: now,
   });
 }
+
+const KNOWN_WAREHOUSE_LABELS: Record<string, string> = {
+  'wh-1': 'Almacén Central Medellín',
+  'wh-central': 'Almacén Central Medellín',
+  'bod-med-01': 'Almacén Central Medellín (Sede Poblado)',
+  'tal-gbl-02': 'Taller Central Guayabal',
+  'bod-metro-03': 'Bodega de Campo Metro de Medellín',
+  'bod-bol-04': 'Bodega Internacional Mi Teleférico La Paz',
+  'bod-rd-05': 'Bodega Internacional Inteckno RD',
+  'bod-mov-06': 'Contenedor Móvil de Obra',
+};
+
+const KNOWN_SHELF_LABELS: Record<string, string> = {
+  'sh-1': 'Estante A-01',
+  'sh-2': 'Estante A-02',
+  'sh-3': 'Estante B-01',
+  'sh-4': 'Estante B-02',
+};
+
+export function resolveWarehouseAndShelfLabel(
+  product: any,
+  warehousesCatalog: any[] = [],
+  shelvesCatalog: any[] = []
+): { bodegaNombre: string; estanteNombre: string; label: string } {
+  const rawWh = String(
+    product?.bodegaNombre || product?.bodegaId || product?.locationName || product?.warehouseName || ''
+  ).trim();
+  const rawSh = String(
+    product?.estanteNombre || product?.estanteId || product?.shelf || ''
+  ).trim();
+
+  const resolveItem = (raw: string, catalog: any[], knownMap: Record<string, string>): string => {
+    if (!raw) return '';
+    const lower = raw.toLowerCase();
+    const match = (catalog || []).find(
+      (c: any) =>
+        String(c?.id || '').toLowerCase() === lower ||
+        String(c?.code || c?.codigo || '').toLowerCase() === lower ||
+        String(c?.value || '').toLowerCase() === lower
+    );
+    if (match) {
+      return String(match.label || match.nombre || match.name || raw).trim();
+    }
+    if (knownMap[lower]) return knownMap[lower];
+    return raw;
+  };
+
+  const bodegaNombre = resolveItem(rawWh, warehousesCatalog, KNOWN_WAREHOUSE_LABELS);
+  const estanteNombre = resolveItem(rawSh, shelvesCatalog, KNOWN_SHELF_LABELS);
+  const label =
+    bodegaNombre && estanteNombre
+      ? `${bodegaNombre} — ${estanteNombre}`
+      : bodegaNombre || estanteNombre || 'Sin asignar';
+
+  return { bodegaNombre, estanteNombre, label };
+}
+
+export function productoToFirestore(product: any): Record<string, any> {
+  const now = new Date().toISOString();
+  const resolvedLoc = resolveWarehouseAndShelfLabel(product);
+  const rawBodegaId = firstNonEmpty(product?.bodegaId, product?.locationName, '');
+  const bodegaCodigo = rawBodegaId.includes('—') ? rawBodegaId.split('—')[0].trim() : rawBodegaId;
+  const stockFisico = Number(product?.stockFisico ?? product?.realStock ?? 0);
+  const stockReservado = Number(product?.stockReservado ?? product?.reservedStock ?? 0);
+  const stockDisponible = Number(
+    product?.stockDisponible ?? product?.availableStock ?? Math.max(0, stockFisico - stockReservado)
+  );
+
+  return JSON.parse(JSON.stringify({
+    id: firstNonEmpty(product?.id, `PROD-${Date.now()}`),
+    sku: firstNonEmpty(product?.sku, product?.codigo, ''),
+    nombre: firstNonEmpty(product?.nombre, product?.name, ''),
+    categoria: firstNonEmpty(product?.categoria, product?.category, 'Repuestos y Componentes'),
+    unidad: firstNonEmpty(product?.unidad, product?.unit, 'unid'),
+    stockDisponible,
+    stockFisico,
+    stockReservado,
+    stockMinimo: Number(product?.stockMinimo ?? product?.minStock ?? 0),
+    costoUnitarioCop: Number(product?.costoUnitarioCop ?? product?.costPriceCOP ?? 0),
+    costoUnitarioUsd: Number(product?.costoUnitarioUsd ?? product?.costPriceUSD ?? 0),
+    bodegaId: rawBodegaId,
+    bodegaCodigo,
+    bodegaNombre: resolvedLoc.bodegaNombre,
+    estanteId: firstNonEmpty(product?.estanteId, product?.shelf, ''),
+    estanteNombre: resolvedLoc.estanteNombre,
+    estadoFisico: firstNonEmpty(product?.estadoFisico, product?.physicalState, 'solido'),
+    fechaCompra: firstNonEmpty(product?.fechaCompra, product?.purchaseDate, ''),
+    vigenciaCalibracion: firstNonEmpty(product?.vigenciaCalibracion, product?.calibrationInfo, ''),
+    proveedorId: firstNonEmpty(product?.proveedorId, product?.providerId, ''),
+    proveedorNombre: firstNonEmpty(product?.proveedorNombre, product?.providerName, ''),
+    numeroSerie: firstNonEmpty(product?.numeroSerie, product?.serialNumber, ''),
+    observaciones: firstNonEmpty(product?.observaciones, product?.observations, ''),
+    esRepuestoCritico: Boolean(product?.esRepuestoCritico ?? product?.isCriticalSpare ?? false),
+    esHomologadoItk: Boolean(product?.esHomologadoItk ?? product?.isHomologatedITK ?? true),
+    fotoUrl: firstNonEmpty(product?.fotoUrl, product?.photoUrl, ''),
+    fotoStoragePath: firstNonEmpty(product?.fotoStoragePath, product?.photoStoragePath, ''),
+    fichaTecnicaUrl: firstNonEmpty(product?.fichaTecnicaUrl, product?.technicalDataSheetUrl, ''),
+    fichaTecnicaStoragePath: firstNonEmpty(product?.fichaTecnicaStoragePath, product?.technicalDataSheetStoragePath, ''),
+    msdsUrl: firstNonEmpty(product?.msdsUrl, product?.safetyDataSheetUrl, ''),
+    msdsStoragePath: firstNonEmpty(product?.msdsStoragePath, product?.safetyDataSheetStoragePath, ''),
+    certificadoCalibracionUrl: firstNonEmpty(product?.certificadoCalibracionUrl, product?.calibracionCertificadoUrl, product?.calibrationCertUrl, ''),
+    certificadoCalibracionStoragePath: firstNonEmpty(product?.certificadoCalibracionStoragePath, product?.calibrationCertStoragePath, ''),
+    actualizadoEn: now,
+  }));
+}
+
+export function productoFromFirestore(docData: any, docId?: string): any {
+  const d = docData || {};
+  const stockFisico = Number(d.stockFisico ?? d.realStock ?? 0);
+  const stockReservado = Number(d.stockReservado ?? d.reservedStock ?? 0);
+  const stockDisponible = Number(d.stockDisponible ?? d.availableStock ?? Math.max(0, stockFisico - stockReservado));
+  const resolvedLoc = resolveWarehouseAndShelfLabel(d);
+  const fotoUrl = firstNonEmpty(d.fotoUrl, d.photoUrl, '');
+  const fichaTecnicaUrl = firstNonEmpty(d.fichaTecnicaUrl, d.technicalDataSheetUrl, '');
+  const msdsUrl = firstNonEmpty(d.msdsUrl, d.safetyDataSheetUrl, '');
+  const certUrl = firstNonEmpty(d.certificadoCalibracionUrl, d.calibracionCertificadoUrl, d.calibrationCertUrl, '');
+
+  return {
+    ...d,
+    id: firstNonEmpty(d.id, docId, ''),
+    sku: firstNonEmpty(d.sku, d.codigo, ''),
+    name: firstNonEmpty(d.nombre, d.name, ''),
+    category: firstNonEmpty(d.categoria, d.category, 'Repuestos y Componentes'),
+    unit: firstNonEmpty(d.unidad, d.unit, 'unid'),
+    realStock: stockFisico,
+    reservedStock: stockReservado,
+    availableStock: stockDisponible,
+    stockFisico,
+    stockReservado,
+    stockDisponible,
+    minStock: Number(d.stockMinimo ?? d.minStock ?? 0),
+    costPriceCOP: Number(d.costoUnitarioCop ?? d.costPriceCOP ?? 0),
+    costPriceUSD: Number(d.costoUnitarioUsd ?? d.costPriceUSD ?? 0),
+    bodegaId: firstNonEmpty(d.bodegaId, d.locationName, ''),
+    bodegaNombre: resolvedLoc.bodegaNombre,
+    locationName: resolvedLoc.bodegaNombre || firstNonEmpty(d.bodegaId, d.locationName, ''),
+    estanteId: firstNonEmpty(d.estanteId, d.shelf, ''),
+    estanteNombre: resolvedLoc.estanteNombre,
+    shelf: resolvedLoc.estanteNombre || firstNonEmpty(d.estanteId, d.shelf, ''),
+    physicalState: firstNonEmpty(d.estadoFisico, d.physicalState, 'solido'),
+    purchaseDate: firstNonEmpty(d.fechaCompra, d.purchaseDate, ''),
+    calibrationInfo: firstNonEmpty(d.vigenciaCalibracion, d.calibrationInfo, ''),
+    providerId: firstNonEmpty(d.proveedorId, d.providerId, ''),
+    providerName: firstNonEmpty(d.proveedorNombre, d.providerName, ''),
+    serialNumber: firstNonEmpty(d.numeroSerie, d.serialNumber, ''),
+    observations: firstNonEmpty(d.observaciones, d.observations, ''),
+    isCriticalSpare: Boolean(d.esRepuestoCritico ?? d.isCriticalSpare ?? false),
+    isHomologatedITK: Boolean(d.esHomologatedItk ?? d.esHomologadoItk ?? d.isHomologatedITK ?? true),
+    photoUrl: fotoUrl,
+    fotoUrl,
+    photoStoragePath: firstNonEmpty(d.fotoStoragePath, d.photoStoragePath, ''),
+    technicalDataSheetUrl: fichaTecnicaUrl,
+    technicalDataSheetStoragePath: firstNonEmpty(d.fichaTecnicaStoragePath, d.technicalDataSheetStoragePath, ''),
+    safetyDataSheetUrl: msdsUrl,
+    safetyDataSheetStoragePath: firstNonEmpty(d.msdsStoragePath, d.safetyDataSheetStoragePath, ''),
+    calibrationCertUrl: certUrl,
+    calibracionCertificadoUrl: certUrl,
+    calibrationCertStoragePath: firstNonEmpty(d.certificadoCalibracionStoragePath, d.calibrationCertStoragePath, ''),
+  };
+}

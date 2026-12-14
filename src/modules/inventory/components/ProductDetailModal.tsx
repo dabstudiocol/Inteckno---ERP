@@ -31,7 +31,7 @@ import { formatCOP, formatUSD, formatTRM, getStoredTRM } from '../../../core/ser
 import { getCalibrationStatus } from '../../../utils/calibrationUtils';
 import { ProductDetailSecondaryTabs, ProductDetailTabType } from './ProductDetailTabs';
 import { subscribeGranularCollection } from '../../../core/services/bloqueB2Repositories';
-import { COLECCIONES_V3 } from '../../../core/services/spanishSchemaV3';
+import { COLECCIONES_V3, resolveWarehouseAndShelfLabel } from '../../../core/services/spanishSchemaV3';
 
 interface ProductDetailModalProps {
   product: Product | null;
@@ -224,11 +224,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 Unidad: <strong className="text-white font-mono">{product.unit}</strong>
               </span>
               {(() => {
-                const bodegaLabel = product.locationName || (product as any).warehouseName || '';
-                const shelfLabel = product.shelf || '';
-                const loc = bodegaLabel && shelfLabel
-                  ? `${bodegaLabel} — ${shelfLabel}`
-                  : (bodegaLabel || shelfLabel || 'Sin asignar');
+                const { label: loc } = resolveWarehouseAndShelfLabel(product);
                 return (
                   <span className="flex items-center gap-1 text-slate-300">
                     <MapPin size={12} className="text-sky-300" />
