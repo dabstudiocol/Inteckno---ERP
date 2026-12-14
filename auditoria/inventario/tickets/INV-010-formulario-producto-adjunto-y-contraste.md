@@ -1,5 +1,5 @@
 # INV-010 — Formulario de producto no sube adjunto pendiente y tiene texto oscuro sobre fondo oscuro
-**Estado:** HECHO POR DEV
+**Estado:** CERRADO
 **Severidad:** CRÍTICO
 **Módulo:** inventario · **Detectado en commit:** 785ca59 · **Fecha:** 2026-12-14
 **Depende de:** ninguno
