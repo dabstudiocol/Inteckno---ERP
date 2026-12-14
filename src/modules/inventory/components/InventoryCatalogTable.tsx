@@ -316,12 +316,21 @@ export const InventoryCatalogTable: React.FC<InventoryCatalogTableProps> = ({
                 <td className="p-3 text-center whitespace-nowrap">
                   {(() => {
                     const cal = p.calibrationInfo ? getCalibrationStatus(p.calibrationInfo) : null;
-                    const isExpiredCal = cal && (cal.status === 'expired' || cal.status === 'critical_1m');
+                    const isExpiredCal = cal && cal.status === 'expired';
+                    const isCriticalCal = cal && cal.status === 'critical_1m';
                     if (p.availableStock <= 0 || isExpiredCal) {
                       return (
                         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700  ">
                           <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
                           {p.availableStock <= 0 ? 'Sin Stock' : 'Calibración Vencida'}
+                        </span>
+                      );
+                    }
+                    if (isCriticalCal) {
+                      return (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#F97316]/20 text-[#F97316]">
+                          <span className="w-2 h-2 rounded-full bg-[#F97316] animate-pulse" />
+                          {cal.label}
                         </span>
                       );
                     }

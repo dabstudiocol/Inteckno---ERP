@@ -198,6 +198,23 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
   const catalogCategories = useModuleCatalog('inventario', 'categories');
   const catalogUnits = useModuleCatalog('inventario', 'units');
   const catalogWarehouses = useModuleCatalog('inventario', 'warehouses');
+
+  const combinedWarehouses = useMemo<Warehouse[]>(() => {
+    const map = new Map<string, Warehouse>();
+    warehouses.forEach((w) => map.set(w.id, w));
+    (catalogWarehouses || []).forEach((cw: any, idx: number) => {
+      const name = typeof cw === 'string' ? cw : cw?.label || cw?.name || '';
+      if (!name) return;
+      const alreadyExists = Array.from(map.values()).some(
+        (w) => w.name.toLowerCase() === name.toLowerCase()
+      );
+      if (!alreadyExists) {
+        const id = typeof cw === 'object' && cw?.id ? cw.id : `CAT-BOD-${idx + 1}`;
+        map.set(id, { id, code: id, name } as Warehouse);
+      }
+    });
+    return Array.from(map.values());
+  }, [warehouses, catalogWarehouses]);
   const catalogShelves = useModuleCatalog('inventario', 'shelves');
 
   const {
@@ -276,7 +293,7 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
   const [isNameplateModalOpen, setIsNameplateModalOpen] = useState(false);
 
   return (
-    <div className="space-y-4 animate-in fade-in duration-200">
+    <div className="space-y-4 min-w-0 w-full animate-in fade-in duration-200">
       <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-[#1E222B] text-xs">
         <div className="flex flex-wrap items-center gap-2 text-[#94A3B8]">
           <span className="font-bold text-[#F8FAFC]">Flujo Operativo:</span>
@@ -551,7 +568,7 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
           setPhysicalCountProduct(null);
         }}
         products={products}
-        warehouses={warehouses}
+        warehouses={combinedWarehouses}
         motivosAjuste={['Diferencia de conteo', 'Obsolescencia', 'Daño en obra', 'Merma operativa', 'Vencimiento']}
         responsableDefault={currentUser?.name || 'Almacén'}
         initialProduct={physicalCountProduct}
