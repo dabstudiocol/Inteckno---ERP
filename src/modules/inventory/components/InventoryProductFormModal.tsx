@@ -70,7 +70,23 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
 
   if (!isOpen) return null;
 
-  const selectedWarehouse = firestoreWarehouses.find(
+  const combinedWarehouses = React.useMemo(() => {
+    const map = new Map<string, any>();
+    firestoreWarehouses.forEach((w) => {
+      if (w?.name) map.set(w.name.toLowerCase(), { id: w.id, name: w.name, code: w.code, estantes: w.estantes });
+    });
+    (catalogWarehouses || []).forEach((cw: any, idx: number) => {
+      const name = typeof cw === 'string' ? cw : cw?.label || cw?.name || '';
+      if (!name) return;
+      if (!map.has(name.toLowerCase())) {
+        const id = typeof cw === 'object' && cw?.id ? cw.id : `CAT-BOD-${idx + 1}`;
+        map.set(name.toLowerCase(), { id, name, estantes: cw?.estantes || [] });
+      }
+    });
+    return Array.from(map.values());
+  }, [firestoreWarehouses, catalogWarehouses]);
+
+  const selectedWarehouse = combinedWarehouses.find(
     (w) =>
       w.name?.toLowerCase() === prodForm.locationName?.toLowerCase() ||
       w.code?.toLowerCase() === prodForm.locationName?.toLowerCase()
@@ -307,7 +323,7 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
                   label="Ubicación / Bodega"
                   value={prodForm.locationName}
                   onChange={(val) => setProdForm({ ...prodForm, locationName: val, shelf: '' })}
-                  options={catalogWarehouses}
+                  options={combinedWarehouses}
                   moduleId="inventario"
                   catalogKey="warehouses"
                   placeholder="Seleccionar o escribir bodega..."

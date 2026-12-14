@@ -62,23 +62,51 @@ export const InventorySettingsTab: React.FC<InventorySettingsTabProps> = ({ acto
     if (!val) return;
     const current: string[] = Array.isArray(w.estantes) ? w.estantes : [];
     if (current.some((s) => s.toLowerCase() === val.toLowerCase())) return;
-    await saveGranularRecord(
-      COLECCIONES_V3.bodegas,
-      { ...w, estantes: [...current, val] },
-      actorName,
-      'ACTUALIZAR_ESTANTES_BODEGA'
-    );
-    setNewShelfByWh((prev) => ({ ...prev, [w.id]: '' }));
+    const nextEstantes = [...current, val];
+    try {
+      await saveGranularRecord(
+        COLECCIONES_V3.bodegas,
+        {
+          ...w,
+          id: w.id,
+          code: w.code || w.id,
+          name: w.name,
+          responsable: w.responsable || actorName,
+          esPrincipal: Boolean(w.esPrincipal),
+          activa: true,
+          estantes: nextEstantes,
+        },
+        actorName,
+        'ACTUALIZAR_ESTANTES_BODEGA'
+      );
+      setNewShelfByWh((prev) => ({ ...prev, [w.id]: '' }));
+    } catch (err: any) {
+      notify('urgent', 'Error al guardar estante', err?.message || 'No se pudo guardar el estante en Firestore.');
+    }
   };
 
   const handleRemoveWarehouseShelf = async (w: any, shelf: string) => {
     const current: string[] = Array.isArray(w.estantes) ? w.estantes : [];
-    await saveGranularRecord(
-      COLECCIONES_V3.bodegas,
-      { ...w, estantes: current.filter((s) => s !== shelf) },
-      actorName,
-      'ACTUALIZAR_ESTANTES_BODEGA'
-    );
+    const nextEstantes = current.filter((s) => s !== shelf);
+    try {
+      await saveGranularRecord(
+        COLECCIONES_V3.bodegas,
+        {
+          ...w,
+          id: w.id,
+          code: w.code || w.id,
+          name: w.name,
+          responsable: w.responsable || actorName,
+          esPrincipal: Boolean(w.esPrincipal),
+          activa: true,
+          estantes: nextEstantes,
+        },
+        actorName,
+        'ACTUALIZAR_ESTANTES_BODEGA'
+      );
+    } catch (err: any) {
+      notify('urgent', 'Error al guardar estante', err?.message || 'No se pudo eliminar el estante en Firestore.');
+    }
   };
 
   const [newCat, setNewCat] = useState('');
