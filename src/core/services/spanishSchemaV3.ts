@@ -1009,9 +1009,9 @@ export function productoFromFirestore(raw: Record<string, any>): Product {
     name: String(raw.nombre || raw.name || ''),
     category: (raw.categoria || raw.category || 'Repuestos y Componentes') as Product['category'],
     unit: String(raw.unidad || raw.unit || 'unid'),
-    realStock: Number(raw.cantidadReal ?? raw.realStock ?? raw.stockReal ?? 0),
-    availableStock: Number(raw.cantidadDisponible ?? raw.availableStock ?? raw.cantidadReal ?? raw.realStock ?? 0),
-    reservedStock: Number(raw.cantidadReservada ?? raw.reservedStock ?? 0),
+    realStock: Number(raw.stockFisico ?? raw.cantidadReal ?? raw.realStock ?? raw.stockReal ?? 0),
+    availableStock: Number(raw.stockDisponible ?? raw.cantidadDisponible ?? raw.availableStock ?? raw.stockFisico ?? raw.cantidadReal ?? raw.realStock ?? 0),
+    reservedStock: Number(raw.stockReservado ?? raw.cantidadReservada ?? raw.reservedStock ?? 0),
     minStock: Number(raw.stockMinimo ?? raw.minStock ?? 0),
     costPriceCOP: Number(raw.costoUnitarioCop ?? raw.costPriceCOP ?? 0),
     costPriceUSD: Number(raw.costoUnitarioUsd ?? raw.costPriceUSD ?? 0),
@@ -1028,8 +1028,8 @@ export function productoFromFirestore(raw: Record<string, any>): Product {
       ? { calibrationCertificateUrl: String(raw.certificadoCalibracionUrl || raw.calibrationCertificateUrl) }
       : {}),
     ...(raw.fechaCompra || raw.purchaseDate ? { purchaseDate: String(raw.fechaCompra || raw.purchaseDate) } : {}),
-    ...(raw.venceCalibracion || raw.calibrationExpiry
-      ? { calibrationExpiry: String(raw.venceCalibracion || raw.calibrationExpiry) }
+    ...(raw.vigenciaCalibracion || raw.venceCalibracion || raw.calibrationExpiry
+      ? { calibrationExpiry: String(raw.vigenciaCalibracion || raw.venceCalibracion || raw.calibrationExpiry) }
       : {}),
   };
 }
