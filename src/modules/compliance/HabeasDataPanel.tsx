@@ -795,7 +795,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                 <button type="button" onClick={() => setShowConsentForm(false)} className="rounded-lg   bg-[#1E222B] px-3 py-1.5 text-xs font-semibold text-[#94A3B8]">
                   Cancelar
                 </button>
-                <button type="submit" className="rounded-lg bg-[#0B1E38] px-4 py-1.5 text-xs font-bold text-white">
+                <button type="submit" className="rounded-lg bg-[#0284C7] hover:bg-[#0284C7]/90 px-4 py-2 text-xs font-bold text-white cursor-pointer">
                   Guardar Autorización
                 </button>
               </div>
@@ -1603,7 +1603,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                 </div>
               </div>
 
-              <div className="sticky bottom-0 bg-[#161920] pt-3 pb-1 flex justify-end gap-2">
+              <div className="pt-3 flex justify-end gap-2">
                 <button type="button" onClick={() => setShowIncidentForm(false)} className="rounded-lg bg-[#262B38] px-3 py-1.5 text-xs font-semibold text-[#94A3B8]">
                   Cancelar
                 </button>

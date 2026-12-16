@@ -460,7 +460,7 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
                   value={ownerName}
                   onChange={(e) => setOwnerName(e.target.value)}
                   placeholder="Nombre completo"
-                  className="w-full rounded bg-[#262B38] text-[#F8FAFC] px-2.5 py-1.5 text-xs"
+                  className="w-full h-[38px] rounded-lg bg-[#262B38] text-[#F8FAFC] px-2.5 text-xs"
                 />
               </div>
               <div>
@@ -479,7 +479,7 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
                   value={ownerIdNumber}
                   onChange={(e) => setOwnerIdNumber(e.target.value)}
                   placeholder="Documento"
-                  className="w-full rounded bg-[#262B38] text-[#F8FAFC] px-2.5 py-1.5 text-xs"
+                  className="w-full h-[38px] rounded-lg bg-[#262B38] text-[#F8FAFC] px-2.5 text-xs"
                 />
               </div>
               <div>
@@ -489,7 +489,7 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
                   value={ownerCountry}
                   onChange={(e) => setOwnerCountry(e.target.value)}
                   placeholder="País / Jurisdicción"
-                  className="w-full rounded bg-[#262B38] text-[#F8FAFC] px-2.5 py-1.5 text-xs"
+                  className="w-full h-[38px] rounded-lg bg-[#262B38] text-[#F8FAFC] px-2.5 text-xs"
                 />
               </div>
               <div>
@@ -501,10 +501,10 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
                   value={ownerPct || ''}
                   onChange={(e) => setOwnerPct(Number(e.target.value))}
                   placeholder="% Participación"
-                  className="w-full rounded bg-[#262B38] text-[#F8FAFC] px-2.5 py-1.5 text-xs"
+                  className="w-full h-[38px] rounded-lg bg-[#262B38] text-[#F8FAFC] px-2.5 text-xs"
                 />
               </div>
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex h-[38px] items-center justify-between gap-2">
                 <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#94A3B8]">
                   <input
                     type="checkbox"
@@ -516,7 +516,7 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
                 <button
                   type="button"
                   onClick={handleAddOwner}
-                  className="rounded bg-[#0284C7] px-2.5 py-1.5 text-xs font-bold text-white hover:bg-[#0284C7]/90"
+                  className="h-[38px] rounded-lg bg-[#0284C7] px-3 text-xs font-bold text-white hover:bg-[#0284C7]/90 cursor-pointer"
                 >
                   + Agregar
                 </button>
@@ -660,10 +660,7 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
                 className="w-full rounded-lg bg-[#262B38] px-2 py-1.5 text-xs text-[#F8FAFC] file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:bg-[#0284C7] file:text-white file:font-bold cursor-pointer"
               />
             </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <div className="rounded-lg   bg-[#1E222B] p-3 space-y-2">
+            <div className="rounded-lg bg-[#262B38]/60 p-3 space-y-2">
               <label className="inline-flex items-center gap-2 text-xs font-bold text-[#F8FAFC]">
                 <input
                   type="checkbox"
@@ -677,11 +674,11 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
                 value={originOfFundsNotes}
                 onChange={(e) => setOriginOfFundsNotes(e.target.value)}
                 placeholder="Observaciones / soporte de origen de fondos"
-                className="w-full rounded   px-2.5 py-1.5 text-xs"
+                className="w-full rounded-lg bg-[#161920] text-[#F8FAFC] px-2.5 py-1.5 text-xs"
               />
             </div>
 
-            <div className="rounded-lg   bg-[#1E222B] p-3 space-y-2">
+            <div className="rounded-lg bg-[#262B38]/60 p-3 space-y-2">
               <p className="text-xs font-bold text-[#F8FAFC] flex items-center gap-1.5">
                 <Search className="h-3.5 w-3.5 text-[#00668F]" />
                 Consulta en Listas Restrictivas
@@ -704,7 +701,7 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
                   type="datetime-local"
                   value={fechaConsultaListas}
                   onChange={(e) => setFechaConsultaListas(e.target.value)}
-                  className="w-full rounded bg-[#262B38] text-[#F8FAFC] px-2.5 py-1.5 text-xs"
+                  className="w-full rounded-lg bg-[#161920] text-[#F8FAFC] px-2.5 py-1.5 text-xs"
                 />
               </div>
             </div>
