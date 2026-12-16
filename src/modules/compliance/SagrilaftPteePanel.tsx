@@ -44,6 +44,7 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
   const [nextVersion, setNextVersion] = useState(1);
   const [fechaConsultaListas, setFechaConsultaListas] = useState(() => new Date().toISOString().slice(0, 16));
   const [sinBeneficiariosMayor5, setSinBeneficiariosMayor5] = useState(false);
+  const [autorizacionHabeasData, setAutorizacionHabeasData] = useState(false);
   const [ddFilter, setDdFilter] = useState<'Todos' | 'Vigentes' | 'Por Vencer' | 'Vencidos' | 'En Revisión' | 'Histórico'>('Todos');
   const canApproveOrReject = ['oficial_cumplimiento', 'admin_sistemas', 'gerente_general'].includes(
     currentUser.role
@@ -158,6 +159,7 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
         riskLevel: hasPep ? 'alto' : effectiveNivelRiesgo === 'Alto' ? 'alto' : effectiveNivelRiesgo === 'Medio' ? 'medio' : 'bajo',
         tipoDebidaDiligencia: effectiveTipoDd,
         fechaConsultaListas: fechaConsultaListas ? new Date(fechaConsultaListas).toISOString() : new Date().toISOString(),
+        autorizacionHabeasData,
         ...(owners.length === 0 && sinBeneficiariosMayor5 ? { sinBeneficiariosMayor5: true } : {}),
         conflictoInteres,
         ...(conflictoInteres && detalleConflictoInteres.trim() ? { detalleConflictoInteres: detalleConflictoInteres.trim() } : {}),
@@ -211,6 +213,7 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
       setRenewTarget(null);
       setNextVersion(1);
       setSinBeneficiariosMayor5(false);
+      setAutorizacionHabeasData(false);
       setOwners([]);
       setShowForm(false);
       notify('success', 'Debida Diligencia Creada', `Registro ${id} en estado PENDIENTE.`);
@@ -705,6 +708,16 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
                   className="w-full rounded-lg bg-[#161920] text-[#F8FAFC] px-2.5 py-1.5 text-xs"
                 />
               </div>
+            </div>
+            <div className="md:col-span-2">
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#F8FAFC] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={autorizacionHabeasData}
+                  onChange={(e) => setAutorizacionHabeasData(e.target.checked)}
+                />
+                El tercero autorizó el tratamiento de datos personales y consulta en listas restrictivas (Ley 1581 de 2012)
+              </label>
             </div>
           </div>
 

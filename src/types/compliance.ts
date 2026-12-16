@@ -151,6 +151,7 @@ export interface DueDiligenceRecord {
   tipoDebidaDiligencia?: 'ordinaria' | 'intensificada';
   fechaConsultaListas?: string;
   sinBeneficiariosMayor5?: boolean;
+  autorizacionHabeasData?: boolean;
   conflictoInteres?: boolean;
   detalleConflictoInteres?: string;
   esIntermediarioEstado?: boolean;
