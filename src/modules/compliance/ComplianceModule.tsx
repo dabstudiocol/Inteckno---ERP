@@ -37,33 +37,33 @@ export const ComplianceModule: React.FC = () => {
   return (
     <div className="space-y-5 p-4 md:p-6">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
-          <p className="text-[11px] font-bold uppercase text-slate-500">Autorizaciones Ley 1581</p>
-          <p className="mt-1 text-2xl font-black text-slate-900">{consents.length}</p>
+        <div className="rounded-xl   bg-[#1E222B] p-4">
+          <p className="text-[11px] font-bold uppercase text-[#94A3B8]">Autorizaciones Ley 1581</p>
+          <p className="mt-1 text-2xl font-black text-[#F8FAFC]">{consents.length}</p>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
-          <p className="text-[11px] font-bold uppercase text-slate-500">ARCO Abiertas</p>
+        <div className="rounded-xl   bg-[#1E222B] p-4">
+          <p className="text-[11px] font-bold uppercase text-[#94A3B8]">ARCO Abiertas</p>
           <p className="mt-1 text-2xl font-black text-amber-700">{openArcoCount}</p>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
-          <p className="text-[11px] font-bold uppercase text-slate-500">Incidentes SIC</p>
+        <div className="rounded-xl   bg-[#1E222B] p-4">
+          <p className="text-[11px] font-bold uppercase text-[#94A3B8]">Incidentes SIC</p>
           <p className="mt-1 text-2xl font-black text-rose-700">{incidents.length}</p>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
-          <p className="text-[11px] font-bold uppercase text-slate-500">Terceros Aprobados</p>
+        <div className="rounded-xl   bg-[#1E222B] p-4">
+          <p className="text-[11px] font-bold uppercase text-[#94A3B8]">Terceros Aprobados</p>
           <p className="mt-1 text-2xl font-black text-emerald-700">{approvedDdCount}</p>
         </div>
       </div>
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:p-6">
-        <div className="mb-5 flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+      <div className="rounded-2xl   bg-[#1E222B] p-4 shadow-sm md:p-6">
+        <div className="mb-5 flex flex-wrap gap-2 -b  pb-3">
           <button
             type="button"
             onClick={() => setActiveTab('habeas-data')}
             className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition ${
               activeTab === 'habeas-data'
                 ? 'bg-[#0B1E38] text-white'
-                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                : 'bg-[#262B38] text-[#94A3B8] hover:bg-slate-200'
             }`}
           >
             <Scale className="h-4 w-4" />
@@ -75,7 +75,7 @@ export const ComplianceModule: React.FC = () => {
             className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition ${
               activeTab === 'sagrilaft'
                 ? 'bg-[#0B1E38] text-white'
-                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                : 'bg-[#262B38] text-[#94A3B8] hover:bg-slate-200'
             }`}
           >
             <ShieldCheck className="h-4 w-4" />

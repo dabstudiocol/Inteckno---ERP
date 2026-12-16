@@ -41,6 +41,10 @@ export const COLECCIONES_V3 = {
   configuracionErp: 'configuracion_erp',
   respaldosErp: 'respaldos_erp',
   auditoriaErp: 'auditoria_erp',
+  autorizacionesHabeasData: 'autorizaciones_habeas_data',
+  solicitudesArco: 'solicitudes_arco',
+  incidentesPrivacidad: 'incidentes_privacidad_sic',
+  debidaDiligencia: 'debida_diligencia_sagrilaft',
 } as const;
 
 export const SUBCOLECCIONES_PROYECTO_V3 = {

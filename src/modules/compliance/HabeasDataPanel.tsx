@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { CreatableSelect } from '../../components/common/CreatableSelect';
 import { FileCheck2, Clock, AlertTriangle, Plus, CheckCircle2 } from 'lucide-react';
 import { saveGranularRecord } from '../../core/services/bloqueB2Repositories';
 import { calculateArcoDeadline } from '../../core/services/complianceGateService';
@@ -163,12 +164,12 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
+      <div className="flex flex-wrap items-center gap-2 -b  pb-3">
         <button
           type="button"
           onClick={() => setSubTab('consents')}
           className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-            subTab === 'consents' ? 'bg-[#0B1E38] text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+            subTab === 'consents' ? 'bg-[#0B1E38] text-white' : 'bg-[#262B38] text-[#94A3B8] hover:bg-slate-200'
           }`}
         >
           <FileCheck2 className="h-3.5 w-3.5" />
@@ -178,7 +179,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
           type="button"
           onClick={() => setSubTab('arco')}
           className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-            subTab === 'arco' ? 'bg-[#0B1E38] text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+            subTab === 'arco' ? 'bg-[#0B1E38] text-white' : 'bg-[#262B38] text-[#94A3B8] hover:bg-slate-200'
           }`}
         >
           <Clock className="h-3.5 w-3.5" />
@@ -188,7 +189,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
           type="button"
           onClick={() => setSubTab('incidents')}
           className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-            subTab === 'incidents' ? 'bg-[#0B1E38] text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+            subTab === 'incidents' ? 'bg-[#0B1E38] text-white' : 'bg-[#262B38] text-[#94A3B8] hover:bg-slate-200'
           }`}
         >
           <AlertTriangle className="h-3.5 w-3.5" />
@@ -199,7 +200,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
       {subTab === 'consents' && (
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-slate-900">Registro de Autorizaciones de Datos Personales</h3>
+            <h3 className="text-sm font-bold text-[#F8FAFC]">Registro de Autorizaciones de Datos Personales</h3>
             <button
               type="button"
               onClick={() => setShowConsentForm((v) => !v)}
@@ -211,77 +212,87 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
           </div>
 
           {showConsentForm && (
-            <form onSubmit={handleSaveConsent} className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 md:grid-cols-2">
+            <form onSubmit={handleSaveConsent} className="grid grid-cols-1 gap-3 rounded-xl   bg-[#161920] p-4 md:grid-cols-2">
               <div>
-                <label className="mb-1 block text-xs font-bold text-slate-700">Tipo de Titular</label>
-                <select
-                  value={subjectType}
-                  onChange={(e) => setSubjectType(e.target.value as ConsentSubjectType)}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
-                >
-                  <option value="employee">Empleado</option>
-                  <option value="candidate">Candidato</option>
-                  <option value="client">Cliente</option>
-                  <option value="supplier">Proveedor</option>
-                </select>
+                <CreatableSelect
+                  label="Tipo de Titular"
+                  value={subjectType === 'employee' ? 'Empleado' : subjectType === 'candidate' ? 'Candidato' : subjectType === 'client' ? 'Cliente' : 'Proveedor'}
+                  onChange={(val) => {
+                    const map: Record<string, ConsentSubjectType> = {
+                      Empleado: 'employee',
+                      Candidato: 'candidate',
+                      Cliente: 'client',
+                      Proveedor: 'supplier',
+                    };
+                    setSubjectType(map[val] || 'supplier');
+                  }}
+                  options={['Empleado', 'Candidato', 'Cliente', 'Proveedor']}
+                  allowCustomText={false}
+                  placeholder="Seleccionar tipo..."
+                />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-bold text-slate-700">Canal de Recolección</label>
-                <select
-                  value={channel}
-                  onChange={(e) => setChannel(e.target.value as 'digital' | 'fisico' | 'portal')}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
-                >
-                  <option value="digital">Digital</option>
-                  <option value="fisico">Físico</option>
-                  <option value="portal">Portal Web</option>
-                </select>
+                <CreatableSelect
+                  label="Canal de Recolección"
+                  value={channel === 'digital' ? 'Digital' : channel === 'fisico' ? 'Físico' : 'Portal Web'}
+                  onChange={(val) => {
+                    const map: Record<string, 'digital' | 'fisico' | 'portal'> = {
+                      Digital: 'digital',
+                      Físico: 'fisico',
+                      'Portal Web': 'portal',
+                    };
+                    setChannel(map[val] || 'digital');
+                  }}
+                  options={['Digital', 'Físico', 'Portal Web']}
+                  allowCustomText={false}
+                  placeholder="Seleccionar canal..."
+                />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-bold text-slate-700">Nombre Completo / Razón Social</label>
+                <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Nombre Completo / Razón Social</label>
                 <input
                   type="text"
                   required
                   value={subjectName}
                   onChange={(e) => setSubjectName(e.target.value)}
                   placeholder="Nombre del titular"
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
+                  className="w-full rounded-lg   bg-[#1E222B] px-3 py-2 text-xs text-[#F8FAFC]"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-bold text-slate-700">Documento / NIT</label>
+                <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Documento / NIT</label>
                 <input
                   type="text"
                   required
                   value={subjectDocument}
                   onChange={(e) => setSubjectDocument(e.target.value)}
                   placeholder="Cédula o NIT"
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
+                  className="w-full rounded-lg   bg-[#1E222B] px-3 py-2 text-xs text-[#F8FAFC]"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-bold text-slate-700">Correo Electrónico</label>
+                <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Correo Electrónico</label>
                 <input
                   type="email"
                   value={subjectEmail}
                   onChange={(e) => setSubjectEmail(e.target.value)}
                   placeholder="correo@ejemplo.com"
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
+                  className="w-full rounded-lg   bg-[#1E222B] px-3 py-2 text-xs text-[#F8FAFC]"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-bold text-slate-700">Finalidad Autorizada</label>
+                <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Finalidad Autorizada</label>
                 <input
                   type="text"
                   required
                   value={purpose}
                   onChange={(e) => setPurpose(e.target.value)}
                   placeholder="Ej. Gestión contractual, nómina y SST"
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
+                  className="w-full rounded-lg   bg-[#1E222B] px-3 py-2 text-xs text-[#F8FAFC]"
                 />
               </div>
               <div className="flex justify-end gap-2 md:col-span-2">
-                <button type="button" onClick={() => setShowConsentForm(false)} className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700">
+                <button type="button" onClick={() => setShowConsentForm(false)} className="rounded-lg   bg-[#1E222B] px-3 py-1.5 text-xs font-semibold text-[#94A3B8]">
                   Cancelar
                 </button>
                 <button type="submit" className="rounded-lg bg-[#0B1E38] px-4 py-1.5 text-xs font-bold text-white">
@@ -292,11 +303,11 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
           )}
 
           {consents.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-xs text-slate-500">
+            <div className="rounded-xl  -dashed  bg-[#161920] p-8 text-center text-xs text-[#94A3B8]">
               No hay autorizaciones Ley 1581 registradas aún. Use "Registrar Autorización" para ingresar datos reales.
             </div>
           ) : (
-            <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+            <div className="overflow-x-auto rounded-xl   bg-[#1E222B]">
               <table className="w-full table-fixed text-left text-xs">
                 <thead>
                   <tr className="bg-[#0B1E38] text-white">
@@ -309,12 +320,12 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {consents.map((c) => (
-                    <tr key={c.id} className="hover:bg-slate-50">
-                      <td className="px-3 py-2.5 font-semibold text-slate-800">{c.subjectType}</td>
-                      <td className="px-3 py-2.5 text-slate-900">{c.subjectName}</td>
-                      <td className="px-3 py-2.5 font-mono text-slate-700">{c.subjectDocument}</td>
-                      <td className="px-3 py-2.5 text-slate-600">{c.purpose}</td>
-                      <td className="px-3 py-2.5 text-slate-500">{c.grantedAt.slice(0, 10)}</td>
+                    <tr key={c.id} className="hover:bg-[#161920]">
+                      <td className="px-3 py-2.5 font-semibold text-[#F8FAFC]">{c.subjectType}</td>
+                      <td className="px-3 py-2.5 text-[#F8FAFC]">{c.subjectName}</td>
+                      <td className="px-3 py-2.5 font-mono text-[#94A3B8]">{c.subjectDocument}</td>
+                      <td className="px-3 py-2.5 text-[#94A3B8]">{c.purpose}</td>
+                      <td className="px-3 py-2.5 text-[#94A3B8]">{c.grantedAt.slice(0, 10)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -327,7 +338,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
       {subTab === 'arco' && (
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-slate-900">Gestor de Solicitudes ARCO (Ley 1581)</h3>
+            <h3 className="text-sm font-bold text-[#F8FAFC]">Gestor de Solicitudes ARCO (Ley 1581)</h3>
             <button
               type="button"
               onClick={() => setShowArcoForm((v) => !v)}
@@ -339,66 +350,81 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
           </div>
 
           {showArcoForm && (
-            <form onSubmit={handleCreateArco} className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 md:grid-cols-2">
+            <form onSubmit={handleCreateArco} className="grid grid-cols-1 gap-3 rounded-xl   bg-[#161920] p-4 md:grid-cols-2">
               <div>
-                <label className="mb-1 block text-xs font-bold text-slate-700">Tipo de Solicitud</label>
-                <select
-                  value={arcoType}
-                  onChange={(e) => setArcoType(e.target.value as ArcoRequestType)}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
-                >
-                  <option value="consulta">Consulta (10 días hábiles)</option>
-                  <option value="rectificacion">Rectificación (15 días hábiles)</option>
-                  <option value="supresion">Supresión (15 días hábiles)</option>
-                  <option value="revocatoria">Revocatoria (15 días hábiles)</option>
-                </select>
+                <CreatableSelect
+                  label="Tipo de Solicitud"
+                  value={
+                    arcoType === 'consulta'
+                      ? 'Consulta (10 días hábiles)'
+                      : arcoType === 'rectificacion'
+                      ? 'Rectificación (15 días hábiles)'
+                      : arcoType === 'supresion'
+                      ? 'Supresión (15 días hábiles)'
+                      : 'Revocatoria (15 días hábiles)'
+                  }
+                  onChange={(val) => {
+                    if (val.startsWith('Consulta')) setArcoType('consulta');
+                    else if (val.startsWith('Rectificación')) setArcoType('rectificacion');
+                    else if (val.startsWith('Supresión')) setArcoType('supresion');
+                    else setArcoType('revocatoria');
+                  }}
+                  options={[
+                    'Consulta (10 días hábiles)',
+                    'Rectificación (15 días hábiles)',
+                    'Supresión (15 días hábiles)',
+                    'Revocatoria (15 días hábiles)',
+                  ]}
+                  allowCustomText={false}
+                  placeholder="Seleccionar tipo..."
+                />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-bold text-slate-700">Nombre del Solicitante</label>
+                <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Nombre del Solicitante</label>
                 <input
                   type="text"
                   required
                   value={requesterName}
                   onChange={(e) => setRequesterName(e.target.value)}
                   placeholder="Nombre completo"
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
+                  className="w-full rounded-lg   bg-[#1E222B] px-3 py-2 text-xs text-[#F8FAFC]"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-bold text-slate-700">Documento</label>
+                <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Documento</label>
                 <input
                   type="text"
                   required
                   value={requesterDocument}
                   onChange={(e) => setRequesterDocument(e.target.value)}
                   placeholder="Cédula o NIT"
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
+                  className="w-full rounded-lg   bg-[#1E222B] px-3 py-2 text-xs text-[#F8FAFC]"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-bold text-slate-700">Correo de Notificación</label>
+                <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Correo de Notificación</label>
                 <input
                   type="email"
                   required
                   value={requesterEmail}
                   onChange={(e) => setRequesterEmail(e.target.value)}
                   placeholder="correo@ejemplo.com"
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
+                  className="w-full rounded-lg   bg-[#1E222B] px-3 py-2 text-xs text-[#F8FAFC]"
                 />
               </div>
               <div className="md:col-span-2">
-                <label className="mb-1 block text-xs font-bold text-slate-700">Detalle de la Solicitud</label>
+                <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Detalle de la Solicitud</label>
                 <textarea
                   rows={2}
                   required
                   value={arcoDesc}
                   onChange={(e) => setArcoDesc(e.target.value)}
                   placeholder="Descripción de la consulta, corrección o supresión solicitada"
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
+                  className="w-full rounded-lg   bg-[#1E222B] px-3 py-2 text-xs text-[#F8FAFC]"
                 />
               </div>
               <div className="flex justify-end gap-2 md:col-span-2">
-                <button type="button" onClick={() => setShowArcoForm(false)} className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700">
+                <button type="button" onClick={() => setShowArcoForm(false)} className="rounded-lg   bg-[#1E222B] px-3 py-1.5 text-xs font-semibold text-[#94A3B8]">
                   Cancelar
                 </button>
                 <button type="submit" className="rounded-lg bg-[#0B1E38] px-4 py-1.5 text-xs font-bold text-white">
@@ -409,11 +435,11 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
           )}
 
           {arcoRequests.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-xs text-slate-500">
+            <div className="rounded-xl  -dashed  bg-[#161920] p-8 text-center text-xs text-[#94A3B8]">
               No hay solicitudes ARCO radicadas.
             </div>
           ) : (
-            <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+            <div className="overflow-x-auto rounded-xl   bg-[#1E222B]">
               <table className="w-full table-fixed text-left text-xs">
                 <thead>
                   <tr className="bg-[#0B1E38] text-white">
@@ -426,11 +452,11 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {arcoRequests.map((req) => (
-                    <tr key={req.id} className="hover:bg-slate-50">
-                      <td className="px-3 py-2.5 font-bold uppercase text-slate-800">{req.requestType}</td>
-                      <td className="px-3 py-2.5 text-slate-900">{req.requesterName}</td>
+                    <tr key={req.id} className="hover:bg-[#161920]">
+                      <td className="px-3 py-2.5 font-bold uppercase text-[#F8FAFC]">{req.requestType}</td>
+                      <td className="px-3 py-2.5 text-[#F8FAFC]">{req.requesterName}</td>
                       <td className="px-3 py-2.5 font-mono text-rose-700">{req.legalDeadlineAt}</td>
-                      <td className="px-3 py-2.5 font-semibold text-slate-700">{req.status}</td>
+                      <td className="px-3 py-2.5 font-semibold text-[#94A3B8]">{req.status}</td>
                       <td className="px-3 py-2.5">
                         {req.status !== 'respondida' && (
                           <button
@@ -455,7 +481,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
       {subTab === 'incidents' && (
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-slate-900">Bitácora de Incidentes de Privacidad (SIC)</h3>
+            <h3 className="text-sm font-bold text-[#F8FAFC]">Bitácora de Incidentes de Privacidad (SIC)</h3>
             <button
               type="button"
               onClick={() => setShowIncidentForm((v) => !v)}
@@ -467,65 +493,70 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
           </div>
 
           {showIncidentForm && (
-            <form onSubmit={handleSaveIncident} className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 md:grid-cols-2">
+            <form onSubmit={handleSaveIncident} className="grid grid-cols-1 gap-3 rounded-xl   bg-[#161920] p-4 md:grid-cols-2">
               <div>
-                <label className="mb-1 block text-xs font-bold text-slate-700">Título del Incidente</label>
+                <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Título del Incidente</label>
                 <input
                   type="text"
                   required
                   value={incTitle}
                   onChange={(e) => setIncTitle(e.target.value)}
                   placeholder="Descripción breve"
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
+                  className="w-full rounded-lg   bg-[#1E222B] px-3 py-2 text-xs text-[#F8FAFC]"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-bold text-slate-700">Severidad</label>
-                <select
-                  value={incSeverity}
-                  onChange={(e) => setIncSeverity(e.target.value as IncidentSeverity)}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
-                >
-                  <option value="baja">Baja</option>
-                  <option value="media">Media</option>
-                  <option value="alta">Alta</option>
-                  <option value="critica">Crítica</option>
-                </select>
+                <CreatableSelect
+                  label="Severidad"
+                  value={incSeverity === 'baja' ? 'Baja' : incSeverity === 'media' ? 'Media' : incSeverity === 'alta' ? 'Alta' : 'Crítica'}
+                  onChange={(val) => {
+                    const map: Record<string, IncidentSeverity> = {
+                      Baja: 'baja',
+                      Media: 'media',
+                      Alta: 'alta',
+                      Crítica: 'critica',
+                    };
+                    setIncSeverity(map[val] || 'media');
+                  }}
+                  options={['Baja', 'Media', 'Alta', 'Crítica']}
+                  allowCustomText={false}
+                  placeholder="Seleccionar severidad..."
+                />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-bold text-slate-700">Titulares Afectados</label>
+                <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Titulares Afectados</label>
                 <input
                   type="number"
                   min={0}
                   value={incAffected || ''}
                   onChange={(e) => setIncAffected(Number(e.target.value))}
                   placeholder="0"
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
+                  className="w-full rounded-lg   bg-[#1E222B] px-3 py-2 text-xs text-[#F8FAFC]"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-bold text-slate-700">Radicado SIC (si aplica)</label>
+                <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Radicado SIC (si aplica)</label>
                 <input
                   type="text"
                   value={incRadicado}
                   onChange={(e) => setIncRadicado(e.target.value)}
                   placeholder="Número de radicado"
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
+                  className="w-full rounded-lg   bg-[#1E222B] px-3 py-2 text-xs text-[#F8FAFC]"
                 />
               </div>
               <div className="md:col-span-2">
-                <label className="mb-1 block text-xs font-bold text-slate-700">Descripción y Contención</label>
+                <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Descripción y Contención</label>
                 <textarea
                   rows={2}
                   required
                   value={incDesc}
                   onChange={(e) => setIncDesc(e.target.value)}
                   placeholder="Detalle técnico del incidente"
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
+                  className="w-full rounded-lg   bg-[#1E222B] px-3 py-2 text-xs text-[#F8FAFC]"
                 />
               </div>
               <div className="md:col-span-2">
-                <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700">
+                <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#94A3B8]">
                   <input
                     type="checkbox"
                     checked={incReportedSic}
@@ -535,7 +566,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                 </label>
               </div>
               <div className="flex justify-end gap-2 md:col-span-2">
-                <button type="button" onClick={() => setShowIncidentForm(false)} className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700">
+                <button type="button" onClick={() => setShowIncidentForm(false)} className="rounded-lg   bg-[#1E222B] px-3 py-1.5 text-xs font-semibold text-[#94A3B8]">
                   Cancelar
                 </button>
                 <button type="submit" className="rounded-lg bg-[#0B1E38] px-4 py-1.5 text-xs font-bold text-white">
@@ -546,11 +577,11 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
           )}
 
           {incidents.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-xs text-slate-500">
+            <div className="rounded-xl  -dashed  bg-[#161920] p-8 text-center text-xs text-[#94A3B8]">
               No hay incidentes de privacidad registrados ante la SIC.
             </div>
           ) : (
-            <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+            <div className="overflow-x-auto rounded-xl   bg-[#1E222B]">
               <table className="w-full table-fixed text-left text-xs">
                 <thead>
                   <tr className="bg-[#0B1E38] text-white">
@@ -562,11 +593,11 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {incidents.map((inc) => (
-                    <tr key={inc.id} className="hover:bg-slate-50">
-                      <td className="px-3 py-2.5 font-semibold text-slate-900">{inc.title}</td>
-                      <td className="px-3 py-2.5 uppercase text-slate-700">{inc.severity}</td>
-                      <td className="px-3 py-2.5 text-slate-700">{inc.status}</td>
-                      <td className="px-3 py-2.5 font-mono text-slate-600">{inc.sicRadicado || 'Pendiente'}</td>
+                    <tr key={inc.id} className="hover:bg-[#161920]">
+                      <td className="px-3 py-2.5 font-semibold text-[#F8FAFC]">{inc.title}</td>
+                      <td className="px-3 py-2.5 uppercase text-[#94A3B8]">{inc.severity}</td>
+                      <td className="px-3 py-2.5 text-[#94A3B8]">{inc.status}</td>
+                      <td className="px-3 py-2.5 font-mono text-[#94A3B8]">{inc.sicRadicado || 'Pendiente'}</td>
                     </tr>
                   ))}
                 </tbody>

@@ -1337,5 +1337,9 @@ service cloud.firestore {
     match /ia_auditoria/{logId} { allow read: if isAdmin(); allow write: if false; }
     match /ia_cuotas/{quotaId} { allow read: if isAdmin(); allow write: if false; }
     match /ia_idempotencia/{idemId} { allow read, write: if false; }
+    match /autorizaciones_habeas_data/{docId} { allow read, write: if hasErpAccess(); }
+    match /solicitudes_arco/{docId} { allow read, write: if hasErpAccess(); }
+    match /incidentes_privacidad_sic/{docId} { allow read, write: if hasErpAccess(); }
+    match /debida_diligencia_sagrilaft/{docId} { allow read, write: if hasErpAccess(); }
   }
 }
