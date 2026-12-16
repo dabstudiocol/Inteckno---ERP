@@ -150,6 +150,7 @@ export interface DueDiligenceRecord {
   rejectionReason?: string;
   tipoDebidaDiligencia?: 'ordinaria' | 'intensificada';
   fechaConsultaListas?: string;
+  sinBeneficiariosMayor5?: boolean;
   conflictoInteres?: boolean;
   detalleConflictoInteres?: string;
   esIntermediarioEstado?: boolean;

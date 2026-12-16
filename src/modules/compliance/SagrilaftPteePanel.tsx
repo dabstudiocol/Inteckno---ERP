@@ -42,6 +42,9 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
   const [esIntermediarioEstado, setEsIntermediarioEstado] = useState(false);
   const [renewTarget, setRenewTarget] = useState<DueDiligenceRecord | null>(null);
   const [nextVersion, setNextVersion] = useState(1);
+  const [fechaConsultaListas, setFechaConsultaListas] = useState(() => new Date().toISOString().slice(0, 16));
+  const [sinBeneficiariosMayor5, setSinBeneficiariosMayor5] = useState(false);
+  const [ddFilter, setDdFilter] = useState<'Todos' | 'Vigentes' | 'Por Vencer' | 'Vencidos' | 'En Revisión' | 'Histórico'>('Todos');
   const canApproveOrReject = ['oficial_cumplimiento', 'admin_sistemas', 'gerente_general'].includes(
     currentUser.role
   );
@@ -154,7 +157,8 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
         screeningChecks,
         riskLevel: hasPep ? 'alto' : effectiveNivelRiesgo === 'Alto' ? 'alto' : effectiveNivelRiesgo === 'Medio' ? 'medio' : 'bajo',
         tipoDebidaDiligencia: effectiveTipoDd,
-        fechaConsultaListas: new Date().toISOString(),
+        fechaConsultaListas: fechaConsultaListas ? new Date(fechaConsultaListas).toISOString() : new Date().toISOString(),
+        ...(owners.length === 0 && sinBeneficiariosMayor5 ? { sinBeneficiariosMayor5: true } : {}),
         conflictoInteres,
         ...(conflictoInteres && detalleConflictoInteres.trim() ? { detalleConflictoInteres: detalleConflictoInteres.trim() } : {}),
         esIntermediarioEstado,
@@ -206,6 +210,7 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
       setOrigenFile(null);
       setRenewTarget(null);
       setNextVersion(1);
+      setSinBeneficiariosMayor5(false);
       setOwners([]);
       setShowForm(false);
       notify('success', 'Debida Diligencia Creada', `Registro ${id} en estado PENDIENTE.`);
@@ -487,6 +492,16 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
                 </button>
               </div>
             </div>
+            {owners.length === 0 && (
+              <label className="inline-flex items-center gap-2 text-xs text-[#94A3B8] cursor-pointer pt-1">
+                <input
+                  type="checkbox"
+                  checked={sinBeneficiariosMayor5}
+                  onChange={(e) => setSinBeneficiariosMayor5(e.target.checked)}
+                />
+                Sin beneficiarios con &gt;= 5% / Sociedad listada en bolsa
+              </label>
+            )}
           </div>
 
           <div className="rounded-lg bg-[#1E222B] p-3 space-y-2">
@@ -537,7 +552,14 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
 
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 rounded-lg bg-[#1E222B] p-3">
             <div>
-              <label className="mb-1 block text-xs font-bold text-[#94A3B8]">RUT (PDF/Imagen)</label>
+              <div className="mb-1 flex items-center justify-between">
+                <label className="text-xs font-bold text-[#94A3B8]">RUT (PDF/Imagen)</label>
+                {rutFile && (
+                  <button type="button" onClick={() => setRutFile(null)} className="text-[10px] font-bold text-rose-300 hover:underline cursor-pointer">
+                    Quitar
+                  </button>
+                )}
+              </div>
               <input
                 type="file"
                 accept=".pdf,image/*"
@@ -546,7 +568,14 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Cámara de Comercio (PDF/Imagen)</label>
+              <div className="mb-1 flex items-center justify-between">
+                <label className="text-xs font-bold text-[#94A3B8]">Cámara de Comercio (PDF/Imagen)</label>
+                {camaraFile && (
+                  <button type="button" onClick={() => setCamaraFile(null)} className="text-[10px] font-bold text-rose-300 hover:underline cursor-pointer">
+                    Quitar
+                  </button>
+                )}
+              </div>
               <input
                 type="file"
                 accept=".pdf,image/*"
@@ -555,7 +584,14 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Certificado Listas Restrictivas (PDF/Imagen)</label>
+              <div className="mb-1 flex items-center justify-between">
+                <label className="text-xs font-bold text-[#94A3B8]">Certificado Listas Restrictivas (PDF/Imagen)</label>
+                {listasFile && (
+                  <button type="button" onClick={() => setListasFile(null)} className="text-[10px] font-bold text-rose-300 hover:underline cursor-pointer">
+                    Quitar
+                  </button>
+                )}
+              </div>
               <input
                 type="file"
                 accept=".pdf,image/*"
@@ -564,7 +600,14 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Declaración Origen de Fondos / PTEE (PDF/Imagen)</label>
+              <div className="mb-1 flex items-center justify-between">
+                <label className="text-xs font-bold text-[#94A3B8]">Declaración Origen de Fondos / PTEE (PDF/Imagen)</label>
+                {origenFile && (
+                  <button type="button" onClick={() => setOrigenFile(null)} className="text-[10px] font-bold text-rose-300 hover:underline cursor-pointer">
+                    Quitar
+                  </button>
+                )}
+              </div>
               <input
                 type="file"
                 accept=".pdf,image/*"
@@ -610,13 +653,15 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
                   </label>
                 ))}
               </div>
-              <input
-                type="text"
-                value={evidenceRef}
-                onChange={(e) => setEvidenceRef(e.target.value)}
-                placeholder="Referencia / URL de evidencia PDF o certificado"
-                className="w-full rounded   px-2.5 py-1.5 text-xs"
-              />
+              <div>
+                <label className="mb-1 block text-[11px] font-bold text-[#94A3B8]">Fecha y Hora de Consulta</label>
+                <input
+                  type="datetime-local"
+                  value={fechaConsultaListas}
+                  onChange={(e) => setFechaConsultaListas(e.target.value)}
+                  className="w-full rounded bg-[#262B38] text-[#F8FAFC] px-2.5 py-1.5 text-xs"
+                />
+              </div>
             </div>
           </div>
 
@@ -630,6 +675,21 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
           </div>
         </form>
       )}
+
+      <div className="flex flex-wrap gap-1.5">
+        {(['Todos', 'Vigentes', 'Por Vencer', 'Vencidos', 'En Revisión', 'Histórico'] as const).map((pill) => (
+          <button
+            key={pill}
+            type="button"
+            onClick={() => setDdFilter(pill)}
+            className={`rounded-lg px-2.5 py-1 text-xs font-bold transition cursor-pointer ${
+              ddFilter === pill ? 'bg-[#0B1E38] text-white' : 'bg-[#262B38] text-[#94A3B8] hover:bg-[#323846]'
+            }`}
+          >
+            {pill}
+          </button>
+        ))}
+      </div>
 
       {records.length === 0 ? (
         <div className="rounded-xl  -dashed  bg-[#161920] p-8 text-center text-xs text-[#94A3B8]">
@@ -649,7 +709,18 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
               </tr>
             </thead>
             <tbody className="divide-y divide-[#262B38]">
-              {records.map((rec) => (
+              {records
+                .filter((rec) => {
+                  if (ddFilter === 'Todos') return true;
+                  if (ddFilter === 'En Revisión') return rec.status === 'EN_REVISION' || rec.status === 'PENDIENTE';
+                  if (ddFilter === 'Histórico') return rec.status === 'HISTORICO';
+                  const days = rec.expiresAt ? Math.ceil((new Date(rec.expiresAt).getTime() - Date.now()) / 86400000) : 999;
+                  if (ddFilter === 'Vencidos') return rec.status === 'VENCIDO' || (Boolean(rec.expiresAt) && days <= 0);
+                  if (ddFilter === 'Por Vencer') return Boolean(rec.expiresAt) && days > 0 && days <= 30;
+                  if (ddFilter === 'Vigentes') return rec.status === 'APROBADO' && days > 30;
+                  return true;
+                })
+                .map((rec) => (
                 <tr key={rec.id} className="hover:bg-[#161920]">
                   <td className="px-3 py-2.5 text-[#F8FAFC]">
                     <div className="font-semibold">
