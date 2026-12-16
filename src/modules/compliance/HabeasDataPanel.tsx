@@ -103,6 +103,10 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
   const handleConfirmResponse = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!responseTarget || !responseSummary.trim()) return;
+    if (!responseFile && !responseTarget.urlArchivo) {
+      notify('warning', 'Soporte requerido', 'Adjunta el archivo soporte de respuesta antes de cerrar.');
+      return;
+    }
     let urlArchivo = responseTarget.urlArchivo || '';
     let storagePath = responseTarget.storagePath || '';
     if (responseFile) {
@@ -136,6 +140,8 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
   const [incActions, setIncActions] = useState('');
   const [incReportedSic, setIncReportedSic] = useState(false);
   const [incRadicado, setIncRadicado] = useState('');
+  const [consentFile, setConsentFile] = useState<File | null>(null);
+  const [incFile, setIncFile] = useState<File | null>(null);
 
   const handleSaveConsent = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -145,6 +151,13 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
     }
     try {
       const id = `CONS-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+      let urlArchivo = '';
+      let storagePath = '';
+      if (consentFile) {
+        const up = await uploadInventoryDocument(`cumplimiento/habeas_data/autorizaciones/${id}`, consentFile);
+        urlArchivo = up.urlArchivo;
+        storagePath = up.storagePath;
+      }
       const record: PrivacyConsentRecord = {
         id,
         subjectType,
@@ -155,6 +168,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
         channel,
         granted: true,
         grantedAt: new Date().toISOString(),
+        ...(urlArchivo ? { urlArchivo, storagePath } : {}),
         recordedBy: currentUser.name,
       };
       await saveGranularRecord(COLECCIONES_V3.autorizacionesHabeasData, record, currentUser.name, 'consent_recorded', currentUser.id);
@@ -162,6 +176,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
       setSubjectDocument('');
       setSubjectEmail('');
       setPurpose('');
+      setConsentFile(null);
       setShowConsentForm(false);
       notify('success', 'Autorización Registrada', 'Consentimiento Ley 1581 guardado en Firestore.');
     } catch (err: any) {
@@ -265,6 +280,13 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
     try {
       const now = new Date().toISOString();
       const id = `INC-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+      let urlArchivo = '';
+      let storagePath = '';
+      if (incFile) {
+        const up = await uploadInventoryDocument(`cumplimiento/habeas_data/incidentes/${id}`, incFile);
+        urlArchivo = up.urlArchivo;
+        storagePath = up.storagePath;
+      }
       const record: PrivacyIncidentRecord = {
         id,
         title: incTitle.trim(),
@@ -276,6 +298,8 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
         reportedToSic: incReportedSic,
         sicRadicado: incRadicado.trim() || undefined,
         sicReportedAt: incReportedSic ? now : undefined,
+        fechaLimiteSic: calculateArcoDeadline(now, 'rectificacion'),
+        ...(urlArchivo ? { urlArchivo, storagePath } : {}),
         status: incReportedSic ? 'notificado_sic' : 'abierto',
         reportedBy: currentUser.name,
       };
@@ -286,6 +310,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
       setIncActions('');
       setIncReportedSic(false);
       setIncRadicado('');
+      setIncFile(null);
       setShowIncidentForm(false);
       notify('success', 'Incidente Registrado', 'Bitácora de incidentes SIC actualizada.');
     } catch (err: any) {
@@ -391,12 +416,28 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Documento / NIT</label>
+                <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Documento (Cédula / NIT)</label>
                 <input
                   type="text"
                   required
                   value={subjectDocument}
-                  onChange={(e) => setSubjectDocument(e.target.value)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setSubjectDocument(val);
+                    const norm = val.trim().toLowerCase();
+                    if (!norm) return;
+                    const p: any = partners.find((x: any) => String(x.taxId || x.documentId || '').trim().toLowerCase() === norm);
+                    if (p) {
+                      if (!subjectName.trim()) setSubjectName(p.name || p.companyName || '');
+                      if (!subjectEmail.trim() && p.email) setSubjectEmail(p.email);
+                      return;
+                    }
+                    const emp: any = employees.find((x: any) => String(x.nationalId || x.cedula || x.documentId || '').trim().toLowerCase() === norm);
+                    if (emp) {
+                      if (!subjectName.trim()) setSubjectName(emp.name || emp.fullName || '');
+                      if (!subjectEmail.trim() && emp.email) setSubjectEmail(emp.email);
+                    }
+                  }}
                   placeholder="Cédula o NIT"
                   className="w-full rounded-lg   bg-[#1E222B] px-3 py-2 text-xs text-[#F8FAFC]"
                 />
@@ -406,7 +447,23 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                 <input
                   type="email"
                   value={subjectEmail}
-                  onChange={(e) => setSubjectEmail(e.target.value)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setSubjectEmail(val);
+                    const norm = val.trim().toLowerCase();
+                    if (!norm) return;
+                    const p: any = partners.find((x: any) => String(x.email || '').trim().toLowerCase() === norm);
+                    if (p) {
+                      if (!subjectName.trim()) setSubjectName(p.name || p.companyName || '');
+                      if (!subjectDocument.trim()) setSubjectDocument(p.taxId || p.documentId || '');
+                      return;
+                    }
+                    const emp: any = employees.find((x: any) => String(x.email || '').trim().toLowerCase() === norm);
+                    if (emp) {
+                      if (!subjectName.trim()) setSubjectName(emp.name || emp.fullName || '');
+                      if (!subjectDocument.trim()) setSubjectDocument(emp.nationalId || emp.cedula || emp.documentId || '');
+                    }
+                  }}
                   placeholder="correo@ejemplo.com"
                   className="w-full rounded-lg   bg-[#1E222B] px-3 py-2 text-xs text-[#F8FAFC]"
                 />
@@ -420,6 +477,15 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                   onChange={(e) => setPurpose(e.target.value)}
                   placeholder="Ej. Gestión contractual, nómina y SST"
                   className="w-full rounded-lg   bg-[#1E222B] px-3 py-2 text-xs text-[#F8FAFC]"
+                />
+              </div>
+              <div className="md:col-span-2">
+                <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Prueba de Autorización (PDF/Imagen)</label>
+                <input
+                  type="file"
+                  accept=".pdf,image/*"
+                  onChange={(e) => setConsentFile(e.target.files?.[0] || null)}
+                  className="w-full rounded-lg bg-[#1E222B] px-2 py-1.5 text-xs text-[#F8FAFC] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-[#0284C7] file:text-white file:font-bold cursor-pointer"
                 />
               </div>
               <div className="flex justify-end gap-2 md:col-span-2">
@@ -447,9 +513,10 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                     <th className="w-36 px-3 py-2.5 font-bold">Documento</th>
                     <th className="px-3 py-2.5 font-bold">Finalidad</th>
                     <th className="w-28 px-3 py-2.5 font-bold">Fecha</th>
+                    <th className="w-28 px-3 py-2.5 font-bold">Prueba</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-[#262B38]">
                   {consents.map((c) => (
                     <tr key={c.id} className="hover:bg-[#161920]">
                       <td className="px-3 py-2.5 font-semibold text-[#F8FAFC]">{c.subjectType}</td>
@@ -457,6 +524,15 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                       <td className="px-3 py-2.5 font-mono text-[#94A3B8]">{c.subjectDocument}</td>
                       <td className="px-3 py-2.5 text-[#94A3B8]">{c.purpose}</td>
                       <td className="px-3 py-2.5 text-[#94A3B8]">{c.grantedAt.slice(0, 10)}</td>
+                      <td className="px-3 py-2.5">
+                        {c.urlArchivo ? (
+                          <a href={c.urlArchivo} target="_blank" rel="noopener noreferrer" className="text-[#38BDF8] font-bold hover:underline">
+                            Ver Prueba
+                          </a>
+                        ) : (
+                          <span className="text-[#94A3B8]">—</span>
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -748,17 +824,19 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                         <div className="flex items-center gap-2">
                           {!isFinalStatus && (
                             <>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setProrrogaTarget(req);
-                                  setProrrogaReason('');
-                                }}
-                                className="inline-flex items-center gap-1 rounded bg-[#F97316] px-2 py-1 text-[11px] font-bold text-white hover:bg-[#EA580C] cursor-pointer"
-                              >
-                                <Clock className="h-3 w-3" />
-                                Prorrogar
-                              </button>
+                              {effectiveStatus !== 'prorrogada' && !req.fechaProrroga && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setProrrogaTarget(req);
+                                    setProrrogaReason('');
+                                  }}
+                                  className="inline-flex items-center gap-1 rounded bg-[#F97316] px-2 py-1 text-[11px] font-bold text-white hover:bg-[#EA580C] cursor-pointer"
+                                >
+                                  <Clock className="h-3 w-3" />
+                                  Prorrogar
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 onClick={() => {
@@ -881,6 +959,15 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                   Notificado ante la Superintendencia de Industria y Comercio (SIC)
                 </label>
               </div>
+              <div className="md:col-span-2">
+                <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Soporte / Radicado SIC (PDF/Imagen)</label>
+                <input
+                  type="file"
+                  accept=".pdf,image/*"
+                  onChange={(e) => setIncFile(e.target.files?.[0] || null)}
+                  className="w-full rounded-lg bg-[#1E222B] px-2 py-1.5 text-xs text-[#F8FAFC] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-[#0284C7] file:text-white file:font-bold cursor-pointer"
+                />
+              </div>
               <div className="flex justify-end gap-2 md:col-span-2">
                 <button type="button" onClick={() => setShowIncidentForm(false)} className="rounded-lg   bg-[#1E222B] px-3 py-1.5 text-xs font-semibold text-[#94A3B8]">
                   Cancelar
@@ -904,18 +991,47 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                     <th className="px-3 py-2.5 font-bold">Incidente</th>
                     <th className="w-24 px-3 py-2.5 font-bold">Severidad</th>
                     <th className="w-28 px-3 py-2.5 font-bold">Estado</th>
+                    <th className="w-36 px-3 py-2.5 font-bold">Límite SIC (15d háb.)</th>
                     <th className="w-32 px-3 py-2.5 font-bold">Radicado SIC</th>
+                    <th className="w-24 px-3 py-2.5 font-bold">Soporte</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {incidents.map((inc) => (
+                <tbody className="divide-y divide-[#262B38]">
+                  {incidents.map((inc) => {
+                    const limite = inc.fechaLimiteSic || calculateArcoDeadline(inc.detectedAt, 'rectificacion');
+                    const incDays = getBusinessDaysRemaining(limite);
+                    const incCls =
+                      inc.status === 'cerrado' || inc.reportedToSic
+                        ? 'bg-emerald-500/20 text-emerald-300'
+                        : incDays <= 0
+                        ? 'bg-rose-500/20 text-rose-300'
+                        : incDays <= 3
+                        ? 'bg-amber-500/20 text-amber-300'
+                        : 'bg-emerald-500/20 text-emerald-300';
+                    return (
                     <tr key={inc.id} className="hover:bg-[#161920]">
                       <td className="px-3 py-2.5 font-semibold text-[#F8FAFC]">{inc.title}</td>
                       <td className="px-3 py-2.5 uppercase text-[#94A3B8]">{inc.severity}</td>
                       <td className="px-3 py-2.5 text-[#94A3B8]">{inc.status}</td>
+                      <td className="px-3 py-2.5 font-mono whitespace-nowrap">
+                        <span className="text-[#F8FAFC] mr-1.5">{limite}</span>
+                        <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${incCls}`}>
+                          {inc.reportedToSic ? 'Notificado' : incDays <= 0 ? 'Vencido' : `${incDays}d`}
+                        </span>
+                      </td>
                       <td className="px-3 py-2.5 font-mono text-[#94A3B8]">{inc.sicRadicado || 'Pendiente'}</td>
+                      <td className="px-3 py-2.5">
+                        {inc.urlArchivo ? (
+                          <a href={inc.urlArchivo} target="_blank" rel="noopener noreferrer" className="text-[#38BDF8] font-bold hover:underline">
+                            Ver
+                          </a>
+                        ) : (
+                          <span className="text-[#94A3B8]">—</span>
+                        )}
+                      </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -977,7 +1093,11 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
               <button type="button" onClick={() => setResponseTarget(null)} className="px-3 py-1.5 rounded-xl bg-[#262B38] text-[#94A3B8] text-xs font-bold cursor-pointer">
                 Cancelar
               </button>
-              <button type="submit" disabled={!responseSummary.trim()} className="px-3 py-1.5 rounded-xl bg-emerald-600 disabled:opacity-50 text-white text-xs font-bold cursor-pointer">
+              <button
+                type="submit"
+                disabled={!responseSummary.trim() || (!responseFile && !responseTarget.urlArchivo)}
+                className="px-3 py-1.5 rounded-xl bg-emerald-600 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+              >
                 Guardar Respuesta
               </button>
             </div>

@@ -13,6 +13,8 @@ export interface PrivacyConsentRecord {
   grantedAt: string;
   revokedAt?: string;
   evidenceUrl?: string;
+  urlArchivo?: string;
+  storagePath?: string;
   recordedBy: string;
   updatedAt?: string;
   _version?: number;
@@ -70,6 +72,9 @@ export interface PrivacyIncidentRecord {
   reportedToSic: boolean;
   sicRadicado?: string;
   sicReportedAt?: string;
+  fechaLimiteSic?: string;
+  urlArchivo?: string;
+  storagePath?: string;
   status: IncidentStatus;
   reportedBy: string;
   updatedAt?: string;
