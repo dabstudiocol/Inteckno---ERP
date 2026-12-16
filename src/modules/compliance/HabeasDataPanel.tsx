@@ -630,23 +630,30 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                 </thead>
                 <tbody className="divide-y divide-[#262B38]">
                   {arcoRequests.map((req) => {
+                    const isConsulta = req.requestType === 'consulta';
+                    const effectiveStatus: ArcoRequestStatus =
+                      isConsulta && (req.status === 'incompleta_requerida' || req.status === 'desistida')
+                        ? 'en_tramite'
+                        : req.status;
+                    const isFinalStatus = effectiveStatus === 'respondida' || effectiveStatus === 'desistida';
+                    const isAdminOrGerencia =
+                      currentUser?.role === 'admin_sistemas' || currentUser?.role === 'gerente_general';
                     const daysLeft = getBusinessDaysRemaining(req.legalDeadlineAt);
                     const semaforoCls =
-                      req.status === 'respondida'
+                      effectiveStatus === 'respondida'
                         ? 'bg-emerald-500/20 text-emerald-300'
                         : daysLeft <= 0
                         ? 'bg-rose-500/20 text-rose-300'
                         : daysLeft <= 3
                         ? 'bg-amber-500/20 text-amber-300'
                         : 'bg-emerald-500/20 text-emerald-300';
-                    const isConsulta = req.requestType === 'consulta';
                     const statusLabelMap: Record<string, string> = {
                       radicada: 'Radicada',
                       en_tramite: isConsulta ? 'En Trámite' : 'En Trámite (Reclamo en trámite)',
                       incompleta_requerida: 'Incompleta / Requerida',
                       prorrogada: 'Prorrogada',
                       respondida: 'Respondida',
-                      desistida: 'Desistida',
+                      desistida: 'Desistida (Cerrada por abandono)',
                       rechazada: 'Rechazada',
                     };
                     const statusOptions = isConsulta
@@ -657,18 +664,32 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                           'Incompleta / Requerida',
                           'Prorrogada',
                           'Respondida',
-                          'Desistida',
+                          'Desistida (Cerrada por abandono)',
                         ];
+                    const derechoLabel =
+                      req.derechoEspecifico ||
+                      (req.requestType === 'consulta'
+                        ? 'Acceso'
+                        : req.requestType === 'rectificacion'
+                        ? 'Rectificación'
+                        : req.requestType === 'supresion'
+                        ? 'Cancelación'
+                        : 'Oposición');
+                    const desistimientoFecha =
+                      req.desistimientoAt ||
+                      (() => {
+                        const d = new Date(req.requeridoAt || req.receivedAt || new Date().toISOString());
+                        d.setMonth(d.getMonth() + 2);
+                        return d.toISOString().slice(0, 10);
+                      })();
                     return (
                     <tr key={req.id} className="hover:bg-[#161920]">
                       <td className="px-3 py-2.5 font-mono font-bold whitespace-nowrap text-[#F8FAFC]">{req.id}</td>
                       <td className="px-3 py-2.5 whitespace-nowrap">
-                        <span className="font-bold uppercase text-[#F8FAFC] mr-1.5">{req.requestType}</span>
-                        {req.derechoEspecifico && (
-                          <span className="rounded bg-[#262B38] px-1.5 py-0.5 text-[10px] font-semibold text-[#94A3B8]">
-                            {req.derechoEspecifico}
-                          </span>
-                        )}
+                        <div className="font-bold uppercase text-[#F8FAFC]">{req.requestType}</div>
+                        <span className="mt-0.5 inline-block rounded bg-[#262B38] px-1.5 py-0.5 text-[10px] font-semibold text-[#94A3B8]">
+                          {derechoLabel}
+                        </span>
                       </td>
                       <td className="px-3 py-2.5 text-[#F8FAFC]">
                         <div className="font-semibold">{req.requesterName}</div>
@@ -683,22 +704,29 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                         {req.receivedAt?.slice(0, 10) || '—'}
                       </td>
                       <td className="px-3 py-2.5 font-mono whitespace-nowrap min-w-[140px]">
-                        {req.status === 'incompleta_requerida' ? (
+                        {effectiveStatus === 'incompleta_requerida' ? (
                           <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
-                            Desistimiento: {req.desistimientoAt || '—'}
+                            Desistimiento: {desistimientoFecha}
                           </span>
                         ) : (
                           <>
                             <span className="text-[#F8FAFC] mr-2">{req.legalDeadlineAt}</span>
                             <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${semaforoCls}`}>
-                              {req.status === 'respondida' ? 'Cerrada' : daysLeft <= 0 ? 'Vencida' : `${daysLeft}d háb.`}
+                              {effectiveStatus === 'respondida'
+                                ? 'Cerrada'
+                                : effectiveStatus === 'desistida'
+                                ? 'Desistida'
+                                : daysLeft <= 0
+                                ? 'Vencida'
+                                : `${daysLeft}d háb.`}
                             </span>
                           </>
                         )}
                       </td>
                       <td className="px-3 py-2.5 min-w-[190px]">
                         <CreatableSelect
-                          value={statusLabelMap[req.status] || req.status}
+                          value={statusLabelMap[effectiveStatus] || effectiveStatus}
+                          disabled={isFinalStatus && !isAdminOrGerencia}
                           onChange={(val) => {
                             const revMap: Record<string, ArcoRequestStatus> = {
                               Radicada: 'radicada',
@@ -708,6 +736,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                               Prorrogada: 'prorrogada',
                               Respondida: 'respondida',
                               Desistida: 'desistida',
+                              'Desistida (Cerrada por abandono)': 'desistida',
                             };
                             if (revMap[val]) handleUpdateArcoStatus(req, revMap[val]);
                           }}
@@ -717,7 +746,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                       </td>
                       <td className="px-3 py-2.5 whitespace-nowrap">
                         <div className="flex items-center gap-2">
-                          {req.status !== 'respondida' && (
+                          {!isFinalStatus && (
                             <>
                               <button
                                 type="button"
