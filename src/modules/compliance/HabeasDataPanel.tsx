@@ -84,7 +84,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
 
   const handleConfirmProrroga = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!prorrogaTarget || !prorrogaReason.trim()) return;
+    if (!prorrogaTarget || !prorrogaReason.trim() || !prorrogaNotificada) return;
     const extraDays = prorrogaTarget.requestType === 'consulta' ? 5 : 8;
     const newDeadline = addBusinessDays(prorrogaTarget.legalDeadlineAt, extraDays);
     const updated: ArcoRequestRecord = {
@@ -93,11 +93,13 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
       legalDeadlineAt: newDeadline,
       prorrogaJustificacion: prorrogaReason.trim(),
       fechaProrroga: new Date().toISOString().slice(0, 10),
+      notificadoProrrogaAt: new Date().toISOString(),
     };
     await saveGranularRecord(COLECCIONES_V3.solicitudesArco, updated, currentUser.name, 'arco_prorrogada', currentUser.id);
     notify('info', 'Prórroga Registrada', `${prorrogaTarget.id} prorrogada (+${extraDays} días hábiles) hasta ${newDeadline}.`);
     setProrrogaTarget(null);
     setProrrogaReason('');
+    setProrrogaNotificada(false);
   };
 
   const handleConfirmResponse = async (e: React.FormEvent) => {
@@ -117,6 +119,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
     const updated: ArcoRequestRecord = {
       ...responseTarget,
       status: 'respondida',
+      sentidoRespuesta,
       responseSummary: responseSummary.trim(),
       respondedAt: new Date().toISOString(),
       closedBy: currentUser.name,
@@ -142,6 +145,10 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
   const [incRadicado, setIncRadicado] = useState('');
   const [consentFile, setConsentFile] = useState<File | null>(null);
   const [incFile, setIncFile] = useState<File | null>(null);
+  const [prorrogaNotificada, setProrrogaNotificada] = useState(false);
+  const [sentidoRespuesta, setSentidoRespuesta] = useState<
+    'Accedida / Procedente' | 'Parcial' | 'Negada por deber legal / contractual'
+  >('Accedida / Procedente');
 
   const handleSaveConsent = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1056,11 +1063,20 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
               placeholder="Justificación legal/operativa de la prórroga..."
               className="w-full p-2.5 rounded-xl bg-[#262B38] text-[#F8FAFC] placeholder-[#94A3B8] text-xs focus:outline-hidden"
             />
+            <label className="flex items-start gap-2 text-xs text-[#F8FAFC] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={prorrogaNotificada}
+                onChange={(e) => setProrrogaNotificada(e.target.checked)}
+                className="mt-0.5"
+              />
+              <span>Confirmo que se notificó la prórroga al titular antes del vencimiento inicial</span>
+            </label>
             <div className="flex justify-end gap-2">
               <button type="button" onClick={() => setProrrogaTarget(null)} className="px-3 py-1.5 rounded-xl bg-[#262B38] text-[#94A3B8] text-xs font-bold cursor-pointer">
                 Cancelar
               </button>
-              <button type="submit" disabled={!prorrogaReason.trim()} className="px-3 py-1.5 rounded-xl bg-[#F97316] disabled:opacity-50 text-white text-xs font-bold cursor-pointer">
+              <button type="submit" disabled={!prorrogaReason.trim() || !prorrogaNotificada} className="px-3 py-1.5 rounded-xl bg-[#F97316] disabled:opacity-50 text-white text-xs font-bold cursor-pointer">
                 Confirmar Prórroga
               </button>
             </div>
@@ -1075,6 +1091,25 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
               <h4 className="text-sm font-bold text-[#F8FAFC]">Responder y Cerrar {responseTarget.id}</h4>
               <p className="text-xs text-[#94A3B8] mt-1">Registra el resumen de respuesta y adjunta el soporte PDF/imagen:</p>
             </div>
+            <CreatableSelect
+              label="Sentido de la Respuesta"
+              value={sentidoRespuesta}
+              onChange={(val) => {
+                if (
+                  val === 'Accedida / Procedente' ||
+                  val === 'Parcial' ||
+                  val === 'Negada por deber legal / contractual'
+                ) {
+                  setSentidoRespuesta(val);
+                }
+              }}
+              options={[
+                'Accedida / Procedente',
+                'Parcial',
+                'Negada por deber legal / contractual',
+              ]}
+              allowCustomText={false}
+            />
             <textarea
               required
               rows={3}
