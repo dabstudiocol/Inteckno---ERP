@@ -250,15 +250,10 @@ export const PurchaseOrderDetailDrawer: React.FC<Props> = ({
                 }}
                 disabled={
                   !currentUser ||
-                  (currentUser.role !== 'gerente_general' && currentUser.role !== 'admin_sistemas') ||
-                  Boolean(po.createdByUserId && currentUser.id === po.createdByUserId)
+                  (currentUser.role !== 'gerente_general' && currentUser.role !== 'admin_sistemas')
                 }
                 className="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 disabled:bg-slate-600 disabled:opacity-60 disabled:cursor-not-allowed text-white font-bold text-xs shadow-xs transition-transform active:scale-95 cursor-pointer flex items-center gap-1.5"
-                title={
-                  po.createdByUserId && currentUser?.id === po.createdByUserId
-                    ? 'Bloqueo SoD: El creador de la OC no puede auto-aprobarla'
-                    : 'Autorizar orden de compra con visto bueno de Gerencia General'
-                }
+                title="Autorizar orden de compra con visto bueno de Gerencia General"
               >
                 <ShieldCheck size={14} />
                 <span>Visto Bueno GM</span>

@@ -369,7 +369,7 @@ export async function approvePurchaseOrderAtomic(
   }
 
   return runFirestoreTransaction('T2:approvePurchaseOrderAtomic', async (tx) => {
-    const poRef = doc(db, 'purchase_orders', params.poId);
+    const poRef = doc(db, COLECCIONES_V3.ordenesCompra, params.poId);
     const poSnap = await tx.get(poRef);
     if (!poSnap.exists()) {
       throw new Error(`Orden de compra ${params.poId} no encontrada en Firestore.`);
@@ -537,7 +537,7 @@ export async function receivePurchaseOrderAtomic(
   }
 
   return runFirestoreTransaction('T3:receivePurchaseOrderAtomic', async (tx) => {
-    const poRef = doc(db, 'purchase_orders', params.poId);
+    const poRef = doc(db, COLECCIONES_V3.ordenesCompra, params.poId);
     const poSnap = await tx.get(poRef);
     if (!poSnap.exists()) {
       throw new Error(`Orden de compra ${params.poId} no encontrada.`);
@@ -550,8 +550,8 @@ export async function receivePurchaseOrderAtomic(
 
     const projectId = poData.projectId ? String(poData.projectId) : '';
     const reqId = poData.originRequisitionId ? String(poData.originRequisitionId) : '';
-    const projectRef = projectId ? doc(db, 'projects', projectId) : null;
-    const reqRef = reqId ? doc(db, 'requisitions', reqId) : null;
+    const projectRef = projectId ? doc(db, COLECCIONES_V3.proyectos, projectId) : null;
+    const reqRef = reqId ? doc(db, COLECCIONES_V3.requisiciones, reqId) : null;
 
     // 1. TODAS LAS LECTURAS ANTES DE CUALQUIER ESCRITURA
     const projectSnap = projectRef ? await tx.get(projectRef) : null;
@@ -561,7 +561,7 @@ export async function receivePurchaseOrderAtomic(
       validLines.map(async (line) => {
         const prodId = line.productId || `PRD-${line.sku}`;
         const prodRef = doc(db, COLECCIONES_V3.productos, prodId);
-        const balRef = doc(db, 'stock_balances', `${params.warehouseId}_${line.sku}`);
+        const balRef = doc(db, COLECCIONES_V3.saldosInventario, `${params.warehouseId}_${line.sku}`);
         const [prodSnap, balSnap] = await Promise.all([tx.get(prodRef), tx.get(balRef)]);
         return { line, prodId, prodRef, balRef, prodSnap, balSnap };
       })
@@ -652,7 +652,7 @@ export async function receivePurchaseOrderAtomic(
           { merge: true }
         );
       } else {
-        const qcRef = doc(collection(db, 'qc_quarantine'));
+        const qcRef = doc(collection(db, COLECCIONES_V3.cuarentenaCalidad));
         tx.set(
           qcRef,
           stripUndefinedDeep({
@@ -678,7 +678,7 @@ export async function receivePurchaseOrderAtomic(
         );
       }
 
-      const kardexRef = doc(collection(db, 'movimientos_kardex'));
+      const kardexRef = doc(collection(db, COLECCIONES_V3.movimientosKardex));
       tx.set(
         kardexRef,
         stripUndefinedDeep({

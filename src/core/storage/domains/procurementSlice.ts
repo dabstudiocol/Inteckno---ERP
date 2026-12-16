@@ -371,7 +371,8 @@ export function createProcurementActions(deps: ErpSliceDeps) {
       return;
     }
 
-    if (targetPo.createdByUserId && currentUser.id === targetPo.createdByUserId) {
+    const isAdminOrGerencia = currentUser.role === 'gerente_general' || currentUser.role === 'admin_sistemas';
+    if (!isAdminOrGerencia && targetPo.createdByUserId && currentUser.id === targetPo.createdByUserId) {
       deps.notify('urgent', 'Segregación de Funciones (SoD)', 'El usuario que creó la Orden de Compra no puede auto-aprobarla.');
       return;
     }

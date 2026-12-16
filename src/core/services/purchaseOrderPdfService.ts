@@ -32,13 +32,18 @@ export function openPurchaseOrderSupplierPdf(
   }, 0);
 
   const ivaRate = (po as any).hasIva === false ? 0 : ((po as any).ivaRate ?? 19);
-  const ivaAmount = (po as any).ivaAmount ?? (subtotal * (ivaRate / 100));
-  const discountAmount = (po as any).discountAmount ?? 0;
-  const retentionAmount = (po as any).retentionAmount ?? 0;
-  const grandTotal = subtotal + ivaAmount - discountAmount - retentionAmount;
+  const discountRaw = (po as any).discountAmount ?? 0;
+  const discountAmount =
+    (po as any).discountMode === 'percent' ? Math.round(subtotal * (discountRaw / 100)) : discountRaw;
+  const subtotalAfterDiscount = Math.max(0, subtotal - discountAmount);
+  const ivaAmount = (po as any).ivaAmount ?? Math.round(subtotalAfterDiscount * (ivaRate / 100));
+  const retentionRaw = (po as any).retentionAmount ?? 0;
+  const retentionAmount =
+    (po as any).retentionMode === 'percent' ? Math.round(subtotalAfterDiscount * (retentionRaw / 100)) : retentionRaw;
+  const grandTotal = Math.max(0, subtotalAfterDiscount + ivaAmount - retentionAmount);
 
   const deliveryAddress = (po as any).deliveryAddress || 'Calle 31 # 65F - 71 - Belén Malibu';
-  const authorizedBy = (po as any).authorizedBy || po.buyerName || 'CLEMENCIA GARCIA';
+  const authorizedBy = (po as any).authorizedBy || po.approvedBy || 'Pendiente de Aprobación';
   const observations =
     ((po as any).notes || '').replace(/\[EXCEPCIÓN GERENCIA PRESUPUESTO:[^\]]*\]/g, '').trim() ||
     'TODA FACTURA DEBE LLEVAR RELACIONADO EL NUMERO DE OC';
