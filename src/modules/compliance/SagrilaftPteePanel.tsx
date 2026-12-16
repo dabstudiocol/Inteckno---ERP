@@ -349,7 +349,7 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
       </div>
 
       {showForm && (
-        <form onSubmit={handleCreateRecord} className="space-y-4 rounded-xl   bg-[#161920] p-4">
+        <form onSubmit={handleCreateRecord} className="space-y-4 rounded-2xl bg-[#161920] p-4">
           <div className="space-y-0.5">
             <h4 className="text-xs font-bold uppercase tracking-wider text-[#38BDF8]">
               1. Identificación y Perfil de Riesgo
@@ -443,7 +443,7 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
             </div>
           </div>
 
-          <div className="rounded-lg   bg-[#1E222B] p-3 space-y-2">
+          <div className="rounded-xl bg-[#1E222B] p-3 space-y-2">
             <div className="space-y-0.5">
               <p className="text-xs font-bold uppercase tracking-wider text-[#38BDF8]">
                 2. Beneficiarios Finales (Participación ≥ 5% o Control Efectivo) ({owners.length})
@@ -534,7 +534,7 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
             )}
           </div>
 
-          <div className="rounded-lg bg-[#1E222B] p-3 space-y-2">
+          <div className="rounded-xl bg-[#1E222B] p-3 space-y-2">
             <div className="space-y-0.5">
               <p className="text-xs font-bold uppercase tracking-wider text-[#38BDF8]">
                 3. Bloque PTEE (Prevención de Corrupción y Soborno)
@@ -587,7 +587,7 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
             )}
           </div>
 
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 rounded-lg bg-[#1E222B] p-3">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 rounded-xl bg-[#1E222B] p-3">
             <div className="md:col-span-2 space-y-0.5">
               <p className="text-xs font-bold uppercase tracking-wider text-[#38BDF8]">
                 4. Soportes Documentales y Consulta en Listas Restrictivas
@@ -714,7 +714,7 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
             <button type="button" onClick={() => setShowForm(false)} className="rounded-lg   bg-[#1E222B] px-3 py-1.5 text-xs font-semibold text-[#94A3B8]">
               Cancelar
             </button>
-            <button type="submit" className="rounded-lg bg-[#0B1E38] px-4 py-1.5 text-xs font-bold text-white">
+            <button type="submit" className="rounded-lg bg-[#0284C7] hover:bg-[#0284C7]/90 px-4 py-2 text-xs font-bold text-white cursor-pointer">
               Radicar Debida Diligencia
             </button>
           </div>

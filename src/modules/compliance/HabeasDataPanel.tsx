@@ -559,8 +559,8 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
         <button
           type="button"
           onClick={() => setSubTab('consents')}
-          className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-            subTab === 'consents' ? 'bg-[#0B1E38] text-white' : 'bg-[#262B38] text-[#94A3B8] hover:bg-[#323846]'
+          className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition cursor-pointer ${
+            subTab === 'consents' ? 'bg-[#0284C7] text-white' : 'bg-[#262B38] text-[#94A3B8] hover:bg-[#323846]'
           }`}
         >
           <FileCheck2 className="h-3.5 w-3.5" />
@@ -569,8 +569,8 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
         <button
           type="button"
           onClick={() => setSubTab('arco')}
-          className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-            subTab === 'arco' ? 'bg-[#0B1E38] text-white' : 'bg-[#262B38] text-[#94A3B8] hover:bg-[#323846]'
+          className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition cursor-pointer ${
+            subTab === 'arco' ? 'bg-[#0284C7] text-white' : 'bg-[#262B38] text-[#94A3B8] hover:bg-[#323846]'
           }`}
         >
           <Clock className="h-3.5 w-3.5" />
@@ -579,8 +579,8 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
         <button
           type="button"
           onClick={() => setSubTab('incidents')}
-          className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-            subTab === 'incidents' ? 'bg-[#0B1E38] text-white' : 'bg-[#262B38] text-[#94A3B8] hover:bg-[#323846]'
+          className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition cursor-pointer ${
+            subTab === 'incidents' ? 'bg-[#0284C7] text-white' : 'bg-[#262B38] text-[#94A3B8] hover:bg-[#323846]'
           }`}
         >
           <AlertTriangle className="h-3.5 w-3.5" />
@@ -1330,7 +1330,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
           </div>
 
           {showIncidentForm && (
-            <form noValidate onSubmit={handleSaveIncident} className="rounded-xl bg-[#161920] p-4 space-y-4">
+            <form noValidate onSubmit={handleSaveIncident} className="rounded-2xl bg-[#161920] p-4 space-y-4">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-[#F8FAFC]">
                   {editingIncidentId ? `Editar Incidente ${editingIncidentId}` : 'Nuevo Registro de Incidente'}
@@ -1607,7 +1607,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                 <button type="button" onClick={() => setShowIncidentForm(false)} className="rounded-lg bg-[#262B38] px-3 py-1.5 text-xs font-semibold text-[#94A3B8]">
                   Cancelar
                 </button>
-                <button type="button" onClick={() => handleSaveIncident()} disabled={incSaving} className="rounded-lg bg-[#0B1E38] disabled:opacity-50 px-4 py-1.5 text-xs font-bold text-white cursor-pointer">
+                <button type="button" onClick={() => handleSaveIncident()} disabled={incSaving} className="rounded-lg bg-[#0284C7] hover:bg-[#0284C7]/90 disabled:opacity-50 px-4 py-2 text-xs font-bold text-white cursor-pointer">
                   {incSaving ? 'Guardando...' : 'Guardar Incidente'}
                 </button>
               </div>

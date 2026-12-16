@@ -71,13 +71,13 @@ export const ComplianceModule: React.FC = () => {
       </div>
 
       <div className="rounded-2xl   bg-[#1E222B] p-4 shadow-sm md:p-6">
-        <div className="mb-5 flex flex-wrap gap-2 -b  pb-3">
+        <div className="mb-5 flex flex-wrap gap-2 pb-3">
           <button
             type="button"
             onClick={() => setActiveTab('habeas-data')}
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition ${
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition cursor-pointer ${
               activeTab === 'habeas-data'
-                ? 'bg-[#0B1E38] text-white'
+                ? 'bg-[#0284C7] text-white'
                 : 'bg-[#262B38] text-[#94A3B8] hover:bg-[#323846]'
             }`}
           >
@@ -87,9 +87,9 @@ export const ComplianceModule: React.FC = () => {
           <button
             type="button"
             onClick={() => setActiveTab('sagrilaft')}
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition ${
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition cursor-pointer ${
               activeTab === 'sagrilaft'
-                ? 'bg-[#0B1E38] text-white'
+                ? 'bg-[#0284C7] text-white'
                 : 'bg-[#262B38] text-[#94A3B8] hover:bg-[#323846]'
             }`}
           >
