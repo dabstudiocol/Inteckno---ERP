@@ -320,7 +320,8 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
             <div>
               <CreatableSelect
                 label="Concepto Oficial"
-                value={conceptoOficial}
+                value={canApproveOrReject ? conceptoOficial : 'En Revisión'}
+                disabled={!canApproveOrReject}
                 onChange={(val) => setConceptoOficial((val || 'Aprobado') as 'Aprobado' | 'En Monitoreo' | 'Rechazado')}
                 options={['Aprobado', 'En Monitoreo', 'Rechazado']}
                 allowCustomText={false}
@@ -328,12 +329,16 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Evidencia Listas / Origen Fondos (PDF/Img)</label>
+              <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Vigencia Calculada</label>
               <input
-                type="file"
-                accept=".pdf,image/*"
-                onChange={(e) => setSagrilaftFile(e.target.files?.[0] || null)}
-                className="w-full rounded-lg bg-[#1E222B] px-2 py-1.5 text-xs text-[#F8FAFC] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-[#0284C7] file:text-white file:font-bold cursor-pointer"
+                type="text"
+                readOnly
+                value={(() => {
+                  const d = new Date();
+                  d.setFullYear(d.getFullYear() + (nivelRiesgo === 'Alto' ? 1 : 2));
+                  return d.toISOString().slice(0, 10);
+                })()}
+                className="w-full rounded-lg bg-[#1E222B] px-3 py-2 text-xs font-mono text-[#38BDF8] cursor-default"
               />
             </div>
           </div>
@@ -404,7 +409,14 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
                 <input
                   type="checkbox"
                   checked={conflictoInteres}
-                  onChange={(e) => setConflictoInteres(e.target.checked)}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setConflictoInteres(checked);
+                    if (checked) {
+                      setNivelRiesgo('Alto');
+                      setTipoDebidaDiligencia('intensificada');
+                    }
+                  }}
                 />
                 ¿Existe conflicto de interés con empleados/directivos?
               </label>
@@ -412,17 +424,25 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
                 <input
                   type="checkbox"
                   checked={esIntermediarioEstado}
-                  onChange={(e) => setEsIntermediarioEstado(e.target.checked)}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setEsIntermediarioEstado(checked);
+                    if (checked) {
+                      setNivelRiesgo('Alto');
+                      setTipoDebidaDiligencia('intensificada');
+                    }
+                  }}
                 />
                 ¿Actúa como intermediario ante entidades públicas o en licitaciones?
               </label>
             </div>
-            {conflictoInteres && (
+            {(conflictoInteres || esIntermediarioEstado) && (
               <input
                 type="text"
+                required
                 value={detalleConflictoInteres}
                 onChange={(e) => setDetalleConflictoInteres(e.target.value)}
-                placeholder="Detalle del conflicto de interés..."
+                placeholder="Detalle obligatorio del conflicto de interés o intermediación..."
                 className="w-full rounded bg-[#262B38] text-[#F8FAFC] px-2.5 py-1.5 text-xs"
               />
             )}
