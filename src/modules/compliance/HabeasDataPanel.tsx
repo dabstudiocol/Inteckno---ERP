@@ -42,6 +42,11 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
   const [showArcoForm, setShowArcoForm] = useState(false);
   const [arcoType, setArcoType] = useState<ArcoRequestType>('consulta');
   const [derechoEspecifico, setDerechoEspecifico] = useState<'Acceso' | 'Rectificación' | 'Cancelación' | 'Oposición'>('Acceso');
+  const [calidadSolicitante, setCalidadSolicitante] = useState<
+    'Titular de los datos' | 'Apoderado / Representante' | 'Causahabiente (Heredero)'
+  >('Titular de los datos');
+  const [arcoReceivedDate, setArcoReceivedDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [canalEntrada, setCanalEntrada] = useState('Correo electrónico');
   const [requesterName, setRequesterName] = useState('');
   const [requesterDocument, setRequesterDocument] = useState('');
   const [requesterEmail, setRequesterEmail] = useState('');
@@ -219,7 +224,9 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
       return;
     }
     try {
-      const now = new Date().toISOString();
+      const receivedAt = arcoReceivedDate
+        ? new Date(`${arcoReceivedDate}T12:00:00`).toISOString()
+        : new Date().toISOString();
       const id = `ARCO-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
       let urlArchivo = '';
       let storagePath = '';
@@ -232,12 +239,14 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
         id,
         requestType: arcoType,
         derechoEspecifico,
+        calidadSolicitante,
+        canalEntrada,
         requesterName: requesterName.trim(),
         requesterDocument: requesterDocument.trim(),
         requesterEmail: requesterEmail.trim(),
         description: arcoDesc.trim(),
-        receivedAt: now,
-        legalDeadlineAt: calculateArcoDeadline(now, arcoType),
+        receivedAt,
+        legalDeadlineAt: calculateArcoDeadline(receivedAt, arcoType),
         status: 'radicada',
         ...(matchedModules.length > 0 ? { titularEncontradoEn: matchedModules } : {}),
         ...(urlArchivo ? { urlArchivo, storagePath } : {}),
@@ -633,7 +642,23 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                   type="text"
                   required
                   value={requesterDocument}
-                  onChange={(e) => setRequesterDocument(e.target.value)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setRequesterDocument(val);
+                    const norm = val.trim().toLowerCase();
+                    if (!norm) return;
+                    const p: any = partners.find((x: any) => String(x.taxId || x.documentId || '').trim().toLowerCase() === norm);
+                    if (p) {
+                      if (!requesterName.trim()) setRequesterName(p.name || p.companyName || '');
+                      if (!requesterEmail.trim() && p.email) setRequesterEmail(p.email);
+                      return;
+                    }
+                    const emp: any = employees.find((x: any) => String(x.nationalId || x.cedula || x.documentId || '').trim().toLowerCase() === norm);
+                    if (emp) {
+                      if (!requesterName.trim()) setRequesterName(emp.name || emp.fullName || '');
+                      if (!requesterEmail.trim() && emp.email) setRequesterEmail(emp.email);
+                    }
+                  }}
                   placeholder="Cédula o NIT"
                   className="w-full rounded-lg   bg-[#1E222B] px-3 py-2 text-xs text-[#F8FAFC]"
                 />
@@ -649,6 +674,46 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                   className="w-full rounded-lg   bg-[#1E222B] px-3 py-2 text-xs text-[#F8FAFC]"
                 />
               </div>
+              <div>
+                <CreatableSelect
+                  label="Calidad del Solicitante"
+                  value={calidadSolicitante}
+                  onChange={(val) => {
+                    if (
+                      val === 'Titular de los datos' ||
+                      val === 'Apoderado / Representante' ||
+                      val === 'Causahabiente (Heredero)'
+                    ) {
+                      setCalidadSolicitante(val);
+                    }
+                  }}
+                  options={[
+                    'Titular de los datos',
+                    'Apoderado / Representante',
+                    'Causahabiente (Heredero)',
+                  ]}
+                  allowCustomText={false}
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Fecha de Recepción</label>
+                <input
+                  type="date"
+                  required
+                  value={arcoReceivedDate}
+                  onChange={(e) => setArcoReceivedDate(e.target.value)}
+                  className="w-full rounded-lg bg-[#1E222B] px-3 py-2 text-xs text-[#F8FAFC]"
+                />
+              </div>
+              <div>
+                <CreatableSelect
+                  label="Canal de Entrada"
+                  value={canalEntrada}
+                  onChange={setCanalEntrada}
+                  options={['Correo electrónico', 'Portal Web', 'Físico / Ventanilla', 'Llamada']}
+                  allowCustomText={false}
+                />
+              </div>
               <div className="md:col-span-2">
                 <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Detalle de la Solicitud</label>
                 <textarea
@@ -662,8 +727,8 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
               </div>
               {matchedModules.length > 0 && (
                 <div className="md:col-span-2 space-y-2">
-                  <div className="inline-flex items-center gap-1.5 rounded-lg bg-[#0284C7]/20 px-2.5 py-1 text-[11px] font-bold text-[#38BDF8]">
-                    <span>Encontrado en: {matchedModules.join(' · ')}</span>
+                  <div className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/20 px-2.5 py-1 text-[11px] font-bold text-emerald-300">
+                    <span>✓ Titular encontrado en: {matchedModules.join(' · ')}</span>
                   </div>
                   {arcoType === 'supresion' && (
                     <div className="flex items-start gap-2 rounded-lg bg-amber-500/20 px-3 py-2 text-xs font-semibold text-amber-300">
@@ -673,8 +738,14 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                   )}
                 </div>
               )}
+              {arcoType !== 'consulta' && (
+                <div className="md:col-span-2 flex items-start gap-2 rounded-lg bg-amber-500/20 px-3 py-2 text-xs font-semibold text-amber-300">
+                  <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+                  <span>Al radicar este reclamo, el sistema marcará al titular como 'Reclamo en trámite' (plazo máximo legal: 2 días hábiles).</span>
+                </div>
+              )}
               <div className="md:col-span-2">
-                <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Soporte / Respuesta ARCO (PDF/Imagen)</label>
+                <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Soporte de la Solicitud / Identidad (PDF/Imagen)</label>
                 <input
                   type="file"
                   accept=".pdf,image/*"

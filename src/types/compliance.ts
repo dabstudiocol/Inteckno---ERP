@@ -47,6 +47,8 @@ export interface ArcoRequestRecord {
   fechaProrroga?: string;
   notificadoProrrogaAt?: string;
   sentidoRespuesta?: 'Accedida / Procedente' | 'Parcial' | 'Negada por deber legal / contractual';
+  calidadSolicitante?: 'Titular de los datos' | 'Apoderado / Representante' | 'Causahabiente (Heredero)';
+  canalEntrada?: string;
   urlArchivo?: string;
   storagePath?: string;
   derechoEspecifico?: 'Acceso' | 'Rectificación' | 'Cancelación' | 'Oposición';
