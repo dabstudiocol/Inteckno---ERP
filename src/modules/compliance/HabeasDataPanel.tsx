@@ -166,6 +166,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
   const [incFechaNotifTitulares, setIncFechaNotifTitulares] = useState(() => new Date().toISOString().slice(0, 10));
   const [incTiposDatos, setIncTiposDatos] = useState<string[]>([]);
   const [incDraftId, setIncDraftId] = useState(() => `INC-${crypto.randomUUID().slice(0, 8).toUpperCase()}`);
+  const [incSaving, setIncSaving] = useState(false);
   const [incSeverity, setIncSeverity] = useState<IncidentSeverity>('media');
   const [incAffected, setIncAffected] = useState(0);
   const [incDesc, setIncDesc] = useState('');
@@ -365,9 +366,13 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
       notify('warning', 'Radicado SIC requerido', 'Para marcar como Notificado / Cerrado ante SIC debes ingresar el Radicado SIC.');
       return;
     }
+    setIncSaving(true);
     try {
       const now = new Date().toISOString();
-      const detIso = incFechaDeteccion ? new Date(incFechaDeteccion).toISOString() : now;
+      const detDate = incFechaDeteccion ? new Date(incFechaDeteccion) : null;
+      const detIso = detDate && !Number.isNaN(detDate.getTime()) ? detDate.toISOString() : now;
+      const ocDate = incFechaOcurrencia ? new Date(incFechaOcurrencia) : null;
+      const ocIso = ocDate && !Number.isNaN(ocDate.getTime()) ? ocDate.toISOString() : detIso;
       const id = incDraftId;
       let urlArchivo = '';
       let storagePath = '';
@@ -381,7 +386,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
         id,
         title: incTitle.trim(),
         detectedAt: detIso,
-        fechaOcurrencia: incFechaOcurrencia ? new Date(incFechaOcurrencia).toISOString() : detIso,
+        fechaOcurrencia: ocIso,
         fechaDeteccion: detIso,
         baseDatosAfectada: incBaseDatos,
         tipoIncidente: incTipo,
@@ -424,6 +429,8 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
       notify('success', 'Incidente Registrado', 'Bitácora de incidentes SIC actualizada.');
     } catch (err: any) {
       notify('urgent', 'Error al guardar incidente', err?.message || 'Error inesperado.');
+    } finally {
+      setIncSaving(false);
     }
   };
 
@@ -1540,8 +1547,8 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                 <button type="button" onClick={() => setShowIncidentForm(false)} className="rounded-lg bg-[#262B38] px-3 py-1.5 text-xs font-semibold text-[#94A3B8]">
                   Cancelar
                 </button>
-                <button type="submit" className="rounded-lg bg-[#0B1E38] px-4 py-1.5 text-xs font-bold text-white">
-                  Guardar Incidente
+                <button type="submit" disabled={incSaving} className="rounded-lg bg-[#0B1E38] disabled:opacity-50 px-4 py-1.5 text-xs font-bold text-white cursor-pointer">
+                  {incSaving ? 'Guardando...' : 'Guardar Incidente'}
                 </button>
               </div>
             </form>
