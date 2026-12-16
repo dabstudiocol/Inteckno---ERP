@@ -19,7 +19,7 @@ export interface PrivacyConsentRecord {
   versionPolitica?: string;
   datosSensibles?: boolean;
   finalidades?: string[];
-  estado?: 'vigente' | 'revocada_parcial' | 'revocada_total' | 'en_tramite_arco' | 'suprimida';
+  estado?: 'vigente' | 'revocada_parcial' | 'revocada_total' | 'en_tramite_arco' | 'suprimida' | 'sustituida';
   registradoPor?: string;
   revocadoPor?: string;
   revocadoAt?: string;

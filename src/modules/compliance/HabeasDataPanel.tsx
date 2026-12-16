@@ -200,6 +200,21 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
         ...(urlArchivo ? { urlArchivo, storagePath } : {}),
         recordedBy: currentUser.name,
       };
+      const prevVigentes = consents.filter(
+        (c) =>
+          c.subjectDocument.trim().toLowerCase() === subjectDocument.trim().toLowerCase() &&
+          (c.baseDatosRnbd || 'BD Clientes / CRM') === baseDatosRnbd &&
+          (c.estado === 'vigente' || (!c.estado && c.granted !== false))
+      );
+      for (const old of prevVigentes) {
+        await saveGranularRecord(
+          COLECCIONES_V3.autorizacionesHabeasData,
+          { ...old, estado: 'sustituida', granted: false },
+          currentUser.name,
+          'consent_superseded',
+          currentUser.id
+        );
+      }
       await saveGranularRecord(COLECCIONES_V3.autorizacionesHabeasData, record, currentUser.name, 'consent_recorded', currentUser.id);
       setSubjectName('');
       setSubjectDocument('');
@@ -639,7 +654,8 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                 </thead>
                 <tbody className="divide-y divide-[#262B38]">
                   {consents.map((c) => {
-                    const isRevoked = c.estado === 'revocada_total' || c.estado === 'revocada_parcial' || c.granted === false;
+                    const isSustituida = c.estado === 'sustituida';
+                    const isRevoked = !isSustituida && (c.estado === 'revocada_total' || c.estado === 'revocada_parcial' || c.granted === false);
                     return (
                     <tr key={c.id} className="hover:bg-[#161920]">
                       <td className="px-3 py-2.5 text-[#F8FAFC]">
@@ -660,8 +676,16 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                         <div className="text-[10px]">{c.versionPolitica || 'Política v2.1'}</div>
                       </td>
                       <td className="px-3 py-2.5">
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${isRevoked ? 'bg-rose-500/20 text-rose-300' : 'bg-emerald-500/20 text-emerald-300'}`}>
-                          {isRevoked ? 'Revocada' : 'Vigente'}
+                        <span
+                          className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                            isSustituida
+                              ? 'bg-[#262B38] text-[#94A3B8]'
+                              : isRevoked
+                              ? 'bg-rose-500/20 text-rose-300'
+                              : 'bg-emerald-500/20 text-emerald-300'
+                          }`}
+                        >
+                          {isSustituida ? 'Sustituida / Histórica' : isRevoked ? 'Revocada' : 'Vigente'}
                         </span>
                       </td>
                       <td className="px-3 py-2.5 whitespace-nowrap">
@@ -671,7 +695,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                               Ver Prueba
                             </a>
                           )}
-                          {!isRevoked && (
+                          {!isRevoked && !isSustituida && (
                             <button
                               type="button"
                               onClick={() => handleRevokeConsent(c)}
@@ -1403,11 +1427,14 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
             <div className="space-y-1.5 text-[#94A3B8] bg-[#161920] p-3 rounded-xl">
               <p><strong className="text-[#F8FAFC]">Titular:</strong> {consentLogTarget.subjectName} ({consentLogTarget.subjectDocument})</p>
               <p><strong className="text-[#F8FAFC]">Registrado por:</strong> {consentLogTarget.registradoPor || consentLogTarget.recordedBy}</p>
-              <p><strong className="text-[#F8FAFC]">Fecha registro:</strong> {consentLogTarget.grantedAt?.slice(0, 19).replace('T', ' ')}</p>
-              {(consentLogTarget.revocadoPor || consentLogTarget.revokedAt) && (
+              <p><strong className="text-[#F8FAFC]">Fecha registro:</strong> {consentLogTarget.grantedAt ? `${new Date(consentLogTarget.grantedAt).toLocaleString('es-CO', { timeZone: 'America/Bogota' })} COT` : '—'}</p>
+              {(consentLogTarget.estado === 'revocada_total' ||
+                consentLogTarget.estado === 'revocada_parcial' ||
+                consentLogTarget.revocadoPor ||
+                consentLogTarget.revokedAt) && (
                 <>
                   <p><strong className="text-rose-300">Revocado por:</strong> {consentLogTarget.revocadoPor || 'Sistema'}</p>
-                  <p><strong className="text-rose-300">Fecha revocación:</strong> {(consentLogTarget.revocadoAt || consentLogTarget.revokedAt || '').slice(0, 19).replace('T', ' ')}</p>
+                  <p><strong className="text-rose-300">Fecha revocatoria:</strong> {(consentLogTarget.revocadoAt || consentLogTarget.revokedAt) ? `${new Date(consentLogTarget.revocadoAt || consentLogTarget.revokedAt || '').toLocaleString('es-CO', { timeZone: 'America/Bogota' })} COT` : '—'}</p>
                 </>
               )}
             </div>
