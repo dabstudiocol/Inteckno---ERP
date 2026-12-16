@@ -452,43 +452,58 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
                 Registra las personas naturales con 5 % o más de participación. Si algún beneficiario es PEP o extranjero, el riesgo sube automáticamente a Alto.
               </p>
             </div>
-            <div className="grid grid-cols-1 gap-2 md:grid-cols-6">
-              <input
-                type="text"
-                value={ownerName}
-                onChange={(e) => setOwnerName(e.target.value)}
-                placeholder="Nombre completo"
-                className="rounded bg-[#262B38] text-[#F8FAFC] px-2.5 py-1.5 text-xs"
-              />
-              <CreatableSelect
-                value={ownerIdType}
-                onChange={setOwnerIdType}
-                options={['CC', 'CE', 'Pasaporte']}
-                allowCustomText={false}
-              />
-              <input
-                type="text"
-                value={ownerIdNumber}
-                onChange={(e) => setOwnerIdNumber(e.target.value)}
-                placeholder="Documento"
-                className="rounded bg-[#262B38] text-[#F8FAFC] px-2.5 py-1.5 text-xs"
-              />
-              <input
-                type="text"
-                value={ownerCountry}
-                onChange={(e) => setOwnerCountry(e.target.value)}
-                placeholder="País / Jurisdicción"
-                className="rounded bg-[#262B38] text-[#F8FAFC] px-2.5 py-1.5 text-xs"
-              />
-              <input
-                type="number"
-                min={0}
-                max={100}
-                value={ownerPct || ''}
-                onChange={(e) => setOwnerPct(Number(e.target.value))}
-                placeholder="% Participación"
-                className="rounded bg-[#262B38] text-[#F8FAFC] px-2.5 py-1.5 text-xs"
-              />
+            <div className="grid grid-cols-1 gap-2 md:grid-cols-6 items-end">
+              <div>
+                <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Nombre del Beneficiario</label>
+                <input
+                  type="text"
+                  value={ownerName}
+                  onChange={(e) => setOwnerName(e.target.value)}
+                  placeholder="Nombre completo"
+                  className="w-full rounded bg-[#262B38] text-[#F8FAFC] px-2.5 py-1.5 text-xs"
+                />
+              </div>
+              <div>
+                <CreatableSelect
+                  label="Tipo Doc."
+                  value={ownerIdType}
+                  onChange={setOwnerIdType}
+                  options={['CC', 'CE', 'Pasaporte']}
+                  allowCustomText={false}
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Número de Documento</label>
+                <input
+                  type="text"
+                  value={ownerIdNumber}
+                  onChange={(e) => setOwnerIdNumber(e.target.value)}
+                  placeholder="Documento"
+                  className="w-full rounded bg-[#262B38] text-[#F8FAFC] px-2.5 py-1.5 text-xs"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-[#94A3B8]">País / Jurisdicción</label>
+                <input
+                  type="text"
+                  value={ownerCountry}
+                  onChange={(e) => setOwnerCountry(e.target.value)}
+                  placeholder="País / Jurisdicción"
+                  className="w-full rounded bg-[#262B38] text-[#F8FAFC] px-2.5 py-1.5 text-xs"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-[#94A3B8]">% Participación</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={ownerPct || ''}
+                  onChange={(e) => setOwnerPct(Number(e.target.value))}
+                  placeholder="% Participación"
+                  className="w-full rounded bg-[#262B38] text-[#F8FAFC] px-2.5 py-1.5 text-xs"
+                />
+              </div>
               <div className="flex items-center justify-between gap-2">
                 <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#94A3B8]">
                   <input
