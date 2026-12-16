@@ -79,7 +79,10 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
 
   const handleCreateRecord = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!entityName.trim() || !entityDocument.trim()) return;
+    if (!entityName.trim() || !entityDocument.trim()) {
+      notify('warning', 'Campos requeridos', 'Selecciona o ingresa la Contraparte y su NIT/Documento.');
+      return;
+    }
     try {
       const screeningChecks = await screeningProvider.runScreening({
         entityName: entityName.trim(),

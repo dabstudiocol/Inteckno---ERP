@@ -135,7 +135,10 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
 
   const handleSaveConsent = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!subjectName.trim() || !subjectDocument.trim() || !purpose.trim()) return;
+    if (!subjectName.trim() || !subjectDocument.trim() || !purpose.trim()) {
+      notify('warning', 'Campos requeridos', 'Completa el nombre, documento y finalidad del titular.');
+      return;
+    }
     try {
       const id = `CONS-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
       const record: PrivacyConsentRecord = {
@@ -164,7 +167,10 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
 
   const handleCreateArco = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!requesterName.trim() || !requesterDocument.trim() || !arcoDesc.trim()) return;
+    if (!requesterName.trim() || !requesterDocument.trim() || !arcoDesc.trim()) {
+      notify('warning', 'Campos requeridos', 'Completa el nombre, documento y detalle de la solicitud ARCO.');
+      return;
+    }
     try {
       const now = new Date().toISOString();
       const id = `ARCO-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
@@ -216,7 +222,10 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
 
   const handleSaveIncident = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!incTitle.trim() || !incDesc.trim()) return;
+    if (!incTitle.trim() || !incDesc.trim()) {
+      notify('warning', 'Campos requeridos', 'Completa el título y descripción del incidente.');
+      return;
+    }
     try {
       const now = new Date().toISOString();
       const id = `INC-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
