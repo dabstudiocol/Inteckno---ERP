@@ -350,6 +350,14 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
 
       {showForm && (
         <form onSubmit={handleCreateRecord} className="space-y-4 rounded-xl   bg-[#161920] p-4">
+          <div className="space-y-0.5">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-[#38BDF8]">
+              1. Identificación y Perfil de Riesgo
+            </h4>
+            <p className="text-[11px] text-[#94A3B8]">
+              Selecciona la contraparte (cliente, proveedor o contratista). El sistema calcula la vigencia automáticamente (1 año si es Riesgo Alto, 2 años si es Bajo/Medio).
+            </p>
+          </div>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
             <div>
               <CreatableSelect
@@ -436,7 +444,14 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
           </div>
 
           <div className="rounded-lg   bg-[#1E222B] p-3 space-y-2">
-            <p className="text-xs font-bold text-[#F8FAFC]">Beneficiarios Finales ({owners.length})</p>
+            <div className="space-y-0.5">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#38BDF8]">
+                2. Beneficiarios Finales (Participación ≥ 5% o Control Efectivo) ({owners.length})
+              </p>
+              <p className="text-[11px] text-[#94A3B8]">
+                Registra las personas naturales con 5 % o más de participación. Si algún beneficiario es PEP o extranjero, el riesgo sube automáticamente a Alto.
+              </p>
+            </div>
             <div className="grid grid-cols-1 gap-2 md:grid-cols-6">
               <input
                 type="text"
@@ -505,7 +520,14 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
           </div>
 
           <div className="rounded-lg bg-[#1E222B] p-3 space-y-2">
-            <p className="text-xs font-bold text-[#F8FAFC]">Bloque PTEE (Corrupción y Soborno)</p>
+            <div className="space-y-0.5">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#38BDF8]">
+                3. Bloque PTEE (Prevención de Corrupción y Soborno)
+              </p>
+              <p className="text-[11px] text-[#94A3B8]">
+                Declara si existen conflictos de interés con personal de Inteckno o si actúa como intermediario ante entidades públicas / licitaciones.
+              </p>
+            </div>
             <div className="flex flex-wrap gap-4">
               <label className="inline-flex items-center gap-2 text-xs text-[#F8FAFC] cursor-pointer">
                 <input
@@ -551,6 +573,14 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
           </div>
 
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 rounded-lg bg-[#1E222B] p-3">
+            <div className="md:col-span-2 space-y-0.5">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#38BDF8]">
+                4. Soportes Documentales y Consulta en Listas Restrictivas
+              </p>
+              <p className="text-[11px] text-[#94A3B8]">
+                Adjunta los soportes vigentes (PDF o imagen) y registra la fecha de verificación en listas vinculantes (OFAC, ONU, Procuraduría, Contraloría, Policía).
+              </p>
+            </div>
             <div>
               <div className="mb-1 flex items-center justify-between">
                 <label className="text-xs font-bold text-[#94A3B8]">RUT (PDF/Imagen)</label>
