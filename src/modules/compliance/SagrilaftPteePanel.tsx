@@ -470,6 +470,7 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
                   onChange={setOwnerIdType}
                   options={['CC', 'CE', 'Pasaporte']}
                   allowCustomText={false}
+                  inputClassName="rounded-lg h-[38px]"
                 />
               </div>
               <div>
@@ -609,7 +610,7 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
                 type="file"
                 accept=".pdf,image/*"
                 onChange={(e) => setRutFile(e.target.files?.[0] || null)}
-                className="w-full rounded-lg bg-[#262B38] px-2 py-1.5 text-xs text-[#F8FAFC] file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:bg-[#0284C7] file:text-white file:font-bold cursor-pointer"
+                className="w-full rounded-xl bg-[#262B38] p-1.5 text-xs text-[#F8FAFC] file:mr-2 file:py-1 file:px-2.5 file:rounded-md file:border-0 file:bg-[#0284C7] file:text-white file:font-bold cursor-pointer"
               />
             </div>
             <div>
@@ -625,7 +626,7 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
                 type="file"
                 accept=".pdf,image/*"
                 onChange={(e) => setCamaraFile(e.target.files?.[0] || null)}
-                className="w-full rounded-lg bg-[#262B38] px-2 py-1.5 text-xs text-[#F8FAFC] file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:bg-[#0284C7] file:text-white file:font-bold cursor-pointer"
+                className="w-full rounded-xl bg-[#262B38] p-1.5 text-xs text-[#F8FAFC] file:mr-2 file:py-1 file:px-2.5 file:rounded-md file:border-0 file:bg-[#0284C7] file:text-white file:font-bold cursor-pointer"
               />
             </div>
             <div>
@@ -641,7 +642,7 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
                 type="file"
                 accept=".pdf,image/*"
                 onChange={(e) => setListasFile(e.target.files?.[0] || null)}
-                className="w-full rounded-lg bg-[#262B38] px-2 py-1.5 text-xs text-[#F8FAFC] file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:bg-[#0284C7] file:text-white file:font-bold cursor-pointer"
+                className="w-full rounded-xl bg-[#262B38] p-1.5 text-xs text-[#F8FAFC] file:mr-2 file:py-1 file:px-2.5 file:rounded-md file:border-0 file:bg-[#0284C7] file:text-white file:font-bold cursor-pointer"
               />
             </div>
             <div>
@@ -657,7 +658,7 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
                 type="file"
                 accept=".pdf,image/*"
                 onChange={(e) => setOrigenFile(e.target.files?.[0] || null)}
-                className="w-full rounded-lg bg-[#262B38] px-2 py-1.5 text-xs text-[#F8FAFC] file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:bg-[#0284C7] file:text-white file:font-bold cursor-pointer"
+                className="w-full rounded-xl bg-[#262B38] p-1.5 text-xs text-[#F8FAFC] file:mr-2 file:py-1 file:px-2.5 file:rounded-md file:border-0 file:bg-[#0284C7] file:text-white file:font-bold cursor-pointer"
               />
             </div>
             <div className="rounded-lg bg-[#262B38]/60 p-3 space-y-2">

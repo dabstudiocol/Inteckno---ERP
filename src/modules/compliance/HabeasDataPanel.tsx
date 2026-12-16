@@ -788,7 +788,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                   type="file"
                   accept=".pdf,image/*"
                   onChange={(e) => setConsentFile(e.target.files?.[0] || null)}
-                  className="w-full rounded-lg bg-[#1E222B] px-2 py-1.5 text-xs text-[#F8FAFC] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-[#0284C7] file:text-white file:font-bold cursor-pointer"
+                  className="w-full rounded-xl bg-[#1E222B] p-1.5 text-xs text-[#F8FAFC] file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:bg-[#0284C7] file:text-white file:font-bold cursor-pointer"
                 />
               </div>
               <div className="flex justify-end gap-2 md:col-span-2">
@@ -1105,7 +1105,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                   type="file"
                   accept=".pdf,image/*"
                   onChange={(e) => setArcoFile(e.target.files?.[0] || null)}
-                  className="w-full rounded-lg bg-[#1E222B] px-2 py-1.5 text-xs text-[#F8FAFC] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-[#0284C7] file:text-white file:font-bold cursor-pointer"
+                  className="w-full rounded-xl bg-[#1E222B] p-1.5 text-xs text-[#F8FAFC] file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:bg-[#0284C7] file:text-white file:font-bold cursor-pointer"
                 />
               </div>
               <div className="flex justify-end gap-2 md:col-span-2">
@@ -1598,7 +1598,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                     type="file"
                     accept=".pdf,image/*"
                     onChange={(e) => setIncFile(e.target.files?.[0] || null)}
-                    className="w-full rounded-lg bg-[#262B38] px-2.5 py-2 text-xs text-[#F8FAFC] file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:bg-[#0284C7] file:text-white file:font-bold cursor-pointer"
+                    className="w-full rounded-xl bg-[#262B38] p-1.5 text-xs text-[#F8FAFC] file:mr-3 file:py-1 file:px-3 file:rounded-md file:border-0 file:bg-[#0284C7] file:text-white file:font-bold cursor-pointer"
                   />
                 </div>
               </div>
@@ -1813,7 +1813,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
               type="file"
               accept=".pdf,image/*"
               onChange={(e) => setResponseFile(e.target.files?.[0] || null)}
-              className="w-full rounded-lg bg-[#262B38] px-2 py-1.5 text-xs text-[#F8FAFC] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-[#0284C7] file:text-white file:font-bold cursor-pointer"
+              className="w-full rounded-xl bg-[#262B38] p-1.5 text-xs text-[#F8FAFC] file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:bg-[#0284C7] file:text-white file:font-bold cursor-pointer"
             />
             <div className="flex justify-end gap-2">
               <button type="button" onClick={() => setResponseTarget(null)} className="px-3 py-1.5 rounded-xl bg-[#262B38] text-[#94A3B8] text-xs font-bold cursor-pointer">
