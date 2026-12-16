@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ShieldCheck, Scale } from 'lucide-react';
 import { subscribeGranularCollection } from '../../core/services/bloqueB2Repositories';
+import { COLECCIONES_V3 } from '../../core/services/spanishSchemaV3';
 import { subscribeComplianceDueDiligenceShared } from '../../core/storage/slices/cloudGranularSync';
 import type {
   ArcoRequestRecord,
@@ -19,9 +20,9 @@ export const ComplianceModule: React.FC = () => {
   const [dueDiligence, setDueDiligence] = useState<DueDiligenceRecord[]>([]);
 
   useEffect(() => {
-    const unsubConsents = subscribeGranularCollection<PrivacyConsentRecord>('privacy_consents', setConsents);
-    const unsubArco = subscribeGranularCollection<ArcoRequestRecord>('arco_requests', setArcoRequests);
-    const unsubInc = subscribeGranularCollection<PrivacyIncidentRecord>('privacy_incidents', setIncidents);
+    const unsubConsents = subscribeGranularCollection<PrivacyConsentRecord>(COLECCIONES_V3.autorizacionesHabeasData, setConsents);
+    const unsubArco = subscribeGranularCollection<ArcoRequestRecord>(COLECCIONES_V3.solicitudesArco, setArcoRequests);
+    const unsubInc = subscribeGranularCollection<PrivacyIncidentRecord>(COLECCIONES_V3.incidentesPrivacidad, setIncidents);
     const unsubDd = subscribeComplianceDueDiligenceShared(setDueDiligence);
     return () => {
       unsubConsents();

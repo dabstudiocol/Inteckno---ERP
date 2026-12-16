@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { CreatableSelect } from '../../components/common/CreatableSelect';
 import { FileCheck2, Clock, AlertTriangle, Plus, CheckCircle2 } from 'lucide-react';
 import { saveGranularRecord, uploadInventoryDocument } from '../../core/services/bloqueB2Repositories';
+import { COLECCIONES_V3 } from '../../core/services/spanishSchemaV3';
 import { calculateArcoDeadline } from '../../core/services/complianceGateService';
 import { useErp } from '../../core/storage/erpStore';
 import type {
@@ -73,7 +74,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
         grantedAt: new Date().toISOString(),
         recordedBy: currentUser.name,
       };
-      await saveGranularRecord('privacy_consents', record, currentUser.name, 'consent_recorded', currentUser.id);
+      await saveGranularRecord(COLECCIONES_V3.autorizacionesHabeasData, record, currentUser.name, 'consent_recorded', currentUser.id);
       setSubjectName('');
       setSubjectDocument('');
       setSubjectEmail('');
@@ -111,7 +112,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
         ...(urlArchivo ? { urlArchivo, storagePath } : {}),
         assignedTo: currentUser.name,
       };
-      await saveGranularRecord('arco_requests', record, currentUser.name, 'arco_created', currentUser.id);
+      await saveGranularRecord(COLECCIONES_V3.solicitudesArco, record, currentUser.name, 'arco_created', currentUser.id);
       setRequesterName('');
       setRequesterDocument('');
       setRequesterEmail('');
@@ -130,7 +131,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
         status: nextStatus,
         respondedAt: nextStatus === 'respondida' ? new Date().toISOString() : req.respondedAt,
       };
-      await saveGranularRecord('arco_requests', updated, currentUser.name, 'arco_status_updated', currentUser.id);
+      await saveGranularRecord(COLECCIONES_V3.solicitudesArco, updated, currentUser.name, 'arco_status_updated', currentUser.id);
       notify('success', 'Estado ARCO Actualizado', `Solicitud ${req.id} marcada como ${nextStatus}.`);
     } catch (err: any) {
       notify('urgent', 'Error Actualizando ARCO', err?.message || 'Error inesperado.');
@@ -157,7 +158,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
         status: incReportedSic ? 'notificado_sic' : 'abierto',
         reportedBy: currentUser.name,
       };
-      await saveGranularRecord('privacy_incidents', record, currentUser.name, 'privacy_incident_logged', currentUser.id);
+      await saveGranularRecord(COLECCIONES_V3.incidentesPrivacidad, record, currentUser.name, 'privacy_incident_logged', currentUser.id);
       setIncTitle('');
       setIncAffected(0);
       setIncDesc('');
@@ -438,7 +439,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                   type="file"
                   accept=".pdf,image/*"
                   onChange={(e) => setArcoFile(e.target.files?.[0] || null)}
-                  className="w-full rounded-lg bg-[#1E222B] px-2 py-1.5 text-xs text-[#F8FAFC]"
+                  className="w-full rounded-lg bg-[#1E222B] px-2 py-1.5 text-xs text-[#F8FAFC] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-[#0284C7] file:text-white file:font-bold cursor-pointer"
                 />
               </div>
               <div className="flex justify-end gap-2 md:col-span-2">
