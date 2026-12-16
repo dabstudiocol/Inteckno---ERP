@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { CreatableSelect } from '../../components/common/CreatableSelect';
-import { FileCheck2, Clock, AlertTriangle, Plus, CheckCircle2 } from 'lucide-react';
-import { saveGranularRecord, uploadInventoryDocument } from '../../core/services/bloqueB2Repositories';
+import { FileCheck2, Clock, AlertTriangle, Plus, CheckCircle2, Trash2 } from 'lucide-react';
+import { ConfirmDeleteModal } from '../../components/common/ConfirmDeleteModal';
+import { saveGranularRecord, softDeleteGranularDoc, uploadInventoryDocument } from '../../core/services/bloqueB2Repositories';
 import { COLECCIONES_V3 } from '../../core/services/spanishSchemaV3';
 import { calculateArcoDeadline } from '../../core/services/complianceGateService';
 import { useErp } from '../../core/storage/erpStore';
@@ -27,6 +28,8 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
   incidents,
 }) => {
   const { currentUser, notify, partners = [], employees = [] } = useErp();
+  const canDeleteCompliance = currentUser?.role === 'admin_sistemas' || currentUser?.role === 'gerente_general';
+  const [deleteTarget, setDeleteTarget] = useState<{ col: string; id: string; label: string } | null>(null);
   const [subTab, setSubTab] = useState<'consents' | 'arco' | 'incidents'>('consents');
 
   // Formulario Autorización Ley 1581
@@ -697,6 +700,16 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                           >
                             Historial / Log
                           </button>
+                          {canDeleteCompliance && (
+                            <button
+                              type="button"
+                              onClick={() => setDeleteTarget({ col: COLECCIONES_V3.autorizacionesHabeasData, id: c.id, label: c.subjectName })}
+                              className="rounded bg-rose-500/20 p-1 text-rose-300 hover:bg-rose-500/30 cursor-pointer"
+                              title="Eliminar autorización"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -1090,6 +1103,16 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                               Ver Soporte
                             </a>
                           )}
+                          {canDeleteCompliance && (
+                            <button
+                              type="button"
+                              onClick={() => setDeleteTarget({ col: COLECCIONES_V3.solicitudesArco, id: req.id, label: `${req.id} (${req.requesterName})` })}
+                              className="rounded bg-rose-500/20 p-1 text-rose-300 hover:bg-rose-500/30 cursor-pointer"
+                              title="Eliminar solicitud ARCO"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -1250,13 +1273,25 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                       </td>
                       <td className="px-3 py-2.5 font-mono text-[#94A3B8]">{inc.sicRadicado || 'Pendiente'}</td>
                       <td className="px-3 py-2.5">
-                        {inc.urlArchivo ? (
-                          <a href={inc.urlArchivo} target="_blank" rel="noopener noreferrer" className="text-[#38BDF8] font-bold hover:underline">
-                            Ver
-                          </a>
-                        ) : (
-                          <span className="text-[#94A3B8]">—</span>
-                        )}
+                        <div className="flex items-center gap-2">
+                          {inc.urlArchivo ? (
+                            <a href={inc.urlArchivo} target="_blank" rel="noopener noreferrer" className="text-[#38BDF8] font-bold hover:underline">
+                              Ver
+                            </a>
+                          ) : (
+                            <span className="text-[#94A3B8]">—</span>
+                          )}
+                          {canDeleteCompliance && (
+                            <button
+                              type="button"
+                              onClick={() => setDeleteTarget({ col: COLECCIONES_V3.incidentesPrivacidad, id: inc.id, label: inc.title })}
+                              className="rounded bg-rose-500/20 p-1 text-rose-300 hover:bg-rose-500/30 cursor-pointer"
+                              title="Eliminar incidente"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                     );
@@ -1384,6 +1419,19 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
           </div>
         </div>
       )}
+      <ConfirmDeleteModal
+        isOpen={Boolean(deleteTarget)}
+        title="Eliminar registro de cumplimiento"
+        message={`¿Seguro que deseas eliminar "${deleteTarget?.label || ''}"? Esta acción quedará registrada en auditoría.`}
+        requireConfirmWord={true}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={async () => {
+          if (!deleteTarget) return;
+          await softDeleteGranularDoc(deleteTarget.col, deleteTarget.id, currentUser.name, currentUser.id);
+          notify('info', 'Registro eliminado', `${deleteTarget.label} eliminado correctamente.`);
+          setDeleteTarget(null);
+        }}
+      />
     </div>
   );
 };
