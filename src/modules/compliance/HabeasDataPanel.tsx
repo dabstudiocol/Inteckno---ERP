@@ -40,7 +40,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
   const [subjectEmail, setSubjectEmail] = useState('');
   const [purpose, setPurpose] = useState('');
   const [channel, setChannel] = useState<'digital' | 'fisico' | 'portal'>('digital');
-  const [baseDatosRnbd, setBaseDatosRnbd] = useState('BD Clientes / CRM');
+  const [baseDatosRnbd, setBaseDatosRnbd] = useState('BD Gestión Humana');
   const [versionPolitica, setVersionPolitica] = useState('Política v2.1 - Vigente 2026');
   const [selectedFinalidades, setSelectedFinalidades] = useState<string[]>([]);
   const [datosSensibles, setDatosSensibles] = useState(false);
@@ -196,6 +196,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
         grantedAt: consentGrantedDate
           ? new Date(`${consentGrantedDate}T12:00:00`).toISOString()
           : new Date().toISOString(),
+        createdAt: new Date().toISOString(),
         registradoPor: currentUser.name,
         ...(urlArchivo ? { urlArchivo, storagePath } : {}),
         recordedBy: currentUser.name,
@@ -1427,7 +1428,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
             <div className="space-y-1.5 text-[#94A3B8] bg-[#161920] p-3 rounded-xl">
               <p><strong className="text-[#F8FAFC]">Titular:</strong> {consentLogTarget.subjectName} ({consentLogTarget.subjectDocument})</p>
               <p><strong className="text-[#F8FAFC]">Registrado por:</strong> {consentLogTarget.registradoPor || consentLogTarget.recordedBy}</p>
-              <p><strong className="text-[#F8FAFC]">Fecha registro:</strong> {consentLogTarget.grantedAt ? `${new Date(consentLogTarget.grantedAt).toLocaleString('es-CO', { timeZone: 'America/Bogota' })} COT` : '—'}</p>
+              <p><strong className="text-[#F8FAFC]">Fecha registro:</strong> {(consentLogTarget.createdAt || consentLogTarget.grantedAt) ? `${new Date(consentLogTarget.createdAt || consentLogTarget.grantedAt).toLocaleString('es-CO', { timeZone: 'America/Bogota' })} COT` : '—'}</p>
               {(consentLogTarget.estado === 'revocada_total' ||
                 consentLogTarget.estado === 'revocada_parcial' ||
                 consentLogTarget.revocadoPor ||

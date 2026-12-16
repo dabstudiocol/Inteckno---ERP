@@ -21,6 +21,7 @@ export interface PrivacyConsentRecord {
   finalidades?: string[];
   estado?: 'vigente' | 'revocada_parcial' | 'revocada_total' | 'en_tramite_arco' | 'suprimida' | 'sustituida';
   registradoPor?: string;
+  createdAt?: string;
   revocadoPor?: string;
   revocadoAt?: string;
   recordedBy: string;
