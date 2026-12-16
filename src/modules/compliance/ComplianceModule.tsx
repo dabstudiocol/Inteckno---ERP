@@ -64,7 +64,7 @@ export const ComplianceModule: React.FC = () => {
             className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition ${
               activeTab === 'habeas-data'
                 ? 'bg-[#0B1E38] text-white'
-                : 'bg-[#262B38] text-[#94A3B8] hover:bg-slate-200'
+                : 'bg-[#262B38] text-[#94A3B8] hover:bg-[#323846]'
             }`}
           >
             <Scale className="h-4 w-4" />
@@ -76,7 +76,7 @@ export const ComplianceModule: React.FC = () => {
             className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition ${
               activeTab === 'sagrilaft'
                 ? 'bg-[#0B1E38] text-white'
-                : 'bg-[#262B38] text-[#94A3B8] hover:bg-slate-200'
+                : 'bg-[#262B38] text-[#94A3B8] hover:bg-[#323846]'
             }`}
           >
             <ShieldCheck className="h-4 w-4" />

@@ -321,7 +321,7 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
               <button
                 type="button"
                 onClick={handleAddOwner}
-                className="rounded bg-slate-800 px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-900"
+                className="rounded bg-[#0284C7] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#0284C7]/90"
               >
                 Agregar Beneficiario
               </button>

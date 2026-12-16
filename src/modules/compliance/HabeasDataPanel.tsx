@@ -179,7 +179,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
           type="button"
           onClick={() => setSubTab('consents')}
           className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-            subTab === 'consents' ? 'bg-[#0B1E38] text-white' : 'bg-[#262B38] text-[#94A3B8] hover:bg-slate-200'
+            subTab === 'consents' ? 'bg-[#0B1E38] text-white' : 'bg-[#262B38] text-[#94A3B8] hover:bg-[#323846]'
           }`}
         >
           <FileCheck2 className="h-3.5 w-3.5" />
@@ -189,7 +189,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
           type="button"
           onClick={() => setSubTab('arco')}
           className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-            subTab === 'arco' ? 'bg-[#0B1E38] text-white' : 'bg-[#262B38] text-[#94A3B8] hover:bg-slate-200'
+            subTab === 'arco' ? 'bg-[#0B1E38] text-white' : 'bg-[#262B38] text-[#94A3B8] hover:bg-[#323846]'
           }`}
         >
           <Clock className="h-3.5 w-3.5" />
@@ -199,7 +199,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
           type="button"
           onClick={() => setSubTab('incidents')}
           className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-            subTab === 'incidents' ? 'bg-[#0B1E38] text-white' : 'bg-[#262B38] text-[#94A3B8] hover:bg-slate-200'
+            subTab === 'incidents' ? 'bg-[#0B1E38] text-white' : 'bg-[#262B38] text-[#94A3B8] hover:bg-[#323846]'
           }`}
         >
           <AlertTriangle className="h-3.5 w-3.5" />
