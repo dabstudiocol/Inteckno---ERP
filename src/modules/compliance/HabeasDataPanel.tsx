@@ -1668,20 +1668,27 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                         </span>
                       </td>
                       <td className="px-3 py-2.5 min-w-[180px]">
-                        <CreatableSelect
-                          value={estLabelMap[inc.estadoIncidente || 'en_investigacion'] || 'En Investigación'}
-                          onChange={(val) => {
-                            const rev: Record<string, 'en_investigacion' | 'contencion_aplicada' | 'pendiente_sic' | 'reportado_cerrado'> = {
-                              'En Investigación': 'en_investigacion',
-                              'Contención Aplicada': 'contencion_aplicada',
-                              'Pendiente SIC': 'pendiente_sic',
-                              'Reportado / Cerrado': 'reportado_cerrado',
-                            };
-                            if (rev[val]) handleUpdateIncidentStatus(inc, rev[val]);
-                          }}
-                          options={['En Investigación', 'Contención Aplicada', 'Pendiente SIC', 'Reportado / Cerrado']}
-                          allowCustomText={false}
-                        />
+                        {(() => {
+                          const hasRadicado = Boolean(inc.sicRadicado?.trim());
+                          const effectiveEstado = hasRadicado ? 'reportado_cerrado' : (inc.estadoIncidente || 'en_investigacion');
+                          return (
+                            <CreatableSelect
+                              value={estLabelMap[effectiveEstado] || 'En Investigación'}
+                              disabled={hasRadicado}
+                              onChange={(val) => {
+                                const rev: Record<string, 'en_investigacion' | 'contencion_aplicada' | 'pendiente_sic' | 'reportado_cerrado'> = {
+                                  'En Investigación': 'en_investigacion',
+                                  'Contención Aplicada': 'contencion_aplicada',
+                                  'Pendiente SIC': 'pendiente_sic',
+                                  'Reportado / Cerrado': 'reportado_cerrado',
+                                };
+                                if (rev[val]) handleUpdateIncidentStatus(inc, rev[val]);
+                              }}
+                              options={['En Investigación', 'Contención Aplicada', 'Pendiente SIC', 'Reportado / Cerrado']}
+                              allowCustomText={false}
+                            />
+                          );
+                        })()}
                       </td>
                       <td className="px-3 py-2.5 whitespace-nowrap">
                         <div className="flex items-center gap-2">
