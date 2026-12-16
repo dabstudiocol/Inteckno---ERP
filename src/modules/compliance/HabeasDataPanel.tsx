@@ -543,18 +543,18 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
               No hay solicitudes ARCO radicadas.
             </div>
           ) : (
-            <div className="overflow-x-auto rounded-xl   bg-[#1E222B]">
-              <table className="w-full table-fixed text-left text-xs">
+            <div className="overflow-x-auto overflow-y-visible rounded-xl bg-[#1E222B]">
+              <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="bg-[#0B1E38] text-white">
                     <th className="w-28 px-3 py-2.5 font-bold">Tipo</th>
                     <th className="px-3 py-2.5 font-bold">Solicitante</th>
-                    <th className="w-28 px-3 py-2.5 font-bold">Límite Legal</th>
-                    <th className="w-28 px-3 py-2.5 font-bold">Estado</th>
-                    <th className="w-36 px-3 py-2.5 font-bold">Acción</th>
+                    <th className="whitespace-nowrap min-w-[140px] px-3 py-2.5 font-bold">Límite Legal</th>
+                    <th className="min-w-[180px] px-3 py-2.5 font-bold">Estado</th>
+                    <th className="whitespace-nowrap px-3 py-2.5 font-bold">Acción</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-[#262B38]">
                   {arcoRequests.map((req) => {
                     const daysLeft = getBusinessDaysRemaining(req.legalDeadlineAt);
                     const semaforoCls =
@@ -578,13 +578,13 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                     <tr key={req.id} className="hover:bg-[#161920]">
                       <td className="px-3 py-2.5 font-bold uppercase text-[#F8FAFC]">{req.requestType}</td>
                       <td className="px-3 py-2.5 text-[#F8FAFC]">{req.requesterName}</td>
-                      <td className="px-3 py-2.5 font-mono">
+                      <td className="px-3 py-2.5 font-mono whitespace-nowrap min-w-[140px]">
                         <span className="text-[#F8FAFC] mr-2">{req.legalDeadlineAt}</span>
                         <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${semaforoCls}`}>
                           {req.status === 'respondida' ? 'Cerrada' : daysLeft <= 0 ? 'Vencida' : `${daysLeft}d háb.`}
                         </span>
                       </td>
-                      <td className="px-3 py-2.5">
+                      <td className="px-3 py-2.5 min-w-[180px]">
                         <CreatableSelect
                           value={statusLabelMap[req.status] || req.status}
                           onChange={(val) => {
@@ -609,8 +609,8 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                           allowCustomText={false}
                         />
                       </td>
-                      <td className="px-3 py-2.5">
-                        <div className="flex flex-wrap items-center gap-1.5">
+                      <td className="px-3 py-2.5 whitespace-nowrap">
+                        <div className="flex items-center gap-2">
                           {req.status !== 'respondida' && (
                             <>
                               <button
