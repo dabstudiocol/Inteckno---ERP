@@ -57,7 +57,10 @@ export const ComplianceModule: React.FC = () => {
         </div>
         <div className="rounded-xl   bg-[#1E222B] p-4">
           <p className="text-[11px] font-bold uppercase text-[#94A3B8]">Incidentes SIC</p>
-          <p className="mt-1 text-2xl font-black text-rose-700">{incidents.length}</p>
+          <p className="mt-1 text-2xl font-black text-rose-500">
+            {incidents.filter((i) => i.estadoIncidente !== 'reportado_cerrado' && i.status !== 'cerrado').length}
+          </p>
+          <p className="mt-0.5 text-[10px] text-[#94A3B8]">Abiertos / En plazo SIC</p>
         </div>
         <div className="rounded-xl   bg-[#1E222B] p-4">
           <p className="text-[11px] font-bold uppercase text-[#94A3B8]">Terceros Aprobados</p>

@@ -151,6 +151,19 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
   // Formulario Incidentes SIC
   const [showIncidentForm, setShowIncidentForm] = useState(false);
   const [incTitle, setIncTitle] = useState('');
+  const [incFechaOcurrencia, setIncFechaOcurrencia] = useState(() => new Date().toISOString().slice(0, 16));
+  const [incFechaDeteccion, setIncFechaDeteccion] = useState(() => new Date().toISOString().slice(0, 16));
+  const [incBaseDatos, setIncBaseDatos] = useState('BD Clientes / CRM');
+  const [incTipo, setIncTipo] = useState('Violación de seguridad');
+  const [incDimensiones, setIncDimensiones] = useState<string[]>(['Confidencialidad']);
+  const [incSensibles, setIncSensibles] = useState(false);
+  const [incTerceroId, setIncTerceroId] = useState('');
+  const [incCorrectivas, setIncCorrectivas] = useState('');
+  const [incEstado, setIncEstado] = useState<
+    'en_investigacion' | 'contencion_aplicada' | 'pendiente_sic' | 'reportado_cerrado'
+  >('en_investigacion');
+  const [incNotifTitulares, setIncNotifTitulares] = useState(false);
+  const [incFechaNotifTitulares, setIncFechaNotifTitulares] = useState(() => new Date().toISOString().slice(0, 10));
   const [incSeverity, setIncSeverity] = useState<IncidentSeverity>('media');
   const [incAffected, setIncAffected] = useState(0);
   const [incDesc, setIncDesc] = useState('');
@@ -346,8 +359,13 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
       notify('warning', 'Campos requeridos', 'Completa el título y descripción del incidente.');
       return;
     }
+    if (incEstado === 'reportado_cerrado' && !incRadicado.trim()) {
+      notify('warning', 'Radicado SIC requerido', 'Para cerrar como Reportado ante SIC debes ingresar el Radicado SIC.');
+      return;
+    }
     try {
       const now = new Date().toISOString();
+      const detIso = incFechaDeteccion ? new Date(incFechaDeteccion).toISOString() : now;
       const id = `INC-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
       let urlArchivo = '';
       let storagePath = '';
@@ -356,20 +374,33 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
         urlArchivo = up.urlArchivo;
         storagePath = up.storagePath;
       }
+      const tercero: any = partners.find((p: any) => p.id === incTerceroId);
       const record: PrivacyIncidentRecord = {
         id,
         title: incTitle.trim(),
-        detectedAt: now,
+        detectedAt: detIso,
+        fechaOcurrencia: incFechaOcurrencia ? new Date(incFechaOcurrencia).toISOString() : detIso,
+        fechaDeteccion: detIso,
+        baseDatosAfectada: incBaseDatos,
+        tipoIncidente: incTipo,
+        dimensionAfectada: incDimensiones,
+        involucraDatosSensibles: incSensibles,
         severity: incSeverity,
         affectedSubjectsCount: Number(incAffected) || 0,
         description: incDesc.trim(),
         containmentActions: incActions.trim(),
+        medidasContencion: incActions.trim(),
+        medidasCorrectivas: incCorrectivas.trim(),
+        estadoIncidente: incEstado,
+        notificadoTitulares: incNotifTitulares,
+        ...(incNotifTitulares && incFechaNotifTitulares ? { fechaNotificacionTitulares: incFechaNotifTitulares } : {}),
+        ...(tercero ? { terceroInvolucradoId: tercero.id, terceroInvolucradoNombre: tercero.name || tercero.companyName || '' } : {}),
         reportedToSic: incReportedSic,
-        sicRadicado: incRadicado.trim() || undefined,
-        sicReportedAt: incReportedSic ? now : undefined,
-        fechaLimiteSic: calculateArcoDeadline(now, 'rectificacion'),
+        ...(incRadicado.trim() ? { sicRadicado: incRadicado.trim() } : {}),
+        ...(incReportedSic ? { sicReportedAt: now, fechaReporteSic: now } : {}),
+        fechaLimiteSic: calculateArcoDeadline(detIso, 'rectificacion'),
         ...(urlArchivo ? { urlArchivo, storagePath } : {}),
-        status: incReportedSic ? 'notificado_sic' : 'abierto',
+        status: incEstado === 'reportado_cerrado' ? 'cerrado' : incReportedSic ? 'notificado_sic' : 'abierto',
         reportedBy: currentUser.name,
       };
       await saveGranularRecord(COLECCIONES_V3.incidentesPrivacidad, record, currentUser.name, 'privacy_incident_logged', currentUser.id);
@@ -377,14 +408,78 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
       setIncAffected(0);
       setIncDesc('');
       setIncActions('');
+      setIncCorrectivas('');
       setIncReportedSic(false);
       setIncRadicado('');
+      setIncTerceroId('');
+      setIncNotifTitulares(false);
       setIncFile(null);
       setShowIncidentForm(false);
       notify('success', 'Incidente Registrado', 'Bitácora de incidentes SIC actualizada.');
     } catch (err: any) {
       notify('urgent', 'Error Registrando Incidente', err?.message || 'Error inesperado.');
     }
+  };
+
+  const handleUpdateIncidentStatus = async (
+    inc: PrivacyIncidentRecord,
+    nextEstado: 'en_investigacion' | 'contencion_aplicada' | 'pendiente_sic' | 'reportado_cerrado'
+  ) => {
+    if (nextEstado === 'reportado_cerrado' && !inc.sicRadicado?.trim()) {
+      notify('warning', 'Radicado SIC requerido', 'No puedes marcar como Reportado / Cerrado sin Radicado SIC.');
+      return;
+    }
+    try {
+      const updated: PrivacyIncidentRecord = {
+        ...inc,
+        estadoIncidente: nextEstado,
+        status: nextEstado === 'reportado_cerrado' ? 'cerrado' : inc.status,
+      };
+      await saveGranularRecord(COLECCIONES_V3.incidentesPrivacidad, updated, currentUser.name, 'privacy_incident_updated', currentUser.id);
+      notify('success', 'Estado actualizado', `Incidente ${inc.id} actualizado.`);
+    } catch (err: any) {
+      notify('urgent', 'Error actualizando incidente', err?.message || 'Error inesperado.');
+    }
+  };
+
+  const handleExportSicSummary = (inc: PrivacyIncidentRecord) => {
+    const limite = inc.fechaLimiteSic || calculateArcoDeadline(inc.detectedAt, 'rectificacion');
+    const win = window.open('', '_blank', 'width=860,height=720');
+    if (!win) return;
+    win.document.write(`
+      <html>
+        <head>
+          <title>Resumen RNBD - ${inc.id}</title>
+          <style>
+            body { font-family: Arial, sans-serif; color: #0f172a; padding: 32px; line-height: 1.45; }
+            h1 { margin: 0; font-size: 18px; color: #0B1E38; }
+            .sub { font-size: 12px; color: #475569; margin-bottom: 18px; }
+            table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 12px; }
+            th, td { border: 1px solid #cbd5e1; padding: 8px; text-align: left; vertical-align: top; }
+            th { background: #f1f5f9; width: 220px; }
+          </style>
+        </head>
+        <body>
+          <h1>INTECKNO S.A.S. — BORRADOR DE REPORTE DE INCIDENTE RNBD (SIC)</h1>
+          <div class="sub">Generado: ${new Date().toLocaleString('es-CO', { timeZone: 'America/Bogota' })} COT</div>
+          <table>
+            <tr><th>ID Incidente</th><td>${inc.id}</td></tr>
+            <tr><th>Título / Tipología</th><td>${inc.title} (${inc.tipoIncidente || 'N/D'})</td></tr>
+            <tr><th>Base de Datos Afectada</th><td>${inc.baseDatosAfectada || 'N/D'}</td></tr>
+            <tr><th>Fecha Ocurrencia / Detección</th><td>${(inc.fechaOcurrencia || inc.detectedAt).slice(0, 16).replace('T', ' ')} / ${inc.detectedAt.slice(0, 16).replace('T', ' ')}</td></tr>
+            <tr><th>Plazo Máximo Legal SIC (15d háb.)</th><td>${limite}</td></tr>
+            <tr><th>Titulares Afectados / Sensibles</th><td>${inc.affectedSubjectsCount} · Datos sensibles: ${inc.involucraDatosSensibles ? 'Sí' : 'No'}</td></tr>
+            <tr><th>Dimensión CIA</th><td>${(inc.dimensionAfectada || []).join(', ') || 'N/D'}</td></tr>
+            <tr><th>Descripción de los Hechos</th><td>${inc.description}</td></tr>
+            <tr><th>Medidas de Contención</th><td>${inc.medidasContencion || inc.containmentActions || 'N/D'}</td></tr>
+            <tr><th>Medidas Correctivas</th><td>${inc.medidasCorrectivas || 'N/D'}</td></tr>
+            <tr><th>Radicado SIC</th><td>${inc.sicRadicado || 'Pendiente'}</td></tr>
+          </table>
+          <script>window.onload = () => window.print();</script>
+        </body>
+      </html>
+    `);
+    win.document.close();
   };
 
   return (
@@ -1164,89 +1259,235 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
           </div>
 
           {showIncidentForm && (
-            <form onSubmit={handleSaveIncident} className="grid grid-cols-1 gap-3 rounded-xl   bg-[#161920] p-4 md:grid-cols-2">
-              <div>
-                <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Título del Incidente</label>
-                <input
-                  type="text"
-                  required
-                  value={incTitle}
-                  onChange={(e) => setIncTitle(e.target.value)}
-                  placeholder="Descripción breve"
-                  className="w-full rounded-lg   bg-[#1E222B] px-3 py-2 text-xs text-[#F8FAFC]"
-                />
-              </div>
-              <div>
-                <CreatableSelect
-                  label="Severidad"
-                  value={incSeverity === 'baja' ? 'Baja' : incSeverity === 'media' ? 'Media' : incSeverity === 'alta' ? 'Alta' : 'Crítica'}
-                  onChange={(val) => {
-                    const map: Record<string, IncidentSeverity> = {
-                      Baja: 'baja',
-                      Media: 'media',
-                      Alta: 'alta',
-                      Crítica: 'critica',
-                    };
-                    setIncSeverity(map[val] || 'media');
-                  }}
-                  options={['Baja', 'Media', 'Alta', 'Crítica']}
-                  allowCustomText={false}
-                  placeholder="Seleccionar severidad..."
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Titulares Afectados</label>
-                <input
-                  type="number"
-                  min={0}
-                  value={incAffected || ''}
-                  onChange={(e) => setIncAffected(Number(e.target.value))}
-                  placeholder="0"
-                  className="w-full rounded-lg   bg-[#1E222B] px-3 py-2 text-xs text-[#F8FAFC]"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Radicado SIC (si aplica)</label>
-                <input
-                  type="text"
-                  value={incRadicado}
-                  onChange={(e) => setIncRadicado(e.target.value)}
-                  placeholder="Número de radicado"
-                  className="w-full rounded-lg   bg-[#1E222B] px-3 py-2 text-xs text-[#F8FAFC]"
-                />
-              </div>
-              <div className="md:col-span-2">
-                <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Descripción y Contención</label>
-                <textarea
-                  rows={2}
-                  required
-                  value={incDesc}
-                  onChange={(e) => setIncDesc(e.target.value)}
-                  placeholder="Detalle técnico del incidente"
-                  className="w-full rounded-lg   bg-[#1E222B] px-3 py-2 text-xs text-[#F8FAFC]"
-                />
-              </div>
-              <div className="md:col-span-2">
-                <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#94A3B8]">
+            <form onSubmit={handleSaveIncident} className="space-y-4">
+              <div className="grid grid-cols-1 gap-3 rounded-xl bg-[#161920] p-4 md:grid-cols-2">
+                <div className="md:col-span-2 text-xs font-bold uppercase tracking-wider text-[#38BDF8]">
+                  1. Detección y Alcance
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Título del Incidente</label>
                   <input
-                    type="checkbox"
-                    checked={incReportedSic}
-                    onChange={(e) => setIncReportedSic(e.target.checked)}
+                    type="text"
+                    required
+                    value={incTitle}
+                    onChange={(e) => setIncTitle(e.target.value)}
+                    placeholder="Descripción breve"
+                    className="w-full rounded-lg bg-[#262B38] px-3 py-2 text-xs text-[#F8FAFC]"
                   />
-                  Notificado ante la Superintendencia de Industria y Comercio (SIC)
-                </label>
+                </div>
+                <div>
+                  <CreatableSelect
+                    label="Severidad"
+                    value={incSeverity === 'baja' ? 'Baja' : incSeverity === 'media' ? 'Media' : incSeverity === 'alta' ? 'Alta' : 'Crítica'}
+                    onChange={(val) => {
+                      const map: Record<string, IncidentSeverity> = { Baja: 'baja', Media: 'media', Alta: 'alta', Crítica: 'critica' };
+                      setIncSeverity(map[val] || 'media');
+                    }}
+                    options={['Baja', 'Media', 'Alta', 'Crítica']}
+                    allowCustomText={false}
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Fecha/Hora Ocurrencia</label>
+                  <input
+                    type="datetime-local"
+                    value={incFechaOcurrencia}
+                    onChange={(e) => setIncFechaOcurrencia(e.target.value)}
+                    className="w-full rounded-lg bg-[#262B38] px-3 py-2 text-xs text-[#F8FAFC]"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Fecha/Hora Detección (Plazo SIC +15d háb.)</label>
+                  <input
+                    type="datetime-local"
+                    value={incFechaDeteccion}
+                    onChange={(e) => setIncFechaDeteccion(e.target.value)}
+                    className="w-full rounded-lg bg-[#262B38] px-3 py-2 text-xs text-[#F8FAFC]"
+                  />
+                </div>
+                <div>
+                  <CreatableSelect
+                    label="Base de Datos Afectada"
+                    value={incBaseDatos}
+                    onChange={setIncBaseDatos}
+                    options={['BD Gestión Humana', 'BD Proveedores', 'BD Clientes / CRM', 'BD Visitantes & SST']}
+                    allowCustomText={true}
+                  />
+                </div>
+                <div>
+                  <CreatableSelect
+                    label="Tipo de Incidente"
+                    value={incTipo}
+                    onChange={setIncTipo}
+                    options={['Violación de seguridad', 'Acceso no autorizado', 'Pérdida / Robo', 'Adulteración', 'Divulgación indebida']}
+                    allowCustomText={false}
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Titulares Afectados</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={incAffected || ''}
+                    onChange={(e) => setIncAffected(Number(e.target.value))}
+                    placeholder="0"
+                    className="w-full rounded-lg bg-[#262B38] px-3 py-2 text-xs text-[#F8FAFC]"
+                  />
+                </div>
+                <div>
+                  <CreatableSelect
+                    label="Tercero Involucrado (Opcional)"
+                    value={(partners.find((p: any) => p.id === incTerceroId) as any)?.name || ''}
+                    onChange={(val) => {
+                      const found: any = partners.find((p: any) => (p.name || p.companyName) === val);
+                      setIncTerceroId(found?.id || '');
+                    }}
+                    options={partners.map((p: any) => p.name || p.companyName).filter(Boolean)}
+                    placeholder="Seleccionar tercero..."
+                  />
+                </div>
+                <div className="md:col-span-2">
+                  <label className="mb-1.5 block text-xs font-bold text-[#94A3B8]">Dimensión CIA</label>
+                  <div className="flex flex-wrap gap-3">
+                    {['Confidencialidad', 'Integridad', 'Disponibilidad'].map((dim) => (
+                      <label key={dim} className="inline-flex items-center gap-1.5 text-xs text-[#F8FAFC] cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={incDimensiones.includes(dim)}
+                          onChange={(e) =>
+                            setIncDimensiones((prev) =>
+                              e.target.checked ? [...prev, dim] : prev.filter((x) => x !== dim)
+                            )
+                          }
+                        />
+                        {dim}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+                <div className="md:col-span-2">
+                  <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#F8FAFC] cursor-pointer">
+                    <input type="checkbox" checked={incSensibles} onChange={(e) => setIncSensibles(e.target.checked)} />
+                    ¿Involucra datos sensibles?
+                  </label>
+                </div>
               </div>
-              <div className="md:col-span-2">
-                <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Soporte / Radicado SIC (PDF/Imagen)</label>
-                <input
-                  type="file"
-                  accept=".pdf,image/*"
-                  onChange={(e) => setIncFile(e.target.files?.[0] || null)}
-                  className="w-full rounded-lg bg-[#1E222B] px-2 py-1.5 text-xs text-[#F8FAFC] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-[#0284C7] file:text-white file:font-bold cursor-pointer"
-                />
+
+              <div className="grid grid-cols-1 gap-3 rounded-xl bg-[#161920] p-4">
+                <div className="text-xs font-bold uppercase tracking-wider text-[#38BDF8]">
+                  2. Análisis y Contención
+                </div>
+                <div>
+                  <div className="mb-1 flex items-center justify-between text-xs font-bold text-[#94A3B8]">
+                    <span>Descripción de los Hechos (RNBD 50–1.000 caracteres)</span>
+                    <span className={incDesc.length < 50 || incDesc.length > 1000 ? 'text-amber-300' : 'text-emerald-300'}>
+                      {incDesc.length} / 1000
+                    </span>
+                  </div>
+                  <textarea
+                    rows={3}
+                    required
+                    value={incDesc}
+                    onChange={(e) => setIncDesc(e.target.value)}
+                    placeholder="Detalle técnico del incidente para reporte RNBD..."
+                    className="w-full rounded-lg bg-[#262B38] px-3 py-2 text-xs text-[#F8FAFC]"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Medidas de Contención Inmediata</label>
+                  <textarea
+                    rows={2}
+                    value={incActions}
+                    onChange={(e) => setIncActions(e.target.value)}
+                    placeholder="Acciones inmediatas de aislamiento o bloqueo..."
+                    className="w-full rounded-lg bg-[#262B38] px-3 py-2 text-xs text-[#F8FAFC]"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Medidas Correctivas</label>
+                  <textarea
+                    rows={2}
+                    value={incCorrectivas}
+                    onChange={(e) => setIncCorrectivas(e.target.value)}
+                    placeholder="Acciones definitivas para evitar recurrencia..."
+                    className="w-full rounded-lg bg-[#262B38] px-3 py-2 text-xs text-[#F8FAFC]"
+                  />
+                </div>
               </div>
-              <div className="flex justify-end gap-2 md:col-span-2">
-                <button type="button" onClick={() => setShowIncidentForm(false)} className="rounded-lg   bg-[#1E222B] px-3 py-1.5 text-xs font-semibold text-[#94A3B8]">
+
+              <div className="grid grid-cols-1 gap-3 rounded-xl bg-[#161920] p-4 md:grid-cols-2">
+                <div className="md:col-span-2 text-xs font-bold uppercase tracking-wider text-[#38BDF8]">
+                  3. Gestión Regulatoria
+                </div>
+                <div>
+                  <CreatableSelect
+                    label="Estado del Incidente"
+                    value={
+                      incEstado === 'en_investigacion'
+                        ? 'En Investigación'
+                        : incEstado === 'contencion_aplicada'
+                        ? 'Contención Aplicada'
+                        : incEstado === 'pendiente_sic'
+                        ? 'Pendiente SIC'
+                        : 'Reportado / Cerrado'
+                    }
+                    onChange={(val) => {
+                      const map: Record<string, typeof incEstado> = {
+                        'En Investigación': 'en_investigacion',
+                        'Contención Aplicada': 'contencion_aplicada',
+                        'Pendiente SIC': 'pendiente_sic',
+                        'Reportado / Cerrado': 'reportado_cerrado',
+                      };
+                      setIncEstado(map[val] || 'en_investigacion');
+                    }}
+                    options={['En Investigación', 'Contención Aplicada', 'Pendiente SIC', 'Reportado / Cerrado']}
+                    allowCustomText={false}
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Radicado SIC (si aplica)</label>
+                  <input
+                    type="text"
+                    value={incRadicado}
+                    onChange={(e) => setIncRadicado(e.target.value)}
+                    placeholder="Número de radicado"
+                    className="w-full rounded-lg bg-[#262B38] px-3 py-2 text-xs text-[#F8FAFC]"
+                  />
+                </div>
+                <div className="md:col-span-2 flex flex-wrap items-center gap-4">
+                  <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#F8FAFC] cursor-pointer">
+                    <input type="checkbox" checked={incNotifTitulares} onChange={(e) => setIncNotifTitulares(e.target.checked)} />
+                    Notificado a Titulares
+                  </label>
+                  <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#F8FAFC] cursor-pointer">
+                    <input type="checkbox" checked={incReportedSic} onChange={(e) => setIncReportedSic(e.target.checked)} />
+                    Notificado ante la SIC
+                  </label>
+                </div>
+                {incNotifTitulares && (
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Fecha Notificación a Titulares</label>
+                    <input
+                      type="date"
+                      value={incFechaNotifTitulares}
+                      onChange={(e) => setIncFechaNotifTitulares(e.target.value)}
+                      className="w-full rounded-lg bg-[#262B38] px-3 py-2 text-xs text-[#F8FAFC]"
+                    />
+                  </div>
+                )}
+                <div className="md:col-span-2">
+                  <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Soporte / Radicado SIC (PDF/Imagen)</label>
+                  <input
+                    type="file"
+                    accept=".pdf,image/*"
+                    onChange={(e) => setIncFile(e.target.files?.[0] || null)}
+                    className="w-full rounded-lg bg-[#262B38] px-2 py-1.5 text-xs text-[#F8FAFC] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-[#0284C7] file:text-white file:font-bold cursor-pointer"
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => setShowIncidentForm(false)} className="rounded-lg bg-[#262B38] px-3 py-1.5 text-xs font-semibold text-[#94A3B8]">
                   Cancelar
                 </button>
                 <button type="submit" className="rounded-lg bg-[#0B1E38] px-4 py-1.5 text-xs font-bold text-white">
@@ -1261,16 +1502,17 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
               No hay incidentes de privacidad registrados ante la SIC.
             </div>
           ) : (
-            <div className="overflow-x-auto rounded-xl   bg-[#1E222B]">
-              <table className="w-full table-fixed text-left text-xs">
+            <div className="overflow-x-auto overflow-y-visible rounded-xl bg-[#1E222B]">
+              <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="bg-[#0B1E38] text-white">
-                    <th className="px-3 py-2.5 font-bold">Incidente</th>
+                    <th className="whitespace-nowrap px-3 py-2.5 font-bold">ID</th>
+                    <th className="whitespace-nowrap px-3 py-2.5 font-bold">Detección</th>
+                    <th className="px-3 py-2.5 font-bold">Incidente / BD</th>
                     <th className="w-24 px-3 py-2.5 font-bold">Severidad</th>
-                    <th className="w-28 px-3 py-2.5 font-bold">Estado</th>
-                    <th className="w-36 px-3 py-2.5 font-bold">Límite SIC (15d háb.)</th>
-                    <th className="w-32 px-3 py-2.5 font-bold">Radicado SIC</th>
-                    <th className="w-24 px-3 py-2.5 font-bold">Soporte</th>
+                    <th className="whitespace-nowrap px-3 py-2.5 font-bold">Plazo SIC (15d háb.)</th>
+                    <th className="min-w-[180px] px-3 py-2.5 font-bold">Estado</th>
+                    <th className="whitespace-nowrap px-3 py-2.5 font-bold">Acción</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#262B38]">
@@ -1278,34 +1520,64 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                     const limite = inc.fechaLimiteSic || calculateArcoDeadline(inc.detectedAt, 'rectificacion');
                     const incDays = getBusinessDaysRemaining(limite);
                     const incCls =
-                      inc.status === 'cerrado' || inc.reportedToSic
+                      inc.estadoIncidente === 'reportado_cerrado' || inc.status === 'cerrado' || inc.reportedToSic
                         ? 'bg-emerald-500/20 text-emerald-300'
                         : incDays <= 0
                         ? 'bg-rose-500/20 text-rose-300'
                         : incDays <= 3
                         ? 'bg-amber-500/20 text-amber-300'
                         : 'bg-emerald-500/20 text-emerald-300';
+                    const estLabelMap: Record<string, string> = {
+                      en_investigacion: 'En Investigación',
+                      contencion_aplicada: 'Contención Aplicada',
+                      pendiente_sic: 'Pendiente SIC',
+                      reportado_cerrado: 'Reportado / Cerrado',
+                    };
                     return (
                     <tr key={inc.id} className="hover:bg-[#161920]">
-                      <td className="px-3 py-2.5 font-semibold text-[#F8FAFC]">{inc.title}</td>
+                      <td className="px-3 py-2.5 font-mono font-bold whitespace-nowrap text-[#F8FAFC]">{inc.id}</td>
+                      <td className="px-3 py-2.5 font-mono whitespace-nowrap text-[#94A3B8]">{inc.detectedAt.slice(0, 10)}</td>
+                      <td className="px-3 py-2.5 text-[#F8FAFC]">
+                        <div className="font-semibold">{inc.title}</div>
+                        <div className="text-[11px] text-[#94A3B8]">{inc.baseDatosAfectada || 'BD General'}</div>
+                      </td>
                       <td className="px-3 py-2.5 uppercase text-[#94A3B8]">{inc.severity}</td>
-                      <td className="px-3 py-2.5 text-[#94A3B8]">{inc.status}</td>
                       <td className="px-3 py-2.5 font-mono whitespace-nowrap">
                         <span className="text-[#F8FAFC] mr-1.5">{limite}</span>
                         <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${incCls}`}>
-                          {inc.reportedToSic ? 'Notificado' : incDays <= 0 ? 'Vencido' : `${incDays}d`}
+                          {inc.estadoIncidente === 'reportado_cerrado' || inc.reportedToSic ? 'Notificado' : incDays <= 0 ? 'Vencido' : `${incDays}d`}
                         </span>
                       </td>
-                      <td className="px-3 py-2.5 font-mono text-[#94A3B8]">{inc.sicRadicado || 'Pendiente'}</td>
-                      <td className="px-3 py-2.5">
+                      <td className="px-3 py-2.5 min-w-[180px]">
+                        <CreatableSelect
+                          value={estLabelMap[inc.estadoIncidente || 'en_investigacion'] || 'En Investigación'}
+                          onChange={(val) => {
+                            const rev: Record<string, 'en_investigacion' | 'contencion_aplicada' | 'pendiente_sic' | 'reportado_cerrado'> = {
+                              'En Investigación': 'en_investigacion',
+                              'Contención Aplicada': 'contencion_aplicada',
+                              'Pendiente SIC': 'pendiente_sic',
+                              'Reportado / Cerrado': 'reportado_cerrado',
+                            };
+                            if (rev[val]) handleUpdateIncidentStatus(inc, rev[val]);
+                          }}
+                          options={['En Investigación', 'Contención Aplicada', 'Pendiente SIC', 'Reportado / Cerrado']}
+                          allowCustomText={false}
+                        />
+                      </td>
+                      <td className="px-3 py-2.5 whitespace-nowrap">
                         <div className="flex items-center gap-2">
-                          {inc.urlArchivo ? (
+                          {inc.urlArchivo && (
                             <a href={inc.urlArchivo} target="_blank" rel="noopener noreferrer" className="text-[#38BDF8] font-bold hover:underline">
-                              Ver
+                              Ver Soporte
                             </a>
-                          ) : (
-                            <span className="text-[#94A3B8]">—</span>
                           )}
+                          <button
+                            type="button"
+                            onClick={() => handleExportSicSummary(inc)}
+                            className="rounded bg-[#0284C7] px-2 py-1 text-[10px] font-bold text-white hover:bg-[#0284C7]/90 cursor-pointer"
+                          >
+                            Exportar Resumen SIC
+                          </button>
                           {canDeleteCompliance && (
                             <button
                               type="button"
