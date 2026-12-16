@@ -46,6 +46,82 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
   const [requesterEmail, setRequesterEmail] = useState('');
   const [arcoDesc, setArcoDesc] = useState('');
   const [arcoFile, setArcoFile] = useState<File | null>(null);
+  const [prorrogaTarget, setProrrogaTarget] = useState<ArcoRequestRecord | null>(null);
+  const [prorrogaReason, setProrrogaReason] = useState('');
+  const [responseTarget, setResponseTarget] = useState<ArcoRequestRecord | null>(null);
+  const [responseSummary, setResponseSummary] = useState('');
+  const [responseFile, setResponseFile] = useState<File | null>(null);
+
+  const getBusinessDaysRemaining = (deadlineIso: string): number => {
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    const end = new Date(deadlineIso);
+    end.setHours(0, 0, 0, 0);
+    if (Number.isNaN(end.getTime())) return 0;
+    if (end <= start) return 0;
+    let count = 0;
+    const cur = new Date(start);
+    while (cur < end) {
+      cur.setDate(cur.getDate() + 1);
+      const day = cur.getDay();
+      if (day !== 0 && day !== 6) count++;
+    }
+    return count;
+  };
+
+  const addBusinessDays = (isoDate: string, days: number): string => {
+    const d = new Date(isoDate);
+    if (Number.isNaN(d.getTime())) return isoDate;
+    let added = 0;
+    while (added < days) {
+      d.setDate(d.getDate() + 1);
+      const day = d.getDay();
+      if (day !== 0 && day !== 6) added++;
+    }
+    return d.toISOString().slice(0, 10);
+  };
+
+  const handleConfirmProrroga = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!prorrogaTarget || !prorrogaReason.trim()) return;
+    const extraDays = prorrogaTarget.requestType === 'consulta' ? 5 : 8;
+    const newDeadline = addBusinessDays(prorrogaTarget.legalDeadlineAt, extraDays);
+    const updated: ArcoRequestRecord = {
+      ...prorrogaTarget,
+      status: 'prorrogada',
+      legalDeadlineAt: newDeadline,
+      prorrogaJustificacion: prorrogaReason.trim(),
+      fechaProrroga: new Date().toISOString().slice(0, 10),
+    };
+    await saveGranularRecord(COLECCIONES_V3.solicitudesArco, updated, currentUser.name, 'arco_prorrogada', currentUser.id);
+    notify('info', 'Prórroga Registrada', `${prorrogaTarget.id} prorrogada (+${extraDays} días hábiles) hasta ${newDeadline}.`);
+    setProrrogaTarget(null);
+    setProrrogaReason('');
+  };
+
+  const handleConfirmResponse = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!responseTarget || !responseSummary.trim()) return;
+    let urlArchivo = responseTarget.urlArchivo || '';
+    let storagePath = responseTarget.storagePath || '';
+    if (responseFile) {
+      const up = await uploadInventoryDocument(`cumplimiento/habeas_data/${responseTarget.id}`, responseFile);
+      urlArchivo = up.urlArchivo;
+      storagePath = up.storagePath;
+    }
+    const updated: ArcoRequestRecord = {
+      ...responseTarget,
+      status: 'respondida',
+      responseSummary: responseSummary.trim(),
+      respondedAt: new Date().toISOString(),
+      ...(urlArchivo ? { urlArchivo, storagePath } : {}),
+    };
+    await saveGranularRecord(COLECCIONES_V3.solicitudesArco, updated, currentUser.name, 'arco_respondida', currentUser.id);
+    notify('success', 'Solicitud ARCO Respondida', `${responseTarget.id} cerrada con soporte.`);
+    setResponseTarget(null);
+    setResponseSummary('');
+    setResponseFile(null);
+  };
 
   // Formulario Incidentes SIC
   const [showIncidentForm, setShowIncidentForm] = useState(false);
@@ -470,26 +546,103 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {arcoRequests.map((req) => (
+                  {arcoRequests.map((req) => {
+                    const daysLeft = getBusinessDaysRemaining(req.legalDeadlineAt);
+                    const semaforoCls =
+                      req.status === 'respondida'
+                        ? 'bg-emerald-500/20 text-emerald-300'
+                        : daysLeft <= 0
+                        ? 'bg-rose-500/20 text-rose-300'
+                        : daysLeft <= 3
+                        ? 'bg-amber-500/20 text-amber-300'
+                        : 'bg-emerald-500/20 text-emerald-300';
+                    const statusLabelMap: Record<string, string> = {
+                      radicada: 'Radicada',
+                      en_tramite: 'Reclamo en trámite',
+                      incompleta_requerida: 'Incompleta / Requerida',
+                      prorrogada: 'Prorrogada',
+                      respondida: 'Respondida',
+                      desistida: 'Desistida',
+                      rechazada: 'Rechazada',
+                    };
+                    return (
                     <tr key={req.id} className="hover:bg-[#161920]">
                       <td className="px-3 py-2.5 font-bold uppercase text-[#F8FAFC]">{req.requestType}</td>
                       <td className="px-3 py-2.5 text-[#F8FAFC]">{req.requesterName}</td>
-                      <td className="px-3 py-2.5 font-mono text-rose-700">{req.legalDeadlineAt}</td>
-                      <td className="px-3 py-2.5 font-semibold text-[#94A3B8]">{req.status}</td>
+                      <td className="px-3 py-2.5 font-mono">
+                        <span className="text-[#F8FAFC] mr-2">{req.legalDeadlineAt}</span>
+                        <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${semaforoCls}`}>
+                          {req.status === 'respondida' ? 'Cerrada' : daysLeft <= 0 ? 'Vencida' : `${daysLeft}d háb.`}
+                        </span>
+                      </td>
                       <td className="px-3 py-2.5">
-                        {req.status !== 'respondida' && (
-                          <button
-                            type="button"
-                            onClick={() => handleUpdateArcoStatus(req, 'respondida')}
-                            className="inline-flex items-center gap-1 rounded bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-emerald-700"
-                          >
-                            <CheckCircle2 className="h-3 w-3" />
-                            Marcar Respondida
-                          </button>
-                        )}
+                        <CreatableSelect
+                          value={statusLabelMap[req.status] || req.status}
+                          onChange={(val) => {
+                            const revMap: Record<string, ArcoRequestStatus> = {
+                              Radicada: 'radicada',
+                              'Reclamo en trámite': 'en_tramite',
+                              'Incompleta / Requerida': 'incompleta_requerida',
+                              Prorrogada: 'prorrogada',
+                              Respondida: 'respondida',
+                              Desistida: 'desistida',
+                            };
+                            if (revMap[val]) handleUpdateArcoStatus(req, revMap[val]);
+                          }}
+                          options={[
+                            'Radicada',
+                            'Reclamo en trámite',
+                            'Incompleta / Requerida',
+                            'Prorrogada',
+                            'Respondida',
+                            'Desistida',
+                          ]}
+                          allowCustomText={false}
+                        />
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {req.status !== 'respondida' && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setProrrogaTarget(req);
+                                  setProrrogaReason('');
+                                }}
+                                className="inline-flex items-center gap-1 rounded bg-[#F97316] px-2 py-1 text-[11px] font-bold text-white hover:bg-[#EA580C] cursor-pointer"
+                              >
+                                <Clock className="h-3 w-3" />
+                                Prorrogar
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setResponseTarget(req);
+                                  setResponseSummary(req.responseSummary || '');
+                                  setResponseFile(null);
+                                }}
+                                className="inline-flex items-center gap-1 rounded bg-emerald-600 px-2 py-1 text-[11px] font-bold text-white hover:bg-emerald-700 cursor-pointer"
+                              >
+                                <CheckCircle2 className="h-3 w-3" />
+                                Responder / Cerrar
+                              </button>
+                            </>
+                          )}
+                          {req.urlArchivo && (
+                            <a
+                              href={req.urlArchivo}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-[11px] font-bold text-[#0284C7] hover:underline"
+                            >
+                              Ver Soporte
+                            </a>
+                          )}
+                        </div>
                       </td>
                     </tr>
-                  ))}
+                  );})}
                 </tbody>
               </table>
             </div>
@@ -623,6 +776,68 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
               </table>
             </div>
           )}
+        </div>
+      )}
+
+      {prorrogaTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs">
+          <form onSubmit={handleConfirmProrroga} className="w-full max-w-md bg-[#1E222B] rounded-2xl p-5 space-y-4">
+            <div>
+              <h4 className="text-sm font-bold text-[#F8FAFC]">Prorrogar Solicitud {prorrogaTarget.id}</h4>
+              <p className="text-xs text-[#94A3B8] mt-1">
+                Sumará +{prorrogaTarget.requestType === 'consulta' ? 5 : 8} días hábiles a {prorrogaTarget.legalDeadlineAt}.
+              </p>
+            </div>
+            <textarea
+              required
+              rows={3}
+              value={prorrogaReason}
+              onChange={(e) => setProrrogaReason(e.target.value)}
+              placeholder="Justificación legal/operativa de la prórroga..."
+              className="w-full p-2.5 rounded-xl bg-[#262B38] text-[#F8FAFC] placeholder-[#94A3B8] text-xs focus:outline-hidden"
+            />
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setProrrogaTarget(null)} className="px-3 py-1.5 rounded-xl bg-[#262B38] text-[#94A3B8] text-xs font-bold cursor-pointer">
+                Cancelar
+              </button>
+              <button type="submit" disabled={!prorrogaReason.trim()} className="px-3 py-1.5 rounded-xl bg-[#F97316] disabled:opacity-50 text-white text-xs font-bold cursor-pointer">
+                Confirmar Prórroga
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {responseTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs">
+          <form onSubmit={handleConfirmResponse} className="w-full max-w-md bg-[#1E222B] rounded-2xl p-5 space-y-4">
+            <div>
+              <h4 className="text-sm font-bold text-[#F8FAFC]">Responder y Cerrar {responseTarget.id}</h4>
+              <p className="text-xs text-[#94A3B8] mt-1">Registra el resumen de respuesta y adjunta el soporte PDF/imagen:</p>
+            </div>
+            <textarea
+              required
+              rows={3}
+              value={responseSummary}
+              onChange={(e) => setResponseSummary(e.target.value)}
+              placeholder="Resumen de la respuesta entregada al titular..."
+              className="w-full p-2.5 rounded-xl bg-[#262B38] text-[#F8FAFC] placeholder-[#94A3B8] text-xs focus:outline-hidden"
+            />
+            <input
+              type="file"
+              accept=".pdf,image/*"
+              onChange={(e) => setResponseFile(e.target.files?.[0] || null)}
+              className="w-full rounded-lg bg-[#262B38] px-2 py-1.5 text-xs text-[#F8FAFC] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-[#0284C7] file:text-white file:font-bold cursor-pointer"
+            />
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setResponseTarget(null)} className="px-3 py-1.5 rounded-xl bg-[#262B38] text-[#94A3B8] text-xs font-bold cursor-pointer">
+                Cancelar
+              </button>
+              <button type="submit" disabled={!responseSummary.trim()} className="px-3 py-1.5 rounded-xl bg-emerald-600 disabled:opacity-50 text-white text-xs font-bold cursor-pointer">
+                Guardar Respuesta
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>

@@ -19,7 +19,14 @@ export interface PrivacyConsentRecord {
 }
 
 export type ArcoRequestType = 'consulta' | 'rectificacion' | 'supresion' | 'revocatoria';
-export type ArcoRequestStatus = 'radicada' | 'en_tramite' | 'respondida' | 'rechazada';
+export type ArcoRequestStatus =
+  | 'radicada'
+  | 'en_tramite'
+  | 'incompleta_requerida'
+  | 'prorrogada'
+  | 'respondida'
+  | 'desistida'
+  | 'rechazada';
 
 export interface ArcoRequestRecord {
   id: string;
@@ -34,6 +41,10 @@ export interface ArcoRequestRecord {
   responseSummary?: string;
   respondedAt?: string;
   assignedTo?: string;
+  prorrogaJustificacion?: string;
+  fechaProrroga?: string;
+  urlArchivo?: string;
+  storagePath?: string;
   updatedAt?: string;
   _version?: number;
 }
