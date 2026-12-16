@@ -94,6 +94,7 @@ export interface PrivacyIncidentRecord {
   baseDatosAfectada?: string;
   tipoIncidente?: string;
   dimensionAfectada?: string[];
+  tiposDatosComprometidos?: string[];
   involucraDatosSensibles?: boolean;
   medidasContencion?: string;
   medidasCorrectivas?: string;

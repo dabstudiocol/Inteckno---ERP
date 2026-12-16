@@ -164,6 +164,8 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
   >('en_investigacion');
   const [incNotifTitulares, setIncNotifTitulares] = useState(false);
   const [incFechaNotifTitulares, setIncFechaNotifTitulares] = useState(() => new Date().toISOString().slice(0, 10));
+  const [incTiposDatos, setIncTiposDatos] = useState<string[]>([]);
+  const [incDraftId, setIncDraftId] = useState(() => `INC-${crypto.randomUUID().slice(0, 8).toUpperCase()}`);
   const [incSeverity, setIncSeverity] = useState<IncidentSeverity>('media');
   const [incAffected, setIncAffected] = useState(0);
   const [incDesc, setIncDesc] = useState('');
@@ -359,14 +361,14 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
       notify('warning', 'Campos requeridos', 'Completa el título y descripción del incidente.');
       return;
     }
-    if (incEstado === 'reportado_cerrado' && !incRadicado.trim()) {
-      notify('warning', 'Radicado SIC requerido', 'Para cerrar como Reportado ante SIC debes ingresar el Radicado SIC.');
+    if ((incEstado === 'reportado_cerrado' || incReportedSic) && !incRadicado.trim()) {
+      notify('warning', 'Radicado SIC requerido', 'Para marcar como Notificado / Cerrado ante SIC debes ingresar el Radicado SIC.');
       return;
     }
     try {
       const now = new Date().toISOString();
       const detIso = incFechaDeteccion ? new Date(incFechaDeteccion).toISOString() : now;
-      const id = `INC-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+      const id = incDraftId;
       let urlArchivo = '';
       let storagePath = '';
       if (incFile) {
@@ -384,6 +386,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
         baseDatosAfectada: incBaseDatos,
         tipoIncidente: incTipo,
         dimensionAfectada: incDimensiones,
+        tiposDatosComprometidos: incTiposDatos,
         involucraDatosSensibles: incSensibles,
         severity: incSeverity,
         affectedSubjectsCount: Number(incAffected) || 0,
@@ -413,7 +416,9 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
       setIncRadicado('');
       setIncTerceroId('');
       setIncNotifTitulares(false);
+      setIncTiposDatos([]);
       setIncFile(null);
+      setIncDraftId(`INC-${crypto.randomUUID().slice(0, 8).toUpperCase()}`);
       setShowIncidentForm(false);
       notify('success', 'Incidente Registrado', 'Bitácora de incidentes SIC actualizada.');
     } catch (err: any) {
@@ -1259,8 +1264,14 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
           </div>
 
           {showIncidentForm && (
-            <form onSubmit={handleSaveIncident} className="space-y-4">
-              <div className="grid grid-cols-1 gap-3 rounded-xl bg-[#161920] p-4 md:grid-cols-2">
+            <form onSubmit={handleSaveIncident} className="rounded-xl bg-[#161920] p-4 space-y-4">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-[#F8FAFC]">Nuevo Registro de Incidente</span>
+                <span className="rounded bg-[#262B38] px-2 py-0.5 font-mono text-[11px] font-bold text-[#38BDF8]">
+                  {incDraftId}
+                </span>
+              </div>
+              <div className="grid grid-cols-1 gap-3 rounded-xl bg-[#1E222B] p-4 md:grid-cols-2">
                 <div className="md:col-span-2 text-xs font-bold uppercase tracking-wider text-[#38BDF8]">
                   1. Detección y Alcance
                 </div>
@@ -1304,6 +1315,9 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                     onChange={(e) => setIncFechaDeteccion(e.target.value)}
                     className="w-full rounded-lg bg-[#262B38] px-3 py-2 text-xs text-[#F8FAFC]"
                   />
+                  <div className="mt-1 text-[11px] font-mono text-[#38BDF8]">
+                    Límite legal de reporte: {calculateArcoDeadline(incFechaDeteccion ? new Date(incFechaDeteccion).toISOString() : new Date().toISOString(), 'rectificacion')} (15 días hábiles)
+                  </div>
                 </div>
                 <div>
                   <CreatableSelect
@@ -1366,6 +1380,28 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                   </div>
                 </div>
                 <div className="md:col-span-2">
+                  <label className="mb-1.5 block text-xs font-bold text-[#94A3B8]">Tipos de Datos Comprometidos</label>
+                  <div className="flex flex-wrap gap-2">
+                    {['Identificación', 'Ubicación / Contacto', 'Financieros', 'Salud / Biométricos', 'Laborales'].map((td) => {
+                      const active = incTiposDatos.includes(td);
+                      return (
+                        <button
+                          key={td}
+                          type="button"
+                          onClick={() =>
+                            setIncTiposDatos((prev) => (prev.includes(td) ? prev.filter((x) => x !== td) : [...prev, td]))
+                          }
+                          className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
+                            active ? 'bg-[#0284C7] text-white' : 'bg-[#262B38] text-[#94A3B8] hover:bg-[#323846]'
+                          }`}
+                        >
+                          {active ? '✓ ' : ''}{td}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div className="md:col-span-2">
                   <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#F8FAFC] cursor-pointer">
                     <input type="checkbox" checked={incSensibles} onChange={(e) => setIncSensibles(e.target.checked)} />
                     ¿Involucra datos sensibles?
@@ -1373,15 +1409,15 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-3 rounded-xl bg-[#161920] p-4">
+              <div className="grid grid-cols-1 gap-3 rounded-xl bg-[#1E222B] p-4">
                 <div className="text-xs font-bold uppercase tracking-wider text-[#38BDF8]">
                   2. Análisis y Contención
                 </div>
                 <div>
                   <div className="mb-1 flex items-center justify-between text-xs font-bold text-[#94A3B8]">
-                    <span>Descripción de los Hechos (RNBD 50–1.000 caracteres)</span>
-                    <span className={incDesc.length < 50 || incDesc.length > 1000 ? 'text-amber-300' : 'text-emerald-300'}>
-                      {incDesc.length} / 1000
+                    <span>Descripción de los Hechos</span>
+                    <span className={incDesc.length < 50 ? 'text-amber-300' : incDesc.length > 1000 ? 'text-rose-300' : 'text-emerald-300'}>
+                      {incDesc.length}/1000 (mín. 50)
                     </span>
                   </div>
                   <textarea
@@ -1415,7 +1451,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-3 rounded-xl bg-[#161920] p-4 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 rounded-xl bg-[#1E222B] p-4 md:grid-cols-2">
                 <div className="md:col-span-2 text-xs font-bold uppercase tracking-wider text-[#38BDF8]">
                   3. Gestión Regulatoria
                 </div>
@@ -1445,9 +1481,12 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Radicado SIC (si aplica)</label>
+                  <label className="mb-1 block text-xs font-bold text-[#94A3B8]">
+                    Radicado SIC {incReportedSic ? '(Obligatorio)' : '(si aplica)'}
+                  </label>
                   <input
                     type="text"
+                    required={incReportedSic}
                     value={incRadicado}
                     onChange={(e) => setIncRadicado(e.target.value)}
                     placeholder="Número de radicado"
@@ -1460,7 +1499,15 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                     Notificado a Titulares
                   </label>
                   <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#F8FAFC] cursor-pointer">
-                    <input type="checkbox" checked={incReportedSic} onChange={(e) => setIncReportedSic(e.target.checked)} />
+                    <input
+                      type="checkbox"
+                      checked={incReportedSic}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setIncReportedSic(checked);
+                        if (checked) setIncEstado('reportado_cerrado');
+                      }}
+                    />
                     Notificado ante la SIC
                   </label>
                 </div>
@@ -1476,17 +1523,19 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                   </div>
                 )}
                 <div className="md:col-span-2">
-                  <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Soporte / Radicado SIC (PDF/Imagen)</label>
+                  <label className="mb-1 block text-xs font-bold text-[#94A3B8]">
+                    Soporte / Radicado SIC <span className="font-normal text-[#94A3B8]">— Máx. 3 MB (PDF/Imagen)</span>
+                  </label>
                   <input
                     type="file"
                     accept=".pdf,image/*"
                     onChange={(e) => setIncFile(e.target.files?.[0] || null)}
-                    className="w-full rounded-lg bg-[#262B38] px-2 py-1.5 text-xs text-[#F8FAFC] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-[#0284C7] file:text-white file:font-bold cursor-pointer"
+                    className="w-full rounded-lg bg-[#262B38] px-2.5 py-2 text-xs text-[#F8FAFC] file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:bg-[#0284C7] file:text-white file:font-bold cursor-pointer"
                   />
                 </div>
               </div>
 
-              <div className="flex justify-end gap-2">
+              <div className="sticky bottom-0 bg-[#161920] pt-3 pb-1 flex justify-end gap-2">
                 <button type="button" onClick={() => setShowIncidentForm(false)} className="rounded-lg bg-[#262B38] px-3 py-1.5 text-xs font-semibold text-[#94A3B8]">
                   Cancelar
                 </button>
