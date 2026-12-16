@@ -41,10 +41,45 @@ export class ManualAuditedScreeningProvider implements SanctionsScreeningProvide
   }
 }
 
+function getEmilianiMonday(year: number, monthIndex: number, day: number): string {
+  const d = new Date(Date.UTC(year, monthIndex, day));
+  const dow = d.getUTCDay();
+  if (dow !== 1) {
+    const diff = (8 - dow) % 7;
+    d.setUTCDate(d.getUTCDate() + diff);
+  }
+  return d.toISOString().slice(0, 10);
+}
+
+function isColombianHoliday(d: Date): boolean {
+  const y = d.getUTCFullYear();
+  const iso = d.toISOString().slice(0, 10);
+  const fixed = [
+    `${y}-01-01`,
+    `${y}-05-01`,
+    `${y}-07-20`,
+    `${y}-08-07`,
+    `${y}-12-08`,
+    `${y}-12-25`,
+  ];
+  if (fixed.includes(iso)) return true;
+  const emiliani = [
+    getEmilianiMonday(y, 0, 6),   // Reyes Magos
+    getEmilianiMonday(y, 2, 19),  // San José
+    getEmilianiMonday(y, 5, 29),  // San Pedro y San Pablo
+    getEmilianiMonday(y, 7, 15),  // Asunción
+    getEmilianiMonday(y, 9, 12),  // Día de la Raza
+    getEmilianiMonday(y, 10, 1),  // Todos los Santos
+    getEmilianiMonday(y, 10, 11), // Independencia de Cartagena
+  ];
+  return emiliani.includes(iso);
+}
+
 /**
  * Calcula la fecha límite legal en días hábiles según Ley 1581 de 2012:
  * - consulta: 10 días hábiles
  * - rectificacion / supresion / revocatoria: 15 días hábiles
+ * Cuenta desde el día hábil siguiente excluyendo sábados, domingos y festivos de Colombia.
  */
 export function calculateArcoDeadline(receivedAtIso: string, requestType: ArcoRequestType): string {
   const businessDays = requestType === 'consulta' ? 10 : 15;
@@ -57,7 +92,7 @@ export function calculateArcoDeadline(receivedAtIso: string, requestType: ArcoRe
   while (added < businessDays) {
     cursor.setUTCDate(cursor.getUTCDate() + 1);
     const day = cursor.getUTCDay();
-    if (day !== 0 && day !== 6) {
+    if (day !== 0 && day !== 6 && !isColombianHoliday(cursor)) {
       added += 1;
     }
   }

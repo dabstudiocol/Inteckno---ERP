@@ -167,6 +167,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
   const [incTiposDatos, setIncTiposDatos] = useState<string[]>([]);
   const [incDraftId, setIncDraftId] = useState(() => `INC-${crypto.randomUUID().slice(0, 8).toUpperCase()}`);
   const [incSaving, setIncSaving] = useState(false);
+  const [editingIncidentId, setEditingIncidentId] = useState<string | null>(null);
   const [incSeverity, setIncSeverity] = useState<IncidentSeverity>('media');
   const [incAffected, setIncAffected] = useState(0);
   const [incDesc, setIncDesc] = useState('');
@@ -392,6 +393,9 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
         }
       }
       const tercero: any = partners.find((p: any) => p.id === incTerceroId);
+      const hasRadicado = Boolean(incRadicado.trim());
+      const finalEstado = hasRadicado ? 'reportado_cerrado' : incEstado;
+      const finalReportedSic = hasRadicado ? true : incReportedSic;
       const record: PrivacyIncidentRecord = {
         id,
         title: incTitle.trim(),
@@ -409,16 +413,16 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
         containmentActions: incActions.trim(),
         medidasContencion: incActions.trim(),
         medidasCorrectivas: incCorrectivas.trim(),
-        estadoIncidente: incEstado,
+        estadoIncidente: finalEstado,
         notificadoTitulares: incNotifTitulares,
         ...(incNotifTitulares && incFechaNotifTitulares ? { fechaNotificacionTitulares: incFechaNotifTitulares } : {}),
         ...(tercero ? { terceroInvolucradoId: tercero.id, terceroInvolucradoNombre: tercero.name || tercero.companyName || '' } : {}),
-        reportedToSic: incReportedSic,
-        ...(incRadicado.trim() ? { sicRadicado: incRadicado.trim() } : {}),
-        ...(incReportedSic ? { sicReportedAt: now, fechaReporteSic: now } : {}),
+        reportedToSic: finalReportedSic,
+        ...(hasRadicado ? { sicRadicado: incRadicado.trim() } : {}),
+        ...(finalReportedSic ? { sicReportedAt: now, fechaReporteSic: now } : {}),
         fechaLimiteSic: calculateArcoDeadline(detIso, 'rectificacion'),
         ...(urlArchivo ? { urlArchivo, storagePath } : {}),
-        status: incEstado === 'reportado_cerrado' ? 'cerrado' : incReportedSic ? 'notificado_sic' : 'abierto',
+        status: finalEstado === 'reportado_cerrado' ? 'cerrado' : finalReportedSic ? 'notificado_sic' : 'abierto',
         reportedBy: currentUser.name,
       };
       const cleanRecord = JSON.parse(JSON.stringify(record));
@@ -439,6 +443,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
       setIncNotifTitulares(false);
       setIncTiposDatos([]);
       setIncFile(null);
+      setEditingIncidentId(null);
       setIncDraftId(`INC-${crypto.randomUUID().slice(0, 8).toUpperCase()}`);
       setShowIncidentForm(false);
       notify('success', 'Incidente Registrado', 'Bitácora de incidentes SIC actualizada.');
@@ -471,6 +476,32 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
     }
   };
 
+  const handleEditIncident = (inc: PrivacyIncidentRecord) => {
+    setEditingIncidentId(inc.id);
+    setIncDraftId(inc.id);
+    setIncTitle(inc.title);
+    setIncSeverity(inc.severity);
+    setIncFechaOcurrencia((inc.fechaOcurrencia || inc.detectedAt).slice(0, 16));
+    setIncFechaDeteccion((inc.fechaDeteccion || inc.detectedAt).slice(0, 16));
+    setIncBaseDatos(inc.baseDatosAfectada || 'BD Clientes / CRM');
+    setIncTipo(inc.tipoIncidente || 'Violación de seguridad');
+    setIncDimensiones(inc.dimensionAfectada || ['Confidencialidad']);
+    setIncTiposDatos(inc.tiposDatosComprometidos || []);
+    setIncSensibles(Boolean(inc.involucraDatosSensibles));
+    setIncAffected(inc.affectedSubjectsCount || 0);
+    setIncTerceroId(inc.terceroInvolucradoId || '');
+    setIncDesc(inc.description || '');
+    setIncActions(inc.medidasContencion || inc.containmentActions || '');
+    setIncCorrectivas(inc.medidasCorrectivas || '');
+    setIncEstado(inc.estadoIncidente || 'en_investigacion');
+    setIncRadicado(inc.sicRadicado || '');
+    setIncNotifTitulares(Boolean(inc.notificadoTitulares));
+    setIncFechaNotifTitulares(inc.fechaNotificacionTitulares || new Date().toISOString().slice(0, 10));
+    setIncReportedSic(Boolean(inc.reportedToSic));
+    setIncFile(null);
+    setShowIncidentForm(true);
+  };
+
   const handleExportSicSummary = (inc: PrivacyIncidentRecord) => {
     const limite = inc.fechaLimiteSic || calculateArcoDeadline(inc.detectedAt, 'rectificacion');
     const win = window.open('', '_blank', 'width=860,height=720');
@@ -480,17 +511,22 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
         <head>
           <title>Resumen RNBD - ${inc.id}</title>
           <style>
-            body { font-family: Arial, sans-serif; color: #0f172a; padding: 32px; line-height: 1.45; }
+            @page { margin: 15mm; }
+            body { font-family: Arial, sans-serif; color: #0f172a; padding: 24px; line-height: 1.45; }
             h1 { margin: 0; font-size: 18px; color: #0B1E38; }
-            .sub { font-size: 12px; color: #475569; margin-bottom: 18px; }
+            .sub { font-size: 12px; color: #475569; margin-bottom: 16px; }
             table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 12px; }
             th, td { border: 1px solid #cbd5e1; padding: 8px; text-align: left; vertical-align: top; }
             th { background: #f1f5f9; width: 220px; }
+            .sig { margin-top: 42px; padding-top: 8px; border-top: 1px solid #475569; width: 320px; font-size: 11px; color: #334155; }
           </style>
         </head>
         <body>
           <h1>INTECKNO S.A.S. — BORRADOR DE REPORTE DE INCIDENTE RNBD (SIC)</h1>
-          <div class="sub">Generado: ${new Date().toLocaleString('es-CO', { timeZone: 'America/Bogota' })} COT</div>
+          <div class="sub">
+            <strong>Rol:</strong> Responsable del Tratamiento · <strong>Oficial que genera el reporte:</strong> ${currentUser.name}<br/>
+            Generado: ${new Date().toLocaleString('es-CO', { timeZone: 'America/Bogota' })} COT
+          </div>
           <table>
             <tr><th>ID Incidente</th><td>${inc.id}</td></tr>
             <tr><th>Título / Tipología</th><td>${inc.title} (${inc.tipoIncidente || 'N/D'})</td></tr>
@@ -498,12 +534,14 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
             <tr><th>Fecha Ocurrencia / Detección</th><td>${(inc.fechaOcurrencia || inc.detectedAt).slice(0, 16).replace('T', ' ')} / ${inc.detectedAt.slice(0, 16).replace('T', ' ')}</td></tr>
             <tr><th>Plazo Máximo Legal SIC (15d háb.)</th><td>${limite}</td></tr>
             <tr><th>Titulares Afectados / Sensibles</th><td>${inc.affectedSubjectsCount} · Datos sensibles: ${inc.involucraDatosSensibles ? 'Sí' : 'No'}</td></tr>
+            <tr><th>Notificación a Titulares</th><td>${inc.notificadoTitulares ? 'Sí' : 'No'}${inc.fechaNotificacionTitulares ? ` (${inc.fechaNotificacionTitulares})` : ''}</td></tr>
             <tr><th>Dimensión CIA</th><td>${(inc.dimensionAfectada || []).join(', ') || 'N/D'}</td></tr>
             <tr><th>Descripción de los Hechos</th><td>${inc.description}</td></tr>
             <tr><th>Medidas de Contención</th><td>${inc.medidasContencion || inc.containmentActions || 'N/D'}</td></tr>
             <tr><th>Medidas Correctivas</th><td>${inc.medidasCorrectivas || 'N/D'}</td></tr>
             <tr><th>Radicado SIC</th><td>${inc.sicRadicado || 'Pendiente'}</td></tr>
           </table>
+          <div class="sig">Firma Responsable / Oficial de Protección de Datos<br/>INTECKNO S.A.S.</div>
           <script>window.onload = () => window.print();</script>
         </body>
       </html>
@@ -1290,7 +1328,9 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
           {showIncidentForm && (
             <form noValidate onSubmit={handleSaveIncident} className="rounded-xl bg-[#161920] p-4 space-y-4">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-[#F8FAFC]">Nuevo Registro de Incidente</span>
+                <span className="text-xs font-bold text-[#F8FAFC]">
+                  {editingIncidentId ? `Editar Incidente ${editingIncidentId}` : 'Nuevo Registro de Incidente'}
+                </span>
                 <span className="rounded bg-[#262B38] px-2 py-0.5 font-mono text-[11px] font-bold text-[#38BDF8]">
                   {incDraftId}
                 </span>
@@ -1618,7 +1658,13 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                       <td className="px-3 py-2.5 font-mono whitespace-nowrap">
                         <span className="text-[#F8FAFC] mr-1.5">{limite}</span>
                         <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${incCls}`}>
-                          {inc.estadoIncidente === 'reportado_cerrado' || inc.reportedToSic ? 'Notificado' : incDays <= 0 ? 'Vencido' : `${incDays}d`}
+                          {inc.sicRadicado
+                            ? `Reportado SIC #${inc.sicRadicado}`
+                            : inc.estadoIncidente === 'reportado_cerrado' || inc.reportedToSic
+                            ? 'Notificado'
+                            : incDays <= 0
+                            ? 'Vencido'
+                            : `${incDays}d`}
                         </span>
                       </td>
                       <td className="px-3 py-2.5 min-w-[180px]">
@@ -1639,6 +1685,13 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                       </td>
                       <td className="px-3 py-2.5 whitespace-nowrap">
                         <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleEditIncident(inc)}
+                            className="rounded bg-[#262B38] px-2 py-1 text-[10px] font-bold text-[#F8FAFC] hover:bg-[#323846] cursor-pointer"
+                          >
+                            Editar / Gestionar
+                          </button>
                           {inc.urlArchivo && (
                             <a href={inc.urlArchivo} target="_blank" rel="noopener noreferrer" className="text-[#38BDF8] font-bold hover:underline">
                               Ver Soporte
