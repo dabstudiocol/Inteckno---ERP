@@ -40,6 +40,8 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
   const [conflictoInteres, setConflictoInteres] = useState(false);
   const [detalleConflictoInteres, setDetalleConflictoInteres] = useState('');
   const [esIntermediarioEstado, setEsIntermediarioEstado] = useState(false);
+  const [renewTarget, setRenewTarget] = useState<DueDiligenceRecord | null>(null);
+  const [nextVersion, setNextVersion] = useState(1);
   const canApproveOrReject = ['oficial_cumplimiento', 'admin_sistemas', 'gerente_general'].includes(
     currentUser.role
   );
@@ -163,6 +165,7 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
         ...(declaracionOrigenUrl ? { declaracionOrigenUrl } : {}),
         createdBy: currentUser.name,
         createdAt: new Date().toISOString(),
+        version: nextVersion,
       };
 
       await saveGranularRecord(
@@ -179,6 +182,16 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
         currentUser.id
       );
 
+      if (renewTarget) {
+        await saveGranularRecord(
+          COLECCIONES_V3.debidaDiligencia,
+          JSON.parse(JSON.stringify({ ...renewTarget, status: 'HISTORICO' })),
+          currentUser.name,
+          'due_diligence_renewed',
+          currentUser.id
+        );
+      }
+
       setEntityName('');
       setEntityDocument('');
       setOriginOfFundsDeclared(false);
@@ -191,6 +204,8 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
       setCamaraFile(null);
       setListasFile(null);
       setOrigenFile(null);
+      setRenewTarget(null);
+      setNextVersion(1);
       setOwners([]);
       setShowForm(false);
       notify('success', 'Debida Diligencia Creada', `Registro ${id} en estado PENDIENTE.`);
@@ -238,6 +253,75 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
     setSelectedLists((prev) =>
       prev.includes(list) ? prev.filter((item) => item !== list) : [...prev, list]
     );
+  };
+
+  const handleRenewRecord = (rec: DueDiligenceRecord) => {
+    setRenewTarget(rec);
+    setNextVersion((rec.version || 1) + 1);
+    setEntityName(rec.entityName);
+    setEntityDocument(rec.entityDocument);
+    setCounterpartyType(rec.counterpartyType);
+    setOwners(rec.beneficialOwners || []);
+    setConflictoInteres(Boolean(rec.conflictoInteres));
+    setDetalleConflictoInteres(rec.detalleConflictoInteres || '');
+    setEsIntermediarioEstado(Boolean(rec.esIntermediarioEstado));
+    setNivelRiesgo(rec.riskLevel === 'alto' ? 'Alto' : rec.riskLevel === 'medio' ? 'Medio' : 'Bajo');
+    setTipoDebidaDiligencia(rec.tipoDebidaDiligencia || 'ordinaria');
+    setShowForm(true);
+  };
+
+  const handleExportExpedientePdf = (rec: DueDiligenceRecord) => {
+    const win = window.open('', '_blank', 'width=880,height=740');
+    if (!win) return;
+    const ownersHtml = (rec.beneficialOwners || []).length
+      ? rec.beneficialOwners
+          .map(
+            (o) =>
+              `<li>${o.name} — ${o.documentType || o.idType} ${o.idNumber} (${o.country || 'Colombia'}) · ${o.ownershipPct}% ${o.isPep ? '<strong>[PEP]</strong>' : ''}</li>`
+          )
+          .join('')
+      : '<li>Sin beneficiarios finales registrados</li>';
+    win.document.write(`
+      <html>
+        <head>
+          <title>Expediente SAGRILAFT - ${rec.entityName}</title>
+          <style>
+            @page { margin: 15mm; }
+            body { font-family: Arial, sans-serif; color: #0f172a; padding: 24px; line-height: 1.45; }
+            h1 { margin: 0; font-size: 18px; color: #0B1E38; }
+            .sub { font-size: 12px; color: #475569; margin-bottom: 16px; }
+            table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 12px; }
+            th, td { border: 1px solid #cbd5e1; padding: 8px; text-align: left; vertical-align: top; }
+            th { background: #f1f5f9; width: 220px; }
+            .sig { margin-top: 42px; padding-top: 8px; border-top: 1px solid #475569; width: 320px; font-size: 11px; color: #334155; }
+          </style>
+        </head>
+        <body>
+          <h1>INTECKNO S.A.S. — EXPEDIENTE DEBIDA DILIGENCIA SAGRILAFT / PTEE</h1>
+          <div class="sub">
+            Expediente: <strong>${rec.id}</strong> (v${rec.version || 1}) · Estado: <strong>${rec.status}</strong><br/>
+            Generado: ${new Date().toLocaleString('es-CO', { timeZone: 'America/Bogota' })} COT
+          </div>
+          <table>
+            <tr><th>Contraparte / NIT</th><td>${rec.entityName} (${rec.entityDocument})</td></tr>
+            <tr><th>Tipo / Nivel de Riesgo</th><td>${rec.tipoDebidaDiligencia || 'ordinaria'} · ${rec.riskLevel.toUpperCase()}</td></tr>
+            <tr><th>Vigencia</th><td>${rec.expiresAt || 'N/D'}</td></tr>
+            <tr><th>Beneficiarios Finales</th><td><ul>${ownersHtml}</ul></td></tr>
+            <tr><th>Bloque PTEE</th><td>Conflicto de interés: ${rec.conflictoInteres ? `Sí (${rec.detalleConflictoInteres || 'Sin detalle'})` : 'No'} · Intermediario Estado: ${rec.esIntermediarioEstado ? 'Sí' : 'No'}</td></tr>
+            <tr><th>Soportes en Storage</th><td>
+              ${rec.rutUrl ? `RUT: ${rec.rutUrl}<br/>` : ''}
+              ${rec.camaraComercioUrl ? `Cámara: ${rec.camaraComercioUrl}<br/>` : ''}
+              ${rec.certificadoListasUrl ? `Listas: ${rec.certificadoListasUrl}<br/>` : ''}
+              ${rec.declaracionOrigenUrl ? `Origen Fondos: ${rec.declaracionOrigenUrl}` : ''}
+            </td></tr>
+            <tr><th>Aprobación Oficial</th><td>${rec.reviewedBy ? `${rec.reviewedBy} (${(rec.reviewedAt || '').slice(0, 10)})` : 'Pendiente de aprobación'}</td></tr>
+          </table>
+          <div class="sig">Firma Oficial de Cumplimiento<br/>INTECKNO S.A.S.</div>
+          <script>window.onload = () => window.print();</script>
+        </body>
+      </html>
+    `);
+    win.document.close();
   };
 
   return (
@@ -568,19 +652,39 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
               {records.map((rec) => (
                 <tr key={rec.id} className="hover:bg-[#161920]">
                   <td className="px-3 py-2.5 text-[#F8FAFC]">
-                    <div className="font-semibold">{rec.entityName}</div>
+                    <div className="font-semibold">
+                      {rec.entityName}{' '}
+                      <span className="ml-1 rounded bg-[#262B38] px-1.5 py-0.5 font-mono text-[10px] text-[#38BDF8]">
+                        v{rec.version || 1}
+                      </span>
+                    </div>
                     <div className="text-[11px] font-mono text-[#94A3B8]">{rec.entityDocument}</div>
                   </td>
                   <td className="px-3 py-2.5 text-[#94A3B8]">
                     <div className="capitalize">{rec.tipoDebidaDiligencia || 'ordinaria'}</div>
                     <div className="text-[11px] uppercase font-bold">{rec.riskLevel}</div>
                   </td>
-                  <td className="px-3 py-2.5 font-mono text-[#94A3B8]">{rec.expiresAt || '—'}</td>
+                  <td className="px-3 py-2.5 font-mono text-[#94A3B8]">
+                    <div>{rec.expiresAt || '—'}</div>
+                    {rec.expiresAt && (() => {
+                      const days = Math.ceil((new Date(rec.expiresAt).getTime() - Date.now()) / 86400000);
+                      const cls =
+                        days <= 0
+                          ? 'bg-rose-500/20 text-rose-300'
+                          : days <= 30
+                          ? 'bg-amber-500/20 text-amber-300'
+                          : 'bg-emerald-500/20 text-emerald-300';
+                      const label = days <= 0 ? 'Vencido' : days <= 30 ? `Por vencer (${days}d)` : 'Vigente';
+                      return <span className={`mt-0.5 inline-block rounded px-1.5 py-0.5 text-[10px] font-bold ${cls}`}>{label}</span>;
+                    })()}
+                  </td>
                   <td className="px-3 py-2.5">
                     <span
                       className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${
                         rec.status === 'APROBADO'
                           ? 'bg-emerald-500/20 text-emerald-300'
+                          : rec.status === 'HISTORICO'
+                          ? 'bg-[#262B38] text-[#94A3B8]'
                           : rec.status === 'RECHAZADO' || rec.status === 'ALERTA' || rec.status === 'VENCIDO'
                           ? 'bg-rose-500/20 text-rose-300'
                           : 'bg-amber-500/20 text-amber-300'
@@ -598,30 +702,44 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
                     </div>
                   </td>
                   <td className="px-3 py-2.5">
-                    {canApproveOrReject ? (
-                      <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {canApproveOrReject && rec.status !== 'HISTORICO' && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => handleTransition(rec, 'APROBADO')}
+                            className="inline-flex items-center gap-1 rounded bg-emerald-600 px-2 py-1 text-[11px] font-bold text-white hover:bg-emerald-700"
+                          >
+                            <CheckCircle2 className="h-3 w-3" />
+                            Aprobar
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleTransition(rec, 'RECHAZADO')}
+                            className="inline-flex items-center gap-1 rounded bg-rose-600 px-2 py-1 text-[11px] font-bold text-white hover:bg-rose-700"
+                          >
+                            <XCircle className="h-3 w-3" />
+                            Rechazar
+                          </button>
+                        </>
+                      )}
+                      {(rec.status === 'APROBADO' || rec.status === 'VENCIDO') && (
                         <button
                           type="button"
-                          onClick={() => handleTransition(rec, 'APROBADO')}
-                          className="inline-flex items-center gap-1 rounded bg-emerald-600 px-2 py-1 text-[11px] font-bold text-white hover:bg-emerald-700"
+                          onClick={() => handleRenewRecord(rec)}
+                          className="rounded bg-[#0284C7] px-2 py-1 text-[10px] font-bold text-white hover:bg-[#0284C7]/90 cursor-pointer"
                         >
-                          <CheckCircle2 className="h-3 w-3" />
-                          Aprobar
+                          Renovar
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => handleTransition(rec, 'RECHAZADO')}
-                          className="inline-flex items-center gap-1 rounded bg-rose-600 px-2 py-1 text-[11px] font-bold text-white hover:bg-rose-700"
-                        >
-                          <XCircle className="h-3 w-3" />
-                          Rechazar
-                        </button>
-                      </div>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
-                        <ShieldCheck className="h-3 w-3" /> Solo Oficialía
-                      </span>
-                    )}
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleExportExpedientePdf(rec)}
+                        className="rounded bg-[#262B38] px-2 py-1 text-[10px] font-bold text-[#F8FAFC] hover:bg-[#323846] cursor-pointer"
+                      >
+                        Expediente PDF
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
