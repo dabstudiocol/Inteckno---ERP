@@ -279,7 +279,7 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
                 type="file"
                 accept=".pdf,image/*"
                 onChange={(e) => setSagrilaftFile(e.target.files?.[0] || null)}
-                className="w-full rounded-lg bg-[#1E222B] px-2 py-1.5 text-xs text-[#F8FAFC]"
+                className="w-full rounded-lg bg-[#1E222B] px-2 py-1.5 text-xs text-[#F8FAFC] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-[#0284C7] file:text-white file:font-bold cursor-pointer"
               />
             </div>
           </div>
@@ -370,38 +370,6 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
                 onChange={(e) => setEvidenceRef(e.target.value)}
                 placeholder="Referencia / URL de evidencia PDF o certificado"
                 className="w-full rounded   px-2.5 py-1.5 text-xs"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-            <div>
-              <CreatableSelect
-                label="Nivel de Riesgo"
-                value={nivelRiesgo}
-                onChange={(val) => setNivelRiesgo((val || 'Bajo') as 'Bajo' | 'Medio' | 'Alto')}
-                options={['Bajo', 'Medio', 'Alto']}
-                allowCustomText={false}
-                placeholder="Seleccionar riesgo..."
-              />
-            </div>
-            <div>
-              <CreatableSelect
-                label="Concepto Oficial"
-                value={conceptoOficial}
-                onChange={(val) => setConceptoOficial((val || 'Aprobado') as 'Aprobado' | 'En Monitoreo' | 'Rechazado')}
-                options={['Aprobado', 'En Monitoreo', 'Rechazado']}
-                allowCustomText={false}
-                placeholder="Seleccionar concepto..."
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Evidencia Listas / Origen Fondos (PDF/Img)</label>
-              <input
-                type="file"
-                accept=".pdf,image/*"
-                onChange={(e) => setSagrilaftFile(e.target.files?.[0] || null)}
-                className="w-full rounded-lg bg-[#1E222B] px-2 py-1.5 text-xs text-[#F8FAFC]"
               />
             </div>
           </div>
