@@ -45,6 +45,13 @@ export interface ArcoRequestRecord {
   fechaProrroga?: string;
   urlArchivo?: string;
   storagePath?: string;
+  derechoEspecifico?: 'Acceso' | 'Rectificación' | 'Cancelación' | 'Oposición';
+  requeridoAt?: string;
+  desistimientoAt?: string;
+  titularEncontradoEn?: string[];
+  closedBy?: string;
+  closedById?: string;
+  closedAt?: string;
   updatedAt?: string;
   _version?: number;
 }

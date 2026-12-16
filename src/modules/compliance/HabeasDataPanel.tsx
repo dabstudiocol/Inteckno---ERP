@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { CreatableSelect } from '../../components/common/CreatableSelect';
 import { FileCheck2, Clock, AlertTriangle, Plus, CheckCircle2 } from 'lucide-react';
 import { saveGranularRecord, uploadInventoryDocument } from '../../core/services/bloqueB2Repositories';
@@ -26,7 +26,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
   arcoRequests,
   incidents,
 }) => {
-  const { currentUser, notify } = useErp();
+  const { currentUser, notify, partners = [], employees = [] } = useErp();
   const [subTab, setSubTab] = useState<'consents' | 'arco' | 'incidents'>('consents');
 
   // Formulario Autorización Ley 1581
@@ -41,6 +41,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
   // Formulario ARCO
   const [showArcoForm, setShowArcoForm] = useState(false);
   const [arcoType, setArcoType] = useState<ArcoRequestType>('consulta');
+  const [derechoEspecifico, setDerechoEspecifico] = useState<'Acceso' | 'Rectificación' | 'Cancelación' | 'Oposición'>('Acceso');
   const [requesterName, setRequesterName] = useState('');
   const [requesterDocument, setRequesterDocument] = useState('');
   const [requesterEmail, setRequesterEmail] = useState('');
@@ -114,6 +115,9 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
       status: 'respondida',
       responseSummary: responseSummary.trim(),
       respondedAt: new Date().toISOString(),
+      closedBy: currentUser.name,
+      closedById: currentUser.id,
+      closedAt: new Date().toISOString(),
       ...(urlArchivo ? { urlArchivo, storagePath } : {}),
     };
     await saveGranularRecord(COLECCIONES_V3.solicitudesArco, updated, currentUser.name, 'arco_respondida', currentUser.id);
@@ -165,6 +169,27 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
     }
   };
 
+  const matchedModules = useMemo(() => {
+    const docNorm = requesterDocument.trim().toLowerCase();
+    const emailNorm = requesterEmail.trim().toLowerCase();
+    if (!docNorm && !emailNorm) return [];
+    const found: string[] = [];
+    const inPartners = partners.some((p: any) => {
+      const pDoc = String(p.taxId || p.documentId || '').trim().toLowerCase();
+      const pEmail = String(p.email || '').trim().toLowerCase();
+      return (docNorm && pDoc === docNorm) || (emailNorm && pEmail === emailNorm);
+    });
+    if (inPartners) found.push('Terceros (Clientes/Proveedores)');
+
+    const inEmployees = employees.some((emp: any) => {
+      const eDoc = String(emp.nationalId || emp.cedula || emp.documentId || '').trim().toLowerCase();
+      const eEmail = String(emp.email || '').trim().toLowerCase();
+      return (docNorm && eDoc === docNorm) || (emailNorm && eEmail === emailNorm);
+    });
+    if (inEmployees) found.push('Talento Humano (Colaboradores)');
+    return found;
+  }, [requesterDocument, requesterEmail, partners, employees]);
+
   const handleCreateArco = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!requesterName.trim() || !requesterDocument.trim() || !arcoDesc.trim()) {
@@ -184,6 +209,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
       const record: ArcoRequestRecord = {
         id,
         requestType: arcoType,
+        derechoEspecifico,
         requesterName: requesterName.trim(),
         requesterDocument: requesterDocument.trim(),
         requesterEmail: requesterEmail.trim(),
@@ -191,6 +217,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
         receivedAt: now,
         legalDeadlineAt: calculateArcoDeadline(now, arcoType),
         status: 'radicada',
+        ...(matchedModules.length > 0 ? { titularEncontradoEn: matchedModules } : {}),
         ...(urlArchivo ? { urlArchivo, storagePath } : {}),
         assignedTo: currentUser.name,
       };
@@ -208,10 +235,19 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
 
   const handleUpdateArcoStatus = async (req: ArcoRequestRecord, nextStatus: ArcoRequestStatus) => {
     try {
+      const now = new Date();
+      const desistimientoDate = new Date(now);
+      desistimientoDate.setMonth(desistimientoDate.getMonth() + 2);
       const updated: ArcoRequestRecord = {
         ...req,
         status: nextStatus,
-        respondedAt: nextStatus === 'respondida' ? new Date().toISOString() : req.respondedAt,
+        respondedAt: nextStatus === 'respondida' ? now.toISOString() : req.respondedAt,
+        ...(nextStatus === 'incompleta_requerida'
+          ? {
+              requeridoAt: now.toISOString(),
+              desistimientoAt: desistimientoDate.toISOString().slice(0, 10),
+            }
+          : {}),
       };
       await saveGranularRecord(COLECCIONES_V3.solicitudesArco, updated, currentUser.name, 'arco_status_updated', currentUser.id);
       notify('success', 'Estado ARCO Actualizado', `Solicitud ${req.id} marcada como ${nextStatus}.`);
@@ -459,10 +495,19 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                       : 'Revocatoria (15 días hábiles)'
                   }
                   onChange={(val) => {
-                    if (val.startsWith('Consulta')) setArcoType('consulta');
-                    else if (val.startsWith('Rectificación')) setArcoType('rectificacion');
-                    else if (val.startsWith('Supresión')) setArcoType('supresion');
-                    else setArcoType('revocatoria');
+                    if (val.startsWith('Consulta')) {
+                      setArcoType('consulta');
+                      setDerechoEspecifico('Acceso');
+                    } else if (val.startsWith('Rectificación')) {
+                      setArcoType('rectificacion');
+                      setDerechoEspecifico('Rectificación');
+                    } else if (val.startsWith('Supresión')) {
+                      setArcoType('supresion');
+                      setDerechoEspecifico('Cancelación');
+                    } else {
+                      setArcoType('revocatoria');
+                      setDerechoEspecifico('Oposición');
+                    }
                   }}
                   options={[
                     'Consulta (10 días hábiles)',
@@ -472,6 +517,20 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                   ]}
                   allowCustomText={false}
                   placeholder="Seleccionar tipo..."
+                />
+              </div>
+              <div>
+                <CreatableSelect
+                  label="Derecho Específico (ARCO)"
+                  value={derechoEspecifico}
+                  onChange={(val) => {
+                    if (val === 'Acceso' || val === 'Rectificación' || val === 'Cancelación' || val === 'Oposición') {
+                      setDerechoEspecifico(val);
+                    }
+                  }}
+                  options={['Acceso', 'Rectificación', 'Cancelación', 'Oposición']}
+                  allowCustomText={false}
+                  placeholder="Seleccionar derecho..."
                 />
               </div>
               <div>
@@ -518,6 +577,19 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                   className="w-full rounded-lg   bg-[#1E222B] px-3 py-2 text-xs text-[#F8FAFC]"
                 />
               </div>
+              {matchedModules.length > 0 && (
+                <div className="md:col-span-2 space-y-2">
+                  <div className="inline-flex items-center gap-1.5 rounded-lg bg-[#0284C7]/20 px-2.5 py-1 text-[11px] font-bold text-[#38BDF8]">
+                    <span>Encontrado en: {matchedModules.join(' · ')}</span>
+                  </div>
+                  {arcoType === 'supresion' && (
+                    <div className="flex items-start gap-2 rounded-lg bg-amber-500/20 px-3 py-2 text-xs font-semibold text-amber-300">
+                      <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+                      <span>Aplica deber legal de conservación (DIAN / Contratos / Laboral): no borrar físicamente; usar respuesta de conservación.</span>
+                    </div>
+                  )}
+                </div>
+              )}
               <div className="md:col-span-2">
                 <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Soporte / Respuesta ARCO (PDF/Imagen)</label>
                 <input
@@ -547,10 +619,12 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="bg-[#0B1E38] text-white">
-                    <th className="w-28 px-3 py-2.5 font-bold">Tipo</th>
-                    <th className="px-3 py-2.5 font-bold">Solicitante</th>
+                    <th className="whitespace-nowrap px-3 py-2.5 font-bold">Radicado</th>
+                    <th className="whitespace-nowrap px-3 py-2.5 font-bold">Tipo / Derecho</th>
+                    <th className="px-3 py-2.5 font-bold">Solicitante / ID</th>
+                    <th className="whitespace-nowrap px-3 py-2.5 font-bold">Radicación</th>
                     <th className="whitespace-nowrap min-w-[140px] px-3 py-2.5 font-bold">Límite Legal</th>
-                    <th className="min-w-[180px] px-3 py-2.5 font-bold">Estado</th>
+                    <th className="min-w-[190px] px-3 py-2.5 font-bold">Estado</th>
                     <th className="whitespace-nowrap px-3 py-2.5 font-bold">Acción</th>
                   </tr>
                 </thead>
@@ -565,32 +639,71 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                         : daysLeft <= 3
                         ? 'bg-amber-500/20 text-amber-300'
                         : 'bg-emerald-500/20 text-emerald-300';
+                    const isConsulta = req.requestType === 'consulta';
                     const statusLabelMap: Record<string, string> = {
                       radicada: 'Radicada',
-                      en_tramite: 'Reclamo en trámite',
+                      en_tramite: isConsulta ? 'En Trámite' : 'En Trámite (Reclamo en trámite)',
                       incompleta_requerida: 'Incompleta / Requerida',
                       prorrogada: 'Prorrogada',
                       respondida: 'Respondida',
                       desistida: 'Desistida',
                       rechazada: 'Rechazada',
                     };
+                    const statusOptions = isConsulta
+                      ? ['Radicada', 'En Trámite', 'Prorrogada', 'Respondida']
+                      : [
+                          'Radicada',
+                          'En Trámite (Reclamo en trámite)',
+                          'Incompleta / Requerida',
+                          'Prorrogada',
+                          'Respondida',
+                          'Desistida',
+                        ];
                     return (
                     <tr key={req.id} className="hover:bg-[#161920]">
-                      <td className="px-3 py-2.5 font-bold uppercase text-[#F8FAFC]">{req.requestType}</td>
-                      <td className="px-3 py-2.5 text-[#F8FAFC]">{req.requesterName}</td>
-                      <td className="px-3 py-2.5 font-mono whitespace-nowrap min-w-[140px]">
-                        <span className="text-[#F8FAFC] mr-2">{req.legalDeadlineAt}</span>
-                        <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${semaforoCls}`}>
-                          {req.status === 'respondida' ? 'Cerrada' : daysLeft <= 0 ? 'Vencida' : `${daysLeft}d háb.`}
-                        </span>
+                      <td className="px-3 py-2.5 font-mono font-bold whitespace-nowrap text-[#F8FAFC]">{req.id}</td>
+                      <td className="px-3 py-2.5 whitespace-nowrap">
+                        <span className="font-bold uppercase text-[#F8FAFC] mr-1.5">{req.requestType}</span>
+                        {req.derechoEspecifico && (
+                          <span className="rounded bg-[#262B38] px-1.5 py-0.5 text-[10px] font-semibold text-[#94A3B8]">
+                            {req.derechoEspecifico}
+                          </span>
+                        )}
                       </td>
-                      <td className="px-3 py-2.5 min-w-[180px]">
+                      <td className="px-3 py-2.5 text-[#F8FAFC]">
+                        <div className="font-semibold">{req.requesterName}</div>
+                        <div className="text-[11px] font-mono text-[#94A3B8]">{req.requesterDocument}</div>
+                        {req.titularEncontradoEn && req.titularEncontradoEn.length > 0 && (
+                          <div className="mt-0.5 text-[10px] text-[#38BDF8]">
+                            {req.titularEncontradoEn.join(' · ')}
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-3 py-2.5 font-mono whitespace-nowrap text-[#94A3B8]">
+                        {req.receivedAt?.slice(0, 10) || '—'}
+                      </td>
+                      <td className="px-3 py-2.5 font-mono whitespace-nowrap min-w-[140px]">
+                        {req.status === 'incompleta_requerida' ? (
+                          <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
+                            Desistimiento: {req.desistimientoAt || '—'}
+                          </span>
+                        ) : (
+                          <>
+                            <span className="text-[#F8FAFC] mr-2">{req.legalDeadlineAt}</span>
+                            <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${semaforoCls}`}>
+                              {req.status === 'respondida' ? 'Cerrada' : daysLeft <= 0 ? 'Vencida' : `${daysLeft}d háb.`}
+                            </span>
+                          </>
+                        )}
+                      </td>
+                      <td className="px-3 py-2.5 min-w-[190px]">
                         <CreatableSelect
                           value={statusLabelMap[req.status] || req.status}
                           onChange={(val) => {
                             const revMap: Record<string, ArcoRequestStatus> = {
                               Radicada: 'radicada',
-                              'Reclamo en trámite': 'en_tramite',
+                              'En Trámite': 'en_tramite',
+                              'En Trámite (Reclamo en trámite)': 'en_tramite',
                               'Incompleta / Requerida': 'incompleta_requerida',
                               Prorrogada: 'prorrogada',
                               Respondida: 'respondida',
@@ -598,14 +711,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                             };
                             if (revMap[val]) handleUpdateArcoStatus(req, revMap[val]);
                           }}
-                          options={[
-                            'Radicada',
-                            'Reclamo en trámite',
-                            'Incompleta / Requerida',
-                            'Prorrogada',
-                            'Respondida',
-                            'Desistida',
-                          ]}
+                          options={statusOptions}
                           allowCustomText={false}
                         />
                       </td>
