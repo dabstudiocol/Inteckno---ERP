@@ -30,8 +30,16 @@ interface SagrilaftPteePanelProps {
 export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records }) => {
   const { currentUser, notify, partners } = useErp();
   const [nivelRiesgo, setNivelRiesgo] = useState<'Bajo' | 'Medio' | 'Alto'>('Bajo');
+  const [tipoDebidaDiligencia, setTipoDebidaDiligencia] = useState<'ordinaria' | 'intensificada'>('ordinaria');
   const [conceptoOficial, setConceptoOficial] = useState<'Aprobado' | 'En Monitoreo' | 'Rechazado'>('Aprobado');
   const [sagrilaftFile, setSagrilaftFile] = useState<File | null>(null);
+  const [rutFile, setRutFile] = useState<File | null>(null);
+  const [camaraFile, setCamaraFile] = useState<File | null>(null);
+  const [listasFile, setListasFile] = useState<File | null>(null);
+  const [origenFile, setOrigenFile] = useState<File | null>(null);
+  const [conflictoInteres, setConflictoInteres] = useState(false);
+  const [detalleConflictoInteres, setDetalleConflictoInteres] = useState('');
+  const [esIntermediarioEstado, setEsIntermediarioEstado] = useState(false);
   const canApproveOrReject = ['oficial_cumplimiento', 'admin_sistemas', 'gerente_general'].includes(
     currentUser.role
   );
@@ -55,24 +63,38 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
   const [ownerName, setOwnerName] = useState('');
   const [ownerIdType, setOwnerIdType] = useState('CC');
   const [ownerIdNumber, setOwnerIdNumber] = useState('');
+  const [ownerCountry, setOwnerCountry] = useState('Colombia');
   const [ownerPct, setOwnerPct] = useState(0);
   const [ownerIsPep, setOwnerIsPep] = useState(false);
   const [owners, setOwners] = useState<BeneficialOwner[]>([]);
 
   const handleAddOwner = () => {
     if (!ownerName.trim() || !ownerIdNumber.trim()) return;
+    const nextPct = Number(ownerPct) || 0;
+    const currentTotal = owners.reduce((acc, o) => acc + (Number(o.ownershipPct) || 0), 0);
+    if (currentTotal + nextPct > 100) {
+      notify('warning', 'Porcentaje excedido', 'La suma de % Participación de los beneficiarios no puede superar 100%.');
+      return;
+    }
     setOwners((prev) => [
       ...prev,
       {
         name: ownerName.trim(),
         idType: ownerIdType,
+        documentType: ownerIdType,
         idNumber: ownerIdNumber.trim(),
-        ownershipPct: Number(ownerPct) || 0,
+        country: ownerCountry.trim() || 'Colombia',
+        ownershipPct: nextPct,
         isPep: ownerIsPep,
       },
     ]);
+    if (ownerIsPep) {
+      setNivelRiesgo('Alto');
+      setTipoDebidaDiligencia('intensificada');
+    }
     setOwnerName('');
     setOwnerIdNumber('');
+    setOwnerCountry('Colombia');
     setOwnerPct(0);
     setOwnerIsPep(false);
   };
@@ -94,40 +116,62 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
 
       const id = `DD-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
       const hasPep = owners.some((o) => o.isPep);
+      const isIntensificada = tipoDebidaDiligencia === 'intensificada' || nivelRiesgo === 'Alto' || hasPep;
+      const effectiveTipoDd: 'ordinaria' | 'intensificada' = isIntensificada ? 'intensificada' : 'ordinaria';
+      const effectiveNivelRiesgo = hasPep ? 'Alto' : nivelRiesgo;
+      const isAutoApproved = currentUser.role === 'admin_sistemas' || currentUser.role === 'gerente_general';
+
+      const expDate = new Date();
+      expDate.setFullYear(expDate.getFullYear() + (isIntensificada ? 1 : 2));
+      const expiresAt = expDate.toISOString().slice(0, 10);
+
+      let urlArchivo = '';
+      let storagePath = '';
+      if (sagrilaftFile) {
+        const up = await uploadInventoryDocument(`cumplimiento/sagrilaft/${id}`, sagrilaftFile);
+        urlArchivo = up.urlArchivo;
+        storagePath = up.storagePath;
+      }
+      const rutUrl = rutFile ? (await uploadInventoryDocument(`cumplimiento/sagrilaft/${id}/rut`, rutFile)).urlArchivo : '';
+      const camaraComercioUrl = camaraFile ? (await uploadInventoryDocument(`cumplimiento/sagrilaft/${id}/camara`, camaraFile)).urlArchivo : '';
+      const certificadoListasUrl = listasFile ? (await uploadInventoryDocument(`cumplimiento/sagrilaft/${id}/listas`, listasFile)).urlArchivo : '';
+      const declaracionOrigenUrl = origenFile ? (await uploadInventoryDocument(`cumplimiento/sagrilaft/${id}/origen`, origenFile)).urlArchivo : '';
+
       const record: DueDiligenceRecord = {
         id,
         entityId: entityDocument.trim(),
         entityName: entityName.trim(),
         entityDocument: entityDocument.trim(),
         counterpartyType,
-        status: 'PENDIENTE',
+        status: isAutoApproved ? 'APROBADO' : 'EN_REVISION',
         beneficialOwners: owners,
         originOfFundsDeclared,
         originOfFundsNotes: originOfFundsNotes.trim() || undefined,
         screeningChecks,
-        riskLevel: hasPep ? 'alto' : 'bajo',
+        riskLevel: hasPep ? 'alto' : effectiveNivelRiesgo === 'Alto' ? 'alto' : effectiveNivelRiesgo === 'Medio' ? 'medio' : 'bajo',
+        tipoDebidaDiligencia: effectiveTipoDd,
+        fechaConsultaListas: new Date().toISOString(),
+        conflictoInteres,
+        ...(conflictoInteres && detalleConflictoInteres.trim() ? { detalleConflictoInteres: detalleConflictoInteres.trim() } : {}),
+        esIntermediarioEstado,
+        expiresAt,
+        ...(rutUrl ? { rutUrl } : {}),
+        ...(camaraComercioUrl ? { camaraComercioUrl } : {}),
+        ...(certificadoListasUrl ? { certificadoListasUrl } : {}),
+        ...(declaracionOrigenUrl ? { declaracionOrigenUrl } : {}),
         createdBy: currentUser.name,
         createdAt: new Date().toISOString(),
       };
 
-      let urlArchivo = '';
-      let storagePath = '';
-      if (sagrilaftFile) {
-        const up = await uploadInventoryDocument(`cumplimiento/sagrilaft/${entityDocument.trim() || 'general'}`, sagrilaftFile);
-        urlArchivo = up.urlArchivo;
-        storagePath = up.storagePath;
-      }
-      const nextYear = new Date();
-      nextYear.setFullYear(nextYear.getFullYear() + 1);
       await saveGranularRecord(
         COLECCIONES_V3.debidaDiligencia,
-        {
+        JSON.parse(JSON.stringify({
           ...record,
-          nivelRiesgo,
-          fechaVigencia: nextYear.toISOString().slice(0, 10),
+          nivelRiesgo: effectiveNivelRiesgo,
+          fechaVigencia: expiresAt,
           conceptoOficial,
           ...(urlArchivo ? { urlArchivo, storagePath } : {}),
-        },
+        })),
         currentUser.name,
         'due_diligence_created',
         currentUser.id
@@ -138,6 +182,13 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
       setOriginOfFundsDeclared(false);
       setOriginOfFundsNotes('');
       setEvidenceRef('');
+      setConflictoInteres(false);
+      setDetalleConflictoInteres('');
+      setEsIntermediarioEstado(false);
+      setRutFile(null);
+      setCamaraFile(null);
+      setListasFile(null);
+      setOrigenFile(null);
       setOwners([]);
       setShowForm(false);
       notify('success', 'Debida Diligencia Creada', `Registro ${id} en estado PENDIENTE.`);
@@ -289,20 +340,33 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
 
           <div className="rounded-lg   bg-[#1E222B] p-3 space-y-2">
             <p className="text-xs font-bold text-[#F8FAFC]">Beneficiarios Finales ({owners.length})</p>
-            <div className="grid grid-cols-1 gap-2 md:grid-cols-5">
+            <div className="grid grid-cols-1 gap-2 md:grid-cols-6">
               <input
                 type="text"
                 value={ownerName}
                 onChange={(e) => setOwnerName(e.target.value)}
                 placeholder="Nombre completo"
-                className="rounded   px-2.5 py-1.5 text-xs"
+                className="rounded bg-[#262B38] text-[#F8FAFC] px-2.5 py-1.5 text-xs"
+              />
+              <CreatableSelect
+                value={ownerIdType}
+                onChange={setOwnerIdType}
+                options={['CC', 'CE', 'Pasaporte']}
+                allowCustomText={false}
               />
               <input
                 type="text"
                 value={ownerIdNumber}
                 onChange={(e) => setOwnerIdNumber(e.target.value)}
                 placeholder="Documento"
-                className="rounded   px-2.5 py-1.5 text-xs"
+                className="rounded bg-[#262B38] text-[#F8FAFC] px-2.5 py-1.5 text-xs"
+              />
+              <input
+                type="text"
+                value={ownerCountry}
+                onChange={(e) => setOwnerCountry(e.target.value)}
+                placeholder="País / Jurisdicción"
+                className="rounded bg-[#262B38] text-[#F8FAFC] px-2.5 py-1.5 text-xs"
               />
               <input
                 type="number"
@@ -311,23 +375,95 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
                 value={ownerPct || ''}
                 onChange={(e) => setOwnerPct(Number(e.target.value))}
                 placeholder="% Participación"
-                className="rounded   px-2.5 py-1.5 text-xs"
+                className="rounded bg-[#262B38] text-[#F8FAFC] px-2.5 py-1.5 text-xs"
               />
-              <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#94A3B8]">
+              <div className="flex items-center justify-between gap-2">
+                <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#94A3B8]">
+                  <input
+                    type="checkbox"
+                    checked={ownerIsPep}
+                    onChange={(e) => setOwnerIsPep(e.target.checked)}
+                  />
+                  PEP
+                </label>
+                <button
+                  type="button"
+                  onClick={handleAddOwner}
+                  className="rounded bg-[#0284C7] px-2.5 py-1.5 text-xs font-bold text-white hover:bg-[#0284C7]/90"
+                >
+                  + Agregar
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-lg bg-[#1E222B] p-3 space-y-2">
+            <p className="text-xs font-bold text-[#F8FAFC]">Bloque PTEE (Corrupción y Soborno)</p>
+            <div className="flex flex-wrap gap-4">
+              <label className="inline-flex items-center gap-2 text-xs text-[#F8FAFC] cursor-pointer">
                 <input
                   type="checkbox"
-                  checked={ownerIsPep}
-                  onChange={(e) => setOwnerIsPep(e.target.checked)}
+                  checked={conflictoInteres}
+                  onChange={(e) => setConflictoInteres(e.target.checked)}
                 />
-                Es PEP
+                ¿Existe conflicto de interés con empleados/directivos?
               </label>
-              <button
-                type="button"
-                onClick={handleAddOwner}
-                className="rounded bg-[#0284C7] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#0284C7]/90"
-              >
-                Agregar Beneficiario
-              </button>
+              <label className="inline-flex items-center gap-2 text-xs text-[#F8FAFC] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={esIntermediarioEstado}
+                  onChange={(e) => setEsIntermediarioEstado(e.target.checked)}
+                />
+                ¿Actúa como intermediario ante entidades públicas o en licitaciones?
+              </label>
+            </div>
+            {conflictoInteres && (
+              <input
+                type="text"
+                value={detalleConflictoInteres}
+                onChange={(e) => setDetalleConflictoInteres(e.target.value)}
+                placeholder="Detalle del conflicto de interés..."
+                className="w-full rounded bg-[#262B38] text-[#F8FAFC] px-2.5 py-1.5 text-xs"
+              />
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 rounded-lg bg-[#1E222B] p-3">
+            <div>
+              <label className="mb-1 block text-xs font-bold text-[#94A3B8]">RUT (PDF/Imagen)</label>
+              <input
+                type="file"
+                accept=".pdf,image/*"
+                onChange={(e) => setRutFile(e.target.files?.[0] || null)}
+                className="w-full rounded-lg bg-[#262B38] px-2 py-1.5 text-xs text-[#F8FAFC] file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:bg-[#0284C7] file:text-white file:font-bold cursor-pointer"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Cámara de Comercio (PDF/Imagen)</label>
+              <input
+                type="file"
+                accept=".pdf,image/*"
+                onChange={(e) => setCamaraFile(e.target.files?.[0] || null)}
+                className="w-full rounded-lg bg-[#262B38] px-2 py-1.5 text-xs text-[#F8FAFC] file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:bg-[#0284C7] file:text-white file:font-bold cursor-pointer"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Certificado Listas Restrictivas (PDF/Imagen)</label>
+              <input
+                type="file"
+                accept=".pdf,image/*"
+                onChange={(e) => setListasFile(e.target.files?.[0] || null)}
+                className="w-full rounded-lg bg-[#262B38] px-2 py-1.5 text-xs text-[#F8FAFC] file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:bg-[#0284C7] file:text-white file:font-bold cursor-pointer"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Declaración Origen de Fondos / PTEE (PDF/Imagen)</label>
+              <input
+                type="file"
+                accept=".pdf,image/*"
+                onChange={(e) => setOrigenFile(e.target.files?.[0] || null)}
+                className="w-full rounded-lg bg-[#262B38] px-2 py-1.5 text-xs text-[#F8FAFC] file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:bg-[#0284C7] file:text-white file:font-bold cursor-pointer"
+              />
             </div>
           </div>
 
@@ -397,34 +533,47 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
           <table className="w-full table-fixed text-left text-xs">
             <thead>
               <tr className="bg-[#0B1E38] text-white">
-                <th className="px-3 py-2.5 font-bold">Contraparte</th>
-                <th className="w-32 px-3 py-2.5 font-bold">NIT / Doc</th>
-                <th className="w-24 px-3 py-2.5 font-bold">Tipo</th>
-                <th className="w-28 px-3 py-2.5 font-bold">Estado</th>
+                <th className="px-3 py-2.5 font-bold">Contraparte / NIT</th>
+                <th className="w-36 px-3 py-2.5 font-bold">Tipo / Riesgo</th>
                 <th className="w-28 px-3 py-2.5 font-bold">Vigencia</th>
+                <th className="w-28 px-3 py-2.5 font-bold">Estado</th>
+                <th className="w-36 px-3 py-2.5 font-bold">Soportes</th>
                 <th className="w-44 px-3 py-2.5 font-bold">Decisión Oficial</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-[#262B38]">
               {records.map((rec) => (
                 <tr key={rec.id} className="hover:bg-[#161920]">
-                  <td className="px-3 py-2.5 font-semibold text-[#F8FAFC]">{rec.entityName}</td>
-                  <td className="px-3 py-2.5 font-mono text-[#94A3B8]">{rec.entityDocument}</td>
-                  <td className="px-3 py-2.5 text-[#94A3B8]">{rec.counterpartyType}</td>
+                  <td className="px-3 py-2.5 text-[#F8FAFC]">
+                    <div className="font-semibold">{rec.entityName}</div>
+                    <div className="text-[11px] font-mono text-[#94A3B8]">{rec.entityDocument}</div>
+                  </td>
+                  <td className="px-3 py-2.5 text-[#94A3B8]">
+                    <div className="capitalize">{rec.tipoDebidaDiligencia || 'ordinaria'}</div>
+                    <div className="text-[11px] uppercase font-bold">{rec.riskLevel}</div>
+                  </td>
+                  <td className="px-3 py-2.5 font-mono text-[#94A3B8]">{rec.expiresAt || '—'}</td>
                   <td className="px-3 py-2.5">
                     <span
                       className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${
                         rec.status === 'APROBADO'
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : rec.status === 'RECHAZADO' || rec.status === 'ALERTA'
-                          ? 'bg-rose-100 text-rose-800'
-                          : 'bg-amber-100 text-amber-800'
+                          ? 'bg-emerald-500/20 text-emerald-300'
+                          : rec.status === 'RECHAZADO' || rec.status === 'ALERTA' || rec.status === 'VENCIDO'
+                          ? 'bg-rose-500/20 text-rose-300'
+                          : 'bg-amber-500/20 text-amber-300'
                       }`}
                     >
                       {rec.status}
                     </span>
                   </td>
-                  <td className="px-3 py-2.5 font-mono text-[#94A3B8]">{rec.expiresAt || '—'}</td>
+                  <td className="px-3 py-2.5">
+                    <div className="flex flex-wrap gap-1.5 text-[10px] font-bold">
+                      {rec.rutUrl && <a href={rec.rutUrl} target="_blank" rel="noopener noreferrer" className="text-[#38BDF8] hover:underline">RUT</a>}
+                      {rec.camaraComercioUrl && <a href={rec.camaraComercioUrl} target="_blank" rel="noopener noreferrer" className="text-[#38BDF8] hover:underline">Cámara</a>}
+                      {rec.certificadoListasUrl && <a href={rec.certificadoListasUrl} target="_blank" rel="noopener noreferrer" className="text-[#38BDF8] hover:underline">Listas</a>}
+                      {rec.declaracionOrigenUrl && <a href={rec.declaracionOrigenUrl} target="_blank" rel="noopener noreferrer" className="text-[#38BDF8] hover:underline">Origen</a>}
+                    </div>
+                  </td>
                   <td className="px-3 py-2.5">
                     {canApproveOrReject ? (
                       <div className="flex items-center gap-1.5">

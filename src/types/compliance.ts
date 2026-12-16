@@ -110,13 +110,15 @@ export interface PrivacyIncidentRecord {
 }
 
 export type CounterpartyType = 'client' | 'supplier' | 'consortium';
-export type DueDiligenceStatus = 'PENDIENTE' | 'EN_VERIFICACION' | 'APROBADO' | 'RECHAZADO' | 'ALERTA';
+export type DueDiligenceStatus = 'PENDIENTE' | 'EN_VERIFICACION' | 'EN_REVISION' | 'APROBADO' | 'RECHAZADO' | 'ALERTA' | 'VENCIDO';
 export type RestrictiveListName = 'OFAC' | 'ONU' | 'PROCURADURIA' | 'CONTRALORIA' | 'POLICIA';
 
 export interface BeneficialOwner {
   name: string;
   idType: string;
+  documentType?: string;
   idNumber: string;
+  country?: string;
   ownershipPct: number;
   isPep: boolean;
 }
@@ -146,6 +148,15 @@ export interface DueDiligenceRecord {
   reviewedAt?: string;
   expiresAt?: string;
   rejectionReason?: string;
+  tipoDebidaDiligencia?: 'ordinaria' | 'intensificada';
+  fechaConsultaListas?: string;
+  conflictoInteres?: boolean;
+  detalleConflictoInteres?: string;
+  esIntermediarioEstado?: boolean;
+  rutUrl?: string;
+  camaraComercioUrl?: string;
+  certificadoListasUrl?: string;
+  declaracionOrigenUrl?: string;
   createdBy: string;
   createdAt: string;
   updatedAt?: string;
