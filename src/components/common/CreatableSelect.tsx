@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronDown, Check, Plus, X, Search, Sparkles, Settings } from 'lucide-react';
 import { addCatalogItem, CatalogItem } from '../../core/services/moduleConfigService';
 
@@ -101,23 +102,43 @@ export const CreatableSelect: React.FC<CreatableSelectProps> = ({
 
   // Cálculo de posición del menú desplegable (arriba o abajo para evitar recortes)
   const [dropdownPosition, setDropdownPosition] = useState<'bottom' | 'top'>('bottom');
+  const dropdownRef = useRef<HTMLDivElement>(null);
+  const [portalCoords, setPortalCoords] = useState<{ top: number; bottom: number; left: number; width: number } | null>(null);
 
   useEffect(() => {
-    if (isOpen && containerRef.current) {
-      if (menuPlacement === 'top') {
-        setDropdownPosition('top');
-      } else if (menuPlacement === 'bottom') {
-        setDropdownPosition('bottom');
-      } else {
+    const updatePosition = () => {
+      if (isOpen && containerRef.current) {
         const rect = containerRef.current.getBoundingClientRect();
-        const spaceBelow = window.innerHeight - rect.bottom;
-        // Si hay menos de 260px abajo y más espacio arriba, abrir hacia arriba
-        if (spaceBelow < 260 && rect.top > spaceBelow) {
+        setPortalCoords({
+          top: rect.top,
+          bottom: rect.bottom,
+          left: rect.left,
+          width: rect.width,
+        });
+        if (menuPlacement === 'top') {
           setDropdownPosition('top');
-        } else {
+        } else if (menuPlacement === 'bottom') {
           setDropdownPosition('bottom');
+        } else {
+          const spaceBelow = window.innerHeight - rect.bottom;
+          // Si hay menos de 260px abajo y más espacio arriba, abrir hacia arriba
+          if (spaceBelow < 260 && rect.top > spaceBelow) {
+            setDropdownPosition('top');
+          } else {
+            setDropdownPosition('bottom');
+          }
         }
       }
+    };
+
+    updatePosition();
+    if (isOpen) {
+      window.addEventListener('scroll', updatePosition, true);
+      window.addEventListener('resize', updatePosition);
+      return () => {
+        window.removeEventListener('scroll', updatePosition, true);
+        window.removeEventListener('resize', updatePosition);
+      };
     }
   }, [isOpen, menuPlacement]);
 
@@ -131,7 +152,11 @@ export const CreatableSelect: React.FC<CreatableSelectProps> = ({
   // Cerrar al hacer clic fuera
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(e.target as Node) &&
+        !dropdownRef.current?.contains(e.target as Node)
+      ) {
         setIsOpen(false);
       }
     };
@@ -314,10 +339,19 @@ export const CreatableSelect: React.FC<CreatableSelectProps> = ({
       )}
 
       {/* MENÚ DESPLEGABLE CON FILTRADO Y ESCRITURA LIBRE (Adaptable y Reactivo) */}
-      {isOpen && !disabled && (
-        <div className={`absolute left-0 right-0 z-50 bg-[#1E2026] text-[#F3F4F6] rounded-2xl p-2 space-y-1 max-h-64 overflow-y-auto scrollbar-thin w-full max-w-full whitespace-normal break-words animate-in fade-in-50 zoom-in-95 border-none shadow-none ${
-          dropdownPosition === 'top' ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
-        }`}>
+      {isOpen && !disabled && portalCoords && createPortal(
+        <div
+          ref={dropdownRef}
+          style={{
+            position: 'fixed',
+            left: portalCoords.left,
+            width: portalCoords.width,
+            ...(dropdownPosition === 'top'
+              ? { bottom: window.innerHeight - portalCoords.top + 6 }
+              : { top: portalCoords.bottom + 6 }),
+          }}
+          className="z-[99999] bg-[#1E2026] text-[#F3F4F6] rounded-2xl p-2 space-y-1 max-h-64 overflow-y-auto scrollbar-thin whitespace-normal break-words animate-in fade-in-50 zoom-in-95 border-none shadow-none"
+        >
           {/* Indicador de escritura rápida */}
           {searchTerm.trim() && !exactMatch && effectiveAllowCustomText && (
             <div className="p-2 bg-[#0F2747] rounded-xl space-y-1.5">
@@ -405,7 +439,8 @@ export const CreatableSelect: React.FC<CreatableSelectProps> = ({
           )}
 
           {/* Fin de opciones */}
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
