@@ -377,9 +377,19 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
       let urlArchivo = '';
       let storagePath = '';
       if (incFile) {
-        const up = await uploadInventoryDocument(`cumplimiento/habeas_data/incidentes/${id}`, incFile);
-        urlArchivo = up.urlArchivo;
-        storagePath = up.storagePath;
+        try {
+          const up = await Promise.race([
+            uploadInventoryDocument(`cumplimiento/habeas_data/incidentes/${id}`, incFile),
+            new Promise<never>((_, reject) =>
+              setTimeout(() => reject(new Error('Tiempo de espera agotado (15s) al subir soporte a Storage.')), 15000)
+            ),
+          ]);
+          urlArchivo = up.urlArchivo;
+          storagePath = up.storagePath;
+        } catch (uploadErr: any) {
+          notify('urgent', 'Error subiendo soporte', uploadErr?.message || 'No se pudo subir el archivo.');
+          return;
+        }
       }
       const tercero: any = partners.find((p: any) => p.id === incTerceroId);
       const record: PrivacyIncidentRecord = {
