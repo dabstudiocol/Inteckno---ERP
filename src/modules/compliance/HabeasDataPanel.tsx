@@ -41,6 +41,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
   const [versionPolitica, setVersionPolitica] = useState('Política v2.1 - Vigente 2026');
   const [selectedFinalidades, setSelectedFinalidades] = useState<string[]>([]);
   const [datosSensibles, setDatosSensibles] = useState(false);
+  const [consentGrantedDate, setConsentGrantedDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [consentLogTarget, setConsentLogTarget] = useState<PrivacyConsentRecord | null>(null);
 
   // Formulario ARCO
@@ -189,7 +190,9 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
         estado: 'vigente',
         channel,
         granted: true,
-        grantedAt: new Date().toISOString(),
+        grantedAt: consentGrantedDate
+          ? new Date(`${consentGrantedDate}T12:00:00`).toISOString()
+          : new Date().toISOString(),
         registradoPor: currentUser.name,
         ...(urlArchivo ? { urlArchivo, storagePath } : {}),
         recordedBy: currentUser.name,
@@ -427,7 +430,11 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                       Cliente: 'client',
                       Proveedor: 'supplier',
                     };
-                    setSubjectType(map[val] || 'supplier');
+                    const nextType = map[val] || 'supplier';
+                    setSubjectType(nextType);
+                    if (nextType === 'employee' || nextType === 'candidate') setBaseDatosRnbd('BD Gestión Humana');
+                    else if (nextType === 'supplier') setBaseDatosRnbd('BD Proveedores');
+                    else if (nextType === 'client') setBaseDatosRnbd('BD Clientes / CRM');
                   }}
                   options={['Empleado', 'Candidato', 'Cliente', 'Proveedor']}
                   allowCustomText={false}
@@ -452,7 +459,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Nombre Completo / Razón Social</label>
+                <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Nombre Completo del Titular</label>
                 <input
                   type="text"
                   required
@@ -485,7 +492,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                       if (!subjectEmail.trim() && emp.email) setSubjectEmail(emp.email);
                     }
                   }}
-                  placeholder="Cédula o NIT"
+                  placeholder="Número de documento (CC / CE / Pasaporte)"
                   className="w-full rounded-lg   bg-[#1E222B] px-3 py-2 text-xs text-[#F8FAFC]"
                 />
               </div>
@@ -513,6 +520,16 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                   }}
                   placeholder="correo@ejemplo.com"
                   className="w-full rounded-lg   bg-[#1E222B] px-3 py-2 text-xs text-[#F8FAFC]"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Fecha de Otorgamiento</label>
+                <input
+                  type="date"
+                  required
+                  value={consentGrantedDate}
+                  onChange={(e) => setConsentGrantedDate(e.target.value)}
+                  className="w-full rounded-lg bg-[#1E222B] px-3 py-2 text-xs text-[#F8FAFC]"
                 />
               </div>
               <div>
@@ -555,7 +572,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                         className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
                           active
                             ? 'bg-[#0284C7] text-white'
-                            : 'bg-[#1E222B] text-[#94A3B8] hover:bg-[#262B38]'
+                            : 'bg-[#262B38] text-[#94A3B8] hover:bg-[#323846]'
                         }`}
                       >
                         {active ? '✓ ' : ''}{fin}
@@ -564,7 +581,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                   })}
                 </div>
               </div>
-              <div className="md:col-span-2">
+              <div className="md:col-span-2 space-y-2">
                 <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#F8FAFC] cursor-pointer">
                   <input
                     type="checkbox"
@@ -573,6 +590,12 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                   />
                   ¿Incluye autorización explícita para Datos Sensibles (SST / Biometría / Salud)?
                 </label>
+                {datosSensibles && (
+                  <div className="flex items-start gap-2 rounded-lg bg-amber-500/20 px-3 py-2 text-xs font-semibold text-amber-300">
+                    <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+                    <span>Ley 1581 (Art. 6): Se informó al titular que no está obligado a autorizar el tratamiento de datos sensibles.</span>
+                  </div>
+                )}
               </div>
               <div className="md:col-span-2">
                 <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Prueba de Autorización (PDF/Imagen)</label>
@@ -787,7 +810,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                       if (!requesterEmail.trim() && emp.email) setRequesterEmail(emp.email);
                     }
                   }}
-                  placeholder="Cédula o NIT"
+                  placeholder="Número de documento (CC / CE / Pasaporte)"
                   className="w-full rounded-lg   bg-[#1E222B] px-3 py-2 text-xs text-[#F8FAFC]"
                 />
               </div>
