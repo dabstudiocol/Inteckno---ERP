@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { CreatableSelect } from '../../components/common/CreatableSelect';
-import { ShieldCheck, Plus, CheckCircle2, XCircle, Search } from 'lucide-react';
+import { ShieldCheck, Plus, CheckCircle2, XCircle, Search, Eye } from 'lucide-react';
 import { saveGranularRecord, uploadInventoryDocument } from '../../core/services/bloqueB2Repositories';
 import { COLECCIONES_V3 } from '../../core/services/spanishSchemaV3';
 import { ManualAuditedScreeningProvider } from '../../core/services/complianceGateService';
@@ -604,9 +604,19 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
               <div className="mb-1 flex items-center justify-between">
                 <label className="text-xs font-bold text-[#94A3B8]">RUT (PDF/Imagen)</label>
                 {rutFile && (
-                  <button type="button" onClick={() => setRutFile(null)} className="text-[10px] font-bold text-rose-300 hover:underline cursor-pointer">
-                    Quitar
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => window.open(URL.createObjectURL(rutFile), '_blank', 'noopener,noreferrer')}
+                      className="inline-flex items-center gap-1 bg-[#262B38] text-[#38BDF8] hover:bg-[#323846] rounded-lg px-2 py-1 text-[11px] font-bold cursor-pointer"
+                    >
+                      <Eye className="h-3 w-3" />
+                      Ver
+                    </button>
+                    <button type="button" onClick={() => setRutFile(null)} className="text-[10px] font-bold text-rose-300 hover:underline cursor-pointer">
+                      Quitar
+                    </button>
+                  </div>
                 )}
               </div>
               <input
@@ -620,9 +630,19 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
               <div className="mb-1 flex items-center justify-between">
                 <label className="text-xs font-bold text-[#94A3B8]">Cámara de Comercio (PDF/Imagen)</label>
                 {camaraFile && (
-                  <button type="button" onClick={() => setCamaraFile(null)} className="text-[10px] font-bold text-rose-300 hover:underline cursor-pointer">
-                    Quitar
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => window.open(URL.createObjectURL(camaraFile), '_blank', 'noopener,noreferrer')}
+                      className="inline-flex items-center gap-1 bg-[#262B38] text-[#38BDF8] hover:bg-[#323846] rounded-lg px-2 py-1 text-[11px] font-bold cursor-pointer"
+                    >
+                      <Eye className="h-3 w-3" />
+                      Ver
+                    </button>
+                    <button type="button" onClick={() => setCamaraFile(null)} className="text-[10px] font-bold text-rose-300 hover:underline cursor-pointer">
+                      Quitar
+                    </button>
+                  </div>
                 )}
               </div>
               <input
@@ -636,9 +656,19 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
               <div className="mb-1 flex items-center justify-between">
                 <label className="text-xs font-bold text-[#94A3B8]">Certificado Listas Restrictivas (PDF/Imagen)</label>
                 {listasFile && (
-                  <button type="button" onClick={() => setListasFile(null)} className="text-[10px] font-bold text-rose-300 hover:underline cursor-pointer">
-                    Quitar
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => window.open(URL.createObjectURL(listasFile), '_blank', 'noopener,noreferrer')}
+                      className="inline-flex items-center gap-1 bg-[#262B38] text-[#38BDF8] hover:bg-[#323846] rounded-lg px-2 py-1 text-[11px] font-bold cursor-pointer"
+                    >
+                      <Eye className="h-3 w-3" />
+                      Ver
+                    </button>
+                    <button type="button" onClick={() => setListasFile(null)} className="text-[10px] font-bold text-rose-300 hover:underline cursor-pointer">
+                      Quitar
+                    </button>
+                  </div>
                 )}
               </div>
               <input
@@ -652,9 +682,19 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
               <div className="mb-1 flex items-center justify-between">
                 <label className="text-xs font-bold text-[#94A3B8]">Declaración Origen de Fondos / PTEE (PDF/Imagen)</label>
                 {origenFile && (
-                  <button type="button" onClick={() => setOrigenFile(null)} className="text-[10px] font-bold text-rose-300 hover:underline cursor-pointer">
-                    Quitar
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => window.open(URL.createObjectURL(origenFile), '_blank', 'noopener,noreferrer')}
+                      className="inline-flex items-center gap-1 bg-[#262B38] text-[#38BDF8] hover:bg-[#323846] rounded-lg px-2 py-1 text-[11px] font-bold cursor-pointer"
+                    >
+                      <Eye className="h-3 w-3" />
+                      Ver
+                    </button>
+                    <button type="button" onClick={() => setOrigenFile(null)} className="text-[10px] font-bold text-rose-300 hover:underline cursor-pointer">
+                      Quitar
+                    </button>
+                  </div>
                 )}
               </div>
               <input

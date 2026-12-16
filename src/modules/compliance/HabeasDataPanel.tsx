@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { CreatableSelect } from '../../components/common/CreatableSelect';
-import { FileCheck2, Clock, AlertTriangle, Plus, CheckCircle2, Trash2 } from 'lucide-react';
+import { FileCheck2, Clock, AlertTriangle, Plus, CheckCircle2, Trash2, Eye } from 'lucide-react';
 import { ConfirmDeleteModal } from '../../components/common/ConfirmDeleteModal';
 import { saveGranularRecord, softDeleteGranularDoc, uploadInventoryDocument } from '../../core/services/bloqueB2Repositories';
 import { COLECCIONES_V3 } from '../../core/services/spanishSchemaV3';
@@ -783,7 +783,24 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                 )}
               </div>
               <div className="md:col-span-2">
-                <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Prueba de Autorización (PDF/Imagen)</label>
+                <div className="mb-1 flex items-center justify-between">
+                  <label className="text-xs font-bold text-[#94A3B8]">Prueba de Autorización (PDF/Imagen)</label>
+                  {consentFile && (
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => window.open(URL.createObjectURL(consentFile), '_blank', 'noopener,noreferrer')}
+                        className="inline-flex items-center gap-1 bg-[#262B38] text-[#38BDF8] hover:bg-[#323846] rounded-lg px-2 py-1 text-[11px] font-bold cursor-pointer"
+                      >
+                        <Eye className="h-3 w-3" />
+                        Ver
+                      </button>
+                      <button type="button" onClick={() => setConsentFile(null)} className="text-[10px] font-bold text-rose-300 hover:underline cursor-pointer">
+                        Quitar
+                      </button>
+                    </div>
+                  )}
+                </div>
                 <input
                   type="file"
                   accept=".pdf,image/*"
@@ -1100,7 +1117,24 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                 </div>
               )}
               <div className="md:col-span-2">
-                <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Soporte de la Solicitud / Identidad (PDF/Imagen)</label>
+                <div className="mb-1 flex items-center justify-between">
+                  <label className="text-xs font-bold text-[#94A3B8]">Soporte de la Solicitud / Identidad (PDF/Imagen)</label>
+                  {arcoFile && (
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => window.open(URL.createObjectURL(arcoFile), '_blank', 'noopener,noreferrer')}
+                        className="inline-flex items-center gap-1 bg-[#262B38] text-[#38BDF8] hover:bg-[#323846] rounded-lg px-2 py-1 text-[11px] font-bold cursor-pointer"
+                      >
+                        <Eye className="h-3 w-3" />
+                        Ver
+                      </button>
+                      <button type="button" onClick={() => setArcoFile(null)} className="text-[10px] font-bold text-rose-300 hover:underline cursor-pointer">
+                        Quitar
+                      </button>
+                    </div>
+                  )}
+                </div>
                 <input
                   type="file"
                   accept=".pdf,image/*"
@@ -1591,9 +1625,26 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                   </div>
                 )}
                 <div className="md:col-span-2">
-                  <label className="mb-1 block text-xs font-bold text-[#94A3B8]">
-                    Soporte / Radicado SIC <span className="font-normal text-[#94A3B8]">— Máx. 3 MB (PDF/Imagen)</span>
-                  </label>
+                  <div className="mb-1 flex items-center justify-between">
+                    <label className="text-xs font-bold text-[#94A3B8]">
+                      Soporte / Radicado SIC <span className="font-normal text-[#94A3B8]">— Máx. 3 MB (PDF/Imagen)</span>
+                    </label>
+                    {incFile && (
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => window.open(URL.createObjectURL(incFile), '_blank', 'noopener,noreferrer')}
+                          className="inline-flex items-center gap-1 bg-[#262B38] text-[#38BDF8] hover:bg-[#323846] rounded-lg px-2 py-1 text-[11px] font-bold cursor-pointer"
+                        >
+                          <Eye className="h-3 w-3" />
+                          Ver
+                        </button>
+                        <button type="button" onClick={() => setIncFile(null)} className="text-[10px] font-bold text-rose-300 hover:underline cursor-pointer">
+                          Quitar
+                        </button>
+                      </div>
+                    )}
+                  </div>
                   <input
                     type="file"
                     accept=".pdf,image/*"
