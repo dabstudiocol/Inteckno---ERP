@@ -356,8 +356,8 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
     }
   };
 
-  const handleSaveIncident = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSaveIncident = async (e?: React.FormEvent) => {
+    e?.preventDefault();
     if (!incTitle.trim() || !incDesc.trim()) {
       notify('warning', 'Campos requeridos', 'Completa el título y descripción del incidente.');
       return;
@@ -387,8 +387,8 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
           urlArchivo = up.urlArchivo;
           storagePath = up.storagePath;
         } catch (uploadErr: any) {
-          notify('urgent', 'Error subiendo soporte', uploadErr?.message || 'No se pudo subir el archivo.');
-          return;
+          console.error('[INCIDENTE-ERROR] Storage upload failed:', uploadErr);
+          notify('warning', 'Soporte no subido', `${uploadErr?.message || 'Error en Storage.'} El incidente se guardará sin soporte.`);
         }
       }
       const tercero: any = partners.find((p: any) => p.id === incTerceroId);
@@ -424,7 +424,8 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
       const cleanRecord = JSON.parse(JSON.stringify(record));
       const res = await saveGranularRecord(COLECCIONES_V3.incidentesPrivacidad, cleanRecord, currentUser.name, 'incident_created', currentUser.id);
       if (res && res.ok === false) {
-        notify('urgent', 'Error al guardar incidente', res.userMessage || 'No se pudo guardar en Firestore.');
+        console.error('[INCIDENTE-ERROR] Firestore save failed:', res);
+        notify('urgent', 'Error guardando incidente', res.userMessage || 'No se pudo guardar en Firestore.');
         return;
       }
       setIncTitle('');
@@ -442,7 +443,8 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
       setShowIncidentForm(false);
       notify('success', 'Incidente Registrado', 'Bitácora de incidentes SIC actualizada.');
     } catch (err: any) {
-      notify('urgent', 'Error al guardar incidente', err?.message || 'Error inesperado.');
+      console.error('[INCIDENTE-ERROR] Unexpected:', err);
+      notify('urgent', 'Error guardando incidente', err?.message || 'Error inesperado.');
     } finally {
       setIncSaving(false);
     }
@@ -1561,7 +1563,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                 <button type="button" onClick={() => setShowIncidentForm(false)} className="rounded-lg bg-[#262B38] px-3 py-1.5 text-xs font-semibold text-[#94A3B8]">
                   Cancelar
                 </button>
-                <button type="submit" disabled={incSaving} className="rounded-lg bg-[#0B1E38] disabled:opacity-50 px-4 py-1.5 text-xs font-bold text-white cursor-pointer">
+                <button type="button" onClick={() => handleSaveIncident()} disabled={incSaving} className="rounded-lg bg-[#0B1E38] disabled:opacity-50 px-4 py-1.5 text-xs font-bold text-white cursor-pointer">
                   {incSaving ? 'Guardando...' : 'Guardar Incidente'}
                 </button>
               </div>
