@@ -406,7 +406,8 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
         status: incEstado === 'reportado_cerrado' ? 'cerrado' : incReportedSic ? 'notificado_sic' : 'abierto',
         reportedBy: currentUser.name,
       };
-      await saveGranularRecord(COLECCIONES_V3.incidentesPrivacidad, record, currentUser.name, 'privacy_incident_logged', currentUser.id);
+      const cleanRecord = JSON.parse(JSON.stringify(record));
+      await saveGranularRecord(COLECCIONES_V3.incidentesPrivacidad, cleanRecord, currentUser.name, 'privacy_incident_logged', currentUser.id);
       setIncTitle('');
       setIncAffected(0);
       setIncDesc('');
@@ -422,7 +423,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
       setShowIncidentForm(false);
       notify('success', 'Incidente Registrado', 'Bitácora de incidentes SIC actualizada.');
     } catch (err: any) {
-      notify('urgent', 'Error Registrando Incidente', err?.message || 'Error inesperado.');
+      notify('urgent', 'Error al guardar incidente', err?.message || 'Error inesperado.');
     }
   };
 
@@ -1264,7 +1265,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
           </div>
 
           {showIncidentForm && (
-            <form onSubmit={handleSaveIncident} className="rounded-xl bg-[#161920] p-4 space-y-4">
+            <form noValidate onSubmit={handleSaveIncident} className="rounded-xl bg-[#161920] p-4 space-y-4">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-[#F8FAFC]">Nuevo Registro de Incidente</span>
                 <span className="rounded bg-[#262B38] px-2 py-0.5 font-mono text-[11px] font-bold text-[#38BDF8]">
