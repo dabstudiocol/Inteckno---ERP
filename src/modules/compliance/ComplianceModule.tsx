@@ -20,9 +20,18 @@ export const ComplianceModule: React.FC = () => {
   const [dueDiligence, setDueDiligence] = useState<DueDiligenceRecord[]>([]);
 
   useEffect(() => {
-    const unsubConsents = subscribeGranularCollection<PrivacyConsentRecord>(COLECCIONES_V3.autorizacionesHabeasData, setConsents);
-    const unsubArco = subscribeGranularCollection<ArcoRequestRecord>(COLECCIONES_V3.solicitudesArco, setArcoRequests);
-    const unsubInc = subscribeGranularCollection<PrivacyIncidentRecord>(COLECCIONES_V3.incidentesPrivacidad, setIncidents);
+    const unsubConsents = subscribeGranularCollection<PrivacyConsentRecord>(
+      COLECCIONES_V3.autorizacionesHabeasData,
+      (rows) => setConsents(rows.filter((r: any) => !r.isDeleted))
+    );
+    const unsubArco = subscribeGranularCollection<ArcoRequestRecord>(
+      COLECCIONES_V3.solicitudesArco,
+      (rows) => setArcoRequests(rows.filter((r: any) => !r.isDeleted))
+    );
+    const unsubInc = subscribeGranularCollection<PrivacyIncidentRecord>(
+      COLECCIONES_V3.incidentesPrivacidad,
+      (rows) => setIncidents(rows.filter((r: any) => !r.isDeleted))
+    );
     const unsubDd = subscribeComplianceDueDiligenceShared(setDueDiligence);
     return () => {
       unsubConsents();

@@ -1427,9 +1427,13 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
         onCancel={() => setDeleteTarget(null)}
         onConfirm={async () => {
           if (!deleteTarget) return;
-          await softDeleteGranularDoc(deleteTarget.col, deleteTarget.id, currentUser.name, currentUser.id);
-          notify('info', 'Registro eliminado', `${deleteTarget.label} eliminado correctamente.`);
-          setDeleteTarget(null);
+          try {
+            await softDeleteGranularDoc(deleteTarget.col, deleteTarget.id, currentUser.name, currentUser.id);
+            notify('info', 'Registro eliminado', `${deleteTarget.label} eliminado correctamente.`);
+            setDeleteTarget(null);
+          } catch (err: any) {
+            notify('urgent', 'Error al eliminar', err?.message || 'No se pudo eliminar el registro.');
+          }
         }}
       />
     </div>
