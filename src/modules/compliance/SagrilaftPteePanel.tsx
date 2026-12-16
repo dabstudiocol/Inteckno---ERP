@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { CreatableSelect } from '../../components/common/CreatableSelect';
 import { ShieldCheck, Plus, CheckCircle2, XCircle, Search } from 'lucide-react';
-import { saveGranularRecord } from '../../core/services/bloqueB2Repositories';
+import { saveGranularRecord, uploadInventoryDocument } from '../../core/services/bloqueB2Repositories';
+import { COLECCIONES_V3 } from '../../core/services/spanishSchemaV3';
 import { ManualAuditedScreeningProvider } from '../../core/services/complianceGateService';
 import { useErp } from '../../core/storage/erpStore';
 import type {
@@ -27,7 +28,10 @@ interface SagrilaftPteePanelProps {
 }
 
 export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records }) => {
-  const { currentUser, notify } = useErp();
+  const { currentUser, notify, partners } = useErp();
+  const [nivelRiesgo, setNivelRiesgo] = useState<'Bajo' | 'Medio' | 'Alto'>('Bajo');
+  const [conceptoOficial, setConceptoOficial] = useState<'Aprobado' | 'En Monitoreo' | 'Rechazado'>('Aprobado');
+  const [sagrilaftFile, setSagrilaftFile] = useState<File | null>(null);
   const canApproveOrReject = ['oficial_cumplimiento', 'admin_sistemas', 'gerente_general'].includes(
     currentUser.role
   );
@@ -103,9 +107,24 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
         createdAt: new Date().toISOString(),
       };
 
+      let urlArchivo = '';
+      let storagePath = '';
+      if (sagrilaftFile) {
+        const up = await uploadInventoryDocument(`cumplimiento/sagrilaft/${entityDocument.trim() || 'general'}`, sagrilaftFile);
+        urlArchivo = up.urlArchivo;
+        storagePath = up.storagePath;
+      }
+      const nextYear = new Date();
+      nextYear.setFullYear(nextYear.getFullYear() + 1);
       await saveGranularRecord(
-        'compliance_due_diligence',
-        record,
+        COLECCIONES_V3.debidaDiligencia,
+        {
+          ...record,
+          nivelRiesgo,
+          fechaVigencia: nextYear.toISOString().slice(0, 10),
+          conceptoOficial,
+          ...(urlArchivo ? { urlArchivo, storagePath } : {}),
+        },
         currentUser.name,
         'due_diligence_created',
         currentUser.id
@@ -147,7 +166,7 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
         expiresAt: nextStatus === 'APROBADO' ? oneYearLater.toISOString().slice(0, 10) : record.expiresAt,
       };
       await saveGranularRecord(
-        'compliance_due_diligence',
+        COLECCIONES_V3.debidaDiligencia,
         updated,
         currentUser.name,
         `due_diligence_${nextStatus.toLowerCase()}`,
@@ -188,14 +207,19 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
         <form onSubmit={handleCreateRecord} className="space-y-4 rounded-xl   bg-[#161920] p-4">
           <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
             <div>
-              <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Contraparte</label>
-              <input
-                type="text"
-                required
+              <CreatableSelect
+                label="Contraparte"
                 value={entityName}
-                onChange={(e) => setEntityName(e.target.value)}
-                placeholder="Razón social o nombre"
-                className="w-full rounded-lg   bg-[#1E222B] px-3 py-2 text-xs text-[#F8FAFC]"
+                onChange={(val) => {
+                  setEntityName(val);
+                  const found = partners.find((p) => p.name.toLowerCase() === val.toLowerCase());
+                  if (found) {
+                    setEntityDocument(found.taxId || found.nit || '');
+                  }
+                }}
+                options={partners.map((p) => ({ id: p.id, name: p.name, code: p.taxId || p.nit }))}
+                allowCustomText={true}
+                placeholder="Seleccionar tercero o escribir..."
               />
             </div>
             <div>
@@ -224,6 +248,38 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
                 options={['Proveedor', 'Cliente', 'Consorcio / Aliado']}
                 allowCustomText={false}
                 placeholder="Seleccionar tipo..."
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            <div>
+              <CreatableSelect
+                label="Nivel de Riesgo"
+                value={nivelRiesgo}
+                onChange={(val) => setNivelRiesgo((val || 'Bajo') as 'Bajo' | 'Medio' | 'Alto')}
+                options={['Bajo', 'Medio', 'Alto']}
+                allowCustomText={false}
+                placeholder="Seleccionar riesgo..."
+              />
+            </div>
+            <div>
+              <CreatableSelect
+                label="Concepto Oficial"
+                value={conceptoOficial}
+                onChange={(val) => setConceptoOficial((val || 'Aprobado') as 'Aprobado' | 'En Monitoreo' | 'Rechazado')}
+                options={['Aprobado', 'En Monitoreo', 'Rechazado']}
+                allowCustomText={false}
+                placeholder="Seleccionar concepto..."
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Evidencia Listas / Origen Fondos (PDF/Img)</label>
+              <input
+                type="file"
+                accept=".pdf,image/*"
+                onChange={(e) => setSagrilaftFile(e.target.files?.[0] || null)}
+                className="w-full rounded-lg bg-[#1E222B] px-2 py-1.5 text-xs text-[#F8FAFC]"
               />
             </div>
           </div>
@@ -314,6 +370,38 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
                 onChange={(e) => setEvidenceRef(e.target.value)}
                 placeholder="Referencia / URL de evidencia PDF o certificado"
                 className="w-full rounded   px-2.5 py-1.5 text-xs"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            <div>
+              <CreatableSelect
+                label="Nivel de Riesgo"
+                value={nivelRiesgo}
+                onChange={(val) => setNivelRiesgo((val || 'Bajo') as 'Bajo' | 'Medio' | 'Alto')}
+                options={['Bajo', 'Medio', 'Alto']}
+                allowCustomText={false}
+                placeholder="Seleccionar riesgo..."
+              />
+            </div>
+            <div>
+              <CreatableSelect
+                label="Concepto Oficial"
+                value={conceptoOficial}
+                onChange={(val) => setConceptoOficial((val || 'Aprobado') as 'Aprobado' | 'En Monitoreo' | 'Rechazado')}
+                options={['Aprobado', 'En Monitoreo', 'Rechazado']}
+                allowCustomText={false}
+                placeholder="Seleccionar concepto..."
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Evidencia Listas / Origen Fondos (PDF/Img)</label>
+              <input
+                type="file"
+                accept=".pdf,image/*"
+                onChange={(e) => setSagrilaftFile(e.target.files?.[0] || null)}
+                className="w-full rounded-lg bg-[#1E222B] px-2 py-1.5 text-xs text-[#F8FAFC]"
               />
             </div>
           </div>
