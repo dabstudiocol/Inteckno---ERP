@@ -422,7 +422,11 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
         reportedBy: currentUser.name,
       };
       const cleanRecord = JSON.parse(JSON.stringify(record));
-      await saveGranularRecord(COLECCIONES_V3.incidentesPrivacidad, cleanRecord, currentUser.name, 'privacy_incident_logged', currentUser.id);
+      const res = await saveGranularRecord(COLECCIONES_V3.incidentesPrivacidad, cleanRecord, currentUser.name, 'incident_created', currentUser.id);
+      if (res && res.ok === false) {
+        notify('urgent', 'Error al guardar incidente', res.userMessage || 'No se pudo guardar en Firestore.');
+        return;
+      }
       setIncTitle('');
       setIncAffected(0);
       setIncDesc('');
