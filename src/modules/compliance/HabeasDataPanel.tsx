@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { CreatableSelect } from '../../components/common/CreatableSelect';
 import { FileCheck2, Clock, AlertTriangle, Plus, CheckCircle2 } from 'lucide-react';
-import { saveGranularRecord } from '../../core/services/bloqueB2Repositories';
+import { saveGranularRecord, uploadInventoryDocument } from '../../core/services/bloqueB2Repositories';
 import { calculateArcoDeadline } from '../../core/services/complianceGateService';
 import { useErp } from '../../core/storage/erpStore';
 import type {
@@ -44,6 +44,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
   const [requesterDocument, setRequesterDocument] = useState('');
   const [requesterEmail, setRequesterEmail] = useState('');
   const [arcoDesc, setArcoDesc] = useState('');
+  const [arcoFile, setArcoFile] = useState<File | null>(null);
 
   // Formulario Incidentes SIC
   const [showIncidentForm, setShowIncidentForm] = useState(false);
@@ -90,6 +91,13 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
     try {
       const now = new Date().toISOString();
       const id = `ARCO-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+      let urlArchivo = '';
+      let storagePath = '';
+      if (arcoFile) {
+        const up = await uploadInventoryDocument(`cumplimiento/habeas_data/${id}`, arcoFile);
+        urlArchivo = up.urlArchivo;
+        storagePath = up.storagePath;
+      }
       const record: ArcoRequestRecord = {
         id,
         requestType: arcoType,
@@ -100,6 +108,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
         receivedAt: now,
         legalDeadlineAt: calculateArcoDeadline(now, arcoType),
         status: 'radicada',
+        ...(urlArchivo ? { urlArchivo, storagePath } : {}),
         assignedTo: currentUser.name,
       };
       await saveGranularRecord('arco_requests', record, currentUser.name, 'arco_created', currentUser.id);
@@ -421,6 +430,15 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                   onChange={(e) => setArcoDesc(e.target.value)}
                   placeholder="Descripción de la consulta, corrección o supresión solicitada"
                   className="w-full rounded-lg   bg-[#1E222B] px-3 py-2 text-xs text-[#F8FAFC]"
+                />
+              </div>
+              <div className="md:col-span-2">
+                <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Soporte / Respuesta ARCO (PDF/Imagen)</label>
+                <input
+                  type="file"
+                  accept=".pdf,image/*"
+                  onChange={(e) => setArcoFile(e.target.files?.[0] || null)}
+                  className="w-full rounded-lg bg-[#1E222B] px-2 py-1.5 text-xs text-[#F8FAFC]"
                 />
               </div>
               <div className="flex justify-end gap-2 md:col-span-2">
