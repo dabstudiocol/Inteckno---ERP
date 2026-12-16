@@ -121,16 +121,20 @@ export const InventoryForensicsTab: React.FC<InventoryForensicsTabProps> = ({ lo
                   filteredLogs.map((log) => (
                     <tr key={log.id} className="hover:bg-[#161920]/80 transition-colors">
                       <td className="p-2.5 whitespace-nowrap">
-                        <div className="font-mono text-[10px] text-[#94A3B8]">
-                          {new Date(log.timestamp).toLocaleDateString('es-CO')}
-                        </div>
-                        <div className="text-[10px] text-slate-400">
-                          {new Date(log.timestamp).toLocaleTimeString('es-CO', {
-                            hour: '2-digit',
-                            minute: '2-digit',
-                            second: '2-digit',
-                          })}
-                        </div>
+                        {(() => {
+                          const d = log.timestamp ? new Date(log.timestamp) : null;
+                          const valid = d && !Number.isNaN(d.getTime());
+                          return (
+                            <>
+                              <div className="font-mono text-[10px] text-[#94A3B8]">
+                                {valid ? d.toLocaleDateString('es-CO') : 'Sin fecha'}
+                              </div>
+                              <div className="text-[10px] text-slate-400">
+                                {valid ? d.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : ''}
+                              </div>
+                            </>
+                          );
+                        })()}
                       </td>
 
                       <td className="p-2.5">
