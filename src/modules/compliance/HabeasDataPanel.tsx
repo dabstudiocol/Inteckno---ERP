@@ -394,7 +394,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
       }
       const tercero: any = partners.find((p: any) => p.id === incTerceroId);
       const hasRadicado = Boolean(incRadicado.trim());
-      const finalEstado = hasRadicado ? 'reportado_cerrado' : incEstado;
+      const finalEstado = editingIncidentId ? incEstado : (hasRadicado ? 'reportado_cerrado' : incEstado);
       const finalReportedSic = hasRadicado ? true : incReportedSic;
       const record: PrivacyIncidentRecord = {
         id,
@@ -1674,7 +1674,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                       <td className="px-3 py-2.5 min-w-[180px]">
                         {(() => {
                           const hasRadicado = Boolean(inc.sicRadicado?.trim());
-                          const effectiveEstado = hasRadicado ? 'reportado_cerrado' : (inc.estadoIncidente || 'en_investigacion');
+                          const effectiveEstado = inc.estadoIncidente || (hasRadicado ? 'reportado_cerrado' : 'en_investigacion');
                           return (
                             <CreatableSelect
                               value={estLabelMap[effectiveEstado] || 'En Investigación'}
