@@ -15,6 +15,14 @@ export interface PrivacyConsentRecord {
   evidenceUrl?: string;
   urlArchivo?: string;
   storagePath?: string;
+  baseDatosRnbd?: string;
+  versionPolitica?: string;
+  datosSensibles?: boolean;
+  finalidades?: string[];
+  estado?: 'vigente' | 'revocada_parcial' | 'revocada_total' | 'en_tramite_arco' | 'suprimida';
+  registradoPor?: string;
+  revocadoPor?: string;
+  revocadoAt?: string;
   recordedBy: string;
   updatedAt?: string;
   _version?: number;

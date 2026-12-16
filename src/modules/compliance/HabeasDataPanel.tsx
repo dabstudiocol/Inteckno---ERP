@@ -37,6 +37,11 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
   const [subjectEmail, setSubjectEmail] = useState('');
   const [purpose, setPurpose] = useState('');
   const [channel, setChannel] = useState<'digital' | 'fisico' | 'portal'>('digital');
+  const [baseDatosRnbd, setBaseDatosRnbd] = useState('BD Clientes / CRM');
+  const [versionPolitica, setVersionPolitica] = useState('Política v2.1 - Vigente 2026');
+  const [selectedFinalidades, setSelectedFinalidades] = useState<string[]>([]);
+  const [datosSensibles, setDatosSensibles] = useState(false);
+  const [consentLogTarget, setConsentLogTarget] = useState<PrivacyConsentRecord | null>(null);
 
   // Formulario ARCO
   const [showArcoForm, setShowArcoForm] = useState(false);
@@ -157,8 +162,8 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
 
   const handleSaveConsent = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!subjectName.trim() || !subjectDocument.trim() || !purpose.trim()) {
-      notify('warning', 'Campos requeridos', 'Completa el nombre, documento y finalidad del titular.');
+    if (!subjectName.trim() || !subjectDocument.trim() || selectedFinalidades.length === 0) {
+      notify('warning', 'Campos requeridos', 'Completa el nombre, documento y al menos una finalidad autorizada.');
       return;
     }
     try {
@@ -176,10 +181,16 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
         subjectName: subjectName.trim(),
         subjectDocument: subjectDocument.trim(),
         subjectEmail: subjectEmail.trim() || undefined,
-        purpose: purpose.trim(),
+        purpose: selectedFinalidades.join(', '),
+        finalidades: selectedFinalidades,
+        baseDatosRnbd,
+        versionPolitica,
+        datosSensibles,
+        estado: 'vigente',
         channel,
         granted: true,
         grantedAt: new Date().toISOString(),
+        registradoPor: currentUser.name,
         ...(urlArchivo ? { urlArchivo, storagePath } : {}),
         recordedBy: currentUser.name,
       };
@@ -188,11 +199,31 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
       setSubjectDocument('');
       setSubjectEmail('');
       setPurpose('');
+      setSelectedFinalidades([]);
+      setDatosSensibles(false);
       setConsentFile(null);
       setShowConsentForm(false);
       notify('success', 'Autorización Registrada', 'Consentimiento Ley 1581 guardado en Firestore.');
     } catch (err: any) {
       notify('urgent', 'Error Guardando Consentimiento', err?.message || 'Error inesperado.');
+    }
+  };
+
+  const handleRevokeConsent = async (c: PrivacyConsentRecord) => {
+    try {
+      const now = new Date().toISOString();
+      const updated: PrivacyConsentRecord = {
+        ...c,
+        estado: 'revocada_total',
+        granted: false,
+        revocadoPor: currentUser.name,
+        revocadoAt: now,
+        revokedAt: now,
+      };
+      await saveGranularRecord(COLECCIONES_V3.autorizacionesHabeasData, updated, currentUser.name, 'consent_revoked', currentUser.id);
+      notify('info', 'Autorización Revocada', `${c.subjectName} marcada como Revocada.`);
+    } catch (err: any) {
+      notify('urgent', 'Error Revocando Autorización', err?.message || 'Error inesperado.');
     }
   };
 
@@ -432,7 +463,7 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Documento (Cédula / NIT)</label>
+                <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Documento de Identidad (CC / CE / Pasaporte)</label>
                 <input
                   type="text"
                   required
@@ -485,15 +516,63 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Finalidad Autorizada</label>
-                <input
-                  type="text"
-                  required
-                  value={purpose}
-                  onChange={(e) => setPurpose(e.target.value)}
-                  placeholder="Ej. Gestión contractual, nómina y SST"
-                  className="w-full rounded-lg   bg-[#1E222B] px-3 py-2 text-xs text-[#F8FAFC]"
+                <CreatableSelect
+                  label="Base de Datos RNBD"
+                  value={baseDatosRnbd}
+                  onChange={setBaseDatosRnbd}
+                  options={['BD Gestión Humana', 'BD Proveedores', 'BD Clientes / CRM', 'BD Visitantes & SST']}
+                  allowCustomText={false}
                 />
+              </div>
+              <div>
+                <CreatableSelect
+                  label="Versión de Política"
+                  value={versionPolitica}
+                  onChange={setVersionPolitica}
+                  options={['Política v2.1 - Vigente 2026', 'Política v2.0 - 2025']}
+                  allowCustomText={true}
+                />
+              </div>
+              <div className="md:col-span-2">
+                <label className="mb-1.5 block text-xs font-bold text-[#94A3B8]">Finalidades Autorizadas (Selección múltiple)</label>
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    'Gestión Contractual y Facturación',
+                    'Nómina, RRHH y SST',
+                    'Comunicaciones Comerciales',
+                    'Control de Acceso y Videovigilancia',
+                  ].map((fin) => {
+                    const active = selectedFinalidades.includes(fin);
+                    return (
+                      <button
+                        key={fin}
+                        type="button"
+                        onClick={() =>
+                          setSelectedFinalidades((prev) =>
+                            prev.includes(fin) ? prev.filter((x) => x !== fin) : [...prev, fin]
+                          )
+                        }
+                        className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                          active
+                            ? 'bg-[#0284C7] text-white'
+                            : 'bg-[#1E222B] text-[#94A3B8] hover:bg-[#262B38]'
+                        }`}
+                      >
+                        {active ? '✓ ' : ''}{fin}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              <div className="md:col-span-2">
+                <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#F8FAFC] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={datosSensibles}
+                    onChange={(e) => setDatosSensibles(e.target.checked)}
+                  />
+                  ¿Incluye autorización explícita para Datos Sensibles (SST / Biometría / Salud)?
+                </label>
               </div>
               <div className="md:col-span-2">
                 <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Prueba de Autorización (PDF/Imagen)</label>
@@ -524,33 +603,82 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
               <table className="w-full table-fixed text-left text-xs">
                 <thead>
                   <tr className="bg-[#0B1E38] text-white">
-                    <th className="w-32 px-3 py-2.5 font-bold">ID / Tipo</th>
-                    <th className="px-3 py-2.5 font-bold">Titular</th>
-                    <th className="w-36 px-3 py-2.5 font-bold">Documento</th>
-                    <th className="px-3 py-2.5 font-bold">Finalidad</th>
-                    <th className="w-28 px-3 py-2.5 font-bold">Fecha</th>
-                    <th className="w-28 px-3 py-2.5 font-bold">Prueba</th>
+                    <th className="px-3 py-2.5 font-bold">Titular / Documento</th>
+                    <th className="w-36 px-3 py-2.5 font-bold">BD RNBD</th>
+                    <th className="px-3 py-2.5 font-bold">Finalidades / Sensibles</th>
+                    <th className="w-40 px-3 py-2.5 font-bold">Fecha / Política</th>
+                    <th className="w-28 px-3 py-2.5 font-bold">Estado</th>
+                    <th className="whitespace-nowrap px-3 py-2.5 font-bold">Acción</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#262B38]">
-                  {consents.map((c) => (
+                  {consents.map((c) => {
+                    const isRevoked = c.estado === 'revocada_total' || c.estado === 'revocada_parcial' || c.granted === false;
+                    return (
                     <tr key={c.id} className="hover:bg-[#161920]">
-                      <td className="px-3 py-2.5 font-semibold text-[#F8FAFC]">{c.subjectType}</td>
-                      <td className="px-3 py-2.5 text-[#F8FAFC]">{c.subjectName}</td>
-                      <td className="px-3 py-2.5 font-mono text-[#94A3B8]">{c.subjectDocument}</td>
-                      <td className="px-3 py-2.5 text-[#94A3B8]">{c.purpose}</td>
-                      <td className="px-3 py-2.5 text-[#94A3B8]">{c.grantedAt.slice(0, 10)}</td>
-                      <td className="px-3 py-2.5">
-                        {c.urlArchivo ? (
-                          <a href={c.urlArchivo} target="_blank" rel="noopener noreferrer" className="text-[#38BDF8] font-bold hover:underline">
-                            Ver Prueba
-                          </a>
-                        ) : (
-                          <span className="text-[#94A3B8]">—</span>
+                      <td className="px-3 py-2.5 text-[#F8FAFC]">
+                        <div className="font-semibold">{c.subjectName}</div>
+                        <div className="text-[11px] font-mono text-[#94A3B8]">{c.subjectDocument}</div>
+                      </td>
+                      <td className="px-3 py-2.5 text-[#94A3B8]">{c.baseDatosRnbd || 'BD General'}</td>
+                      <td className="px-3 py-2.5 text-[#94A3B8]">
+                        <div>{c.finalidades?.length ? c.finalidades.join(', ') : c.purpose}</div>
+                        {c.datosSensibles && (
+                          <span className="mt-1 inline-block rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
+                            Datos Sensibles
+                          </span>
                         )}
                       </td>
+                      <td className="px-3 py-2.5 text-[#94A3B8]">
+                        <div className="font-mono">{c.grantedAt.slice(0, 10)}</div>
+                        <div className="text-[10px]">{c.versionPolitica || 'Política v2.1'}</div>
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${isRevoked ? 'bg-rose-500/20 text-rose-300' : 'bg-emerald-500/20 text-emerald-300'}`}>
+                          {isRevoked ? 'Revocada' : 'Vigente'}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2.5 whitespace-nowrap">
+                        <div className="flex items-center gap-2">
+                          {c.urlArchivo && (
+                            <a href={c.urlArchivo} target="_blank" rel="noopener noreferrer" className="text-[#38BDF8] font-bold hover:underline">
+                              Ver Prueba
+                            </a>
+                          )}
+                          {!isRevoked && (
+                            <button
+                              type="button"
+                              onClick={() => handleRevokeConsent(c)}
+                              className="rounded bg-rose-600 px-2 py-1 text-[10px] font-bold text-white hover:bg-rose-700 cursor-pointer"
+                            >
+                              Revocar
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSubTab('arco');
+                              setShowArcoForm(true);
+                              setRequesterName(c.subjectName);
+                              setRequesterDocument(c.subjectDocument);
+                              setRequesterEmail(c.subjectEmail || '');
+                            }}
+                            className="rounded bg-[#0284C7] px-2 py-1 text-[10px] font-bold text-white hover:bg-[#0284C7]/90 cursor-pointer"
+                          >
+                            Crear Solicitud ARCO
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConsentLogTarget(c)}
+                            className="rounded bg-[#262B38] px-2 py-1 text-[10px] font-bold text-[#94A3B8] hover:text-[#F8FAFC] cursor-pointer"
+                          >
+                            Historial / Log
+                          </button>
+                        </div>
+                      </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -1208,6 +1336,29 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
               </button>
             </div>
           </form>
+        </div>
+      )}
+      {consentLogTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs">
+          <div className="w-full max-w-md bg-[#1E222B] rounded-2xl p-5 space-y-3 text-xs">
+            <h4 className="text-sm font-bold text-[#F8FAFC]">Historial de Autorización {consentLogTarget.id}</h4>
+            <div className="space-y-1.5 text-[#94A3B8] bg-[#161920] p-3 rounded-xl">
+              <p><strong className="text-[#F8FAFC]">Titular:</strong> {consentLogTarget.subjectName} ({consentLogTarget.subjectDocument})</p>
+              <p><strong className="text-[#F8FAFC]">Registrado por:</strong> {consentLogTarget.registradoPor || consentLogTarget.recordedBy}</p>
+              <p><strong className="text-[#F8FAFC]">Fecha registro:</strong> {consentLogTarget.grantedAt?.slice(0, 19).replace('T', ' ')}</p>
+              {(consentLogTarget.revocadoPor || consentLogTarget.revokedAt) && (
+                <>
+                  <p><strong className="text-rose-300">Revocado por:</strong> {consentLogTarget.revocadoPor || 'Sistema'}</p>
+                  <p><strong className="text-rose-300">Fecha revocación:</strong> {(consentLogTarget.revocadoAt || consentLogTarget.revokedAt || '').slice(0, 19).replace('T', ' ')}</p>
+                </>
+              )}
+            </div>
+            <div className="flex justify-end">
+              <button type="button" onClick={() => setConsentLogTarget(null)} className="px-3 py-1.5 rounded-xl bg-[#262B38] text-[#F8FAFC] font-bold cursor-pointer">
+                Cerrar
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
