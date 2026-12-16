@@ -446,7 +446,11 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
       setEditingIncidentId(null);
       setIncDraftId(`INC-${crypto.randomUUID().slice(0, 8).toUpperCase()}`);
       setShowIncidentForm(false);
-      notify('success', 'Incidente Registrado', 'Bitácora de incidentes SIC actualizada.');
+      notify(
+        'success',
+        editingIncidentId ? 'Incidente Actualizado' : 'Incidente Registrado',
+        `Incidente ${id} guardado en bitácora SIC.`
+      );
     } catch (err: any) {
       console.error('[INCIDENTE-ERROR] Unexpected:', err);
       notify('urgent', 'Error guardando incidente', err?.message || 'Error inesperado.');
