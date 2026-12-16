@@ -76,6 +76,8 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
       notify('warning', 'Porcentaje excedido', 'La suma de % Participación de los beneficiarios no puede superar 100%.');
       return;
     }
+    const trimmedCountry = ownerCountry.trim() || 'Colombia';
+    const isForeign = trimmedCountry.toLowerCase() !== 'colombia';
     setOwners((prev) => [
       ...prev,
       {
@@ -83,12 +85,12 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
         idType: ownerIdType,
         documentType: ownerIdType,
         idNumber: ownerIdNumber.trim(),
-        country: ownerCountry.trim() || 'Colombia',
+        country: trimmedCountry,
         ownershipPct: nextPct,
         isPep: ownerIsPep,
       },
     ]);
-    if (ownerIsPep) {
+    if (ownerIsPep || isForeign) {
       setNivelRiesgo('Alto');
       setTipoDebidaDiligencia('intensificada');
     }
@@ -333,6 +335,7 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
               <input
                 type="text"
                 readOnly
+                key={nivelRiesgo}
                 value={(() => {
                   const d = new Date();
                   d.setFullYear(d.getFullYear() + (nivelRiesgo === 'Alto' ? 1 : 2));
