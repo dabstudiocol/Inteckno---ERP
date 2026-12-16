@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { uploadInventoryDocument } from '../../../core/services/bloqueB2Repositories';
 import {
   Package,
   CheckCircle2,
@@ -250,12 +251,12 @@ export const WarehouseReceiptModal: React.FC<WarehouseReceiptModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-[9999] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 overflow-y-auto animate-in fade-in duration-150">
-      <div className="bg-white w-full max-w-4xl rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]">
+      <div className="bg-[#1E222B] w-full max-w-4xl rounded-2xl shadow-2xl   overflow-hidden flex flex-col max-h-[92vh]">
         
         {/* Cabecera Sólida Corporativa Inteckno */}
         <div className="p-4 bg-[#003650] text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-white/10 text-white">
+            <div className="p-2 rounded-xl bg-[#1E222B]/10 text-white">
               <Package size={20} />
             </div>
             <div>
@@ -268,7 +269,7 @@ export const WarehouseReceiptModal: React.FC<WarehouseReceiptModalProps> = ({
           <button
             type="button"
             onClick={handleAttemptClose}
-            className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
+            className="p-1.5 rounded-xl bg-[#1E222B]/10 hover:bg-[#1E222B]/20 text-white transition-colors cursor-pointer"
             title="Cerrar modal"
           >
             <X size={18} />
@@ -281,10 +282,10 @@ export const WarehouseReceiptModal: React.FC<WarehouseReceiptModalProps> = ({
           <div className="p-4 sm:p-5 overflow-y-auto flex-1 space-y-4">
             
             {/* Selección de la Orden de Compra & Datos del Proveedor */}
-            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+            <div className="p-4 rounded-xl bg-[#161920]   space-y-3">
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                 <div className="sm:col-span-2">
-                  <label className="font-bold text-slate-800 block mb-1">
+                  <label className="font-bold text-[#F8FAFC] block mb-1">
                     Seleccionar Orden de Compra Pendiente de Ingreso
                   </label>
                   <CreatableSelect
@@ -300,7 +301,7 @@ export const WarehouseReceiptModal: React.FC<WarehouseReceiptModalProps> = ({
                 </div>
 
                 <div>
-                  <label className="font-bold text-slate-800 block mb-1">
+                  <label className="font-bold text-[#F8FAFC] block mb-1">
                     Sede / Bodega de Ingreso
                   </label>
                   <CreatableSelect
@@ -323,7 +324,7 @@ export const WarehouseReceiptModal: React.FC<WarehouseReceiptModalProps> = ({
                 </div>
 
                 <div>
-                  <label className="font-bold text-slate-800 block mb-1">
+                  <label className="font-bold text-[#F8FAFC] block mb-1">
                     N° Remisión / Factura
                   </label>
                   <input
@@ -334,24 +335,24 @@ export const WarehouseReceiptModal: React.FC<WarehouseReceiptModalProps> = ({
                       setRemissionNumber(e.target.value);
                       setHasUnsavedChanges(true);
                     }}
-                    className="w-full h-10 px-3 rounded-xl border border-slate-300 bg-white font-medium text-slate-900 text-xs focus:outline-hidden focus:border-[#003650]"
+                    className="w-full h-10 px-3 rounded-xl   bg-[#1E222B] font-medium text-[#F8FAFC] text-xs focus:outline-hidden focus:-[#003650]"
                   />
                 </div>
               </div>
 
               {selectedPO && (
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200 text-[11px] text-slate-600">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 -t  text-[11px] text-[#94A3B8]">
                   <div>
                     <span>Proveedor: </span>
-                    <strong className="text-slate-900">{selectedPO.supplierName}</strong>
+                    <strong className="text-[#F8FAFC]">{selectedPO.supplierName}</strong>
                     <span className="mx-2">•</span>
                     <span>Destino: </span>
-                    <strong className="text-slate-900">{selectedPO.projectCode || 'Operaciones / Administración'}</strong>
+                    <strong className="text-[#F8FAFC]">{selectedPO.projectCode || 'Operaciones / Administración'}</strong>
                   </div>
                   <button
                     type="button"
                     onClick={handleReceiveAll}
-                    className="px-3 py-1 rounded-lg bg-emerald-50 text-emerald-800 font-bold hover:bg-emerald-100 border border-emerald-200 transition-colors cursor-pointer"
+                    className="px-3 py-1 rounded-lg bg-emerald-50 text-emerald-800 font-bold hover:bg-emerald-100  -emerald-200 transition-colors cursor-pointer"
                   >
                     ✓ Marcar Todo como Recibido 100%
                   </button>
@@ -370,7 +371,7 @@ export const WarehouseReceiptModal: React.FC<WarehouseReceiptModalProps> = ({
 
             {/* BLINDAJE POKA-YOKE: RECEPCIÓN CON FOTO OBLIGATORIA Y REMISIÓN FIRMADA */}
             {selectedPO && (
-              <div className="p-3.5 rounded-xl border border-indigo-200 bg-indigo-50/40 space-y-2 text-xs">
+              <div className="p-3.5 rounded-xl  -indigo-200 bg-indigo-50/40 space-y-2 text-xs">
                 <div className="font-bold text-indigo-950 flex items-center justify-between">
                   <span className="flex items-center gap-1.5">
                     <CheckCircle2 size={15} className="text-indigo-600" /> Control Poka-Yoke de Almacén: Verificación Física
@@ -384,7 +385,7 @@ export const WarehouseReceiptModal: React.FC<WarehouseReceiptModalProps> = ({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                   <div>
-                    <label className="font-bold text-slate-800 block mb-1">N° Factura del Proveedor (3-Way Match) *</label>
+                    <label className="font-bold text-[#F8FAFC] block mb-1">N° Factura del Proveedor (3-Way Match) *</label>
                     <input
                       type="text"
                       value={invoiceNumber}
@@ -393,11 +394,11 @@ export const WarehouseReceiptModal: React.FC<WarehouseReceiptModalProps> = ({
                         setHasUnsavedChanges(true);
                       }}
                       placeholder="Ej: FE-10452"
-                      className="w-full h-9 px-3 rounded-lg border border-slate-300 bg-white text-xs font-mono text-slate-900"
+                      className="w-full h-9 px-3 rounded-lg   bg-[#1E222B] text-xs font-mono text-[#F8FAFC]"
                     />
                   </div>
                   <div>
-                    <label className="font-bold text-slate-800 block mb-1">Valor Total Factura (COP) *</label>
+                    <label className="font-bold text-[#F8FAFC] block mb-1">Valor Total Factura (COP) *</label>
                     <input
                       type="number"
                       min={0}
@@ -407,30 +408,27 @@ export const WarehouseReceiptModal: React.FC<WarehouseReceiptModalProps> = ({
                         setHasUnsavedChanges(true);
                       }}
                       placeholder="0"
-                      className="w-full h-9 px-3 rounded-lg border border-slate-300 bg-white text-xs font-mono text-slate-900"
+                      className="w-full h-9 px-3 rounded-lg   bg-[#1E222B] text-xs font-mono text-[#F8FAFC]"
                     />
                   </div>
                 </div>
 
                 <div className="pt-1">
-                  <label className="font-bold text-slate-800 block mb-1">Adjuntar Soporte Real (Remisión Firmada / Foto / Factura)</label>
+                  <label className="font-bold text-[#F8FAFC] block mb-1">Adjuntar Soporte Real (Remisión Firmada / Foto / Factura)</label>
                   <input
                     type="file"
                     accept="image/*,.pdf"
-                    onChange={(e) => {
+                    onChange={async (e) => {
                       const file = e.target.files?.[0];
                       if (!file) return;
                       setAttachmentName(file.name);
-                      const reader = new FileReader();
-                      reader.onload = () => {
-                        setAttachmentDataUrl(typeof reader.result === 'string' ? reader.result : '');
-                        setReceiptPhotoAttached(true);
-                        setSignedRemissionAttached(true);
-                        setHasUnsavedChanges(true);
-                      };
-                      reader.readAsDataURL(file);
+                      const res = await uploadInventoryDocument(`recepciones/general`, file);
+                      setAttachmentDataUrl(res.urlArchivo);
+                      setReceiptPhotoAttached(true);
+                      setSignedRemissionAttached(true);
+                      setHasUnsavedChanges(true);
                     }}
-                    className="w-full text-xs text-slate-700 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-[#003650] file:text-white file:font-bold file:cursor-pointer"
+                    className="w-full text-xs text-[#94A3B8] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:-0 file:bg-[#003650] file:text-white file:font-bold file:cursor-pointer"
                   />
                   {attachmentName && (
                     <span className="text-[11px] font-bold text-emerald-700 block mt-1">
@@ -440,7 +438,7 @@ export const WarehouseReceiptModal: React.FC<WarehouseReceiptModalProps> = ({
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                  <label className="flex items-center gap-2 p-2.5 rounded-lg bg-white border border-slate-200 cursor-pointer hover:bg-slate-50">
+                  <label className="flex items-center gap-2 p-2.5 rounded-lg bg-[#1E222B]   cursor-pointer hover:bg-[#161920]">
                     <input
                       type="checkbox"
                       checked={receiptPhotoAttached}
@@ -448,12 +446,12 @@ export const WarehouseReceiptModal: React.FC<WarehouseReceiptModalProps> = ({
                       className="rounded text-[#00668F] cursor-pointer"
                     />
                     <div>
-                      <span className="font-bold text-slate-800 block text-xs">1. Foto Física de la Pieza Recibida</span>
-                      <span className="text-[10px] text-slate-500">Inspección visual de estado y sin golpes</span>
+                      <span className="font-bold text-[#F8FAFC] block text-xs">1. Foto Física de la Pieza Recibida</span>
+                      <span className="text-[10px] text-[#94A3B8]">Inspección visual de estado y sin golpes</span>
                     </div>
                   </label>
 
-                  <label className="flex items-center gap-2 p-2.5 rounded-lg bg-white border border-slate-200 cursor-pointer hover:bg-slate-50">
+                  <label className="flex items-center gap-2 p-2.5 rounded-lg bg-[#1E222B]   cursor-pointer hover:bg-[#161920]">
                     <input
                       type="checkbox"
                       checked={signedRemissionAttached}
@@ -461,8 +459,8 @@ export const WarehouseReceiptModal: React.FC<WarehouseReceiptModalProps> = ({
                       className="rounded text-[#00668F] cursor-pointer"
                     />
                     <div>
-                      <span className="font-bold text-slate-800 block text-xs">2. Remisión Física Firmada por Almacén</span>
-                      <span className="text-[10px] text-slate-500">Soporte físico con firma del transportador</span>
+                      <span className="font-bold text-[#F8FAFC] block text-xs">2. Remisión Física Firmada por Almacén</span>
+                      <span className="text-[10px] text-[#94A3B8]">Soporte físico con firma del transportador</span>
                     </div>
                   </label>
                 </div>
@@ -471,7 +469,7 @@ export const WarehouseReceiptModal: React.FC<WarehouseReceiptModalProps> = ({
 
             {/* Observaciones Generales del Acta de Recepción */}
             <div>
-              <label className="font-bold text-slate-800 block mb-1">
+              <label className="font-bold text-[#F8FAFC] block mb-1">
                 Observaciones Generales de la Remisión / Acta de Almacén
               </label>
               <textarea
@@ -482,22 +480,22 @@ export const WarehouseReceiptModal: React.FC<WarehouseReceiptModalProps> = ({
                   setHasUnsavedChanges(true);
                 }}
                 placeholder="Indica el estado del transportador, empaques, sello de seguridad..."
-                className="w-full p-2.5 rounded-xl border border-slate-300 text-slate-900 text-xs focus:outline-hidden focus:border-[#003650]"
+                className="w-full p-2.5 rounded-xl   text-[#F8FAFC] text-xs focus:outline-hidden focus:-[#003650]"
               />
             </div>
 
           </div>
 
           {/* Pie de Acciones */}
-          <div className="p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-3 shrink-0">
-            <span className="text-[11px] text-slate-500 hidden sm:inline">
+          <div className="p-4 bg-[#161920] -t  flex items-center justify-between gap-3 shrink-0">
+            <span className="text-[11px] text-[#94A3B8] hidden sm:inline">
               Al confirmar, el inventario se actualizará en tiempo real y quedará trazabilidad inmutable.
             </span>
             <div className="flex items-center gap-2 ml-auto">
               <button
                 type="button"
                 onClick={handleAttemptClose}
-                className="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-200 font-bold cursor-pointer text-xs"
+                className="px-4 py-2 rounded-xl text-[#94A3B8] hover:bg-slate-200 font-bold cursor-pointer text-xs"
               >
                 Cancelar
               </button>
@@ -530,18 +528,18 @@ export const WarehouseReceiptModal: React.FC<WarehouseReceiptModalProps> = ({
       {/* MODAL BLOQUEANTE DE ADVERTENCIA DE SALIDA */}
       {showExitWarning && (
         <div className="fixed inset-0 z-[99999] bg-black/70 flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
-          <div className="bg-white rounded-2xl p-5 max-w-md w-full shadow-2xl border border-rose-200 space-y-4 animate-in zoom-in-95 duration-150">
+          <div className="bg-[#1E222B] rounded-2xl p-5 max-w-md w-full shadow-2xl  -rose-200 space-y-4 animate-in zoom-in-95 duration-150">
             <div className="flex items-center gap-3 text-rose-600">
-              <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200">
+              <div className="p-2.5 rounded-xl bg-rose-50  -rose-200">
                 <AlertTriangle size={24} />
               </div>
               <div>
-                <h4 className="font-bold text-sm text-slate-900">¿Deseas salir sin registrar el ingreso?</h4>
-                <p className="text-xs text-slate-500">Hay datos de recepción de mercancía en curso.</p>
+                <h4 className="font-bold text-sm text-[#F8FAFC]">¿Deseas salir sin registrar el ingreso?</h4>
+                <p className="text-xs text-[#94A3B8]">Hay datos de recepción de mercancía en curso.</p>
               </div>
             </div>
 
-            <p className="text-xs text-slate-600 bg-slate-50 p-3 rounded-xl border border-slate-200">
+            <p className="text-xs text-[#94A3B8] bg-[#161920] p-3 rounded-xl  ">
               Si cierras ahora, las cantidades ingresadas físicamente no quedarán asentadas en el inventario ni en la orden de compra.
             </p>
 
@@ -556,7 +554,7 @@ export const WarehouseReceiptModal: React.FC<WarehouseReceiptModalProps> = ({
               <button
                 type="button"
                 onClick={handleConfirmExit}
-                className="px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs border border-rose-200 cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs  -rose-200 cursor-pointer"
               >
                 Descartar y Salir
               </button>

@@ -19,11 +19,11 @@ export const ProcurementSuppliersTab: React.FC<Props> = ({
   onDeleteSupplier,
 }) => {
   return (
-    <div className="bg-white rounded-xl p-4 sm:p-5 border border-slate-200 shadow-2xs space-y-3.5">
-      <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+    <div className="bg-[#1E222B] rounded-xl p-4 sm:p-5   shadow-2xs space-y-3.5">
+      <div className="flex items-center justify-between pb-2 -b ">
         <div>
-          <h3 className="text-base font-bold text-slate-900">Directorio de Proveedores y Homologación</h3>
-          <p className="text-xs text-slate-500">Verificación legal por Administración y técnica por Ingeniería</p>
+          <h3 className="text-base font-bold text-[#F8FAFC]">Directorio de Proveedores y Homologación</h3>
+          <p className="text-xs text-[#94A3B8]">Verificación legal por Administración y técnica por Ingeniería</p>
         </div>
         <button
           onClick={onOpenNewSupplier}
@@ -43,7 +43,7 @@ export const ProcurementSuppliersTab: React.FC<Props> = ({
             header: 'Razón Social / NIT',
             render: (s) => (
               <div>
-                <div className="font-bold text-xs text-slate-900 flex items-center gap-1.5">
+                <div className="font-bold text-xs text-[#F8FAFC] flex items-center gap-1.5">
                   <span>{s.name}</span>
                   {s.qualityFormatNo && (
                     <span className="px-1.5 py-0.2 rounded-md bg-sky-50 text-[#00668F] font-mono text-[9px] font-extrabold">
@@ -62,7 +62,7 @@ export const ProcurementSuppliersTab: React.FC<Props> = ({
             header: 'Actividad / Especialidad Oficial',
             render: (s) => (
               <div className="max-w-xs">
-                <div className="text-xs text-slate-800 font-semibold line-clamp-1">
+                <div className="text-xs text-[#F8FAFC] font-semibold line-clamp-1">
                   {s.specialtyActivity || s.category || 'Suministro Industrial STC'}
                 </div>
                 <div className="text-[10px] text-slate-400 font-medium">
@@ -74,7 +74,7 @@ export const ProcurementSuppliersTab: React.FC<Props> = ({
           {
             key: 'paymentTerms',
             header: 'Condiciones de Pago',
-            render: (s) => <span className="text-xs text-slate-600 font-medium">{s.paymentTerms}</span>,
+            render: (s) => <span className="text-xs text-[#94A3B8] font-medium">{s.paymentTerms}</span>,
           },
           {
             key: 'homologation',
@@ -88,8 +88,8 @@ export const ProcurementSuppliersTab: React.FC<Props> = ({
                   title="Clic para alternar estado de homologación de calidad"
                   className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold cursor-pointer transition-all hover:scale-105 ${
                     isFullyHomologated
-                      ? 'bg-emerald-100 text-emerald-900 border border-emerald-200'
-                      : 'bg-rose-100 text-rose-900 border border-rose-200'
+                      ? 'bg-emerald-100 text-emerald-900  -emerald-200'
+                      : 'bg-rose-100 text-rose-900  -rose-200'
                   }`}
                 >
                   {isFullyHomologated ? '✓ Homologado 100%' : '⚠️ No Homologado'}
@@ -109,7 +109,18 @@ export const ProcurementSuppliersTab: React.FC<Props> = ({
                     e.stopPropagation();
                     onSelectFcpr01(s);
                   }}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-[#003650] hover:text-white text-slate-700 text-[11px] font-bold transition-all cursor-pointer shadow-2xs active:scale-95"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#0284C7] hover:bg-[#0284C7]/90 text-white text-[11px] font-bold transition-all cursor-pointer shadow-2xs active:scale-95"
+                  title="Editar Proveedor"
+                >
+                  <span>Editar</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSelectFcpr01(s);
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#262B38] hover:bg-[#003650] hover:text-white text-[#94A3B8] text-[11px] font-bold transition-all cursor-pointer shadow-2xs active:scale-95"
                   title="Ver Ficha de Calidad FCPR01 Oficial"
                 >
                   <FileText size={12} />

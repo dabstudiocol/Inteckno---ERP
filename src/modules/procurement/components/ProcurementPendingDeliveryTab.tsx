@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { uploadInventoryDocument } from '../../../core/services/bloqueB2Repositories';
 import {
   Truck,
   Package,
@@ -72,17 +73,12 @@ export const ProcurementPendingDeliveryTab: React.FC<Props> = ({
     setReceiptQtys(initialQtys);
   };
 
-  const handleReceiptAttachmentChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleReceiptAttachmentChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setReceiptAttachmentName(file.name);
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setReceiptAttachmentDataUrl(reader.result);
-      }
-    };
-    reader.readAsDataURL(file);
+    const res = await uploadInventoryDocument(`ordenes_compra/${receivingPo?.id || 'general'}`, file);
+    setReceiptAttachmentDataUrl(res.urlArchivo);
   };
 
   const todayStr = new Date().toISOString().split('T')[0];
@@ -149,20 +145,20 @@ export const ProcurementPendingDeliveryTab: React.FC<Props> = ({
     <div className="space-y-4">
       {/* 1. TARJETAS DE SEGUIMIENTO LOGÍSTICO */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-2xs">
+        <div className="bg-[#1E222B] p-4 rounded-2xl  /80 shadow-2xs">
           <div className="flex items-center justify-between pb-2">
-            <span className="text-[11px] font-bold text-slate-500 uppercase">Pendientes de Entrada</span>
+            <span className="text-[11px] font-bold text-[#94A3B8] uppercase">Pendientes de Entrada</span>
             <span className="p-1.5 rounded-lg bg-sky-50 text-[#00668F]">
               <Package size={14} />
             </span>
           </div>
-          <div className="text-base font-black text-slate-900 truncate">{pendingList.length} Pedidos</div>
+          <div className="text-base font-black text-[#F8FAFC] truncate">{pendingList.length} Pedidos</div>
           <div className="text-[10px] text-slate-400 mt-0.5">
             Compras aprobadas y pagadas pendientes de recibir en bodega
           </div>
         </div>
 
-        <div className="bg-white p-4 rounded-2xl border border-blue-200 bg-blue-50/20 shadow-2xs">
+        <div className="bg-[#1E222B] p-4 rounded-2xl  -blue-200 bg-blue-50/20 shadow-2xs">
           <div className="flex items-center justify-between pb-2">
             <span className="text-[11px] font-bold text-blue-700 uppercase">En Tránsito con Guía</span>
             <span className="p-1.5 rounded-lg bg-blue-100 text-blue-700">
@@ -175,7 +171,7 @@ export const ProcurementPendingDeliveryTab: React.FC<Props> = ({
           </div>
         </div>
 
-        <div className="bg-white p-4 rounded-2xl border border-amber-200 bg-amber-50/20 shadow-2xs">
+        <div className="bg-[#1E222B] p-4 rounded-2xl  -amber-200 bg-amber-50/20 shadow-2xs">
           <div className="flex items-center justify-between pb-2">
             <span className="text-[11px] font-bold text-amber-700 uppercase">Por Despachar (Fábrica)</span>
             <span className="p-1.5 rounded-lg bg-amber-100 text-amber-700">
@@ -188,7 +184,7 @@ export const ProcurementPendingDeliveryTab: React.FC<Props> = ({
           </div>
         </div>
 
-        <div className="bg-white p-4 rounded-2xl border border-rose-200 bg-rose-50/20 shadow-2xs">
+        <div className="bg-[#1E222B] p-4 rounded-2xl  -rose-200 bg-rose-50/20 shadow-2xs">
           <div className="flex items-center justify-between pb-2">
             <span className="text-[11px] font-bold text-rose-700 uppercase">Entregas Retrasadas</span>
             <span className="p-1.5 rounded-lg bg-rose-100 text-rose-700">
@@ -203,7 +199,7 @@ export const ProcurementPendingDeliveryTab: React.FC<Props> = ({
       </div>
 
       {/* 2. FILTROS Y BÚSQUEDA */}
-      <div className="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div className="bg-[#1E222B] p-3.5 rounded-2xl  /80 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div className="flex items-center gap-2 flex-1 max-w-md">
           <div className="relative flex-1">
             <Search size={14} className="absolute left-3 top-2.5 text-slate-400" />
@@ -212,18 +208,18 @@ export const ProcurementPendingDeliveryTab: React.FC<Props> = ({
               placeholder="Buscar por N° OC, # SOLPED, proveedor, guía o proyecto..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:outline-hidden focus:ring-1 focus:ring-[#00668F]"
+              className="w-full pl-8 pr-3 py-1.5 bg-[#161920]   rounded-xl text-xs font-semibold focus:outline-hidden focus:ring-1 focus:ring-[#00668F]"
             />
           </div>
         </div>
 
-        <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl text-xs">
+        <div className="flex items-center gap-1 bg-[#262B38] p-1 rounded-xl text-xs">
           {(['all', 'pending', 'in_transit', 'delayed'] as const).map((s) => (
             <button
               key={s}
               onClick={() => setStatusFilter(s)}
               className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all capitalize ${
-                statusFilter === s ? 'bg-[#003650] text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                statusFilter === s ? 'bg-[#003650] text-white shadow-2xs' : 'text-[#94A3B8] hover:text-[#F8FAFC]'
               }`}
             >
               {s === 'all' ? 'Todos' : s === 'pending' ? 'Por Despachar' : s === 'in_transit' ? 'En Tránsito' : 'Retrasados'}
@@ -233,13 +229,13 @@ export const ProcurementPendingDeliveryTab: React.FC<Props> = ({
       </div>
 
       {/* 3. TABLA DE ENTREGAS PENDIENTES */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-4 sm:p-5 space-y-3">
-        <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+      <div className="bg-[#1E222B] rounded-2xl  /80 shadow-2xs p-4 sm:p-5 space-y-3">
+        <div className="flex items-center justify-between pb-2 -b ">
           <div>
-            <h3 className="text-sm font-bold text-slate-900">
+            <h3 className="text-sm font-bold text-[#F8FAFC]">
               Seguimiento Logístico de Recepción Física ({filteredList.length} Pedidos)
             </h3>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-[11px] text-[#94A3B8]">
               Monitoreo de guías de transportadoras, aduana y confirmación de ingreso al Kardex
             </p>
           </div>
@@ -269,8 +265,8 @@ export const ProcurementPendingDeliveryTab: React.FC<Props> = ({
               header: 'Proveedor / Destino',
               render: (po) => (
                 <div>
-                  <div className="font-bold text-xs text-slate-900 line-clamp-1">{po.supplierName}</div>
-                  <div className="text-[11px] text-slate-500 flex items-center gap-1">
+                  <div className="font-bold text-xs text-[#F8FAFC] line-clamp-1">{po.supplierName}</div>
+                  <div className="text-[11px] text-[#94A3B8] flex items-center gap-1">
                     <MapPin size={11} className="text-slate-400 shrink-0" />
                     <span>{po.projectCode || 'Almacén Central Poblado'}</span>
                   </div>
@@ -287,7 +283,7 @@ export const ProcurementPendingDeliveryTab: React.FC<Props> = ({
                 const isDelayed = po.estimatedArrivalDate < todayStr;
                 return (
                   <div>
-                    <div className={`font-mono text-xs font-bold ${isDelayed ? 'text-rose-600' : 'text-slate-800'}`}>
+                    <div className={`font-mono text-xs font-bold ${isDelayed ? 'text-rose-600' : 'text-[#F8FAFC]'}`}>
                       {po.estimatedArrivalDate}
                     </div>
                     {isDelayed && (
@@ -304,7 +300,7 @@ export const ProcurementPendingDeliveryTab: React.FC<Props> = ({
               header: 'Transportadora & Guía',
               render: (po) => (
                 <div>
-                  <div className="font-bold text-xs text-slate-800">
+                  <div className="font-bold text-xs text-[#F8FAFC]">
                     {po.carrierName || 'Envía / TCC / Coordinadora'}
                   </div>
                   {po.trackingNumber ? (
@@ -324,8 +320,8 @@ export const ProcurementPendingDeliveryTab: React.FC<Props> = ({
               header: 'Ítems por Recibir',
               render: (po) => (
                 <div className="text-xs">
-                  <span className="font-bold text-slate-800">{po.items?.length || 1} renglones</span>
-                  <div className="text-[11px] text-slate-500 truncate max-w-[200px]">
+                  <span className="font-bold text-[#F8FAFC]">{po.items?.length || 1} renglones</span>
+                  <div className="text-[11px] text-[#94A3B8] truncate max-w-[200px]">
                     {po.items?.[0]?.name || 'Insumo / Repuesto'}
                   </div>
                 </div>
@@ -352,7 +348,7 @@ export const ProcurementPendingDeliveryTab: React.FC<Props> = ({
                   <button
                     type="button"
                     onClick={() => onSelectPo(po)}
-                    className="p-1 text-slate-400 hover:text-[#00668F] hover:bg-slate-100 rounded transition-colors cursor-pointer"
+                    className="p-1 text-slate-400 hover:text-[#00668F] hover:bg-[#262B38] rounded transition-colors cursor-pointer"
                     title="Ver detalle"
                   >
                     <Eye size={13} />
@@ -367,18 +363,18 @@ export const ProcurementPendingDeliveryTab: React.FC<Props> = ({
       {/* MODAL CONFIRMAR RECEPCIÓN EN BODEGA */}
       {receivingPo && (
         <div className="fixed inset-0 z-[9999] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 overflow-y-auto animate-in fade-in duration-150">
-          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-3xl w-full p-5 space-y-4 my-auto max-h-[92vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+          <div className="bg-[#1E222B] rounded-2xl shadow-2xl   max-w-3xl w-full p-5 space-y-4 my-auto max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center justify-between -b  pb-2.5">
               <div>
-                <h3 className="text-sm font-bold text-slate-900">Recepción Física en Almacén</h3>
-                <p className="text-[11px] text-slate-500 font-mono">
+                <h3 className="text-sm font-bold text-[#F8FAFC]">Recepción Física en Almacén</h3>
+                <p className="text-[11px] text-[#94A3B8] font-mono">
                   {receivingPo.orderNumber} • {receivingPo.supplierName}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setReceivingPo(null)}
-                className="text-slate-400 hover:text-slate-600 font-bold px-2 py-1 rounded-lg hover:bg-slate-100"
+                className="text-slate-400 hover:text-[#94A3B8] font-bold px-2 py-1 rounded-lg hover:bg-[#262B38]"
               >
                 ✕
               </button>
@@ -386,8 +382,8 @@ export const ProcurementPendingDeliveryTab: React.FC<Props> = ({
 
             <form onSubmit={handleConfirmReceive} className="space-y-3.5 text-xs">
               {/* TABLA DE ÍTEMS PARA RECEPCIÓN PARCIAL O TOTAL */}
-              <div className="border border-slate-200 rounded-xl overflow-hidden">
-                <table className="w-full text-left border-collapse table-fixed">
+              <div className="  rounded-xl overflow-hidden">
+                <table className="w-full text-left -collapse table-fixed">
                   <colgroup>
                     <col className="w-[42%]" />
                     <col className="w-[18%]" />
@@ -408,12 +404,12 @@ export const ProcurementPendingDeliveryTab: React.FC<Props> = ({
                       const already = item.receivedQty ?? 0;
                       const pending = Math.max(0, ordered - already);
                       return (
-                        <tr key={item.sku} className="hover:bg-slate-50/70">
+                        <tr key={item.sku} className="hover:bg-[#161920]/70">
                           <td className="px-3 py-2">
-                            <div className="font-bold text-slate-900 truncate">{item.name}</div>
-                            <div className="text-[10px] font-mono text-slate-500">{item.sku}</div>
+                            <div className="font-bold text-[#F8FAFC] truncate">{item.name}</div>
+                            <div className="text-[10px] font-mono text-[#94A3B8]">{item.sku}</div>
                           </td>
-                          <td className="px-2 py-2 text-right font-mono font-semibold text-slate-700">{ordered}</td>
+                          <td className="px-2 py-2 text-right font-mono font-semibold text-[#94A3B8]">{ordered}</td>
                           <td className="px-2 py-2 text-right font-mono text-emerald-700 font-semibold">{already}</td>
                           <td className="px-3 py-2 text-right">
                             <input
@@ -428,7 +424,7 @@ export const ProcurementPendingDeliveryTab: React.FC<Props> = ({
                                 const val = Math.min(pending, Math.max(0, Number(e.target.value) || 0));
                                 setReceiptQtys((prev) => ({ ...prev, [item.sku]: val }));
                               }}
-                              className="w-20 px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg font-mono text-right font-bold text-slate-900 disabled:opacity-50"
+                              className="w-20 px-2 py-1 bg-[#161920]   rounded-lg font-mono text-right font-bold text-[#F8FAFC] disabled:opacity-50"
                             />
                           </td>
                         </tr>
@@ -440,7 +436,7 @@ export const ProcurementPendingDeliveryTab: React.FC<Props> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Bodega / Almacén de Destino *</label>
+                  <label className="block font-bold text-[#94A3B8] mb-1">Bodega / Almacén de Destino *</label>
                   <CreatableSelect
                     value={
                       receivedWarehouse === 'BOD-MED-01' ? 'BOD-MED-01 (Almacén Central Poblado, Medellín)' :
@@ -465,83 +461,82 @@ export const ProcurementPendingDeliveryTab: React.FC<Props> = ({
                     ]}
                     placeholder="Seleccionar almacén..."
                     allowCustomText={true}
-                    inputClassName="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-800"
+                    inputClassName="w-full px-3 py-2 bg-[#161920]   rounded-xl font-bold text-[#F8FAFC]"
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Fecha Real de Llegada *</label>
+                  <label className="block font-bold text-[#94A3B8] mb-1">Fecha Real de Llegada *</label>
                   <input
                     type="date"
                     required
                     value={receivedDateInput}
                     onChange={(e) => setReceivedDateInput(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono text-xs font-semibold text-slate-900"
+                    className="w-full px-3 py-2 bg-[#161920]   rounded-xl font-mono text-xs font-semibold text-[#F8FAFC]"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">N° Remisión / Guía *</label>
+                  <label className="block font-bold text-[#94A3B8] mb-1">N° Remisión / Guía *</label>
                   <input
                     type="text"
                     required
                     value={guideNumberInput}
                     onChange={(e) => setGuideNumberInput(e.target.value)}
                     placeholder="Ej. REM-8841 o Guía Servientrega"
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono text-xs font-semibold text-slate-900"
+                    className="w-full px-3 py-2 bg-[#161920]   rounded-xl font-mono text-xs font-semibold text-[#F8FAFC]"
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Transportadora</label>
+                  <label className="block font-bold text-[#94A3B8] mb-1">Transportadora</label>
                   <input
                     type="text"
                     value={carrierNameInput}
                     onChange={(e) => setCarrierNameInput(e.target.value)}
                     placeholder="Ej. Coordinadora, TCC, Propia..."
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900"
+                    className="w-full px-3 py-2 bg-[#161920]   rounded-xl text-xs font-semibold text-[#F8FAFC]"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Responsable que Recibe *</label>
+                  <label className="block font-bold text-[#94A3B8] mb-1">Responsable que Recibe *</label>
                   <input
                     type="text"
                     required
                     value={receivedByInput}
                     onChange={(e) => setReceivedByInput(e.target.value)}
                     placeholder="Nombre completo en almacén"
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900"
+                    className="w-full px-3 py-2 bg-[#161920]   rounded-xl text-xs font-semibold text-[#F8FAFC]"
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Estado de Inspección / Calidad *</label>
-                  <select
+                  <CreatableSelect
+                    label="Estado de Inspección / Calidad *"
                     value={qualityStatusInput}
-                    onChange={(e) => setQualityStatusInput(e.target.value as 'Conforme' | 'Con Novedad / Dañado')}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900"
-                  >
-                    <option value="Conforme">Conforme</option>
-                    <option value="Con Novedad / Dañado">Con Novedad / Dañado</option>
-                  </select>
+                    onChange={(val) => setQualityStatusInput((val || 'Conforme') as 'Conforme' | 'Con Novedad / Dañado')}
+                    options={['Conforme', 'Con Novedad / Dañado']}
+                    allowCustomText={false}
+                    placeholder="Seleccionar estado..."
+                  />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Observaciones</label>
+                  <label className="block font-bold text-[#94A3B8] mb-1">Observaciones</label>
                   <input
                     type="text"
                     value={receiptNotesInput}
                     onChange={(e) => setReceiptNotesInput(e.target.value)}
                     placeholder="Novedades de empaque, faltantes, etc."
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900"
+                    className="w-full px-3 py-2 bg-[#161920]   rounded-xl text-xs text-[#F8FAFC]"
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Foto Mercancía / Remisión Firmada</label>
+                  <label className="block font-bold text-[#94A3B8] mb-1">Foto Mercancía / Remisión Firmada</label>
                   <AttachmentPicker
                     fileName={receiptAttachmentName}
                     onSelect={(name, dataUrl) => {
@@ -552,11 +547,11 @@ export const ProcurementPendingDeliveryTab: React.FC<Props> = ({
                 </div>
               </div>
 
-              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <div className="flex justify-end gap-2 pt-2 -t ">
                 <button
                   type="button"
                   onClick={() => setReceivingPo(null)}
-                  className="px-3.5 py-1.5 rounded-xl text-slate-600 font-bold hover:bg-slate-100"
+                  className="px-3.5 py-1.5 rounded-xl text-[#94A3B8] font-bold hover:bg-[#262B38]"
                 >
                   Cancelar
                 </button>

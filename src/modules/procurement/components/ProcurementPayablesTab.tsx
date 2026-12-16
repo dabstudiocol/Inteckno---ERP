@@ -273,20 +273,20 @@ export const ProcurementPayablesTab: React.FC<Props> = ({
     <div className="space-y-4">
       {/* 1. TARJETAS DE CONTROL FINANCIERO DE CARTERA */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-2xs">
+        <div className="bg-[#1E222B] p-4 rounded-2xl  /80 shadow-2xs">
           <div className="flex items-center justify-between pb-2">
-            <span className="text-[11px] font-bold text-slate-500 uppercase">Total Cartera por Pagar</span>
+            <span className="text-[11px] font-bold text-[#94A3B8] uppercase">Total Cartera por Pagar</span>
             <span className="p-1.5 rounded-lg bg-sky-50 text-[#00668F]">
               <DollarSign size={14} />
             </span>
           </div>
-          <div className="text-base font-black text-slate-900 truncate">{formatCOP(totalDebtCOP)}</div>
+          <div className="text-base font-black text-[#F8FAFC] truncate">{formatCOP(totalDebtCOP)}</div>
           <div className="text-[10px] text-slate-400 mt-0.5">
             ≈ {formatUSD(totalDebtCOP / currentTrm)} USD • {validPOs.filter((p) => p.paymentStatus !== 'paid').length} facturas pendientes
           </div>
         </div>
 
-        <div className="bg-white p-4 rounded-2xl border border-rose-200 bg-rose-50/20 shadow-2xs">
+        <div className="bg-[#1E222B] p-4 rounded-2xl  -rose-200 bg-rose-50/20 shadow-2xs">
           <div className="flex items-center justify-between pb-2">
             <span className="text-[11px] font-bold text-rose-700 uppercase">Facturas Vencidas</span>
             <span className="p-1.5 rounded-lg bg-rose-100 text-rose-700">
@@ -299,7 +299,7 @@ export const ProcurementPayablesTab: React.FC<Props> = ({
           </div>
         </div>
 
-        <div className="bg-white p-4 rounded-2xl border border-amber-200 bg-amber-50/20 shadow-2xs">
+        <div className="bg-[#1E222B] p-4 rounded-2xl  -amber-200 bg-amber-50/20 shadow-2xs">
           <div className="flex items-center justify-between pb-2">
             <span className="text-[11px] font-bold text-amber-700 uppercase">Por Vencer (15 Días)</span>
             <span className="p-1.5 rounded-lg bg-amber-100 text-amber-700">
@@ -314,7 +314,7 @@ export const ProcurementPayablesTab: React.FC<Props> = ({
           </div>
         </div>
 
-        <div className="bg-white p-4 rounded-2xl border border-emerald-200 bg-emerald-50/20 shadow-2xs">
+        <div className="bg-[#1E222B] p-4 rounded-2xl  -emerald-200 bg-emerald-50/20 shadow-2xs">
           <div className="flex items-center justify-between pb-2">
             <span className="text-[11px] font-bold text-emerald-700 uppercase">Cruce de 3 Vías</span>
             <span className="p-1.5 rounded-lg bg-emerald-100 text-emerald-700">
@@ -331,7 +331,7 @@ export const ProcurementPayablesTab: React.FC<Props> = ({
       </div>
 
       {/* 2. FILTROS Y BÚSQUEDA */}
-      <div className="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div className="bg-[#1E222B] p-3.5 rounded-2xl  /80 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div className="flex items-center gap-2 flex-1 max-w-md">
           <div className="relative flex-1">
             <Search size={14} className="absolute left-3 top-2.5 text-slate-400" />
@@ -340,20 +340,20 @@ export const ProcurementPayablesTab: React.FC<Props> = ({
               placeholder="Buscar por N° OC, # SOLPED, proveedor o proyecto..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:outline-hidden focus:ring-1 focus:ring-[#00668F]"
+              className="w-full pl-8 pr-3 py-1.5 bg-[#161920]   rounded-xl text-xs font-semibold focus:outline-hidden focus:ring-1 focus:ring-[#00668F]"
             />
           </div>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap text-xs">
           {/* Filtro por Plazo */}
-          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
+          <div className="flex items-center gap-1 bg-[#262B38] p-1 rounded-xl">
             {(['all', 'contado', 'anticipo', 'credito'] as const).map((t) => (
               <button
                 key={t}
                 onClick={() => setTermFilter(t)}
                 className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all capitalize ${
-                  termFilter === t ? 'bg-[#003650] text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                  termFilter === t ? 'bg-[#003650] text-white shadow-2xs' : 'text-[#94A3B8] hover:text-[#F8FAFC]'
                 }`}
               >
                 {t === 'all' ? 'Todos los Plazos' : t}
@@ -362,13 +362,13 @@ export const ProcurementPayablesTab: React.FC<Props> = ({
           </div>
 
           {/* Filtro por Estado */}
-          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
+          <div className="flex items-center gap-1 bg-[#262B38] p-1 rounded-xl">
             {(['pending', 'overdue', 'paid'] as const).map((s) => (
               <button
                 key={s}
                 onClick={() => setStatusFilter(s)}
                 className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all ${
-                  statusFilter === s ? 'bg-[#003650] text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                  statusFilter === s ? 'bg-[#003650] text-white shadow-2xs' : 'text-[#94A3B8] hover:text-[#F8FAFC]'
                 }`}
               >
                 {s === 'pending' ? 'Por Pagar' : s === 'overdue' ? 'Vencidas' : 'Pagadas 100%'}
@@ -379,13 +379,13 @@ export const ProcurementPayablesTab: React.FC<Props> = ({
       </div>
 
       {/* 3. TABLA DE CUENTAS POR PAGAR */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-4 sm:p-5 space-y-3">
-        <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+      <div className="bg-[#1E222B] rounded-2xl  /80 shadow-2xs p-4 sm:p-5 space-y-3">
+        <div className="flex items-center justify-between pb-2 -b ">
           <div>
-            <h3 className="text-sm font-bold text-slate-900">
+            <h3 className="text-sm font-bold text-[#F8FAFC]">
               Cuentas por Pagar & Programación de Tesorería ({filteredList.length} Facturas)
             </h3>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-[11px] text-[#94A3B8]">
               Matriz corporativa de vencimientos, anticipos y compromisos con proveedores
             </p>
           </div>
@@ -418,8 +418,8 @@ export const ProcurementPayablesTab: React.FC<Props> = ({
               header: 'Proveedor / Imputación',
               render: (po) => (
                 <div>
-                  <div className="font-bold text-xs text-slate-900 line-clamp-1">{po.supplierName}</div>
-                  <div className="text-[11px] text-slate-500">
+                  <div className="font-bold text-xs text-[#F8FAFC] line-clamp-1">{po.supplierName}</div>
+                  <div className="text-[11px] text-[#94A3B8]">
                     {po.projectCode ? `Proyecto: ${po.projectCode}` : 'Gasto General / Oficina'}
                   </div>
                 </div>
@@ -434,10 +434,10 @@ export const ProcurementPayablesTab: React.FC<Props> = ({
                   <div>
                     <span className={`inline-flex px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${
                       term === 'contado' 
-                        ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                        ? 'bg-blue-50 text-blue-700  -blue-200'
                         : term === 'anticipo'
-                        ? 'bg-purple-50 text-purple-700 border border-purple-200'
-                        : 'bg-slate-100 text-slate-700 border border-slate-200'
+                        ? 'bg-purple-50 text-purple-700  -purple-200'
+                        : 'bg-[#262B38] text-[#94A3B8]  '
                     }`}>
                       {term === 'contado' ? 'Contado' : term === 'anticipo' ? 'Anticipo 50%' : 'Crédito'}
                     </span>
@@ -458,7 +458,7 @@ export const ProcurementPayablesTab: React.FC<Props> = ({
                 const isOverdue = po.paymentDueDate < todayStr && po.paymentStatus !== 'paid';
                 return (
                   <div>
-                    <div className={`font-mono text-xs font-bold ${isOverdue ? 'text-rose-600' : 'text-slate-800'}`}>
+                    <div className={`font-mono text-xs font-bold ${isOverdue ? 'text-rose-600' : 'text-[#F8FAFC]'}`}>
                       {po.paymentDueDate}
                     </div>
                     {isOverdue && (
@@ -480,7 +480,7 @@ export const ProcurementPayablesTab: React.FC<Props> = ({
                 const balance = Math.max(0, total - paid);
                 return (
                   <div className="text-right">
-                    <div className="font-mono text-xs font-black text-slate-900">
+                    <div className="font-mono text-xs font-black text-[#F8FAFC]">
                       {formatCOP(total)}
                     </div>
                     <div className={`font-mono text-[11px] font-bold ${balance > 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
@@ -510,7 +510,7 @@ export const ProcurementPayablesTab: React.FC<Props> = ({
                   <button
                     type="button"
                     onClick={() => onSelectPo(po)}
-                    className="p-1 text-slate-400 hover:text-[#00668F] hover:bg-slate-100 rounded transition-colors cursor-pointer"
+                    className="p-1 text-slate-400 hover:text-[#00668F] hover:bg-[#262B38] rounded transition-colors cursor-pointer"
                     title="Ver detalle de la orden"
                   >
                     <Eye size={13} />
