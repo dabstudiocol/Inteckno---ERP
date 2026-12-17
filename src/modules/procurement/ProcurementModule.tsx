@@ -174,7 +174,7 @@ export const ProcurementModule: React.FC = () => {
     setIsReqDetailModalOpen(true);
   };
 
-  const handleSaveNewSupplier = (homologationStatus: 'PROSPECTO' | 'HOMOLOGADO') => {
+  const handleSaveNewSupplier = async (homologationStatus: 'PROSPECTO' | 'HOMOLOGADO') => {
     if (!supplierForm.name.trim()) return;
 
     const rawTax = supplierForm.taxId.trim();
@@ -210,13 +210,24 @@ export const ProcurementModule: React.FC = () => {
       homologationStatus,
     };
 
+    const cleanPayload = JSON.parse(JSON.stringify(payload));
     if (editingSupplierId) {
-      updatePartner(editingSupplierId, payload);
-      void saveGranularRecord(COLECCIONES_V3.terceros, { id: editingSupplierId, ...payload }, currentUser?.name || 'Sistema', 'supplier_updated', currentUser?.id);
+      updatePartner(editingSupplierId, cleanPayload);
+      const res = await saveGranularRecord(COLECCIONES_V3.terceros, { id: editingSupplierId, ...cleanPayload }, currentUser?.name || 'Sistema', 'supplier_updated', currentUser?.id);
+      if (res && res.ok === false) {
+        console.error('[PROVEEDOR-SAVE-ERROR]', res);
+        notify('urgent', 'Error al guardar proveedor', res.userMessage || 'No se pudo guardar en Firestore.');
+        return;
+      }
     } else {
       const newId = `TER-${Date.now()}`;
-      createPartner({ id: newId, ...payload });
-      void saveGranularRecord(COLECCIONES_V3.terceros, { id: newId, ...payload }, currentUser?.name || 'Sistema', 'supplier_created', currentUser?.id);
+      createPartner({ id: newId, ...cleanPayload });
+      const res = await saveGranularRecord(COLECCIONES_V3.terceros, { id: newId, ...cleanPayload }, currentUser?.name || 'Sistema', 'supplier_created', currentUser?.id);
+      if (res && res.ok === false) {
+        console.error('[PROVEEDOR-SAVE-ERROR]', res);
+        notify('urgent', 'Error al guardar proveedor', res.userMessage || 'No se pudo guardar en Firestore.');
+        return;
+      }
     }
 
     setIsNewSupplierModalOpen(false);
