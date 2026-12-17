@@ -45,6 +45,7 @@ export const COLECCIONES_V3 = {
   solicitudesArco: 'solicitudes_arco',
   incidentesPrivacidad: 'incidentes_privacidad_sic',
   debidaDiligencia: 'debida_diligencia_sagrilaft',
+  centrosCostos: 'centros_costos',
 } as const;
 
 export const SUBCOLECCIONES_PROYECTO_V3 = {

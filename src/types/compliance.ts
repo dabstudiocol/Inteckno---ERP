@@ -165,3 +165,16 @@ export interface DueDiligenceRecord {
   updatedAt?: string;
   _version?: number;
 }
+
+export interface CostCenterAreaRecord {
+  id: string;
+  code: string;
+  name: string;
+  leaderId?: string;
+  leaderName?: string;
+  pucAccount: string;
+  monthlyBudget: number;
+  executedAmount: number;
+  active: boolean;
+  isDeleted?: boolean;
+}

@@ -38,6 +38,7 @@ import { ProcurementQuotesTab } from './components/ProcurementQuotesTab';
 import { ProcurementDeleteModals } from './components/ProcurementDeleteModals';
 import { NewSupplierModal, SupplierFormState } from './components/NewSupplierModal';
 import { Fcpr01SupplierModal } from './components/Fcpr01SupplierModal';
+import { CostCentersTab } from './components/CostCentersTab';
 import { getStoredTRM, formatCOP, formatTRM } from '../../core/services/trmService';
 
 export const ProcurementModule: React.FC = () => {
@@ -71,7 +72,7 @@ export const ProcurementModule: React.FC = () => {
 
   // Pestañas Matriz Corporativa Inteckno
   const [activeTab, setActiveTab] = useState<
-    'orders' | 'requisitions' | 'payables' | 'pending_delivery' | 'matriz_compras' | 'quotes' | 'suppliers' | 'reports'
+    'orders' | 'requisitions' | 'payables' | 'pending_delivery' | 'matriz_compras' | 'quotes' | 'suppliers' | 'cost_centers' | 'reports'
   >('orders');
 
   // Modales y Paneles
@@ -359,6 +360,7 @@ export const ProcurementModule: React.FC = () => {
               { id: 'matriz_compras', label: 'Matriz BD Compras', icon: <FileSpreadsheet size={14} /> },
               { id: 'quotes', label: 'Cuadro Comparativo', icon: <Scale size={14} /> },
               { id: 'suppliers', label: `Proveedores (${suppliers.length})`, icon: <Building2 size={14} /> },
+              { id: 'cost_centers', label: 'Centros de Costos', icon: <Building2 size={14} /> },
               { id: 'reports', label: 'Reportes', icon: <BarChart3 size={14} /> },
             ] as const
           ).map((t) => (
@@ -542,6 +544,8 @@ export const ProcurementModule: React.FC = () => {
           onDeleteSupplier={(s) => setSupplierToDelete(s)}
         />
       )}
+
+      {activeTab === 'cost_centers' && <CostCentersTab />}
 
       {/* PESTAÑA 4: REPORTES Y ANALÍTICA DE COMPRAS (PROYECTOS VS OFICINA) */}
       {activeTab === 'reports' && (

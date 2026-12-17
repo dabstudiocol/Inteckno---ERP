@@ -1,6 +1,9 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { isSupplierHomologated } from '../../../core/services/complianceGateService';
 import { useModuleCatalog } from '../../../core/services/moduleConfigService';
+import { subscribeGranularCollection } from '../../../core/services/bloqueB2Repositories';
+import { COLECCIONES_V3 } from '../../../core/services/spanishSchemaV3';
+import type { CostCenterAreaRecord } from '../../../types/compliance';
 import { ShieldAlert, ShieldCheck } from 'lucide-react';
 import { CreatableSelect } from '../../../components/common/CreatableSelect';
 import { formatCOP } from '../../../core/services/trmService';
@@ -49,16 +52,25 @@ export const PoModalSupplierProjectSection: React.FC<Props> = ({
   setOfficeCostCenter,
 }) => {
   const catalogCostCenterAreas = useModuleCatalog('compras', 'costCenterAreas');
-  const areaOptions = catalogCostCenterAreas.length > 0
-    ? catalogCostCenterAreas.map((a) => ({ id: a.name, name: a.name }))
-    : [
-        { id: 'Administración y Gerencia', name: 'Administración y Gerencia' },
-        { id: 'Ingeniería y Proyectos', name: 'Ingeniería y Proyectos' },
-        { id: 'HSEQ / SST', name: 'HSEQ / SST' },
-        { id: 'Almacén y Logística', name: 'Almacén y Logística' },
-        { id: 'Comercial y Licitaciones', name: 'Comercial y Licitaciones' },
-        { id: 'Talento Humano', name: 'Talento Humano' },
-      ];
+  const [costCenters, setCostCenters] = useState<CostCenterAreaRecord[]>([]);
+  useEffect(() => {
+    return subscribeGranularCollection<CostCenterAreaRecord>(
+      COLECCIONES_V3.centrosCostos,
+      (rows) => setCostCenters(rows.filter((r) => !r.isDeleted && r.active !== false))
+    );
+  }, []);
+  const areaOptions = costCenters.length > 0
+    ? costCenters.map((c) => ({ id: c.code, name: `${c.code} — ${c.name}` }))
+    : catalogCostCenterAreas.length > 0
+      ? catalogCostCenterAreas.map((a) => ({ id: a.name, name: a.name }))
+      : [
+          { id: 'Administración y Gerencia', name: 'Administración y Gerencia' },
+          { id: 'Ingeniería y Proyectos', name: 'Ingeniería y Proyectos' },
+          { id: 'HSEQ / SST', name: 'HSEQ / SST' },
+          { id: 'Almacén y Logística', name: 'Almacén y Logística' },
+          { id: 'Comercial y Licitaciones', name: 'Comercial y Licitaciones' },
+          { id: 'Talento Humano', name: 'Talento Humano' },
+        ];
   const resolvedArea = !officeCostCenter || officeCostCenter === 'dep-1' || officeCostCenter === 'OFICINA-ADMIN'
     ? 'Administración y Gerencia'
     : officeCostCenter;
