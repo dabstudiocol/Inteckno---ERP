@@ -385,6 +385,15 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
       return;
     }
 
+    if (items.length === 0 || items.some((it) => !it.name.trim() || it.qty <= 0 || (currency === 'COP' ? it.unitPriceCOP <= 0 : it.unitPriceUSD <= 0))) {
+      notify('urgent', 'Faltan datos en la OC', 'Verifica que cada línea tenga descripción, cantidad > 0 y precio unitario > 0.');
+      return;
+    }
+    if (totalAmountCOP <= 0) {
+      notify('urgent', 'Total inválido', 'El Total Oficial de la Orden de Compra debe ser mayor a $ 0.');
+      return;
+    }
+
     // Blindaje 2: Bloqueo de Requisición Duplicada
     if (originReqId) {
       const existingPoForReq = existingPurchaseOrders.find(
