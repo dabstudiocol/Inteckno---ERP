@@ -519,7 +519,7 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
     }
 
     try {
-      onCreatePo({
+      const createResult = onCreatePo({
       supplierId,
       supplierName,
       supplierHomologated: isEffectiveSupplierHomologated,
@@ -563,9 +563,13 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
       costMatrixItemId: selectedCostItemId || '',
       costType,
       itemCode: resolvePoItemCode(selectedItemCode, selectedCostItemId, selectedProject, req),
-      deliveryStatus: 'pendiente',
-      weekOfYear: getIsoWeekOfYear(date),
-    }, { dueDiligenceRecords });
+        deliveryStatus: 'pendiente',
+        weekOfYear: getIsoWeekOfYear(date),
+      }, { dueDiligenceRecords }) as any;
+
+      if (createResult && createResult.success === false) {
+        return;
+      }
 
       if (isOfficeExpense) {
         const matchedCc = costCenters.find((c) => c.code === officeCostCenter || c.name === officeCostCenter);
