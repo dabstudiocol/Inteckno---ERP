@@ -15,6 +15,8 @@ const TYPE_PREFIX: Record<string, string> = {
   operativo: 'CC-OP',
   proyecto: 'CC-PRY',
   licitacion: 'CC-LIC',
+  garantia: 'CC-GAR',
+  investigacion: 'CC-ID',
 };
 
 export const CostCentersTab: React.FC = () => {
@@ -29,7 +31,7 @@ export const CostCentersTab: React.FC = () => {
 
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
-  const [costCenterType, setCostCenterType] = useState<'administrativo' | 'operativo' | 'licitacion' | 'proyecto'>('administrativo');
+  const [costCenterType, setCostCenterType] = useState<'administrativo' | 'operativo' | 'licitacion' | 'proyecto' | 'garantia' | 'investigacion'>('administrativo');
   const [location, setLocation] = useState('Oficina Principal');
   const [linkedProjectId, setLinkedProjectId] = useState('');
   const [startDate, setStartDate] = useState('');
@@ -44,7 +46,7 @@ export const CostCentersTab: React.FC = () => {
   const [budgetBase, setBudgetBase] = useState<'subtotal' | 'total_iva'>('subtotal');
   const [monthlyBudget, setMonthlyBudget] = useState<number>(0);
   const [alertThresholdPct, setAlertThresholdPct] = useState<number>(80);
-  const [controlRule, setControlRule] = useState<'advertencia' | 'bloqueo_estricto'>('advertencia');
+  const [controlRule, setControlRule] = useState<'advertencia' | 'bloqueo_excepcion' | 'bloqueo_estricto'>('advertencia');
   const [approverId, setApproverId] = useState('');
   const [maxApprovalAmount, setMaxApprovalAmount] = useState<number>(0);
 
@@ -416,6 +418,8 @@ export const CostCentersTab: React.FC = () => {
                         { value: 'operativo', label: 'Operativo' },
                         { value: 'licitacion', label: 'Licitación' },
                         { value: 'proyecto', label: 'Proyecto / Obra' },
+                        { value: 'garantia', label: 'Garantía / Postventa' },
+                        { value: 'investigacion', label: 'Investigación y Desarrollo (I+D)' },
                       ]}
                       value={costCenterType}
                       onChange={(val) => {
@@ -433,6 +437,8 @@ export const CostCentersTab: React.FC = () => {
                         { value: 'Oficina Principal', label: 'Oficina Principal' },
                         { value: 'Taller de Producción', label: 'Taller de Producción' },
                         { value: 'Frente de Obra', label: 'Frente de Obra' },
+                        { value: 'Bodega / Almacén Central', label: 'Bodega / Almacén Central' },
+                        { value: 'En Tránsito / Logística', label: 'En Tránsito / Logística' },
                       ]}
                       value={location}
                       onChange={(val) => setLocation(val || 'Oficina Principal')}
@@ -584,6 +590,7 @@ export const CostCentersTab: React.FC = () => {
                     <CreatableSelect
                       options={[
                         { value: 'advertencia', label: 'Solo Advertencia' },
+                        { value: 'bloqueo_excepcion', label: 'Bloqueo con Excepción de Gerencia' },
                         { value: 'bloqueo_estricto', label: 'Bloqueo Estricto' },
                       ]}
                       value={controlRule}

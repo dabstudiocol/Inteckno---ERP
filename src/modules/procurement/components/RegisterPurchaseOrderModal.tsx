@@ -403,7 +403,16 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
           notify('urgent', 'Bloqueo Presupuestal', `La OC (${formatCOP(poCharge)}) supera el saldo disponible del Centro de Costos ${matchedCc.code}.`);
           return;
         }
-        notify('warning', 'Alerta Presupuestal', `La OC supera el presupuesto del Centro de Costos ${matchedCc.code}.`);
+        if (matchedCc.controlRule === 'bloqueo_excepcion') {
+          const canOverride = currentUser?.role === 'gerente_general' || currentUser?.role === 'admin_sistemas';
+          if (!canOverride) {
+            notify('urgent', 'Bloqueo Presupuestal', 'Requiere autorización extraordinaria de Gerencia General.');
+            return;
+          }
+          notify('warning', 'Excepción de Gerencia', `La OC supera el presupuesto de ${matchedCc.code}, autorizada por rol gerencial.`);
+        } else {
+          notify('warning', 'Alerta Presupuestal', `La OC supera el presupuesto del Centro de Costos ${matchedCc.code}.`);
+        }
       }
     }
 
