@@ -3,6 +3,7 @@ import { CreatableSelect } from '../../../components/common/CreatableSelect';
 import { ChevronDown, ChevronUp, History, AlertTriangle } from 'lucide-react';
 import { AttachmentPicker } from '../../../components/common/AttachmentPicker';
 import { formatCOP } from '../../../core/services/trmService';
+import { verificarCumplimientoTercero } from '../../../core/services/complianceGateService';
 import { subscribeGranularCollection } from '../../../core/services/bloqueB2Repositories';
 import { COLECCIONES_V3 } from '../../../core/services/spanishSchemaV3';
 import { useErp } from '../../../core/storage/erpStore';
@@ -99,25 +100,18 @@ export const PayablesRegisterPaymentModal: React.FC<Props> = ({
   const handleComplianceSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const supplier = partners.find((p) => p.id === payingPo.supplierId || p.name === payingPo.supplierName);
-    const doc = (supplier?.taxId || supplier?.nit || '').trim().toLowerCase();
-    const rec = ddRecords.find(
-      (r) =>
-        r.status !== 'HISTORICO' &&
-        ((doc && (r.entityDocument || '').trim().toLowerCase() === doc) ||
-          (r.entityName || '').trim().toLowerCase() === (payingPo.supplierName || '').trim().toLowerCase())
-    );
-    if (rec) {
-      const days = rec.expiresAt ? Math.ceil((new Date(rec.expiresAt).getTime() - Date.now()) / 86400000) : 999;
-      const isBlocked = rec.status === 'RECHAZADO' || rec.status === 'VENCIDO' || (Boolean(rec.expiresAt) && days <= 0);
-      if (isBlocked) {
+    const doc = (supplier?.taxId || supplier?.nit || '').trim();
+    if (doc && ddRecords.length > 0) {
+      const check = verificarCumplimientoTercero(doc, ddRecords);
+      if (!check.permitido && check.estado !== 'Sin Expediente') {
         const isAdmin = currentUser?.role === 'admin_sistemas' || currentUser?.role === 'gerente_general';
         if (!isAdmin) {
-          notify('urgent', 'Pago bloqueado por SAGRILAFT/PTEE', `El expediente de ${payingPo.supplierName} está ${rec.status === 'RECHAZADO' ? 'Rechazado' : 'Vencido'}.`);
+          notify('urgent', 'Pago bloqueado por SAGRILAFT/PTEE', check.motivo || `Expediente ${check.estado}.`);
           return;
         }
-        notify('warning', 'Alerta SAGRILAFT/PTEE', `Expediente de ${payingPo.supplierName} vencido/rechazado (autorizado por Gerencia/Admin).`);
-      } else if (Boolean(rec.expiresAt) && days < 15) {
-        notify('warning', 'SAGRILAFT por vencer', `El expediente de ${payingPo.supplierName} vence en ${days} días.`);
+        notify('warning', 'Alerta SAGRILAFT/PTEE', `${check.motivo || check.estado} (autorizado por Gerencia/Admin).`);
+      } else if (check.permitido && typeof check.diasRestantes === 'number' && check.diasRestantes < 15) {
+        notify('warning', 'SAGRILAFT por vencer', `El expediente de ${payingPo.supplierName} vence en ${check.diasRestantes} días.`);
       }
     }
     onSubmit(e);

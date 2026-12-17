@@ -52,6 +52,8 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
   );
   const canDeleteDd = currentUser.role === 'admin_sistemas' || currentUser.role === 'gerente_general';
   const [deleteTarget, setDeleteTarget] = useState<DueDiligenceRecord | null>(null);
+  const [rejectTarget, setRejectTarget] = useState<DueDiligenceRecord | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
 
   const [showForm, setShowForm] = useState(false);
   const [entityName, setEntityName] = useState('');
@@ -229,7 +231,7 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
     }
   };
 
-  const handleTransition = async (record: DueDiligenceRecord, nextStatus: DueDiligenceStatus) => {
+  const handleTransition = async (record: DueDiligenceRecord, nextStatus: DueDiligenceStatus, reason?: string) => {
     if ((nextStatus === 'APROBADO' || nextStatus === 'RECHAZADO') && !canApproveOrReject) {
       notify(
         'urgent',
@@ -249,6 +251,7 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
         status: nextStatus,
         reviewedBy: currentUser.name,
         reviewedAt: now.toISOString(),
+        ...(reason ? { rejectionReason: reason } : {}),
         expiresAt: nextStatus === 'APROBADO' ? oneYearLater.toISOString().slice(0, 10) : record.expiresAt,
       };
       await saveGranularRecord(
@@ -911,7 +914,7 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
                   </td>
                   <td className="px-3 py-2.5">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      {canApproveOrReject && rec.status !== 'HISTORICO' && (
+                      {canApproveOrReject && rec.status !== 'HISTORICO' && rec.status !== 'APROBADO' && rec.status !== 'RECHAZADO' && (
                         <>
                           <button
                             type="button"
@@ -923,7 +926,10 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
                           </button>
                           <button
                             type="button"
-                            onClick={() => handleTransition(rec, 'RECHAZADO')}
+                            onClick={() => {
+                              setRejectTarget(rec);
+                              setRejectReason('');
+                            }}
                             className="inline-flex items-center gap-1 rounded bg-rose-600 px-2 py-1 text-[11px] font-bold text-white hover:bg-rose-700"
                           >
                             <XCircle className="h-3 w-3" />
@@ -947,7 +953,7 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
                       >
                         Expediente PDF
                       </button>
-                      {canDeleteDd && (
+                      {canDeleteDd && rec.status !== 'APROBADO' && rec.status !== 'RECHAZADO' && rec.status !== 'HISTORICO' && (
                         <button
                           type="button"
                           onClick={() => setDeleteTarget(rec)}
@@ -965,6 +971,56 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
           </table>
         </div>
       )}
+      {rejectTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!rejectReason.trim()) return;
+              await handleTransition(rejectTarget, 'RECHAZADO', rejectReason.trim());
+              setRejectTarget(null);
+              setRejectReason('');
+            }}
+            className="w-full max-w-md bg-[#161920] rounded-2xl p-6 space-y-4"
+          >
+            <div>
+              <h4 className="text-sm font-bold text-[#F8FAFC]">Rechazar Expediente {rejectTarget.entityName}</h4>
+              <p className="text-xs text-[#94A3B8] mt-1">Indica el motivo oficial del rechazo SAGRILAFT / PTEE.</p>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-[#94A3B8]">Motivo del Rechazo</label>
+              <textarea
+                required
+                rows={3}
+                value={rejectReason}
+                onChange={(e) => setRejectReason(e.target.value)}
+                placeholder="Describe el motivo del rechazo..."
+                className="w-full rounded-lg bg-[#262B38] p-2.5 text-xs text-[#F8FAFC] placeholder-[#94A3B8] focus:outline-hidden"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setRejectTarget(null);
+                  setRejectReason('');
+                }}
+                className="rounded-lg bg-[#262B38] px-3 py-2 text-xs font-bold text-[#94A3B8] cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={!rejectReason.trim()}
+                className="rounded-lg bg-rose-600 disabled:opacity-50 px-4 py-2 text-xs font-bold text-white cursor-pointer"
+              >
+                Confirmar Rechazo
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
       <ConfirmDeleteModal
         isOpen={Boolean(deleteTarget)}
         title="Eliminar expediente SAGRILAFT/PTEE"

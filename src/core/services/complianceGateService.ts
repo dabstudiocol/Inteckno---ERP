@@ -75,6 +75,43 @@ function isColombianHoliday(d: Date): boolean {
   return emiliani.includes(iso);
 }
 
+export function verificarCumplimientoTercero(
+  nit: string,
+  records: DueDiligenceRecord[]
+): { permitido: boolean; estado: string; motivo?: string; diasRestantes?: number } {
+  const norm = (nit || '').trim().toLowerCase();
+  if (!norm) {
+    return { permitido: false, estado: 'Sin Expediente', motivo: 'NIT / Documento del tercero no especificado.' };
+  }
+  const rec = records.find(
+    (r) => r.status !== 'HISTORICO' && (r.entityDocument || '').trim().toLowerCase() === norm
+  );
+  if (!rec) {
+    return { permitido: false, estado: 'Sin Expediente', motivo: 'El tercero no tiene expediente SAGRILAFT/PTEE.' };
+  }
+  if (rec.status === 'RECHAZADO') {
+    return {
+      permitido: false,
+      estado: 'RECHAZADO',
+      motivo: rec.rejectionReason ? `Expediente rechazado: ${rec.rejectionReason}` : 'Expediente SAGRILAFT/PTEE rechazado.',
+    };
+  }
+  if (rec.status === 'EN_REVISION' || rec.status === 'PENDIENTE' || rec.status === 'EN_VERIFICACION') {
+    return { permitido: false, estado: rec.status, motivo: 'Expediente SAGRILAFT/PTEE pendiente de aprobación.' };
+  }
+  if (rec.status === 'VENCIDO' || rec.status === 'ALERTA') {
+    return { permitido: false, estado: rec.status, motivo: 'Expediente SAGRILAFT/PTEE vencido o en alerta.' };
+  }
+  if (rec.expiresAt) {
+    const days = Math.ceil((new Date(rec.expiresAt).getTime() - Date.now()) / 86400000);
+    if (days <= 0) {
+      return { permitido: false, estado: 'VENCIDO', motivo: 'Expediente SAGRILAFT/PTEE vencido.', diasRestantes: days };
+    }
+    return { permitido: true, estado: 'APROBADO', diasRestantes: days };
+  }
+  return { permitido: true, estado: 'APROBADO' };
+}
+
 /**
  * Calcula la fecha límite legal en días hábiles según Ley 1581 de 2012:
  * - consulta: 10 días hábiles
