@@ -217,24 +217,31 @@ export const ProcurementModule: React.FC = () => {
       homologationStatus,
     };
 
-    const cleanPayload = JSON.parse(JSON.stringify(payload));
-    const targetId = editingSupplierId || `TER-${Date.now()}`;
-    const res = await saveGranularRecord(
-      COLECCIONES_V3.terceros,
-      { id: targetId, ...cleanPayload },
-      currentUser?.name || 'Sistema',
-      editingSupplierId ? 'supplier_updated' : 'supplier_created',
-      currentUser?.id
-    );
-    if (res && res.ok === false) {
-      console.error('[PROVEEDOR-SAVE-ERROR]', res);
-      notify('urgent', 'Error al guardar proveedor', res.userMessage || 'No se pudo guardar en Firestore.');
+    try {
+      const cleanPayload = JSON.parse(JSON.stringify(payload));
+      const targetId = editingSupplierId || `TER-${Date.now()}`;
+      const res = await saveGranularRecord(
+        COLECCIONES_V3.terceros,
+        { id: targetId, ...cleanPayload },
+        currentUser?.name || 'Sistema',
+        editingSupplierId ? 'supplier_updated' : 'supplier_created',
+        currentUser?.id
+      );
+      if (res && res.ok === false) {
+        console.error('[PROVEEDOR-SAVE-ERROR]', res);
+        notify('urgent', 'Error al guardar proveedor', res.userMessage || 'No se pudo guardar en Firestore.');
+        return;
+      }
+      if (editingSupplierId) {
+        updatePartner(targetId, cleanPayload);
+      } else {
+        createPartner({ id: targetId, ...cleanPayload });
+      }
+      notify('success', 'Proveedor guardado', `${cleanPayload.name} actualizado correctamente.`);
+    } catch (err: any) {
+      console.error('[PROVEEDOR-SAVE-EXCEPTION]', err);
+      notify('urgent', 'Error al guardar proveedor', err?.message || 'Error inesperado.');
       return;
-    }
-    if (editingSupplierId) {
-      updatePartner(targetId, cleanPayload);
-    } else {
-      createPartner({ id: targetId, ...cleanPayload });
     }
 
     setIsNewSupplierModalOpen(false);
