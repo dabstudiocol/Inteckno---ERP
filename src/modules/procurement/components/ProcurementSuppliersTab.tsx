@@ -272,8 +272,9 @@ export const ProcurementSuppliersTab: React.FC<Props> = ({
             header: 'Homologación (Legal / Técnica)',
             align: 'center',
             render: (s) => {
-              const legalOk = Boolean(s.isHomologatedLegal);
-              const techOk = Boolean(s.isHomologatedTechnical);
+              const ext = s as any;
+              const legalOk = Boolean(ext.legalApproved || s.isHomologatedLegal || ext.homologationStatus === 'HOMOLOGADO');
+              const techOk = Boolean(ext.technicalApproved || s.isHomologatedTechnical || ext.homologationStatus === 'HOMOLOGADO');
               const isFullyHomologated = legalOk && techOk;
               const badgeLabel = isFullyHomologated
                 ? '✓ Homologado'
