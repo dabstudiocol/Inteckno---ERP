@@ -112,7 +112,10 @@ export const PoModalSupplierProjectSection: React.FC<Props> = ({
             </button>
             <button
               type="button"
-              onClick={() => setIsOfficeExpense?.(true)}
+              onClick={() => {
+                setIsOfficeExpense?.(true);
+                setSelectedProjectId('');
+              }}
               className={`px-2 py-1 rounded-md cursor-pointer transition-colors ${
                 isOfficeExpense ? 'bg-[#0284C7] text-white' : 'text-[#94A3B8] hover:text-white'
               }`}

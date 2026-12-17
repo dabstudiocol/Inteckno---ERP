@@ -60,6 +60,17 @@ export const RequisitionDetailItemsTable: React.FC<Props> = ({
       <div className="divide-y divide-slate-100 max-h-60 overflow-y-auto">
         {resolvedItems.map((item, idx) => (
           <div key={item.id || idx} className="grid grid-cols-12 gap-2 p-2.5 items-center hover:bg-[#161920]/60">
+            <div className="col-span-2">
+              <input
+                type="number"
+                min={0}
+                value={item.estimatedPrice || ''}
+                onChange={(e) => onItemChange(idx, 'estimatedPrice', Number(e.target.value) || 0)}
+                placeholder="Precio Est. (COP)"
+                className="w-full h-8 px-2 rounded-lg bg-[#1E222B] text-right font-mono text-xs text-[#F8FAFC]"
+              />
+            </div>
+
             <div className="col-span-2 flex items-center gap-1.5">
               <input
                 type="checkbox"
@@ -90,6 +101,17 @@ export const RequisitionDetailItemsTable: React.FC<Props> = ({
                 onChange={(e) => onItemChange(idx, 'productName', e.target.value)}
                 placeholder="Nombre o descripción..."
                 className="w-full h-8 px-2 rounded-lg   bg-[#1E222B] font-medium text-xs"
+              />
+            </div>
+
+            <div className="col-span-2">
+              <input
+                type="number"
+                min={0}
+                value={item.estimatedPrice || ''}
+                onChange={(e) => onItemChange(idx, 'estimatedPrice', Number(e.target.value) || 0)}
+                placeholder="Precio Est. (COP)"
+                className="w-full h-8 px-2 rounded-lg bg-[#1E222B] text-right font-mono text-xs text-[#F8FAFC]"
               />
             </div>
 

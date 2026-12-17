@@ -576,6 +576,10 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
               });
               onClose();
             }}
+            isOfficeExpense={isOfficeExpense}
+            setIsOfficeExpense={setIsOfficeExpense}
+            officeCostCenter={officeCostCenter}
+            setOfficeCostCenter={setOfficeCostCenter}
           />
 
           {/* SECCIÓN 2: PARÁMETROS GENERALES Y CORPORATIVOS */}
