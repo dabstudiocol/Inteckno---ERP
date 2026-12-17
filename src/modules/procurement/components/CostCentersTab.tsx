@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Building2, Plus, Pencil, Trash2, X } from 'lucide-react';
+import { Building2, Eye, Plus, Pencil, Trash2, X } from 'lucide-react';
 import { useErp } from '../../../core/storage/erpStore';
 import { subscribeGranularCollection, saveGranularRecord, softDeleteGranularDoc } from '../../../core/services/bloqueB2Repositories';
 import { COLECCIONES_V3 } from '../../../core/services/spanishSchemaV3';
@@ -25,6 +25,7 @@ export const CostCentersTab: React.FC = () => {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingExecuted, setEditingExecuted] = useState<number>(0);
   const [deleteTarget, setDeleteTarget] = useState<CostCenterAreaRecord | null>(null);
+  const [viewPoTarget, setViewPoTarget] = useState<CostCenterAreaRecord | null>(null);
 
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
@@ -181,6 +182,14 @@ export const CostCentersTab: React.FC = () => {
   const isProjectType = costCenterType === 'proyecto' || costCenterType === 'licitacion';
   const lockIdentity = Boolean(editingId && editingExecuted > 0);
 
+  const orderedCostCenters: { cc: CostCenterAreaRecord; isChild: boolean }[] = [];
+  const roots = costCenters.filter((c) => !c.parentId || !costCenters.some((p) => p.id === c.parentId));
+  for (const r of roots) {
+    orderedCostCenters.push({ cc: r, isChild: false });
+    const children = costCenters.filter((c) => c.parentId === r.id);
+    for (const ch of children) orderedCostCenters.push({ cc: ch, isChild: true });
+  }
+
   return (
     <div className="bg-[#1E222B] rounded-2xl p-4 sm:p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -220,7 +229,7 @@ export const CostCentersTab: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#262B38]">
-              {costCenters.map((cc) => {
+              {orderedCostCenters.map(({ cc, isChild }) => {
                 const executed = getExecutedFromPOs(cc);
                 const budget = cc.monthlyBudget || 0;
                 const pct = budget > 0 ? Math.min(100, Math.round((executed / budget) * 100)) : 0;
@@ -228,7 +237,10 @@ export const CostCentersTab: React.FC = () => {
                 const barCls = pct >= 100 ? 'bg-rose-500' : pct >= threshold ? 'bg-amber-400' : 'bg-emerald-500';
                 return (
                   <tr key={cc.id} className="hover:bg-[#1E222B]/60">
-                    <td className="p-3 font-mono font-bold text-[#38BDF8]">{cc.code}</td>
+                    <td className={`p-3 font-mono font-bold text-[#38BDF8] ${isChild ? 'pl-6' : ''}`}>
+                      {isChild && <span className="text-[#94A3B8] mr-1">↳</span>}
+                      {cc.code}
+                    </td>
                     <td className="p-3 font-semibold text-[#F8FAFC]">{cc.name}</td>
                     <td className="p-3 text-[#94A3B8]">{cc.leaderName || 'Sin asignar'}</td>
                     <td className="p-3 text-[#94A3B8] font-mono text-[11px]">{cc.pucAccount}</td>
@@ -244,6 +256,14 @@ export const CostCentersTab: React.FC = () => {
                     </td>
                     <td className="p-3 text-center">
                       <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setViewPoTarget(cc)}
+                          className="px-2 py-1 rounded-lg bg-[#262B38] hover:bg-[#323846] text-[#F8FAFC] text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                          title="Ver Órdenes de Compra imputadas"
+                        >
+                          <Eye size={12} /> Ver OC
+                        </button>
                         <button
                           type="button"
                           onClick={() => openEdit(cc)}
@@ -552,6 +572,53 @@ export const CostCentersTab: React.FC = () => {
         }}
         onClose={() => setDeleteTarget(null)}
       />
+
+      {viewPoTarget && (
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs">
+          <div className="w-[95vw] max-w-2xl max-h-[85vh] bg-[#1E222B] text-[#F8FAFC] rounded-2xl shadow-2xl overflow-hidden flex flex-col">
+            <div className="flex items-center justify-between px-5 py-3.5 bg-[#161920]">
+              <h4 className="text-sm font-bold">Órdenes de Compra — {viewPoTarget.code} ({viewPoTarget.name})</h4>
+              <button type="button" onClick={() => setViewPoTarget(null)} className="p-1 rounded-lg bg-[#262B38] text-[#94A3B8] hover:text-white cursor-pointer">
+                <X size={15} />
+              </button>
+            </div>
+            <div className="p-4 overflow-y-auto flex-1">
+              {(() => {
+                const pos = purchaseOrders.filter(
+                  (po) => !po.projectId && (po.projectCode === viewPoTarget.code || po.projectCode === viewPoTarget.name)
+                );
+                if (pos.length === 0) {
+                  return <div className="text-center text-xs text-[#94A3B8] py-8">No hay Órdenes de Compra imputadas a este Centro de Costos.</div>;
+                }
+                return (
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-[#0B1E38] text-white text-[11px] uppercase">
+                      <tr>
+                        <th className="p-2.5">OC</th>
+                        <th className="p-2.5">Proveedor</th>
+                        <th className="p-2.5">Fecha</th>
+                        <th className="p-2.5 text-right">Total COP</th>
+                        <th className="p-2.5 text-center">Estado</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#262B38]">
+                      {pos.map((po) => (
+                        <tr key={po.id}>
+                          <td className="p-2.5 font-mono font-bold text-[#38BDF8]">{po.orderNumber}</td>
+                          <td className="p-2.5">{po.supplierName}</td>
+                          <td className="p-2.5 text-[#94A3B8]">{(po as any).issueDate || (po as any).createdAt?.slice(0, 10) || '—'}</td>
+                          <td className="p-2.5 text-right font-mono font-bold">{formatCOP(po.totalAmountCOP || 0)}</td>
+                          <td className="p-2.5 text-center text-[10px] uppercase font-bold text-[#94A3B8]">{po.status}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                );
+              })()}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
