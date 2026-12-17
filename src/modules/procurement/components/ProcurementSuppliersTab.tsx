@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Plus, FileText, Trash2 } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Plus, FileText, Trash2, Search } from 'lucide-react';
 import { LightTable } from '../../../components/ui/LightTable';
 import { subscribeGranularCollection } from '../../../core/services/bloqueB2Repositories';
 import { COLECCIONES_V3 } from '../../../core/services/spanishSchemaV3';
@@ -22,6 +22,8 @@ export const ProcurementSuppliersTab: React.FC<Props> = ({
   onDeleteSupplier,
 }) => {
   const [ddRecords, setDdRecords] = useState<DueDiligenceRecord[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'todos' | 'homologados' | 'no_homologados' | 'por_vencer'>('todos');
 
   useEffect(() => {
     return subscribeGranularCollection<DueDiligenceRecord>(COLECCIONES_V3.debidaDiligencia, setDdRecords);
@@ -35,12 +37,15 @@ export const ProcurementSuppliersTab: React.FC<Props> = ({
         ((doc && (r.entityDocument || '').trim().toLowerCase() === doc) ||
           (r.entityName || '').trim().toLowerCase() === s.name.trim().toLowerCase())
     );
-    if (!rec) return { label: 'Sin Expediente', cls: 'bg-[#262B38] text-[#94A3B8]' };
-    if (rec.status === 'EN_REVISION' || rec.status === 'PENDIENTE') {
-      return { label: 'En Revisión', cls: 'bg-amber-500/20 text-amber-300' };
+    if (!rec) return { label: 'Pendiente', cls: 'bg-[#262B38] text-[#94A3B8]' };
+    if (rec.status === 'RECHAZADO') {
+      return { label: 'Rechazado', cls: 'bg-rose-500/20 text-rose-300' };
     }
-    if (rec.status === 'RECHAZADO' || rec.status === 'VENCIDO') {
+    if (rec.status === 'VENCIDO') {
       return { label: 'Vencido', cls: 'bg-rose-500/20 text-rose-300' };
+    }
+    if (rec.status !== 'APROBADO') {
+      return { label: 'Pendiente', cls: 'bg-amber-500/20 text-amber-300' };
     }
     if (rec.expiresAt) {
       const days = Math.ceil((new Date(rec.expiresAt).getTime() - Date.now()) / 86400000);
@@ -48,6 +53,86 @@ export const ProcurementSuppliersTab: React.FC<Props> = ({
       if (days < 15) return { label: `Por Vencer (<15d)`, cls: 'bg-amber-500/20 text-amber-300' };
     }
     return { label: 'Vigente', cls: 'bg-emerald-500/20 text-emerald-300' };
+  };
+
+  const hasExpiringSupport = (s: Partner) => {
+    const supports = (s as any).supports;
+    if (!supports) return false;
+    const nowMs = Date.now();
+    const in30Ms = nowMs + 30 * 86400000;
+    for (const doc of Object.values(supports) as any[]) {
+      if (doc?.expiryDate) {
+        const t = new Date(doc.expiryDate).getTime();
+        if (t >= nowMs && t <= in30Ms) return true;
+      }
+    }
+    return false;
+  };
+
+  const filteredSuppliers = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return suppliers.filter((s) => {
+      if (q) {
+        const match =
+          s.name.toLowerCase().includes(q) ||
+          (s.taxId || '').toLowerCase().includes(q) ||
+          (s.category || '').toLowerCase().includes(q);
+        if (!match) return false;
+      }
+      const isHom = Boolean(s.isHomologatedLegal && s.isHomologatedTechnical);
+      if (statusFilter === 'homologados') return isHom;
+      if (statusFilter === 'no_homologados') return !isHom;
+      if (statusFilter === 'por_vencer') return hasExpiringSupport(s);
+      return true;
+    });
+  }, [suppliers, searchQuery, statusFilter]);
+
+  const handlePrintFcpr01 = (s: Partner) => {
+    const ext = s as any;
+    const supports = ext.supports || {};
+    const fmtCot = (iso?: string) =>
+      iso ? `${new Date(iso).toLocaleString('es-CO', { timeZone: 'America/Bogota' })} COT` : 'Pendiente';
+    const win = window.open('', '_blank', 'width=900,height=700');
+    if (!win) return;
+    win.document.write(`
+      <html><head><title>Ficha FCPR01 - ${s.name}</title>
+      <style>
+        @page { margin: 15mm; }
+        body { font-family: Arial, sans-serif; color: #0f172a; font-size: 12px; }
+        h1 { font-size: 16px; margin: 0; color: #003650; }
+        .hdr { border-bottom: 2px solid #003650; padding-bottom: 8px; margin-bottom: 14px; display: flex; justify-content: space-between; }
+        table { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
+        th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; }
+        th { background: #f1f5f9; font-size: 11px; text-transform: uppercase; }
+      </style></head><body>
+      <div class="hdr">
+        <div><h1>INTECKNO S.A.S. — FICHA DE PROVEEDOR FCPR01</h1><div>Control de Homologación Legal y Técnica</div></div>
+        <div><strong>Generado:</strong> ${fmtCot(new Date().toISOString())}</div>
+      </div>
+      <table>
+        <tr><th>Razón Social</th><td>${s.name}</td><th>NIT / DV</th><td>${s.taxId || 'N/D'}${ext.dv ? `-${ext.dv}` : ''}</td></tr>
+        <tr><th>Ciudad / País</th><td>${s.city || ''}, ${s.country || ''}</td><th>Línea de Suministro</th><td>${s.category || 'N/D'}</td></tr>
+        <tr><th>Contacto Comercial</th><td>${ext.contactName || s.contactPerson || 'N/D'}</td><th>Email / Teléfono</th><td>${s.email || ''} · ${s.phone || ''}</td></tr>
+        <tr><th>Régimen / CIIU</th><td>${ext.taxRegime || 'N/D'} · CIIU ${ext.ciiuCode || 'N/D'}</td><th>Correo DIAN</th><td>${ext.dianEmail || 'N/D'}</td></tr>
+        <tr><th>Banco / Cuenta</th><td>${ext.bankName || 'N/D'} (${ext.accountType || ''}) ${ext.accountNumber || ''}</td><th>Condición Pago</th><td>${s.paymentTerms || 'N/D'}</td></tr>
+      </table>
+      <table>
+        <thead><tr><th>Soporte Documental</th><th>Estado</th><th>Vencimiento</th></tr></thead>
+        <tbody>
+          <tr><td>RUT Actualizado</td><td>${supports.rut?.url ? 'Adjunto' : 'Pendiente'}</td><td>${supports.rut?.expiryDate || 'N/D'}</td></tr>
+          <tr><td>Cámara de Comercio</td><td>${supports.camaraComercio?.url ? 'Adjunto' : 'Pendiente'}</td><td>${supports.camaraComercio?.expiryDate || 'N/D'}</td></tr>
+          <tr><td>Certificación Bancaria</td><td>${supports.certBancaria?.url ? 'Adjunto' : 'Pendiente'}</td><td>${supports.certBancaria?.expiryDate || 'N/D'}</td></tr>
+          <tr><td>SG-SST / ISO</td><td>${supports.sgsstIso?.url ? 'Adjunto' : 'Pendiente'}</td><td>${supports.sgsstIso?.expiryDate || 'N/D'}</td></tr>
+        </tbody>
+      </table>
+      <table>
+        <tr><th>Aprobado Legalmente por</th><td>${ext.legalApprovedBy || (s.isHomologatedLegal ? 'Aprobado' : 'Pendiente')} (${fmtCot(ext.legalApprovedAt)})</td></tr>
+        <tr><th>Aprobado Técnicamente por</th><td>${ext.technicalApprovedBy || (s.isHomologatedTechnical ? 'Aprobado' : 'Pendiente')} (${fmtCot(ext.technicalApprovedAt)})</td></tr>
+      </table>
+      <script>window.print();</script>
+      </body></html>
+    `);
+    win.document.close();
   };
   return (
     <div className="bg-[#1E222B] rounded-xl p-4 sm:p-5   shadow-2xs space-y-3.5">
@@ -65,8 +150,44 @@ export const ProcurementSuppliersTab: React.FC<Props> = ({
         </button>
       </div>
 
+      <div className="flex flex-wrap items-center justify-between gap-2 bg-[#161920] rounded-xl p-2.5">
+        <div className="relative flex-1 min-w-[220px]">
+          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#94A3B8]" />
+          <input
+            type="text"
+            placeholder="Buscar por Razón Social, NIT o Línea de Suministro..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full h-8 pl-8 pr-3 rounded-lg bg-[#262B38] text-xs text-[#F8FAFC] focus:outline-hidden"
+          />
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {(
+            [
+              { key: 'todos', label: 'Todos' },
+              { key: 'homologados', label: 'Homologados' },
+              { key: 'no_homologados', label: 'No Homologados' },
+              { key: 'por_vencer', label: 'Por Vencer < 30d' },
+            ] as const
+          ).map((f) => (
+            <button
+              key={f.key}
+              type="button"
+              onClick={() => setStatusFilter(f.key)}
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-colors ${
+                statusFilter === f.key
+                  ? 'bg-[#0284C7] text-white'
+                  : 'bg-[#262B38] text-[#94A3B8] hover:bg-[#323846] hover:text-white'
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       <LightTable
-        data={suppliers}
+        data={filteredSuppliers}
         keyExtractor={(s) => s.id}
         columns={[
           {
@@ -97,7 +218,9 @@ export const ProcurementSuppliersTab: React.FC<Props> = ({
                   {s.specialtyActivity || s.category || 'Suministro Industrial STC'}
                 </div>
                 <div className="text-[10px] text-slate-400 font-medium">
-                  {s.contactPerson ? `Contacto: ${s.contactPerson}` : (s.phone || 'Sin contacto directo')}
+                  {(s as any).contactName || s.contactPerson
+                    ? `Contacto: ${(s as any).contactName || s.contactPerson}`
+                    : (s.phone || 'Sin contacto directo')}
                 </div>
               </div>
             ),
@@ -125,7 +248,21 @@ export const ProcurementSuppliersTab: React.FC<Props> = ({
             header: 'Homologación (Legal / Técnica)',
             align: 'center',
             render: (s) => {
-              const isFullyHomologated = s.isHomologatedLegal && s.isHomologatedTechnical;
+              const legalOk = Boolean(s.isHomologatedLegal);
+              const techOk = Boolean(s.isHomologatedTechnical);
+              const isFullyHomologated = legalOk && techOk;
+              const badgeLabel = isFullyHomologated
+                ? '✓ Homologado'
+                : legalOk
+                  ? 'Legal: OK | Técnica: Pend.'
+                  : techOk
+                    ? 'Legal: Pend. | Técnica: OK'
+                    : 'No Homologado';
+              const badgeCls = isFullyHomologated
+                ? 'bg-emerald-100 text-emerald-900'
+                : legalOk || techOk
+                  ? 'bg-amber-500/20 text-amber-300'
+                  : 'bg-rose-100 text-rose-900';
               const supports = (s as any).supports;
               let expiringSoon = false;
               if (supports) {
@@ -146,13 +283,9 @@ export const ProcurementSuppliersTab: React.FC<Props> = ({
                   <button
                     onClick={() => onToggleHomologation(s)}
                     title="Clic para alternar estado de homologación de calidad"
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold cursor-pointer transition-all hover:scale-105 ${
-                      isFullyHomologated
-                        ? 'bg-emerald-100 text-emerald-900  -emerald-200'
-                        : 'bg-rose-100 text-rose-900  -rose-200'
-                    }`}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold cursor-pointer transition-all hover:scale-105 ${badgeCls}`}
                   >
-                    {isFullyHomologated ? '✓ Homologado 100%' : '⚠️ No Homologado'}
+                    {badgeLabel}
                   </button>
                   {expiringSoon && (
                     <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[9px] font-bold">

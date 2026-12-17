@@ -21,6 +21,7 @@ export interface SupplierFormState {
   category: string;
   incoterm?: string;
   leadTimeDays?: number;
+  contactName?: string;
   email: string;
   phone: string;
   personType?: 'Jurídica' | 'Natural';
@@ -36,6 +37,12 @@ export interface SupplierFormState {
   criticality: 'media' | 'alta' | 'baja';
   isHomologatedLegal: boolean;
   isHomologatedTechnical: boolean;
+  legalApproved?: boolean;
+  legalApprovedBy?: string;
+  legalApprovedAt?: string;
+  technicalApproved?: boolean;
+  technicalApprovedBy?: string;
+  technicalApprovedAt?: string;
   supports?: {
     rut?: SupplierSupportDoc;
     camaraComercio?: SupplierSupportDoc;
@@ -81,7 +88,7 @@ export const NewSupplierModal: React.FC<Props> = ({
   onSubmit,
   isEditing = false,
 }) => {
-  const { notify } = useErp();
+  const { notify, currentUser } = useErp();
   const [activeTab, setActiveTab] = useState<TabKey>('general');
   const [uploadingKey, setUploadingKey] = useState<string | null>(null);
 
@@ -326,6 +333,17 @@ export const NewSupplierModal: React.FC<Props> = ({
               </div>
 
               <div>
+                <label className="font-bold text-[#94A3B8] block mb-1">Nombre Contacto Comercial</label>
+                <input
+                  type="text"
+                  placeholder="Ej. Carlos Gómez"
+                  value={supplierForm.contactName || ''}
+                  onChange={(e) => setSupplierForm({ ...supplierForm, contactName: e.target.value })}
+                  className="w-full h-9 px-3 rounded-lg bg-[#262B38] text-[#F8FAFC] focus:outline-hidden"
+                />
+              </div>
+
+              <div>
                 <label className="font-bold text-[#94A3B8] block mb-1">Email de Contacto</label>
                 <input
                   type="email"
@@ -487,6 +505,55 @@ export const NewSupplierModal: React.FC<Props> = ({
 
           {activeTab === 'hseq' && (
             <div className="bg-[#161920] rounded-xl p-4 space-y-3">
+              <div className="bg-[#1E222B] rounded-xl p-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="flex items-center gap-2.5 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(supplierForm.legalApproved ?? supplierForm.isHomologatedLegal)}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      setSupplierForm({
+                        ...supplierForm,
+                        legalApproved: checked,
+                        isHomologatedLegal: checked,
+                        legalApprovedBy: checked ? (currentUser?.name || 'Administración') : undefined,
+                        legalApprovedAt: checked ? new Date().toISOString() : undefined,
+                      });
+                    }}
+                    className="w-4 h-4 rounded accent-[#0284C7]"
+                  />
+                  <div>
+                    <div className="text-xs font-bold text-[#F8FAFC]">Aprobación Legal / Administración</div>
+                    <div className="text-[10px] text-[#94A3B8]">
+                      {supplierForm.legalApprovedBy ? `Por: ${supplierForm.legalApprovedBy}` : 'Pendiente de verificación legal'}
+                    </div>
+                  </div>
+                </label>
+
+                <label className="flex items-center gap-2.5 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(supplierForm.technicalApproved ?? supplierForm.isHomologatedTechnical)}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      setSupplierForm({
+                        ...supplierForm,
+                        technicalApproved: checked,
+                        isHomologatedTechnical: checked,
+                        technicalApprovedBy: checked ? (currentUser?.name || 'Ingeniería') : undefined,
+                        technicalApprovedAt: checked ? new Date().toISOString() : undefined,
+                      });
+                    }}
+                    className="w-4 h-4 rounded accent-[#0284C7]"
+                  />
+                  <div>
+                    <div className="text-xs font-bold text-[#F8FAFC]">Aprobación Técnica / Ingeniería</div>
+                    <div className="text-[10px] text-[#94A3B8]">
+                      {supplierForm.technicalApprovedBy ? `Por: ${supplierForm.technicalApprovedBy}` : 'Pendiente de verificación técnica'}
+                    </div>
+                  </div>
+                </label>
+              </div>
               {(
                 [
                   { key: 'rut', label: 'RUT Actualizado (DIAN)' },
