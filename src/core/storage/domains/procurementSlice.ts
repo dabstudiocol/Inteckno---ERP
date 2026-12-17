@@ -214,14 +214,14 @@ export function createProcurementActions(deps: ErpSliceDeps) {
     const requiresGM = totalUSD > 2000;
     const creatorId = deps.getState().currentUser?.id || 'system';
 
-    const newPo: PurchaseOrder = {
+    const newPo: PurchaseOrder = JSON.parse(JSON.stringify({
       ...poData,
       id: `PO-${Date.now()}`,
       orderNumber,
       status: requiresGM ? 'pending_gm_approval' : 'ordered',
       gmApproved: !requiresGM,
       createdByUserId: poData.createdByUserId || creatorId,
-    };
+    }));
 
     getNextAtomicConsecutive({
       counterKey: 'OC',
