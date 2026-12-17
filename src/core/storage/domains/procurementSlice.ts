@@ -197,6 +197,22 @@ export function createProcurementActions(deps: ErpSliceDeps) {
         const taxGate = checkThirdPartyCompliance(poData.supplierTaxId, options.dueDiligenceRecords);
         if (taxGate.allowed) gate = taxGate;
       }
+      if (!gate.allowed && poData.supplierName) {
+        const todayIso = new Date().toISOString().split('T')[0];
+        const cleanName = poData.supplierName.trim().toLowerCase();
+        const byName = options.dueDiligenceRecords.find(
+          (d) => {
+            const exp = (d as any).fechaVigencia || (d as any).validUntil || '';
+            return (
+              !(d as any).isDeleted &&
+              (d.entityName || '').trim().toLowerCase() === cleanName &&
+              d.status === 'APROBADO' &&
+              (!exp || exp >= todayIso)
+            );
+          }
+        );
+        if (byName) gate = { allowed: true };
+      }
       if (!gate.allowed) {
         const msg = gate.reason || 'Proveedor sin Debida Diligencia SAGRILAFT/PTEE aprobada y vigente.';
         deps.notify('urgent', 'Bloqueo SAGRILAFT/PTEE', msg);
