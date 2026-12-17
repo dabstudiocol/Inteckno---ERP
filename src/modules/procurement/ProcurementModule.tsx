@@ -234,7 +234,24 @@ export const ProcurementModule: React.FC = () => {
         return;
       }
       if (editingSupplierId) {
+        const prevSupplier = safePartners.find((p) => p.id === editingSupplierId);
         updatePartner(targetId, cleanPayload);
+        const matchingDd = dueDiligenceRecords.filter(
+          (r) =>
+            !(r as any).isDeleted &&
+            ((r as any).entityId === targetId ||
+              (prevSupplier?.taxId && (r.entityDocument || '').trim() === prevSupplier.taxId.trim()) ||
+              (prevSupplier?.name && (r.entityName || '').trim() === prevSupplier.name.trim()))
+        );
+        for (const dd of matchingDd) {
+          void saveGranularRecord(
+            COLECCIONES_V3.debidaDiligencia,
+            JSON.parse(JSON.stringify({ ...dd, entityName: cleanPayload.name, entityDocument: cleanPayload.taxId })),
+            currentUser?.name || 'Sistema',
+            'supplier_sync_to_sagrilaft',
+            currentUser?.id
+          );
+        }
       } else {
         createPartner({ id: targetId, ...cleanPayload });
       }
