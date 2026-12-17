@@ -461,6 +461,9 @@ export const CostCentersTab: React.FC = () => {
                       placeholder="0"
                       className="w-full h-9 px-3 rounded-lg bg-[#262B38] text-[#F8FAFC] font-mono text-right focus:outline-hidden"
                     />
+                    {monthlyBudget > 0 && (
+                      <div className="text-[10px] font-mono text-[#94A3B8] text-right mt-0.5">{formatCOP(monthlyBudget)}</div>
+                    )}
                   </div>
                   <div>
                     <label className="block font-bold text-[#94A3B8] mb-1">% Alerta Temprana</label>
@@ -500,11 +503,15 @@ export const CostCentersTab: React.FC = () => {
                     <input
                       type="number"
                       min={0}
+                      disabled={!approverId}
                       value={maxApprovalAmount || ''}
                       onChange={(e) => setMaxApprovalAmount(Number(e.target.value) || 0)}
-                      placeholder="0"
-                      className="w-full h-9 px-3 rounded-lg bg-[#262B38] text-[#F8FAFC] font-mono text-right focus:outline-hidden"
+                      placeholder={!approverId ? 'Sin límite / Requiere Gerencia' : '0'}
+                      className="w-full h-9 px-3 rounded-lg bg-[#262B38] text-[#F8FAFC] font-mono text-right focus:outline-hidden disabled:opacity-50"
                     />
+                    {maxApprovalAmount > 0 && (
+                      <div className="text-[10px] font-mono text-[#94A3B8] text-right mt-0.5">{formatCOP(maxApprovalAmount)}</div>
+                    )}
                   </div>
                 </div>
               )}

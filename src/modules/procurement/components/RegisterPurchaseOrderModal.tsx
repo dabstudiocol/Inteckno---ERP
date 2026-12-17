@@ -689,7 +689,14 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
             retentionCOP={retentionCOP}
             totalAmountCOP={totalAmountCOP}
             totalAmountUSD={totalAmountUSD}
-            signatureLevel={signatureLevel}
+            signatureLevel={(() => {
+              const cc = isOfficeExpense
+                ? costCenters.find((c) => c.code === officeCostCenter || c.name === officeCostCenter)
+                : null;
+              return cc && cc.maxApprovalAmount > 0 && totalAmountCOP > cc.maxApprovalAmount
+                ? { ...signatureLevel, level: 'Gerencia General (Supera Tope de Área)' }
+                : signatureLevel;
+            })()}
             editingPo={editingPo}
             isComplianceBlocked={isComplianceBlocked}
             trmRate={currentTrm}
