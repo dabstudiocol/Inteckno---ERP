@@ -43,6 +43,13 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
   const [esIntermediarioEstado, setEsIntermediarioEstado] = useState(false);
   const [renewTarget, setRenewTarget] = useState<DueDiligenceRecord | null>(null);
   const [nextVersion, setNextVersion] = useState(1);
+  const [editingDdId, setEditingDdId] = useState<string | null>(null);
+  const [inheritedUrls, setInheritedUrls] = useState<{
+    rutUrl?: string;
+    camaraComercioUrl?: string;
+    certificadoListasUrl?: string;
+    declaracionOrigenUrl?: string;
+  }>({});
   const [fechaConsultaListas, setFechaConsultaListas] = useState(() => new Date().toISOString().slice(0, 16));
   const [sinBeneficiariosMayor5, setSinBeneficiariosMayor5] = useState(false);
   const [autorizacionHabeasData, setAutorizacionHabeasData] = useState(false);
@@ -127,7 +134,7 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
         evidenceRef: evidenceRef.trim() || undefined,
       });
 
-      const id = `DD-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+      const id = editingDdId || `DD-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
       const hasPep = owners.some((o) => o.isPep);
       const isIntensificada = tipoDebidaDiligencia === 'intensificada' || nivelRiesgo === 'Alto' || hasPep;
       const effectiveTipoDd: 'ordinaria' | 'intensificada' = isIntensificada ? 'intensificada' : 'ordinaria';
@@ -145,10 +152,10 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
         urlArchivo = up.urlArchivo;
         storagePath = up.storagePath;
       }
-      const rutUrl = rutFile ? (await uploadInventoryDocument(`cumplimiento/sagrilaft/${id}/rut`, rutFile)).urlArchivo : '';
-      const camaraComercioUrl = camaraFile ? (await uploadInventoryDocument(`cumplimiento/sagrilaft/${id}/camara`, camaraFile)).urlArchivo : '';
-      const certificadoListasUrl = listasFile ? (await uploadInventoryDocument(`cumplimiento/sagrilaft/${id}/listas`, listasFile)).urlArchivo : '';
-      const declaracionOrigenUrl = origenFile ? (await uploadInventoryDocument(`cumplimiento/sagrilaft/${id}/origen`, origenFile)).urlArchivo : '';
+      const rutUrl = rutFile ? (await uploadInventoryDocument(`cumplimiento/sagrilaft/${id}/rut`, rutFile)).urlArchivo : (inheritedUrls.rutUrl || '');
+      const camaraComercioUrl = camaraFile ? (await uploadInventoryDocument(`cumplimiento/sagrilaft/${id}/camara`, camaraFile)).urlArchivo : (inheritedUrls.camaraComercioUrl || '');
+      const certificadoListasUrl = listasFile ? (await uploadInventoryDocument(`cumplimiento/sagrilaft/${id}/listas`, listasFile)).urlArchivo : (inheritedUrls.certificadoListasUrl || '');
+      const declaracionOrigenUrl = origenFile ? (await uploadInventoryDocument(`cumplimiento/sagrilaft/${id}/origen`, origenFile)).urlArchivo : (inheritedUrls.declaracionOrigenUrl || '');
 
       const record: DueDiligenceRecord = {
         id,
@@ -221,6 +228,8 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
       setOrigenFile(null);
       setRenewTarget(null);
       setNextVersion(1);
+      setEditingDdId(null);
+      setInheritedUrls({});
       setSinBeneficiariosMayor5(false);
       setAutorizacionHabeasData(false);
       setOwners([]);
@@ -274,8 +283,15 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
   };
 
   const handleRenewRecord = (rec: DueDiligenceRecord) => {
+    setEditingDdId(null);
     setRenewTarget(rec);
     setNextVersion((rec.version || 1) + 1);
+    setInheritedUrls({
+      rutUrl: rec.rutUrl,
+      camaraComercioUrl: rec.camaraComercioUrl,
+      certificadoListasUrl: rec.certificadoListasUrl,
+      declaracionOrigenUrl: rec.declaracionOrigenUrl,
+    });
     setEntityName(rec.entityName);
     setEntityDocument(rec.entityDocument);
     setCounterpartyType(rec.counterpartyType);
@@ -285,6 +301,29 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
     setEsIntermediarioEstado(Boolean(rec.esIntermediarioEstado));
     setNivelRiesgo(rec.riskLevel === 'alto' ? 'Alto' : rec.riskLevel === 'medio' ? 'Medio' : 'Bajo');
     setTipoDebidaDiligencia(rec.tipoDebidaDiligencia || 'ordinaria');
+    setShowForm(true);
+  };
+
+  const handleEditRecord = (rec: DueDiligenceRecord) => {
+    setRenewTarget(null);
+    setEditingDdId(rec.id);
+    setNextVersion(rec.version || 1);
+    setInheritedUrls({
+      rutUrl: rec.rutUrl,
+      camaraComercioUrl: rec.camaraComercioUrl,
+      certificadoListasUrl: rec.certificadoListasUrl,
+      declaracionOrigenUrl: rec.declaracionOrigenUrl,
+    });
+    setEntityName(rec.entityName);
+    setEntityDocument(rec.entityDocument);
+    setCounterpartyType(rec.counterpartyType);
+    setOwners(rec.beneficialOwners || []);
+    setConflictoInteres(Boolean(rec.conflictoInteres));
+    setDetalleConflictoInteres(rec.detalleConflictoInteres || '');
+    setEsIntermediarioEstado(Boolean(rec.esIntermediarioEstado));
+    setNivelRiesgo(rec.riskLevel === 'alto' ? 'Alto' : rec.riskLevel === 'medio' ? 'Medio' : 'Bajo');
+    setTipoDebidaDiligencia(rec.tipoDebidaDiligencia || 'ordinaria');
+    setAutorizacionHabeasData(Boolean(rec.autorizacionHabeasData));
     setShowForm(true);
   };
 
@@ -847,7 +886,7 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
             <tbody className="divide-y divide-[#262B38]">
               {records
                 .filter((rec) => {
-                  if (ddFilter === 'Todos') return true;
+                  if (ddFilter === 'Todos') return rec.status !== 'HISTORICO';
                   if (ddFilter === 'En Revisión') return rec.status === 'EN_REVISION' || rec.status === 'PENDIENTE';
                   if (ddFilter === 'Histórico') return rec.status === 'HISTORICO';
                   const days = rec.expiresAt ? Math.ceil((new Date(rec.expiresAt).getTime() - Date.now()) / 86400000) : 999;
@@ -936,6 +975,15 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
                             Rechazar
                           </button>
                         </>
+                      )}
+                      {rec.status === 'EN_REVISION' && (
+                        <button
+                          type="button"
+                          onClick={() => handleEditRecord(rec)}
+                          className="rounded bg-[#262B38] px-2 py-1 text-[10px] font-bold text-[#F8FAFC] hover:bg-[#323846] cursor-pointer"
+                        >
+                          Editar
+                        </button>
                       )}
                       {(rec.status === 'APROBADO' || rec.status === 'VENCIDO' || rec.status === 'RECHAZADO') && (
                         <button
