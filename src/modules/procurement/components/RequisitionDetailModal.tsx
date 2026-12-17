@@ -288,7 +288,7 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-6 bg-slate-900/60 backdrop-blur-xs overflow-y-auto animate-in fade-in duration-150">
-      <div className="w-[95vw] max-w-6xl bg-[#1E222B] rounded-2xl shadow-2xl   max-h-[94vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-150">
+      <div className="w-[96vw] max-w-[1440px] bg-[#1E222B] rounded-2xl shadow-2xl max-h-[95vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-150">
         
         {/* Cabecera Modal */}
         <div className="flex items-center justify-between px-5 py-3.5 bg-[#003650] text-white shrink-0">
