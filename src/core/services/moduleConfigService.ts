@@ -228,6 +228,20 @@ export const DEFAULT_MODULE_CONFIGS: Record<string, ModuleConfigGroup> = {
           { id: 'um-6', name: 'Global', isActive: true },
         ],
       },
+      costCenterAreas: {
+        key: 'costCenterAreas',
+        title: 'Áreas / Centros de Costos (Oficina)',
+        description: 'Áreas administrativas para imputar Órdenes de Compra generales.',
+        hasCode: false,
+        items: [
+          { id: 'cca-1', name: 'Administración y Gerencia', isActive: true },
+          { id: 'cca-2', name: 'Ingeniería y Proyectos', isActive: true },
+          { id: 'cca-3', name: 'HSEQ / SST', isActive: true },
+          { id: 'cca-4', name: 'Almacén y Logística', isActive: true },
+          { id: 'cca-5', name: 'Comercial y Licitaciones', isActive: true },
+          { id: 'cca-6', name: 'Talento Humano', isActive: true },
+        ],
+      },
       criticalityLevels: {
         key: 'criticalityLevels',
         title: 'Niveles de Criticidad de Proveedor',

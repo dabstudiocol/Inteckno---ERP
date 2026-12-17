@@ -204,7 +204,9 @@ export const PoModalCorporateParamsSection: React.FC<Props> = ({
       )}
 
       <div>
-        <label className="block text-[#94A3B8] font-semibold mb-1">Tipo de Costo Adjudicado *</label>
+        <label className="block text-[#94A3B8] font-semibold mb-1">
+          {isOfficeExpense ? 'Clasificación Contable del Gasto *' : 'Tipo de Costo Adjudicado *'}
+        </label>
         <div className="grid grid-cols-2 gap-1.5 h-9">
           <button
             type="button"
@@ -215,7 +217,7 @@ export const PoModalCorporateParamsSection: React.FC<Props> = ({
                 : 'bg-[#1E222B] text-[#94A3B8]  hover:bg-[#161920]'
             }`}
           >
-            Directo (Obra)
+            {isOfficeExpense ? 'Gasto Administrativo (Oficina)' : 'Directo (Obra)'}
           </button>
           <button
             type="button"
@@ -226,7 +228,7 @@ export const PoModalCorporateParamsSection: React.FC<Props> = ({
                 : 'bg-[#1E222B] text-purple-700 -purple-200 hover:bg-purple-50'
             }`}
           >
-            Indirecto (Logística)
+            {isOfficeExpense ? 'Gasto Operativo / Ventas' : 'Indirecto (Logística)'}
           </button>
         </div>
       </div>

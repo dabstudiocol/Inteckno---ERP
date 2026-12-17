@@ -1,5 +1,6 @@
 import React from 'react';
 import { isSupplierHomologated } from '../../../core/services/complianceGateService';
+import { useModuleCatalog } from '../../../core/services/moduleConfigService';
 import { ShieldAlert, ShieldCheck } from 'lucide-react';
 import { CreatableSelect } from '../../../components/common/CreatableSelect';
 import { formatCOP } from '../../../core/services/trmService';
@@ -46,7 +47,22 @@ export const PoModalSupplierProjectSection: React.FC<Props> = ({
   setIsOfficeExpense,
   officeCostCenter = 'OFICINA-ADMIN',
   setOfficeCostCenter,
-}) => (
+}) => {
+  const catalogCostCenterAreas = useModuleCatalog('compras', 'costCenterAreas');
+  const areaOptions = catalogCostCenterAreas.length > 0
+    ? catalogCostCenterAreas.map((a) => ({ id: a.name, name: a.name }))
+    : [
+        { id: 'Administración y Gerencia', name: 'Administración y Gerencia' },
+        { id: 'Ingeniería y Proyectos', name: 'Ingeniería y Proyectos' },
+        { id: 'HSEQ / SST', name: 'HSEQ / SST' },
+        { id: 'Almacén y Logística', name: 'Almacén y Logística' },
+        { id: 'Comercial y Licitaciones', name: 'Comercial y Licitaciones' },
+        { id: 'Talento Humano', name: 'Talento Humano' },
+      ];
+  const resolvedArea = !officeCostCenter || officeCostCenter === 'dep-1' || officeCostCenter === 'OFICINA-ADMIN'
+    ? 'Administración y Gerencia'
+    : officeCostCenter;
+  return (
   <>
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 rounded-xl bg-[#161920]  ">
       <div>
@@ -125,12 +141,11 @@ export const PoModalSupplierProjectSection: React.FC<Props> = ({
           </div>
         </div>
         {isOfficeExpense ? (
-          <input
-            type="text"
-            value={officeCostCenter}
-            onChange={(e) => setOfficeCostCenter?.(e.target.value)}
-            placeholder="OFICINA-ADMIN"
-            className="w-full h-9 px-3 rounded-lg bg-[#262B38] text-[#F8FAFC] font-mono text-xs focus:outline-hidden"
+          <CreatableSelect
+            options={areaOptions}
+            value={resolvedArea}
+            onChange={(val) => setOfficeCostCenter?.(val || 'Administración y Gerencia')}
+            placeholder="Seleccionar área / centro de costos..."
           />
         ) : (
           <CreatableSelect
@@ -145,6 +160,7 @@ export const PoModalSupplierProjectSection: React.FC<Props> = ({
         />
         )}
 
+        {!isOfficeExpense && (
         <div className="mt-2 p-2.5 rounded-lg bg-[#1E222B]   flex items-center justify-between">
           <div>
             <span className="text-[10px] text-[#94A3B8] uppercase font-bold block">Saldo Disponible del Proyecto</span>
@@ -159,6 +175,7 @@ export const PoModalSupplierProjectSection: React.FC<Props> = ({
             </span>
           </div>
         </div>
+        )}
       </div>
     </div>
 
@@ -174,4 +191,5 @@ export const PoModalSupplierProjectSection: React.FC<Props> = ({
       </div>
     )}
   </>
-);
+  );
+};
