@@ -47,7 +47,7 @@ export const RequisitionDetailItemsTable: React.FC<Props> = ({
     </div>
 
     <div className="  rounded-xl overflow-hidden bg-[#1E222B] shadow-2xs">
-      <div className="grid grid-cols-[11%_23%_17%_7%_7%_14%_15%_6%] gap-2 bg-[#262B38] p-2.5 font-bold text-[#94A3B8] text-[11px]">
+      <div className="grid grid-cols-[11fr_23fr_17fr_7fr_7fr_14fr_15fr_6fr] gap-2 bg-[#262B38] p-2.5 font-bold text-[#94A3B8] text-[11px]">
         <div>SKU / Ref</div>
         <div>Descripción del Material</div>
         <div>Medidas / Especif.</div>
@@ -60,7 +60,7 @@ export const RequisitionDetailItemsTable: React.FC<Props> = ({
 
       <div className="divide-y divide-slate-100 max-h-60 overflow-y-auto">
         {resolvedItems.map((item, idx) => (
-          <div key={item.id || idx} className="grid grid-cols-[11%_23%_17%_7%_7%_14%_15%_6%] gap-2 p-2.5 items-center hover:bg-[#161920]/60">
+          <div key={item.id || idx} className="grid grid-cols-[11fr_23fr_17fr_7fr_7fr_14fr_15fr_6fr] gap-2 p-2.5 items-center hover:bg-[#161920]/60">
             <div className="flex items-center gap-1.5">
               <input
                 type="checkbox"
