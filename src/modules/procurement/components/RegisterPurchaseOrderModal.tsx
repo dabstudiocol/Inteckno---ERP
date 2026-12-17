@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import { subscribeGranularCollection } from '../../../core/services/bloqueB2Repositories';
+import { COLECCIONES_V3 } from '../../../core/services/spanishSchemaV3';
 import { useActiveCurrencies, useModuleCatalog } from '../../../core/services/moduleConfigService';
 import { ConfirmDeleteModal } from '../../../components/common/ConfirmDeleteModal';
 import { PurchaseOrder, Partner, Product, Project, InternalRequisition } from '../../../types';
@@ -198,21 +200,32 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
     }
   }, [selectedSupplierId, editingPo, selectedSupplier]);
 
+  const [ddRows, setDdRows] = useState<DueDiligenceRecord[]>([]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    return subscribeGranularCollection<DueDiligenceRecord>(
+      COLECCIONES_V3.debidaDiligencia,
+      (rows) => setDdRows(rows.filter((r: any) => !r.isDeleted))
+    );
+  }, [isOpen]);
+
   const supplierComplianceGate = React.useMemo(() => {
     if (!selectedSupplierId) return null;
-    let gate = checkThirdPartyCompliance(selectedSupplier?.taxId || selectedSupplierId, dueDiligenceRecords);
+    const activeDd = ddRows.length > 0 ? ddRows : dueDiligenceRecords;
+    let gate = checkThirdPartyCompliance(selectedSupplier?.taxId || selectedSupplierId, activeDd);
     if (!gate.allowed && selectedSupplier?.taxId) {
-      const taxGate = checkThirdPartyCompliance(selectedSupplier.taxId, dueDiligenceRecords);
+      const taxGate = checkThirdPartyCompliance(selectedSupplier.taxId, activeDd);
       if (taxGate.allowed) gate = taxGate;
     }
     if (!gate.allowed && selectedSupplier?.name) {
-      const byName = dueDiligenceRecords.find(
+      const byName = activeDd.find(
         (r) => r.status === 'APROBADO' && (r.entityName || '').trim().toLowerCase() === selectedSupplier.name.trim().toLowerCase()
       );
       if (byName) gate = { allowed: true, reason: 'Expediente SAGRILAFT aprobado' };
     }
     return gate;
-  }, [selectedSupplierId, selectedSupplier?.taxId, selectedSupplier?.name, dueDiligenceRecords]);
+  }, [selectedSupplierId, selectedSupplier?.taxId, selectedSupplier?.name, ddRows, dueDiligenceRecords]);
 
   const isProspectSupplier = (selectedSupplier as any)?.homologationStatus === 'PROSPECTO';
   const expiredSupportLabel = React.useMemo(() => {
