@@ -47,20 +47,21 @@ export const RequisitionDetailItemsTable: React.FC<Props> = ({
     </div>
 
     <div className="  rounded-xl overflow-hidden bg-[#1E222B] shadow-2xs">
-      <div className="grid grid-cols-12 bg-[#262B38] p-2.5 font-bold text-[#94A3B8] text-[11px] -b ">
-        <div className="col-span-2">SKU / Ref</div>
-        <div className="col-span-3">Descripción del Material</div>
-        <div className="col-span-2">Medidas / Especif.</div>
-        <div className="col-span-1 text-center">Unid.</div>
-        <div className="col-span-1 text-center">Pedida</div>
-        <div className="col-span-2 text-center">Bodega / Faltante</div>
-        <div className="col-span-1 text-center">Acción</div>
+      <div className="grid grid-cols-[11%_23%_17%_7%_7%_14%_15%_6%] gap-2 bg-[#262B38] p-2.5 font-bold text-[#94A3B8] text-[11px]">
+        <div>SKU / Ref</div>
+        <div>Descripción del Material</div>
+        <div>Medidas / Especif.</div>
+        <div className="text-center">Unid.</div>
+        <div className="text-center">Pedida</div>
+        <div className="text-right">Precio Est. (COP)</div>
+        <div className="text-center">Bodega / Faltante</div>
+        <div className="text-center">Acción</div>
       </div>
 
       <div className="divide-y divide-slate-100 max-h-60 overflow-y-auto">
         {resolvedItems.map((item, idx) => (
-          <div key={item.id || idx} className="grid grid-cols-12 gap-2 p-2.5 items-center hover:bg-[#161920]/60">
-            <div className="col-span-2 flex items-center gap-1.5">
+          <div key={item.id || idx} className="grid grid-cols-[11%_23%_17%_7%_7%_14%_15%_6%] gap-2 p-2.5 items-center hover:bg-[#161920]/60">
+            <div className="flex items-center gap-1.5">
               <input
                 type="checkbox"
                 checked={selectedItemIdsForPo.includes(String(idx))}
@@ -135,7 +136,18 @@ export const RequisitionDetailItemsTable: React.FC<Props> = ({
               />
             </div>
 
-            <div className="col-span-2 flex flex-col items-center justify-center gap-0.5 text-[10px]">
+            <div>
+              <input
+                type="number"
+                min={0}
+                value={item.estimatedPrice || ''}
+                onChange={(e) => onItemChange(idx, 'estimatedPrice', Number(e.target.value) || 0)}
+                placeholder="0"
+                className="w-full h-8 px-2 rounded-lg bg-[#1E222B] text-right font-mono text-xs text-[#F8FAFC]"
+              />
+            </div>
+
+            <div className="flex flex-col items-center justify-center gap-0.5 text-[10px]">
               <span
                 className={`px-1.5 py-0.5 rounded font-bold ${
                   item.availableStock > 0
@@ -171,7 +183,7 @@ export const RequisitionDetailItemsTable: React.FC<Props> = ({
       <span className="text-[#94A3B8] font-semibold">Total Estimado:</span>
       <span className="font-mono font-bold text-[#F8FAFC]">
         {new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(
-          resolvedItems.reduce((acc, it) => acc + Number(it.estimatedPrice || 0) * Number(it.quantity || 0), 0)
+          resolvedItems.reduce((acc, it) => acc + Number(it.estimatedPrice || 0) * Number(it.qtyRequested ?? it.quantity ?? 0), 0)
         )}
       </span>
     </div>
