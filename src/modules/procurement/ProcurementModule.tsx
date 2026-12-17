@@ -196,6 +196,7 @@ export const ProcurementModule: React.FC = () => {
       ...sf,
       name: sf.name.trim(),
       taxId: sf.taxId.trim() || `NIT-${Date.now().toString().slice(-6)}`,
+      nit: sf.taxId.trim() || `NIT-${Date.now().toString().slice(-6)}`,
       type: 'supplier',
       country: sf.country || 'Colombia',
       city: sf.city || 'Medellín',
