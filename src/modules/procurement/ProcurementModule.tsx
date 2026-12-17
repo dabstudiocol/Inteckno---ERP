@@ -231,6 +231,11 @@ export const ProcurementModule: React.FC = () => {
       notify('urgent', 'Error al guardar proveedor', res.userMessage || 'No se pudo guardar en Firestore.');
       return;
     }
+    if (editingSupplierId) {
+      updatePartner(targetId, cleanPayload);
+    } else {
+      createPartner({ id: targetId, ...cleanPayload });
+    }
 
     setIsNewSupplierModalOpen(false);
     setEditingSupplierId(null);
