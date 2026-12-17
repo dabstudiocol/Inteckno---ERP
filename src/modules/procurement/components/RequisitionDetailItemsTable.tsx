@@ -189,5 +189,13 @@ export const RequisitionDetailItemsTable: React.FC<Props> = ({
         ))}
       </div>
     </div>
+    <div className="flex justify-end items-center gap-2 pt-1 text-xs">
+      <span className="text-[#94A3B8] font-semibold">Total Estimado:</span>
+      <span className="font-mono font-bold text-[#F8FAFC]">
+        {new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(
+          resolvedItems.reduce((acc, it) => acc + Number(it.estimatedPrice || 0) * Number(it.quantity || 0), 0)
+        )}
+      </span>
+    </div>
   </div>
 );
