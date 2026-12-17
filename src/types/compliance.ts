@@ -179,7 +179,7 @@ export interface CostCenterAreaRecord {
   isDeleted?: boolean;
   costCenterType?: 'administrativo' | 'operativo' | 'licitacion' | 'proyecto';
   parentId?: string;
-  niifClass?: 'clase_5' | 'clase_6_7';
+  niifClass?: 'clase_1' | 'clase_4' | 'clase_5' | 'clase_6' | 'clase_7';
   budgetMode?: 'mensual' | 'bolsa_total';
   alertThresholdPct?: number;
   controlRule?: 'advertencia' | 'bloqueo_estricto';

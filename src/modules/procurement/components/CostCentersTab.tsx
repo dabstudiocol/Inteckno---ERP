@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Building2, Eye, Plus, Pencil, Trash2, X } from 'lucide-react';
 import { useErp } from '../../../core/storage/erpStore';
 import { subscribeGranularCollection, saveGranularRecord, softDeleteGranularDoc } from '../../../core/services/bloqueB2Repositories';
@@ -38,7 +38,7 @@ export const CostCentersTab: React.FC = () => {
   const [leaderId, setLeaderId] = useState('');
   const [active, setActive] = useState(true);
 
-  const [niifClass, setNiifClass] = useState<'clase_5' | 'clase_6_7'>('clase_5');
+  const [niifClass, setNiifClass] = useState<'clase_1' | 'clase_4' | 'clase_5' | 'clase_6' | 'clase_7'>('clase_5');
   const [pucAccount, setPucAccount] = useState('519530 - Útiles, Papelería y Fotocopias');
   const [budgetMode, setBudgetMode] = useState<'mensual' | 'bolsa_total'>('mensual');
   const [monthlyBudget, setMonthlyBudget] = useState<number>(0);
@@ -47,12 +47,54 @@ export const CostCentersTab: React.FC = () => {
   const [approverId, setApproverId] = useState('');
   const [maxApprovalAmount, setMaxApprovalAmount] = useState<number>(0);
 
+  const syncedProjectsRef = useRef<Set<string>>(new Set());
+  const [ccLoaded, setCcLoaded] = useState(false);
+
   useEffect(() => {
     return subscribeGranularCollection<CostCenterAreaRecord>(
       COLECCIONES_V3.centrosCostos,
-      (rows) => setCostCenters(rows.filter((r) => !r.isDeleted))
+      (rows) => {
+        setCostCenters(rows.filter((r) => !r.isDeleted));
+        setCcLoaded(true);
+      }
     );
   }, []);
+
+  useEffect(() => {
+    if (!ccLoaded || projects.length === 0) return;
+    for (const p of projects) {
+      if (!p || (p as any).isDeleted) continue;
+      if (syncedProjectsRef.current.has(p.id)) continue;
+      const exists = costCenters.some(
+        (c) => c.linkedProjectId === p.id || (p.code && c.code.toUpperCase() === p.code.toUpperCase())
+      );
+      syncedProjectsRef.current.add(p.id);
+      if (!exists) {
+        const autoCc: CostCenterAreaRecord = {
+          id: `CC-PRY-${p.id}`,
+          code: (p.code || `PRY-${p.id.slice(-4)}`).toUpperCase(),
+          name: p.name,
+          costCenterType: 'proyecto',
+          linkedProjectId: p.id,
+          niifClass: 'clase_7',
+          pucAccount: '730505 - Costos Indirectos de Operación',
+          budgetMode: 'bolsa_total',
+          monthlyBudget: Number((p as any).budgetedCost || (p as any).contractValue || 0),
+          alertThresholdPct: 80,
+          controlRule: 'advertencia',
+          executedAmount: 0,
+          active: true,
+        };
+        void saveGranularRecord(
+          COLECCIONES_V3.centrosCostos,
+          JSON.parse(JSON.stringify(autoCc)),
+          currentUser?.name || 'Sistema',
+          'auto_sync_project_cost_center',
+          currentUser?.id
+        );
+      }
+    }
+  }, [ccLoaded, projects, costCenters, currentUser?.name, currentUser?.id]);
 
   const suggestCode = (type: string) => {
     const prefix = TYPE_PREFIX[type] || 'CC-ADM';
@@ -167,17 +209,31 @@ export const CostCentersTab: React.FC = () => {
     return Math.max(poSum, cc.executedAmount || 0);
   };
 
-  const pucOptions = niifClass === 'clase_5'
-    ? [
-        { value: '519530 - Útiles, Papelería y Fotocopias', label: '519530 - Útiles, Papelería y Fotocopias' },
-        { value: '519595 - Otros Gastos Administrativos', label: '519595 - Otros Gastos Administrativos' },
-        { value: '529505 - Gastos Operativos / Ventas', label: '529505 - Gastos Operativos / Ventas' },
-      ]
-    : [
-        { value: '613505 - Costo de Ventas / Suministros', label: '613505 - Costo de Ventas / Suministros' },
-        { value: '730505 - Costos Indirectos de Operación', label: '730505 - Costos Indirectos de Operación' },
-        { value: '734505 - Mantenimiento y Reparaciones', label: '734505 - Mantenimiento y Reparaciones' },
-      ];
+  const PUC_BY_CLASS: Record<string, { value: string; label: string }[]> = {
+    clase_1: [
+      { value: '152405 - Equipo de Oficina / CapEx', label: '152405 - Equipo de Oficina / CapEx' },
+      { value: '152805 - Equipo de Cómputo y Comunicaciones', label: '152805 - Equipo de Cómputo y Comunicaciones' },
+      { value: '154005 - Flota y Equipo de Transporte', label: '154005 - Flota y Equipo de Transporte' },
+    ],
+    clase_4: [
+      { value: '413505 - Ingresos Operacionales / Contratos', label: '413505 - Ingresos Operacionales / Contratos' },
+      { value: '429505 - Otros Ingresos Diversos', label: '429505 - Otros Ingresos Diversos' },
+    ],
+    clase_5: [
+      { value: '519530 - Útiles, Papelería y Fotocopias', label: '519530 - Útiles, Papelería y Fotocopias' },
+      { value: '519595 - Otros Gastos Administrativos', label: '519595 - Otros Gastos Administrativos' },
+      { value: '529505 - Gastos Operativos / Ventas', label: '529505 - Gastos Operativos / Ventas' },
+    ],
+    clase_6: [
+      { value: '613505 - Costo de Ventas / Suministros', label: '613505 - Costo de Ventas / Suministros' },
+      { value: '615005 - Costo de Servicios Técnicos', label: '615005 - Costo de Servicios Técnicos' },
+    ],
+    clase_7: [
+      { value: '730505 - Costos Indirectos de Operación', label: '730505 - Costos Indirectos de Operación' },
+      { value: '734505 - Mantenimiento y Reparaciones', label: '734505 - Mantenimiento y Reparaciones' },
+    ],
+  };
+  const pucOptions = PUC_BY_CLASS[niifClass] || PUC_BY_CLASS.clase_5;
 
   const isProjectType = costCenterType === 'proyecto' || costCenterType === 'licitacion';
   const lockIdentity = Boolean(editingId && editingExecuted > 0);
@@ -437,14 +493,18 @@ export const CostCentersTab: React.FC = () => {
                     <label className="block font-bold text-[#94A3B8] mb-1">Clasificación NIIF</label>
                     <CreatableSelect
                       options={[
-                        { value: 'clase_5', label: 'Clase 5 - Gasto Operacional' },
-                        { value: 'clase_6_7', label: 'Clase 6/7 - Costo de Ventas/Producción' },
+                        { value: 'clase_1', label: 'Clase 1 - Activos / CapEx' },
+                        { value: 'clase_4', label: 'Clase 4 - Ingresos' },
+                        { value: 'clase_5', label: 'Clase 5 - Gastos Operacionales' },
+                        { value: 'clase_6', label: 'Clase 6 - Costo de Ventas' },
+                        { value: 'clase_7', label: 'Clase 7 - Costos de Producción / Obra' },
                       ]}
                       value={niifClass}
                       onChange={(val) => {
                         const next = (val as any) || 'clase_5';
                         setNiifClass(next);
-                        setPucAccount(next === 'clase_5' ? '519530 - Útiles, Papelería y Fotocopias' : '730505 - Costos Indirectos de Operación');
+                        const first = (PUC_BY_CLASS[next] || PUC_BY_CLASS.clase_5)[0]?.value || '';
+                        setPucAccount(first);
                       }}
                       placeholder="Seleccionar clase NIIF..."
                     />
