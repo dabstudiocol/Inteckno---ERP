@@ -142,6 +142,10 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
         }
       }
 
+      if ((req as any).requiredDate) {
+        setEstimatedArrivalDate((req as any).requiredDate);
+      }
+
       if (req.items && req.items.length > 0) {
         setItems(buildPoItemsFromRequisition(req, products, purchaseOrders, currentTrm));
       }

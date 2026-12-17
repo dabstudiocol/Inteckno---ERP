@@ -172,7 +172,8 @@ export function buildPoItemsFromRequisition(
     : enrichedReqItems;
 
   return targetRows.map(({ it, prod, netShortage, reqQty }, idx) => {
-    const cop = prod?.costPriceCOP || (it.unitCostUSD ? Math.round(it.unitCostUSD * currentTrm) : 0);
+    const estimatedCop = Number((it as any).estimatedPrice || 0);
+    const cop = estimatedCop > 0 ? estimatedCop : (prod?.costPriceCOP || (it.unitCostUSD ? Math.round(it.unitCostUSD * currentTrm) : 0));
     return {
       id: `req-row-${idx}-${Date.now()}`,
       productId: prod?.id || it.productId,
