@@ -44,13 +44,13 @@ export const PoModalFooter: React.FC<Props> = ({
         <div className="text-xl font-black font-mono text-[#F8FAFC] mt-0.5">
           {formatCOP(totalAmountCOP)}
           <span className="text-xs font-normal text-[#94A3B8] ml-2">
-            (≈ {formatUSD(totalAmountUSD)} USD{currency === 'USD' && trmRate ? ` · TRM: ${formatCOP(trmRate)}` : ''})
+            (≈ {formatUSD(totalAmountUSD)} USD{trmRate ? ` · TRM: ${formatCOP(trmRate)}` : ''})
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-[#94A3B8] font-mono mt-1">
           <span>Subtotal Bruto: {formatCOP(subtotalCOP)}</span>
           {discountCOP > 0 && <span>· (-) Descuentos: {formatCOP(discountCOP)}</span>}
-          {ivaCOP > 0 && <span>· (+) Total IVA (Multi-tasa): {formatCOP(ivaCOP)}</span>}
+          <span>· (+) Total IVA (Multi-tasa): {formatCOP(ivaCOP)}</span>
           {retentionCOP > 0 && <span>· (-) Retenciones estimadas: {formatCOP(retentionCOP)}</span>}
         </div>
       </div>

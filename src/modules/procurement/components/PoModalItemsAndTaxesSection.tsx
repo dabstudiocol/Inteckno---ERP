@@ -208,9 +208,9 @@ export const PoModalItemsAndTaxesSection: React.FC<Props> = ({
                         isPriceAnomaly ? 'text-amber-300' : ''
                       }`}
                     />
-                    {currency === 'COP' && (
+                    {currency === 'COP' && it.unitPriceCOP > 0 && (
                       <div className="text-[10px] font-mono text-[#94A3B8] text-right mt-0.5">
-                        {formatCOP(it.unitPriceCOP)}
+                        Formato: {formatCOP(it.unitPriceCOP)}
                       </div>
                     )}
                     {isPriceAnomaly && (
