@@ -185,4 +185,9 @@ export interface CostCenterAreaRecord {
   controlRule?: 'advertencia' | 'bloqueo_estricto';
   approverId?: string;
   approverName?: string;
+  location?: string;
+  linkedProjectId?: string;
+  startDate?: string;
+  endDate?: string;
+  maxApprovalAmount?: number;
 }

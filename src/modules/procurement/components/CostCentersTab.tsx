@@ -10,17 +10,29 @@ import type { CostCenterAreaRecord } from '../../../types/compliance';
 const formatCOP = (val: number) =>
   new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(val || 0);
 
+const TYPE_PREFIX: Record<string, string> = {
+  administrativo: 'CC-ADM',
+  operativo: 'CC-OP',
+  proyecto: 'CC-PRY',
+  licitacion: 'CC-LIC',
+};
+
 export const CostCentersTab: React.FC = () => {
-  const { employees, purchaseOrders, currentUser, notify } = useErp();
+  const { employees, projects, purchaseOrders, currentUser, notify } = useErp();
   const [costCenters, setCostCenters] = useState<CostCenterAreaRecord[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'general' | 'contabilidad'>('general');
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingExecuted, setEditingExecuted] = useState<number>(0);
   const [deleteTarget, setDeleteTarget] = useState<CostCenterAreaRecord | null>(null);
 
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [costCenterType, setCostCenterType] = useState<'administrativo' | 'operativo' | 'licitacion' | 'proyecto'>('administrativo');
+  const [location, setLocation] = useState('Oficina Principal');
+  const [linkedProjectId, setLinkedProjectId] = useState('');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
   const [parentId, setParentId] = useState('');
   const [leaderId, setLeaderId] = useState('');
   const [active, setActive] = useState(true);
@@ -32,6 +44,7 @@ export const CostCentersTab: React.FC = () => {
   const [alertThresholdPct, setAlertThresholdPct] = useState<number>(80);
   const [controlRule, setControlRule] = useState<'advertencia' | 'bloqueo_estricto'>('advertencia');
   const [approverId, setApproverId] = useState('');
+  const [maxApprovalAmount, setMaxApprovalAmount] = useState<number>(0);
 
   useEffect(() => {
     return subscribeGranularCollection<CostCenterAreaRecord>(
@@ -40,12 +53,23 @@ export const CostCentersTab: React.FC = () => {
     );
   }, []);
 
+  const suggestCode = (type: string) => {
+    const prefix = TYPE_PREFIX[type] || 'CC-ADM';
+    const nextNum = String(costCenters.filter((c) => c.code.startsWith(prefix)).length + 1).padStart(2, '0');
+    return `${prefix}-${nextNum}`;
+  };
+
   const openNew = () => {
     setEditingId(null);
+    setEditingExecuted(0);
     setActiveTab('general');
-    setCode('');
-    setName('');
     setCostCenterType('administrativo');
+    setCode(suggestCode('administrativo'));
+    setName('');
+    setLocation('Oficina Principal');
+    setLinkedProjectId('');
+    setStartDate('');
+    setEndDate('');
     setParentId('');
     setLeaderId('');
     setActive(true);
@@ -56,15 +80,21 @@ export const CostCentersTab: React.FC = () => {
     setAlertThresholdPct(80);
     setControlRule('advertencia');
     setApproverId('');
+    setMaxApprovalAmount(0);
     setIsModalOpen(true);
   };
 
   const openEdit = (cc: CostCenterAreaRecord) => {
     setEditingId(cc.id);
+    setEditingExecuted(cc.executedAmount || 0);
     setActiveTab('general');
     setCode(cc.code);
     setName(cc.name);
     setCostCenterType(cc.costCenterType || 'administrativo');
+    setLocation(cc.location || 'Oficina Principal');
+    setLinkedProjectId(cc.linkedProjectId || '');
+    setStartDate(cc.startDate || '');
+    setEndDate(cc.endDate || '');
     setParentId(cc.parentId || '');
     setLeaderId(cc.leaderId || '');
     setActive(cc.active !== false);
@@ -75,12 +105,14 @@ export const CostCentersTab: React.FC = () => {
     setAlertThresholdPct(cc.alertThresholdPct ?? 80);
     setControlRule(cc.controlRule || 'advertencia');
     setApproverId(cc.approverId || '');
+    setMaxApprovalAmount(cc.maxApprovalAmount || 0);
     setIsModalOpen(true);
   };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!code.trim() || !name.trim()) {
+      setActiveTab('general');
       notify('warning', 'Campos requeridos', 'Ingresa el código y el nombre del Centro de Costos.');
       return;
     }
@@ -93,6 +125,10 @@ export const CostCentersTab: React.FC = () => {
       code: code.trim().toUpperCase(),
       name: name.trim(),
       costCenterType,
+      location,
+      linkedProjectId: linkedProjectId || '',
+      startDate: startDate || '',
+      endDate: endDate || '',
       parentId: parentId || '',
       leaderId: leaderId || '',
       leaderName: leader?.name || '',
@@ -104,6 +140,7 @@ export const CostCentersTab: React.FC = () => {
       controlRule,
       approverId: approverId || '',
       approverName: approver?.name || '',
+      maxApprovalAmount: Number(maxApprovalAmount) || 0,
       executedAmount: existing?.executedAmount || 0,
       active,
     };
@@ -128,6 +165,21 @@ export const CostCentersTab: React.FC = () => {
       .reduce((acc, po) => acc + (po.totalAmountCOP || 0), 0);
     return Math.max(poSum, cc.executedAmount || 0);
   };
+
+  const pucOptions = niifClass === 'clase_5'
+    ? [
+        { value: '519530 - Útiles, Papelería y Fotocopias', label: '519530 - Útiles, Papelería y Fotocopias' },
+        { value: '519595 - Otros Gastos Administrativos', label: '519595 - Otros Gastos Administrativos' },
+        { value: '529505 - Gastos Operativos / Ventas', label: '529505 - Gastos Operativos / Ventas' },
+      ]
+    : [
+        { value: '613505 - Costo de Ventas / Suministros', label: '613505 - Costo de Ventas / Suministros' },
+        { value: '730505 - Costos Indirectos de Operación', label: '730505 - Costos Indirectos de Operación' },
+        { value: '734505 - Mantenimiento y Reparaciones', label: '734505 - Mantenimiento y Reparaciones' },
+      ];
+
+  const isProjectType = costCenterType === 'proyecto' || costCenterType === 'licitacion';
+  const lockIdentity = Boolean(editingId && editingExecuted > 0);
 
   return (
     <div className="bg-[#1E222B] rounded-2xl p-4 sm:p-5 space-y-4">
@@ -163,28 +215,32 @@ export const CostCentersTab: React.FC = () => {
                 <th className="p-3">Cuenta PUC</th>
                 <th className="p-3 text-right">Presupuesto</th>
                 <th className="p-3 text-right">Ejecutado (OC)</th>
-                <th className="p-3 text-center">Control</th>
+                <th className="p-3 min-w-[140px]">Ejecución</th>
                 <th className="p-3 text-center">Acción</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#262B38]">
               {costCenters.map((cc) => {
                 const executed = getExecutedFromPOs(cc);
-                const over = cc.monthlyBudget > 0 && executed > cc.monthlyBudget;
+                const budget = cc.monthlyBudget || 0;
+                const pct = budget > 0 ? Math.min(100, Math.round((executed / budget) * 100)) : 0;
+                const threshold = cc.alertThresholdPct ?? 80;
+                const barCls = pct >= 100 ? 'bg-rose-500' : pct >= threshold ? 'bg-amber-400' : 'bg-emerald-500';
                 return (
                   <tr key={cc.id} className="hover:bg-[#1E222B]/60">
                     <td className="p-3 font-mono font-bold text-[#38BDF8]">{cc.code}</td>
                     <td className="p-3 font-semibold text-[#F8FAFC]">{cc.name}</td>
                     <td className="p-3 text-[#94A3B8]">{cc.leaderName || 'Sin asignar'}</td>
                     <td className="p-3 text-[#94A3B8] font-mono text-[11px]">{cc.pucAccount}</td>
-                    <td className="p-3 text-right font-mono text-[#F8FAFC]">{formatCOP(cc.monthlyBudget)}</td>
-                    <td className={`p-3 text-right font-mono font-bold ${over ? 'text-rose-400' : 'text-emerald-400'}`}>
-                      {formatCOP(executed)}
-                    </td>
-                    <td className="p-3 text-center">
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${cc.controlRule === 'bloqueo_estricto' ? 'bg-rose-500/20 text-rose-300' : 'bg-amber-500/20 text-amber-300'}`}>
-                        {cc.controlRule === 'bloqueo_estricto' ? 'Bloqueo Estricto' : 'Advertencia'}
-                      </span>
+                    <td className="p-3 text-right font-mono text-[#F8FAFC]">{formatCOP(budget)}</td>
+                    <td className="p-3 text-right font-mono font-bold text-[#F8FAFC]">{formatCOP(executed)}</td>
+                    <td className="p-3">
+                      <div className="flex items-center gap-2">
+                        <div className="flex-1 h-2 rounded-full bg-[#262B38] overflow-hidden">
+                          <div className={`h-full ${barCls}`} style={{ width: `${pct}%` }} />
+                        </div>
+                        <span className="text-[10px] font-mono text-[#94A3B8] w-8 text-right">{pct}%</span>
+                      </div>
                     </td>
                     <td className="p-3 text-center">
                       <div className="inline-flex items-center gap-1.5">
@@ -248,14 +304,17 @@ export const CostCentersTab: React.FC = () => {
                     <label className="block font-bold text-[#94A3B8] mb-1">Código *</label>
                     <input
                       type="text"
+                      disabled={lockIdentity}
                       value={code}
                       onChange={(e) => setCode(e.target.value)}
                       placeholder="Ej. CC-ADM-01"
-                      className="w-full h-9 px-3 rounded-lg bg-[#262B38] text-[#F8FAFC] font-mono focus:outline-hidden"
+                      className="w-full h-9 px-3 rounded-lg bg-[#262B38] text-[#F8FAFC] font-mono focus:outline-hidden disabled:opacity-60"
                     />
                   </div>
                   <div>
-                    <label className="block font-bold text-[#94A3B8] mb-1">Nombre del Área *</label>
+                    <label className="block font-bold text-[#94A3B8] mb-1">
+                      {isProjectType ? 'Nombre del Centro de Costos / Proyecto *' : 'Nombre del Área *'}
+                    </label>
                     <input
                       type="text"
                       value={name}
@@ -267,17 +326,66 @@ export const CostCentersTab: React.FC = () => {
                   <div>
                     <label className="block font-bold text-[#94A3B8] mb-1">Tipo de Centro de Costos</label>
                     <CreatableSelect
+                      disabled={lockIdentity}
                       options={[
                         { value: 'administrativo', label: 'Administrativo' },
                         { value: 'operativo', label: 'Operativo' },
                         { value: 'licitacion', label: 'Licitación' },
-                        { value: 'proyecto', label: 'Proyecto' },
+                        { value: 'proyecto', label: 'Proyecto / Obra' },
                       ]}
                       value={costCenterType}
-                      onChange={(val) => setCostCenterType((val as any) || 'administrativo')}
+                      onChange={(val) => {
+                        const next = (val as any) || 'administrativo';
+                        setCostCenterType(next);
+                        if (!editingId) setCode(suggestCode(next));
+                      }}
                       placeholder="Seleccionar tipo..."
                     />
                   </div>
+                  <div>
+                    <label className="block font-bold text-[#94A3B8] mb-1">Sede / Ubicación</label>
+                    <CreatableSelect
+                      options={[
+                        { value: 'Oficina Principal', label: 'Oficina Principal' },
+                        { value: 'Taller de Producción', label: 'Taller de Producción' },
+                        { value: 'Frente de Obra', label: 'Frente de Obra' },
+                      ]}
+                      value={location}
+                      onChange={(val) => setLocation(val || 'Oficina Principal')}
+                      placeholder="Seleccionar sede..."
+                    />
+                  </div>
+                  {isProjectType && (
+                    <>
+                      <div className="sm:col-span-2">
+                        <label className="block font-bold text-[#94A3B8] mb-1">Proyecto Asociado</label>
+                        <CreatableSelect
+                          options={projects.map((p) => ({ id: p.id, name: `${p.code} — ${p.name}` }))}
+                          value={linkedProjectId}
+                          onChange={(val) => setLinkedProjectId(val)}
+                          placeholder="Seleccionar proyecto..."
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-bold text-[#94A3B8] mb-1">Fecha Inicio</label>
+                        <input
+                          type="date"
+                          value={startDate}
+                          onChange={(e) => setStartDate(e.target.value)}
+                          className="w-full h-9 px-3 rounded-lg bg-[#262B38] text-[#F8FAFC] focus:outline-hidden"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-bold text-[#94A3B8] mb-1">Fecha Cierre</label>
+                        <input
+                          type="date"
+                          value={endDate}
+                          onChange={(e) => setEndDate(e.target.value)}
+                          className="w-full h-9 px-3 rounded-lg bg-[#262B38] text-[#F8FAFC] focus:outline-hidden"
+                        />
+                      </div>
+                    </>
+                  )}
                   <div>
                     <label className="block font-bold text-[#94A3B8] mb-1">Centro de Costos Padre (Opcional)</label>
                     <CreatableSelect
@@ -296,7 +404,7 @@ export const CostCentersTab: React.FC = () => {
                       placeholder="Seleccionar colaborador..."
                     />
                   </div>
-                  <div className="flex items-end pb-1">
+                  <div className="sm:col-span-2 flex items-center pt-1">
                     <label className="flex items-center gap-2 cursor-pointer">
                       <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} className="w-4 h-4 rounded accent-[#0284C7]" />
                       <span className="font-bold text-[#F8FAFC]">Centro de Costos Activo</span>
@@ -313,21 +421,21 @@ export const CostCentersTab: React.FC = () => {
                         { value: 'clase_6_7', label: 'Clase 6/7 - Costo de Ventas/Producción' },
                       ]}
                       value={niifClass}
-                      onChange={(val) => setNiifClass((val as any) || 'clase_5')}
+                      onChange={(val) => {
+                        const next = (val as any) || 'clase_5';
+                        setNiifClass(next);
+                        setPucAccount(next === 'clase_5' ? '519530 - Útiles, Papelería y Fotocopias' : '730505 - Costos Indirectos de Operación');
+                      }}
                       placeholder="Seleccionar clase NIIF..."
                     />
                   </div>
                   <div>
-                    <label className="block font-bold text-[#94A3B8] mb-1">Cuenta Contable PUC (6-8 dígitos)</label>
+                    <label className="block font-bold text-[#94A3B8] mb-1">Cuenta Contable Predeterminada (PUC)</label>
                     <CreatableSelect
-                      options={[
-                        { value: '519530 - Útiles, Papelería y Fotocopias', label: '519530 - Útiles, Papelería y Fotocopias' },
-                        { value: '519595 - Otros Gastos Administrativos', label: '519595 - Otros Gastos Administrativos' },
-                        { value: '529505 - Gastos Operativos / Ventas', label: '529505 - Gastos Operativos / Ventas' },
-                        { value: '730505 - Costos Indirectos de Operación', label: '730505 - Costos Indirectos de Operación' },
-                      ]}
+                      key={niifClass}
+                      options={pucOptions}
                       value={pucAccount}
-                      onChange={(val) => setPucAccount(val || '519530 - Útiles, Papelería y Fotocopias')}
+                      onChange={(val) => setPucAccount(val || pucOptions[0].value)}
                       placeholder="Ej. 519530..."
                     />
                   </div>
@@ -378,13 +486,24 @@ export const CostCentersTab: React.FC = () => {
                       placeholder="Regla..."
                     />
                   </div>
-                  <div className="sm:col-span-2">
+                  <div>
                     <label className="block font-bold text-[#94A3B8] mb-1">Aprobador de Gastos</label>
                     <CreatableSelect
                       options={employees.map((emp) => ({ id: emp.id, name: emp.name }))}
                       value={approverId}
                       onChange={(val) => setApproverId(val)}
                       placeholder="Seleccionar aprobador..."
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-[#94A3B8] mb-1">Monto Máximo de Aprobación (COP)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={maxApprovalAmount || ''}
+                      onChange={(e) => setMaxApprovalAmount(Number(e.target.value) || 0)}
+                      placeholder="0"
+                      className="w-full h-9 px-3 rounded-lg bg-[#262B38] text-[#F8FAFC] font-mono text-right focus:outline-hidden"
                     />
                   </div>
                 </div>
@@ -394,9 +513,19 @@ export const CostCentersTab: React.FC = () => {
                 <button type="button" onClick={() => setIsModalOpen(false)} className="px-4 py-2 rounded-lg bg-[#262B38] text-[#94A3B8] font-bold cursor-pointer">
                   Cancelar
                 </button>
-                <button type="submit" className="px-4 py-2 rounded-lg bg-[#0284C7] text-white font-bold cursor-pointer">
-                  Guardar
-                </button>
+                {activeTab === 'general' ? (
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('contabilidad')}
+                    className="px-4 py-2 rounded-lg bg-[#0284C7] text-white font-bold cursor-pointer"
+                  >
+                    Siguiente →
+                  </button>
+                ) : (
+                  <button type="submit" className="px-4 py-2 rounded-lg bg-[#0284C7] text-white font-bold cursor-pointer">
+                    Guardar Centro de Costos
+                  </button>
+                )}
               </div>
             </form>
           </div>
