@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import { isSupplierHomologated } from '../../../core/services/complianceGateService';
-import { useModuleCatalog } from '../../../core/services/moduleConfigService';
 import { subscribeGranularCollection } from '../../../core/services/bloqueB2Repositories';
 import { COLECCIONES_V3 } from '../../../core/services/spanishSchemaV3';
 import type { CostCenterAreaRecord } from '../../../types/compliance';
@@ -51,7 +50,6 @@ export const PoModalSupplierProjectSection: React.FC<Props> = ({
   officeCostCenter = 'OFICINA-ADMIN',
   setOfficeCostCenter,
 }) => {
-  const catalogCostCenterAreas = useModuleCatalog('compras', 'costCenterAreas');
   const [costCenters, setCostCenters] = useState<CostCenterAreaRecord[]>([]);
   useEffect(() => {
     return subscribeGranularCollection<CostCenterAreaRecord>(
@@ -59,21 +57,10 @@ export const PoModalSupplierProjectSection: React.FC<Props> = ({
       (rows) => setCostCenters(rows.filter((r) => !r.isDeleted && r.active !== false))
     );
   }, []);
-  const areaOptions = costCenters.length > 0
-    ? costCenters.map((c) => ({ id: c.code, name: `${c.code} — ${c.name}` }))
-    : catalogCostCenterAreas.length > 0
-      ? catalogCostCenterAreas.map((a) => ({ id: a.name, name: a.name }))
-      : [
-          { id: 'Administración y Gerencia', name: 'Administración y Gerencia' },
-          { id: 'Ingeniería y Proyectos', name: 'Ingeniería y Proyectos' },
-          { id: 'HSEQ / SST', name: 'HSEQ / SST' },
-          { id: 'Almacén y Logística', name: 'Almacén y Logística' },
-          { id: 'Comercial y Licitaciones', name: 'Comercial y Licitaciones' },
-          { id: 'Talento Humano', name: 'Talento Humano' },
-        ];
-  const resolvedArea = !officeCostCenter || officeCostCenter === 'dep-1' || officeCostCenter === 'OFICINA-ADMIN'
-    ? 'Administración y Gerencia'
-    : officeCostCenter;
+  const areaOptions = costCenters.map((c) => ({ id: c.code, name: `${c.code} — ${c.name}` }));
+  const resolvedArea = costCenters.some((c) => c.code === officeCostCenter || c.name === officeCostCenter)
+    ? officeCostCenter
+    : (costCenters[0]?.code || '');
   return (
   <>
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 rounded-xl bg-[#161920]  ">
