@@ -155,7 +155,7 @@ export const NewSupplierModal: React.FC<Props> = ({
 
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-xs animate-in fade-in duration-150">
-      <div className="w-[95vw] max-w-4xl max-h-[92vh] bg-[#1E222B] text-[#F8FAFC] rounded-2xl shadow-2xl overflow-hidden flex flex-col">
+      <div className="w-[95vw] max-w-6xl max-h-[94vh] bg-[#1E222B] text-[#F8FAFC] rounded-2xl shadow-2xl overflow-hidden flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-3.5 bg-[#161920]">
           <div className="flex items-center gap-2.5">
@@ -551,8 +551,8 @@ export const NewSupplierModal: React.FC<Props> = ({
               ).map((doc) => {
                 const current = supplierForm.supports?.[doc.key];
                 return (
-                  <div key={doc.key} className="bg-[#1E222B] rounded-xl p-3 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
-                    <div className="sm:col-span-6">
+                  <div key={doc.key} className="bg-[#1E222B] rounded-xl p-3 grid grid-cols-1 sm:grid-cols-12 gap-4 items-end">
+                    <div className="sm:col-span-7">
                       <label className="font-bold text-[#94A3B8] block mb-1">{doc.label}</label>
                       <div className="flex items-center gap-2 rounded-xl bg-[#262B38] p-1.5">
                         <input
@@ -575,7 +575,7 @@ export const NewSupplierModal: React.FC<Props> = ({
                       </div>
                     </div>
 
-                    <div className="sm:col-span-4">
+                    <div className="sm:col-span-3">
                       <label className="font-bold text-[#94A3B8] block mb-1">Fecha de Vencimiento</label>
                       <input
                         type="date"
