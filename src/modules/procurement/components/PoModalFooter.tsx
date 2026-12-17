@@ -14,6 +14,9 @@ interface Props {
   signatureLevel: { level: string; person: string };
   editingPo: any;
   isComplianceBlocked: boolean;
+  trmRate?: number;
+  currency?: string;
+  isOverBudget?: boolean;
   onClose: () => void;
 }
 
@@ -29,6 +32,9 @@ export const PoModalFooter: React.FC<Props> = ({
   signatureLevel,
   editingPo,
   isComplianceBlocked,
+  trmRate,
+  currency = 'COP',
+  isOverBudget = false,
   onClose,
 }) => (
   <>
@@ -38,7 +44,7 @@ export const PoModalFooter: React.FC<Props> = ({
         <div className="text-xl font-black font-mono text-[#F8FAFC] mt-0.5">
           {formatCOP(totalAmountCOP)}
           <span className="text-xs font-normal text-[#94A3B8] ml-2">
-            (≈ {formatUSD(totalAmountUSD)} USD)
+            (≈ {formatUSD(totalAmountUSD)} USD{currency === 'USD' && trmRate ? ` · TRM: ${formatCOP(trmRate)}` : ''})
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-[#94A3B8] font-mono mt-1">
@@ -68,9 +74,16 @@ export const PoModalFooter: React.FC<Props> = ({
         <button
           type="submit"
           disabled={!editingPo && isComplianceBlocked}
-          className="px-5 py-2.5 rounded-xl bg-[#003650] hover:bg-[#00283c] disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold transition-colors cursor-pointer flex items-center gap-2 shadow-xs"
+          className={`px-5 py-2.5 rounded-xl disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold transition-colors cursor-pointer flex items-center gap-2 shadow-xs ${
+            isOverBudget ? 'bg-amber-600 hover:bg-amber-700' : 'bg-[#0284C7] hover:bg-[#0284C7]/90'
+          }`}
         >
-          <CheckCircle2 size={16} /> {editingPo ? 'Guardar Cambios de la Orden' : 'Emitir y Guardar Orden'}
+          <CheckCircle2 size={16} />{' '}
+          {editingPo
+            ? 'Guardar Cambios de la Orden'
+            : isOverBudget
+            ? 'Solicitar Adición / Aprobación'
+            : 'Emitir y Guardar Orden'}
         </button>
       </div>
       {!editingPo && isComplianceBlocked && (

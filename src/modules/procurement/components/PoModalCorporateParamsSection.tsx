@@ -33,6 +33,12 @@ interface Props {
   paymentTermsOptions: { id: string; name: string; code?: string }[];
   deliveryAddress: string;
   setDeliveryAddress: (val: string) => void;
+  quoteNumber?: string;
+  setQuoteNumber?: (val: string) => void;
+  incoterm?: string;
+  setIncoterm?: (val: string) => void;
+  supplierContact?: string;
+  setSupplierContact?: (val: string) => void;
 }
 
 export const PoModalCorporateParamsSection: React.FC<Props> = ({
@@ -66,6 +72,12 @@ export const PoModalCorporateParamsSection: React.FC<Props> = ({
   paymentTermsOptions,
   deliveryAddress,
   setDeliveryAddress,
+  quoteNumber = '',
+  setQuoteNumber,
+  incoterm = 'Puesto en obra (DDP)',
+  setIncoterm,
+  supplierContact = '',
+  setSupplierContact,
 }) => (
   <>
     <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 bg-[#161920] rounded-2xl p-4">
@@ -231,6 +243,38 @@ export const PoModalCorporateParamsSection: React.FC<Props> = ({
           onChange={(e) => setDeliveryAddress(e.target.value)}
           placeholder="Calle 31 # 65F - 71 - Belén Malibu"
           className="w-full px-3 py-1.5 rounded-lg   bg-[#262B38] text-[#F8FAFC] text-xs"
+        />
+      </div>
+
+      <div>
+        <label className="block text-[#94A3B8] font-semibold mb-1"># Cotización / Cuadro Comparativo</label>
+        <input
+          type="text"
+          value={quoteNumber}
+          onChange={(e) => setQuoteNumber?.(e.target.value)}
+          placeholder="Ej: COT-2026-045"
+          className="w-full px-3 py-1.5 rounded-lg bg-[#262B38] text-[#F8FAFC] text-xs"
+        />
+      </div>
+
+      <div>
+        <CreatableSelect
+          label="Condición de Entrega / Incoterm"
+          value={incoterm}
+          onChange={(val) => setIncoterm?.(val || 'Puesto en obra (DDP)')}
+          options={['Puesto en obra (DDP)', 'Recoge en bodega (EXW)', 'CIF', 'FOB']}
+          allowCustomText={true}
+        />
+      </div>
+
+      <div className="sm:col-span-2">
+        <label className="block text-[#94A3B8] font-semibold mb-1">Contacto del Proveedor</label>
+        <input
+          type="text"
+          value={supplierContact}
+          onChange={(e) => setSupplierContact?.(e.target.value)}
+          placeholder="Correo / Teléfono de contacto"
+          className="w-full px-3 py-1.5 rounded-lg bg-[#262B38] text-[#F8FAFC] text-xs"
         />
       </div>
     </div>

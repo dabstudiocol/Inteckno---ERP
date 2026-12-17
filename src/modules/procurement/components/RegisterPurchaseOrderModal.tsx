@@ -72,6 +72,9 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
   const [currency, setCurrency] = useState<string>('COP');
   const [hasIva, setHasIva] = useState<boolean>(true);
   const [ivaRate, setIvaRate] = useState<number>(19);
+  const [quoteNumber, setQuoteNumber] = useState('');
+  const [incoterm, setIncoterm] = useState('Puesto en obra (DDP)');
+  const [supplierContact, setSupplierContact] = useState('');
   const [discountAmount, setDiscountAmount] = useState<number>(0);
   const [retentionAmount, setRetentionAmount] = useState<number>(0);
   const [itemToDeleteId, setItemToDeleteId] = useState<string | null>(null);
@@ -187,10 +190,12 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
   const selectedProject = projects.find((p) => p.id === selectedProjectId);
   const selectedSupplier = partners.find((p) => p.id === selectedSupplierId);
   useEffect(() => {
-    if (!editingPo && selectedSupplier?.paymentTerms) {
-      setPaymentTermType(selectedSupplier.paymentTerms);
+    if (!editingPo && selectedSupplier) {
+      if (selectedSupplier.paymentTerms) setPaymentTermType(selectedSupplier.paymentTerms);
+      const contactStr = [selectedSupplier.email, selectedSupplier.phone].filter(Boolean).join(' · ');
+      if (contactStr) setSupplierContact(contactStr);
     }
-  }, [selectedSupplierId, editingPo, selectedSupplier?.paymentTerms]);
+  }, [selectedSupplierId, editingPo, selectedSupplier]);
 
   const supplierComplianceGate = React.useMemo(() => {
     if (!selectedSupplierId) return null;
@@ -230,7 +235,13 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
       : currency === 'COP'
       ? retentionAmount
       : retentionAmount * currentTrm;
-  const ivaCOP = hasIva ? Math.round(subtotalAfterDiscountCOP * (ivaRate / 100)) : 0;
+  const discountFactor = subtotalCOP > 0 ? subtotalAfterDiscountCOP / subtotalCOP : 1;
+  const ivaCOP = hasIva
+    ? items.reduce(
+        (acc, it) => acc + Math.round(it.unitPriceCOP * it.qty * discountFactor * ((it.ivaRate ?? ivaRate) / 100)),
+        0
+      )
+    : 0;
   const totalAmountCOP = Math.max(0, subtotalAfterDiscountCOP + ivaCOP - retentionCOP);
   const totalAmountUSD = currentTrm > 0 ? totalAmountCOP / currentTrm : 0;
 
@@ -540,6 +551,12 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
             paymentTermsOptions={paymentTermsOptions}
             deliveryAddress={deliveryAddress}
             setDeliveryAddress={setDeliveryAddress}
+            quoteNumber={quoteNumber}
+            setQuoteNumber={setQuoteNumber}
+            incoterm={incoterm}
+            setIncoterm={setIncoterm}
+            supplierContact={supplierContact}
+            setSupplierContact={setSupplierContact}
           />
 
           {/* SECCIÓN 3: ÍTEMS, IVA Y OBSERVACIONES */}
@@ -581,6 +598,9 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
             signatureLevel={signatureLevel}
             editingPo={editingPo}
             isComplianceBlocked={isComplianceBlocked}
+            trmRate={currentTrm}
+            currency={currency}
+            isOverBudget={availableBudget > 0 && totalAmountCOP > availableBudget}
             onClose={onClose}
           />
 

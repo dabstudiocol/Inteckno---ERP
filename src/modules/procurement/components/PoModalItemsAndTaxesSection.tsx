@@ -11,6 +11,7 @@ export interface PoModalItemRow {
   name: string;
   unit: string;
   qty: number;
+  ivaRate?: number;
   unitPriceCOP: number;
   unitPriceUSD: number;
   historicalPriceCOP?: number;
@@ -92,7 +93,9 @@ export const PoModalItemsAndTaxesSection: React.FC<Props> = ({
             <tr>
               <th className="p-2.5">Catálogo / Insumo</th>
               <th className="p-2.5">Referencia</th>
+              <th className="p-2.5">UM</th>
               <th className="p-2.5 text-center">Cant.</th>
+              <th className="p-2.5 text-center">% IVA</th>
               <th className="p-2.5 text-right">Precio Unitario ({currency})</th>
               <th className="p-2.5 text-right">Subtotal COP</th>
               <th className="p-2.5 text-center">Acción</th>
@@ -134,6 +137,11 @@ export const PoModalItemsAndTaxesSection: React.FC<Props> = ({
                         }}
                         placeholder="Buscar en catálogo existente..."
                       />
+                      {it.productId && String(it.productId).startsWith('REQ-ITEM-') && (
+                        <p className="mt-1 text-[10px] text-amber-300/90">
+                          Sugerencia: crear en Catálogo Maestro si es recurrente.
+                        </p>
+                      )}
                     </div>
                   </td>
 
@@ -146,6 +154,15 @@ export const PoModalItemsAndTaxesSection: React.FC<Props> = ({
                     />
                   </td>
 
+                  <td className="p-2 w-28">
+                    <CreatableSelect
+                      value={it.unit || 'Und'}
+                      onChange={(val) => onUpdateItem(it.id, 'unit', val || 'Und')}
+                      options={['Und', 'Juego', 'Metro', 'Kg', 'Hora', 'Global']}
+                      allowCustomText={true}
+                    />
+                  </td>
+
                   <td className="p-2 w-20 text-center">
                     <input
                       type="number"
@@ -153,6 +170,15 @@ export const PoModalItemsAndTaxesSection: React.FC<Props> = ({
                       value={it.qty}
                       onChange={(e) => onUpdateItem(it.id, 'qty', Number(e.target.value))}
                       className="w-16 px-2 py-1 text-center font-bold text-xs  rounded bg-[#1E222B]"
+                    />
+                  </td>
+
+                  <td className="p-2 w-24 text-center">
+                    <CreatableSelect
+                      value={String(it.ivaRate ?? (hasIva ? ivaRate : 0))}
+                      onChange={(val) => onUpdateItem(it.id, 'ivaRate', Number(val) || 0)}
+                      options={['0', '5', '19']}
+                      allowCustomText={false}
                     />
                   </td>
 
