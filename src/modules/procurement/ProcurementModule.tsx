@@ -177,6 +177,20 @@ export const ProcurementModule: React.FC = () => {
   const handleSaveNewSupplier = (homologationStatus: 'PROSPECTO' | 'HOMOLOGADO') => {
     if (!supplierForm.name.trim()) return;
 
+    const rawTax = supplierForm.taxId.trim();
+    const normTax = rawTax.replace(/\D/g, '') || rawTax.toLowerCase();
+    if (normTax) {
+      const duplicate = safePartners.find((p) => {
+        if (!p || (p as any).isDeleted || p.id === editingSupplierId) return false;
+        const pNorm = (p.taxId || '').trim().replace(/\D/g, '') || (p.taxId || '').trim().toLowerCase();
+        return pNorm === normTax;
+      });
+      if (duplicate) {
+        notify('urgent', 'NIT duplicado', 'Ya existe un tercero registrado con ese NIT/Documento. Edita el registro existente.');
+        return;
+      }
+    }
+
     const payload: any = {
       ...supplierForm,
       name: supplierForm.name.trim(),
