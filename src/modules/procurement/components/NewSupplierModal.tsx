@@ -53,6 +53,19 @@ interface Props {
   catalogSupplierCategories: { id: string; name: string }[];
   catalogPaymentTerms: { id: string; name: string; code?: string }[];
   onSubmit: (homologationStatus: 'PROSPECTO' | 'HOMOLOGADO') => void;
+  isEditing?: boolean;
+}
+
+function computeDianDv(nit: string): string {
+  const digits = nit.replace(/\D/g, '');
+  if (!digits) return '';
+  const weights = [3, 7, 13, 17, 19, 23, 29, 37, 41, 43, 47, 53, 59, 67, 71];
+  let sum = 0;
+  for (let i = 0; i < digits.length && i < weights.length; i++) {
+    sum += Number(digits[digits.length - 1 - i]) * weights[i];
+  }
+  const rem = sum % 11;
+  return String(rem > 1 ? 11 - rem : rem);
 }
 
 type TabKey = 'general' | 'tributario' | 'financiero' | 'hseq';
@@ -66,6 +79,7 @@ export const NewSupplierModal: React.FC<Props> = ({
   catalogSupplierCategories,
   catalogPaymentTerms,
   onSubmit,
+  isEditing = false,
 }) => {
   const { notify } = useErp();
   const [activeTab, setActiveTab] = useState<TabKey>('general');
@@ -133,7 +147,9 @@ export const NewSupplierModal: React.FC<Props> = ({
           <div className="flex items-center gap-2.5">
             <Building2 size={18} className="text-[#38BDF8]" />
             <div>
-              <h3 className="font-bold text-sm text-[#F8FAFC]">Homologar Nuevo Proveedor</h3>
+              <h3 className="font-bold text-sm text-[#F8FAFC]">
+                {isEditing ? 'Editar / Homologar Proveedor' : 'Homologar Nuevo Proveedor'}
+              </h3>
               <p className="text-[11px] text-[#94A3B8]">Registro maestro en Terceros, Compras y SAGRILAFT</p>
             </div>
           </div>
@@ -198,7 +214,15 @@ export const NewSupplierModal: React.FC<Props> = ({
                     type="text"
                     placeholder="Ej. 900123456"
                     value={supplierForm.taxId}
-                    onChange={(e) => setSupplierForm({ ...supplierForm, taxId: e.target.value })}
+                    onChange={(e) => {
+                      const nextTaxId = e.target.value;
+                      const isNal = (supplierForm.supplierOrigin || 'Nacional') === 'Nacional';
+                      setSupplierForm({
+                        ...supplierForm,
+                        taxId: nextTaxId,
+                        dv: isNal ? computeDianDv(nextTaxId) : supplierForm.dv,
+                      });
+                    }}
                     className="w-full h-9 px-3 rounded-lg bg-[#262B38] text-[#F8FAFC] font-mono focus:outline-hidden"
                   />
                 </div>

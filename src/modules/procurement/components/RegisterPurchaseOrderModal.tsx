@@ -208,8 +208,28 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
     return gate;
   }, [selectedSupplierId, selectedSupplier?.taxId, dueDiligenceRecords]);
 
+  const isProspectSupplier = (selectedSupplier as any)?.homologationStatus === 'PROSPECTO';
+  const expiredSupportLabel = React.useMemo(() => {
+    const supports = (selectedSupplier as any)?.supports;
+    if (!supports) return null;
+    const today = new Date().toISOString().slice(0, 10);
+    const labels: Record<string, string> = {
+      rut: 'RUT',
+      camaraComercio: 'Cámara de Comercio',
+      certBancaria: 'Certificación Bancaria',
+      sgsstIso: 'SG-SST / ISO',
+    };
+    for (const [k, label] of Object.entries(labels)) {
+      const exp = supports[k]?.expiryDate;
+      if (exp && exp < today) return `${label} (vencido ${exp})`;
+    }
+    return null;
+  }, [selectedSupplier]);
+
   const isComplianceBlocked =
     !selectedSupplierId ||
+    isProspectSupplier ||
+    Boolean(expiredSupportLabel) ||
     (supplierComplianceGate !== null && !supplierComplianceGate.allowed);
 
   const availableProjectItemOptions = React.useMemo(

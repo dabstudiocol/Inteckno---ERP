@@ -102,6 +102,7 @@ export const ProcurementModule: React.FC = () => {
   const [selectedReqForDetail, setSelectedReqForDetail] = useState<InternalRequisition | null>(null);
   const [isReqDetailModalOpen, setIsReqDetailModalOpen] = useState(false);
   const [isNewSupplierModalOpen, setIsNewSupplierModalOpen] = useState(false);
+  const [editingSupplierId, setEditingSupplierId] = useState<string | null>(null);
   const [isConfigModalOpen, setIsConfigModalOpen] = useState(false);
   const [poToDelete, setPoToDelete] = useState<PurchaseOrder | null>(null);
   const [reqToDelete, setReqToDelete] = useState<InternalRequisition | null>(null);
@@ -174,7 +175,8 @@ export const ProcurementModule: React.FC = () => {
   const handleSaveNewSupplier = (homologationStatus: 'PROSPECTO' | 'HOMOLOGADO') => {
     if (!supplierForm.name.trim()) return;
 
-    createPartner({
+    const payload: any = {
+      ...supplierForm,
       name: supplierForm.name.trim(),
       taxId: supplierForm.taxId.trim() || `NIT-${Date.now().toString().slice(-6)}`,
       type: 'supplier',
@@ -189,11 +191,17 @@ export const ProcurementModule: React.FC = () => {
       isHomologatedTechnical: homologationStatus === 'HOMOLOGADO',
       ratingScore: 5.0,
       isDeleted: false,
-      ...(supplierForm as any),
       homologationStatus,
-    } as any);
+    };
+
+    if (editingSupplierId) {
+      updatePartner(editingSupplierId, payload);
+    } else {
+      createPartner(payload);
+    }
 
     setIsNewSupplierModalOpen(false);
+    setEditingSupplierId(null);
     setSupplierForm({
       name: '',
       taxId: '',
@@ -429,7 +437,10 @@ export const ProcurementModule: React.FC = () => {
       {activeTab === 'suppliers' && (
         <ProcurementSuppliersTab
           suppliers={suppliers}
-          onOpenNewSupplier={() => setIsNewSupplierModalOpen(true)}
+          onOpenNewSupplier={() => {
+            setEditingSupplierId(null);
+            setIsNewSupplierModalOpen(true);
+          }}
           onToggleHomologation={(s) => {
             const isFullyHomologated = s.isHomologatedLegal && s.isHomologatedTechnical;
             updatePartner(s.id, {
@@ -437,7 +448,25 @@ export const ProcurementModule: React.FC = () => {
               isHomologatedTechnical: !isFullyHomologated,
             });
           }}
-          onSelectFcpr01={(s) => setSelectedSupplierForFcpr01(s)}
+          onSelectFcpr01={(s) => {
+            setEditingSupplierId(s.id);
+            setSupplierForm({
+              ...supplierForm,
+              ...(s as any),
+              name: s.name || '',
+              taxId: s.taxId || '',
+              country: s.country || 'Colombia',
+              city: s.city || 'Medellín',
+              category: s.category || catalogSupplierCategories[0]?.name || 'Repuestos & Cables STC',
+              email: s.email || '',
+              phone: s.phone || '',
+              paymentTerms: s.paymentTerms || catalogPaymentTerms[0]?.name || '30 días F/F',
+              criticality: (s.criticality as any) || 'media',
+              isHomologatedLegal: Boolean(s.isHomologatedLegal),
+              isHomologatedTechnical: Boolean(s.isHomologatedTechnical),
+            });
+            setIsNewSupplierModalOpen(true);
+          }}
           onDeleteSupplier={(s) => setSupplierToDelete(s)}
         />
       )}
@@ -514,7 +543,11 @@ export const ProcurementModule: React.FC = () => {
       {/* MODAL: HOMOLOGAR NUEVO PROVEEDOR CON CATÁLOGOS DINÁMICOS */}
       <NewSupplierModal
         isOpen={isNewSupplierModalOpen}
-        onClose={() => setIsNewSupplierModalOpen(false)}
+        onClose={() => {
+          setIsNewSupplierModalOpen(false);
+          setEditingSupplierId(null);
+        }}
+        isEditing={Boolean(editingSupplierId)}
         onOpenConfig={() => setIsConfigModalOpen(true)}
         supplierForm={supplierForm}
         setSupplierForm={setSupplierForm}
