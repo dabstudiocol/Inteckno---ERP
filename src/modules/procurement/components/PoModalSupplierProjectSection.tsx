@@ -21,6 +21,10 @@ interface Props {
   newProjectExpenseRatio: number;
   isBudgetOverdrawn: boolean;
   onNavigateToCompliance: () => void;
+  isOfficeExpense?: boolean;
+  setIsOfficeExpense?: (val: boolean) => void;
+  officeCostCenter?: string;
+  setOfficeCostCenter?: (val: string) => void;
 }
 
 export const PoModalSupplierProjectSection: React.FC<Props> = ({
@@ -38,6 +42,10 @@ export const PoModalSupplierProjectSection: React.FC<Props> = ({
   newProjectExpenseRatio,
   isBudgetOverdrawn,
   onNavigateToCompliance,
+  isOfficeExpense = false,
+  setIsOfficeExpense,
+  officeCostCenter = 'OFICINA-ADMIN',
+  setOfficeCostCenter,
 }) => (
   <>
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 rounded-xl bg-[#161920]  ">
@@ -88,10 +96,41 @@ export const PoModalSupplierProjectSection: React.FC<Props> = ({
       </div>
 
       <div>
-        <label className="block font-bold text-[#F8FAFC] mb-1">
-          Proyecto / Centro de Costos Imputado * (1 Proyecto = 1 Centro de Costos)
-        </label>
-        <CreatableSelect
+        <div className="flex items-center justify-between gap-2 mb-1.5">
+          <label className="block font-bold text-[#F8FAFC]">
+            {isOfficeExpense ? 'Centro de Costos / Área *' : 'Proyecto / Centro de Costos Imputado * (1 Proyecto = 1 Centro de Costos)'}
+          </label>
+          <div className="inline-flex rounded-lg bg-[#262B38] p-0.5 text-[10px] font-bold">
+            <button
+              type="button"
+              onClick={() => setIsOfficeExpense?.(false)}
+              className={`px-2 py-1 rounded-md cursor-pointer transition-colors ${
+                !isOfficeExpense ? 'bg-[#0284C7] text-white' : 'text-[#94A3B8] hover:text-white'
+              }`}
+            >
+              Proyecto / Obra
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsOfficeExpense?.(true)}
+              className={`px-2 py-1 rounded-md cursor-pointer transition-colors ${
+                isOfficeExpense ? 'bg-[#0284C7] text-white' : 'text-[#94A3B8] hover:text-white'
+              }`}
+            >
+              Gasto General / Oficina
+            </button>
+          </div>
+        </div>
+        {isOfficeExpense ? (
+          <input
+            type="text"
+            value={officeCostCenter}
+            onChange={(e) => setOfficeCostCenter?.(e.target.value)}
+            placeholder="OFICINA-ADMIN"
+            className="w-full h-9 px-3 rounded-lg bg-[#262B38] text-[#F8FAFC] font-mono text-xs focus:outline-hidden"
+          />
+        ) : (
+          <CreatableSelect
           options={projects.map((p) => ({
             id: p.id,
             name: `${p.code} — ${p.name} (${p.clientName})`,
@@ -101,6 +140,7 @@ export const PoModalSupplierProjectSection: React.FC<Props> = ({
           onChange={(val) => setSelectedProjectId(val)}
           placeholder="Seleccionar o buscar proyecto..."
         />
+        )}
 
         <div className="mt-2 p-2.5 rounded-lg bg-[#1E222B]   flex items-center justify-between">
           <div>

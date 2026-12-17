@@ -116,7 +116,14 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
     if (req) {
       setSolpedNumber(req.reqNumber);
       if (req.requesterName) setRequesterName(req.requesterName);
-      if (req.projectId) setSelectedProjectId(req.projectId);
+      if (req.projectId) {
+        setSelectedProjectId(req.projectId);
+        setIsOfficeExpense(false);
+      } else {
+        setSelectedProjectId('');
+        setIsOfficeExpense(true);
+        setOfficeCostCenter((req as any).costCenter || (req as any).department || 'OFICINA-ADMIN');
+      }
       if (req.costMatrixItemId) setSelectedCostItemId(req.costMatrixItemId);
       if (req.itemCode) setSelectedItemCode(req.itemCode);
       if (req.category) setCostCategory(req.category);
@@ -204,6 +211,8 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
   const [ddRows, setDdRows] = useState<DueDiligenceRecord[]>([]);
   const [techExceptionModalOpen, setTechExceptionModalOpen] = useState(false);
   const [techExceptionApproved, setTechExceptionApproved] = useState(false);
+  const [isOfficeExpense, setIsOfficeExpense] = useState(false);
+  const [officeCostCenter, setOfficeCostCenter] = useState('OFICINA-ADMIN');
 
   useEffect(() => {
     if (!isOpen) return;
@@ -372,8 +381,8 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
-    // Blindaje 1: Amarre Obligatorio a Centro de Costos
-    if (!selectedProjectId || !selectedProject) {
+    // Blindaje 1: Amarre Obligatorio a Centro de Costos (o Gasto General / Oficina)
+    if (!isOfficeExpense && (!selectedProjectId || !selectedProject)) {
       notify('urgent', 'Contención Presupuestal', 'Es obligatorio seleccionar el Proyecto / Centro de Costos.');
       return;
     }
