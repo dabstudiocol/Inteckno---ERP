@@ -55,6 +55,19 @@ export const PoModalSupplierProjectSection: React.FC<Props> = ({
           placeholder="Seleccionar o buscar proveedor registrado..."
         />
 
+        {selectedSupplierId && (
+          <div className="mt-1.5">
+            {supplierComplianceGate?.allowed ? (
+              <span className="inline-flex rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                Cumplimiento OK
+              </span>
+            ) : (
+              <span className="inline-flex rounded-full bg-rose-500/20 px-2 py-0.5 text-[10px] font-bold text-rose-300">
+                Cumplimiento Bloqueado
+              </span>
+            )}
+          </div>
+        )}
         {selectedSupplierId && supplierComplianceGate && !supplierComplianceGate.allowed && (
           <div className="mt-2 p-2.5 rounded-xl bg-rose-50  -rose-300 text-rose-900 text-xs space-y-1.5">
             <div className="flex items-start gap-2 font-bold">

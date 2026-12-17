@@ -48,10 +48,10 @@ export const PoModalFooter: React.FC<Props> = ({
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-[#94A3B8] font-mono mt-1">
-          <span>Subtotal: {formatCOP(subtotalCOP)}</span>
-          {hasIva && <span>+ IVA ({ivaRate}%): {formatCOP(ivaCOP)}</span>}
-          {discountCOP > 0 && <span>- Descuento: {formatCOP(discountCOP)}</span>}
-          {retentionCOP > 0 && <span>- Retención: {formatCOP(retentionCOP)}</span>}
+          <span>Subtotal Bruto: {formatCOP(subtotalCOP)}</span>
+          {discountCOP > 0 && <span>· (-) Descuentos: {formatCOP(discountCOP)}</span>}
+          {ivaCOP > 0 && <span>· (+) Total IVA (Multi-tasa): {formatCOP(ivaCOP)}</span>}
+          {retentionCOP > 0 && <span>· (-) Retenciones estimadas: {formatCOP(retentionCOP)}</span>}
         </div>
       </div>
 

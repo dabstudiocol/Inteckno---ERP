@@ -88,7 +88,17 @@ export const PoModalItemsAndTaxesSection: React.FC<Props> = ({
       </div>
 
       <div className="w-full overflow-x-auto rounded-xl  ">
-        <table className="w-full text-left">
+        <table className="table-fixed w-full text-left">
+          <colgroup>
+            <col style={{ width: '30%' }} />
+            <col style={{ width: '12%' }} />
+            <col style={{ width: '75px' }} />
+            <col style={{ width: '70px' }} />
+            <col style={{ width: '70px' }} />
+            <col style={{ width: '14%' }} />
+            <col style={{ width: '13%' }} />
+            <col style={{ width: '44px' }} />
+          </colgroup>
           <thead className="bg-[#161920] -b  text-[10px] uppercase font-bold text-[#94A3B8]">
             <tr>
               <th className="p-2.5">Catálogo / Insumo</th>
@@ -231,43 +241,7 @@ export const PoModalItemsAndTaxesSection: React.FC<Props> = ({
       </div>
     </div>
 
-    <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 p-3 rounded-xl bg-[#161920]  ">
-      <div>
-        <label className="block text-[#94A3B8] font-semibold mb-1">IVA</label>
-        <div className="flex items-center gap-2">
-          <div className="inline-flex rounded-lg bg-[#262B38] p-0.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => setHasIva(true)}
-              className={`px-2.5 py-1 rounded-md text-xs font-bold cursor-pointer transition-colors ${
-                hasIva ? 'bg-[#0284C7] text-white' : 'text-[#94A3B8] hover:text-[#F8FAFC]'
-              }`}
-            >
-              Con IVA
-            </button>
-            <button
-              type="button"
-              onClick={() => setHasIva(false)}
-              className={`px-2.5 py-1 rounded-md text-xs font-bold cursor-pointer transition-colors ${
-                !hasIva ? 'bg-[#F97316] text-white' : 'text-[#94A3B8] hover:text-[#F8FAFC]'
-              }`}
-            >
-              Sin IVA
-            </button>
-          </div>
-          {hasIva && (
-            <input
-              type="number"
-              min={0}
-              max={100}
-              value={ivaRate || ''}
-              onChange={(e) => setIvaRate(Number(e.target.value) || 0)}
-              placeholder="19"
-              className="w-14 px-2 py-1.5 rounded-lg   bg-[#262B38] text-[#F8FAFC] text-xs font-mono text-right"
-            />
-          )}
-        </div>
-      </div>
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-xl bg-[#161920]  ">
       <div>
         <div className="flex items-center justify-between mb-1">
           <label className="text-[#94A3B8] font-semibold">
