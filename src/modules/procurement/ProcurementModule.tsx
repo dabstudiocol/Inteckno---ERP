@@ -171,8 +171,7 @@ export const ProcurementModule: React.FC = () => {
     setIsReqDetailModalOpen(true);
   };
 
-  const handleSaveNewSupplier = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSaveNewSupplier = (homologationStatus: 'PROSPECTO' | 'HOMOLOGADO') => {
     if (!supplierForm.name.trim()) return;
 
     createPartner({
@@ -186,10 +185,13 @@ export const ProcurementModule: React.FC = () => {
       phone: supplierForm.phone,
       paymentTerms: supplierForm.paymentTerms,
       criticality: supplierForm.criticality,
-      isHomologatedLegal: supplierForm.isHomologatedLegal,
-      isHomologatedTechnical: supplierForm.isHomologatedTechnical,
+      isHomologatedLegal: homologationStatus === 'HOMOLOGADO' ? true : supplierForm.isHomologatedLegal,
+      isHomologatedTechnical: homologationStatus === 'HOMOLOGADO',
       ratingScore: 5.0,
-    });
+      isDeleted: false,
+      ...(supplierForm as any),
+      homologationStatus,
+    } as any);
 
     setIsNewSupplierModalOpen(false);
     setSupplierForm({

@@ -192,6 +192,7 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
   useEffect(() => {
     if (!editingPo && selectedSupplier) {
       if (selectedSupplier.paymentTerms) setPaymentTermType(selectedSupplier.paymentTerms);
+      if ((selectedSupplier as any).incoterm) setIncoterm((selectedSupplier as any).incoterm);
       const contactStr = [selectedSupplier.email, selectedSupplier.phone].filter(Boolean).join(' · ');
       if (contactStr) setSupplierContact(contactStr);
     }
