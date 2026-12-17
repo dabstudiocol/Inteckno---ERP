@@ -180,7 +180,8 @@ export interface CostCenterAreaRecord {
   costCenterType?: 'administrativo' | 'operativo' | 'licitacion' | 'proyecto';
   parentId?: string;
   niifClass?: 'clase_1' | 'clase_4' | 'clase_5' | 'clase_6' | 'clase_7';
-  budgetMode?: 'mensual' | 'bolsa_total';
+  budgetMode?: 'mensual' | 'trimestral' | 'anual' | 'bolsa_total';
+  budgetBase?: 'subtotal' | 'total_iva';
   alertThresholdPct?: number;
   controlRule?: 'advertencia' | 'bloqueo_estricto';
   approverId?: string;

@@ -40,7 +40,8 @@ export const CostCentersTab: React.FC = () => {
 
   const [niifClass, setNiifClass] = useState<'clase_1' | 'clase_4' | 'clase_5' | 'clase_6' | 'clase_7'>('clase_5');
   const [pucAccount, setPucAccount] = useState('519530 - Útiles, Papelería y Fotocopias');
-  const [budgetMode, setBudgetMode] = useState<'mensual' | 'bolsa_total'>('mensual');
+  const [budgetMode, setBudgetMode] = useState<'mensual' | 'trimestral' | 'anual' | 'bolsa_total'>('mensual');
+  const [budgetBase, setBudgetBase] = useState<'subtotal' | 'total_iva'>('subtotal');
   const [monthlyBudget, setMonthlyBudget] = useState<number>(0);
   const [alertThresholdPct, setAlertThresholdPct] = useState<number>(80);
   const [controlRule, setControlRule] = useState<'advertencia' | 'bloqueo_estricto'>('advertencia');
@@ -123,6 +124,7 @@ export const CostCentersTab: React.FC = () => {
     setNiifClass('clase_5');
     setPucAccount('519530 - Útiles, Papelería y Fotocopias');
     setBudgetMode('mensual');
+    setBudgetBase('subtotal');
     setMonthlyBudget(0);
     setAlertThresholdPct(80);
     setControlRule('advertencia');
@@ -148,6 +150,7 @@ export const CostCentersTab: React.FC = () => {
     setNiifClass(cc.niifClass || 'clase_5');
     setPucAccount(cc.pucAccount || '519530 - Útiles, Papelería y Fotocopias');
     setBudgetMode(cc.budgetMode || 'mensual');
+    setBudgetBase(cc.budgetBase || 'subtotal');
     setMonthlyBudget(cc.monthlyBudget || 0);
     setAlertThresholdPct(cc.alertThresholdPct ?? 80);
     setControlRule(cc.controlRule || 'advertencia');
@@ -182,6 +185,7 @@ export const CostCentersTab: React.FC = () => {
       niifClass,
       pucAccount: pucAccount.trim(),
       budgetMode,
+      budgetBase,
       monthlyBudget: Number(monthlyBudget) || 0,
       alertThresholdPct: Number(alertThresholdPct) || 80,
       controlRule,
@@ -528,11 +532,25 @@ export const CostCentersTab: React.FC = () => {
                     <CreatableSelect
                       options={[
                         { value: 'mensual', label: 'Mensual Recurrente' },
+                        { value: 'trimestral', label: 'Trimestral' },
+                        { value: 'anual', label: 'Anual' },
                         { value: 'bolsa_total', label: 'Bolsa Total' },
                       ]}
                       value={budgetMode}
                       onChange={(val) => setBudgetMode((val as any) || 'mensual')}
                       placeholder="Modalidad..."
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-[#94A3B8] mb-1">Base de Control Presupuestal</label>
+                    <CreatableSelect
+                      options={[
+                        { value: 'subtotal', label: 'Subtotal (IVA descontable)' },
+                        { value: 'total_iva', label: 'Total con IVA (Mayor valor del costo)' },
+                      ]}
+                      value={budgetBase}
+                      onChange={(val) => setBudgetBase((val as any) || 'subtotal')}
+                      placeholder="Base..."
                     />
                   </div>
                   <div>

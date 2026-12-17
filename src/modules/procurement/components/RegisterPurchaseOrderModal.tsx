@@ -397,9 +397,10 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
     }
     if (isOfficeExpense) {
       const matchedCc = costCenters.find((c) => c.code === officeCostCenter || c.name === officeCostCenter);
-      if (matchedCc && matchedCc.monthlyBudget > 0 && (matchedCc.executedAmount || 0) + totalAmountCOP > matchedCc.monthlyBudget) {
+      const poCharge = matchedCc?.budgetBase === 'total_iva' ? totalAmountCOP : subtotalAfterDiscountCOP;
+      if (matchedCc && matchedCc.monthlyBudget > 0 && (matchedCc.executedAmount || 0) + poCharge > matchedCc.monthlyBudget) {
         if (matchedCc.controlRule === 'bloqueo_estricto') {
-          notify('urgent', 'Bloqueo Presupuestal', `La OC (${formatCOP(totalAmountCOP)}) supera el saldo disponible del Centro de Costos ${matchedCc.code}.`);
+          notify('urgent', 'Bloqueo Presupuestal', `La OC (${formatCOP(poCharge)}) supera el saldo disponible del Centro de Costos ${matchedCc.code}.`);
           return;
         }
         notify('warning', 'Alerta Presupuestal', `La OC supera el presupuesto del Centro de Costos ${matchedCc.code}.`);
@@ -555,9 +556,10 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
     if (isOfficeExpense) {
       const matchedCc = costCenters.find((c) => c.code === officeCostCenter || c.name === officeCostCenter);
       if (matchedCc) {
+        const poCharge = matchedCc.budgetBase === 'total_iva' ? totalAmountCOP : subtotalAfterDiscountCOP;
         void saveGranularRecord(
           COLECCIONES_V3.centrosCostos,
-          JSON.parse(JSON.stringify({ ...matchedCc, executedAmount: (matchedCc.executedAmount || 0) + totalAmountCOP })),
+          JSON.parse(JSON.stringify({ ...matchedCc, executedAmount: (matchedCc.executedAmount || 0) + poCharge })),
           'Sistema',
           'cost_center_po_executed'
         );
