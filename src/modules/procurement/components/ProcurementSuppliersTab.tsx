@@ -69,6 +69,13 @@ export const ProcurementSuppliersTab: React.FC<Props> = ({
     return false;
   };
 
+  const isSupplierHomologated = (s: Partner) => {
+    const ext = s as any;
+    const legalOk = Boolean(ext.legalApproved || s.isHomologatedLegal || ext.homologationStatus === 'HOMOLOGADO');
+    const techOk = Boolean(ext.technicalApproved || s.isHomologatedTechnical || ext.homologationStatus === 'HOMOLOGADO');
+    return legalOk && techOk;
+  };
+
   const filteredSuppliers = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return suppliers.filter((s) => {
@@ -79,7 +86,7 @@ export const ProcurementSuppliersTab: React.FC<Props> = ({
           (s.category || '').toLowerCase().includes(q);
         if (!match) return false;
       }
-      const isHom = Boolean(s.isHomologatedLegal && s.isHomologatedTechnical);
+      const isHom = isSupplierHomologated(s);
       if (statusFilter === 'homologados') return isHom;
       if (statusFilter === 'no_homologados') return !isHom;
       if (statusFilter === 'por_vencer') return hasExpiringSupport(s);
@@ -161,7 +168,7 @@ export const ProcurementSuppliersTab: React.FC<Props> = ({
             {suppliers.length === 0
               ? '0%'
               : `${Math.round(
-                  (suppliers.filter((s) => s.isHomologatedLegal && s.isHomologatedTechnical).length / suppliers.length) *
+                  (suppliers.filter((s) => isSupplierHomologated(s)).length / suppliers.length) *
                     100
                 )}%`}
           </div>

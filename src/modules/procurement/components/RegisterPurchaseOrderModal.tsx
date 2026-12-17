@@ -200,13 +200,19 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
 
   const supplierComplianceGate = React.useMemo(() => {
     if (!selectedSupplierId) return null;
-    let gate = checkThirdPartyCompliance(selectedSupplierId, dueDiligenceRecords);
+    let gate = checkThirdPartyCompliance(selectedSupplier?.taxId || selectedSupplierId, dueDiligenceRecords);
     if (!gate.allowed && selectedSupplier?.taxId) {
       const taxGate = checkThirdPartyCompliance(selectedSupplier.taxId, dueDiligenceRecords);
       if (taxGate.allowed) gate = taxGate;
     }
+    if (!gate.allowed && selectedSupplier?.name) {
+      const byName = dueDiligenceRecords.find(
+        (r) => r.status === 'APROBADO' && (r.entityName || '').trim().toLowerCase() === selectedSupplier.name.trim().toLowerCase()
+      );
+      if (byName) gate = { allowed: true, reason: 'Expediente SAGRILAFT aprobado' };
+    }
     return gate;
-  }, [selectedSupplierId, selectedSupplier?.taxId, dueDiligenceRecords]);
+  }, [selectedSupplierId, selectedSupplier?.taxId, selectedSupplier?.name, dueDiligenceRecords]);
 
   const isProspectSupplier = (selectedSupplier as any)?.homologationStatus === 'PROSPECTO';
   const expiredSupportLabel = React.useMemo(() => {
