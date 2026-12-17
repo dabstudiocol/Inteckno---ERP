@@ -177,4 +177,12 @@ export interface CostCenterAreaRecord {
   executedAmount: number;
   active: boolean;
   isDeleted?: boolean;
+  costCenterType?: 'administrativo' | 'operativo' | 'licitacion' | 'proyecto';
+  parentId?: string;
+  niifClass?: 'clase_5' | 'clase_6_7';
+  budgetMode?: 'mensual' | 'bolsa_total';
+  alertThresholdPct?: number;
+  controlRule?: 'advertencia' | 'bloqueo_estricto';
+  approverId?: string;
+  approverName?: string;
 }

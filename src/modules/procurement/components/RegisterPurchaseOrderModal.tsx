@@ -395,6 +395,16 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
       notify('urgent', 'Contención Presupuestal', 'Es obligatorio seleccionar el Proyecto / Centro de Costos.');
       return;
     }
+    if (isOfficeExpense) {
+      const matchedCc = costCenters.find((c) => c.code === officeCostCenter || c.name === officeCostCenter);
+      if (matchedCc && matchedCc.monthlyBudget > 0 && (matchedCc.executedAmount || 0) + totalAmountCOP > matchedCc.monthlyBudget) {
+        if (matchedCc.controlRule === 'bloqueo_estricto') {
+          notify('urgent', 'Bloqueo Presupuestal', `La OC (${formatCOP(totalAmountCOP)}) supera el saldo disponible del Centro de Costos ${matchedCc.code}.`);
+          return;
+        }
+        notify('warning', 'Alerta Presupuestal', `La OC supera el presupuesto del Centro de Costos ${matchedCc.code}.`);
+      }
+    }
 
     // Blindaje 1B: Proveedor registrado y Compuerta SAGRILAFT/PTEE
     if (!selectedSupplierId || !selectedSupplier) {
