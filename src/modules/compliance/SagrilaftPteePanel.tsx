@@ -329,7 +329,17 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
               Listas Restrictivas: ${rec.certificadoListasUrl ? `Adjunto ✓ (<a href="${rec.certificadoListasUrl}" target="_blank">Ver</a>)` : 'No adjunto'}<br/>
               Origen de Fondos / PTEE: ${rec.declaracionOrigenUrl ? `Adjunto ✓ (<a href="${rec.declaracionOrigenUrl}" target="_blank">Ver</a>)` : 'No adjunto'}
             </td></tr>
-            <tr><th>Aprobación Oficial</th><td>${rec.reviewedBy ? `${rec.reviewedBy} (${(rec.reviewedAt || '').slice(0, 10)})` : rec.status === 'APROBADO' ? 'Aprobado por: Dirección / Admin Sistemas' : 'Pendiente de aprobación'}</td></tr>
+            <tr><th>Listas Consultadas</th><td>${(rec.screeningChecks || []).map((c) => c.listName).join(', ') || 'N/D'}${rec.fechaConsultaListas ? ` (${new Date(rec.fechaConsultaListas).toLocaleString('es-CO', { timeZone: 'America/Bogota' })} COT)` : ''}</td></tr>
+            <tr><th>Autorización Ley 1581</th><td>${rec.autorizacionHabeasData ? 'Verificada ✓' : 'No registrada'}</td></tr>
+            <tr><th>${rec.status === 'RECHAZADO' ? 'Decisión / Rechazo Oficial' : 'Aprobación Oficial'}</th><td>${
+              rec.status === 'RECHAZADO'
+                ? `${rec.reviewedBy || 'Oficialía'} (${(rec.reviewedAt || '').slice(0, 10)})${rec.rejectionReason ? ` — Motivo: ${rec.rejectionReason}` : ''}`
+                : rec.reviewedBy
+                ? `${rec.reviewedBy} (${(rec.reviewedAt || '').slice(0, 10)})`
+                : rec.status === 'APROBADO'
+                ? 'Aprobado por: Dirección / Admin Sistemas'
+                : 'Pendiente de aprobación'
+            }</td></tr>
           </table>
           <div class="sig">Firma Oficial de Cumplimiento<br/>INTECKNO S.A.S.</div>
           <script>window.onload = () => window.print();</script>
@@ -860,7 +870,11 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
                   </td>
                   <td className="px-3 py-2.5 font-mono text-[#94A3B8]">
                     <div>{rec.expiresAt || '—'}</div>
-                    {rec.expiresAt && (() => {
+                    {rec.status !== 'APROBADO' ? (
+                      <span className="mt-0.5 inline-block rounded px-1.5 py-0.5 text-[10px] font-bold bg-[#262B38] text-[#94A3B8]">
+                        No aplica / Inactivo
+                      </span>
+                    ) : rec.expiresAt && (() => {
                       const days = Math.ceil((new Date(rec.expiresAt).getTime() - Date.now()) / 86400000);
                       const cls =
                         days <= 0
@@ -917,7 +931,7 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
                           </button>
                         </>
                       )}
-                      {(rec.status === 'APROBADO' || rec.status === 'VENCIDO') && (
+                      {(rec.status === 'APROBADO' || rec.status === 'VENCIDO' || rec.status === 'RECHAZADO') && (
                         <button
                           type="button"
                           onClick={() => handleRenewRecord(rec)}
