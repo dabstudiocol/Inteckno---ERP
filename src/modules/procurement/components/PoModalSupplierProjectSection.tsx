@@ -44,7 +44,7 @@ export const PoModalSupplierProjectSection: React.FC<Props> = ({
         <label className="block font-bold text-[#F8FAFC] mb-1">Proveedor de la Orden *</label>
         <CreatableSelect
           options={partners
-            .filter((p) => p.type === 'supplier' || p.type === 'both')
+            .filter((p) => ['supplier', 'both', 'proveedor', 'ambos'].includes(String(p.type || '').toLowerCase()) && !(p as any).isDeleted)
             .map((p) => ({
               id: p.id,
               name: `${p.name} ${p.isHomologatedTechnical ? '✓ (Homologado)' : '⚠ (No Homologado)'}`,
