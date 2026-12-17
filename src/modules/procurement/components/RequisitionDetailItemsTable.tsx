@@ -83,7 +83,7 @@ export const RequisitionDetailItemsTable: React.FC<Props> = ({
               />
             </div>
 
-            <div className="col-span-3">
+            <div>
               <input
                 type="text"
                 required
@@ -94,7 +94,7 @@ export const RequisitionDetailItemsTable: React.FC<Props> = ({
               />
             </div>
 
-            <div className="col-span-2 flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5">
               <input
                 type="checkbox"
                 checked={selectedItemIdsForPo.includes(String(idx))}
@@ -116,7 +116,7 @@ export const RequisitionDetailItemsTable: React.FC<Props> = ({
               />
             </div>
 
-            <div className="col-span-1">
+            <div>
               <input
                 type="text"
                 value={item.unit || 'unid'}
@@ -125,7 +125,7 @@ export const RequisitionDetailItemsTable: React.FC<Props> = ({
               />
             </div>
 
-            <div className="col-span-1">
+            <div>
               <input
                 type="number"
                 min="1"
@@ -164,7 +164,7 @@ export const RequisitionDetailItemsTable: React.FC<Props> = ({
               )}
             </div>
 
-            <div className="col-span-1 text-center">
+            <div className="text-center">
               <button
                 type="button"
                 onClick={() => onRemoveItem(idx)}
