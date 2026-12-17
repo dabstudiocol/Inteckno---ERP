@@ -514,7 +514,8 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
       return;
     }
 
-    onCreatePo({
+    try {
+      onCreatePo({
       supplierId,
       supplierName,
       supplierHomologated: isEffectiveSupplierHomologated,
@@ -562,19 +563,24 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
       weekOfYear: getIsoWeekOfYear(date),
     }, { dueDiligenceRecords });
 
-    if (isOfficeExpense) {
-      const matchedCc = costCenters.find((c) => c.code === officeCostCenter || c.name === officeCostCenter);
-      if (matchedCc) {
-        const poCharge = matchedCc.budgetBase === 'total_iva' ? totalAmountCOP : subtotalAfterDiscountCOP;
-        void saveGranularRecord(
-          COLECCIONES_V3.centrosCostos,
-          JSON.parse(JSON.stringify({ ...matchedCc, executedAmount: (matchedCc.executedAmount || 0) + poCharge })),
-          'Sistema',
-          'cost_center_po_executed'
-        );
+      if (isOfficeExpense) {
+        const matchedCc = costCenters.find((c) => c.code === officeCostCenter || c.name === officeCostCenter);
+        if (matchedCc) {
+          const poCharge = matchedCc.budgetBase === 'total_iva' ? totalAmountCOP : subtotalAfterDiscountCOP;
+          void saveGranularRecord(
+            COLECCIONES_V3.centrosCostos,
+            JSON.parse(JSON.stringify({ ...matchedCc, executedAmount: (matchedCc.executedAmount || 0) + poCharge })),
+            'Sistema',
+            'cost_center_po_executed'
+          );
+        }
       }
+      notify('success', 'Orden de Compra Emitida', `La Orden de Compra para ${supplierName} ha sido registrada.`);
+      onClose();
+    } catch (err: any) {
+      console.error('[OC-SUBMIT-ERROR]', err);
+      notify('urgent', 'Error al emitir OC', err?.message || 'Ocurrió un error inesperado al guardar la Orden de Compra.');
     }
-    onClose();
   };
 
   return (
