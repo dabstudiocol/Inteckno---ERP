@@ -1,10 +1,14 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { CreatableSelect } from '../../../components/common/CreatableSelect';
 import { ChevronDown, ChevronUp, History, AlertTriangle } from 'lucide-react';
 import { AttachmentPicker } from '../../../components/common/AttachmentPicker';
 import { formatCOP } from '../../../core/services/trmService';
+import { subscribeGranularCollection } from '../../../core/services/bloqueB2Repositories';
+import { COLECCIONES_V3 } from '../../../core/services/spanishSchemaV3';
+import { useErp } from '../../../core/storage/erpStore';
 import type { PurchaseOrder, PurchaseOrderPaymentRecord } from '../../../types';
 import type { PaymentOrder } from '../../../types/accounting';
+import type { DueDiligenceRecord } from '../../../types/compliance';
 import type { ThreeWayMatchResult } from '../../../core/services/inventoryCostEngine';
 
 interface Props {
@@ -82,7 +86,42 @@ export const PayablesRegisterPaymentModal: React.FC<Props> = ({
   onRequestSodOrder,
   onApproveSodOrder,
 }) => {
+  const { currentUser, notify, partners } = useErp();
+  const [ddRecords, setDdRecords] = useState<DueDiligenceRecord[]>([]);
+
+  useEffect(() => {
+    if (!payingPo) return;
+    return subscribeGranularCollection<DueDiligenceRecord>(COLECCIONES_V3.debidaDiligencia, setDdRecords);
+  }, [payingPo]);
+
   if (!payingPo) return null;
+
+  const handleComplianceSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const supplier = partners.find((p) => p.id === payingPo.supplierId || p.name === payingPo.supplierName);
+    const doc = (supplier?.taxId || supplier?.nit || '').trim().toLowerCase();
+    const rec = ddRecords.find(
+      (r) =>
+        r.status !== 'HISTORICO' &&
+        ((doc && (r.entityDocument || '').trim().toLowerCase() === doc) ||
+          (r.entityName || '').trim().toLowerCase() === (payingPo.supplierName || '').trim().toLowerCase())
+    );
+    if (rec) {
+      const days = rec.expiresAt ? Math.ceil((new Date(rec.expiresAt).getTime() - Date.now()) / 86400000) : 999;
+      const isBlocked = rec.status === 'RECHAZADO' || rec.status === 'VENCIDO' || (Boolean(rec.expiresAt) && days <= 0);
+      if (isBlocked) {
+        const isAdmin = currentUser?.role === 'admin_sistemas' || currentUser?.role === 'gerente_general';
+        if (!isAdmin) {
+          notify('urgent', 'Pago bloqueado por SAGRILAFT/PTEE', `El expediente de ${payingPo.supplierName} está ${rec.status === 'RECHAZADO' ? 'Rechazado' : 'Vencido'}.`);
+          return;
+        }
+        notify('warning', 'Alerta SAGRILAFT/PTEE', `Expediente de ${payingPo.supplierName} vencido/rechazado (autorizado por Gerencia/Admin).`);
+      } else if (Boolean(rec.expiresAt) && days < 15) {
+        notify('warning', 'SAGRILAFT por vencer', `El expediente de ${payingPo.supplierName} vence en ${days} días.`);
+      }
+    }
+    onSubmit(e);
+  };
 
   return (
     <div className="fixed inset-0 z-[9999] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 overflow-y-auto animate-in fade-in duration-150">
@@ -103,7 +142,7 @@ export const PayablesRegisterPaymentModal: React.FC<Props> = ({
           </button>
         </div>
 
-        <form onSubmit={onSubmit} className="space-y-3.5 text-xs">
+        <form onSubmit={handleComplianceSubmit} className="space-y-3.5 text-xs">
           <div className="grid grid-cols-3 gap-2 p-3 bg-[#161920] rounded-xl  ">
             <div>
               <span className="block text-[10px] font-bold text-[#94A3B8] uppercase">Valor Total OC</span>

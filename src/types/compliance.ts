@@ -109,7 +109,7 @@ export interface PrivacyIncidentRecord {
   _version?: number;
 }
 
-export type CounterpartyType = 'client' | 'supplier' | 'consortium';
+export type CounterpartyType = 'client' | 'supplier' | 'consortium' | 'employee';
 export type DueDiligenceStatus = 'PENDIENTE' | 'EN_VERIFICACION' | 'EN_REVISION' | 'APROBADO' | 'RECHAZADO' | 'ALERTA' | 'VENCIDO' | 'HISTORICO';
 export type RestrictiveListName = 'OFAC' | 'ONU' | 'PROCURADURIA' | 'CONTRALORIA' | 'POLICIA';
 

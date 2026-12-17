@@ -28,7 +28,7 @@ interface SagrilaftPteePanelProps {
 }
 
 export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records }) => {
-  const { currentUser, notify, partners } = useErp();
+  const { currentUser, notify, partners, employees = [] } = useErp();
   const [nivelRiesgo, setNivelRiesgo] = useState<'Bajo' | 'Medio' | 'Alto'>('Bajo');
   const [tipoDebidaDiligencia, setTipoDebidaDiligencia] = useState<'ordinaria' | 'intensificada'>('ordinaria');
   const [conceptoOficial, setConceptoOficial] = useState<'Aprobado' | 'En Monitoreo' | 'Rechazado'>('Aprobado');
@@ -368,14 +368,25 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
                 value={entityName}
                 onChange={(val) => {
                   setEntityName(val);
-                  const found = partners.find((p) => p.name.toLowerCase() === val.toLowerCase());
-                  if (found) {
-                    setEntityDocument(found.taxId || found.nit || '');
+                  if (counterpartyType === 'employee') {
+                    const emp: any = employees.find((e: any) => (e.name || e.fullName || '').toLowerCase() === val.toLowerCase());
+                    if (emp) setEntityDocument(emp.nationalId || emp.cedula || emp.documentId || '');
+                  } else {
+                    const found = partners.find((p) => p.name.toLowerCase() === val.toLowerCase());
+                    if (found) setEntityDocument(found.taxId || found.nit || '');
                   }
                 }}
-                options={partners.map((p) => ({ id: p.id, name: p.name, code: p.taxId || p.nit }))}
+                options={
+                  counterpartyType === 'employee'
+                    ? employees.map((e: any) => ({
+                        id: e.id,
+                        name: e.name || e.fullName || '',
+                        code: e.nationalId || e.cedula || e.documentId || '',
+                      }))
+                    : partners.map((p) => ({ id: p.id, name: p.name, code: p.taxId || p.nit }))
+                }
                 allowCustomText={true}
-                placeholder="Seleccionar tercero o escribir..."
+                placeholder={counterpartyType === 'employee' ? 'Seleccionar colaborador o escribir...' : 'Seleccionar tercero o escribir...'}
               />
             </div>
             <div>
@@ -392,16 +403,25 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
             <div>
               <CreatableSelect
                 label="Tipo de Contraparte"
-                value={counterpartyType === 'supplier' ? 'Proveedor' : counterpartyType === 'client' ? 'Cliente' : 'Consorcio / Aliado'}
+                value={
+                  counterpartyType === 'supplier'
+                    ? 'Proveedor'
+                    : counterpartyType === 'client'
+                    ? 'Cliente'
+                    : counterpartyType === 'employee'
+                    ? 'Empleado'
+                    : 'Consorcio / Aliado'
+                }
                 onChange={(val) => {
                   const map: Record<string, CounterpartyType> = {
                     Proveedor: 'supplier',
                     Cliente: 'client',
+                    Empleado: 'employee',
                     'Consorcio / Aliado': 'consortium',
                   };
                   setCounterpartyType(map[val] || 'supplier');
                 }}
-                options={['Proveedor', 'Cliente', 'Consorcio / Aliado']}
+                options={['Proveedor', 'Cliente', 'Empleado', 'Consorcio / Aliado']}
                 allowCustomText={false}
                 placeholder="Seleccionar tipo..."
               />

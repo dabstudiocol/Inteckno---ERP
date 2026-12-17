@@ -1,7 +1,10 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Plus, FileText, Trash2 } from 'lucide-react';
 import { LightTable } from '../../../components/ui/LightTable';
+import { subscribeGranularCollection } from '../../../core/services/bloqueB2Repositories';
+import { COLECCIONES_V3 } from '../../../core/services/spanishSchemaV3';
 import type { Partner } from '../../../types';
+import type { DueDiligenceRecord } from '../../../types/compliance';
 
 interface Props {
   suppliers: Partner[];
@@ -18,6 +21,34 @@ export const ProcurementSuppliersTab: React.FC<Props> = ({
   onSelectFcpr01,
   onDeleteSupplier,
 }) => {
+  const [ddRecords, setDdRecords] = useState<DueDiligenceRecord[]>([]);
+
+  useEffect(() => {
+    return subscribeGranularCollection<DueDiligenceRecord>(COLECCIONES_V3.debidaDiligencia, setDdRecords);
+  }, []);
+
+  const getSagrilaftBadge = (s: Partner) => {
+    const doc = (s.taxId || s.nit || '').trim().toLowerCase();
+    const rec = ddRecords.find(
+      (r) =>
+        r.status !== 'HISTORICO' &&
+        ((doc && (r.entityDocument || '').trim().toLowerCase() === doc) ||
+          (r.entityName || '').trim().toLowerCase() === s.name.trim().toLowerCase())
+    );
+    if (!rec) return { label: 'Sin Expediente', cls: 'bg-[#262B38] text-[#94A3B8]' };
+    if (rec.status === 'EN_REVISION' || rec.status === 'PENDIENTE') {
+      return { label: 'En Revisión', cls: 'bg-amber-500/20 text-amber-300' };
+    }
+    if (rec.status === 'RECHAZADO' || rec.status === 'VENCIDO') {
+      return { label: 'Vencido', cls: 'bg-rose-500/20 text-rose-300' };
+    }
+    if (rec.expiresAt) {
+      const days = Math.ceil((new Date(rec.expiresAt).getTime() - Date.now()) / 86400000);
+      if (days <= 0) return { label: 'Vencido', cls: 'bg-rose-500/20 text-rose-300' };
+      if (days < 15) return { label: `Por Vencer (<15d)`, cls: 'bg-amber-500/20 text-amber-300' };
+    }
+    return { label: 'Vigente', cls: 'bg-emerald-500/20 text-emerald-300' };
+  };
   return (
     <div className="bg-[#1E222B] rounded-xl p-4 sm:p-5   shadow-2xs space-y-3.5">
       <div className="flex items-center justify-between pb-2 -b ">
@@ -75,6 +106,19 @@ export const ProcurementSuppliersTab: React.FC<Props> = ({
             key: 'paymentTerms',
             header: 'Condiciones de Pago',
             render: (s) => <span className="text-xs text-[#94A3B8] font-medium">{s.paymentTerms}</span>,
+          },
+          {
+            key: 'sagrilaft',
+            header: 'Cumplimiento SAGRILAFT',
+            align: 'center',
+            render: (s) => {
+              const badge = getSagrilaftBadge(s);
+              return (
+                <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${badge.cls}`}>
+                  {badge.label}
+                </span>
+              );
+            },
           },
           {
             key: 'homologation',
