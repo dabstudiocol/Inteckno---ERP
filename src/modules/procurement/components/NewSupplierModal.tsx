@@ -620,7 +620,16 @@ export const NewSupplierModal: React.FC<Props> = ({
             </button>
             <button
               type="button"
-              onClick={() => onSubmit('HOMOLOGADO')}
+              onClick={() => {
+                const nowIso = new Date().toISOString();
+                const actor = currentUser?.name || 'Administración';
+                setSupplierForm((prev) => ({
+                  ...prev,
+                  ...(canApproveLegal ? { legalApproved: true, isHomologatedLegal: true, legalApprovedBy: prev.legalApprovedBy || actor, legalApprovedAt: prev.legalApprovedAt || nowIso } : {}),
+                  ...(canApproveTech ? { technicalApproved: true, isHomologatedTechnical: true, technicalApprovedBy: prev.technicalApprovedBy || actor, technicalApprovedAt: prev.technicalApprovedAt || nowIso } : {}),
+                }));
+                onSubmit('HOMOLOGADO');
+              }}
               className="px-5 py-2 rounded-lg bg-[#0284C7] hover:bg-[#0284C7]/90 text-white font-bold text-xs cursor-pointer shadow-md"
             >
               Guardar y Homologar
