@@ -387,8 +387,8 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
     );
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = (e?: React.FormEvent) => {
+    e?.preventDefault();
 
     // Blindaje 1: Amarre Obligatorio a Centro de Costos (o Gasto General / Oficina)
     if (!isOfficeExpense && (!selectedProjectId || !selectedProject)) {
@@ -720,6 +720,7 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
             currency={currency}
             isOverBudget={availableBudget > 0 && totalAmountCOP > availableBudget}
             onClose={onClose}
+            onConfirmSubmit={() => handleSubmit()}
           />
 
         </form>

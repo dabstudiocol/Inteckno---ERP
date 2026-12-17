@@ -18,6 +18,7 @@ interface Props {
   currency?: string;
   isOverBudget?: boolean;
   onClose: () => void;
+  onConfirmSubmit?: () => void;
 }
 
 export const PoModalFooter: React.FC<Props> = ({
@@ -36,6 +37,7 @@ export const PoModalFooter: React.FC<Props> = ({
   currency = 'COP',
   isOverBudget = false,
   onClose,
+  onConfirmSubmit,
 }) => (
   <>
     <div className="p-4 rounded-xl bg-[#161920] text-[#F8FAFC] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
@@ -72,7 +74,8 @@ export const PoModalFooter: React.FC<Props> = ({
           Cancelar
         </button>
         <button
-          type="submit"
+          type="button"
+          onClick={onConfirmSubmit}
           disabled={!editingPo && isComplianceBlocked}
           className={`px-5 py-2.5 rounded-xl disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold transition-colors cursor-pointer flex items-center gap-2 shadow-xs ${
             isOverBudget ? 'bg-amber-600 hover:bg-amber-700' : 'bg-[#0284C7] hover:bg-[#0284C7]/90'
