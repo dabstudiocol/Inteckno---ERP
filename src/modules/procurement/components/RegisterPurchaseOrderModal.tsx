@@ -186,6 +186,11 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
 
   const selectedProject = projects.find((p) => p.id === selectedProjectId);
   const selectedSupplier = partners.find((p) => p.id === selectedSupplierId);
+  useEffect(() => {
+    if (!editingPo && selectedSupplier?.paymentTerms) {
+      setPaymentTermType(selectedSupplier.paymentTerms);
+    }
+  }, [selectedSupplierId, editingPo, selectedSupplier?.paymentTerms]);
 
   const supplierComplianceGate = React.useMemo(() => {
     if (!selectedSupplierId) return null;

@@ -152,7 +152,9 @@ export const ProcurementModule: React.FC = () => {
   const safePartners = Array.isArray(partners) ? partners : [];
   const safePOs = (Array.isArray(purchaseOrders) ? purchaseOrders : []).filter((po) => !po.isDeleted);
   const safeReqs = (Array.isArray(requisitions) ? requisitions : []).filter((r) => !r.isDeleted);
-  const suppliers = safePartners.filter((p) => p && (p.type === 'supplier' || p.type === 'both'));
+  const suppliers = safePartners.filter(
+    (p) => p && ['supplier', 'both', 'proveedor', 'ambos'].includes(String(p.type || '').toLowerCase()) && !(p as any).isDeleted
+  );
 
   const pendingReceiptPOs = safePOs.filter(
     (po) => po && po.status !== 'rejected' && po.status !== 'received'
