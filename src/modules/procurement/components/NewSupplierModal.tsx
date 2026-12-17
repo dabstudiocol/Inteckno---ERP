@@ -3,6 +3,7 @@ import { Building2, FileCheck2, Landmark, Receipt, Settings, ShieldCheck, Upload
 import { CreatableSelect } from '../../../components/common/CreatableSelect';
 import { uploadInventoryDocument } from '../../../core/services/bloqueB2Repositories';
 import { useErp } from '../../../core/storage/erpStore';
+import { useModuleCatalog } from '../../../core/services/moduleConfigService';
 
 export interface SupplierSupportDoc {
   url?: string;
@@ -92,6 +93,9 @@ export const NewSupplierModal: React.FC<Props> = ({
   const role = String(currentUser?.role || '').toLowerCase();
   const canApproveLegal = ['admin_sistemas', 'gerente_general', 'oficial_cumplimiento', 'compras', 'administrativo'].includes(role);
   const canApproveTech = ['admin_sistemas', 'gerente_general', 'director_proyecto', 'ingenieria'].includes(role);
+  const catalogIncoterms = useModuleCatalog('compras', 'incoterms');
+  const catalogTaxRegimes = useModuleCatalog('compras', 'taxRegimes');
+  const catalogBankAccountTypes = useModuleCatalog('compras', 'bankAccountTypes');
   const [activeTab, setActiveTab] = useState<TabKey>('general');
   const [uploadingKey, setUploadingKey] = useState<string | null>(null);
 
@@ -164,14 +168,6 @@ export const NewSupplierModal: React.FC<Props> = ({
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={onOpenConfig}
-              className="px-2.5 py-1.5 rounded-lg bg-[#262B38] hover:bg-[#323846] text-[#F8FAFC] text-[11px] font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
-            >
-              <Settings size={12} />
-              <span>Configuración</span>
-            </button>
             <button
               type="button"
               onClick={onClose}
@@ -311,12 +307,7 @@ export const NewSupplierModal: React.FC<Props> = ({
               <div>
                 <label className="font-bold text-[#94A3B8] block mb-1">Incoterm por Defecto</label>
                 <CreatableSelect
-                  options={[
-                    { value: 'Puesto en obra (DDP)', label: 'Puesto en obra (DDP)' },
-                    { value: 'Recoge en bodega (EXW)', label: 'Recoge en bodega (EXW)' },
-                    { value: 'CIF', label: 'CIF' },
-                    { value: 'FOB', label: 'FOB' },
-                  ]}
+                  options={catalogIncoterms.map((i) => ({ value: i.name, label: i.name }))}
                   value={supplierForm.incoterm || 'Puesto en obra (DDP)'}
                   onChange={(val) => setSupplierForm({ ...supplierForm, incoterm: val || 'Puesto en obra (DDP)' })}
                   placeholder="Seleccionar Incoterm..."
@@ -390,13 +381,7 @@ export const NewSupplierModal: React.FC<Props> = ({
               <div>
                 <label className="font-bold text-[#94A3B8] block mb-1">Régimen Fiscal</label>
                 <CreatableSelect
-                  options={[
-                    { value: 'Responsable de IVA', label: 'Responsable de IVA' },
-                    { value: 'Régimen Simple', label: 'Régimen Simple de Tributación' },
-                    { value: 'Gran Contribuyente', label: 'Gran Contribuyente' },
-                    { value: 'Autorretenedor', label: 'Autorretenedor' },
-                    { value: 'No Responsable de IVA', label: 'No Responsable de IVA' },
-                  ]}
+                  options={catalogTaxRegimes.map((r) => ({ value: r.name, label: r.name }))}
                   value={supplierForm.taxRegime || 'Responsable de IVA'}
                   onChange={(val) => setSupplierForm({ ...supplierForm, taxRegime: val || '' })}
                   placeholder="Seleccionar régimen..."
@@ -469,10 +454,7 @@ export const NewSupplierModal: React.FC<Props> = ({
               <div>
                 <label className="font-bold text-[#94A3B8] block mb-1">Tipo de Cuenta</label>
                 <CreatableSelect
-                  options={[
-                    { value: 'Corriente', label: 'Cuenta Corriente' },
-                    { value: 'Ahorros', label: 'Cuenta de Ahorros' },
-                  ]}
+                  options={catalogBankAccountTypes.map((a) => ({ value: a.name, label: a.name }))}
                   value={supplierForm.accountType || 'Corriente'}
                   onChange={(val) =>
                     setSupplierForm({ ...supplierForm, accountType: (val as 'Ahorros' | 'Corriente') || 'Corriente' })

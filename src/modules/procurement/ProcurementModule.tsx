@@ -354,6 +354,16 @@ export const ProcurementModule: React.FC = () => {
 
           <button
             type="button"
+            onClick={() => setIsConfigModalOpen(true)}
+            className="px-3.5 py-2 rounded-xl bg-[#262B38] hover:bg-[#323846] text-[#F8FAFC] text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
+            title="Configurar catálogos de Compras y Proveedores"
+          >
+            <Settings size={14} />
+            <span>Configuración</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setIsQuoteComparisonOpen(true)}
             className="px-3.5 py-2 rounded-xl bg-[#262B38] hover:bg-slate-200 text-[#00668F] text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
           >
