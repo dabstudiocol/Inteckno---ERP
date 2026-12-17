@@ -1,6 +1,7 @@
 import React from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { CreatableSelect } from '../../../components/common/CreatableSelect';
+import { useModuleCatalog } from '../../../core/services/moduleConfigService';
 import { formatCOP } from '../../../core/services/trmService';
 import type { Product } from '../../../types';
 
@@ -119,7 +120,12 @@ export const PoModalItemsAndTaxesSection: React.FC<Props> = ({
                   : 0;
               const isPriceAnomaly = deviation > 0.25;
 
-              return (
+              const catalogUms = useModuleCatalog('compras', 'unitsOfMeasure');
+  const umOptions = catalogUms.length > 0
+    ? catalogUms.map((u) => u.name)
+    : ['Und', 'Juego', 'Metro', 'Kg', 'Hora', 'Global'];
+
+  return (
                 <tr key={it.id} className={isPriceAnomaly ? 'bg-amber-50/70' : 'hover:bg-[#161920]'}>
                   <td className="p-2 min-w-[260px] space-y-1">
                     <input
@@ -168,7 +174,7 @@ export const PoModalItemsAndTaxesSection: React.FC<Props> = ({
                     <CreatableSelect
                       value={it.unit || 'Und'}
                       onChange={(val) => onUpdateItem(it.id, 'unit', val || 'Und')}
-                      options={['Und', 'Juego', 'Metro', 'Kg', 'Hora', 'Global']}
+                      options={umOptions}
                       allowCustomText={true}
                     />
                   </td>

@@ -1,5 +1,6 @@
 import React from 'react';
 import { CreatableSelect } from '../../../components/common/CreatableSelect';
+import { useModuleCatalog } from '../../../core/services/moduleConfigService';
 import type { InternalRequisition, Project } from '../../../types';
 
 interface Props {
@@ -78,7 +79,12 @@ export const PoModalCorporateParamsSection: React.FC<Props> = ({
   setIncoterm,
   supplierContact = '',
   setSupplierContact,
-}) => (
+}) => {
+  const catalogIncoterms = useModuleCatalog('compras', 'incoterms');
+  const incotermOptions = catalogIncoterms.length > 0
+    ? catalogIncoterms.map((i) => i.name)
+    : ['Puesto en obra (DDP)', 'Recoge en bodega (EXW)', 'CIF', 'FOB'];
+  return (
   <>
     <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 bg-[#161920] rounded-2xl p-4">
       <div>
@@ -262,7 +268,7 @@ export const PoModalCorporateParamsSection: React.FC<Props> = ({
           label="Condición de Entrega / Incoterm"
           value={incoterm}
           onChange={(val) => setIncoterm?.(val || 'Puesto en obra (DDP)')}
-          options={['Puesto en obra (DDP)', 'Recoge en bodega (EXW)', 'CIF', 'FOB']}
+          options={incotermOptions}
           allowCustomText={true}
         />
       </div>
@@ -279,4 +285,5 @@ export const PoModalCorporateParamsSection: React.FC<Props> = ({
       </div>
     </div>
   </>
-);
+  );
+};
