@@ -32,7 +32,10 @@ export const ComplianceModule: React.FC = () => {
       COLECCIONES_V3.incidentesPrivacidad,
       (rows) => setIncidents(rows.filter((r: any) => !r.isDeleted))
     );
-    const unsubDd = subscribeComplianceDueDiligenceShared(setDueDiligence);
+    const unsubDd = subscribeGranularCollection<DueDiligenceRecord>(
+      COLECCIONES_V3.debidaDiligencia,
+      (rows) => setDueDiligence(rows.filter((r: any) => !r.isDeleted))
+    );
     return () => {
       unsubConsents();
       unsubArco();

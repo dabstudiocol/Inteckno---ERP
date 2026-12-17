@@ -174,7 +174,7 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
         version: nextVersion,
       };
 
-      await saveGranularRecord(
+      const res = await saveGranularRecord(
         COLECCIONES_V3.debidaDiligencia,
         JSON.parse(JSON.stringify({
           ...record,
@@ -187,6 +187,10 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
         'due_diligence_created',
         currentUser.id
       );
+      if (res && res.ok === false) {
+        notify('urgent', 'Error al guardar expediente', res.userMessage || 'Error en Firestore');
+        return;
+      }
 
       if (renewTarget) {
         await saveGranularRecord(
