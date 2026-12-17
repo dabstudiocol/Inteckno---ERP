@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { subscribeGranularCollection } from '../../../core/services/bloqueB2Repositories';
+import { isSupplierTechHomologated } from '../../../core/services/complianceGateService';
 import { COLECCIONES_V3 } from '../../../core/services/spanishSchemaV3';
 import { useActiveCurrencies, useModuleCatalog } from '../../../core/services/moduleConfigService';
 import { ConfirmDeleteModal } from '../../../components/common/ConfirmDeleteModal';
@@ -201,6 +202,8 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
   }, [selectedSupplierId, editingPo, selectedSupplier]);
 
   const [ddRows, setDdRows] = useState<DueDiligenceRecord[]>([]);
+  const [techExceptionModalOpen, setTechExceptionModalOpen] = useState(false);
+  const [techExceptionApproved, setTechExceptionApproved] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -294,12 +297,7 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
   const signatureLevel = getPoSignatureRequirement(totalAmountCOP, currency, selectedProject, currentUser?.name);
 
   // Blindaje Poka-Yoke: Solo proveedor homologado
-  const extSupplier = selectedSupplier as any;
-  const isEffectiveSupplierHomologated = Boolean(
-    extSupplier?.technicalApproved ||
-    selectedSupplier?.isHomologatedTechnical ||
-    extSupplier?.homologationStatus === 'HOMOLOGADO'
-  );
+  const isEffectiveSupplierHomologated = isSupplierTechHomologated(selectedSupplier);
 
   // Blindaje Poka-Yoke: Canal rápido en obra (hasta $1.500.000 COP)
   const isAboveFastTrackLimit = totalAmountCOP > 1500000;
@@ -432,11 +430,9 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
 
     // Blindaje 5: Homologación estricta para compras no rápidas o repuestos críticos
     const hasCriticalSpare = items.some((it) => it.sku.toLowerCase().includes('rop') || it.sku.toLowerCase().includes('fatzer'));
-    if ((isAboveFastTrackLimit || hasCriticalSpare) && !isEffectiveSupplierHomologated && !isFastTrackEmergency) {
-      const confirmUnapproved = window.confirm(
-        'Advertencia de Homologación:\nEste proveedor no está homologado técnicamente para repuestos críticos o compras mayores a $1.500.000 COP.\n\n¿Deseas tramitar la orden bajo excepción de Gerencia Técnica?'
-      );
-      if (!confirmUnapproved) return;
+    if ((isAboveFastTrackLimit || hasCriticalSpare) && !isEffectiveSupplierHomologated && !isFastTrackEmergency && !techExceptionApproved) {
+      setTechExceptionModalOpen(true);
+      return;
     }
 
     const supplierName = selectedSupplier.name;
@@ -545,7 +541,7 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
         />
 
         {/* FORMULARIO BLINDADO CON SCROLL */}
-        <form noValidate onSubmit={handleSubmit} onKeyDown={(e) => { if (e.key === 'Enter' && (e.target as HTMLElement).tagName !== 'TEXTAREA') e.preventDefault(); }} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 text-xs">
+        <form data-po-form="true" noValidate onSubmit={handleSubmit} onKeyDown={(e) => { if (e.key === 'Enter' && (e.target as HTMLElement).tagName !== 'TEXTAREA') e.preventDefault(); }} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 text-xs">
           
           {/* SECCIÓN 1: PROVEEDOR Y CENTRO DE COSTOS */}
           <PoModalSupplierProjectSection
@@ -675,6 +671,41 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
         confirmText="Eliminar Ítem"
         requireConfirmWord={true}
       />
+
+      {techExceptionModalOpen && (
+        <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs">
+          <div className="w-full max-w-md bg-[#161920] text-[#F8FAFC] rounded-2xl p-6 shadow-2xl space-y-4">
+            <h4 className="text-sm font-bold text-amber-300">Advertencia de Homologación Técnica</h4>
+            <p className="text-xs text-[#94A3B8] leading-relaxed">
+              Este proveedor no está homologado técnicamente para repuestos críticos o compras mayores a $1.500.000 COP.
+              ¿Deseas tramitar la orden bajo excepción de Gerencia Técnica?
+            </p>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setTechExceptionModalOpen(false)}
+                className="px-4 py-2 rounded-lg bg-[#262B38] hover:bg-[#323846] text-[#94A3B8] hover:text-white text-xs font-bold cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setTechExceptionApproved(true);
+                  setTechExceptionModalOpen(false);
+                  setTimeout(() => {
+                    const formEl = document.querySelector('form[data-po-form="true"]') as HTMLFormElement | null;
+                    formEl?.requestSubmit();
+                  }, 0);
+                }}
+                className="px-4 py-2 rounded-lg bg-[#0284C7] hover:bg-[#0284C7]/90 text-white text-xs font-bold cursor-pointer"
+              >
+                Autorizar Excepción Técnica
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

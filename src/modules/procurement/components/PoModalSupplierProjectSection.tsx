@@ -1,4 +1,5 @@
 import React from 'react';
+import { isSupplierHomologated } from '../../../core/services/complianceGateService';
 import { ShieldAlert, ShieldCheck } from 'lucide-react';
 import { CreatableSelect } from '../../../components/common/CreatableSelect';
 import { formatCOP } from '../../../core/services/trmService';
@@ -45,15 +46,11 @@ export const PoModalSupplierProjectSection: React.FC<Props> = ({
         <CreatableSelect
           options={partners
             .filter((p) => ['supplier', 'both', 'proveedor', 'ambos'].includes(String(p.type || '').toLowerCase()) && !(p as any).isDeleted)
-            .map((p) => {
-              const ext = p as any;
-              const isHom = Boolean((ext.legalApproved || p.isHomologatedLegal) && (ext.technicalApproved || p.isHomologatedTechnical)) || ext.homologationStatus === 'HOMOLOGADO';
-              return {
-                id: p.id,
-                name: `${p.name} ${isHom ? '✓ (Homologado)' : '⚠ (No Homologado)'}`,
-                code: p.taxId || p.id,
-              };
-            })}
+            .map((p) => ({
+              id: p.id,
+              name: `${p.name} ${isSupplierHomologated(p) ? '✓ (Homologado)' : '⚠ (No Homologado)'}`,
+              code: p.taxId || p.id,
+            }))}
           value={selectedSupplierId}
           onChange={(val) => setSelectedSupplierId(val)}
           placeholder="Seleccionar o buscar proveedor registrado..."

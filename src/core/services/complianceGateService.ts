@@ -75,6 +75,22 @@ function isColombianHoliday(d: Date): boolean {
   return emiliani.includes(iso);
 }
 
+export function isSupplierTechHomologated(supplier?: any): boolean {
+  if (!supplier) return false;
+  return Boolean(
+    supplier.technicalApproved ||
+    supplier.isHomologatedTechnical ||
+    supplier.homologationStatus === 'HOMOLOGADO'
+  );
+}
+
+export function isSupplierHomologated(supplier?: any): boolean {
+  if (!supplier) return false;
+  const legalOk = Boolean(supplier.legalApproved || supplier.isHomologatedLegal || supplier.homologationStatus === 'HOMOLOGADO');
+  const techOk = isSupplierTechHomologated(supplier);
+  return legalOk && techOk;
+}
+
 export function verificarCumplimientoTercero(
   nit: string,
   records: DueDiligenceRecord[],

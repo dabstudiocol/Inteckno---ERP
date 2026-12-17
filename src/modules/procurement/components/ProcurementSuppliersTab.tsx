@@ -3,6 +3,7 @@ import { Plus, FileText, Trash2, Search } from 'lucide-react';
 import { LightTable } from '../../../components/ui/LightTable';
 import { subscribeGranularCollection } from '../../../core/services/bloqueB2Repositories';
 import { COLECCIONES_V3 } from '../../../core/services/spanishSchemaV3';
+import { isSupplierHomologated } from '../../../core/services/complianceGateService';
 import type { Partner } from '../../../types';
 import type { DueDiligenceRecord } from '../../../types/compliance';
 
@@ -67,13 +68,6 @@ export const ProcurementSuppliersTab: React.FC<Props> = ({
       }
     }
     return false;
-  };
-
-  const isSupplierHomologated = (s: Partner) => {
-    const ext = s as any;
-    const legalOk = Boolean(ext.legalApproved || s.isHomologatedLegal || ext.homologationStatus === 'HOMOLOGADO');
-    const techOk = Boolean(ext.technicalApproved || s.isHomologatedTechnical || ext.homologationStatus === 'HOMOLOGADO');
-    return legalOk && techOk;
   };
 
   const filteredSuppliers = useMemo(() => {
