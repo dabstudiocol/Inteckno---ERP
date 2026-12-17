@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { CreatableSelect } from '../../components/common/CreatableSelect';
-import { ShieldCheck, Plus, CheckCircle2, XCircle, Search, Eye } from 'lucide-react';
-import { saveGranularRecord, uploadInventoryDocument } from '../../core/services/bloqueB2Repositories';
+import { ShieldCheck, Plus, CheckCircle2, XCircle, Search, Eye, Trash2 } from 'lucide-react';
+import { ConfirmDeleteModal } from '../../components/common/ConfirmDeleteModal';
+import { saveGranularRecord, softDeleteGranularDoc, uploadInventoryDocument } from '../../core/services/bloqueB2Repositories';
 import { COLECCIONES_V3 } from '../../core/services/spanishSchemaV3';
 import { ManualAuditedScreeningProvider } from '../../core/services/complianceGateService';
 import { useErp } from '../../core/storage/erpStore';
@@ -49,6 +50,8 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
   const canApproveOrReject = ['oficial_cumplimiento', 'admin_sistemas', 'gerente_general'].includes(
     currentUser.role
   );
+  const canDeleteDd = currentUser.role === 'admin_sistemas' || currentUser.role === 'gerente_general';
+  const [deleteTarget, setDeleteTarget] = useState<DueDiligenceRecord | null>(null);
 
   const [showForm, setShowForm] = useState(false);
   const [entityName, setEntityName] = useState('');
@@ -321,12 +324,12 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
             <tr><th>Beneficiarios Finales</th><td><ul>${ownersHtml}</ul></td></tr>
             <tr><th>Bloque PTEE</th><td>Conflicto de interés: ${rec.conflictoInteres ? `Sí (${rec.detalleConflictoInteres || 'Sin detalle'})` : 'No'} · Intermediario Estado: ${rec.esIntermediarioEstado ? 'Sí' : 'No'}</td></tr>
             <tr><th>Soportes en Storage</th><td>
-              ${rec.rutUrl ? `RUT: ${rec.rutUrl}<br/>` : ''}
-              ${rec.camaraComercioUrl ? `Cámara: ${rec.camaraComercioUrl}<br/>` : ''}
-              ${rec.certificadoListasUrl ? `Listas: ${rec.certificadoListasUrl}<br/>` : ''}
-              ${rec.declaracionOrigenUrl ? `Origen Fondos: ${rec.declaracionOrigenUrl}` : ''}
+              RUT: ${rec.rutUrl ? `Adjunto ✓ (<a href="${rec.rutUrl}" target="_blank">Ver</a>)` : 'No adjunto'}<br/>
+              Cámara de Comercio: ${rec.camaraComercioUrl ? `Adjunto ✓ (<a href="${rec.camaraComercioUrl}" target="_blank">Ver</a>)` : 'No adjunto'}<br/>
+              Listas Restrictivas: ${rec.certificadoListasUrl ? `Adjunto ✓ (<a href="${rec.certificadoListasUrl}" target="_blank">Ver</a>)` : 'No adjunto'}<br/>
+              Origen de Fondos / PTEE: ${rec.declaracionOrigenUrl ? `Adjunto ✓ (<a href="${rec.declaracionOrigenUrl}" target="_blank">Ver</a>)` : 'No adjunto'}
             </td></tr>
-            <tr><th>Aprobación Oficial</th><td>${rec.reviewedBy ? `${rec.reviewedBy} (${(rec.reviewedAt || '').slice(0, 10)})` : 'Pendiente de aprobación'}</td></tr>
+            <tr><th>Aprobación Oficial</th><td>${rec.reviewedBy ? `${rec.reviewedBy} (${(rec.reviewedAt || '').slice(0, 10)})` : rec.status === 'APROBADO' ? 'Aprobado por: Dirección / Admin Sistemas' : 'Pendiente de aprobación'}</td></tr>
           </table>
           <div class="sig">Firma Oficial de Cumplimiento<br/>INTECKNO S.A.S.</div>
           <script>window.onload = () => window.print();</script>
@@ -930,6 +933,16 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
                       >
                         Expediente PDF
                       </button>
+                      {canDeleteDd && (
+                        <button
+                          type="button"
+                          onClick={() => setDeleteTarget(rec)}
+                          className="rounded bg-rose-500/20 p-1 text-rose-300 hover:bg-rose-500/30 cursor-pointer"
+                          title="Eliminar expediente"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -938,6 +951,23 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
           </table>
         </div>
       )}
+      <ConfirmDeleteModal
+        isOpen={Boolean(deleteTarget)}
+        title="Eliminar expediente SAGRILAFT/PTEE"
+        message={`¿Seguro que deseas eliminar el expediente "${deleteTarget?.entityName || ''}"?`}
+        requireConfirmWord={true}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={async () => {
+          if (!deleteTarget) return;
+          try {
+            await softDeleteGranularDoc(COLECCIONES_V3.debidaDiligencia, deleteTarget.id, currentUser.name, currentUser.id);
+            notify('info', 'Expediente eliminado', `${deleteTarget.entityName} eliminado correctamente.`);
+            setDeleteTarget(null);
+          } catch (err: any) {
+            notify('urgent', 'Error al eliminar', err?.message || 'No se pudo eliminar el expediente.');
+          }
+        }}
+      />
     </div>
   );
 };
