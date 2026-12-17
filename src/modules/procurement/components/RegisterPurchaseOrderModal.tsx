@@ -294,7 +294,12 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
   const signatureLevel = getPoSignatureRequirement(totalAmountCOP, currency, selectedProject, currentUser?.name);
 
   // Blindaje Poka-Yoke: Solo proveedor homologado
-  const isEffectiveSupplierHomologated = Boolean(selectedSupplier?.isHomologatedTechnical);
+  const extSupplier = selectedSupplier as any;
+  const isEffectiveSupplierHomologated = Boolean(
+    extSupplier?.technicalApproved ||
+    selectedSupplier?.isHomologatedTechnical ||
+    extSupplier?.homologationStatus === 'HOMOLOGADO'
+  );
 
   // Blindaje Poka-Yoke: Canal rápido en obra (hasta $1.500.000 COP)
   const isAboveFastTrackLimit = totalAmountCOP > 1500000;
