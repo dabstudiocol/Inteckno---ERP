@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { subscribeComplianceDueDiligenceShared } from '../../core/storage/slices/cloudGranularSync';
+import { saveGranularRecord } from '../../core/services/bloqueB2Repositories';
+import { COLECCIONES_V3 } from '../../core/services/spanishSchemaV3';
 import { checkThirdPartyCompliance } from '../../core/services/complianceGateService';
 import type { DueDiligenceRecord } from '../../types/compliance';
 import {
@@ -196,8 +198,11 @@ export const ProcurementModule: React.FC = () => {
 
     if (editingSupplierId) {
       updatePartner(editingSupplierId, payload);
+      void saveGranularRecord(COLECCIONES_V3.terceros, { id: editingSupplierId, ...payload }, currentUser?.name || 'Sistema', 'supplier_updated', currentUser?.id);
     } else {
-      createPartner(payload);
+      const newId = `TER-${Date.now()}`;
+      createPartner({ id: newId, ...payload });
+      void saveGranularRecord(COLECCIONES_V3.terceros, { id: newId, ...payload }, currentUser?.name || 'Sistema', 'supplier_created', currentUser?.id);
     }
 
     setIsNewSupplierModalOpen(false);

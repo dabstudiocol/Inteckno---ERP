@@ -234,6 +234,29 @@ export const HabeasDataPanel: React.FC<HabeasDataPanelProps> = ({
         );
       }
       await saveGranularRecord(COLECCIONES_V3.autorizacionesHabeasData, record, currentUser.name, 'consent_recorded', currentUser.id);
+      if (String(subjectType).toLowerCase() !== 'empleado' && String(subjectType).toLowerCase() !== 'visitante') {
+        const normDoc = subjectDocument.trim().toLowerCase();
+        const exists = partners.some((p) => (p.taxId || '').trim().toLowerCase() === normDoc);
+        if (!exists && normDoc) {
+          void saveGranularRecord(
+            COLECCIONES_V3.terceros,
+            {
+              id: `TER-${Date.now()}`,
+              name: subjectName.trim(),
+              taxId: subjectDocument.trim(),
+              email: subjectEmail || '',
+              type: String(subjectType).toLowerCase() === 'cliente' ? 'client' : 'supplier',
+              homologationStatus: 'PROSPECTO',
+              isHomologatedLegal: false,
+              isHomologatedTechnical: false,
+              isDeleted: false,
+            },
+            currentUser.name,
+            'auto_created_from_habeas',
+            currentUser.id
+          );
+        }
+      }
       setSubjectName('');
       setSubjectDocument('');
       setSubjectEmail('');

@@ -203,6 +203,28 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
         notify('urgent', 'Error al guardar expediente', res.userMessage || 'Error en Firestore');
         return;
       }
+      if (String(counterpartyType).toLowerCase() !== 'empleado') {
+        const normDoc = entityDocument.trim().toLowerCase();
+        const exists = partners.some((p) => (p.taxId || '').trim().toLowerCase() === normDoc);
+        if (!exists && normDoc) {
+          void saveGranularRecord(
+            COLECCIONES_V3.terceros,
+            {
+              id: `TER-${Date.now()}`,
+              name: entityName.trim(),
+              taxId: entityDocument.trim(),
+              type: String(counterpartyType).toLowerCase() === 'cliente' ? 'client' : 'supplier',
+              homologationStatus: 'PROSPECTO',
+              isHomologatedLegal: false,
+              isHomologatedTechnical: false,
+              isDeleted: false,
+            },
+            currentUser.name,
+            'auto_created_from_sagrilaft',
+            currentUser.id
+          );
+        }
+      }
 
       if (renewTarget) {
         await saveGranularRecord(
