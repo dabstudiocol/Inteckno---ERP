@@ -569,7 +569,7 @@ export const NewSupplierModal: React.FC<Props> = ({
                             rel="noopener noreferrer"
                             className="px-2 py-1 rounded-md bg-emerald-500/20 text-emerald-300 text-[10px] font-bold whitespace-nowrap"
                           >
-                            Ver
+                            Ver soporte guardado
                           </a>
                         )}
                       </div>
@@ -588,7 +588,7 @@ export const NewSupplierModal: React.FC<Props> = ({
                     <div className="sm:col-span-2 text-right">
                       {current?.url ? (
                         <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">
-                          <FileCheck2 size={12} /> Adjunto
+                          <FileCheck2 size={12} /> Cargado ✓
                         </span>
                       ) : (
                         <span className="text-[10px] text-[#94A3B8]">Pendiente</span>
