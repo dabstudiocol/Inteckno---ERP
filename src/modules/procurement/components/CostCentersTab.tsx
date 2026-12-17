@@ -91,10 +91,14 @@ export const CostCentersTab: React.FC = () => {
           currentUser?.name || 'Sistema',
           'auto_sync_project_cost_center',
           currentUser?.id
-        );
+        ).then((res) => {
+          if (res && res.ok === false) {
+            console.error('[CC-SYNC-ERROR]', res);
+          }
+        });
       }
     }
-  }, [ccLoaded, projects, costCenters, currentUser?.name, currentUser?.id]);
+  }, [ccLoaded, projects.length, projects, costCenters, currentUser?.name, currentUser?.id]);
 
   const suggestCode = (type: string) => {
     const prefix = TYPE_PREFIX[type] || 'CC-ADM';
