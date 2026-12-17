@@ -40,6 +40,7 @@ interface Props {
   setIncoterm?: (val: string) => void;
   supplierContact?: string;
   setSupplierContact?: (val: string) => void;
+  isOfficeExpense?: boolean;
 }
 
 export const PoModalCorporateParamsSection: React.FC<Props> = ({
@@ -79,6 +80,7 @@ export const PoModalCorporateParamsSection: React.FC<Props> = ({
   setIncoterm,
   supplierContact = '',
   setSupplierContact,
+  isOfficeExpense = false,
 }) => {
   const catalogIncoterms = useModuleCatalog('compras', 'incoterms');
   const incotermOptions = catalogIncoterms.length > 0
@@ -154,6 +156,7 @@ export const PoModalCorporateParamsSection: React.FC<Props> = ({
         />
       </div>
 
+      {!isOfficeExpense && (
       <div>
         <label className="block text-[#94A3B8] font-semibold mb-1">
           Ítem Contractual / Carpeta Presupuestal *
@@ -198,6 +201,7 @@ export const PoModalCorporateParamsSection: React.FC<Props> = ({
           placeholder="Seleccionar Ítem contractual (ej: ITEM 01) o rubro..."
         />
       </div>
+      )}
 
       <div>
         <label className="block text-[#94A3B8] font-semibold mb-1">Tipo de Costo Adjudicado *</label>

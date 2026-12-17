@@ -616,6 +616,7 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
             setIncoterm={setIncoterm}
             supplierContact={supplierContact}
             setSupplierContact={setSupplierContact}
+            isOfficeExpense={isOfficeExpense}
           />
 
           {/* SECCIÓN 3: ÍTEMS, IVA Y OBSERVACIONES */}
