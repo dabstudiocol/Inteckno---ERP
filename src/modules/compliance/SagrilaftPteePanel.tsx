@@ -360,10 +360,15 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
           )
           .join('')
       : '<li>Sin beneficiarios finales registrados</li>';
+    const livePartner = partners.find(
+      (p) => p.id === (rec as any).entityId || (rec.entityName && p.name.toLowerCase() === rec.entityName.toLowerCase())
+    );
+    const liveName = livePartner?.name || rec.entityName;
+    const liveDoc = livePartner?.taxId || rec.entityDocument;
     win.document.write(`
       <html>
         <head>
-          <title>Expediente SAGRILAFT - ${rec.entityName}</title>
+          <title>Expediente SAGRILAFT - ${liveName}</title>
           <style>
             @page { margin: 15mm; }
             body { font-family: Arial, sans-serif; color: #0f172a; padding: 24px; line-height: 1.45; }
@@ -382,7 +387,7 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
             Generado: ${new Date().toLocaleString('es-CO', { timeZone: 'America/Bogota' })} COT
           </div>
           <table>
-            <tr><th>Contraparte / NIT</th><td>${rec.entityName} (${rec.entityDocument})</td></tr>
+            <tr><th>Contraparte / NIT</th><td>${liveName} (${liveDoc})</td></tr>
             <tr><th>Tipo / Nivel de Riesgo</th><td>${rec.tipoDebidaDiligencia || 'ordinaria'} · ${rec.riskLevel.toUpperCase()}</td></tr>
             <tr><th>Vigencia</th><td>${rec.expiresAt || 'N/D'}</td></tr>
             <tr><th>Beneficiarios Finales</th><td><ul>${ownersHtml}</ul></td></tr>
@@ -917,16 +922,22 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
                   if (ddFilter === 'Vigentes') return rec.status === 'APROBADO' && days > 30;
                   return true;
                 })
-                .map((rec) => (
+                .map((rec) => {
+                const livePartner = partners.find(
+                  (p) => p.id === (rec as any).entityId || (rec.entityName && p.name.toLowerCase() === rec.entityName.toLowerCase())
+                );
+                const liveName = livePartner?.name || rec.entityName;
+                const liveDoc = livePartner?.taxId || rec.entityDocument;
+                return (
                 <tr key={rec.id} className="hover:bg-[#161920]">
                   <td className="px-3 py-2.5 text-[#F8FAFC]">
                     <div className="font-semibold">
-                      {rec.entityName}{' '}
+                      {liveName}{' '}
                       <span className="ml-1 rounded bg-[#262B38] px-1.5 py-0.5 font-mono text-[10px] text-[#38BDF8]">
                         v{rec.version || 1}
                       </span>
                     </div>
-                    <div className="text-[11px] font-mono text-[#94A3B8]">{rec.entityDocument}</div>
+                    <div className="text-[11px] font-mono text-[#94A3B8]">{liveDoc}</div>
                   </td>
                   <td className="px-3 py-2.5 text-[#94A3B8]">
                     <div className="capitalize">{rec.tipoDebidaDiligencia || 'ordinaria'}</div>
@@ -1036,7 +1047,8 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
                     </div>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>
