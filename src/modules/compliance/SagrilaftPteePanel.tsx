@@ -1023,7 +1023,7 @@ export const SagrilaftPteePanel: React.FC<SagrilaftPteePanelProps> = ({ records 
                       >
                         Expediente PDF
                       </button>
-                      {canDeleteDd && rec.status !== 'APROBADO' && rec.status !== 'RECHAZADO' && rec.status !== 'HISTORICO' && (
+                      {canDeleteDd && (
                         <button
                           type="button"
                           onClick={() => setDeleteTarget(rec)}
