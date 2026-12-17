@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { subscribeGranularCollection } from '../../../core/services/bloqueB2Repositories';
+import { subscribeGranularCollection, saveGranularRecord } from '../../../core/services/bloqueB2Repositories';
 import { isSupplierTechHomologated } from '../../../core/services/complianceGateService';
 import { COLECCIONES_V3 } from '../../../core/services/spanishSchemaV3';
 import { useActiveCurrencies, useModuleCatalog } from '../../../core/services/moduleConfigService';
@@ -213,13 +213,22 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
   const [techExceptionApproved, setTechExceptionApproved] = useState(false);
   const [isOfficeExpense, setIsOfficeExpense] = useState(false);
   const [officeCostCenter, setOfficeCostCenter] = useState('OFICINA-ADMIN');
+  const [costCenters, setCostCenters] = useState<any[]>([]);
 
   useEffect(() => {
     if (!isOpen) return;
-    return subscribeGranularCollection<DueDiligenceRecord>(
+    const unsubDd = subscribeGranularCollection<DueDiligenceRecord>(
       COLECCIONES_V3.debidaDiligencia,
       (rows) => setDdRows(rows.filter((r: any) => !r.isDeleted))
     );
+    const unsubCc = subscribeGranularCollection<any>(
+      COLECCIONES_V3.centrosCostos,
+      (rows) => setCostCenters(rows.filter((r: any) => !r.isDeleted))
+    );
+    return () => {
+      unsubDd();
+      unsubCc();
+    };
   }, [isOpen]);
 
   const supplierComplianceGate = React.useMemo(() => {
@@ -533,6 +542,17 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
       weekOfYear: getIsoWeekOfYear(date),
     }, { dueDiligenceRecords });
 
+    if (isOfficeExpense) {
+      const matchedCc = costCenters.find((c) => c.code === officeCostCenter || c.name === officeCostCenter);
+      if (matchedCc) {
+        void saveGranularRecord(
+          COLECCIONES_V3.centrosCostos,
+          JSON.parse(JSON.stringify({ ...matchedCc, executedAmount: (matchedCc.executedAmount || 0) + totalAmountCOP })),
+          'Sistema',
+          'cost_center_po_executed'
+        );
+      }
+    }
     onClose();
   };
 

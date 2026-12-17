@@ -153,12 +153,33 @@ export const PoModalSupplierProjectSection: React.FC<Props> = ({
           </div>
         </div>
         {isOfficeExpense ? (
-          <CreatableSelect
-            options={areaOptions}
-            value={resolvedArea}
-            onChange={(val) => setOfficeCostCenter?.(val || 'Administración y Gerencia')}
-            placeholder="Seleccionar área / centro de costos..."
-          />
+          <>
+            <CreatableSelect
+              options={areaOptions}
+              value={resolvedArea}
+              onChange={(val) => setOfficeCostCenter?.(val || 'Administración y Gerencia')}
+              placeholder="Seleccionar área / centro de costos..."
+            />
+            {(() => {
+              const selectedArea = costCenters.find((c) => c.code === resolvedArea || c.name === resolvedArea);
+              if (!selectedArea) return null;
+              const avail = (selectedArea.monthlyBudget || 0) - (selectedArea.executedAmount || 0);
+              return (
+                <div className="mt-2 p-2.5 rounded-lg bg-[#1E222B] flex items-center justify-between">
+                  <div>
+                    <span className="text-[10px] text-[#94A3B8] uppercase font-bold block">Presupuesto Mensual</span>
+                    <span className="font-mono font-bold text-[#F8FAFC]">{formatCOP(selectedArea.monthlyBudget || 0)}</span>
+                  </div>
+                  <div className="text-right">
+                    <span className="text-[10px] text-[#94A3B8] uppercase font-bold block">Saldo Disponible del Área</span>
+                    <span className={`font-mono font-black ${avail < totalAmountCOP ? 'text-rose-500' : 'text-emerald-400'}`}>
+                      {formatCOP(avail)}
+                    </span>
+                  </div>
+                </div>
+              );
+            })()}
+          </>
         ) : (
           <CreatableSelect
           options={projects.map((p) => ({
