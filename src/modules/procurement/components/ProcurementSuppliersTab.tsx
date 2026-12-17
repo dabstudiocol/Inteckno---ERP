@@ -126,18 +126,40 @@ export const ProcurementSuppliersTab: React.FC<Props> = ({
             align: 'center',
             render: (s) => {
               const isFullyHomologated = s.isHomologatedLegal && s.isHomologatedTechnical;
+              const supports = (s as any).supports;
+              let expiringSoon = false;
+              if (supports) {
+                const nowMs = Date.now();
+                const in30Ms = nowMs + 30 * 86400000;
+                for (const doc of Object.values(supports) as any[]) {
+                  if (doc?.expiryDate) {
+                    const t = new Date(doc.expiryDate).getTime();
+                    if (t >= nowMs && t <= in30Ms) {
+                      expiringSoon = true;
+                      break;
+                    }
+                  }
+                }
+              }
               return (
-                <button
-                  onClick={() => onToggleHomologation(s)}
-                  title="Clic para alternar estado de homologación de calidad"
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold cursor-pointer transition-all hover:scale-105 ${
-                    isFullyHomologated
-                      ? 'bg-emerald-100 text-emerald-900  -emerald-200'
-                      : 'bg-rose-100 text-rose-900  -rose-200'
-                  }`}
-                >
-                  {isFullyHomologated ? '✓ Homologado 100%' : '⚠️ No Homologado'}
-                </button>
+                <div className="flex flex-col items-center gap-1">
+                  <button
+                    onClick={() => onToggleHomologation(s)}
+                    title="Clic para alternar estado de homologación de calidad"
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold cursor-pointer transition-all hover:scale-105 ${
+                      isFullyHomologated
+                        ? 'bg-emerald-100 text-emerald-900  -emerald-200'
+                        : 'bg-rose-100 text-rose-900  -rose-200'
+                    }`}
+                  >
+                    {isFullyHomologated ? '✓ Homologado 100%' : '⚠️ No Homologado'}
+                  </button>
+                  {expiringSoon && (
+                    <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[9px] font-bold">
+                      Por vencer (&lt; 30d)
+                    </span>
+                  )}
+                </div>
               );
             },
           },

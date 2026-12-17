@@ -102,7 +102,8 @@ export const PayablesRegisterPaymentModal: React.FC<Props> = ({
     const supplier = partners.find((p) => p.id === payingPo.supplierId || p.name === payingPo.supplierName);
     const doc = (supplier?.taxId || supplier?.nit || '').trim();
     if (doc && ddRecords.length > 0) {
-      const check = verificarCumplimientoTercero(doc, ddRecords);
+      const supplierObj = partners.find((p) => p.taxId === doc);
+      const check = verificarCumplimientoTercero(doc, ddRecords, supplierObj);
       if (!check.permitido && check.estado !== 'Sin Expediente') {
         const isAdmin = currentUser?.role === 'admin_sistemas' || currentUser?.role === 'gerente_general';
         if (!isAdmin) {

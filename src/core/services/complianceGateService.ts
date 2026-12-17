@@ -77,8 +77,36 @@ function isColombianHoliday(d: Date): boolean {
 
 export function verificarCumplimientoTercero(
   nit: string,
-  records: DueDiligenceRecord[]
+  records: DueDiligenceRecord[],
+  supplier?: any
 ): { permitido: boolean; estado: string; motivo?: string; diasRestantes?: number } {
+  if (supplier?.homologationStatus === 'PROSPECTO') {
+    return {
+      permitido: false,
+      estado: 'PROSPECTO',
+      motivo: 'Proveedor en estado Prospecto: debe homologarse antes de operar.',
+    };
+  }
+  const supports = supplier?.supports;
+  if (supports) {
+    const today = new Date().toISOString().slice(0, 10);
+    const labels: Record<string, string> = {
+      rut: 'RUT',
+      camaraComercio: 'Cámara de Comercio',
+      certBancaria: 'Certificación Bancaria',
+      sgsstIso: 'SG-SST / ISO',
+    };
+    for (const [k, label] of Object.entries(labels)) {
+      const exp = supports[k]?.expiryDate;
+      if (exp && exp < today) {
+        return {
+          permitido: false,
+          estado: 'SOPORTE_VENCIDO',
+          motivo: `Soporte vencido: ${label} (${exp}).`,
+        };
+      }
+    }
+  }
   const norm = (nit || '').trim().toLowerCase();
   if (!norm) {
     return { permitido: false, estado: 'Sin Expediente', motivo: 'NIT / Documento del tercero no especificado.' };
