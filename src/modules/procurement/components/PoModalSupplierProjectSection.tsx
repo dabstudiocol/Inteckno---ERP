@@ -54,7 +54,7 @@ export const PoModalSupplierProjectSection: React.FC<Props> = ({
   useEffect(() => {
     return subscribeGranularCollection<CostCenterAreaRecord>(
       COLECCIONES_V3.centrosCostos,
-      (rows) => setCostCenters(rows.filter((r) => !r.isDeleted && r.active !== false))
+      (rows) => setCostCenters(rows.filter((r) => !r.isDeleted && r.active !== false && r.costCenterType !== 'proyecto'))
     );
   }, []);
   const areaOptions = costCenters.map((c) => ({ id: c.code, name: `${c.code} — ${c.name}` }));
