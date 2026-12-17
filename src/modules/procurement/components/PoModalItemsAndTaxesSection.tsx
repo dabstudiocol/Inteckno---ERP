@@ -90,11 +90,11 @@ export const PoModalItemsAndTaxesSection: React.FC<Props> = ({
       <div className="w-full overflow-x-auto rounded-xl  ">
         <table className="table-fixed w-full text-left">
           <colgroup>
-            <col style={{ width: '28%' }} />
-            <col style={{ width: '12%' }} />
-            <col style={{ width: '110px' }} />
-            <col style={{ width: '85px' }} />
-            <col style={{ width: '100px' }} />
+            <col style={{ width: '26%' }} />
+            <col style={{ width: '11%' }} />
+            <col style={{ width: '145px' }} />
+            <col style={{ width: '90px' }} />
+            <col style={{ width: '135px' }} />
             <col style={{ width: '14%' }} />
             <col style={{ width: '13%' }} />
             <col style={{ width: '56px' }} />
