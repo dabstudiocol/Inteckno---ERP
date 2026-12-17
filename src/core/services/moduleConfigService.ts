@@ -214,6 +214,19 @@ export const DEFAULT_MODULE_CONFIGS: Record<string, ModuleConfigGroup> = {
           { id: 'ba-2', name: 'Cuenta de Ahorros', isActive: true },
         ],
       },
+      locations: {
+        key: 'locations',
+        title: 'Sedes / Ubicaciones',
+        description: 'Sedes físicas, frentes de obra y ubicaciones operativas para Centros de Costos.',
+        hasCode: false,
+        items: [
+          { id: 'loc-1', name: 'Oficina Principal', isActive: true },
+          { id: 'loc-2', name: 'Taller de Producción', isActive: true },
+          { id: 'loc-3', name: 'Frente de Obra', isActive: true },
+          { id: 'loc-4', name: 'Bodega / Almacén Central', isActive: true },
+          { id: 'loc-5', name: 'En Tránsito / Logística', isActive: true },
+        ],
+      },
       unitsOfMeasure: {
         key: 'unitsOfMeasure',
         title: 'Unidades de Medida (OC)',

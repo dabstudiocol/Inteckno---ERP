@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Building2, Eye, Plus, Pencil, Trash2, X } from 'lucide-react';
 import { useErp } from '../../../core/storage/erpStore';
 import { subscribeGranularCollection, saveGranularRecord, softDeleteGranularDoc } from '../../../core/services/bloqueB2Repositories';
+import { useModuleCatalog } from '../../../core/services/moduleConfigService';
 import { COLECCIONES_V3 } from '../../../core/services/spanishSchemaV3';
 import { CreatableSelect } from '../../../components/common/CreatableSelect';
 import { ConfirmDeleteModal } from '../../../components/common/ConfirmDeleteModal';
@@ -21,6 +22,7 @@ const TYPE_PREFIX: Record<string, string> = {
 
 export const CostCentersTab: React.FC = () => {
   const { employees, projects, purchaseOrders, currentUser, notify } = useErp();
+  const locationCatalogOptions = useModuleCatalog('compras', 'locations');
   const [costCenters, setCostCenters] = useState<CostCenterAreaRecord[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'general' | 'contabilidad'>('general');
@@ -40,7 +42,7 @@ export const CostCentersTab: React.FC = () => {
   const [leaderId, setLeaderId] = useState('');
   const [active, setActive] = useState(true);
 
-  const [niifClass, setNiifClass] = useState<'clase_1' | 'clase_4' | 'clase_5' | 'clase_6' | 'clase_7'>('clase_5');
+  const [niifClass, setNiifClass] = useState<'clase_1' | 'clase_2' | 'clase_3' | 'clase_4' | 'clase_5' | 'clase_6' | 'clase_7' | 'clase_8' | 'clase_9'>('clase_5');
   const [pucAccount, setPucAccount] = useState('519530 - Útiles, Papelería y Fotocopias');
   const [budgetMode, setBudgetMode] = useState<'mensual' | 'trimestral' | 'anual' | 'bolsa_total'>('mensual');
   const [budgetBase, setBudgetBase] = useState<'subtotal' | 'total_iva'>('subtotal');
@@ -225,6 +227,14 @@ export const CostCentersTab: React.FC = () => {
       { value: '152805 - Equipo de Cómputo y Comunicaciones', label: '152805 - Equipo de Cómputo y Comunicaciones' },
       { value: '154005 - Flota y Equipo de Transporte', label: '154005 - Flota y Equipo de Transporte' },
     ],
+    clase_2: [
+      { value: '220505 - Proveedores Nacionales', label: '220505 - Proveedores Nacionales' },
+      { value: '233595 - Costos y Gastos por Pagar', label: '233595 - Costos y Gastos por Pagar' },
+    ],
+    clase_3: [
+      { value: '310505 - Capital Suscrito y Pagado', label: '310505 - Capital Suscrito y Pagado' },
+      { value: '330505 - Reservas Obligatorias', label: '330505 - Reservas Obligatorias' },
+    ],
     clase_4: [
       { value: '413505 - Ingresos Operacionales / Contratos', label: '413505 - Ingresos Operacionales / Contratos' },
       { value: '429505 - Otros Ingresos Diversos', label: '429505 - Otros Ingresos Diversos' },
@@ -241,6 +251,14 @@ export const CostCentersTab: React.FC = () => {
     clase_7: [
       { value: '730505 - Costos Indirectos de Operación', label: '730505 - Costos Indirectos de Operación' },
       { value: '734505 - Mantenimiento y Reparaciones', label: '734505 - Mantenimiento y Reparaciones' },
+    ],
+    clase_8: [
+      { value: '811505 - Bienes y Valores en Custodia', label: '811505 - Bienes y Valores en Custodia' },
+      { value: '839505 - Otras Cuentas de Orden Deudoras', label: '839505 - Otras Cuentas de Orden Deudoras' },
+    ],
+    clase_9: [
+      { value: '911505 - Contratos de Garantía / Pólizas', label: '911505 - Contratos de Garantía / Pólizas' },
+      { value: '939505 - Otras Cuentas de Orden Acreedoras', label: '939505 - Otras Cuentas de Orden Acreedoras' },
     ],
   };
   const pucOptions = PUC_BY_CLASS[niifClass] || PUC_BY_CLASS.clase_5;
@@ -433,13 +451,17 @@ export const CostCentersTab: React.FC = () => {
                   <div>
                     <label className="block font-bold text-[#94A3B8] mb-1">Sede / Ubicación</label>
                     <CreatableSelect
-                      options={[
-                        { value: 'Oficina Principal', label: 'Oficina Principal' },
-                        { value: 'Taller de Producción', label: 'Taller de Producción' },
-                        { value: 'Frente de Obra', label: 'Frente de Obra' },
-                        { value: 'Bodega / Almacén Central', label: 'Bodega / Almacén Central' },
-                        { value: 'En Tránsito / Logística', label: 'En Tránsito / Logística' },
-                      ]}
+                      options={
+                        locationCatalogOptions.length > 0
+                          ? locationCatalogOptions.map((o) => ({ value: o.name, label: o.name }))
+                          : [
+                              { value: 'Oficina Principal', label: 'Oficina Principal' },
+                              { value: 'Taller de Producción', label: 'Taller de Producción' },
+                              { value: 'Frente de Obra', label: 'Frente de Obra' },
+                              { value: 'Bodega / Almacén Central', label: 'Bodega / Almacén Central' },
+                              { value: 'En Tránsito / Logística', label: 'En Tránsito / Logística' },
+                            ]
+                      }
                       value={location}
                       onChange={(val) => setLocation(val || 'Oficina Principal')}
                       placeholder="Seleccionar sede..."
@@ -507,11 +529,15 @@ export const CostCentersTab: React.FC = () => {
                     <label className="block font-bold text-[#94A3B8] mb-1">Clasificación NIIF</label>
                     <CreatableSelect
                       options={[
-                        { value: 'clase_1', label: 'Clase 1 - Activos / CapEx' },
+                        { value: 'clase_1', label: 'Clase 1 - Activos' },
+                        { value: 'clase_2', label: 'Clase 2 - Pasivos' },
+                        { value: 'clase_3', label: 'Clase 3 - Patrimonio' },
                         { value: 'clase_4', label: 'Clase 4 - Ingresos' },
-                        { value: 'clase_5', label: 'Clase 5 - Gastos Operacionales' },
-                        { value: 'clase_6', label: 'Clase 6 - Costo de Ventas' },
-                        { value: 'clase_7', label: 'Clase 7 - Costos de Producción / Obra' },
+                        { value: 'clase_5', label: 'Clase 5 - Gastos' },
+                        { value: 'clase_6', label: 'Clase 6 - Costos de Ventas' },
+                        { value: 'clase_7', label: 'Clase 7 - Costos de Producción o de Operación' },
+                        { value: 'clase_8', label: 'Clase 8 - Cuentas de Orden Deudoras' },
+                        { value: 'clase_9', label: 'Clase 9 - Cuentas de Orden Acreedoras' },
                       ]}
                       value={niifClass}
                       onChange={(val) => {
