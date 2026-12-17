@@ -89,6 +89,9 @@ export const NewSupplierModal: React.FC<Props> = ({
   isEditing = false,
 }) => {
   const { notify, currentUser } = useErp();
+  const role = String(currentUser?.role || '').toLowerCase();
+  const canApproveLegal = ['admin_sistemas', 'gerente_general', 'oficial_cumplimiento', 'compras', 'administrativo'].includes(role);
+  const canApproveTech = ['admin_sistemas', 'gerente_general', 'director_proyecto', 'ingenieria'].includes(role);
   const [activeTab, setActiveTab] = useState<TabKey>('general');
   const [uploadingKey, setUploadingKey] = useState<string | null>(null);
 
@@ -506,9 +509,10 @@ export const NewSupplierModal: React.FC<Props> = ({
           {activeTab === 'hseq' && (
             <div className="bg-[#161920] rounded-xl p-4 space-y-3">
               <div className="bg-[#1E222B] rounded-xl p-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <label className="flex items-center gap-2.5 cursor-pointer select-none">
+                <label className={`flex items-center gap-2.5 select-none ${canApproveLegal ? 'cursor-pointer' : 'opacity-60 cursor-not-allowed'}`}>
                   <input
                     type="checkbox"
+                    disabled={!canApproveLegal}
                     checked={Boolean(supplierForm.legalApproved ?? supplierForm.isHomologatedLegal)}
                     onChange={(e) => {
                       const checked = e.target.checked;
@@ -530,9 +534,10 @@ export const NewSupplierModal: React.FC<Props> = ({
                   </div>
                 </label>
 
-                <label className="flex items-center gap-2.5 cursor-pointer select-none">
+                <label className={`flex items-center gap-2.5 select-none ${canApproveTech ? 'cursor-pointer' : 'opacity-60 cursor-not-allowed'}`}>
                   <input
                     type="checkbox"
+                    disabled={!canApproveTech}
                     checked={Boolean(supplierForm.technicalApproved ?? supplierForm.isHomologatedTechnical)}
                     onChange={(e) => {
                       const checked = e.target.checked;

@@ -150,6 +150,30 @@ export const ProcurementSuppliersTab: React.FC<Props> = ({
         </button>
       </div>
 
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div className="bg-[#161920] rounded-xl p-4">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">Total Proveedores</div>
+          <div className="text-2xl font-black text-[#F8FAFC] mt-1">{suppliers.length}</div>
+        </div>
+        <div className="bg-[#161920] rounded-xl p-4">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">% Homologados</div>
+          <div className="text-2xl font-black text-emerald-400 mt-1">
+            {suppliers.length === 0
+              ? '0%'
+              : `${Math.round(
+                  (suppliers.filter((s) => s.isHomologatedLegal && s.isHomologatedTechnical).length / suppliers.length) *
+                    100
+                )}%`}
+          </div>
+        </div>
+        <div className="bg-[#161920] rounded-xl p-4">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">Alertas de Vencimiento</div>
+          <div className="text-2xl font-black text-amber-400 mt-1">
+            {suppliers.filter((s) => hasExpiringSupport(s)).length}
+          </div>
+        </div>
+      </div>
+
       <div className="flex flex-wrap items-center justify-between gap-2 bg-[#161920] rounded-xl p-2.5">
         <div className="relative flex-1 min-w-[220px]">
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#94A3B8]" />
