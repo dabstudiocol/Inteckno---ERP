@@ -72,6 +72,8 @@ export const PurchaseOrderDetailDrawer: React.FC<Props> = ({
   // Estado local para factura fiscal y 3-way match
   const [fiscalInvoiceNum, setFiscalInvoiceNum] = useState<string>(po.fiscalInvoiceNumber || '');
   const [fiscalInvoiceNit, setFiscalInvoiceNit] = useState<string>(po.fiscalInvoiceNit || supplier?.taxId || '');
+  const [fiscalInvoiceDate, setFiscalInvoiceDate] = useState<string>((po as any).fiscalInvoiceDate || '');
+  const [invoicedQty, setInvoicedQty] = useState<number>(Number((po as any).invoicedQty || 0));
 
   // Estado local para no conformidad / nota de devolución
   const [nonConformingQty, setNonConformingQty] = useState<number>(po.nonConformingReceivedQty || 0);
@@ -138,6 +140,14 @@ export const PurchaseOrderDetailDrawer: React.FC<Props> = ({
   };
 
   const handleAuthorizeThreeWayMatch = () => {
+    if (invoicedQty > totalConformingQty) {
+      notify(
+        'urgent',
+        'Desviación en Cruce de 3 Vías',
+        `La cantidad facturada (${invoicedQty}) supera la cantidad recibida conforme (${totalConformingQty}).`
+      );
+      return;
+    }
     if (!isMatchOk) {
       notify('urgent', 'Cruce de 3 Vías', 'No se cumplen los requisitos: Se requiere factura fiscal, material recibido y certificado técnico.');
       return;
@@ -150,6 +160,7 @@ export const PurchaseOrderDetailDrawer: React.FC<Props> = ({
       paymentStatus: 'authorized_for_payment',
       fiscalInvoiceNumber: fiscalInvoiceNum,
       fiscalInvoiceNit: fiscalInvoiceNit,
+      ...({ fiscalInvoiceDate, invoicedQty } as any),
     });
   };
 
@@ -582,6 +593,10 @@ export const PurchaseOrderDetailDrawer: React.FC<Props> = ({
               setFiscalInvoiceNum={setFiscalInvoiceNum}
               fiscalInvoiceNit={fiscalInvoiceNit}
               setFiscalInvoiceNit={setFiscalInvoiceNit}
+              fiscalInvoiceDate={fiscalInvoiceDate}
+              setFiscalInvoiceDate={setFiscalInvoiceDate}
+              invoicedQty={invoicedQty}
+              setInvoicedQty={setInvoicedQty}
               totalOrderedQty={totalOrderedQty}
               totalConformingQty={totalConformingQty}
               onUpdatePo={onUpdatePo}

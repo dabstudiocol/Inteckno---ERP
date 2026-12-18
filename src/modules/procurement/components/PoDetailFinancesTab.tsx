@@ -14,6 +14,10 @@ interface Props {
   setFiscalInvoiceNum: (val: string) => void;
   fiscalInvoiceNit: string;
   setFiscalInvoiceNit: (val: string) => void;
+  fiscalInvoiceDate: string;
+  setFiscalInvoiceDate: (val: string) => void;
+  invoicedQty: number;
+  setInvoicedQty: (val: number) => void;
   totalOrderedQty: number;
   totalConformingQty: number;
   onUpdatePo: (updatedFields: Partial<PurchaseOrder>) => void;
@@ -31,6 +35,10 @@ export const PoDetailFinancesTab: React.FC<Props> = ({
   setFiscalInvoiceNum,
   fiscalInvoiceNit,
   setFiscalInvoiceNit,
+  fiscalInvoiceDate,
+  setFiscalInvoiceDate,
+  invoicedQty,
+  setInvoicedQty,
   totalOrderedQty,
   totalConformingQty,
   onUpdatePo,
@@ -228,6 +236,40 @@ export const PoDetailFinancesTab: React.FC<Props> = ({
             value={fiscalInvoiceNit}
             onChange={(e) => setFiscalInvoiceNit(e.target.value)}
             className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white font-mono"
+          />
+        </div>
+        <div>
+          <label className="block text-slate-700 font-bold mb-1">Fecha de Factura Fiscal</label>
+          <input
+            type="date"
+            value={fiscalInvoiceDate}
+            onChange={(e) => {
+              const val = e.target.value;
+              setFiscalInvoiceDate(val);
+              if (val) {
+                const termText = String((po as any).paymentTermType || po.paymentTerms || '').toLowerCase();
+                const match = termText.match(/(\d+)/);
+                const days = termText.includes('contado') ? 0 : match ? Number(match[1]) : 0;
+                const d = new Date(`${val}T00:00:00`);
+                if (!Number.isNaN(d.getTime())) {
+                  d.setDate(d.getDate() + days);
+                  const dueDate = d.toISOString().split('T')[0];
+                  onUpdatePo({ paymentDueDate: dueDate, ...( { fiscalInvoiceDate: val } as any ) });
+                }
+              }
+            }}
+            className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white font-mono"
+          />
+        </div>
+        <div>
+          <label className="block text-slate-700 font-bold mb-1">Cantidad Facturada</label>
+          <input
+            type="number"
+            min={0}
+            value={invoicedQty || ''}
+            onChange={(e) => setInvoicedQty(Number(e.target.value) || 0)}
+            placeholder="0"
+            className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white font-mono font-bold"
           />
         </div>
       </div>
