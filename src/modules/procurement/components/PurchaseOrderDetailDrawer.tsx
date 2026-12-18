@@ -130,6 +130,15 @@ export const PurchaseOrderDetailDrawer: React.FC<Props> = ({
     e.preventDefault();
     if (!amendmentReason.trim() || !amendmentChanges.trim()) return;
 
+    for (let i = 0; i < po.items.length; i++) {
+      const minRec = po.items[i]?.receivedQty || 0;
+      const editedQty = Number(amendItems[i]?.qty || 0);
+      if (editedQty < minRec) {
+        notify('urgent', 'Cantidad Inválida', `La cantidad de "${po.items[i].name}" no puede ser menor a lo ya recibido (${minRec}).`);
+        return;
+      }
+    }
+
     const currentAmendments = po.amendments || [];
     const revLabel = `Rev. ${currentAmendments.length + 1}`;
     const updatedItems = po.items.map((it, idx) => {
@@ -519,7 +528,7 @@ export const PurchaseOrderDetailDrawer: React.FC<Props> = ({
                               <td className="p-1.5">
                                 <input
                                   type="number"
-                                  min={1}
+                                  min={po.items[idx]?.receivedQty || 1}
                                   value={ait.qty || ''}
                                   onChange={(e) => {
                                     const next = [...amendItems];

@@ -80,16 +80,6 @@ export const PoDetailReceiptsTab: React.FC<Props> = ({
             : `Pendientes por ingresar: ${Math.max(0, totalOrderedQty - totalReceivedQty)} unid. Realiza el conteo y verificación de remisión.`}
         </p>
       </div>
-      {po.status !== 'received' && (
-        <button
-          type="button"
-          onClick={onReceiveInWarehouse}
-          className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs transition-transform active:scale-95 cursor-pointer flex items-center gap-1.5 shrink-0 self-start sm:self-auto"
-        >
-          <Package size={14} />
-          <span>Recibir en Almacén</span>
-        </button>
-      )}
     </div>
 
     {/* ACTA DE ENTRADA PARCIAL (EA) */}
