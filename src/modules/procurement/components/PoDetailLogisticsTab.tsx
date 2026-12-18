@@ -89,19 +89,8 @@ export const PoDetailLogisticsTab: React.FC<Props> = ({
     </div>
 
     <div className="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-3 text-xs">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="font-bold text-slate-900 flex items-center gap-1.5">
-          <ShieldCheck size={16} className="text-emerald-700" /> Certificado de Calidad del Fabricante (Mill Test)
-        </div>
-        <button
-          type="button"
-          onClick={() => {
-            window.dispatchEvent(new CustomEvent('inteckno:notify-engineering-cert', { detail: { certNumber, certUrl } }));
-          }}
-          className="px-3 py-1.5 rounded-lg bg-[#003650] hover:bg-[#00283c] text-white font-bold text-[11px] cursor-pointer transition-colors"
-        >
-          Notificar a Ingeniería para Validación de Certificado
-        </button>
+      <div className="font-bold text-slate-900 flex items-center gap-1.5">
+        <ShieldCheck size={16} className="text-emerald-700" /> Certificado de Calidad del Fabricante (Mill Test)
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -143,11 +132,30 @@ export const PoDetailLogisticsTab: React.FC<Props> = ({
               onChange={(e) => setCertUrl(e.target.value)}
               className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white"
             />
+            {certUrl && (certUrl.startsWith('http://') || certUrl.startsWith('https://')) && (
+              <a
+                href={certUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-[11px] font-bold text-[#00668F] underline"
+              >
+                <ExternalLink size={12} /> Ver Certificado Guardado
+              </a>
+            )}
           </div>
         </div>
       </div>
 
-      <div className="flex justify-end pt-1">
+      <div className="flex flex-wrap justify-end gap-2 pt-1">
+        <button
+          type="button"
+          onClick={() => {
+            window.dispatchEvent(new CustomEvent('inteckno:notify-engineering-cert', { detail: { certNumber, certUrl } }));
+          }}
+          className="px-3.5 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold cursor-pointer transition-colors"
+        >
+          Notificar a Ingeniería para Validación de Certificado
+        </button>
         <button
           type="button"
           onClick={onSaveLogistics}
