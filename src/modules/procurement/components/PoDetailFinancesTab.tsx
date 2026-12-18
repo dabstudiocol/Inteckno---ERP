@@ -20,6 +20,7 @@ interface Props {
   setInvoicedQty: (val: number) => void;
   totalOrderedQty: number;
   totalConformingQty: number;
+  computedTotalCOP?: number;
   onUpdatePo: (updatedFields: Partial<PurchaseOrder>) => void;
   onSaveAdvancePayment: () => void;
   onAuthorizeThreeWayMatch: () => void;
@@ -41,6 +42,7 @@ export const PoDetailFinancesTab: React.FC<Props> = ({
   setInvoicedQty,
   totalOrderedQty,
   totalConformingQty,
+  computedTotalCOP,
   onUpdatePo,
   onSaveAdvancePayment,
   onAuthorizeThreeWayMatch,
@@ -82,7 +84,7 @@ export const PoDetailFinancesTab: React.FC<Props> = ({
         </div>
         <div>
           <label className="block text-slate-600 font-medium mb-1">Valor Total OC</label>
-          <span className="font-black font-mono text-slate-900 block">{formatCOP(po.totalAmountCOP || 0)}</span>
+          <span className="font-black font-mono text-slate-900 block">{formatCOP(computedTotalCOP || po.totalAmountCOP || 0)}</span>
         </div>
         <div>
           <label className="block text-slate-600 font-medium mb-1">Saldo por Pagar</label>

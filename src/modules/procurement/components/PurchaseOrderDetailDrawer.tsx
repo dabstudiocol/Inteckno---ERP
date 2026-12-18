@@ -81,10 +81,27 @@ export const PurchaseOrderDetailDrawer: React.FC<Props> = ({
   const [showReturnNoteModal, setShowReturnNoteModal] = useState(false);
 
   // Estado local para logística
-  const [carrier, setCarrier] = useState<string>((po as any).carrier || po.carrierName || (po as any).transportCompany || '');
+  const [carrier, setCarrier] = useState<string>((po as any).carrier || po.carrierName || (po as any).transportCompany || 'Envía Colvanes');
   useEffect(() => {
-    setCarrier((po as any).carrier || po.carrierName || (po as any).transportCompany || '');
+    setCarrier((po as any).carrier || po.carrierName || (po as any).transportCompany || 'Envía Colvanes');
   }, [po.id, (po as any).carrier, po.carrierName]);
+
+  const computedTotalCOP = (() => {
+    const subtotalBruto = po.items.reduce(
+      (acc, it) => acc + Number((it as any).subtotalCOP || (it.unitPriceCOP || 0) * (it.orderedQty || it.qty || 0)),
+      0
+    );
+    const discountCOP = Number((po as any).discountAmount || 0);
+    const retentionCOP = Number((po as any).retentionAmount || 0);
+    const hasIvaFlag = (po as any).hasIva !== false;
+    const ivaRateVal = Number((po as any).ivaRate ?? 19);
+    const ivaCOP = po.items.reduce((acc, it) => {
+      const lineSub = Number((it as any).subtotalCOP || (it.unitPriceCOP || 0) * (it.orderedQty || it.qty || 0));
+      const rate = (it as any).ivaRate !== undefined ? Number((it as any).ivaRate) : hasIvaFlag ? ivaRateVal : 0;
+      return acc + (lineSub * rate) / 100;
+    }, 0);
+    return Math.round(subtotalBruto - discountCOP + ivaCOP - retentionCOP);
+  })();
   const [tracking, setTracking] = useState<string>(po.trackingNumber || '');
   const [certNumber, setCertNumber] = useState<string>(po.qualityCertificateNumber || '');
   const [certUrl, setCertUrl] = useState<string>(po.qualityCertificateUrl || '');
@@ -255,7 +272,7 @@ export const PurchaseOrderDetailDrawer: React.FC<Props> = ({
               {po.supplierName}
             </h2>
             <p className="text-xs text-slate-300 mt-0.5">
-              Emisión: {po.date} • Moneda: {po.currency} • Total COP: {formatCOP(Math.round(po.totalAmountCOP || 0))}
+              Emisión: {po.date} • Moneda: {po.currency} • Total COP: {formatCOP(computedTotalCOP || po.totalAmountCOP || 0)}
             </p>
           </div>
 
@@ -599,6 +616,7 @@ export const PurchaseOrderDetailDrawer: React.FC<Props> = ({
               setInvoicedQty={setInvoicedQty}
               totalOrderedQty={totalOrderedQty}
               totalConformingQty={totalConformingQty}
+              computedTotalCOP={computedTotalCOP}
               onUpdatePo={onUpdatePo}
               onSaveAdvancePayment={handleSaveAdvancePayment}
               onAuthorizeThreeWayMatch={handleAuthorizeThreeWayMatch}
