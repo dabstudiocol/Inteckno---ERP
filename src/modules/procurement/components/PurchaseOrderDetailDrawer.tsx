@@ -28,6 +28,7 @@ import type { DueDiligenceRecord } from '../../../types/compliance';
 import { subscribeComplianceDueDiligenceShared } from '../../../core/storage/slices/cloudGranularSync';
 import { useErp } from '../../../core/storage/erpStore';
 import { formatCOP, formatUSD } from '../../../core/services/trmService';
+import { openPurchaseOrderSupplierPdf } from '../../../core/services/purchaseOrderPdfService';
 import { PoDetailFinancesTab } from './PoDetailFinancesTab';
 import { PoDetailLogisticsTab } from './PoDetailLogisticsTab';
 import { PoDetailReceiptsTab } from './PoDetailReceiptsTab';
@@ -78,10 +79,10 @@ export const PurchaseOrderDetailDrawer: React.FC<Props> = ({
   const [showReturnNoteModal, setShowReturnNoteModal] = useState(false);
 
   // Estado local para logística
-  const [carrier, setCarrier] = useState<string>(po.carrierName || (po as any).transportCompany || '');
+  const [carrier, setCarrier] = useState<string>((po as any).carrier || po.carrierName || (po as any).transportCompany || '');
   useEffect(() => {
-    setCarrier(po.carrierName || (po as any).transportCompany || '');
-  }, [po.id, po.carrierName]);
+    setCarrier((po as any).carrier || po.carrierName || (po as any).transportCompany || '');
+  }, [po.id, (po as any).carrier, po.carrierName]);
   const [tracking, setTracking] = useState<string>(po.trackingNumber || '');
   const [certNumber, setCertNumber] = useState<string>(po.qualityCertificateNumber || '');
   const [certUrl, setCertUrl] = useState<string>(po.qualityCertificateUrl || '');
@@ -155,6 +156,7 @@ export const PurchaseOrderDetailDrawer: React.FC<Props> = ({
   const handleSaveLogistics = () => {
     onUpdatePo({
       carrierName: carrier,
+      ...(carrier ? ({ carrier } as any) : {}),
       trackingNumber: tracking,
       trackingUrl: tracking ? `https://rastreo.coordinadora.com/tracking?guia=${tracking}` : '',
       qualityCertificateNumber: certNumber,
@@ -506,9 +508,17 @@ export const PurchaseOrderDetailDrawer: React.FC<Props> = ({
                 const retentionCOP = Number((po as any).retentionAmount || 0);
                 const hasIvaFlag = (po as any).hasIva !== false;
                 const ivaRateVal = Number((po as any).ivaRate ?? 19);
-                const ivaCOP = hasIvaFlag
-                  ? Math.max(0, Math.round((po.totalAmountCOP || 0) - (subtotalBruto - discountCOP - retentionCOP)))
-                  : 0;
+                const ivaCOP = po.items.reduce((acc, it) => {
+                  const lineSub = Number((it as any).subtotalCOP || (it.unitPriceCOP || 0) * (it.orderedQty || it.qty || 0));
+                  const rate =
+                    (it as any).ivaRate !== undefined
+                      ? Number((it as any).ivaRate)
+                      : hasIvaFlag
+                      ? ivaRateVal
+                      : 0;
+                  return acc + (lineSub * rate) / 100;
+                }, 0);
+                const computedTotalCOP = Math.round(subtotalBruto - discountCOP + ivaCOP - retentionCOP);
                 return (
                   <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5 text-xs">
                     <div className="flex justify-between text-slate-600">
@@ -533,7 +543,7 @@ export const PurchaseOrderDetailDrawer: React.FC<Props> = ({
                     )}
                     <div className="pt-2 border-t border-slate-200 flex justify-between text-sm font-bold text-[#003650]">
                       <span>Total Oficial OC</span>
-                      <span className="font-mono">{formatCOP(po.totalAmountCOP || 0)}</span>
+                      <span className="font-mono">{formatCOP(computedTotalCOP || po.totalAmountCOP || 0)}</span>
                     </div>
                   </div>
                 );
@@ -659,48 +669,7 @@ export const PurchaseOrderDetailDrawer: React.FC<Props> = ({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => {
-                const win = window.open('', '_blank', 'width=960,height=780');
-                if (!win) return;
-                const rowsHtml = po.items
-                  .map(
-                    (it, idx) => `<tr>
-                      <td style="padding:6px;border:1px solid #cbd5e1;text-align:center;">${idx + 1}</td>
-                      <td style="padding:6px;border:1px solid #cbd5e1;">${it.sku || '—'}</td>
-                      <td style="padding:6px;border:1px solid #cbd5e1;">${it.name}</td>
-                      <td style="padding:6px;border:1px solid #cbd5e1;text-align:center;">${it.orderedQty || it.qty} ${(it as any).unit || 'und'}</td>
-                      <td style="padding:6px;border:1px solid #cbd5e1;text-align:right;">${formatCOP(it.unitPriceCOP || 0)}</td>
-                      <td style="padding:6px;border:1px solid #cbd5e1;text-align:right;">${formatCOP((it.unitPriceCOP || 0) * (it.orderedQty || it.qty || 0))}</td>
-                    </tr>`
-                  )
-                  .join('');
-                win.document.write(`<html><head><title>OC ${po.orderNumber} - INTECKNO S.A.S.</title></head>
-                  <body style="font-family:Arial,sans-serif;padding:28px;color:#0f172a;font-size:12px;">
-                    <div style="display:flex;justify-content:space-between;border-bottom:3px solid #0B1E38;padding-bottom:12px;margin-bottom:16px;">
-                      <div><h2 style="margin:0;color:#0B1E38;">INTECKNO S.A.S.</h2><p style="margin:2px 0;color:#475569;">Sistemas de Transporte por Cable & END</p></div>
-                      <div style="text-align:right;"><h3 style="margin:0;color:#0284C7;">ORDEN DE COMPRA ${po.orderNumber}</h3><p style="margin:2px 0;">Fecha: ${po.date}</p></div>
-                    </div>
-                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;background:#f8fafc;padding:10px;border:1px solid #e2e8f0;">
-                      <div><strong>Proveedor:</strong> ${po.supplierName}<br/><strong>NIT:</strong> ${(po as any).supplierTaxId || '—'}<br/><strong>Forma de Pago:</strong> ${po.paymentTerms || 'Contado'}</div>
-                      <div><strong>Proyecto / Centro Costos:</strong> ${po.projectCode || 'OFICINA-ADMIN'}<br/><strong>Transportadora:</strong> ${carrier || '—'}<br/><strong>Dirección Entrega:</strong> ${(po as any).deliveryAddress || '—'}</div>
-                    </div>
-                    <table style="width:100%;border-collapse:collapse;margin-bottom:16px;">
-                      <thead><tr style="background:#0B1E38;color:#fff;">
-                        <th style="padding:6px;border:1px solid #0B1E38;">#</th><th style="padding:6px;border:1px solid #0B1E38;">Ref/SKU</th><th style="padding:6px;border:1px solid #0B1E38;">Descripción</th><th style="padding:6px;border:1px solid #0B1E38;">Cant.</th><th style="padding:6px;border:1px solid #0B1E38;">Valor Unit.</th><th style="padding:6px;border:1px solid #0B1E38;">Subtotal</th>
-                      </tr></thead>
-                      <tbody>${rowsHtml}</tbody>
-                    </table>
-                    <div style="text-align:right;font-size:14px;font-weight:bold;color:#0B1E38;margin-bottom:28px;">
-                      Total Oficial OC: ${formatCOP(po.totalAmountCOP || 0)}
-                    </div>
-                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:32px;margin-top:40px;text-align:center;">
-                      <div style="border-top:1px solid #64748b;padding-top:6px;">Elaborado por Compras</div>
-                      <div style="border-top:1px solid #64748b;padding-top:6px;">Aprobado Gerencia / Autorizado</div>
-                    </div>
-                    <script>window.print();</script>
-                  </body></html>`);
-                win.document.close();
-              }}
+              onClick={() => openPurchaseOrderSupplierPdf(po, { nit: supplier?.taxId, address: supplier?.address })}
               className="px-4 py-2 rounded-xl bg-[#003650] hover:bg-[#00283c] text-white text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5"
             >
               <Printer size={14} /> PDF Oficial OC
