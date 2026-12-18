@@ -20,6 +20,8 @@ import {
   Receipt,
   Scale,
   ArrowRight,
+  Printer,
+  History,
 } from 'lucide-react';
 import { PurchaseOrder, Partner, Project } from '../../../types';
 import type { DueDiligenceRecord } from '../../../types/compliance';
@@ -49,7 +51,7 @@ export const PurchaseOrderDetailDrawer: React.FC<Props> = ({
   onUpdatePo,
 }) => {
   const { notify, navigateWithContext, approvePurchaseOrderGM, currentUser } = useErp();
-  const [activeTab, setActiveTab] = useState<'items' | 'receipts' | 'finances' | 'logistics'>('items');
+  const [activeTab, setActiveTab] = useState<'items' | 'receipts' | 'finances' | 'logistics' | 'audit'>('items');
   const [dueDiligenceRecords, setDueDiligenceRecords] = useState<DueDiligenceRecord[]>([]);
 
   useEffect(() => {
@@ -76,7 +78,10 @@ export const PurchaseOrderDetailDrawer: React.FC<Props> = ({
   const [showReturnNoteModal, setShowReturnNoteModal] = useState(false);
 
   // Estado local para logística
-  const [carrier, setCarrier] = useState<string>(po.carrierName || '');
+  const [carrier, setCarrier] = useState<string>(po.carrierName || (po as any).transportCompany || '');
+  useEffect(() => {
+    setCarrier(po.carrierName || (po as any).transportCompany || '');
+  }, [po.id, po.carrierName]);
   const [tracking, setTracking] = useState<string>(po.trackingNumber || '');
   const [certNumber, setCertNumber] = useState<string>(po.qualityCertificateNumber || '');
   const [certUrl, setCertUrl] = useState<string>(po.qualityCertificateUrl || '');
@@ -285,8 +290,8 @@ export const PurchaseOrderDetailDrawer: React.FC<Props> = ({
           </div>
         )}
 
-        {/* BARRA DE PESTAÑAS (SCROLLABLE CON ESTÁNDAR STRICTO) */}
-        <div className="flex items-center gap-1.5 px-4 pt-3 pb-2 border-b border-slate-200 bg-slate-50 overflow-x-auto max-w-full min-w-0 shrink-0">
+        {/* BARRA DE PESTAÑAS (SIN RECORTE HORIZONTAL) */}
+        <div className="flex flex-wrap items-center gap-1.5 px-4 pt-3 pb-2 border-b border-slate-200 bg-slate-50 shrink-0">
           <button
             type="button"
             onClick={() => setActiveTab('items')}
@@ -337,6 +342,19 @@ export const PurchaseOrderDetailDrawer: React.FC<Props> = ({
           >
             <Truck size={14} />
             Calidad y Logística
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('audit')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 transition-all cursor-pointer flex items-center gap-1.5 ${
+              activeTab === 'audit'
+                ? 'bg-[#003650] text-white shadow-xs'
+                : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
+            }`}
+          >
+            <History size={14} />
+            Log de Auditoría
           </button>
         </div>
 
@@ -478,6 +496,48 @@ export const PurchaseOrderDetailDrawer: React.FC<Props> = ({
                   </div>
                 </div>
               )}
+              {/* DESGLOSE TRIBUTARIO COMPLETO */}
+              {(() => {
+                const subtotalBruto = po.items.reduce(
+                  (acc, it) => acc + Number((it as any).subtotalCOP || (it.unitPriceCOP || 0) * (it.orderedQty || it.qty || 0)),
+                  0
+                );
+                const discountCOP = Number((po as any).discountAmount || 0);
+                const retentionCOP = Number((po as any).retentionAmount || 0);
+                const hasIvaFlag = (po as any).hasIva !== false;
+                const ivaRateVal = Number((po as any).ivaRate ?? 19);
+                const ivaCOP = hasIvaFlag
+                  ? Math.max(0, Math.round((po.totalAmountCOP || 0) - (subtotalBruto - discountCOP - retentionCOP)))
+                  : 0;
+                return (
+                  <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5 text-xs">
+                    <div className="flex justify-between text-slate-600">
+                      <span>Subtotal Bruto</span>
+                      <span className="font-mono font-semibold text-slate-800">{formatCOP(subtotalBruto)}</span>
+                    </div>
+                    {discountCOP > 0 && (
+                      <div className="flex justify-between text-rose-600">
+                        <span>(-) Descuentos</span>
+                        <span className="font-mono font-semibold">- {formatCOP(discountCOP)}</span>
+                      </div>
+                    )}
+                    <div className="flex justify-between text-slate-600">
+                      <span>(+) Total IVA {hasIvaFlag ? `(${ivaRateVal}%)` : '(Exento)'}</span>
+                      <span className="font-mono font-semibold text-slate-800">{formatCOP(ivaCOP)}</span>
+                    </div>
+                    {retentionCOP > 0 && (
+                      <div className="flex justify-between text-amber-700">
+                        <span>(-) Retenciones estimadas</span>
+                        <span className="font-mono font-semibold">- {formatCOP(retentionCOP)}</span>
+                      </div>
+                    )}
+                    <div className="pt-2 border-t border-slate-200 flex justify-between text-sm font-bold text-[#003650]">
+                      <span>Total Oficial OC</span>
+                      <span className="font-mono">{formatCOP(po.totalAmountCOP || 0)}</span>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           )}
 
@@ -535,20 +595,124 @@ export const PurchaseOrderDetailDrawer: React.FC<Props> = ({
             />
           )}
 
+          {/* PESTAÑA 5: LOG DE AUDITORÍA */}
+          {activeTab === 'audit' && (
+            <div className="space-y-3">
+              <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                <History size={14} className="text-[#00668F]" /> Línea de Tiempo y Auditoría de la Orden
+              </h4>
+              <div className="space-y-2">
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs flex items-center justify-between">
+                  <div>
+                    <div className="font-bold text-slate-800">Creación / Emisión de Orden de Compra</div>
+                    <div className="text-slate-500 text-[11px]">Responsable: {(po as any).requesterName || po.createdByUserId || 'Compras'}</div>
+                  </div>
+                  <span className="font-mono text-[11px] font-bold text-[#00668F]">{po.date || (po as any).createdAt?.slice(0, 10) || '—'}</span>
+                </div>
+                {po.gmApproved && (
+                  <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs flex items-center justify-between">
+                    <div>
+                      <div className="font-bold text-emerald-900">Aprobación Gerencial / Nivel de Firma</div>
+                      <div className="text-emerald-700 text-[11px]">Orden autorizada para ejecución y despacho</div>
+                    </div>
+                    <span className="px-2 py-0.5 rounded-md bg-emerald-600 text-white text-[10px] font-bold">Aprobada</span>
+                  </div>
+                )}
+                {po.physicalReceiptDone && (
+                  <div className="p-3 rounded-xl bg-sky-50 border border-sky-200 text-xs flex items-center justify-between">
+                    <div>
+                      <div className="font-bold text-sky-900">Recepción Física en Almacén</div>
+                      <div className="text-sky-700 text-[11px]">Mercancía verificada en bodega</div>
+                    </div>
+                    <span className="px-2 py-0.5 rounded-md bg-sky-600 text-white text-[10px] font-bold">Recibida</span>
+                  </div>
+                )}
+                {po.paymentStatus === 'paid' && (
+                  <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs flex items-center justify-between">
+                    <div>
+                      <div className="font-bold text-emerald-900">Pago Registrado en Tesorería</div>
+                      <div className="text-emerald-700 text-[11px]">Estado de pago liquidado</div>
+                    </div>
+                    <span className="px-2 py-0.5 rounded-md bg-emerald-600 text-white text-[10px] font-bold">Pagada</span>
+                  </div>
+                )}
+                {(po.amendments || []).map((am) => (
+                  <div key={am.id} className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs flex items-center justify-between">
+                    <div>
+                      <div className="font-bold text-amber-900">Enmienda: {am.reason}</div>
+                      <div className="text-amber-700 text-[11px]">{am.changes} • Por {am.user}</div>
+                    </div>
+                    <span className="font-mono text-[11px] font-bold text-amber-800">{am.date}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
         </div>
 
         {/* PIE DEL PANEL */}
-        <div className="p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between shrink-0">
+        <div className="p-4 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
           <div className="text-xs text-slate-500">
             Última actualización: {po.date}
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold transition-colors cursor-pointer"
-          >
-            Cerrar Detalle
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                const win = window.open('', '_blank', 'width=960,height=780');
+                if (!win) return;
+                const rowsHtml = po.items
+                  .map(
+                    (it, idx) => `<tr>
+                      <td style="padding:6px;border:1px solid #cbd5e1;text-align:center;">${idx + 1}</td>
+                      <td style="padding:6px;border:1px solid #cbd5e1;">${it.sku || '—'}</td>
+                      <td style="padding:6px;border:1px solid #cbd5e1;">${it.name}</td>
+                      <td style="padding:6px;border:1px solid #cbd5e1;text-align:center;">${it.orderedQty || it.qty} ${(it as any).unit || 'und'}</td>
+                      <td style="padding:6px;border:1px solid #cbd5e1;text-align:right;">${formatCOP(it.unitPriceCOP || 0)}</td>
+                      <td style="padding:6px;border:1px solid #cbd5e1;text-align:right;">${formatCOP((it.unitPriceCOP || 0) * (it.orderedQty || it.qty || 0))}</td>
+                    </tr>`
+                  )
+                  .join('');
+                win.document.write(`<html><head><title>OC ${po.orderNumber} - INTECKNO S.A.S.</title></head>
+                  <body style="font-family:Arial,sans-serif;padding:28px;color:#0f172a;font-size:12px;">
+                    <div style="display:flex;justify-content:space-between;border-bottom:3px solid #0B1E38;padding-bottom:12px;margin-bottom:16px;">
+                      <div><h2 style="margin:0;color:#0B1E38;">INTECKNO S.A.S.</h2><p style="margin:2px 0;color:#475569;">Sistemas de Transporte por Cable & END</p></div>
+                      <div style="text-align:right;"><h3 style="margin:0;color:#0284C7;">ORDEN DE COMPRA ${po.orderNumber}</h3><p style="margin:2px 0;">Fecha: ${po.date}</p></div>
+                    </div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;background:#f8fafc;padding:10px;border:1px solid #e2e8f0;">
+                      <div><strong>Proveedor:</strong> ${po.supplierName}<br/><strong>NIT:</strong> ${(po as any).supplierTaxId || '—'}<br/><strong>Forma de Pago:</strong> ${po.paymentTerms || 'Contado'}</div>
+                      <div><strong>Proyecto / Centro Costos:</strong> ${po.projectCode || 'OFICINA-ADMIN'}<br/><strong>Transportadora:</strong> ${carrier || '—'}<br/><strong>Dirección Entrega:</strong> ${(po as any).deliveryAddress || '—'}</div>
+                    </div>
+                    <table style="width:100%;border-collapse:collapse;margin-bottom:16px;">
+                      <thead><tr style="background:#0B1E38;color:#fff;">
+                        <th style="padding:6px;border:1px solid #0B1E38;">#</th><th style="padding:6px;border:1px solid #0B1E38;">Ref/SKU</th><th style="padding:6px;border:1px solid #0B1E38;">Descripción</th><th style="padding:6px;border:1px solid #0B1E38;">Cant.</th><th style="padding:6px;border:1px solid #0B1E38;">Valor Unit.</th><th style="padding:6px;border:1px solid #0B1E38;">Subtotal</th>
+                      </tr></thead>
+                      <tbody>${rowsHtml}</tbody>
+                    </table>
+                    <div style="text-align:right;font-size:14px;font-weight:bold;color:#0B1E38;margin-bottom:28px;">
+                      Total Oficial OC: ${formatCOP(po.totalAmountCOP || 0)}
+                    </div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:32px;margin-top:40px;text-align:center;">
+                      <div style="border-top:1px solid #64748b;padding-top:6px;">Elaborado por Compras</div>
+                      <div style="border-top:1px solid #64748b;padding-top:6px;">Aprobado Gerencia / Autorizado</div>
+                    </div>
+                    <script>window.print();</script>
+                  </body></html>`);
+                win.document.close();
+              }}
+              className="px-4 py-2 rounded-xl bg-[#003650] hover:bg-[#00283c] text-white text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5"
+            >
+              <Printer size={14} /> PDF Oficial OC
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold transition-colors cursor-pointer"
+            >
+              Cerrar Detalle
+            </button>
+          </div>
         </div>
 
       </div>
