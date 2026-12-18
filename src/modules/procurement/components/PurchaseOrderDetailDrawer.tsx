@@ -65,6 +65,8 @@ export const PurchaseOrderDetailDrawer: React.FC<Props> = ({
   const [isAddingAmendment, setIsAddingAmendment] = useState(false);
   const [amendmentReason, setAmendmentReason] = useState('');
   const [amendmentChanges, setAmendmentChanges] = useState('');
+  const [amendItems, setAmendItems] = useState<{ name: string; qty: number; unitPriceCOP: number }[]>([]);
+  const [amendArrivalDate, setAmendArrivalDate] = useState<string>(po.estimatedArrivalDate || '');
 
   // Estado local para anticipo
   const [advancePercent, setAdvancePercent] = useState<number>(po.advancePaymentPercentage || 0);
@@ -128,22 +130,54 @@ export const PurchaseOrderDetailDrawer: React.FC<Props> = ({
     e.preventDefault();
     if (!amendmentReason.trim() || !amendmentChanges.trim()) return;
 
+    const currentAmendments = po.amendments || [];
+    const revLabel = `Rev. ${currentAmendments.length + 1}`;
+    const updatedItems = po.items.map((it, idx) => {
+      const edited = amendItems[idx];
+      if (!edited) return it;
+      const qty = Math.max(1, Number(edited.qty) || 1);
+      const unitPriceCOP = Math.max(0, Number(edited.unitPriceCOP) || 0);
+      return {
+        ...it,
+        qty,
+        orderedQty: qty,
+        unitPriceCOP,
+        subtotalCOP: Math.round(qty * unitPriceCOP),
+      };
+    });
+    const newSub = updatedItems.reduce((acc, it) => acc + Number((it as any).subtotalCOP || (it.unitPriceCOP || 0) * (it.orderedQty || it.qty || 0)), 0);
+    const disc = Number((po as any).discountAmount || 0);
+    const ret = Number((po as any).retentionAmount || 0);
+    const hasIvaFlag = (po as any).hasIva !== false;
+    const ivaRateVal = Number((po as any).ivaRate ?? 19);
+    const newIva = updatedItems.reduce((acc, it) => {
+      const lineSub = Number((it as any).subtotalCOP || (it.unitPriceCOP || 0) * (it.orderedQty || it.qty || 0));
+      const rate = (it as any).ivaRate !== undefined ? Number((it as any).ivaRate) : hasIvaFlag ? ivaRateVal : 0;
+      return acc + (lineSub * rate) / 100;
+    }, 0);
+    const newTotalCOP = Math.round(newSub - disc + newIva - ret);
+    const prevTotalCOP = computedTotalCOP || po.totalAmountCOP || 0;
+
     const newAmendment = {
-      id: `ENM-${Date.now()}`,
+      id: `${revLabel}-${Date.now()}`,
       date: new Date().toISOString().split('T')[0],
-      user: 'Usuario Inteckno',
+      user: 'Coordinador de Compras',
       reason: amendmentReason.trim(),
-      changes: amendmentChanges.trim(),
+      changes: `[${revLabel}] ${amendmentChanges.trim()}`,
     };
 
-    const currentAmendments = po.amendments || [];
     onUpdatePo({
       amendments: [newAmendment, ...currentAmendments],
+      items: updatedItems,
+      totalAmountCOP: newTotalCOP,
+      ...(amendArrivalDate ? { estimatedArrivalDate: amendArrivalDate } : {}),
+      ...(newTotalCOP > prevTotalCOP ? { status: 'pending_gm_approval', gmApproved: false } : {}),
     });
 
     setAmendmentReason('');
     setAmendmentChanges('');
     setIsAddingAmendment(false);
+    notify('success', `Enmienda ${revLabel} Guardada`, 'La Orden de Compra y su total han sido actualizados.');
   };
 
   const handleSaveAdvancePayment = () => {
@@ -414,7 +448,17 @@ export const PurchaseOrderDetailDrawer: React.FC<Props> = ({
                 </div>
                 <button
                   type="button"
-                  onClick={() => setIsAddingAmendment(true)}
+                  onClick={() => {
+                    setAmendItems(
+                      po.items.map((it) => ({
+                        name: it.name,
+                        qty: it.orderedQty || it.qty || 1,
+                        unitPriceCOP: it.unitPriceCOP || 0,
+                      }))
+                    );
+                    setAmendArrivalDate(po.estimatedArrivalDate || '');
+                    setIsAddingAmendment(true);
+                  }}
                   className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer"
                 >
                   <Plus size={13} /> Registrar Enmienda
@@ -449,6 +493,61 @@ export const PurchaseOrderDetailDrawer: React.FC<Props> = ({
                       className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white"
                     />
                   </div>
+                  <div>
+                    <label className="block font-semibold text-amber-900 mb-1">Fecha Prometida de Entrega</label>
+                    <input
+                      type="date"
+                      value={amendArrivalDate}
+                      onChange={(e) => setAmendArrivalDate(e.target.value)}
+                      className="w-full px-3 py-1.5 rounded-lg border border-amber-300 bg-white font-mono"
+                    />
+                  </div>
+                  {amendItems.length > 0 && (
+                    <div className="rounded-lg border border-amber-200 bg-white overflow-hidden">
+                      <table className="w-full text-left text-[11px]">
+                        <thead className="bg-amber-100/70 text-amber-900">
+                          <tr>
+                            <th className="p-2">Ítem</th>
+                            <th className="p-2 w-24 text-right">Cantidad</th>
+                            <th className="p-2 w-32 text-right">Precio Unit. (COP)</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-amber-100">
+                          {amendItems.map((ait, idx) => (
+                            <tr key={idx}>
+                              <td className="p-2 font-medium text-slate-800">{ait.name}</td>
+                              <td className="p-1.5">
+                                <input
+                                  type="number"
+                                  min={1}
+                                  value={ait.qty || ''}
+                                  onChange={(e) => {
+                                    const next = [...amendItems];
+                                    next[idx] = { ...next[idx], qty: Number(e.target.value) || 1 };
+                                    setAmendItems(next);
+                                  }}
+                                  className="w-full px-2 py-1 rounded border border-amber-200 text-right font-mono"
+                                />
+                              </td>
+                              <td className="p-1.5">
+                                <input
+                                  type="number"
+                                  min={0}
+                                  value={ait.unitPriceCOP || ''}
+                                  onChange={(e) => {
+                                    const next = [...amendItems];
+                                    next[idx] = { ...next[idx], unitPriceCOP: Number(e.target.value) || 0 };
+                                    setAmendItems(next);
+                                  }}
+                                  className="w-full px-2 py-1 rounded border border-amber-200 text-right font-mono"
+                                />
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
                   <div className="flex items-center justify-end gap-2">
                     <button
                       type="button"
@@ -607,6 +706,27 @@ export const PurchaseOrderDetailDrawer: React.FC<Props> = ({
               onReceiveInWarehouse={() => {
                 onClose();
                 navigateWithContext('inventario', 'open_po_receipt', { poId: po.id, orderNumber: po.orderNumber });
+              }}
+              onRegisterPartialReceipt={(ea) => {
+                const prevEas: any[] = (po as any).partialReceipts || [];
+                const eaId = `EA-${new Date().getFullYear()}-${String(prevEas.length + 1).padStart(3, '0')}`;
+                let remainingToDistribute = ea.qty;
+                const updatedItems = po.items.map((it) => {
+                  const ordered = it.orderedQty || it.qty || 0;
+                  const already = it.receivedQty || 0;
+                  const canTake = Math.max(0, ordered - already);
+                  const add = Math.min(canTake, remainingToDistribute);
+                  remainingToDistribute -= add;
+                  return { ...it, receivedQty: already + add };
+                });
+                const newTotalReceived = updatedItems.reduce((acc, it) => acc + (it.receivedQty || 0), 0);
+                onUpdatePo({
+                  items: updatedItems,
+                  physicalReceiptDone: newTotalReceived >= totalOrderedQty,
+                  ...(newTotalReceived >= totalOrderedQty ? { status: 'received' as any } : {}),
+                  ...({ partialReceipts: [{ id: eaId, ...ea }, ...prevEas] } as any),
+                });
+                notify('success', `Acta ${eaId} Registrada`, `Se ingresaron +${ea.qty} unidades con remisión ${ea.remision}.`);
               }}
             />
           )}
