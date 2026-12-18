@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { Sprint15TreasuryPanel } from './Sprint15TreasuryPanel';
+import { ProcurementPayablesTab } from '../procurement/components/ProcurementPayablesTab';
+import { CostCentersTab } from '../procurement/components/CostCentersTab';
 import {
   FileText,
   Clock,
@@ -45,7 +47,9 @@ type BillingSubTab =
   | 'zero_digitation'
   | 'support_docs'
   | 'fev_radian'
-  | 'payroll';
+  | 'payroll'
+  | 'payables'
+  | 'cost_centers';
 
 export const BillingModule: React.FC<BillingModuleProps> = ({ initialView }) => {
   const {
@@ -57,6 +61,9 @@ export const BillingModule: React.FC<BillingModuleProps> = ({ initialView }) => 
     markMilestonePaid,
     createMilestone,
     deleteMilestone,
+    purchaseOrders,
+    partners,
+    updatePurchaseOrder,
     notify,
     navigateWithContext,
     navigationContext,
@@ -137,6 +144,9 @@ export const BillingModule: React.FC<BillingModuleProps> = ({ initialView }) => 
         clearNavigationContext();
       } else if (navigationContext.action === 'view_invoices' || navigationContext.action === 'view_milestones') {
         setActiveTab('milestones');
+        clearNavigationContext();
+      } else if (navigationContext.action === 'open_cost_centers') {
+        setActiveTab('cost_centers');
         clearNavigationContext();
       }
     }
@@ -229,6 +239,8 @@ export const BillingModule: React.FC<BillingModuleProps> = ({ initialView }) => 
     { id: 'support_docs', label: 'Doc. Soporte (DSE)', icon: <Receipt size={14} /> },
     { id: 'fev_radian', label: 'DIAN & RADIAN', icon: <ShieldCheck size={14} /> },
     { id: 'payroll', label: 'Nómina Electrónica', icon: <Users size={14} /> },
+    { id: 'payables', label: 'Cuentas x Pagar', icon: <DollarSign size={14} /> },
+    { id: 'cost_centers', label: 'Centros de Costos', icon: <BookOpen size={14} /> },
   ];
 
   return (
@@ -401,6 +413,19 @@ export const BillingModule: React.FC<BillingModuleProps> = ({ initialView }) => 
       {activeTab === 'support_docs' && <DianSupportDocumentManager />}
       {activeTab === 'fev_radian' && <DianRadianManager />}
       {activeTab === 'payroll' && <DianPayrollManager />}
+
+      {activeTab === 'payables' && (
+        <ProcurementPayablesTab
+          purchaseOrders={(purchaseOrders || []).filter((po) => !po.isDeleted)}
+          partners={(partners || []).filter((p) => !(p as any).isDeleted)}
+          projects={projects}
+          currentTrm={getStoredTRM()}
+          onSelectPo={() => {}}
+          onUpdatePo={(poId, updates) => updatePurchaseOrder(poId, updates)}
+        />
+      )}
+
+      {activeTab === 'cost_centers' && <CostCentersTab />}
 
       {invoiceModalMilestone && (
         <BillingInvoiceModal

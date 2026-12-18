@@ -355,12 +355,9 @@ export const ProcurementModule: React.FC = () => {
             [
               { id: 'orders', label: `Órdenes de Compra (${safePOs.length})`, icon: <ShoppingCart size={14} /> },
               { id: 'requisitions', label: `# SOLPED (${safeReqs.length})`, icon: <FileText size={14} /> },
-              { id: 'payables', label: `Cuentas x Pagar (${payablesCount})`, icon: <CreditCard size={14} /> },
-              { id: 'pending_delivery', label: `Pendiente x Entrega (${pendingDeliveryCount})`, icon: <Truck size={14} /> },
-              { id: 'matriz_compras', label: 'Matriz BD Compras', icon: <FileSpreadsheet size={14} /> },
               { id: 'quotes', label: 'Cuadro Comparativo', icon: <Scale size={14} /> },
               { id: 'suppliers', label: `Proveedores (${suppliers.length})`, icon: <Building2 size={14} /> },
-              { id: 'cost_centers', label: 'Centros de Costos', icon: <Building2 size={14} /> },
+              { id: 'matriz_compras', label: 'Matriz BD Compras', icon: <FileSpreadsheet size={14} /> },
               { id: 'reports', label: 'Reportes', icon: <BarChart3 size={14} /> },
             ] as const
           ).map((t) => (
@@ -441,8 +438,7 @@ export const ProcurementModule: React.FC = () => {
           onDeletePo={(po) => setPoToDelete(po)}
           onNavigateToProject={(projectId, itemCode) => {
             if (projectId === '__COST_CENTERS__') {
-              setActiveTab('cost_centers');
-              return;
+              return navigateWithContext('facturacion', 'open_cost_centers', { costCenterCode: itemCode });
             }
             return navigateWithContext('proyectos', 'view_project', {
               projectId,
