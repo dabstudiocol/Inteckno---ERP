@@ -59,7 +59,7 @@ export const PoDetailFinancesTab: React.FC<Props> = ({
       </p>
     </div>
 
-    <div className={readOnly ? 'hidden' : 'p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-3 text-xs'}>
+    <div className="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-3 text-xs">
       <div className="flex items-center justify-between font-bold text-slate-900">
         <span className="flex items-center gap-1.5">
           <Building2 size={15} className="text-[#00668F]" /> Programación de Pagos & Vencimiento
