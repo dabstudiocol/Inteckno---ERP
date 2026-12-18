@@ -728,8 +728,8 @@ export const PurchaseOrderDetailDrawer: React.FC<Props> = ({
               }}
               readOnly={true}
               onGoToInventory={() => {
+                navigateWithContext('inventario', 'open_po_receipts', { poId: po.id, orderNumber: po.orderNumber });
                 onClose();
-                navigateWithContext('inventario', 'open_po_receipts', { poId: po.id });
               }}
               onRegisterPartialReceipt={(ea) => {
                 const prevEas: any[] = (po as any).partialReceipts || [];
@@ -779,8 +779,8 @@ export const PurchaseOrderDetailDrawer: React.FC<Props> = ({
               onAuthorizeThreeWayMatch={handleAuthorizeThreeWayMatch}
               readOnly={true}
               onGoToPayables={() => {
+                navigateWithContext('facturacion', 'open_payables', { poId: po.id, orderNumber: po.orderNumber });
                 onClose();
-                navigateWithContext('facturacion', 'open_payables', { poId: po.id });
               }}
             />
           )}

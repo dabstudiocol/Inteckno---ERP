@@ -88,20 +88,21 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
   >(defaultTab);
 
   useEffect(() => {
-    if (navigationContext?.targetModule === 'inventario' && navigationContext?.action === 'open_po_receipts') {
-      setActiveTab('po_receipts');
-      setTargetPoId(navigationContext?.data?.poId || null);
-      clearNavigationContext();
-    }
-  }, [navigationContext, clearNavigationContext]);
-
-  useEffect(() => {
+    if (navigationContext?.action === 'open_po_receipts') return;
     if (initialTab) {
       setActiveTab(initialTab as any);
     } else if (activeModuleId === 'inventario' && activeTab === 'barcode') {
       setActiveTab('unified');
     }
   }, [initialTab, activeModuleId]);
+
+  useEffect(() => {
+    if (navigationContext?.targetModule === 'inventario' && navigationContext?.action === 'open_po_receipts') {
+      setActiveTab('po_receipts');
+      setTargetPoId(navigationContext?.data?.poId || navigationContext?.data?.orderNumber || null);
+      clearNavigationContext();
+    }
+  }, [navigationContext, clearNavigationContext]);
 
   useEffect(() => {
     if (

@@ -59,7 +59,7 @@ export const ProcurementPendingDeliveryTab: React.FC<Props> = ({
 
   useEffect(() => {
     if (!initialPoId) return;
-    const found = purchaseOrders.find((p) => p.id === initialPoId);
+    const found = purchaseOrders.find((p) => p.id === initialPoId || p.orderNumber === initialPoId);
     if (found) {
       setSearchTerm(found.orderNumber || '');
       handleOpenReceiveModal(found);
