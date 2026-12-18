@@ -36,7 +36,16 @@ export function openPurchaseOrderSupplierPdf(
   const discountAmount =
     (po as any).discountMode === 'percent' ? Math.round(subtotal * (discountRaw / 100)) : discountRaw;
   const subtotalAfterDiscount = Math.max(0, subtotal - discountAmount);
-  const ivaAmount = (po as any).ivaAmount ?? Math.round(subtotalAfterDiscount * (ivaRate / 100));
+  const ivaAmount =
+    (po as any).ivaAmount ??
+    Math.round(
+      (po.items || []).reduce((acc, it) => {
+        const unitPrice = cur === 'USD' ? (it.unitPriceUSD || 0) : (it.unitPriceCOP || 0);
+        const lineSub = unitPrice * (it.qty || 0);
+        const rate = (it as any).ivaRate !== undefined ? Number((it as any).ivaRate) : (po as any).hasIva !== false ? ivaRate : 0;
+        return acc + (lineSub * rate) / 100;
+      }, 0)
+    );
   const retentionRaw = (po as any).retentionAmount ?? 0;
   const retentionAmount =
     (po as any).retentionMode === 'percent' ? Math.round(subtotalAfterDiscount * (retentionRaw / 100)) : retentionRaw;
@@ -183,11 +192,11 @@ export function openPurchaseOrderSupplierPdf(
       </tr>
       <tr>
         <td class="tot-lbl">DESCUENTO</td>
-        <td class="tot-val">${discountAmount > 0 ? fmtMoney(discountAmount) : '—'}</td>
+        <td class="tot-val">${discountAmount > 0 ? `- ${fmtMoney(discountAmount)}` : '—'}</td>
       </tr>
       <tr>
         <td class="tot-lbl">RETENC.</td>
-        <td class="tot-val">${retentionAmount > 0 ? fmtMoney(retentionAmount) : '—'}</td>
+        <td class="tot-val">${retentionAmount > 0 ? `- ${fmtMoney(retentionAmount)}` : '—'}</td>
       </tr>
       <tr>
         <td class="tot-lbl grand">TOTAL (${esc(cur)})</td>

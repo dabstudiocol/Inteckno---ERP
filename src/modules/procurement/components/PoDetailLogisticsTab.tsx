@@ -29,7 +29,7 @@ export const PoDetailLogisticsTab: React.FC<Props> = ({
     <div>
       <h3 className="text-sm font-bold text-slate-900">Trazabilidad Logística y Certificados de Calidad</h3>
       <p className="text-xs text-slate-500">
-        Monitoreo de transportadora en ruta y certificados Mill Test de teleférico
+        Monitoreo de transportadora en ruta y certificados de calidad / Mill Test
       </p>
     </div>
 
@@ -86,8 +86,19 @@ export const PoDetailLogisticsTab: React.FC<Props> = ({
     </div>
 
     <div className="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-3 text-xs">
-      <div className="font-bold text-slate-900 flex items-center gap-1.5">
-        <ShieldCheck size={16} className="text-emerald-700" /> Certificado de Calidad del Fabricante (Mill Test)
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="font-bold text-slate-900 flex items-center gap-1.5">
+          <ShieldCheck size={16} className="text-emerald-700" /> Certificado de Calidad del Fabricante (Mill Test)
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            window.dispatchEvent(new CustomEvent('inteckno:notify-engineering-cert', { detail: { certNumber, certUrl } }));
+          }}
+          className="px-3 py-1.5 rounded-lg bg-[#003650] hover:bg-[#00283c] text-white font-bold text-[11px] cursor-pointer transition-colors"
+        >
+          Notificar a Ingeniería para Validación de Certificado
+        </button>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

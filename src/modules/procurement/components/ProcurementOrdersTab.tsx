@@ -115,16 +115,37 @@ export const ProcurementOrdersTab: React.FC<Props> = ({
             key: 'totalAmountCOP',
             header: 'Monto Total (COP / USD)',
             align: 'right',
-            render: (po) => (
-              <div className="text-right">
-                <div className="font-black text-xs text-slate-900 font-mono">
-                  {formatCOP(po.totalAmountCOP || 0)}
+            render: (po) => {
+              const hasItems = Array.isArray(po.items) && po.items.length > 0;
+              const effTotal = hasItems
+                ? (() => {
+                    const sub = po.items.reduce(
+                      (acc, it) => acc + Number((it as any).subtotalCOP || (it.unitPriceCOP || 0) * (it.orderedQty || it.qty || 0)),
+                      0
+                    );
+                    const disc = Number((po as any).discountAmount || 0);
+                    const ret = Number((po as any).retentionAmount || 0);
+                    const hasIvaFlag = (po as any).hasIva !== false;
+                    const ivaRateVal = Number((po as any).ivaRate ?? 19);
+                    const iva = po.items.reduce((acc, it) => {
+                      const lineSub = Number((it as any).subtotalCOP || (it.unitPriceCOP || 0) * (it.orderedQty || it.qty || 0));
+                      const rate = (it as any).ivaRate !== undefined ? Number((it as any).ivaRate) : hasIvaFlag ? ivaRateVal : 0;
+                      return acc + (lineSub * rate) / 100;
+                    }, 0);
+                    return Math.round(sub - disc + iva - ret);
+                  })()
+                : Math.round(po.totalAmountCOP || 0);
+              return (
+                <div className="text-right">
+                  <div className="font-black text-xs text-slate-900 font-mono">
+                    {formatCOP(effTotal)}
+                  </div>
+                  <div className="text-[10px] text-slate-400 font-mono">
+                    ≈ {formatUSD(po.totalAmountUSD || effTotal / currentTrm)} USD
+                  </div>
                 </div>
-                <div className="text-[10px] text-slate-400 font-mono">
-                  ≈ {formatUSD(po.totalAmountUSD || (po.totalAmountCOP || 0) / currentTrm)} USD
-                </div>
-              </div>
-            ),
+              );
+            },
           },
           {
             key: 'status',

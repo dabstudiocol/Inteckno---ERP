@@ -89,7 +89,11 @@ export const PoDetailFinancesTab: React.FC<Props> = ({
         <div>
           <label className="block text-slate-600 font-medium mb-1">Saldo por Pagar</label>
           <span className="font-black font-mono text-rose-600 block">
-            {formatCOP(Math.max(0, (po.totalAmountCOP || 0) - (po.paidAmountCOP || (po.paymentStatus === 'paid' ? (po.totalAmountCOP || 0) : 0))))}
+            {(() => {
+              const effTotal = computedTotalCOP || po.totalAmountCOP || 0;
+              const paid = po.paidAmountCOP || (po.paymentStatus === 'paid' ? effTotal : 0);
+              return formatCOP(Math.max(0, effTotal - paid));
+            })()}
           </span>
         </div>
       </div>
@@ -168,7 +172,10 @@ export const PoDetailFinancesTab: React.FC<Props> = ({
           <input
             type="text"
             readOnly
-            value={formatCOP(Math.max(0, (po.totalAmountCOP || 0) - Math.round(((po.totalAmountCOP || 0) * advancePercent) / 100)))}
+            value={(() => {
+              const effTotal = computedTotalCOP || po.totalAmountCOP || 0;
+              return formatCOP(Math.max(0, effTotal - Math.round((effTotal * advancePercent) / 100)));
+            })()}
             className="w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-100 font-mono font-bold text-emerald-700"
           />
         </div>
