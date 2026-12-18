@@ -591,6 +591,12 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
             )}
 
             {/* Botón de conversión a Orden de Compra: Exclusivo del Área de Compras */}
+            {requisition.status === 'auto_po_generated' || Boolean(requisition.generatedPoNumber) ? (
+              <div className="px-3.5 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-bold text-xs flex items-center gap-2">
+                <span>✓ Atendida con Orden de Compra {requisition.generatedPoNumber || ''}</span>
+              </div>
+            ) : (
+              <>
             {isComprasRole && (
               <>
               <button
@@ -662,6 +668,8 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
                 <span>Notificar a {currentApprover?.shortName || 'Aprobador'}</span>
               </button>
             </div>
+              </>
+            )}
           </div>
         </div>
 
