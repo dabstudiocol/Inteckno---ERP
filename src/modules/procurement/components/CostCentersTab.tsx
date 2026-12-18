@@ -215,10 +215,16 @@ export const CostCentersTab: React.FC = () => {
   };
 
   const getExecutedFromPOs = (cc: CostCenterAreaRecord) => {
-    const poSum = purchaseOrders
-      .filter((po) => po.status !== 'rejected' && !po.projectId && (po.projectCode === cc.code || po.projectCode === cc.name))
+    return purchaseOrders
+      .filter(
+        (po) =>
+          po.status !== 'rejected' &&
+          (po.projectCode === cc.code ||
+            po.projectId === cc.id ||
+            (po as any).costCenterId === cc.id ||
+            po.projectCode === cc.name)
+      )
       .reduce((acc, po) => acc + (po.totalAmountCOP || 0), 0);
-    return Math.max(poSum, cc.executedAmount || 0);
   };
 
   const PUC_BY_CLASS: Record<string, { value: string; label: string }[]> = {
@@ -700,7 +706,12 @@ export const CostCentersTab: React.FC = () => {
             <div className="p-4 overflow-y-auto flex-1">
               {(() => {
                 const pos = purchaseOrders.filter(
-                  (po) => !po.projectId && (po.projectCode === viewPoTarget.code || po.projectCode === viewPoTarget.name)
+                  (po) =>
+                    po.status !== 'rejected' &&
+                    (po.projectCode === viewPoTarget.code ||
+                      po.projectId === viewPoTarget.id ||
+                      (po as any).costCenterId === viewPoTarget.id ||
+                      po.projectCode === viewPoTarget.name)
                 );
                 if (pos.length === 0) {
                   return <div className="text-center text-xs text-[#94A3B8] py-8">No hay Órdenes de Compra imputadas a este Centro de Costos.</div>;

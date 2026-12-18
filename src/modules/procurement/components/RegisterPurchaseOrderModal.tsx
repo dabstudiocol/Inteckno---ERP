@@ -519,12 +519,16 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
     }
 
     try {
+      const selectedCostCenter = isOfficeExpense
+        ? costCenters.find((c) => c.code === officeCostCenter || c.name === officeCostCenter || c.id === officeCostCenter)
+        : undefined;
       const createResult = onCreatePo({
       supplierId,
       supplierName,
       supplierHomologated: isEffectiveSupplierHomologated,
       projectId: isOfficeExpense ? '' : (selectedProject?.id || ''),
-      projectCode: isOfficeExpense ? (officeCostCenter || 'OFICINA-ADMIN') : (selectedProject?.code || ''),
+      projectCode: isOfficeExpense ? (selectedCostCenter?.code || officeCostCenter || 'OFICINA-ADMIN') : (selectedProject?.code || ''),
+      ...(isOfficeExpense && selectedCostCenter ? { costCenterId: selectedCostCenter.id } : {}) as any,
       date,
       currency: currency as any,
       totalAmountUSD: Math.round(totalAmountUSD),

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Eye, Trash2 } from 'lucide-react';
 import { LightTable } from '../../../components/ui/LightTable';
 import { DataOriginTooltip } from '../../../components/common/DataOriginTooltip';
@@ -26,6 +26,11 @@ export const ProcurementRequisitionsTab: React.FC<Props> = ({
   onOpenDetail,
   onDeleteReq,
 }) => {
+  const [reqFilter, setReqFilter] = useState<'active' | 'history'>('active');
+  const activeReqs = requisitions.filter((r) => r.status !== 'auto_po_generated');
+  const historyReqs = requisitions.filter((r) => r.status === 'auto_po_generated');
+  const filteredRequisitions = reqFilter === 'active' ? activeReqs : historyReqs;
+
   return (
     <div className="bg-white rounded-xl p-4 sm:p-5 border border-slate-200 shadow-2xs space-y-3.5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-2 border-b border-slate-100 gap-2">
@@ -35,13 +40,36 @@ export const ProcurementRequisitionsTab: React.FC<Props> = ({
             Peticiones enviadas por ingenieros de proyectos y áreas operativas. Haz clic para revisar, editar y generar OC.
           </p>
         </div>
-        <div className="text-xs font-semibold text-slate-500 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200/60 self-start sm:self-auto">
-          Total recibidas: <strong className="text-[#003650]">{requisitions.length}</strong>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/70">
+            <button
+              type="button"
+              onClick={() => setReqFilter('active')}
+              className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                reqFilter === 'active'
+                  ? 'bg-[#003650] text-white shadow-2xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Pendientes / Activas ({activeReqs.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setReqFilter('history')}
+              className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                reqFilter === 'history'
+                  ? 'bg-[#003650] text-white shadow-2xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Historial (Con OC) ({historyReqs.length})
+            </button>
+          </div>
         </div>
       </div>
 
       <LightTable
-        data={requisitions}
+        data={filteredRequisitions}
         keyExtractor={(req) => req.id}
         onRowClick={onOpenDetail}
         columns={[
