@@ -16,6 +16,8 @@ interface Props {
   onSaveNonConformity: () => void;
   onReceiveInWarehouse: () => void;
   onRegisterPartialReceipt?: (ea: { qty: number; remision: string; date: string; supportUrl?: string }) => void;
+  readOnly?: boolean;
+  onGoToInventory?: () => void;
 }
 
 export const PoDetailReceiptsTab: React.FC<Props> = ({
@@ -30,6 +32,8 @@ export const PoDetailReceiptsTab: React.FC<Props> = ({
   onSaveNonConformity,
   onReceiveInWarehouse,
   onRegisterPartialReceipt,
+  readOnly = false,
+  onGoToInventory,
 }) => {
   const pendingQty = Math.max(0, totalOrderedQty - totalReceivedQty);
   const [eaQty, setEaQty] = useState<number>(0);
@@ -83,7 +87,7 @@ export const PoDetailReceiptsTab: React.FC<Props> = ({
     </div>
 
     {/* ACTA DE ENTRADA PARCIAL (EA) */}
-    {onRegisterPartialReceipt && pendingQty > 0 && (
+    {!readOnly && onRegisterPartialReceipt && pendingQty > 0 && (
       <div className="p-4 rounded-xl border border-sky-200 bg-sky-50/50 space-y-3 text-xs">
         <div className="font-bold text-slate-900">Registrar Acta de Entrada de Almacén (EA) — Entrega Parcial</div>
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
@@ -194,7 +198,20 @@ export const PoDetailReceiptsTab: React.FC<Props> = ({
       </div>
     )}
 
-    <div className="p-4 rounded-xl border border-rose-200 bg-rose-50/50 space-y-3 text-xs">
+    {readOnly && onGoToInventory && (
+      <div className="flex justify-end">
+        <button
+          type="button"
+          onClick={onGoToInventory}
+          className="px-4 py-2 rounded-xl bg-[#003650] hover:bg-[#00283c] text-white font-bold text-xs cursor-pointer transition-colors"
+        >
+          Ir a Recepciones OC en Inventarios →
+        </button>
+      </div>
+    )}
+
+    {!readOnly && (
+      <div className="p-4 rounded-xl border border-rose-200 bg-rose-50/50 space-y-3 text-xs">
       <div className="flex items-center gap-2 font-bold text-rose-900">
         <AlertTriangle size={16} /> Registro y Devolución por No Conformidad Técnica
       </div>
@@ -240,6 +257,7 @@ export const PoDetailReceiptsTab: React.FC<Props> = ({
         </button>
       </div>
     </div>
+    )}
   </div>
   );
 };

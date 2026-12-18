@@ -24,6 +24,8 @@ interface Props {
   onUpdatePo: (updatedFields: Partial<PurchaseOrder>) => void;
   onSaveAdvancePayment: () => void;
   onAuthorizeThreeWayMatch: () => void;
+  readOnly?: boolean;
+  onGoToPayables?: () => void;
 }
 
 export const PoDetailFinancesTab: React.FC<Props> = ({
@@ -46,6 +48,8 @@ export const PoDetailFinancesTab: React.FC<Props> = ({
   onUpdatePo,
   onSaveAdvancePayment,
   onAuthorizeThreeWayMatch,
+  readOnly = false,
+  onGoToPayables,
 }) => (
   <div className="space-y-4">
     <div>
@@ -55,7 +59,7 @@ export const PoDetailFinancesTab: React.FC<Props> = ({
       </p>
     </div>
 
-    <div className="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-3 text-xs">
+    <div className={readOnly ? 'hidden' : 'p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-3 text-xs'}>
       <div className="flex items-center justify-between font-bold text-slate-900">
         <span className="flex items-center gap-1.5">
           <Building2 size={15} className="text-[#00668F]" /> Programación de Pagos & Vencimiento
@@ -98,7 +102,7 @@ export const PoDetailFinancesTab: React.FC<Props> = ({
         </div>
       </div>
 
-      {po.paymentStatus !== 'paid' && (
+      {!readOnly && po.paymentStatus !== 'paid' && (
         <div className="flex justify-end pt-1">
           <button
             type="button"
@@ -119,7 +123,7 @@ export const PoDetailFinancesTab: React.FC<Props> = ({
       )}
     </div>
 
-    <div className="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-3 text-xs">
+    <div className={readOnly ? 'hidden' : 'p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-3 text-xs'}>
       <div className="flex items-center justify-between font-bold text-slate-900">
         <span className="flex items-center gap-1.5">
           <DollarSign size={15} className="text-emerald-600" /> Registro de Anticipo Financiero (30% / 50%)
@@ -226,7 +230,8 @@ export const PoDetailFinancesTab: React.FC<Props> = ({
         </strong>
       </p>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+      {!readOnly && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
         <div>
           <label className="block text-slate-700 font-bold mb-1">N° de Factura Fiscal del Proveedor *</label>
           <input
@@ -284,6 +289,7 @@ export const PoDetailFinancesTab: React.FC<Props> = ({
           />
         </div>
       </div>
+      )}
 
       <div className="p-3 rounded-lg bg-white border border-indigo-100 space-y-2">
         <div className="flex items-center justify-between text-xs font-semibold">
@@ -308,13 +314,23 @@ export const PoDetailFinancesTab: React.FC<Props> = ({
         <span className="text-[11px] text-slate-500 font-medium">
           {po.threeWayMatchApprovedBy ? `Autorizado por: ${po.threeWayMatchApprovedBy}` : 'Requiere cumplir las 3 condiciones'}
         </span>
-        <button
-          type="button"
-          onClick={onAuthorizeThreeWayMatch}
-          className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer transition-colors flex items-center gap-1.5 shadow-xs"
-        >
-          <CheckCircle2 size={15} /> Autorizar Giro Contable
-        </button>
+        {readOnly && onGoToPayables ? (
+          <button
+            type="button"
+            onClick={onGoToPayables}
+            className="px-4 py-2 rounded-xl bg-[#003650] hover:bg-[#00283c] text-white font-bold cursor-pointer transition-colors flex items-center gap-1.5 shadow-xs"
+          >
+            Gestionar Pago y Cruce en Cuentas x Pagar →
+          </button>
+        ) : !readOnly ? (
+          <button
+            type="button"
+            onClick={onAuthorizeThreeWayMatch}
+            className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer transition-colors flex items-center gap-1.5 shadow-xs"
+          >
+            <CheckCircle2 size={15} /> Autorizar Giro Contable
+          </button>
+        ) : null}
       </div>
     </div>
   </div>

@@ -726,6 +726,11 @@ export const PurchaseOrderDetailDrawer: React.FC<Props> = ({
                 onClose();
                 navigateWithContext('inventario', 'open_po_receipt', { poId: po.id, orderNumber: po.orderNumber });
               }}
+              readOnly={true}
+              onGoToInventory={() => {
+                onClose();
+                navigateWithContext('inventario', 'open_po_receipts', { poId: po.id });
+              }}
               onRegisterPartialReceipt={(ea) => {
                 const prevEas: any[] = (po as any).partialReceipts || [];
                 const eaId = `EA-${new Date().getFullYear()}-${String(prevEas.length + 1).padStart(3, '0')}`;
@@ -772,6 +777,11 @@ export const PurchaseOrderDetailDrawer: React.FC<Props> = ({
               onUpdatePo={onUpdatePo}
               onSaveAdvancePayment={handleSaveAdvancePayment}
               onAuthorizeThreeWayMatch={handleAuthorizeThreeWayMatch}
+              readOnly={true}
+              onGoToPayables={() => {
+                onClose();
+                navigateWithContext('facturacion', 'open_payables', { poId: po.id });
+              }}
             />
           )}
 
