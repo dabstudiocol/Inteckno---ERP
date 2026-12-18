@@ -90,7 +90,11 @@ export const ProcurementOrdersTab: React.FC<Props> = ({
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          onNavigateToProject(po.projectId, po.itemCode);
+                          if (po.projectId) {
+                            onNavigateToProject(po.projectId, po.itemCode);
+                          } else {
+                            onNavigateToProject('__COST_CENTERS__', po.projectCode);
+                          }
                         }}
                         className="text-[11px] font-bold text-[#67E8F9] hover:underline flex items-center gap-1 cursor-pointer"
                         title={po.itemCode ? `Ver en Matriz de Costos (${po.itemCode})` : 'Ver en Matriz de Costos del Proyecto'}

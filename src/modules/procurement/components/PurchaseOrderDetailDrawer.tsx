@@ -249,8 +249,8 @@ export const PurchaseOrderDetailDrawer: React.FC<Props> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-end bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="w-full max-w-3xl h-full bg-white shadow-2xl flex flex-col border-l border-slate-200 animate-in slide-in-from-right duration-200">
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in duration-200">
+      <div className="w-[95vw] max-w-6xl max-h-[94vh] bg-white shadow-2xl flex flex-col overflow-hidden rounded-2xl border border-slate-200">
         
         {/* ENCABEZADO DEL PANEL DE DETALLE */}
         <div className="p-4 sm:p-5 bg-[#003650] text-white flex items-start justify-between relative shrink-0">

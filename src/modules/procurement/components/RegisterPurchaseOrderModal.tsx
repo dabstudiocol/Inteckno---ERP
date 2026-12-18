@@ -489,31 +489,35 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
     }
 
     if (editingPo) {
-      updatePurchaseOrder(editingPo.id, {
-        supplierId: selectedSupplier?.id || editingPo.supplierId,
-        supplierName: selectedSupplier?.name || editingPo.supplierName,
-        projectId: selectedProject?.id || editingPo.projectId,
-        projectCode: selectedProject?.code || editingPo.projectCode,
-        projectName: selectedProject?.name || editingPo.projectName,
-        currency: currency as any,
-        paymentTerms: paymentTermType,
-        notes,
-        ...(deliveryAddress.trim() ? { deliveryAddress: deliveryAddress.trim() } : {}),
-        ...({
+      const roundedTotalCOP = Math.round(totalAmountCOP);
+      const prevTotalCOP = Math.round(editingPo.totalAmountCOP || 0);
+      const cleanEditPayload = JSON.parse(
+        JSON.stringify({
+          supplierId: selectedSupplier?.id || editingPo.supplierId,
+          supplierName: selectedSupplier?.name || editingPo.supplierName,
+          projectId: isOfficeExpense ? '' : (selectedProject?.id || editingPo.projectId || ''),
+          projectCode: isOfficeExpense ? (officeCostCenter || editingPo.projectCode || 'OFICINA-ADMIN') : (selectedProject?.code || editingPo.projectCode || ''),
+          projectName: isOfficeExpense ? (officeCostCenter || '') : (selectedProject?.name || editingPo.projectName || ''),
+          currency: currency as any,
+          paymentTerms: paymentTermType,
+          notes,
+          ...(deliveryAddress.trim() ? { deliveryAddress: deliveryAddress.trim() } : {}),
           hasIva,
           ivaRate: hasIva ? ivaRate : 0,
           discountAmount: Number(discountAmount) || 0,
           retentionAmount: Number(retentionAmount) || 0,
-        } as any),
-        items: items.map((it) => ({
-          ...it,
-          subtotalCOP: it.unitPriceCOP * it.qty,
-          subtotalUSD: it.unitPriceUSD * it.qty,
-        })),
-        totalAmountCOP,
-        totalAmountUSD,
-      } as any);
-      notify('success', 'Orden de Compra Actualizada', `La orden ${editingPo.id} ha sido actualizada.`);
+          items: items.map((it) => ({
+            ...it,
+            subtotalCOP: Math.round(it.unitPriceCOP * it.qty),
+            subtotalUSD: Number((it.unitPriceUSD * it.qty).toFixed(2)),
+          })),
+          totalAmountCOP: roundedTotalCOP,
+          totalAmountUSD: Math.round(totalAmountUSD),
+          ...(roundedTotalCOP > prevTotalCOP ? { status: 'pending_gm_approval', gmApproved: false } : {}),
+        })
+      );
+      updatePurchaseOrder(editingPo.id, cleanEditPayload);
+      notify('success', 'Orden de Compra Actualizada', `La orden ${editingPo.orderNumber || editingPo.id} ha sido actualizada.`);
       onClose();
       return;
     }

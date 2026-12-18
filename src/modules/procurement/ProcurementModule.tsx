@@ -439,13 +439,17 @@ export const ProcurementModule: React.FC = () => {
             setIsRegisterPoModalOpen(true);
           }}
           onDeletePo={(po) => setPoToDelete(po)}
-          onNavigateToProject={(projectId, itemCode) =>
-            navigateWithContext('proyectos', 'view_project', {
+          onNavigateToProject={(projectId, itemCode) => {
+            if (projectId === '__COST_CENTERS__') {
+              setActiveTab('cost_centers');
+              return;
+            }
+            return navigateWithContext('proyectos', 'view_project', {
               projectId,
               tab: 'costs',
               itemCode,
-            })
-          }
+            });
+          }}
         />
       )}
 
