@@ -162,7 +162,15 @@ export function createProcurementActions(deps: ErpSliceDeps) {
         });
       }
 
-      const nextPOs = prev.purchaseOrders.map((po) => (po.id === id ? { ...po, ...data } : po));
+      const nextPOs = prev.purchaseOrders.map((po) =>
+        po.id === id ? JSON.parse(JSON.stringify({ ...po, ...data })) : po
+      );
+      const updatedPoDoc = nextPOs.find((po) => po.id === id);
+      if (updatedPoDoc) {
+        upsertGranularDoc(GRANULAR_COLLECTIONS.purchaseOrders, updatedPoDoc, prev.currentUser?.id).catch((err) =>
+          reportSyncError('procurementSlice', err)
+        );
+      }
       saveStateToIdb({ ...prev, purchaseOrders: nextPOs, projects: updatedProjects }).catch((err) =>
         reportSyncError('procurementSlice', err)
       );
