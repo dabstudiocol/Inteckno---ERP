@@ -337,7 +337,17 @@ export const PurchaseOrderDetailDrawer: React.FC<Props> = ({
               <button
                 type="button"
                 onClick={() => {
-                  approvePurchaseOrderGM(po.id, { dueDiligenceRecords });
+                  try {
+                    onUpdatePo({
+                      status: 'ordered',
+                      gmApproved: true,
+                      gmApprovedBy: currentUser?.name || 'Gerencia General',
+                      gmApprovedAt: new Date().toISOString(),
+                    } as any);
+                    notify('success', 'Visto Bueno GM Registrado', `La orden ${po.orderNumber} fue aprobada por Gerencia.`);
+                  } catch (err: any) {
+                    notify('urgent', 'Error al aprobar OC', err?.message || 'No se pudo registrar el Visto Bueno GM.');
+                  }
                 }}
                 disabled={
                   !currentUser ||
