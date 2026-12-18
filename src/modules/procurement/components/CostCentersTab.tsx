@@ -222,7 +222,8 @@ export const CostCentersTab: React.FC = () => {
           (po.projectCode === cc.code ||
             po.projectId === cc.id ||
             (po as any).costCenterId === cc.id ||
-            po.projectCode === cc.name)
+            po.projectCode === cc.name ||
+            (cc.code === 'CC-ADM-01' && po.projectCode === 'dep-1'))
       )
       .reduce((acc, po) => acc + (po.totalAmountCOP || 0), 0);
   };
@@ -711,7 +712,8 @@ export const CostCentersTab: React.FC = () => {
                     (po.projectCode === viewPoTarget.code ||
                       po.projectId === viewPoTarget.id ||
                       (po as any).costCenterId === viewPoTarget.id ||
-                      po.projectCode === viewPoTarget.name)
+                      po.projectCode === viewPoTarget.name ||
+                      (viewPoTarget.code === 'CC-ADM-01' && po.projectCode === 'dep-1'))
                 );
                 if (pos.length === 0) {
                   return <div className="text-center text-xs text-[#94A3B8] py-8">No hay Órdenes de Compra imputadas a este Centro de Costos.</div>;
