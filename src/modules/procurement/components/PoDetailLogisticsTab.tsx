@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Truck, ExternalLink, ShieldCheck } from 'lucide-react';
 import { CreatableSelect } from '../../../components/common/CreatableSelect';
+import { uploadInventoryDocument } from '../../../core/services/bloqueB2Repositories';
 
 interface Props {
   carrier: string;
@@ -24,7 +25,9 @@ export const PoDetailLogisticsTab: React.FC<Props> = ({
   certUrl,
   setCertUrl,
   onSaveLogistics,
-}) => (
+}) => {
+  const [uploadingCert, setUploadingCert] = useState(false);
+  return (
   <div className="space-y-4">
     <div>
       <h3 className="text-sm font-bold text-slate-900">Trazabilidad Logística y Certificados de Calidad</h3>
@@ -115,13 +118,32 @@ export const PoDetailLogisticsTab: React.FC<Props> = ({
 
         <div>
           <label className="block text-slate-700 font-semibold mb-1">Enlace / Archivo del Certificado PDF</label>
-          <input
-            type="text"
-            placeholder="URL del documento en la nube o Drive"
-            value={certUrl}
-            onChange={(e) => setCertUrl(e.target.value)}
-            className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white"
-          />
+          <div className="space-y-1.5">
+            <input
+              type="file"
+              accept=".pdf,image/*"
+              disabled={uploadingCert}
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                setUploadingCert(true);
+                try {
+                  const res = await uploadInventoryDocument('certificados_oc', file);
+                  if (res?.urlArchivo) setCertUrl(res.urlArchivo);
+                } finally {
+                  setUploadingCert(false);
+                }
+              }}
+              className="w-full text-[11px] file:mr-2 file:py-1 file:px-2.5 file:rounded-md file:border-0 file:bg-[#003650] file:text-white file:font-bold cursor-pointer"
+            />
+            <input
+              type="text"
+              placeholder={uploadingCert ? 'Subiendo PDF a Storage...' : 'URL del documento en la nube o Drive'}
+              value={certUrl}
+              onChange={(e) => setCertUrl(e.target.value)}
+              className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white"
+            />
+          </div>
         </div>
       </div>
 
@@ -136,4 +158,5 @@ export const PoDetailLogisticsTab: React.FC<Props> = ({
       </div>
     </div>
   </div>
-);
+  );
+};

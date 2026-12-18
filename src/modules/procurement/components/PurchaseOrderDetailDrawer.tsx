@@ -33,6 +33,7 @@ import { PoDetailFinancesTab } from './PoDetailFinancesTab';
 import { PoDetailLogisticsTab } from './PoDetailLogisticsTab';
 import { PoDetailReceiptsTab } from './PoDetailReceiptsTab';
 import { PoDetailReturnNoteModal } from './PoDetailReturnNoteModal';
+import { ConfirmDeleteModal } from '../../../components/common/ConfirmDeleteModal';
 
 interface Props {
   po: PurchaseOrder;
@@ -79,6 +80,7 @@ export const PurchaseOrderDetailDrawer: React.FC<Props> = ({
   const [nonConformingQty, setNonConformingQty] = useState<number>(po.nonConformingReceivedQty || 0);
   const [nonConformingReason, setNonConformingReason] = useState<string>(po.nonConformingReason || '');
   const [showReturnNoteModal, setShowReturnNoteModal] = useState(false);
+  const [showCancelModal, setShowCancelModal] = useState(false);
 
   // Estado local para logística
   const [carrier, setCarrier] = useState<string>((po as any).carrier || po.carrierName || (po as any).transportCompany || 'Envía Colvanes');
@@ -215,9 +217,20 @@ export const PurchaseOrderDetailDrawer: React.FC<Props> = ({
                 {po.orderNumber}
               </span>
               {po.solpedNumber && (
-                <span className="font-mono text-xs font-bold px-2 py-0.5 rounded-md bg-sky-400/20 text-sky-200 border border-sky-300/30">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    navigateWithContext('compras', 'open_requisition', {
+                      reqNumber: po.solpedNumber,
+                      requisitionId: po.originRequisitionId,
+                    });
+                  }}
+                  className="font-mono text-xs font-bold px-2 py-0.5 rounded-md bg-sky-400/20 hover:bg-sky-400/40 text-sky-200 border border-sky-300/30 cursor-pointer transition-colors"
+                  title="Ir a la SOLPED origen"
+                >
                   # SOLPED: {po.solpedNumber}
-                </span>
+                </button>
               )}
               {po.projectCode ? (
                 <div className="flex items-center gap-1.5 flex-wrap">
@@ -700,6 +713,15 @@ export const PurchaseOrderDetailDrawer: React.FC<Props> = ({
             Última actualización: {po.date}
           </div>
           <div className="flex items-center gap-2">
+            {totalConformingQty === 0 && po.paymentStatus !== 'paid' && (po.status as string) !== 'cancelled' && (
+              <button
+                type="button"
+                onClick={() => setShowCancelModal(true)}
+                className="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-colors cursor-pointer"
+              >
+                Anular OC
+              </button>
+            )}
             <button
               type="button"
               onClick={() => openPurchaseOrderSupplierPdf(po, { nit: supplier?.taxId, address: supplier?.address })}
@@ -718,6 +740,22 @@ export const PurchaseOrderDetailDrawer: React.FC<Props> = ({
         </div>
 
       </div>
+
+      {showCancelModal && (
+        <ConfirmDeleteModal
+          isOpen={showCancelModal}
+          title={`Anular Orden de Compra ${po.orderNumber}`}
+          message="Esta acción anulará la Orden de Compra de forma permanente. Escribe BORRAR para confirmar."
+          requireConfirmWord={true}
+          onConfirm={() => {
+            onUpdatePo({ status: 'cancelled' as any });
+            notify('success', 'Orden Anulada', `La OC ${po.orderNumber} ha sido anulada.`);
+            setShowCancelModal(false);
+            onClose();
+          }}
+          onClose={() => setShowCancelModal(false)}
+        />
+      )}
 
       {/* MODAL NOTA DE DEVOLUCIÓN AL PROVEEDOR */}
       {showReturnNoteModal && (
