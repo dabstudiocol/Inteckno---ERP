@@ -5,6 +5,7 @@ import { InventoryHistoryTab } from './components/InventoryHistoryTab';
 import { InventoryReturnTab } from './components/InventoryReturnTab';
 import { InventoryDispatchTab } from './components/InventoryDispatchTab';
 import { InventoryCatalogTab } from './components/InventoryCatalogTab';
+import { ProcurementPendingDeliveryTab } from '../procurement/components/ProcurementPendingDeliveryTab';
 import { InventoryHeaderBar } from './components/InventoryHeaderBar';
 import { InventoryModalsSection } from './components/InventoryModalsSection';
 import { InventoryForensicsTab } from './components/InventoryForensicsTab';
@@ -46,6 +47,8 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
     employees,
     remissions,
     purchaseOrders,
+    partners,
+    updatePurchaseOrder,
     inventoryAuditLogs,
     createProduct,
     updateProduct,
@@ -80,7 +83,7 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
   const [physicalCountProduct, setPhysicalCountProduct] = useState<Product | null>(null);
 
   const [activeTab, setActiveTab] = useState<
-    'unified' | 'dispatch' | 'return' | 'logistics' | 'history' | 'barcode' | 'audit' | 'writeoffs'
+    'unified' | 'dispatch' | 'return' | 'logistics' | 'history' | 'barcode' | 'audit' | 'writeoffs' | 'po_receipts'
   >(defaultTab);
 
   useEffect(() => {
@@ -338,6 +341,16 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
         onOpenSettings={() => setShowSettingsPanel((prev) => !prev)}
         onNewProduct={openNewProduct}
       />
+
+      {activeTab === 'po_receipts' && (
+        <ProcurementPendingDeliveryTab
+          purchaseOrders={(purchaseOrders || []).filter((po) => !po.isDeleted)}
+          partners={(partners || []).filter((p) => !(p as any).isDeleted)}
+          projects={projects}
+          onSelectPo={() => {}}
+          onUpdatePo={(poId, updates) => updatePurchaseOrder(poId, updates)}
+        />
+      )}
 
       {activeTab === 'unified' && (
         <InventoryCatalogTab

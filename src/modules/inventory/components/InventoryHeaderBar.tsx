@@ -15,8 +15,8 @@ import {
 import { Product, DispatchRemission } from '../../../types';
 
 interface InventoryHeaderBarProps {
-  activeTab: 'unified' | 'dispatch' | 'return' | 'logistics' | 'history' | 'barcode' | 'audit' | 'writeoffs';
-  onTabChange: (tab: 'unified' | 'dispatch' | 'return' | 'logistics' | 'history' | 'barcode' | 'audit' | 'writeoffs') => void;
+  activeTab: 'unified' | 'dispatch' | 'return' | 'logistics' | 'history' | 'barcode' | 'audit' | 'writeoffs' | 'po_receipts';
+  onTabChange: (tab: 'unified' | 'dispatch' | 'return' | 'logistics' | 'history' | 'barcode' | 'audit' | 'writeoffs' | 'po_receipts') => void;
   products: Product[];
   remissions: DispatchRemission[];
   auditCount: number;
@@ -55,6 +55,7 @@ export const InventoryHeaderBar: React.FC<InventoryHeaderBarProps> = ({
     { id: 'history', label: `Historial (${remissions.length})`, icon: <History size={14} /> },
     { id: 'barcode', label: 'Escáner Óptico', icon: <Barcode size={14} /> },
     { id: 'writeoffs', label: 'Bajas y Mermas', icon: <Scissors size={14} /> },
+    { id: 'po_receipts', label: 'Recepciones OC', icon: <Truck size={14} /> },
     { id: 'audit', label: `Auditoría (${auditCount})`, icon: <ShieldCheck size={14} /> },
   ];
 
