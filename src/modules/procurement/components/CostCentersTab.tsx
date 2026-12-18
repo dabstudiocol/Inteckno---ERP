@@ -30,6 +30,11 @@ export const CostCentersTab: React.FC = () => {
   const [editingExecuted, setEditingExecuted] = useState<number>(0);
   const [deleteTarget, setDeleteTarget] = useState<CostCenterAreaRecord | null>(null);
   const [viewPoTarget, setViewPoTarget] = useState<CostCenterAreaRecord | null>(null);
+  const [poSearch, setPoSearch] = useState('');
+  const [poStatusFilter, setPoStatusFilter] = useState('');
+  const [poTypeFilter, setPoTypeFilter] = useState('');
+  const [poDateFrom, setPoDateFrom] = useState('');
+  const [poDateTo, setPoDateTo] = useState('');
 
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
@@ -697,53 +702,174 @@ export const CostCentersTab: React.FC = () => {
 
       {viewPoTarget && (
         <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs">
-          <div className="w-[95vw] max-w-2xl max-h-[85vh] bg-[#1E222B] text-[#F8FAFC] rounded-2xl shadow-2xl overflow-hidden flex flex-col">
-            <div className="flex items-center justify-between px-5 py-3.5 bg-[#161920]">
-              <h4 className="text-sm font-bold">Órdenes de Compra — {viewPoTarget.code} ({viewPoTarget.name})</h4>
-              <button type="button" onClick={() => setViewPoTarget(null)} className="p-1 rounded-lg bg-[#262B38] text-[#94A3B8] hover:text-white cursor-pointer">
-                <X size={15} />
+          <div className="w-[95vw] max-w-6xl max-h-[90vh] bg-[#161920] text-[#F8FAFC] rounded-2xl p-6 shadow-2xl overflow-hidden flex flex-col gap-4">
+            <div className="flex items-center justify-between pb-3 border-b border-[#262B38]">
+              <div>
+                <h4 className="text-base font-bold">Órdenes de Compra — {viewPoTarget.code} ({viewPoTarget.name})</h4>
+                <p className="text-xs text-[#94A3B8]">Historial detallado de órdenes imputadas a este Centro de Costos.</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setViewPoTarget(null);
+                  setPoSearch('');
+                  setPoStatusFilter('');
+                  setPoTypeFilter('');
+                  setPoDateFrom('');
+                  setPoDateTo('');
+                }}
+                className="p-1.5 rounded-lg bg-[#262B38] text-[#94A3B8] hover:text-white cursor-pointer"
+              >
+                <X size={16} />
               </button>
             </div>
-            <div className="p-4 overflow-y-auto flex-1">
-              {(() => {
-                const pos = purchaseOrders.filter(
-                  (po) =>
-                    po.status !== 'rejected' &&
-                    (po.projectCode === viewPoTarget.code ||
-                      po.projectId === viewPoTarget.id ||
-                      (po as any).costCenterId === viewPoTarget.id ||
-                      po.projectCode === viewPoTarget.name ||
-                      (viewPoTarget.code === 'CC-ADM-01' && po.projectCode === 'dep-1'))
-                );
-                if (pos.length === 0) {
-                  return <div className="text-center text-xs text-[#94A3B8] py-8">No hay Órdenes de Compra imputadas a este Centro de Costos.</div>;
+
+            {(() => {
+              const PO_STATUS_LABELS: Record<string, string> = {
+                ordered: 'Emitida / En Tránsito',
+                pending_gm_approval: 'Pendiente Gerencia',
+                received: 'Recibida',
+                cancelled: 'Cancelada',
+              };
+              const basePos = purchaseOrders.filter(
+                (po) =>
+                  po.status !== 'rejected' &&
+                  (po.projectCode === viewPoTarget.code ||
+                    po.projectId === viewPoTarget.id ||
+                    (po as any).costCenterId === viewPoTarget.id ||
+                    po.projectCode === viewPoTarget.name ||
+                    (viewPoTarget.code === 'CC-ADM-01' && po.projectCode === 'dep-1'))
+              );
+              const filteredPos = basePos.filter((po) => {
+                const q = poSearch.trim().toLowerCase();
+                if (q && !(po.orderNumber || '').toLowerCase().includes(q) && !(po.supplierName || '').toLowerCase().includes(q)) {
+                  return false;
                 }
-                return (
-                  <table className="w-full text-left text-xs">
-                    <thead className="bg-[#0B1E38] text-white text-[11px] uppercase">
-                      <tr>
-                        <th className="p-2.5">OC</th>
-                        <th className="p-2.5">Proveedor</th>
-                        <th className="p-2.5">Fecha</th>
-                        <th className="p-2.5 text-right">Total COP</th>
-                        <th className="p-2.5 text-center">Estado</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#262B38]">
-                      {pos.map((po) => (
-                        <tr key={po.id}>
-                          <td className="p-2.5 font-mono font-bold text-[#38BDF8]">{po.orderNumber}</td>
-                          <td className="p-2.5">{po.supplierName}</td>
-                          <td className="p-2.5 text-[#94A3B8]">{(po as any).issueDate || (po as any).createdAt?.slice(0, 10) || '—'}</td>
-                          <td className="p-2.5 text-right font-mono font-bold">{formatCOP(po.totalAmountCOP || 0)}</td>
-                          <td className="p-2.5 text-center text-[10px] uppercase font-bold text-[#94A3B8]">{po.status}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                );
-              })()}
-            </div>
+                if (poStatusFilter && po.status !== poStatusFilter) return false;
+                if (poTypeFilter && ((po as any).costType || '').toLowerCase() !== poTypeFilter.toLowerCase()) return false;
+                const poDate = (po as any).issueDate || po.date || (po as any).createdAt?.slice(0, 10) || '';
+                if (poDateFrom && poDate && poDate < poDateFrom) return false;
+                if (poDateTo && poDate && poDate > poDateTo) return false;
+                return true;
+              });
+              const totalFiltered = filteredPos.reduce((acc, po) => acc + (po.totalAmountCOP || 0), 0);
+
+              return (
+                <>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 bg-[#1E222B] p-3 rounded-xl">
+                    <div>
+                      <label className="block text-[10px] font-bold text-[#94A3B8] mb-1">Buscar OC / Proveedor</label>
+                      <input
+                        type="text"
+                        value={poSearch}
+                        onChange={(e) => setPoSearch(e.target.value)}
+                        placeholder="Ej. PO-2026 o proveedor..."
+                        className="w-full h-9 px-3 rounded-lg bg-[#262B38] text-xs text-[#F8FAFC] placeholder:text-[#64748B] focus:outline-hidden"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-[#94A3B8] mb-1">Estado</label>
+                      <CreatableSelect
+                        options={[
+                          { value: 'ordered', label: 'Emitida / En Tránsito' },
+                          { value: 'pending_gm_approval', label: 'Pendiente Gerencia' },
+                          { value: 'received', label: 'Recibida' },
+                          { value: 'cancelled', label: 'Cancelada' },
+                        ]}
+                        value={poStatusFilter}
+                        onChange={(val) => setPoStatusFilter(val || '')}
+                        placeholder="Todos los estados..."
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-[#94A3B8] mb-1">Tipo</label>
+                      <CreatableSelect
+                        options={[
+                          { value: 'directo', label: 'Directo' },
+                          { value: 'indirecto', label: 'Indirecto' },
+                          { value: 'administrativo', label: 'Administrativo' },
+                          { value: 'operativo', label: 'Operativo' },
+                        ]}
+                        value={poTypeFilter}
+                        onChange={(val) => setPoTypeFilter(val || '')}
+                        placeholder="Todos los tipos..."
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-[#94A3B8] mb-1">Fecha Desde</label>
+                      <input
+                        type="date"
+                        value={poDateFrom}
+                        onChange={(e) => setPoDateFrom(e.target.value)}
+                        className="w-full h-9 px-3 rounded-lg bg-[#262B38] text-xs text-[#F8FAFC] focus:outline-hidden"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-[#94A3B8] mb-1">Fecha Hasta</label>
+                      <input
+                        type="date"
+                        value={poDateTo}
+                        onChange={(e) => setPoDateTo(e.target.value)}
+                        className="w-full h-9 px-3 rounded-lg bg-[#262B38] text-xs text-[#F8FAFC] focus:outline-hidden"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#1E222B] text-xs">
+                    <span className="text-[#94A3B8]">
+                      Órdenes encontradas: <strong className="text-[#F8FAFC]">{filteredPos.length}</strong>
+                    </span>
+                    <span className="text-[#94A3B8]">
+                      Monto Total Filtrado: <strong className="text-[#38BDF8] font-mono">{formatCOP(totalFiltered)}</strong>
+                    </span>
+                  </div>
+
+                  <div className="overflow-y-auto flex-1 rounded-xl bg-[#1E222B]">
+                    {filteredPos.length === 0 ? (
+                      <div className="text-center text-xs text-[#94A3B8] py-10">
+                        No hay Órdenes de Compra que coincidan con los filtros seleccionados.
+                      </div>
+                    ) : (
+                      <table className="w-full text-left text-xs">
+                        <thead className="bg-[#0B1E38] text-white text-[11px] uppercase sticky top-0">
+                          <tr>
+                            <th className="p-3">OC</th>
+                            <th className="p-3">Proveedor</th>
+                            <th className="p-3">Solicitante / Tipo</th>
+                            <th className="p-3">Fecha</th>
+                            <th className="p-3 text-right">Total COP</th>
+                            <th className="p-3 text-center">Estado</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#262B38]">
+                          {filteredPos.map((po) => {
+                            const poDate = (po as any).issueDate || po.date || (po as any).createdAt?.slice(0, 10) || '—';
+                            const statusLabel = PO_STATUS_LABELS[po.status] || po.status;
+                            const tipoLabel = (po as any).costType ? String((po as any).costType).toUpperCase() : 'OFICINA';
+                            return (
+                              <tr key={po.id} className="hover:bg-[#262B38]/50">
+                                <td className="p-3 font-mono font-bold text-[#38BDF8]">{po.orderNumber}</td>
+                                <td className="p-3 font-medium">{po.supplierName}</td>
+                                <td className="p-3 text-[#94A3B8]">
+                                  {(po as any).requesterName || 'Compras'} · <span className="text-[10px] font-bold text-[#F8FAFC]">{tipoLabel}</span>
+                                </td>
+                                <td className="p-3 text-[#94A3B8]">{poDate}</td>
+                                <td className="p-3 text-right font-mono font-bold">{formatCOP(po.totalAmountCOP || 0)}</td>
+                                <td className="p-3 text-center">
+                                  <span className="px-2 py-0.5 rounded-md bg-[#262B38] text-[10px] font-bold text-[#38BDF8]">
+                                    {statusLabel}
+                                  </span>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    )}
+                  </div>
+                </>
+              );
+            })()}
           </div>
         </div>
       )}
