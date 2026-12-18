@@ -174,6 +174,12 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
     if (isOpen && editingPo) {
       setSelectedSupplierId(editingPo.supplierId || '');
       setSelectedProjectId(editingPo.projectId || '');
+      if (!editingPo.projectId) {
+        setIsOfficeExpense(true);
+        setOfficeCostCenter(editingPo.projectCode === 'dep-1' ? 'CC-ADM-01' : (editingPo.projectCode || ''));
+      } else {
+        setIsOfficeExpense(false);
+      }
       setCurrency(editingPo.currency || 'COP');
       setPaymentTermType(editingPo.paymentTerms || 'Contado');
       setDeliveryAddress(editingPo.deliveryAddress || 'Calle 31 # 65F - 71 - Belén Malibu');
@@ -489,36 +495,49 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
     }
 
     if (editingPo) {
-      const roundedTotalCOP = Math.round(totalAmountCOP);
-      const prevTotalCOP = Math.round(editingPo.totalAmountCOP || 0);
-      const cleanEditPayload = JSON.parse(
-        JSON.stringify({
-          supplierId: selectedSupplier?.id || editingPo.supplierId,
-          supplierName: selectedSupplier?.name || editingPo.supplierName,
-          projectId: isOfficeExpense ? '' : (selectedProject?.id || editingPo.projectId || ''),
-          projectCode: isOfficeExpense ? (officeCostCenter || editingPo.projectCode || 'OFICINA-ADMIN') : (selectedProject?.code || editingPo.projectCode || ''),
-          projectName: isOfficeExpense ? (officeCostCenter || '') : (selectedProject?.name || editingPo.projectName || ''),
-          currency: currency as any,
-          paymentTerms: paymentTermType,
-          notes,
-          ...(deliveryAddress.trim() ? { deliveryAddress: deliveryAddress.trim() } : {}),
-          hasIva,
-          ivaRate: hasIva ? ivaRate : 0,
-          discountAmount: Number(discountAmount) || 0,
-          retentionAmount: Number(retentionAmount) || 0,
-          items: items.map((it) => ({
-            ...it,
-            subtotalCOP: Math.round(it.unitPriceCOP * it.qty),
-            subtotalUSD: Number((it.unitPriceUSD * it.qty).toFixed(2)),
-          })),
-          totalAmountCOP: roundedTotalCOP,
-          totalAmountUSD: Math.round(totalAmountUSD),
-          ...(roundedTotalCOP > prevTotalCOP ? { status: 'pending_gm_approval', gmApproved: false } : {}),
-        })
-      );
-      updatePurchaseOrder(editingPo.id, cleanEditPayload);
-      notify('success', 'Orden de Compra Actualizada', `La orden ${editingPo.orderNumber || editingPo.id} ha sido actualizada.`);
-      onClose();
+      try {
+        const roundedTotalCOP = Math.round(totalAmountCOP);
+        const prevTotalCOP = Math.round(editingPo.totalAmountCOP || 0);
+        const selectedCostCenter = isOfficeExpense
+          ? costCenters.find((c) => c.code === officeCostCenter || c.name === officeCostCenter || c.id === officeCostCenter)
+          : undefined;
+        const cleanEditPayload = JSON.parse(
+          JSON.stringify({
+            supplierId: selectedSupplier?.id || editingPo.supplierId,
+            supplierName: selectedSupplier?.name || editingPo.supplierName,
+            projectId: isOfficeExpense ? '' : (selectedProject?.id || editingPo.projectId || ''),
+            projectCode: isOfficeExpense
+              ? (selectedCostCenter?.code || officeCostCenter || editingPo.projectCode || 'OFICINA-ADMIN')
+              : (selectedProject?.code || editingPo.projectCode || ''),
+            projectName: isOfficeExpense
+              ? (selectedCostCenter?.name || officeCostCenter || '')
+              : (selectedProject?.name || editingPo.projectName || ''),
+            ...(isOfficeExpense && selectedCostCenter ? { costCenterId: selectedCostCenter.id } : {}),
+            currency: currency as any,
+            paymentTerms: paymentTermType,
+            notes,
+            ...(deliveryAddress.trim() ? { deliveryAddress: deliveryAddress.trim() } : {}),
+            hasIva,
+            ivaRate: hasIva ? ivaRate : 0,
+            discountAmount: Number(discountAmount) || 0,
+            retentionAmount: Number(retentionAmount) || 0,
+            items: items.map((it) => ({
+              ...it,
+              subtotalCOP: Math.round(it.unitPriceCOP * it.qty),
+              subtotalUSD: Number((it.unitPriceUSD * it.qty).toFixed(2)),
+            })),
+            totalAmountCOP: roundedTotalCOP,
+            totalAmountUSD: Math.round(totalAmountUSD),
+            ...(roundedTotalCOP > prevTotalCOP ? { status: 'pending_gm_approval', gmApproved: false } : {}),
+          })
+        );
+        updatePurchaseOrder(editingPo.id, cleanEditPayload);
+        notify('success', 'Orden de Compra Actualizada', `La orden ${editingPo.orderNumber || editingPo.id} ha sido actualizada.`);
+        onClose();
+      } catch (err: any) {
+        console.error('[OC-EDIT-ERROR]', err);
+        notify('urgent', 'Error al actualizar OC', err?.message || 'No se pudieron guardar los cambios de la orden.');
+      }
       return;
     }
 
