@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { uploadInventoryDocument } from '../../../core/services/bloqueB2Repositories';
 import {
   Truck,
@@ -29,6 +29,8 @@ interface Props {
   projects: Project[];
   onSelectPo: (po: PurchaseOrder) => void;
   onUpdatePo: (poId: string, updates: Partial<PurchaseOrder>) => void;
+  initialPoId?: string | null;
+  onClearInitialPoId?: () => void;
 }
 
 export const ProcurementPendingDeliveryTab: React.FC<Props> = ({
@@ -37,6 +39,8 @@ export const ProcurementPendingDeliveryTab: React.FC<Props> = ({
   projects,
   onSelectPo,
   onUpdatePo,
+  initialPoId,
+  onClearInitialPoId,
 }) => {
   const { receivePurchaseOrderPartial } = useErp();
   const [searchTerm, setSearchTerm] = useState('');
@@ -52,6 +56,16 @@ export const ProcurementPendingDeliveryTab: React.FC<Props> = ({
   const [receiptNotesInput, setReceiptNotesInput] = useState<string>('');
   const [receiptAttachmentName, setReceiptAttachmentName] = useState<string>('');
   const [receiptAttachmentDataUrl, setReceiptAttachmentDataUrl] = useState<string>('');
+
+  useEffect(() => {
+    if (!initialPoId) return;
+    const found = purchaseOrders.find((p) => p.id === initialPoId);
+    if (found) {
+      setSearchTerm(found.orderNumber || '');
+      handleOpenReceiveModal(found);
+      onClearInitialPoId?.();
+    }
+  }, [initialPoId, purchaseOrders]);
 
   const handleOpenReceiveModal = (po: PurchaseOrder) => {
     setReceivingPo(po);

@@ -81,6 +81,7 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
   const defaultTab = initialTab || 'unified';
   const [isPhysicalCountOpen, setIsPhysicalCountOpen] = useState(false);
   const [physicalCountProduct, setPhysicalCountProduct] = useState<Product | null>(null);
+  const [targetPoId, setTargetPoId] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<
     'unified' | 'dispatch' | 'return' | 'logistics' | 'history' | 'barcode' | 'audit' | 'writeoffs' | 'po_receipts'
@@ -89,6 +90,7 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
   useEffect(() => {
     if (navigationContext?.targetModule === 'inventario' && navigationContext?.action === 'open_po_receipts') {
       setActiveTab('po_receipts');
+      setTargetPoId(navigationContext?.data?.poId || null);
       clearNavigationContext();
     }
   }, [navigationContext, clearNavigationContext]);
@@ -356,6 +358,8 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
           projects={projects}
           onSelectPo={() => {}}
           onUpdatePo={(poId, updates) => updatePurchaseOrder(poId, updates)}
+          initialPoId={targetPoId}
+          onClearInitialPoId={() => setTargetPoId(null)}
         />
       )}
 

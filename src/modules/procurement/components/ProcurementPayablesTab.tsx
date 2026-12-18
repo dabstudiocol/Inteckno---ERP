@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   DollarSign,
   AlertTriangle,
@@ -47,6 +47,8 @@ interface Props {
   currentTrm: number;
   onSelectPo: (po: PurchaseOrder) => void;
   onUpdatePo: (poId: string, updates: Partial<PurchaseOrder>) => void;
+  initialPoId?: string | null;
+  onClearInitialPoId?: () => void;
 }
 
 export const ProcurementPayablesTab: React.FC<Props> = ({
@@ -56,9 +58,20 @@ export const ProcurementPayablesTab: React.FC<Props> = ({
   currentTrm,
   onSelectPo,
   onUpdatePo,
+  initialPoId,
+  onClearInitialPoId,
 }) => {
   const { currentUser, notify } = useErp();
   const [searchTerm, setSearchTerm] = useState('');
+
+  useEffect(() => {
+    if (!initialPoId) return;
+    const found = purchaseOrders.find((p) => p.id === initialPoId);
+    if (found) {
+      setSearchTerm(found.orderNumber || '');
+      onClearInitialPoId?.();
+    }
+  }, [initialPoId, purchaseOrders]);
   const [termFilter, setTermFilter] = useState<'all' | 'contado' | 'anticipo' | 'credito'>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'overdue' | 'paid'>('all');
   const [payingPo, setPayingPo] = useState<PurchaseOrder | null>(null);

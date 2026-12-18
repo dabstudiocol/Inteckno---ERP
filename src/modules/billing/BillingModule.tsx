@@ -72,6 +72,7 @@ export const BillingModule: React.FC<BillingModuleProps> = ({ initialView }) => 
 
   const currentTrm = getStoredTRM();
   const [activeTab, setActiveTab] = useState<BillingSubTab>(initialView === 'acts' ? 'acts' : 'milestones');
+  const [targetPoId, setTargetPoId] = useState<string | null>(null);
   const [milestoneToDelete, setMilestoneToDelete] = useState<BillingMilestone | null>(null);
 
   const carteraInvoices = React.useMemo(() => {
@@ -150,6 +151,7 @@ export const BillingModule: React.FC<BillingModuleProps> = ({ initialView }) => 
         clearNavigationContext();
       } else if (navigationContext.action === 'open_payables') {
         setActiveTab('payables');
+        setTargetPoId(navigationContext?.data?.poId || null);
         clearNavigationContext();
       }
     }
@@ -425,6 +427,8 @@ export const BillingModule: React.FC<BillingModuleProps> = ({ initialView }) => 
           currentTrm={getStoredTRM()}
           onSelectPo={() => {}}
           onUpdatePo={(poId, updates) => updatePurchaseOrder(poId, updates)}
+          initialPoId={targetPoId}
+          onClearInitialPoId={() => setTargetPoId(null)}
         />
       )}
 
