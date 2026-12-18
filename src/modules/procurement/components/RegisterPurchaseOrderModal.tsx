@@ -565,7 +565,7 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
       itemCode: resolvePoItemCode(selectedItemCode, selectedCostItemId, selectedProject, req),
         deliveryStatus: 'pendiente',
         weekOfYear: getIsoWeekOfYear(date),
-      }, { dueDiligenceRecords }) as any;
+      }, { dueDiligenceRecords: ddRows.length > 0 ? ddRows : dueDiligenceRecords }) as any;
 
       if (createResult && createResult.success === false) {
         return;
