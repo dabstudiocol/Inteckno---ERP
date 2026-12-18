@@ -519,8 +519,8 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
             ...(deliveryAddress.trim() ? { deliveryAddress: deliveryAddress.trim() } : {}),
             hasIva,
             ivaRate: hasIva ? ivaRate : 0,
-            discountAmount: Number(discountAmount) || 0,
-            retentionAmount: Number(retentionAmount) || 0,
+            discountAmount: Math.round(discountCOP),
+            retentionAmount: Math.round(retentionCOP),
             items: items.map((it) => ({
               ...it,
               subtotalCOP: Math.round(it.unitPriceCOP * it.qty),
@@ -568,8 +568,8 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
       ...({
         hasIva,
         ivaRate: hasIva ? ivaRate : 0,
-        discountAmount: Number(discountAmount) || 0,
-        retentionAmount: Number(retentionAmount) || 0,
+        discountAmount: Math.round(discountCOP),
+        retentionAmount: Math.round(retentionCOP),
       } as any),
       isFastTrackEmergency: false,
       budgetProjectTrm: projectBudgetTrm,
