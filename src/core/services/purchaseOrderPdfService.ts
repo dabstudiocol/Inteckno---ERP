@@ -40,10 +40,15 @@ export function openPurchaseOrderSupplierPdf(
   const retentionRaw = (po as any).retentionAmount ?? 0;
   const retentionAmount =
     (po as any).retentionMode === 'percent' ? Math.round(subtotalAfterDiscount * (retentionRaw / 100)) : retentionRaw;
-  const grandTotal = Math.max(0, subtotalAfterDiscount + ivaAmount - retentionAmount);
+  const grandTotal = Math.round(Math.max(0, subtotalAfterDiscount + ivaAmount - retentionAmount));
 
   const deliveryAddress = (po as any).deliveryAddress || 'Calle 31 # 65F - 71 - Belén Malibu';
-  const authorizedBy = (po as any).authorizedBy || po.approvedBy || 'Pendiente de Aprobación';
+  const isApproved = Boolean(po.gmApproved || po.status === 'ordered' || po.status === 'received');
+  const authorizedBy =
+    (po as any).authorizedBy ||
+    (po as any).gmApprovedBy ||
+    po.approvedBy ||
+    (isApproved ? 'Dirección de Proyecto / Gerencia' : 'Pendiente de Aprobación');
   const observations =
     ((po as any).notes || '').replace(/\[EXCEPCIÓN GERENCIA PRESUPUESTO:[^\]]*\]/g, '').trim() ||
     'TODA FACTURA DEBE LLEVAR RELACIONADO EL NUMERO DE OC';

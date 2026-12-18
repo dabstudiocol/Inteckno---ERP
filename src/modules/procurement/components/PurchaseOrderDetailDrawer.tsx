@@ -255,7 +255,7 @@ export const PurchaseOrderDetailDrawer: React.FC<Props> = ({
               {po.supplierName}
             </h2>
             <p className="text-xs text-slate-300 mt-0.5">
-              Emisión: {po.date} • Moneda: {po.currency} • Total COP: {formatCOP(po.totalAmountCOP)}
+              Emisión: {po.date} • Moneda: {po.currency} • Total COP: {formatCOP(Math.round(po.totalAmountCOP || 0))}
             </p>
           </div>
 

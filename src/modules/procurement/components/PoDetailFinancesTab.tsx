@@ -96,6 +96,8 @@ export const PoDetailFinancesTab: React.FC<Props> = ({
         <div className="flex justify-end pt-1">
           <button
             type="button"
+            disabled={po.threeWayMatchStatus !== 'matched'}
+            title={po.threeWayMatchStatus !== 'matched' ? 'Requiere Cruce de 3 Vías autorizado' : 'Marcar orden como pagada al 100%'}
             onClick={() => {
               onUpdatePo({
                 paymentStatus: 'paid',
@@ -103,7 +105,7 @@ export const PoDetailFinancesTab: React.FC<Props> = ({
                 notes: `${po.notes || ''} [Liquidado al 100% el ${new Date().toISOString().split('T')[0]}]`.trim(),
               });
             }}
-            className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition-all shadow-xs cursor-pointer"
+            className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold transition-all shadow-xs cursor-pointer"
           >
             ✓ Marcar como Pagado al 100%
           </button>
