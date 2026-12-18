@@ -87,6 +87,13 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ initialTab }) 
   >(defaultTab);
 
   useEffect(() => {
+    if (navigationContext?.targetModule === 'inventario' && navigationContext?.action === 'open_po_receipts') {
+      setActiveTab('po_receipts');
+      clearNavigationContext();
+    }
+  }, [navigationContext, clearNavigationContext]);
+
+  useEffect(() => {
     if (initialTab) {
       setActiveTab(initialTab as any);
     } else if (activeModuleId === 'inventario' && activeTab === 'barcode') {

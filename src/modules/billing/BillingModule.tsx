@@ -148,6 +148,9 @@ export const BillingModule: React.FC<BillingModuleProps> = ({ initialView }) => 
       } else if (navigationContext.action === 'open_cost_centers') {
         setActiveTab('cost_centers');
         clearNavigationContext();
+      } else if (navigationContext.action === 'open_payables') {
+        setActiveTab('payables');
+        clearNavigationContext();
       }
     }
   }, [navigationContext, clearNavigationContext]);
