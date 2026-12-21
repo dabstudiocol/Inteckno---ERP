@@ -404,14 +404,16 @@ export const ProcurementModule: React.FC = () => {
             <span>Configuración</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => setIsQuoteComparisonOpen(true)}
-            className="px-3.5 py-2 rounded-xl bg-[#262B38] hover:bg-slate-200 text-[#00668F] text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
-          >
-            <Scale size={14} />
-            <span>Comparar Ofertas</span>
-          </button>
+          {activeTab !== 'quotes' && (
+            <button
+              type="button"
+              onClick={() => setIsQuoteComparisonOpen(true)}
+              className="px-3.5 py-2 rounded-xl bg-[#262B38] hover:bg-slate-200 text-[#00668F] text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
+            >
+              <Scale size={14} />
+              <span>Comparar Ofertas</span>
+            </button>
+          )}
 
           <button
             type="button"

@@ -1342,6 +1342,7 @@ service cloud.firestore {
     match /incidentes_privacidad_sic/{docId} { allow read, write: if hasErpAccess(); }
     match /debida_diligencia_sagrilaft/{docId} { allow read, write: if hasErpAccess(); }
     match /centros_costos/{docId} { allow read, write: if hasErpAccess(); }
+    match /cuadros_comparativos/{docId} { allow read, write: if hasErpAccess(); }
     match /bajas_inventario/{docId} { allow read, write: if hasErpAccess(); }
   }
 }

@@ -15,6 +15,7 @@ export const COLECCIONES_V3 = {
   catalogoSubcontratos: 'catalogo_subcontratos',
   propuestasComerciales: 'propuestas_comerciales',
   cotizaciones: 'cotizaciones',
+  cuadrosComparativos: 'cuadros_comparativos',
   contratos: 'contratos',
   polizas: 'polizas',
   otrosies: 'otrosies',
