@@ -40,6 +40,7 @@ export interface WorkOrderBomItem {
   name: string;
   unit: string;
   requiredQty: number;
+  usedQty?: number;
   availableStock: number;
   unitCostCOP: number;
   requireMillTest?: boolean;
@@ -51,6 +52,10 @@ export interface WorkOrderRouteTask {
   title: string;
   estimatedHours: number;
   actualHours?: number;
+  normalHours?: number;
+  extraHours?: number;
+  nightHours?: number;
+  holidayHours?: number;
   completed: boolean;
   isOutsourced?: boolean;
   supplierName?: string;
@@ -83,6 +88,13 @@ export interface WorkOrderRecord {
   scope: string;
   dueDate: string;
   priority: 'baja' | 'normal' | 'alta' | 'critica';
+  machineStopped?: boolean;
+  stopReason?: string;
+  actualStartAt?: string;
+  actualEndAt?: string;
+  workPerformedNotes?: string;
+  closedBy?: string;
+  closedAt?: string;
   bomItems: WorkOrderBomItem[];
   routeTasks: WorkOrderRouteTask[];
   hseqChecks?: { ats: boolean; permiso: boolean; epp: boolean };
@@ -148,6 +160,8 @@ export const WorkOrdersTab: React.FC = () => {
   const [formScope, setFormScope] = useState('');
   const [formDueDate, setFormDueDate] = useState('');
   const [formPriority, setFormPriority] = useState<'baja' | 'normal' | 'alta' | 'critica'>('normal');
+  const [formMachineStopped, setFormMachineStopped] = useState(false);
+  const [formStopReason, setFormStopReason] = useState('');
   const [formBom, setFormBom] = useState<WorkOrderBomItem[]>([]);
   const [formTasks, setFormTasks] = useState<WorkOrderRouteTask[]>([]);
   const [newBomProductId, setNewBomProductId] = useState('');
@@ -249,6 +263,8 @@ export const WorkOrdersTab: React.FC = () => {
     setFormScope('');
     setFormDueDate('');
     setFormPriority('normal');
+    setFormMachineStopped(false);
+    setFormStopReason('');
     setFormBom([]);
     setFormTasks([]);
     setNewBomProductId('');
@@ -279,21 +295,24 @@ export const WorkOrdersTab: React.FC = () => {
     const win = window.open('', '_blank');
     if (!win) return;
     const bomHtml = ot.bomItems
-      .map((b) => `<tr><td>${b.sku}</td><td>${b.name}</td><td style="text-align:center">${b.requiredQty} ${b.unit}</td><td>${b.requireMillTest ? 'Sí (Mill Test / EN 12927)' : 'No'}</td></tr>`)
+      .map((b) => `<tr><td>${b.sku}</td><td>${b.name}</td><td style="text-align:center">${b.requiredQty} ${b.unit}</td><td style="text-align:center">${b.usedQty ?? b.requiredQty} ${b.unit}</td><td>${b.requireMillTest ? 'Sí (Mill Test / EN 12927)' : 'No'}</td></tr>`)
       .join('');
     const routeHtml = ot.routeTasks
-      .map((t, i) => `<tr><td>${i + 1}</td><td>${t.title}</td><td style="text-align:center">${t.estimatedHours} h</td><td>${t.isOutsourced ? `Tercerizado (${t.supplierName || 'Por definir'})` : 'Interno'}</td></tr>`)
+      .map((t, i) => `<tr><td>${i + 1}</td><td>${t.title}</td><td style="text-align:center">${t.estimatedHours} h</td><td style="text-align:center">N:${t.normalHours || 0} / E:${t.extraHours || 0} / Noc:${t.nightHours || 0} / F:${t.holidayHours || 0}</td><td>${t.isOutsourced ? `Tercerizado (${t.supplierName || 'Por definir'})` : 'Interno'}</td></tr>`)
       .join('');
-    win.document.write(`<!DOCTYPE html><html><head><title>Hoja de Ruta ${ot.code}</title>
-      <style>body{font-family:Arial,sans-serif;color:#111;margin:28px;font-size:12px;}h1{font-size:16px;color:#0B1E38;margin:0;}table{width:100%;border-collapse:collapse;margin:10px 0 18px;}th{background:#0B1E38;color:#fff;padding:6px;text-align:left;}td{border:1px solid #cbd5e1;padding:6px;}.sign{margin-top:40px;display:flex;justify-content:space-between;}.sign div{width:45%;border-top:1px solid #111;padding-top:6px;text-align:center;}</style></head><body>
-      <h1>INTECKNO S.A.S. — Hoja de Ruta Operativa (${ot.code})</h1>
+    win.document.write(`<!DOCTYPE html><html><head><title>Hoja de Ruta y Acta ${ot.code}</title>
+      <style>body{font-family:Arial,sans-serif;color:#111;margin:28px;font-size:12px;}h1{font-size:16px;color:#0B1E38;margin:0;}table{width:100%;border-collapse:collapse;margin:10px 0 18px;}th{background:#0B1E38;color:#fff;padding:6px;text-align:left;}td{border:1px solid #cbd5e1;padding:6px;}.sign{margin-top:40px;display:flex;justify-content:space-between;}.sign div{width:30%;border-top:1px solid #111;padding-top:6px;text-align:center;}</style></head><body>
+      <h1>INTECKNO S.A.S. — Hoja de Ruta y Acta de Cierre (${ot.code})</h1>
       <p><strong>Destino:</strong> ${ot.projectCode} ${ot.destRefLabel ? `| ${ot.destRefLabel}` : ''} | <strong>Responsable:</strong> ${ot.responsibleName} | <strong>Fecha Límite:</strong> ${ot.dueDate}</p>
+      <p><strong>Parada de Equipo:</strong> ${ot.machineStopped ? `SÍ (${ot.stopReason || 'Sin causa'})` : 'No'} | <strong>Inicio Real:</strong> ${ot.actualStartAt || 'N/D'} | <strong>Conclusión Real:</strong> ${ot.actualEndAt || 'N/D'}</p>
       <p><strong>Alcance Técnico:</strong> ${ot.scope}</p>
-      <h3>Lista de Materiales (BOM)</h3>
-      <table><thead><tr><th>SKU</th><th>Descripción</th><th>Cantidad</th><th>Certificado</th></tr></thead><tbody>${bomHtml || '<tr><td colspan="4">Sin materiales</td></tr>'}</tbody></table>
-      <h3>Ruta de Operaciones</h3>
-      <table><thead><tr><th>#</th><th>Operación</th><th>Horas Est.</th><th>Ejecución</th></tr></thead><tbody>${routeHtml || '<tr><td colspan="4">Sin tareas</td></tr>'}</tbody></table>
-      <div class="sign"><div>Firma Responsable Técnico</div><div>Firma Recibido / Control Calidad</div></div>
+      <h3>Lista de Materiales (BOM — Planificado vs. Utilizado)</h3>
+      <table><thead><tr><th>SKU</th><th>Descripción</th><th>Planificado</th><th>Utilizado</th><th>Certificado</th></tr></thead><tbody>${bomHtml || '<tr><td colspan="5">Sin materiales</td></tr>'}</tbody></table>
+      <h3>Ruta de Operaciones y Tiempos</h3>
+      <table><thead><tr><th>#</th><th>Operación</th><th>Est.</th><th>Horas Reales (N/E/Noc/F)</th><th>Ejecución</th></tr></thead><tbody>${routeHtml || '<tr><td colspan="5">Sin tareas</td></tr>'}</tbody></table>
+      <h3>Hallazgos Técnicos / Trabajo Realizado</h3>
+      <p>${ot.workPerformedNotes || 'Pendiente de cierre técnico.'}</p>
+      <div class="sign"><div>Ejecutante (${ot.responsibleName})</div><div>Supervisor HSEQ (${ot.supervisorName || 'Por asignar'})</div><div>Aprobado por (${ot.closedBy || 'Pendiente'})</div></div>
       <script>window.onload=function(){window.print();};</script></body></html>`);
     win.document.close();
   };
@@ -382,6 +401,8 @@ export const WorkOrdersTab: React.FC = () => {
           scope: formScope.trim(),
           dueDate: formDueDate,
           priority: formPriority,
+          machineStopped: formMachineStopped,
+          stopReason: formMachineStopped ? formStopReason.trim() : '',
           bomItems: formBom,
           routeTasks: formTasks,
           hseqChecks: { ats: false, permiso: false, epp: false },
@@ -426,11 +447,17 @@ export const WorkOrdersTab: React.FC = () => {
         setDetailTab('bom');
         return;
       }
+      if (!ot.workPerformedNotes?.trim()) {
+        notify('urgent', 'Hallazgos Requeridos', 'Documenta la Descripción del Trabajo Realizado / Hallazgos Técnicos en Cierre Técnico y Costos antes de cerrar la OT.');
+        setDetailTab('costs');
+        return;
+      }
     }
     const prevLog = ot.auditLog || [];
     const updated = JSON.parse(JSON.stringify({
       ...ot,
       status: nextStatus,
+      ...(nextStatus === 'cerrada' ? { closedBy: currentUser?.name || 'Operaciones', closedAt: new Date().toISOString() } : {}),
       auditLog: [...prevLog, { at: new Date().toISOString(), by: currentUser?.name || 'Operaciones', action: `Cambio de estado a ${STATUS_META[nextStatus].label}` }],
     }));
     await saveGranularRecord(COLECCIONES_V3.ordenesTrabajo, updated, currentUser?.id || 'sistema', 'ACTUALIZAR_ESTADO_OT');
@@ -723,6 +750,19 @@ export const WorkOrdersTab: React.FC = () => {
                     <option value="critica">Crítica / Parada de Planta</option>
                   </select>
                 </div>
+                <div>
+                  <label className="block font-bold mb-1">¿Máquina / Operación parada?</label>
+                  <select value={formMachineStopped ? 'si' : 'no'} onChange={(e) => setFormMachineStopped(e.target.value === 'si')} className="w-full px-3 py-2 rounded-xl bg-[#0B0F19] border border-white/10">
+                    <option value="no">No</option>
+                    <option value="si">Sí — Equipo / Operación Detenida</option>
+                  </select>
+                </div>
+                {formMachineStopped && (
+                  <div className="md:col-span-2">
+                    <label className="block font-bold mb-1">Causa / Motivo de Parada</label>
+                    <input type="text" value={formStopReason} onChange={(e) => setFormStopReason(e.target.value)} placeholder="Ej. Falla en rodamiento de polea motriz..." className="w-full px-3 py-2 rounded-xl bg-[#0B0F19] border border-white/10" />
+                  </div>
+                )}
               </div>
 
               <div>
@@ -878,7 +918,7 @@ export const WorkOrdersTab: React.FC = () => {
                 { id: 'general', label: 'General' },
                 { id: 'bom', label: 'BOM, Bodega y Certificados' },
                 { id: 'hseq', label: 'Ejecución y HSEQ' },
-                { id: 'costs', label: 'Costos en Vivo' },
+                { id: 'costs', label: 'Cierre Técnico y Costos' },
                 { id: 'route', label: 'Hoja de Ruta y Auditoría' },
               ].map((t) => (
                 <button key={t.id} type="button" onClick={() => setDetailTab(t.id as any)} className={`px-3 py-2 border-b-2 cursor-pointer ${detailTab === t.id ? 'border-sky-400 text-sky-400' : 'border-transparent text-slate-400'}`}>
@@ -913,11 +953,28 @@ export const WorkOrdersTab: React.FC = () => {
                       const ok = b.availableStock >= b.requiredQty;
                       return (
                         <div key={i} className="p-2.5 rounded-xl bg-[#0B0F19] space-y-2">
-                          <div className="flex items-center justify-between">
-                            <span>{b.sku} — {b.name} ({b.requiredQty} {b.unit}) {b.requireMillTest ? '• [Requiere Mill Test]' : ''}</span>
-                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${ok ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}`}>
-                              {ok ? `En Stock (${b.availableStock})` : `Faltan ${b.requiredQty - b.availableStock}`}
-                            </span>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span>{b.sku} — {b.name} (Plan: {b.requiredQty} {b.unit}) {b.requireMillTest ? '• [Requiere Mill Test]' : ''}</span>
+                            <div className="flex items-center gap-2">
+                              <span className="text-[10px] text-slate-400">Usado:</span>
+                              <input
+                                type="number"
+                                min={0}
+                                value={b.usedQty ?? ''}
+                                placeholder={String(b.requiredQty)}
+                                onChange={async (e) => {
+                                  const used = Number(e.target.value) || 0;
+                                  const nextBom = selectedOt.bomItems.map((it, idx) => idx === i ? { ...it, usedQty: used } : it);
+                                  const updated = JSON.parse(JSON.stringify({ ...selectedOt, bomItems: nextBom }));
+                                  await saveGranularRecord(COLECCIONES_V3.ordenesTrabajo, updated, currentUser?.id || 'sistema', 'USO_BOM_OT');
+                                  setSelectedOt(updated);
+                                }}
+                                className="w-16 px-2 py-0.5 rounded bg-[#161920] border border-white/10 text-right font-mono"
+                              />
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${ok ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}`}>
+                                {ok ? `En Stock (${b.availableStock})` : `Faltan ${b.requiredQty - b.availableStock}`}
+                              </span>
+                            </div>
                           </div>
                           {b.requireMillTest && (
                             <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-white/5 text-[11px]">
@@ -1011,37 +1068,90 @@ export const WorkOrdersTab: React.FC = () => {
                       </label>
                     ))}
                   </div>
-                  <div className="p-4 rounded-xl bg-[#0B0F19] space-y-2">
-                    <div className="font-bold text-white">Registro de Avance y Horas Reales</div>
-                    {selectedOt.routeTasks.map((t, idx) => (
-                      <div key={t.id} className="flex items-center justify-between gap-2 p-2 rounded-lg bg-[#161920]">
-                        <label className="flex items-center gap-2 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={t.completed}
-                            onChange={async () => {
-                              const nextTasks = selectedOt.routeTasks.map((x, i) => i === idx ? { ...x, completed: !x.completed } : x);
-                              const updated = JSON.parse(JSON.stringify({ ...selectedOt, routeTasks: nextTasks }));
-                              await saveGranularRecord(COLECCIONES_V3.ordenesTrabajo, updated, currentUser?.id || 'sistema', 'AVANCE_OT');
-                              setSelectedOt(updated);
-                            }}
-                          />
-                          <span>{t.title}</span>
-                        </label>
+                  <div className="p-4 rounded-xl bg-[#0B0F19] space-y-3">
+                    <div className="font-bold text-white">Tiempos Reales de Ejecución</div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[10px] text-slate-400 mb-1">Fecha/Hora Inicio Real</label>
                         <input
-                          type="number"
-                          min={0}
-                          value={t.actualHours || ''}
-                          placeholder="0 h"
+                          type="datetime-local"
+                          value={selectedOt.actualStartAt || ''}
                           onChange={async (e) => {
-                            const hrs = Number(e.target.value) || 0;
-                            const nextTasks = selectedOt.routeTasks.map((x, i) => i === idx ? { ...x, actualHours: hrs } : x);
-                            const updated = JSON.parse(JSON.stringify({ ...selectedOt, routeTasks: nextTasks }));
-                            await saveGranularRecord(COLECCIONES_V3.ordenesTrabajo, updated, currentUser?.id || 'sistema', 'HORAS_OT');
+                            const updated = JSON.parse(JSON.stringify({ ...selectedOt, actualStartAt: e.target.value }));
+                            await saveGranularRecord(COLECCIONES_V3.ordenesTrabajo, updated, currentUser?.id || 'sistema', 'TIEMPO_OT');
                             setSelectedOt(updated);
                           }}
-                          className="w-20 px-2 py-1 rounded bg-[#0B0F19] border border-white/10 text-right font-mono"
+                          className="w-full px-2.5 py-1.5 rounded-lg bg-[#161920] border border-white/10"
                         />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] text-slate-400 mb-1">Fecha/Hora Conclusión Real</label>
+                        <input
+                          type="datetime-local"
+                          value={selectedOt.actualEndAt || ''}
+                          onChange={async (e) => {
+                            const updated = JSON.parse(JSON.stringify({ ...selectedOt, actualEndAt: e.target.value }));
+                            await saveGranularRecord(COLECCIONES_V3.ordenesTrabajo, updated, currentUser?.id || 'sistema', 'TIEMPO_OT');
+                            setSelectedOt(updated);
+                          }}
+                          className="w-full px-2.5 py-1.5 rounded-lg bg-[#161920] border border-white/10"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                  <div className="p-4 rounded-xl bg-[#0B0F19] space-y-2">
+                    <div className="font-bold text-white">Registro de Avance y Desglose de Horas (Normal / Extra / Nocturna / Festiva)</div>
+                    {selectedOt.routeTasks.map((t, idx) => (
+                      <div key={t.id} className="p-2.5 rounded-lg bg-[#161920] space-y-2">
+                        <div className="flex items-center justify-between">
+                          <label className="flex items-center gap-2 cursor-pointer font-bold">
+                            <input
+                              type="checkbox"
+                              checked={t.completed}
+                              onChange={async () => {
+                                const nextTasks = selectedOt.routeTasks.map((x, i) => i === idx ? { ...x, completed: !x.completed } : x);
+                                const updated = JSON.parse(JSON.stringify({ ...selectedOt, routeTasks: nextTasks }));
+                                await saveGranularRecord(COLECCIONES_V3.ordenesTrabajo, updated, currentUser?.id || 'sistema', 'AVANCE_OT');
+                                setSelectedOt(updated);
+                              }}
+                            />
+                            <span>{t.title}</span>
+                          </label>
+                          <span className="font-mono text-sky-300 text-[11px]">Est: {t.estimatedHours} h</span>
+                        </div>
+                        <div className="grid grid-cols-4 gap-2 text-[10px]">
+                          {(
+                            [
+                              { k: 'normalHours', lbl: 'Normal' },
+                              { k: 'extraHours', lbl: 'Extra' },
+                              { k: 'nightHours', lbl: 'Nocturna' },
+                              { k: 'holidayHours', lbl: 'Festiva' },
+                            ] as const
+                          ).map((hf) => (
+                            <div key={hf.k}>
+                              <span className="text-slate-400 block mb-0.5">{hf.lbl}</span>
+                              <input
+                                type="number"
+                                min={0}
+                                value={(t as any)[hf.k] || ''}
+                                placeholder="0"
+                                onChange={async (e) => {
+                                  const v = Number(e.target.value) || 0;
+                                  const nextTasks = selectedOt.routeTasks.map((x, i) => {
+                                    if (i !== idx) return x;
+                                    const updatedTask = { ...x, [hf.k]: v };
+                                    updatedTask.actualHours = (updatedTask.normalHours || 0) + (updatedTask.extraHours || 0) + (updatedTask.nightHours || 0) + (updatedTask.holidayHours || 0);
+                                    return updatedTask;
+                                  });
+                                  const updated = JSON.parse(JSON.stringify({ ...selectedOt, routeTasks: nextTasks }));
+                                  await saveGranularRecord(COLECCIONES_V3.ordenesTrabajo, updated, currentUser?.id || 'sistema', 'HORAS_OT');
+                                  setSelectedOt(updated);
+                                }}
+                                className="w-full px-2 py-1 rounded bg-[#0B0F19] border border-white/10 text-right font-mono"
+                              />
+                            </div>
+                          ))}
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -1049,21 +1159,47 @@ export const WorkOrdersTab: React.FC = () => {
               )}
 
               {detailTab === 'costs' && (() => {
-                const matCost = selectedOt.bomItems.reduce((acc, b) => acc + b.requiredQty * b.unitCostCOP, 0);
+                const matBudget = selectedOt.bomItems.reduce((acc, b) => acc + b.requiredQty * b.unitCostCOP, 0);
+                const matReal = selectedOt.bomItems.reduce((acc, b) => acc + (b.usedQty ?? b.requiredQty) * b.unitCostCOP, 0);
                 const estHours = selectedOt.routeTasks.reduce((acc, t) => acc + (t.estimatedHours || 0), 0);
                 const actHours = selectedOt.routeTasks.reduce((acc, t) => acc + (t.actualHours || 0), 0);
                 return (
-                  <div className="p-4 rounded-xl bg-[#0B0F19] space-y-2">
-                    <div className="flex items-center gap-2 font-bold text-white"><DollarSign size={15} className="text-sky-400" /> Costos en Vivo (Materiales + Mano de Obra)</div>
-                    <div className="grid grid-cols-2 gap-3 pt-2">
-                      <div className="p-3 rounded-lg bg-[#161920]">
-                        <div className="text-slate-400 text-[10px]">Materiales BOM</div>
-                        <div className="text-base font-black font-mono text-white">{formatCOP(matCost)}</div>
+                  <div className="space-y-4">
+                    <div className="p-4 rounded-xl bg-[#0B0F19] space-y-2">
+                      <div className="flex items-center gap-2 font-bold text-white"><DollarSign size={15} className="text-sky-400" /> Comparativo Presupuestado vs. Real</div>
+                      <div className="grid grid-cols-3 gap-3 pt-2">
+                        <div className="p-3 rounded-lg bg-[#161920]">
+                          <div className="text-slate-400 text-[10px]">BOM Presupuestado</div>
+                          <div className="text-sm font-black font-mono text-white">{formatCOP(matBudget)}</div>
+                        </div>
+                        <div className="p-3 rounded-lg bg-[#161920]">
+                          <div className="text-slate-400 text-[10px]">BOM Real Utilizado</div>
+                          <div className="text-sm font-black font-mono text-emerald-300">{formatCOP(matReal)}</div>
+                        </div>
+                        <div className="p-3 rounded-lg bg-[#161920]">
+                          <div className="text-slate-400 text-[10px]">Horas (Real / Est.)</div>
+                          <div className="text-sm font-black font-mono text-sky-300">{actHours} h / {estHours} h</div>
+                        </div>
                       </div>
-                      <div className="p-3 rounded-lg bg-[#161920]">
-                        <div className="text-slate-400 text-[10px]">Horas (Real / Est.)</div>
-                        <div className="text-base font-black font-mono text-sky-300">{actHours} h / {estHours} h</div>
-                      </div>
+                    </div>
+                    <div className="p-4 rounded-xl bg-[#0B0F19] space-y-2">
+                      <label className="block font-bold text-white">Descripción del Trabajo Realizado / Hallazgos Técnicos *</label>
+                      <textarea
+                        rows={3}
+                        value={selectedOt.workPerformedNotes || ''}
+                        placeholder="Documenta los hallazgos técnicos, mediciones finales y trabajo ejecutado..."
+                        onChange={async (e) => {
+                          const updated = JSON.parse(JSON.stringify({ ...selectedOt, workPerformedNotes: e.target.value }));
+                          setSelectedOt(updated);
+                          await saveGranularRecord(COLECCIONES_V3.ordenesTrabajo, updated, currentUser?.id || 'sistema', 'HALLAZGOS_OT');
+                        }}
+                        className="w-full p-2.5 rounded-xl bg-[#161920] border border-white/10"
+                      />
+                    </div>
+                    <div className="p-4 rounded-xl bg-[#0B0F19] grid grid-cols-3 gap-3 text-[11px]">
+                      <div><span className="text-slate-400 block">Ejecutante</span><strong className="text-white">{selectedOt.responsibleName}</strong></div>
+                      <div><span className="text-slate-400 block">Supervisor HSEQ</span><strong className="text-white">{selectedOt.supervisorName || 'Por asignar'}</strong></div>
+                      <div><span className="text-slate-400 block">Aprobado por</span><strong className="text-emerald-300">{selectedOt.closedBy ? `${selectedOt.closedBy} (${selectedOt.closedAt?.slice(0, 10)})` : 'Pendiente de cierre'}</strong></div>
                     </div>
                   </div>
                 );
