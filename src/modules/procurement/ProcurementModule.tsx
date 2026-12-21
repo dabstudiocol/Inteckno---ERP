@@ -97,12 +97,18 @@ export const ProcurementModule: React.FC = () => {
           setSelectedPoForDetail(po);
           clearNavigationContext();
         }
+      } else if (navigationContext.action === 'create_requisition_from_ot') {
+        setActiveTab('requisitions');
+        setOtContextForReq(navigationContext.data || null);
+        setIsCreateReqModalOpen(true);
+        clearNavigationContext();
       }
     }
   }, [navigationContext, clearNavigationContext]);
   const [isQuoteComparisonOpen, setIsQuoteComparisonOpen] = useState(false);
   const [activeTender, setActiveTender] = useState<any | null>(null);
   const [isCreateReqModalOpen, setIsCreateReqModalOpen] = useState(false);
+  const [otContextForReq, setOtContextForReq] = useState<any | null>(null);
   const [selectedReqForDetail, setSelectedReqForDetail] = useState<InternalRequisition | null>(null);
   const [isReqDetailModalOpen, setIsReqDetailModalOpen] = useState(false);
   const [isNewSupplierModalOpen, setIsNewSupplierModalOpen] = useState(false);
@@ -642,7 +648,17 @@ export const ProcurementModule: React.FC = () => {
       {/* MODAL: CREAR SOLICITUD DE COMPRA */}
       <CreateRequisitionModal
         isOpen={isCreateReqModalOpen}
-        onClose={() => setIsCreateReqModalOpen(false)}
+        onClose={() => {
+          setIsCreateReqModalOpen(false);
+          setOtContextForReq(null);
+        }}
+        initialProjectId={otContextForReq?.projectId}
+        initialJustification={
+          otContextForReq?.otCode
+            ? `Requisición de materiales generada desde Orden de Trabajo ${otContextForReq.otCode}`
+            : undefined
+        }
+        initialBomItems={otContextForReq?.missingItems}
       />
 
       {/* MODAL: VER / MODIFICAR PETICIÓN DE COMPRA & NOTIFICAR A WILSON ALZATE */}
