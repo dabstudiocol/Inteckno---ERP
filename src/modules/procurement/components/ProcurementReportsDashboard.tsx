@@ -765,10 +765,12 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
                               fill="none"
                               stroke={color}
                               strokeLinecap="round"
-                              strokeWidth={active || hoveredDestIdx === i ? 24 : 20}
+                              strokeWidth={20}
+                              strokeOpacity={hoveredDestIdx !== null && hoveredDestIdx !== i ? 0.55 : 1}
                               strokeDasharray={`${dash} ${circ - dash}`}
                               strokeDashoffset={offset}
                               transform={`rotate(-90 ${cx} ${cy})`}
+                              className="transition-opacity duration-150"
                               onMouseEnter={() => setHoveredDestIdx(i)}
                               onMouseLeave={() => setHoveredDestIdx(null)}
                             />
@@ -972,23 +974,37 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
                         <path d={area} fill="url(#procCumGrad)" />
                         <path d={spline} fill="none" stroke="#0EA5E9" strokeWidth="2.5" strokeLinecap="round" />
                         {hovered && (
-                          <line x1={hovered.x} y1={0} x2={hovered.x} y2={h} stroke="#0EA5E9" strokeWidth="1" strokeDasharray="3 3" />
+                          <line x1={hovered.x} y1={0} x2={hovered.x} y2={h} stroke="#0EA5E9" strokeWidth="1" strokeDasharray="3 3" className="pointer-events-none" />
                         )}
                         {pts.map((p, i) => (
                           <circle
-                            key={i}
+                            key={`vis-${i}`}
                             cx={p.x}
                             cy={p.y}
                             r={hoveredSplineIdx === i ? 6 : i === pts.length - 1 ? 4.5 : 3.5}
                             fill="#0EA5E9"
                             stroke="#0F172A"
                             strokeWidth="1.5"
-                            className="cursor-pointer transition-all"
-                            onMouseEnter={() => setHoveredSplineIdx(i)}
-                            onMouseLeave={() => setHoveredSplineIdx(null)}
-                            onClick={() => setDrillFilter(drillFilter?.type === 'date' && drillFilter.value === p.label ? null : { type: 'date', value: p.label })}
+                            className="pointer-events-none"
                           />
                         ))}
+                        {pts.map((p, i) => {
+                          const colW = w / Math.max(1, pts.length);
+                          return (
+                            <rect
+                              key={`hit-${i}`}
+                              x={p.x - colW / 2}
+                              y={0}
+                              width={colW}
+                              height={h}
+                              fill="transparent"
+                              className="cursor-pointer"
+                              onMouseEnter={() => setHoveredSplineIdx(i)}
+                              onMouseLeave={() => setHoveredSplineIdx(null)}
+                              onClick={() => setDrillFilter(drillFilter?.type === 'date' && drillFilter.value === p.label ? null : { type: 'date', value: p.label })}
+                            />
+                          );
+                        })}
                       </svg>
                     </div>
                     <div className="flex justify-between text-[9px] font-mono text-slate-500 mt-1 pl-11">
