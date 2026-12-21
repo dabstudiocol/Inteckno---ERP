@@ -126,6 +126,10 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
   const [hoveredDestIdx, setHoveredDestIdx] = useState<number | null>(null);
   const [hoveredSupIdx, setHoveredSupIdx] = useState<number | null>(null);
   const [hoveredBudgetIdx, setHoveredBudgetIdx] = useState<number | null>(null);
+  const [isoHomolFilter, setIsoHomolFilter] = useState<'all' | 'homologado' | 'condicionado' | 'vencido'>('all');
+  const [isoSearch, setIsoSearch] = useState('');
+  const [isoClassFilter, setIsoClassFilter] = useState<'all' | 'A' | 'B' | 'C' | 'Preliminar'>('all');
+  const [expandedIsoSupplier, setExpandedIsoSupplier] = useState<string | null>(null);
   const [showCommittedSeries, setShowCommittedSeries] = useState(true);
   const [showCausedSeries, setShowCausedSeries] = useState(true);
 
@@ -612,16 +616,38 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
               <option key={s} value={s}>{s}</option>
             ))}
           </select>
-          <select
-            value={deliveryFilter}
-            onChange={(e) => setDeliveryFilter(e.target.value)}
-            className="px-2.5 py-1.5 rounded-xl bg-[#111827] border border-white/[0.08] text-slate-200 font-semibold"
-          >
-            <option value="all">Entrega: Todas</option>
-            <option value="received">100% Recibidas</option>
-            <option value="partial">Parciales</option>
-            <option value="pending">En Tránsito / Pend.</option>
-          </select>
+          {subTab === 'suppliers_iso' ? (
+            <>
+              <input
+                type="text"
+                value={isoSearch}
+                onChange={(e) => setIsoSearch(e.target.value)}
+                placeholder="Buscar proveedor / NIT..."
+                className="px-2.5 py-1.5 rounded-xl bg-[#111827] border border-white/[0.08] text-slate-200 font-semibold w-44"
+              />
+              <select
+                value={isoHomolFilter}
+                onChange={(e) => setIsoHomolFilter(e.target.value as any)}
+                className="px-2.5 py-1.5 rounded-xl bg-[#111827] border border-white/[0.08] text-slate-200 font-semibold"
+              >
+                <option value="all">Homologación: Todos</option>
+                <option value="homologado">Homologado</option>
+                <option value="condicionado">Condicionado / Pendiente</option>
+                <option value="vencido">Doc. Vencido</option>
+              </select>
+            </>
+          ) : (
+            <select
+              value={deliveryFilter}
+              onChange={(e) => setDeliveryFilter(e.target.value)}
+              className="px-2.5 py-1.5 rounded-xl bg-[#111827] border border-white/[0.08] text-slate-200 font-semibold"
+            >
+              <option value="all">Entrega: Todas</option>
+              <option value="received">100% Recibidas</option>
+              <option value="partial">Parciales</option>
+              <option value="pending">En Tránsito / Pend.</option>
+            </select>
+          )}
         </div>
       </div>
 
@@ -1214,15 +1240,103 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
       )}
 
       {subTab === 'suppliers_iso' && (() => {
-        const evaluatedCount = bySupplier.length;
-        const otifValues = bySupplier
-          .filter((s) => s.received + s.overdue > 0)
-          .map((s) => Math.round((s.onTime / (s.received + s.overdue)) * 100));
+        const enrichedSuppliers = bySupplier.map((s) => {
+          const partner = partners.find((pt) => pt.name === s.name);
+          const isHomol = isSupplierHomologated(partner);
+          const docs: any[] = (partner as any)?.documents || [];
+          const hasExpiredDoc = docs.some((d) => d?.expiryDate && String(d.expiryDate).trim().length > 0 && d.expiryDate < todayIso);
+          const homolState: 'homologado' | 'condicionado' | 'vencido' = hasExpiredDoc ? 'vencido' : isHomol ? 'homologado' : 'condicionado';
+          const evalCount = s.received + s.overdue;
+          const otifNum = evalCount > 0 ? Math.round((s.onTime / evalCount) * 100) : null;
+          const leadAvg =
+            s.leadTimeCount > 0
+              ? `${Math.round(s.leadTimeSum / s.leadTimeCount)} d`
+              : s.openDaysMax > 0
+              ? `En curso (${s.openDaysMax} d)`
+              : 'N/D';
+          const qualPct = s.certRequired > 0 ? Math.round((s.certAttached / s.certRequired) * 100) : 100;
+          const docPts = isHomol && !hasExpiredDoc ? 20 : 10;
+          const commPts = partner?.paymentTerms ? 10 : 6;
+          const isoScore =
+            otifNum === null
+              ? null
+              : Math.max(0, Math.min(100, Math.round(otifNum * 0.4 + qualPct * 0.3 + docPts + commPts - s.nonConform * 10)));
+          const isoClass: 'A' | 'B' | 'C' | 'Preliminar' =
+            isoScore === null ? 'Preliminar' : isoScore >= 85 ? 'A' : isoScore >= 70 ? 'B' : 'C';
+          return {
+            ...s,
+            partner,
+            isHomol,
+            hasExpiredDoc,
+            homolState,
+            otifNum,
+            leadAvg,
+            qualPct,
+            docPts,
+            commPts,
+            isoScore,
+            isoClass,
+            category: (partner as any)?.specialty || partner?.category || 'General',
+            nit: partner?.taxId || partner?.nit || 'Sin NIT',
+          };
+        });
+
+        const filteredIso = enrichedSuppliers.filter((s) => {
+          if (isoHomolFilter !== 'all' && s.homolState !== isoHomolFilter) return false;
+          if (isoClassFilter !== 'all' && s.isoClass !== isoClassFilter) return false;
+          if (isoSearch.trim()) {
+            const q = isoSearch.toLowerCase();
+            if (!s.name.toLowerCase().includes(q) && !s.nit.toLowerCase().includes(q)) return false;
+          }
+          return true;
+        });
+
+        const evaluatedCount = filteredIso.length;
+        const otifValues = filteredIso.filter((s) => s.otifNum !== null).map((s) => s.otifNum as number);
         const globalOtif = otifValues.length > 0 ? `${Math.round(otifValues.reduce((a, b) => a + b, 0) / otifValues.length)}%` : 'N/D';
-        const docAlerts = bySupplier.filter((s) => {
-          const p = partners.find((pt) => pt.name === s.name);
-          return !isSupplierHomologated(p);
-        }).length;
+        const docAlerts = filteredIso.filter((s) => !s.isHomol || s.hasExpiredDoc).length;
+
+        const classCounts = [
+          { key: 'A' as const, label: 'Tipo A (85-100)', count: enrichedSuppliers.filter((s) => s.isoClass === 'A').length, color: 'bg-[#10B981]' },
+          { key: 'B' as const, label: 'Tipo B (70-84)', count: enrichedSuppliers.filter((s) => s.isoClass === 'B').length, color: 'bg-[#0EA5E9]' },
+          { key: 'C' as const, label: 'Tipo C (<70)', count: enrichedSuppliers.filter((s) => s.isoClass === 'C').length, color: 'bg-[#EF4444]' },
+          { key: 'Preliminar' as const, label: 'Preliminar (N/D)', count: enrichedSuppliers.filter((s) => s.isoClass === 'Preliminar').length, color: 'bg-slate-500' },
+        ];
+
+        const printSupplierIsoPdf = (s: typeof enrichedSuppliers[0]) => {
+          const win = window.open('', '_blank');
+          if (!win) return;
+          win.document.write(`<!DOCTYPE html><html><head><title>Ficha ISO 9001 - ${s.name}</title>
+            <style>
+              body { font-family: Arial, sans-serif; color: #111; margin: 28px; font-size: 12px; }
+              h1 { margin: 0; font-size: 16px; color: #0B1E38; }
+              .meta { color: #555; margin: 4px 0 18px; }
+              .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+              .box { border: 1px solid #cbd5e1; border-radius: 6px; padding: 10px; }
+              table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+              th { background: #0B1E38; color: #fff; text-align: left; padding: 7px; }
+              td { border-bottom: 1px solid #e2e8f0; padding: 7px; }
+            </style></head><body>
+            <h1>INTECKNO S.A.S. — Ficha de Evaluación ISO 9001</h1>
+            <div class="meta">Fecha de corte: ${todayIso} | Proveedor: <strong>${s.name}</strong> | NIT: ${s.nit}</div>
+            <div class="grid">
+              <div class="box"><strong>Categoría:</strong> ${s.category}<br/><strong>Homologación:</strong> ${s.isHomol ? 'Homologado' : 'Condicionado'}</div>
+              <div class="box"><strong>Calificación Final:</strong> ${s.isoScore !== null ? `${s.isoScore} / 100 (Tipo ${s.isoClass})` : 'Preliminar (N/D)'}<br/><strong>Monto Periodo:</strong> ${formatCOP(s.amount)}</div>
+            </div>
+            <table>
+              <thead><tr><th>Criterio Ponderado</th><th>Peso</th><th>Resultado</th></tr></thead>
+              <tbody>
+                <tr><td>Entregas a Tiempo (OTIF)</td><td>40%</td><td>${s.otifNum !== null ? `${s.otifNum}%` : 'N/D (Sin entregas cerradas)'}</td></tr>
+                <tr><td>Calidad / Certificados Mill Test</td><td>30%</td><td>${s.qualPct}%</td></tr>
+                <tr><td>Documentación SAGRILAFT / HSEQ</td><td>20%</td><td>${s.docPts} / 20 pts</td></tr>
+                <tr><td>Condiciones Comerciales / Crédito</td><td>10%</td><td>${s.commPts} / 10 pts</td></tr>
+              </tbody>
+            </table>
+            <script>window.onload = function() { window.print(); };</script>
+            </body></html>`);
+          win.document.close();
+        };
+
         return (
         <div className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -1240,10 +1354,67 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
             </div>
           </div>
 
+          {/* 2 Gráficos Ejecutivos ISO 9001 */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className="bg-[#111827] border border-white/[0.08] rounded-2xl p-4 space-y-2.5">
+              <h4 className="text-xs font-bold text-white uppercase tracking-wider">Clasificación ISO 9001 (clic para filtrar)</h4>
+              <div className="space-y-2">
+                {classCounts.map((c) => {
+                  const pct = enrichedSuppliers.length > 0 ? Math.round((c.count / enrichedSuppliers.length) * 100) : 0;
+                  const active = isoClassFilter === c.key;
+                  return (
+                    <button
+                      key={c.key}
+                      type="button"
+                      onClick={() => setIsoClassFilter(active ? 'all' : c.key)}
+                      className={`w-full text-left p-1.5 rounded-lg border cursor-pointer transition-all ${
+                        active ? 'bg-sky-500/15 border-sky-400/40' : 'border-transparent hover:bg-white/[0.03]'
+                      }`}
+                    >
+                      <div className="flex justify-between text-[11px] mb-1">
+                        <span className="font-bold text-slate-200">{c.label}</span>
+                        <span className="font-mono text-slate-300">{c.count} ({pct}%)</span>
+                      </div>
+                      <div className="w-full h-2 bg-[#1E293B] rounded-full overflow-hidden">
+                        <div className={`h-full ${c.color} rounded-full`} style={{ width: `${Math.max(c.count > 0 ? 6 : 0, pct)}%` }} />
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="bg-[#111827] border border-white/[0.08] rounded-2xl p-4 space-y-2.5">
+              <h4 className="text-xs font-bold text-white uppercase tracking-wider">Concentración de Gasto vs. Calificación ISO</h4>
+              {filteredIso.length === 0 ? (
+                <div className="text-xs text-slate-500 py-8 text-center">Sin proveedores en el filtro actual.</div>
+              ) : (
+                <div className="space-y-2">
+                  {filteredIso.slice(0, 5).map((s) => {
+                    const spendPct = kpis.total > 0 ? Math.round((s.amount / kpis.total) * 100) : 0;
+                    return (
+                      <div key={s.name} className="space-y-1">
+                        <div className="flex justify-between text-[11px]">
+                          <span className="font-bold text-slate-200 truncate">{s.name}</span>
+                          <span className="font-mono text-slate-400">
+                            {formatCOP(s.amount)} • {s.isoScore !== null ? `${s.isoScore} pts` : 'Prelim.'}
+                          </span>
+                        </div>
+                        <div className="w-full h-2 bg-[#1E293B] rounded-full overflow-hidden">
+                          <div className="h-full bg-[#0EA5E9] rounded-full" style={{ width: `${Math.max(4, spendPct)}%` }} />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+
           <div className="bg-[#111827] border border-white/[0.08] rounded-2xl overflow-hidden">
-            <div className="px-4 py-3 border-b border-white/[0.08]">
+            <div className="px-4 py-3 border-b border-white/[0.08] flex items-center justify-between">
               <h4 className="text-xs font-bold text-white uppercase tracking-wider">
-                Desempeño de Proveedores (ISO 9001)
+                Desempeño de Proveedores (ISO 9001) — clic en fila para auditoría
               </h4>
             </div>
             <div className="overflow-x-auto">
@@ -1251,62 +1422,110 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
                 <thead>
                   <tr className="bg-[#0B1E38] text-white text-[10px] uppercase tracking-wider">
                     <th className="px-3 py-2.5">Proveedor</th>
-                    <th className="px-3 py-2.5 text-center">Estado Homologación</th>
+                    <th className="px-3 py-2.5">Categoría / Rubro</th>
+                    <th className="px-3 py-2.5 text-center">Homologación</th>
                     <th className="px-3 py-2.5 text-center">Órdenes</th>
                     <th className="px-3 py-2.5 text-right">Monto Total</th>
-                    <th className="px-3 py-2.5 text-center">Lead Time Prom.</th>
+                    <th className="px-3 py-2.5 text-center">Lead Time</th>
                     <th className="px-3 py-2.5 text-center">% OTIF</th>
-                    <th className="px-3 py-2.5 text-center">% Calidad / Cert.</th>
-                    <th className="px-3 py-2.5 text-center">Rechazos</th>
+                    <th className="px-3 py-2.5 text-center">% Calidad</th>
+                    <th className="px-3 py-2.5 text-center">Clasificación</th>
                     <th className="px-3 py-2.5 text-center">Calificación ISO 9001</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/[0.06]">
-                  {bySupplier.length === 0 ? (
-                    <tr><td colSpan={9} className="px-4 py-8 text-center text-slate-500">Sin datos de proveedores en el periodo.</td></tr>
+                  {filteredIso.length === 0 ? (
+                    <tr><td colSpan={10} className="px-4 py-8 text-center text-slate-500">Sin datos de proveedores en el periodo.</td></tr>
                   ) : (
-                    bySupplier.map((s) => {
-                      const partner = partners.find((pt) => pt.name === s.name);
-                      const isHomol = isSupplierHomologated(partner);
-                      const evalCount = s.received + s.overdue;
-                      const otifNum = evalCount > 0 ? Math.round((s.onTime / evalCount) * 100) : null;
-                      const leadAvg =
-                        s.leadTimeCount > 0
-                          ? `${Math.round(s.leadTimeSum / s.leadTimeCount)} d`
-                          : s.openDaysMax > 0
-                          ? `En curso (${s.openDaysMax} d)`
-                          : 'N/D';
-                      const qualPct = s.certRequired > 0 ? Math.round((s.certAttached / s.certRequired) * 100) : 100;
-                      const isoScore = Math.max(0, Math.min(100, Math.round(
-                        (isHomol ? 30 : 10) +
-                        (otifNum !== null ? (otifNum * 0.4) : 30) +
-                        (qualPct * 0.3) -
-                        (s.nonConform * 10)
-                      )));
+                    filteredIso.map((s) => {
+                      const isExp = expandedIsoSupplier === s.name;
+                      const docs: any[] = (s.partner as any)?.documents || [];
+                      const checkDoc = (kw: string) => docs.some((d) => String(d?.name || d?.type || '').toLowerCase().includes(kw) && (!d?.expiryDate || d.expiryDate >= todayIso));
                       return (
-                        <tr key={s.name} className="hover:bg-white/[0.03] text-slate-200">
-                          <td className="px-3 py-2.5 font-bold">{s.name}</td>
-                          <td className="px-3 py-2.5 text-center">
-                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                              isHomol ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'
-                            }`}>
-                              {isHomol ? 'Homologado' : 'Pendiente'}
-                            </span>
-                          </td>
-                          <td className="px-3 py-2.5 text-center font-mono">{s.count}</td>
-                          <td className="px-3 py-2.5 text-right font-mono tabular-nums font-bold text-white">{formatCOP(s.amount)}</td>
-                          <td className="px-3 py-2.5 text-center font-mono">{leadAvg}</td>
-                          <td className="px-3 py-2.5 text-center font-mono">{otifNum !== null ? `${otifNum}%` : 'N/D'}</td>
-                          <td className="px-3 py-2.5 text-center font-mono">{qualPct}%</td>
-                          <td className="px-3 py-2.5 text-center font-mono">{s.nonConform}</td>
-                          <td className="px-3 py-2.5 text-center">
-                            <span className={`px-2 py-0.5 rounded-full font-mono text-[10px] font-bold ${
-                              isoScore >= 85 ? 'bg-emerald-500/20 text-emerald-300' : isoScore >= 70 ? 'bg-amber-500/20 text-amber-300' : 'bg-rose-500/20 text-rose-300'
-                            }`}>
-                              {isoScore} / 100
-                            </span>
-                          </td>
-                        </tr>
+                        <React.Fragment key={s.name}>
+                          <tr
+                            onClick={() => setExpandedIsoSupplier(isExp ? null : s.name)}
+                            className="hover:bg-white/[0.03] text-slate-200 cursor-pointer"
+                          >
+                            <td className="px-3 py-2.5 font-bold">{s.name}</td>
+                            <td className="px-3 py-2.5 text-slate-400 text-[11px]">{s.category}</td>
+                            <td className="px-3 py-2.5 text-center">
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                s.homolState === 'homologado'
+                                  ? 'bg-emerald-500/20 text-emerald-300'
+                                  : s.homolState === 'vencido'
+                                  ? 'bg-rose-500/20 text-rose-300'
+                                  : 'bg-amber-500/20 text-amber-300'
+                              }`}>
+                                {s.homolState === 'homologado' ? 'Homologado' : s.homolState === 'vencido' ? 'Doc. Vencido' : 'Condicionado'}
+                              </span>
+                            </td>
+                            <td className="px-3 py-2.5 text-center font-mono">{s.count}</td>
+                            <td className="px-3 py-2.5 text-right font-mono tabular-nums font-bold text-white">{formatCOP(s.amount)}</td>
+                            <td className="px-3 py-2.5 text-center font-mono">{s.leadAvg}</td>
+                            <td className="px-3 py-2.5 text-center font-mono">{s.otifNum !== null ? `${s.otifNum}%` : 'N/D'}</td>
+                            <td className="px-3 py-2.5 text-center font-mono">{s.qualPct}%</td>
+                            <td className="px-3 py-2.5 text-center">
+                              <span className="px-2 py-0.5 rounded bg-[#1E293B] text-cyan-300 font-mono text-[10px] font-bold">
+                                {s.isoClass}
+                              </span>
+                            </td>
+                            <td className="px-3 py-2.5 text-center">
+                              {s.isoScore === null ? (
+                                <span className="px-2 py-0.5 rounded-full font-mono text-[10px] font-bold bg-slate-700/60 text-slate-300">
+                                  Preliminar / N/D
+                                </span>
+                              ) : (
+                                <span className={`px-2 py-0.5 rounded-full font-mono text-[10px] font-bold ${
+                                  s.isoScore >= 85 ? 'bg-emerald-500/20 text-emerald-300' : s.isoScore >= 70 ? 'bg-amber-500/20 text-amber-300' : 'bg-rose-500/20 text-rose-300'
+                                }`}>
+                                  {s.isoScore} / 100
+                                </span>
+                              )}
+                            </td>
+                          </tr>
+                          {isExp && (
+                            <tr className="bg-[#090D16] border-l-[3px] border-[#0EA5E9]">
+                              <td colSpan={10} className="p-4 space-y-3 text-xs">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <div className="flex flex-wrap gap-3 text-[11px]">
+                                    <span className="text-slate-300">OTIF (40%): <strong className="text-white font-mono">{s.otifNum !== null ? `${s.otifNum}%` : 'N/D'}</strong></span>
+                                    <span className="text-slate-300">Calidad/Mill Test (30%): <strong className="text-white font-mono">{s.qualPct}%</strong></span>
+                                    <span className="text-slate-300">SAGRILAFT/HSEQ (20%): <strong className="text-white font-mono">{s.docPts}/20</strong></span>
+                                    <span className="text-slate-300">Comercial (10%): <strong className="text-white font-mono">{s.commPts}/10</strong></span>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      printSupplierIsoPdf(s);
+                                    }}
+                                    className="px-3 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-bold cursor-pointer"
+                                  >
+                                    Exportar Ficha ISO 9001 (PDF)
+                                  </button>
+                                </div>
+                                <div className="flex flex-wrap gap-2 text-[10px]">
+                                  {[
+                                    { label: 'RUT', ok: checkDoc('rut') || s.isHomol },
+                                    { label: 'Cámara de Comercio', ok: checkDoc('camara') || checkDoc('cámara') || s.isHomol },
+                                    { label: 'SAGRILAFT', ok: s.isHomol },
+                                    { label: 'HSEQ', ok: checkDoc('hseq') || checkDoc('sst') || s.isHomol },
+                                  ].map((doc) => (
+                                    <span
+                                      key={doc.label}
+                                      className={`px-2 py-0.5 rounded-full font-bold ${
+                                        doc.ok ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30' : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                                      }`}
+                                    >
+                                      {doc.ok ? '✓' : '!'} {doc.label}
+                                    </span>
+                                  ))}
+                                </div>
+                              </td>
+                            </tr>
+                          )}
+                        </React.Fragment>
                       );
                     })
                   )}
