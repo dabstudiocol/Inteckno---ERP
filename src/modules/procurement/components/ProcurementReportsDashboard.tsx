@@ -116,6 +116,8 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
   const [supplierFilter, setSupplierFilter] = useState<string>('all');
   const [deliveryFilter, setDeliveryFilter] = useState<string>('all');
   const [drillFilter, setDrillFilter] = useState<{ type: 'dest' | 'supplier'; value: string } | null>(null);
+  const [expandedPoId, setExpandedPoId] = useState<string | null>(null);
+  const [hoveredSplineIdx, setHoveredSplineIdx] = useState<number | null>(null);
 
   const [comparatives, setComparatives] = useState<ComparativeQuoteRecord[]>([]);
   const [costCenters, setCostCenters] = useState<CostCenterAreaRecord[]>([]);
@@ -277,13 +279,26 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
   }, [baseOrders, amountMode, todayIso]);
 
   const timeSeries = useMemo(() => {
-    const map = new Map<string, number>();
+    const monthMap = new Map<string, number>();
     baseOrders.forEach((po) => {
       const key = (po.date || '').slice(0, 7);
       if (!key) return;
-      map.set(key, (map.get(key) || 0) + getValue(po));
+      monthMap.set(key, (monthMap.get(key) || 0) + getValue(po));
     });
-    return Array.from(map.entries()).sort((a, b) => a[0].localeCompare(b[0])).map(([month, amount]) => ({ month, amount }));
+    if (monthMap.size >= 2) {
+      return Array.from(monthMap.entries())
+        .sort((a, b) => a[0].localeCompare(b[0]))
+        .map(([label, amount]) => ({ label, amount }));
+    }
+    const dayMap = new Map<string, number>();
+    baseOrders.forEach((po) => {
+      const key = (po.date || '').slice(0, 10);
+      if (!key) return;
+      dayMap.set(key, (dayMap.get(key) || 0) + getValue(po));
+    });
+    return Array.from(dayMap.entries())
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([label, amount]) => ({ label, amount }));
   }, [baseOrders, amountMode]);
 
   const budgetRows = useMemo(() => {
@@ -488,34 +503,77 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
           {/* KPIs */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-3">
             {[
-              { label: 'Total Comprado', value: formatCOP(kpis.total), sub: `≈ ${formatUSD(trm > 0 ? kpis.total / trm : 0)} USD`, icon: <BarChart3 size={14} className="text-sky-400" /> },
-              { label: 'En Proyectos STC', value: formatCOP(kpis.projectsTotal), sub: `${kpis.total > 0 ? Math.round((kpis.projectsTotal / kpis.total) * 100) : 0}% del gasto`, icon: <FolderKanban size={14} className="text-indigo-400" /> },
-              { label: 'En Oficina & Sede', value: formatCOP(kpis.officeTotal), sub: `${kpis.total > 0 ? Math.round((kpis.officeTotal / kpis.total) * 100) : 0}% del gasto`, icon: <Building2 size={14} className="text-amber-400" /> },
-              { label: 'Estado Entregas', value: `${kpis.receivedCount} / ${baseOrders.length}`, sub: `${kpis.pendingCount} pendientes`, icon: <Truck size={14} className="text-emerald-400" /> },
-              { label: 'Ahorro Negociación', value: formatCOP(kpis.savings), sub: 'vs. presupuesto APU', icon: <CheckCircle2 size={14} className="text-emerald-400" /> },
-              { label: 'Cumplimiento OTIF', value: kpis.otifPct !== null ? `${kpis.otifPct}%` : 'N/D', sub: kpis.otifPct !== null ? 'Sobre cerradas/vencidas' : 'Sin entregas evaluables', icon: <CheckCircle2 size={14} className="text-sky-400" /> },
-              { label: 'Órdenes en Riesgo', value: String(kpis.atRiskCount), sub: `${kpis.overdueCount} vencidas`, icon: <AlertTriangle size={14} className="text-rose-400" /> },
-            ].map((k) => (
-              <div key={k.label} className="bg-[#111827] border border-white/[0.08] hover:border-white/20 transition-colors rounded-2xl p-3.5">
-                <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
-                  <span className="truncate">{k.label}</span>
-                  {k.icon}
+              { label: 'Total Comprado', value: formatCOP(kpis.total), sub: `≈ ${formatUSD(trm > 0 ? kpis.total / trm : 0)} USD`, icon: <BarChart3 size={14} className="text-sky-400" />, ring: null as number | null },
+              { label: 'En Proyectos STC', value: formatCOP(kpis.projectsTotal), sub: `${kpis.total > 0 ? Math.round((kpis.projectsTotal / kpis.total) * 100) : 0}% del gasto`, icon: <FolderKanban size={14} className="text-indigo-400" />, ring: null as number | null },
+              { label: 'En Oficina & Sede', value: formatCOP(kpis.officeTotal), sub: `${kpis.total > 0 ? Math.round((kpis.officeTotal / kpis.total) * 100) : 0}% del gasto`, icon: <Building2 size={14} className="text-amber-400" />, ring: null as number | null },
+              {
+                label: 'Estado Entregas',
+                value: `${kpis.receivedCount} / ${baseOrders.length}`,
+                sub: `${kpis.pendingCount} pendientes`,
+                icon: <Truck size={14} className="text-emerald-400" />,
+                ring: baseOrders.length > 0 ? Math.round((kpis.receivedCount / baseOrders.length) * 100) : 0,
+                ringColor: '#10b981',
+              },
+              { label: 'Ahorro Negociación', value: formatCOP(kpis.savings), sub: 'vs. presupuesto APU', icon: <CheckCircle2 size={14} className="text-emerald-400" />, ring: null as number | null },
+              {
+                label: 'Cumplimiento OTIF',
+                value: kpis.otifPct !== null ? `${kpis.otifPct}%` : 'N/D',
+                sub: kpis.otifPct !== null ? 'Sobre cerradas/vencidas' : 'Esperando 1ra Acta EA',
+                icon: <CheckCircle2 size={14} className="text-sky-400" />,
+                ring: kpis.otifPct !== null ? kpis.otifPct : 0,
+                ringColor: kpis.otifPct !== null ? '#38bdf8' : '#475569',
+              },
+              { label: 'Órdenes en Riesgo', value: String(kpis.atRiskCount), sub: `${kpis.overdueCount} vencidas`, icon: <AlertTriangle size={14} className="text-rose-400" />, ring: null as number | null },
+            ].map((k) => {
+              const r = 16;
+              const circ = 2 * Math.PI * r;
+              const offset = k.ring !== null ? circ - (Math.min(100, Math.max(0, k.ring)) / 100) * circ : 0;
+              return (
+                <div key={k.label} className="bg-[#111827] border border-white/[0.08] hover:border-white/20 transition-colors rounded-2xl p-3.5 flex flex-col justify-between">
+                  <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+                    <span className="truncate">{k.label}</span>
+                    {k.icon}
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-base font-black text-white font-mono tabular-nums truncate">{k.value}</div>
+                      <div className="text-[10px] text-slate-500 mt-0.5 truncate">{k.sub}</div>
+                    </div>
+                    {k.ring !== null && (
+                      <svg width="40" height="40" viewBox="0 0 40 40" className="shrink-0">
+                        <circle cx="20" cy="20" r={r} fill="none" stroke="#1E293B" strokeWidth="4" strokeDasharray="3 2" />
+                        <circle
+                          cx="20"
+                          cy="20"
+                          r={r}
+                          fill="none"
+                          stroke={(k as any).ringColor || '#38bdf8'}
+                          strokeWidth="4"
+                          strokeLinecap="round"
+                          strokeDasharray={circ}
+                          strokeDashoffset={offset}
+                          transform="rotate(-90 20 20)"
+                        />
+                        <text x="20" y="23" textAnchor="middle" className="fill-slate-200 text-[9px] font-mono font-bold">
+                          {k.ring}%
+                        </text>
+                      </svg>
+                    )}
+                  </div>
                 </div>
-                <div className="text-base font-black text-white font-mono tabular-nums truncate">{k.value}</div>
-                <div className="text-[10px] text-slate-500 mt-0.5 truncate">{k.sub}</div>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           {/* Gráficos interactivos */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            {/* Destinos */}
+            {/* Destinos (Gradient Pill Bars) */}
             <div className="bg-[#111827] border border-white/[0.08] rounded-2xl p-4 space-y-3">
               <h4 className="text-xs font-bold text-white uppercase tracking-wider">Gasto por Destino (clic para filtrar)</h4>
               {byDestination.length === 0 ? (
                 <div className="text-xs text-slate-500 py-8 text-center">Sin órdenes en el periodo.</div>
               ) : (
-                <div className="space-y-2.5">
+                <div className="space-y-3">
                   {byDestination.slice(0, 6).map((d) => {
                     const pct = kpis.total > 0 ? Math.round((d.amount / kpis.total) * 100) : 0;
                     const active = drillFilter?.type === 'dest' && drillFilter.value === d.label;
@@ -524,18 +582,26 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
                         key={d.label}
                         type="button"
                         onClick={() => setDrillFilter(active ? null : { type: 'dest', value: d.label })}
-                        className={`w-full text-left p-2 rounded-xl border transition-all cursor-pointer ${
-                          active ? 'bg-sky-500/15 border-sky-400/50' : 'border-transparent hover:bg-white/[0.03]'
+                        className={`w-full text-left group transition-all cursor-pointer rounded-lg p-1 ${
+                          active ? 'ring-1 ring-cyan-400/60 bg-cyan-500/5' : ''
                         }`}
                       >
-                        <div className="flex items-center justify-between text-xs mb-1">
-                          <span className="font-bold text-slate-200 truncate">{d.label}</span>
-                          <span className="font-mono text-slate-300 tabular-nums">{formatCOP(d.amount)}</span>
+                        <div className="flex items-center justify-between text-xs mb-1.5 gap-2">
+                          <span className="font-bold text-slate-200 group-hover:text-cyan-300 truncate">{d.label}</span>
+                          <span className="font-mono text-slate-300 tabular-nums shrink-0">
+                            {formatCOP(d.amount)} <span className="text-[10px] text-cyan-400 font-bold">({pct}%)</span>
+                          </span>
                         </div>
-                        <div className="w-full h-1.5 bg-white/10 rounded-full overflow-hidden">
-                          <div className={`h-full ${d.isProject ? 'bg-indigo-500' : 'bg-amber-500'}`} style={{ width: `${pct}%` }} />
+                        <div className="w-full h-2.5 bg-[#1E293B] rounded-full overflow-hidden">
+                          <div
+                            className={`h-full rounded-full transition-all duration-300 group-hover:shadow-[0_0_10px_rgba(34,211,238,0.6)] ${
+                              d.isProject
+                                ? 'bg-gradient-to-r from-blue-600 to-cyan-400'
+                                : 'bg-gradient-to-r from-amber-500 to-cyan-400'
+                            }`}
+                            style={{ width: `${Math.max(4, pct)}%` }}
+                          />
                         </div>
-                        <div className="text-[10px] text-slate-500 mt-0.5">{d.isProject ? 'Proyecto STC' : 'Oficina & Sede'} • {d.count} OC ({pct}%)</div>
                       </button>
                     );
                   })}
@@ -543,13 +609,13 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
               )}
             </div>
 
-            {/* Top Proveedores */}
+            {/* Top Proveedores (Gradient Pill Bars) */}
             <div className="bg-[#111827] border border-white/[0.08] rounded-2xl p-4 space-y-3">
               <h4 className="text-xs font-bold text-white uppercase tracking-wider">Top Proveedores (clic para filtrar)</h4>
               {bySupplier.length === 0 ? (
                 <div className="text-xs text-slate-500 py-8 text-center">Sin proveedores en el periodo.</div>
               ) : (
-                <div className="space-y-2.5">
+                <div className="space-y-3">
                   {bySupplier.slice(0, 6).map((s) => {
                     const pct = kpis.total > 0 ? Math.round((s.amount / kpis.total) * 100) : 0;
                     const otif = s.received + s.overdue > 0 ? `${Math.round((s.onTime / (s.received + s.overdue)) * 100)}%` : 'N/D';
@@ -559,19 +625,24 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
                         key={s.name}
                         type="button"
                         onClick={() => setDrillFilter(active ? null : { type: 'supplier', value: s.name })}
-                        className={`w-full text-left p-2 rounded-xl border transition-all cursor-pointer ${
-                          active ? 'bg-sky-500/15 border-sky-400/50' : 'border-transparent hover:bg-white/[0.03]'
+                        className={`w-full text-left group transition-all cursor-pointer rounded-lg p-1 ${
+                          active ? 'ring-1 ring-cyan-400/60 bg-cyan-500/5' : ''
                         }`}
                       >
-                        <div className="flex items-center justify-between text-xs mb-1 gap-2">
-                          <span className="font-bold text-slate-200 truncate">{s.name}</span>
-                          <span className="font-mono text-slate-300 tabular-nums shrink-0">{formatCOP(s.amount)}</span>
+                        <div className="flex items-center justify-between text-xs mb-1.5 gap-2">
+                          <span className="font-bold text-slate-200 group-hover:text-cyan-300 truncate">{s.name}</span>
+                          <span className="font-mono text-slate-300 tabular-nums shrink-0">
+                            {formatCOP(s.amount)} <span className="text-[10px] text-cyan-400 font-bold">({pct}%)</span>
+                          </span>
                         </div>
-                        <div className="w-full h-1.5 bg-white/10 rounded-full overflow-hidden">
-                          <div className="h-full bg-emerald-500" style={{ width: `${pct}%` }} />
+                        <div className="w-full h-2.5 bg-[#1E293B] rounded-full overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-gradient-to-r from-sky-500 to-cyan-300 transition-all duration-300 group-hover:shadow-[0_0_10px_rgba(34,211,238,0.6)]"
+                            style={{ width: `${Math.max(4, pct)}%` }}
+                          />
                         </div>
-                        <div className="text-[10px] text-slate-500 mt-0.5 flex justify-between">
-                          <span>{s.count} OC • {pct}%</span>
+                        <div className="text-[10px] text-slate-500 mt-1 flex justify-between">
+                          <span>{s.count} OC</span>
                           <span>OTIF: {otif}</span>
                         </div>
                       </button>
@@ -581,45 +652,75 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
               )}
             </div>
 
-            {/* Evolución temporal SVG */}
+            {/* Evolución temporal SVG Spline Area Chart */}
             <div className="bg-[#111827] border border-white/[0.08] rounded-2xl p-4 flex flex-col">
               <h4 className="text-xs font-bold text-white uppercase tracking-wider mb-3">Evolución Temporal del Gasto</h4>
-              {timeSeries.length < 2 ? (
+              {timeSeries.length === 0 ? (
                 <div className="flex-1 flex items-center justify-center text-xs text-slate-500 text-center py-8">
-                  Se requieren al menos 2 meses con órdenes registradas para proyectar la tendencia.
+                  Sin órdenes registradas en el periodo.
                 </div>
               ) : (
-                <div className="flex-1 flex flex-col justify-end">
+                <div className="flex-1 flex flex-col justify-end relative">
                   {(() => {
-                    const maxVal = Math.max(...timeSeries.map((t) => t.amount), 1);
+                    const data = timeSeries.length === 1
+                      ? [{ label: 'Inicio', amount: 0 }, timeSeries[0]]
+                      : timeSeries;
+                    const maxVal = Math.max(...data.map((t) => t.amount), 1);
                     const w = 300;
                     const h = 120;
-                    const pts = timeSeries.map((t, i) => ({
-                      x: (i / (timeSeries.length - 1)) * w,
-                      y: h - (t.amount / maxVal) * (h - 16) - 8,
+                    const pts = data.map((t, i) => ({
+                      x: (i / Math.max(1, data.length - 1)) * w,
+                      y: h - (t.amount / maxVal) * (h - 24) - 12,
+                      label: t.label,
+                      amount: t.amount,
                     }));
-                    const line = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x},${p.y}`).join(' ');
+                    let line = `M${pts[0].x},${pts[0].y}`;
+                    for (let i = 1; i < pts.length; i++) {
+                      const prev = pts[i - 1];
+                      const curr = pts[i];
+                      const cx = (prev.x + curr.x) / 2;
+                      line += ` C${cx},${prev.y} ${cx},${curr.y} ${curr.x},${curr.y}`;
+                    }
                     const area = `${line} L${w},${h} L0,${h} Z`;
+                    const hovered = hoveredSplineIdx !== null ? pts[hoveredSplineIdx] : null;
                     return (
-                      <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-36 overflow-visible">
-                        <defs>
-                          <linearGradient id="procAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor="#0ea5e9" stopOpacity="0.4" />
-                            <stop offset="100%" stopColor="#0ea5e9" stopOpacity="0" />
-                          </linearGradient>
-                        </defs>
-                        <path d={area} fill="url(#procAreaGrad)" />
-                        <path d={line} fill="none" stroke="#38bdf8" strokeWidth="2.5" />
-                        {pts.map((p, i) => (
-                          <circle key={i} cx={p.x} cy={p.y} r="3.5" fill="#38bdf8" />
-                        ))}
-                      </svg>
+                      <>
+                        {hovered && (
+                          <div className="absolute -top-1 right-0 px-2 py-0.5 rounded bg-[#0B1E38] border border-cyan-400/40 text-[10px] font-mono text-cyan-200">
+                            {hovered.label}: {formatCOP(hovered.amount)}
+                          </div>
+                        )}
+                        <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-36 overflow-visible">
+                          <defs>
+                            <linearGradient id="procSplineGrad" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="0%" stopColor="#22d3ee" stopOpacity="0.45" />
+                              <stop offset="100%" stopColor="#22d3ee" stopOpacity="0" />
+                            </linearGradient>
+                          </defs>
+                          <path d={area} fill="url(#procSplineGrad)" />
+                          <path d={line} fill="none" stroke="#22d3ee" strokeWidth="2.5" strokeLinecap="round" />
+                          {pts.map((p, i) => (
+                            <circle
+                              key={i}
+                              cx={p.x}
+                              cy={p.y}
+                              r={hoveredSplineIdx === i ? 5.5 : 3.5}
+                              fill="#22d3ee"
+                              stroke="#0B1E38"
+                              strokeWidth="2"
+                              className="cursor-pointer transition-all"
+                              onMouseEnter={() => setHoveredSplineIdx(i)}
+                              onMouseLeave={() => setHoveredSplineIdx(null)}
+                            />
+                          ))}
+                        </svg>
+                        <div className="flex justify-between text-[10px] font-mono text-slate-500 mt-1">
+                          <span>{data[0].label}</span>
+                          <span>{data[data.length - 1].label}</span>
+                        </div>
+                      </>
                     );
                   })()}
-                  <div className="flex justify-between text-[10px] font-mono text-slate-500 mt-1">
-                    <span>{timeSeries[0].month}</span>
-                    <span>{timeSeries[timeSeries.length - 1].month}</span>
-                  </div>
                 </div>
               )}
             </div>
@@ -658,53 +759,98 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
                     filteredOrders.map((po) => {
                       const pct = getPoDeliveryPct(po);
                       const threeWay = getThreeWayLabel(po);
+                      const isExpanded = expandedPoId === po.id;
+                      const invoiceDone = po.paymentStatus === 'paid' || Boolean((po as any).supplierInvoiceNumber) || po.threeWayMatchStatus === 'matched';
                       return (
-                        <tr key={po.id} className="hover:bg-white/[0.03] text-slate-200">
-                          <td className="px-3 py-2.5 font-mono font-bold">
-                            <button
-                              type="button"
-                              onClick={() => onSelectPo?.(po)}
-                              className="text-sky-400 hover:underline cursor-pointer"
-                            >
-                              {po.orderNumber}
-                            </button>
-                          </td>
-                          <td className="px-3 py-2.5 font-mono text-slate-400">{po.date}</td>
-                          <td className="px-3 py-2.5 font-mono text-[11px] text-slate-300">
-                            <div>{po.solpedNumber || 'Sin SOLPED'}</div>
-                            {(po as any).comparativeCode && (
-                              <div className="text-emerald-400 text-[10px]">{(po as any).comparativeCode}</div>
-                            )}
-                          </td>
-                          <td className="px-3 py-2.5 font-semibold">{po.supplierName}</td>
-                          <td className="px-3 py-2.5">
-                            <span className={`px-2 py-0.5 rounded font-mono text-[10px] font-bold ${
-                              isProjectPurchaseOrder(po)
-                                ? 'bg-indigo-500/20 text-indigo-300'
-                                : 'bg-amber-500/20 text-amber-300'
-                            }`}>
-                              {getDestinationLabel(po)}
-                            </span>
-                          </td>
-                          <td className="px-3 py-2.5 text-center font-mono text-[11px]">{pct}%</td>
-                          <td className="px-3 py-2.5 text-center">
-                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                              threeWay === 'Pagado'
-                                ? 'bg-emerald-500/20 text-emerald-300'
-                                : threeWay === 'Listo para Pago'
-                                ? 'bg-sky-500/20 text-sky-300'
-                                : 'bg-amber-500/20 text-amber-300'
-                            }`}>
-                              {threeWay}
-                            </span>
-                          </td>
-                          <td className="px-3 py-2.5 text-right font-mono tabular-nums text-slate-300">
-                            {formatCOP(getPoNetSubtotal(po))}
-                          </td>
-                          <td className="px-3 py-2.5 text-right font-mono tabular-nums font-bold text-white">
-                            {formatCOP(getPoGrossWithIva(po))}
-                          </td>
-                        </tr>
+                        <React.Fragment key={po.id}>
+                          <tr
+                            onClick={() => setExpandedPoId(isExpanded ? null : po.id)}
+                            className="hover:bg-white/[0.03] text-slate-200 cursor-pointer"
+                          >
+                            <td className="px-3 py-2.5 font-mono font-bold">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onSelectPo?.(po);
+                                }}
+                                className="text-sky-400 hover:underline cursor-pointer"
+                              >
+                                {po.orderNumber}
+                              </button>
+                            </td>
+                            <td className="px-3 py-2.5 font-mono text-slate-400">{po.date}</td>
+                            <td className="px-3 py-2.5 font-mono text-[11px] text-slate-300">
+                              <div>{po.solpedNumber || 'Sin SOLPED'}</div>
+                              {(po as any).comparativeCode && (
+                                <div className="text-emerald-400 text-[10px]">{(po as any).comparativeCode}</div>
+                              )}
+                            </td>
+                            <td className="px-3 py-2.5 font-semibold">{po.supplierName}</td>
+                            <td className="px-3 py-2.5">
+                              <span className={`px-2 py-0.5 rounded font-mono text-[10px] font-bold ${
+                                isProjectPurchaseOrder(po)
+                                  ? 'bg-indigo-500/20 text-indigo-300'
+                                  : 'bg-amber-500/20 text-amber-300'
+                              }`}>
+                                {getDestinationLabel(po)}
+                              </span>
+                            </td>
+                            <td className="px-3 py-2.5 text-center font-mono text-[11px]">{pct}%</td>
+                            <td className="px-3 py-2.5 text-center">
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                threeWay === 'Pagado'
+                                  ? 'bg-emerald-500/20 text-emerald-300'
+                                  : threeWay === 'Listo para Pago'
+                                  ? 'bg-sky-500/20 text-sky-300'
+                                  : 'bg-amber-500/20 text-amber-300'
+                              }`}>
+                                {threeWay}
+                              </span>
+                            </td>
+                            <td className="px-3 py-2.5 text-right font-mono tabular-nums text-slate-300">
+                              {formatCOP(getPoNetSubtotal(po))}
+                            </td>
+                            <td className="px-3 py-2.5 text-right font-mono tabular-nums font-bold text-white">
+                              {formatCOP(getPoGrossWithIva(po))}
+                            </td>
+                          </tr>
+                          {isExpanded && (
+                            <tr className="bg-[#0B1E38]/40">
+                              <td colSpan={9} className="px-6 py-3">
+                                <div className="flex items-center justify-between gap-2 max-w-2xl">
+                                  {[
+                                    { label: 'SOLPED', detail: po.solpedNumber ? '100%' : 'Directa', done: true },
+                                    { label: 'OC Emitida', detail: '100%', done: true },
+                                    { label: 'Almacén EA', detail: `${pct}%`, done: pct === 100 },
+                                    { label: 'Factura', detail: invoiceDone ? 'Validada' : 'Pendiente', done: invoiceDone },
+                                  ].map((step, i, arr) => (
+                                    <React.Fragment key={step.label}>
+                                      <div className="flex items-center gap-2">
+                                        <span
+                                          className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${
+                                            step.done
+                                              ? 'bg-cyan-400 text-[#0B1E38]'
+                                              : 'bg-slate-700 text-slate-300'
+                                          }`}
+                                        >
+                                          {step.done ? '✓' : i + 1}
+                                        </span>
+                                        <div className="text-[11px]">
+                                          <div className="font-bold text-white">{step.label}</div>
+                                          <div className="text-slate-400 font-mono text-[10px]">{step.detail}</div>
+                                        </div>
+                                      </div>
+                                      {i < arr.length - 1 && (
+                                        <div className={`flex-1 h-0.5 rounded-full ${step.done ? 'bg-cyan-400/60' : 'bg-slate-700'}`} />
+                                      )}
+                                    </React.Fragment>
+                                  ))}
+                                </div>
+                              </td>
+                            </tr>
+                          )}
+                        </React.Fragment>
                       );
                     })
                   )}
