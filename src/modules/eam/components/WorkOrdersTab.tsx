@@ -324,8 +324,17 @@ export const WorkOrdersTab: React.FC<{ prefillOt?: WorkOrderPrefill | null; onCl
       .map((t, i) => `<tr><td>${i + 1}</td><td>${t.title}</td><td style="text-align:center">${t.estimatedHours} h</td><td style="text-align:center">N:${t.normalHours || 0} / E:${t.extraHours || 0} / Noc:${t.nightHours || 0} / F:${t.holidayHours || 0}</td><td>${t.isOutsourced ? `Tercerizado (${t.supplierName || 'Por definir'})` : 'Interno'}</td></tr>`)
       .join('');
     win.document.write(`<!DOCTYPE html><html><head><title>Hoja de Ruta y Acta ${ot.code}</title>
-      <style>body{font-family:Arial,sans-serif;color:#111;margin:28px;font-size:12px;}h1{font-size:16px;color:#0B1E38;margin:0;}table{width:100%;border-collapse:collapse;margin:10px 0 18px;}th{background:#0B1E38;color:#fff;padding:6px;text-align:left;}td{border:1px solid #cbd5e1;padding:6px;}.sign{margin-top:40px;display:flex;justify-content:space-between;}.sign div{width:30%;border-top:1px solid #111;padding-top:6px;text-align:center;}</style></head><body>
-      <h1>INTECKNO S.A.S. — Hoja de Ruta y Acta de Cierre (${ot.code})</h1>
+      <style>@page{margin:12mm;}body{font-family:Arial,sans-serif;color:#111;margin:0;padding:12px;font-size:12px;}.hdr{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:10px;border-bottom:2px solid #0B1E38;padding-bottom:8px;}.qr-box{border:1px solid #0B1E38;border-radius:6px;padding:6px 10px;text-align:right;background:#f8fafc;min-width:150px;}.qr-code{font-family:monospace;font-size:12px;font-weight:bold;color:#0B1E38;}.qr-sub{font-size:9px;color:#475569;margin-top:2px;}h1{font-size:16px;color:#0B1E38;margin:0;}table{width:100%;border-collapse:collapse;margin:10px 0 18px;}th{background:#0B1E38;color:#fff;padding:6px;text-align:left;}td{border:1px solid #cbd5e1;padding:6px;}.sign{margin-top:40px;display:flex;justify-content:space-between;}.sign div{width:30%;border-top:1px solid #111;padding-top:6px;text-align:center;}</style></head><body>
+      <div class="hdr">
+        <div>
+          <h1>INTECKNO S.A.S. — Hoja de Ruta y Acta de Cierre (${ot.code})</h1>
+          <p style="margin:4px 0 0;font-size:11px;color:#475569;">Control Operativo &bull; Sistemas de Transporte por Cable &amp; END</p>
+        </div>
+        <div class="qr-box">
+          <div class="qr-code">${ot.code}</div>
+          <div class="qr-sub">ID NFC / Escaneo Taller</div>
+        </div>
+      </div>
       <p><strong>Destino:</strong> ${ot.projectCode} ${ot.destRefLabel ? `| ${ot.destRefLabel}` : ''} | <strong>Responsable:</strong> ${ot.responsibleName} | <strong>Fecha Límite:</strong> ${ot.dueDate}</p>
       <p><strong>Parada de Equipo:</strong> ${ot.machineStopped ? `SÍ (${ot.stopReason || 'Sin causa'})` : 'No'} | <strong>Inicio Real:</strong> ${ot.actualStartAt || 'N/D'} | <strong>Conclusión Real:</strong> ${ot.actualEndAt || 'N/D'}</p>
       <p><strong>Alcance Técnico:</strong> ${ot.scope}</p>
@@ -1001,7 +1010,7 @@ export const WorkOrdersTab: React.FC<{ prefillOt?: WorkOrderPrefill | null; onCl
                                 type="number"
                                 min={0}
                                 value={b.usedQty ?? ''}
-                                placeholder={String(b.requiredQty)}
+                                placeholder="0"
                                 onChange={async (e) => {
                                   const used = Number(e.target.value) || 0;
                                   const nextBom = selectedOt.bomItems.map((it, idx) => idx === i ? { ...it, usedQty: used } : it);
