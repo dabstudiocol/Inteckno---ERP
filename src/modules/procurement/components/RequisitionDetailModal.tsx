@@ -97,7 +97,19 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
     if (requisition) {
       setItems(
         requisition.items && requisition.items.length > 0
-          ? JSON.parse(JSON.stringify(requisition.items))
+          ? JSON.parse(JSON.stringify(requisition.items)).map((it: any) => {
+              const prod = (products || []).find(
+                (p) =>
+                  (it.productId && p.id === it.productId) ||
+                  (it.productSku && p.sku.toLowerCase() === it.productSku.trim().toLowerCase()) ||
+                  (it.productName && p.name.toLowerCase() === it.productName.trim().toLowerCase())
+              );
+              const existingPrice = Number(it.estimatedPrice ?? it.estimatedPriceCOP ?? 0);
+              const fallbackPrice = existingPrice > 0
+                ? existingPrice
+                : Number((prod as any)?.unitCostCOP ?? (prod as any)?.costCOP ?? prod?.costPriceCOP ?? (prod as any)?.priceCOP ?? 0);
+              return { ...it, estimatedPrice: fallbackPrice, estimatedPriceCOP: fallbackPrice };
+            })
           : []
       );
       setPriority(requisition.priority || (urgencyOptions[0]?.name || 'Normal'));
