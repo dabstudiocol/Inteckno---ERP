@@ -2670,7 +2670,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setState((prev) => {
         const updated = prev.products.map((p) => {
           if (p.id === id) {
-            const merged = { ...p, ...data };
+            const merged = JSON.parse(JSON.stringify({ ...p, ...data }));
             syncSingleProductToCloud(merged).catch((err) => reportSyncError('erpStore', err));
             return merged;
           }

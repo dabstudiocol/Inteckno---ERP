@@ -149,7 +149,12 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
       }
     }
     setProdForm(updatedForm);
-    onSubmit(e, updatedForm);
+    try {
+      await onSubmit(e, updatedForm);
+    } catch (err: any) {
+      console.error('Error al guardar artículo:', err);
+      alert(`Error al guardar artículo: ${err?.message || 'Error inesperado'}`);
+    }
   };
 
   return (
