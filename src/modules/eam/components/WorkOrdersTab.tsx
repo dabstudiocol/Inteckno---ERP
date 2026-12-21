@@ -59,6 +59,9 @@ export interface WorkOrderRouteTask {
   completed: boolean;
   isOutsourced?: boolean;
   supplierName?: string;
+  workerId?: string;
+  workerName?: string;
+  subcontractCostCOP?: number;
 }
 
 const HSEQ_PERMITS = [
@@ -101,6 +104,7 @@ export interface WorkOrderRecord {
   requiredHseqPermits?: string[];
   engineeringDocUrl?: string;
   engineeringDocVersion?: string;
+  linkedSolpedCode?: string;
   auditLog?: Array<{ at: string; by: string; action: string }>;
   solpedRequested?: boolean;
   createdAt: string;
@@ -156,6 +160,22 @@ export const WorkOrdersTab: React.FC<{ prefillOt?: WorkOrderPrefill | null; onCl
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [selectedOt, setSelectedOt] = useState<WorkOrderRecord | null>(null);
   const [detailTab, setDetailTab] = useState<'general' | 'bom' | 'route' | 'hseq' | 'costs'>('general');
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
+
+  const persistOt = async (updated: WorkOrderRecord, action: string) => {
+    setSaveStatus('saving');
+    const clean = JSON.parse(JSON.stringify(updated)) as WorkOrderRecord;
+    await saveGranularRecord(COLECCIONES_V3.ordenesTrabajo, clean, currentUser?.id || 'sistema', action);
+    setSelectedOt(clean);
+    setSaveStatus('saved');
+  };
+
+  const getWorkerHourlyRate = (workerId?: string) => {
+    if (!workerId) return 0;
+    const emp = employees.find((e) => e.id === workerId || e.userId === workerId);
+    const salary = Number((emp as any)?.salary || (emp as any)?.baseSalary || 0);
+    return salary > 0 ? (salary * 1.52) / 210 : 0;
+  };
 
   const [formType, setFormType] = useState<'interna' | 'externa'>('interna');
   const [formDestType, setFormDestType] = useState<'proyecto' | 'activo' | 'cable' | 'metrologia' | 'flota'>('proyecto');
@@ -956,6 +976,11 @@ export const WorkOrdersTab: React.FC<{ prefillOt?: WorkOrderPrefill | null; onCl
                   <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${STATUS_META[selectedOt.status].badge}`}>
                     {STATUS_META[selectedOt.status].label}
                   </span>
+                  {saveStatus !== 'idle' && (
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${saveStatus === 'saving' ? 'bg-amber-500/20 text-amber-300' : 'bg-emerald-500/20 text-emerald-300'}`}>
+                      {saveStatus === 'saving' ? 'Guardando...' : 'Guardado en Firestore ✓'}
+                    </span>
+                  )}
                 </div>
                 <div className="text-xs text-slate-300 mt-0.5">{selectedOt.projectCode} {selectedOt.destRefLabel ? `• ${selectedOt.destRefLabel}` : ''} — {selectedOt.responsibleName}</div>
               </div>
@@ -1009,17 +1034,30 @@ export const WorkOrdersTab: React.FC<{ prefillOt?: WorkOrderPrefill | null; onCl
                               <input
                                 type="number"
                                 min={0}
+                                disabled={selectedOt.status === 'cerrada'}
                                 value={b.usedQty ?? ''}
                                 placeholder="0"
                                 onChange={async (e) => {
                                   const used = Number(e.target.value) || 0;
                                   const nextBom = selectedOt.bomItems.map((it, idx) => idx === i ? { ...it, usedQty: used } : it);
-                                  const updated = JSON.parse(JSON.stringify({ ...selectedOt, bomItems: nextBom }));
-                                  await saveGranularRecord(COLECCIONES_V3.ordenesTrabajo, updated, currentUser?.id || 'sistema', 'USO_BOM_OT');
-                                  setSelectedOt(updated);
+                                  await persistOt({ ...selectedOt, bomItems: nextBom }, 'USO_BOM_OT');
                                 }}
-                                className="w-16 px-2 py-0.5 rounded bg-[#161920] border border-white/10 text-right font-mono"
+                                className="w-16 px-2 py-0.5 rounded bg-[#161920] border border-white/10 text-right font-mono disabled:opacity-50"
                               />
+                              {selectedOt.status !== 'cerrada' && b.availableStock > 0 && (b.usedQty || 0) < b.requiredQty && (
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    const dispatchQty = Math.min(b.availableStock, b.requiredQty - (b.usedQty || 0));
+                                    const nextBom = selectedOt.bomItems.map((it, idx) => idx === i ? { ...it, usedQty: (it.usedQty || 0) + dispatchQty } : it);
+                                    await persistOt({ ...selectedOt, bomItems: nextBom }, 'DESPACHO_BODEGA_OT');
+                                    notify('success', 'Despacho Registrado', `Se despacharon ${dispatchQty} ${b.unit} de ${b.name}.`);
+                                  }}
+                                  className="px-2 py-0.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[10px] font-bold cursor-pointer"
+                                >
+                                  Despachar de Bodega
+                                </button>
+                              )}
                               <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${ok ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}`}>
                                 {ok ? `En Stock (${b.availableStock})` : `Faltan ${b.requiredQty - b.availableStock}`}
                               </span>
@@ -1061,8 +1099,23 @@ export const WorkOrdersTab: React.FC<{ prefillOt?: WorkOrderPrefill | null; onCl
                       );
                     })
                   )}
-                  {(selectedOt.bomItems.some((b) => b.availableStock < b.requiredQty) || selectedOt.type === 'externa') && (
-                    <button type="button" onClick={() => handleGenerateSolped(selectedOt)} className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold flex items-center gap-1.5 cursor-pointer">
+                  {selectedOt.linkedSolpedCode ? (
+                    <button
+                      type="button"
+                      onClick={() => navigateWithContext('compras', 'open_requisitions', { otCode: selectedOt.code })}
+                      className="px-3 py-1.5 rounded-xl bg-sky-500/20 text-sky-300 border border-sky-500/30 font-bold text-xs cursor-pointer hover:bg-sky-500/30"
+                    >
+                      Vinculada a {selectedOt.linkedSolpedCode} →
+                    </button>
+                  ) : (selectedOt.bomItems.some((b) => b.availableStock < b.requiredQty) || selectedOt.type === 'externa') && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await persistOt({ ...selectedOt, linkedSolpedCode: `SOLPED-${selectedOt.code}` }, 'VINCULAR_SOLPED_OT');
+                        handleGenerateSolped(selectedOt);
+                      }}
+                      className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold flex items-center gap-1.5 cursor-pointer"
+                    >
                       <ShoppingCart size={14} /> Generar SOLPED por Faltantes
                     </button>
                   )}
@@ -1180,6 +1233,30 @@ export const WorkOrdersTab: React.FC<{ prefillOt?: WorkOrderPrefill | null; onCl
                           </label>
                           <span className="font-mono text-sky-300 text-[11px]">Est: {t.estimatedHours} h</span>
                         </div>
+                        <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                          <span className="text-slate-400">Colaborador:</span>
+                          <select
+                            disabled={selectedOt.status === 'cerrada'}
+                            value={t.workerId || ''}
+                            onChange={async (e) => {
+                              const wId = e.target.value;
+                              const wName = employees.find((em) => em.id === wId || em.userId === wId)?.name || users.find((u) => u.id === wId)?.name || '';
+                              const nextTasks = selectedOt.routeTasks.map((x, i) => i === idx ? { ...x, workerId: wId, workerName: wName } : x);
+                              await persistOt({ ...selectedOt, routeTasks: nextTasks }, 'COLABORADOR_OT');
+                            }}
+                            className="px-2 py-1 rounded bg-[#0B0F19] border border-white/10 text-slate-200 disabled:opacity-50"
+                          >
+                            <option value="">-- Sin asignar --</option>
+                            {employees.map((em) => (
+                              <option key={em.id} value={em.id}>{em.name}</option>
+                            ))}
+                          </select>
+                          {t.workerId && (
+                            <span className="text-[10px] text-slate-400">
+                              {getWorkerHourlyRate(t.workerId) > 0 ? `Tarifa: ${formatCOP(Math.round(getWorkerHourlyRate(t.workerId)))}/h` : '$ 0 / Sin salario en RRHH'}
+                            </span>
+                          )}
+                        </div>
                         <div className="grid grid-cols-4 gap-2 text-[10px]">
                           {(
                             [
@@ -1221,14 +1298,21 @@ export const WorkOrdersTab: React.FC<{ prefillOt?: WorkOrderPrefill | null; onCl
 
               {detailTab === 'costs' && (() => {
                 const matBudget = selectedOt.bomItems.reduce((acc, b) => acc + b.requiredQty * b.unitCostCOP, 0);
-                const matReal = selectedOt.bomItems.reduce((acc, b) => acc + (b.usedQty ?? b.requiredQty) * b.unitCostCOP, 0);
+                const matReal = selectedOt.bomItems.reduce((acc, b) => acc + (b.usedQty ?? 0) * b.unitCostCOP, 0);
                 const estHours = selectedOt.routeTasks.reduce((acc, t) => acc + (t.estimatedHours || 0), 0);
                 const actHours = selectedOt.routeTasks.reduce((acc, t) => acc + (t.actualHours || 0), 0);
+                const laborCostReal = Math.round(selectedOt.routeTasks.reduce((acc, t) => {
+                  const rate = getWorkerHourlyRate(t.workerId);
+                  return acc + rate * ((t.normalHours || 0) + (t.extraHours || 0) * 1.25 + (t.nightHours || 0) * 1.35 + (t.holidayHours || 0) * 1.75);
+                }, 0));
+                const subcontractCostReal = selectedOt.routeTasks.reduce((acc, t) => acc + (t.subcontractCostCOP || 0), 0);
+                const totalRealCost = matReal + laborCostReal + subcontractCostReal;
+                const canReopen = ['admin_sistemas', 'gerente_general', 'coordinador'].includes(currentUser?.role || '');
                 return (
                   <div className="space-y-4">
                     <div className="p-4 rounded-xl bg-[#0B0F19] space-y-2">
                       <div className="flex items-center gap-2 font-bold text-white"><DollarSign size={15} className="text-sky-400" /> Comparativo Presupuestado vs. Real</div>
-                      <div className="grid grid-cols-3 gap-3 pt-2">
+                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-2">
                         <div className="p-3 rounded-lg bg-[#161920]">
                           <div className="text-slate-400 text-[10px]">BOM Presupuestado</div>
                           <div className="text-sm font-black font-mono text-white">{formatCOP(matBudget)}</div>
@@ -1238,8 +1322,16 @@ export const WorkOrdersTab: React.FC<{ prefillOt?: WorkOrderPrefill | null; onCl
                           <div className="text-sm font-black font-mono text-emerald-300">{formatCOP(matReal)}</div>
                         </div>
                         <div className="p-3 rounded-lg bg-[#161920]">
-                          <div className="text-slate-400 text-[10px]">Horas (Real / Est.)</div>
-                          <div className="text-sm font-black font-mono text-sky-300">{actHours} h / {estHours} h</div>
+                          <div className="text-slate-400 text-[10px]">Mano de Obra ({actHours}/{estHours} h)</div>
+                          <div className="text-sm font-black font-mono text-sky-300">{formatCOP(laborCostReal)}</div>
+                        </div>
+                        <div className="p-3 rounded-lg bg-[#161920]">
+                          <div className="text-slate-400 text-[10px]">Subcontratos</div>
+                          <div className="text-sm font-black font-mono text-amber-300">{formatCOP(subcontractCostReal)}</div>
+                        </div>
+                        <div className="p-3 rounded-lg bg-[#161920] border border-emerald-500/30">
+                          <div className="text-slate-400 text-[10px]">Costo Total Real</div>
+                          <div className="text-sm font-black font-mono text-emerald-400">{formatCOP(totalRealCost)}</div>
                         </div>
                       </div>
                     </div>
@@ -1247,22 +1339,21 @@ export const WorkOrdersTab: React.FC<{ prefillOt?: WorkOrderPrefill | null; onCl
                       <label className="block font-bold text-white">Descripción del Trabajo Realizado / Hallazgos Técnicos *</label>
                       <textarea
                         rows={3}
+                        disabled={selectedOt.status === 'cerrada'}
                         value={selectedOt.workPerformedNotes || ''}
                         placeholder="Documenta los hallazgos técnicos, mediciones finales y trabajo ejecutado..."
                         onChange={async (e) => {
-                          const updated = JSON.parse(JSON.stringify({ ...selectedOt, workPerformedNotes: e.target.value }));
-                          setSelectedOt(updated);
-                          await saveGranularRecord(COLECCIONES_V3.ordenesTrabajo, updated, currentUser?.id || 'sistema', 'HALLAZGOS_OT');
+                          await persistOt({ ...selectedOt, workPerformedNotes: e.target.value }, 'HALLAZGOS_OT');
                         }}
-                        className="w-full p-2.5 rounded-xl bg-[#161920] border border-white/10"
+                        className="w-full p-2.5 rounded-xl bg-[#161920] border border-white/10 disabled:opacity-60"
                       />
                     </div>
                     <div className="p-4 rounded-xl bg-[#0B0F19] grid grid-cols-3 gap-3 text-[11px]">
                       <div><span className="text-slate-400 block">Ejecutante</span><strong className="text-white">{selectedOt.responsibleName}</strong></div>
                       <div><span className="text-slate-400 block">Supervisor HSEQ</span><strong className="text-white">{selectedOt.supervisorName || 'Por asignar'}</strong></div>
-                      <div><span className="text-slate-400 block">Aprobado por</span><strong className="text-emerald-300">{selectedOt.closedBy ? `${selectedOt.closedBy} (${selectedOt.closedAt?.slice(0, 10)})` : 'Pendiente de cierre'}</strong></div>
+                      <div><span className="text-slate-400 block">Aprobado por</span><strong className="text-emerald-300">{selectedOt.closedBy ? `${selectedOt.closedBy} (${selectedOt.closedAt?.replace('T', ' ').slice(0, 16)})` : 'Pendiente de cierre'}</strong></div>
                     </div>
-                    {selectedOt.status !== 'cerrada' && (
+                    {selectedOt.status !== 'cerrada' ? (
                       <div className="flex justify-end pt-2">
                         <button
                           type="button"
@@ -1270,6 +1361,29 @@ export const WorkOrdersTab: React.FC<{ prefillOt?: WorkOrderPrefill | null; onCl
                           className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-lg shadow-emerald-900/30 cursor-pointer transition-colors"
                         >
                           ✓ Aprobar y Cerrar OT
+                        </button>
+                      </div>
+                    ) : canReopen && (
+                      <div className="flex justify-end pt-2">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const reason = window.prompt('Motivo obligatorio para reabrir esta Orden de Trabajo:');
+                            if (!reason || !reason.trim()) {
+                              notify('warning', 'Motivo requerido', 'Debes ingresar un motivo para reabrir la OT.');
+                              return;
+                            }
+                            const prevLog = selectedOt.auditLog || [];
+                            await persistOt({
+                              ...selectedOt,
+                              status: 'en_ejecucion',
+                              auditLog: [...prevLog, { at: new Date().toISOString(), by: currentUser?.name || 'Supervisor', action: `OT Reabierta: ${reason.trim()}` }],
+                            }, 'REABRIR_OT');
+                            notify('success', 'OT Reabierta', `${selectedOt.code} volvió a En Ejecución.`);
+                          }}
+                          className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs cursor-pointer transition-colors"
+                        >
+                          Reabrir OT
                         </button>
                       </div>
                     )}
