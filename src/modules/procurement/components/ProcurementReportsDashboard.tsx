@@ -130,6 +130,10 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
   const [isoSearch, setIsoSearch] = useState('');
   const [isoClassFilter, setIsoClassFilter] = useState<'all' | 'A' | 'B' | 'C' | 'Preliminar'>('all');
   const [expandedIsoSupplier, setExpandedIsoSupplier] = useState<string | null>(null);
+  const [budgetTypeFilter, setBudgetTypeFilter] = useState<'all' | 'projects' | 'office'>('all');
+  const [budgetStatusFilter, setBudgetStatusFilter] = useState<'all' | 'ok' | 'alert' | 'over'>('all');
+  const [hoveredBudgetBarIdx, setHoveredBudgetBarIdx] = useState<number | null>(null);
+  const [expandedBudgetCode, setExpandedBudgetCode] = useState<string | null>(null);
   const [showCommittedSeries, setShowCommittedSeries] = useState(true);
   const [showCausedSeries, setShowCausedSeries] = useState(true);
 
@@ -606,7 +610,7 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
             <option value="projects">Solo Proyectos STC</option>
             <option value="office">Solo Oficina & Sede</option>
           </select>
-          {subTab !== 'suppliers_iso' && (
+          {subTab !== 'suppliers_iso' && subTab !== 'budget' && (
             <select
               value={supplierFilter}
               onChange={(e) => setSupplierFilter(e.target.value)}
@@ -636,6 +640,28 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
                 <option value="homologado">Homologado</option>
                 <option value="condicionado">Condicionado / Pendiente</option>
                 <option value="vencido">Doc. Vencido</option>
+              </select>
+            </>
+          ) : subTab === 'budget' ? (
+            <>
+              <select
+                value={budgetTypeFilter}
+                onChange={(e) => setBudgetTypeFilter(e.target.value as any)}
+                className="px-2.5 py-1.5 rounded-xl bg-[#111827] border border-white/[0.08] text-slate-200 font-semibold"
+              >
+                <option value="all">Tipo de Destino: Todos</option>
+                <option value="projects">Proyectos</option>
+                <option value="office">Administrativo</option>
+              </select>
+              <select
+                value={budgetStatusFilter}
+                onChange={(e) => setBudgetStatusFilter(e.target.value as any)}
+                className="px-2.5 py-1.5 rounded-xl bg-[#111827] border border-white/[0.08] text-slate-200 font-semibold"
+              >
+                <option value="all">Estado: Todos</option>
+                <option value="ok">En Control (&lt;80%)</option>
+                <option value="alert">Alerta (80-95%)</option>
+                <option value="over">Sobregirado (&gt;95%)</option>
               </select>
             </>
           ) : (
@@ -1560,13 +1586,82 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
         const filteredBudgetRows = budgetRows.filter((b) => {
           if (scope === 'projects' && b.type !== 'proyecto') return false;
           if (scope === 'office' && b.type === 'proyecto') return false;
+          if (budgetTypeFilter === 'projects' && b.type !== 'proyecto') return false;
+          if (budgetTypeFilter === 'office' && b.type === 'proyecto') return false;
+          if (budgetStatusFilter === 'ok' && b.execPct >= 80) return false;
+          if (budgetStatusFilter === 'alert' && (b.execPct < 80 || b.execPct > 95)) return false;
+          if (budgetStatusFilter === 'over' && b.execPct <= 95) return false;
           if (drillFilter?.type === 'dest' && b.code !== drillFilter.value) return false;
           return true;
         });
+
+        const totalAssigned = filteredBudgetRows.reduce((acc, b) => acc + b.budget, 0);
+        const totalCommRes = filteredBudgetRows.reduce((acc, b) => acc + b.committed + b.reservedSolped, 0);
+        const totalCaused = filteredBudgetRows.reduce((acc, b) => acc + b.causedEA, 0);
+        const totalAvail = filteredBudgetRows.reduce((acc, b) => acc + b.available, 0);
+        const commPct = totalAssigned > 0 ? Math.round((totalCommRes / totalAssigned) * 100) : 0;
+
+        const matchesDestination = (bCode: string, projectId?: string, projectCode?: string) => {
+          if (projectCode === bCode) return true;
+          if (bCode === 'CC-ADM-01' && (projectCode === 'dep-1' || projectCode === 'OFICINA-ADMIN')) return true;
+          const cc = costCenters.find((c) => c.code === bCode);
+          if (cc?.linkedProjectId && projectId === cc.linkedProjectId) return true;
+          return false;
+        };
+
+        const exportCostCenterCsv = (b: typeof filteredBudgetRows[0], pos: PurchaseOrder[]) => {
+          const headers = ['Centro Costos', 'N° OC', 'Fecha', 'Proveedor', 'Estado Entrega', 'Monto COP'];
+          const rows = pos.map((po) =>
+            [b.code, po.orderNumber, po.date, `"${(po.supplierName || '').replace(/"/g, '""')}"`, `${getPoDeliveryPct(po)}%`, getValue(po)].join(',')
+          );
+          const csv = 'data:text/csv;charset=utf-8,\uFEFF' + [headers.join(','), ...rows].join('\n');
+          const a = document.createElement('a');
+          a.href = encodeURI(csv);
+          a.download = `ESTADO_CUENTA_${b.code}_${todayIso}.csv`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+        };
+
+        const printCostCenterPdf = (b: typeof filteredBudgetRows[0], pos: PurchaseOrder[]) => {
+          const win = window.open('', '_blank');
+          if (!win) return;
+          const rowsHtml = pos
+            .map((po) => `<tr><td>${po.orderNumber}</td><td>${po.date}</td><td>${po.supplierName}</td><td>${getPoDeliveryPct(po)}%</td><td style="text-align:right">${formatCOP(getValue(po))}</td></tr>`)
+            .join('');
+          win.document.write(`<!DOCTYPE html><html><head><title>Estado de Cuenta ${b.code}</title>
+            <style>body{font-family:Arial,sans-serif;color:#111;margin:24px;font-size:12px;}h1{font-size:16px;color:#0B1E38;margin:0;}table{width:100%;border-collapse:collapse;margin-top:12px;}th{background:#0B1E38;color:#fff;padding:6px;text-align:left;}td{border-bottom:1px solid #e2e8f0;padding:6px;}</style></head><body>
+            <h1>INTECKNO S.A.S. — Estado de Cuenta Presupuestal (${b.code})</h1>
+            <p>${b.name} | Corte: ${todayIso} | Asignado: ${formatCOP(b.budget)} | Comprometido: ${formatCOP(b.committed)} | Disponible: ${formatCOP(b.available)}</p>
+            <table><thead><tr><th>N° OC</th><th>Fecha</th><th>Proveedor</th><th>Entrega EA</th><th style="text-align:right">Monto</th></tr></thead><tbody>${rowsHtml || '<tr><td colspan="5">Sin OCs</td></tr>'}</tbody></table>
+            <script>window.onload=function(){window.print();};</script></body></html>`);
+          win.document.close();
+        };
+
         return (
         <div className="space-y-4">
+          {/* 4 Tarjetas KPI Compactas */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="bg-[#111827] border border-white/[0.08] rounded-xl p-2.5">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Presupuesto Total Asignado</div>
+              <div className="text-base font-black text-white font-mono mt-0.5">{formatCOP(totalAssigned)}</div>
+            </div>
+            <div className="bg-[#111827] border border-white/[0.08] rounded-xl p-2.5">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Comprometido + Reservado</div>
+              <div className="text-base font-black text-sky-400 font-mono mt-0.5">{formatCOP(totalCommRes)} <span className="text-[11px] text-slate-400">({commPct}%)</span></div>
+            </div>
+            <div className="bg-[#111827] border border-white/[0.08] rounded-xl p-2.5">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Causado en Almacén (EA)</div>
+              <div className="text-base font-black text-emerald-400 font-mono mt-0.5">{formatCOP(totalCaused)}</div>
+            </div>
+            <div className="bg-[#111827] border border-white/[0.08] rounded-xl p-2.5">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Saldo Disponible Neto</div>
+              <div className={`text-base font-black font-mono mt-0.5 ${totalAvail < 0 ? 'text-rose-400' : 'text-emerald-400'}`}>{formatCOP(totalAvail)}</div>
+            </div>
+          </div>
+
           {filteredBudgetRows.length > 0 && (
-            <div className="bg-[#111827] border border-white/[0.08] rounded-2xl p-3.5 space-y-2.5">
+            <div className="bg-[#111827] border border-white/[0.08] rounded-2xl p-3.5 space-y-2.5 relative overflow-visible">
               <div className="flex items-center justify-between gap-2">
                 <h4 className="text-xs font-bold text-white uppercase tracking-wider">Presupuesto vs. Comprometido vs. Causado</h4>
                 <div className="flex items-center gap-3 text-[10px] text-slate-400">
@@ -1576,12 +1671,27 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
                 </div>
               </div>
               <div className="space-y-2">
-                {filteredBudgetRows.slice(0, 6).map((b) => {
+                {filteredBudgetRows.slice(0, 6).map((b, idx) => {
                   const base = Math.max(b.budget, b.committed, 1);
                   const ocPct = Math.min(100, Math.round((b.committed / base) * 100));
                   const eaPct = Math.min(100, Math.round((b.causedEA / base) * 100));
                   return (
-                    <div key={b.code} className="space-y-1">
+                    <div
+                      key={b.code}
+                      onMouseEnter={() => setHoveredBudgetBarIdx(idx)}
+                      onMouseLeave={() => setHoveredBudgetBarIdx(null)}
+                      className="space-y-1 relative"
+                    >
+                      {hoveredBudgetBarIdx === idx && (
+                        <div className="absolute right-0 -top-20 z-30 w-56 p-2 rounded-xl bg-[#0F172A] border border-cyan-400/40 shadow-2xl text-[10px] font-mono pointer-events-none">
+                          <div className="font-bold text-white truncate">{b.code} ({b.execPct}%)</div>
+                          <div className="text-slate-300">Asignado: {formatCOP(b.budget)}</div>
+                          <div className="text-amber-300">SOLPED: {formatCOP(b.reservedSolped)}</div>
+                          <div className="text-sky-300">OC: {formatCOP(b.committed)}</div>
+                          <div className="text-emerald-300">EA: {formatCOP(b.causedEA)}</div>
+                          <div className="text-cyan-200 font-bold">Disp: {formatCOP(b.available)}</div>
+                        </div>
+                      )}
                       <div className="flex justify-between text-[11px]">
                         <span className="font-bold text-slate-200">{b.code} — {b.name}</span>
                         <span className="font-mono text-slate-400">{formatCOP(b.committed)} / {formatCOP(b.budget)}</span>
@@ -1600,7 +1710,7 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
           <div className="bg-[#111827] border border-white/[0.08] rounded-2xl overflow-hidden">
             <div className="px-4 py-3 border-b border-white/[0.08]">
               <h4 className="text-xs font-bold text-white uppercase tracking-wider">
-                Control Presupuestal por Proyecto y Centro de Costos
+                Control Presupuestal por Proyecto y Centro de Costos (clic en fila para auditoría)
               </h4>
             </div>
             <div className="overflow-x-auto">
@@ -1625,30 +1735,91 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
                   ) : (
                     filteredBudgetRows.map((b) => {
                       const barColor = b.execPct > 95 ? 'bg-[#EF4444]' : b.execPct >= 80 ? 'bg-[#F59E0B]' : 'bg-[#0EA5E9]';
+                      const isExp = expandedBudgetCode === b.code;
+                      const destPos = purchaseOrders.filter(
+                        (po) => po && (po.status as string) !== 'cancelled' && po.status !== 'rejected' && matchesDestination(b.code, po.projectId, po.projectCode)
+                      );
+                      const destSolpeds = (requisitions || []).filter(
+                        (r: any) => r && r.status === 'approved' && !r.generatedPoNumber && matchesDestination(b.code, r.projectId, r.projectCode)
+                      );
                       return (
-                        <tr key={b.code} className="hover:bg-white/[0.03] text-slate-200">
-                          <td className="px-3 py-2.5 font-mono font-bold text-sky-400">{b.code}</td>
-                          <td className="px-3 py-2.5 font-semibold">{b.name}</td>
-                          <td className="px-3 py-2.5 uppercase text-[10px] text-slate-400">{b.type}</td>
-                          <td className="px-3 py-2.5 text-right font-mono tabular-nums">{formatCOP(b.budget)}</td>
-                          <td className="px-3 py-2.5 text-right font-mono tabular-nums text-amber-300">{formatCOP(b.reservedSolped)}</td>
-                          <td className="px-3 py-2.5 text-right font-mono tabular-nums font-bold text-white">{formatCOP(b.committed)}</td>
-                          <td className="px-3 py-2.5 text-right font-mono tabular-nums text-emerald-300">{formatCOP(b.causedEA)}</td>
-                          <td className="px-3 py-2.5">
-                            <div className="w-24 mx-auto">
-                              <div className="text-[10px] font-mono text-center mb-0.5">{b.execPct}%</div>
-                              <div className="w-full h-1.5 bg-[#1E293B] rounded-full overflow-hidden">
-                                <div className={`h-full ${barColor}`} style={{ width: `${Math.min(100, b.execPct)}%` }} />
+                        <React.Fragment key={b.code}>
+                          <tr
+                            onClick={() => setExpandedBudgetCode(isExp ? null : b.code)}
+                            className="hover:bg-white/[0.03] text-slate-200 cursor-pointer"
+                          >
+                            <td className="px-3 py-2.5 font-mono font-bold text-sky-400">{b.code}</td>
+                            <td className="px-3 py-2.5 font-semibold">{b.name}</td>
+                            <td className="px-3 py-2.5 uppercase text-[10px] text-slate-400">{b.type}</td>
+                            <td className="px-3 py-2.5 text-right font-mono tabular-nums">
+                              {b.budget === 0 ? (
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-sans font-bold bg-slate-700/60 text-slate-300">
+                                  Sin presupuesto asignado
+                                </span>
+                              ) : (
+                                formatCOP(b.budget)
+                              )}
+                            </td>
+                            <td className="px-3 py-2.5 text-right font-mono tabular-nums text-amber-300">{formatCOP(b.reservedSolped)}</td>
+                            <td className="px-3 py-2.5 text-right font-mono tabular-nums font-bold text-white">{formatCOP(b.committed)}</td>
+                            <td className="px-3 py-2.5 text-right font-mono tabular-nums text-emerald-300">{formatCOP(b.causedEA)}</td>
+                            <td className="px-3 py-2.5">
+                              <div className="w-24 mx-auto">
+                                <div className="text-[10px] font-mono text-center mb-0.5">{b.execPct}%</div>
+                                <div className="w-full h-1.5 bg-[#1E293B] rounded-full overflow-hidden">
+                                  <div className={`h-full ${barColor}`} style={{ width: `${Math.min(100, b.execPct)}%` }} />
+                                </div>
                               </div>
-                            </div>
-                          </td>
-                          <td className={`px-3 py-2.5 text-right font-mono tabular-nums font-bold ${b.available < 0 ? 'text-rose-400' : 'text-emerald-400'}`}>
-                            {formatCOP(b.available)}
-                          </td>
-                          <td className={`px-3 py-2.5 text-right font-mono tabular-nums font-bold ${b.apuSavings < 0 ? 'text-rose-400' : 'text-cyan-300'}`}>
-                            {formatCOP(b.apuSavings)}
-                          </td>
-                        </tr>
+                            </td>
+                            <td className={`px-3 py-2.5 text-right font-mono tabular-nums font-bold ${b.available < 0 ? 'text-rose-400' : 'text-emerald-400'}`}>
+                              {formatCOP(b.available)}
+                            </td>
+                            <td className={`px-3 py-2.5 text-right font-mono tabular-nums font-bold ${b.apuSavings < 0 ? 'text-rose-400' : 'text-cyan-300'}`}>
+                              {formatCOP(b.apuSavings)}
+                            </td>
+                          </tr>
+                          {isExp && (
+                            <tr className="bg-[#090D16] border-l-[3px] border-[#0EA5E9]">
+                              <td colSpan={10} className="p-4 space-y-3 text-xs">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <div className="text-[11px] text-slate-300">
+                                    SOLPEDs activas: <strong className="text-amber-300">{destSolpeds.length}</strong> • Órdenes de Compra: <strong className="text-sky-300">{destPos.length}</strong>
+                                  </div>
+                                  <div className="flex items-center gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={(e) => { e.stopPropagation(); exportCostCenterCsv(b, destPos); }}
+                                      className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold cursor-pointer"
+                                    >
+                                      Exportar CSV
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={(e) => { e.stopPropagation(); printCostCenterPdf(b, destPos); }}
+                                      className="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[10px] font-bold cursor-pointer"
+                                    >
+                                      Estado de Cuenta (PDF)
+                                    </button>
+                                  </div>
+                                </div>
+                                {destPos.length > 0 && (
+                                  <div className="flex flex-wrap gap-1.5">
+                                    {destPos.map((po) => (
+                                      <button
+                                        key={po.id}
+                                        type="button"
+                                        onClick={(e) => { e.stopPropagation(); onSelectPo?.(po); }}
+                                        className="px-2 py-1 rounded bg-[#1E293B] hover:bg-sky-500/20 text-sky-300 font-mono text-[10px] cursor-pointer"
+                                      >
+                                        {po.orderNumber} • {formatCOP(getValue(po))} • EA {getPoDeliveryPct(po)}%
+                                      </button>
+                                    ))}
+                                  </div>
+                                )}
+                              </td>
+                            </tr>
+                          )}
+                        </React.Fragment>
                       );
                     })
                   )}
