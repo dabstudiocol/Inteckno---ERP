@@ -308,10 +308,17 @@ export const ProcurementCorporateMatrixTab: React.FC<Props> = ({
       pending: number;
       unitPrice: number;
       ivaRate: number;
+      lineDiscount: number;
       lineTotal: number;
     }> = [];
     filteredList.forEach((po) => {
       const items = po.items && po.items.length > 0 ? po.items : [{ sku: 'GEN', name: po.notes || 'Insumo general', qty: 1, orderedQty: 1, receivedQty: 0, unitPriceCOP: po.totalAmountCOP || 0, subtotalCOP: po.totalAmountCOP || 0, unit: 'UND' } as any];
+      const subtotalBrutoOC = items.reduce((acc: number, it: any) => {
+        const ordered = Number(it.orderedQty ?? it.qty) || 0;
+        const unitPrice = Number(it.unitPriceCOP) || 0;
+        return acc + (Number(it.subtotalCOP) || ordered * unitPrice);
+      }, 0);
+      const discountCOP = Number((po as any).discountCOP ?? (po as any).discountAmount ?? 0);
       items.forEach((it: any, idx: number) => {
         const ordered = Number(it.orderedQty ?? it.qty) || 0;
         const received = Number(it.receivedQty) || 0;
@@ -319,7 +326,9 @@ export const ProcurementCorporateMatrixTab: React.FC<Props> = ({
         const unitPrice = Number(it.unitPriceCOP) || 0;
         const sub = Number(it.subtotalCOP) || ordered * unitPrice;
         const ivaRate = Number(it.ivaRate ?? 19);
-        const lineTotal = Math.round(sub * (1 + ivaRate / 100));
+        const lineIva = Math.round(sub * (ivaRate / 100));
+        const lineDiscount = subtotalBrutoOC > 0 ? Math.round((sub / subtotalBrutoOC) * discountCOP) : 0;
+        const lineTotal = Math.round(sub - lineDiscount + lineIva);
         rows.push({
           rowId: `${po.id}-item-${idx}`,
           po,
@@ -329,6 +338,7 @@ export const ProcurementCorporateMatrixTab: React.FC<Props> = ({
           pending,
           unitPrice,
           ivaRate,
+          lineDiscount,
           lineTotal,
         });
       });
@@ -813,6 +823,11 @@ export const ProcurementCorporateMatrixTab: React.FC<Props> = ({
                 return (
                   <div className="text-right">
                     <div className="font-mono text-xs font-black text-slate-900">{formatCOP(r.lineTotal)}</div>
+                    {r.lineDiscount > 0 && (
+                      <div className="text-[10px] text-amber-700 font-mono">
+                        Dcto: -{formatCOP(r.lineDiscount)}
+                      </div>
+                    )}
                     {hasAdj && (
                       <div className="text-[10px] text-slate-500 font-mono">
                         Neto OC (con Dcto/Ret): {formatCOP(r.po.totalAmountCOP || 0)}
