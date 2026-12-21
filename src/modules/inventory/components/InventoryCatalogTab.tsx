@@ -397,6 +397,7 @@ export const InventoryCatalogTab: React.FC<InventoryCatalogTabProps> = ({
         onOpenTraceability={onOpenTraceability}
         onOpenQr={onOpenQr}
         onOpenEdit={onOpenEdit}
+        onRequestDelete={onRequestDelete}
         onQuickDispatch={onQuickDispatch}
         onRequestReplenishment={onRequestReplenishment}
         onOpenPhysicalCount={onOpenPhysicalCount}

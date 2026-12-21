@@ -1,5 +1,5 @@
 import React from 'react';
-import { Filter, Activity, Eye, Scissors, QrCode, Pencil, Truck } from 'lucide-react';
+import { Filter, Activity, Eye, Scissors, QrCode, Pencil, Trash2, Truck } from 'lucide-react';
 import { Product } from '../../../types';
 import { getCalibrationStatus } from '../../../utils/calibrationUtils';
 import { formatCOP, formatUSD } from '../../../core/services/trmService';
@@ -164,6 +164,7 @@ interface InventoryCatalogTableProps {
   onOpenTraceability: (p: Product) => void;
   onOpenQr: (p: Product) => void;
   onOpenEdit: (p: Product) => void;
+  onRequestDelete: (p: Product) => void;
   onQuickDispatch: (p: Product) => void;
   onRequestReplenishment?: (p: Product) => void;
   onOpenPhysicalCount?: (p: Product) => void;
@@ -190,6 +191,7 @@ export const InventoryCatalogTable: React.FC<InventoryCatalogTableProps> = ({
   onOpenTraceability,
   onOpenQr,
   onOpenEdit,
+  onRequestDelete,
   onQuickDispatch,
   onRequestReplenishment,
   onOpenPhysicalCount,
@@ -367,6 +369,9 @@ export const InventoryCatalogTable: React.FC<InventoryCatalogTableProps> = ({
                     </button>
                     <button onClick={() => onOpenEdit(p)} title="Editar Ficha del Artículo" className="p-1.5 rounded-lg text-gray-400 hover:text-[#00668F] hover:bg-sky-50 transition-colors cursor-pointer">
                       <Pencil size={14} />
+                    </button>
+                    <button type="button" onClick={() => onRequestDelete(p)} title="Eliminar artículo del catálogo" className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer">
+                      <Trash2 size={14} />
                     </button>
                     <button onClick={() => onQuickDispatch(p)} title="Despachar a frente de obra" className="p-1.5 rounded-lg text-gray-400 hover:text-emerald-700 hover:bg-emerald-50 transition-colors cursor-pointer">
                       <Truck size={14} />
