@@ -118,6 +118,11 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
   const [drillFilter, setDrillFilter] = useState<{ type: 'dest' | 'supplier'; value: string } | null>(null);
   const [expandedPoId, setExpandedPoId] = useState<string | null>(null);
   const [hoveredSplineIdx, setHoveredSplineIdx] = useState<number | null>(null);
+  const [hiddenDests, setHiddenDests] = useState<string[]>([]);
+  const [hoveredDestIdx, setHoveredDestIdx] = useState<number | null>(null);
+  const [hoveredSupIdx, setHoveredSupIdx] = useState<number | null>(null);
+  const [showCommittedSeries, setShowCommittedSeries] = useState(true);
+  const [showCausedSeries, setShowCausedSeries] = useState(true);
 
   const [comparatives, setComparatives] = useState<ComparativeQuoteRecord[]>([]);
   const [costCenters, setCostCenters] = useState<CostCenterAreaRecord[]>([]);
@@ -255,13 +260,15 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
   }, [baseOrders, amountMode]);
 
   const bySupplier = useMemo(() => {
-    const map = new Map<string, { name: string; amount: number; count: number; received: number; onTime: number; overdue: number; nonConform: number }>();
+    const map = new Map<string, { name: string; amount: number; receivedAmount: number; count: number; received: number; onTime: number; overdue: number; nonConform: number }>();
     baseOrders.forEach((po) => {
       const name = po.supplierName || 'Sin proveedor';
-      const cur = map.get(name) || { name, amount: 0, count: 0, received: 0, onTime: 0, overdue: 0, nonConform: 0 };
-      cur.amount += getValue(po);
-      cur.count += 1;
+      const cur = map.get(name) || { name, amount: 0, receivedAmount: 0, count: 0, received: 0, onTime: 0, overdue: 0, nonConform: 0 };
+      const val = getValue(po);
       const pct = getPoDeliveryPct(po);
+      cur.amount += val;
+      cur.receivedAmount += Math.round(val * (pct / 100));
+      cur.count += 1;
       const promised = (po as any).expectedArrivalDate || (po as any).estimatedArrivalDate || '';
       const actual = (po as any).receivedAt || (po as any).updatedAt || po.date;
       if (pct === 100) {
@@ -279,26 +286,36 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
   }, [baseOrders, amountMode, todayIso]);
 
   const timeSeries = useMemo(() => {
-    const monthMap = new Map<string, number>();
+    const monthMap = new Map<string, { amount: number; caused: number }>();
     baseOrders.forEach((po) => {
       const key = (po.date || '').slice(0, 7);
       if (!key) return;
-      monthMap.set(key, (monthMap.get(key) || 0) + getValue(po));
+      const val = getValue(po);
+      const pct = getPoDeliveryPct(po);
+      const cur = monthMap.get(key) || { amount: 0, caused: 0 };
+      cur.amount += val;
+      cur.caused += Math.round(val * (pct / 100));
+      monthMap.set(key, cur);
     });
     if (monthMap.size >= 2) {
       return Array.from(monthMap.entries())
         .sort((a, b) => a[0].localeCompare(b[0]))
-        .map(([label, amount]) => ({ label, amount }));
+        .map(([label, v]) => ({ label, amount: v.amount, caused: v.caused }));
     }
-    const dayMap = new Map<string, number>();
+    const dayMap = new Map<string, { amount: number; caused: number }>();
     baseOrders.forEach((po) => {
       const key = (po.date || '').slice(0, 10);
       if (!key) return;
-      dayMap.set(key, (dayMap.get(key) || 0) + getValue(po));
+      const val = getValue(po);
+      const pct = getPoDeliveryPct(po);
+      const cur = dayMap.get(key) || { amount: 0, caused: 0 };
+      cur.amount += val;
+      cur.caused += Math.round(val * (pct / 100));
+      dayMap.set(key, cur);
     });
     return Array.from(dayMap.entries())
       .sort((a, b) => a[0].localeCompare(b[0]))
-      .map(([label, amount]) => ({ label, amount }));
+      .map(([label, v]) => ({ label, amount: v.amount, caused: v.caused }));
   }, [baseOrders, amountMode]);
 
   const budgetRows = useMemo(() => {
@@ -525,7 +542,7 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
               },
               { label: 'Órdenes en Riesgo', value: String(kpis.atRiskCount), sub: `${kpis.overdueCount} vencidas`, icon: <AlertTriangle size={14} className="text-rose-400" />, ring: null as number | null },
             ].map((k) => {
-              const r = 16;
+              const r = 19;
               const circ = 2 * Math.PI * r;
               const offset = k.ring !== null ? circ - (Math.min(100, Math.max(0, k.ring)) / 100) * circ : 0;
               return (
@@ -540,21 +557,21 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
                       <div className="text-[10px] text-slate-500 mt-0.5 truncate">{k.sub}</div>
                     </div>
                     {k.ring !== null && (
-                      <svg width="40" height="40" viewBox="0 0 40 40" className="shrink-0">
-                        <circle cx="20" cy="20" r={r} fill="none" stroke="#1E293B" strokeWidth="4" strokeDasharray="3 2" />
+                      <svg width="48" height="48" viewBox="0 0 48 48" className="shrink-0">
+                        <circle cx="24" cy="24" r={r} fill="none" stroke="#1E293B" strokeWidth="4.5" strokeDasharray="3 2" />
                         <circle
-                          cx="20"
-                          cy="20"
+                          cx="24"
+                          cy="24"
                           r={r}
                           fill="none"
                           stroke={(k as any).ringColor || '#38bdf8'}
-                          strokeWidth="4"
+                          strokeWidth="4.5"
                           strokeLinecap="round"
                           strokeDasharray={circ}
                           strokeDashoffset={offset}
-                          transform="rotate(-90 20 20)"
+                          transform="rotate(-90 24 24)"
                         />
-                        <text x="20" y="23" textAnchor="middle" className="fill-slate-200 text-[9px] font-mono font-bold">
+                        <text x="24" y="27.5" textAnchor="middle" className="fill-white text-[10px] font-mono font-bold">
                           {k.ring}%
                         </text>
                       </svg>
@@ -567,162 +584,268 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
 
           {/* Gráficos interactivos */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            {/* Destinos (Gradient Pill Bars) */}
-            <div className="bg-[#111827] border border-white/[0.08] rounded-2xl p-4 space-y-3">
-              <h4 className="text-xs font-bold text-white uppercase tracking-wider">Gasto por Destino (clic para filtrar)</h4>
+            {/* 1. Gasto por Destino (Donut Chart SVG Interactivo) */}
+            <div className="bg-[#111827] border border-white/[0.08] rounded-2xl p-4 space-y-3 relative">
+              <h4 className="text-xs font-bold text-white uppercase tracking-wider">Gasto por Destino (Dona Interactiva)</h4>
               {byDestination.length === 0 ? (
                 <div className="text-xs text-slate-500 py-8 text-center">Sin órdenes en el periodo.</div>
-              ) : (
-                <div className="space-y-3">
-                  {byDestination.slice(0, 6).map((d) => {
-                    const pct = kpis.total > 0 ? Math.round((d.amount / kpis.total) * 100) : 0;
-                    const active = drillFilter?.type === 'dest' && drillFilter.value === d.label;
-                    return (
-                      <button
-                        key={d.label}
-                        type="button"
-                        onClick={() => setDrillFilter(active ? null : { type: 'dest', value: d.label })}
-                        className={`w-full text-left group transition-all cursor-pointer rounded-lg p-1 ${
-                          active ? 'ring-1 ring-cyan-400/60 bg-cyan-500/5' : ''
-                        }`}
-                      >
-                        <div className="flex items-center justify-between text-xs mb-1.5 gap-2">
-                          <span className="font-bold text-slate-200 group-hover:text-cyan-300 truncate">{d.label}</span>
-                          <span className="font-mono text-slate-300 tabular-nums shrink-0">
-                            {formatCOP(d.amount)} <span className="text-[10px] text-cyan-400 font-bold">({pct}%)</span>
-                          </span>
+              ) : (() => {
+                const colors = ['#0EA5E9', '#3B82F6', '#10B981', '#F59E0B', '#6366F1', '#EC4899'];
+                const visibleDests = byDestination.filter((d) => !hiddenDests.includes(d.label));
+                const visibleTotal = visibleDests.reduce((acc, d) => acc + d.amount, 0);
+                const r = 46;
+                const circ = 2 * Math.PI * r;
+                let accPct = 0;
+                const hovered = hoveredDestIdx !== null ? visibleDests[hoveredDestIdx] : null;
+                return (
+                  <div className="flex flex-col sm:flex-row items-center gap-4">
+                    <div className="relative shrink-0">
+                      <svg width="132" height="132" viewBox="0 0 132 132">
+                        <circle cx="66" cy="66" r={r} fill="none" stroke="#1E293B" strokeWidth="18" />
+                        {visibleDests.map((d, i) => {
+                          const pct = visibleTotal > 0 ? d.amount / visibleTotal : 0;
+                          const dash = pct * circ;
+                          const offset = -accPct * circ;
+                          accPct += pct;
+                          const color = colors[i % colors.length];
+                          return (
+                            <circle
+                              key={d.label}
+                              cx="66"
+                              cy="66"
+                              r={r}
+                              fill="none"
+                              stroke={color}
+                              strokeWidth={hoveredDestIdx === i ? 21 : 18}
+                              strokeDasharray={`${dash} ${circ - dash}`}
+                              strokeDashoffset={offset}
+                              transform="rotate(-90 66 66)"
+                              className="cursor-pointer transition-all"
+                              onMouseEnter={() => setHoveredDestIdx(i)}
+                              onMouseLeave={() => setHoveredDestIdx(null)}
+                              onClick={() => setDrillFilter(drillFilter?.type === 'dest' && drillFilter.value === d.label ? null : { type: 'dest', value: d.label })}
+                            />
+                          );
+                        })}
+                      </svg>
+                      <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                        <span className="text-[9px] text-slate-400 uppercase font-bold">Total</span>
+                        <span className="text-xs font-black text-white font-mono">
+                          {visibleTotal >= 1_000_000 ? `$ ${(visibleTotal / 1_000_000).toFixed(1)}M` : formatCOP(visibleTotal)}
+                        </span>
+                      </div>
+                      {hovered && (
+                        <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 z-20 w-52 p-2 rounded-xl bg-[#0F172A] border border-cyan-400/40 shadow-xl text-[10px] pointer-events-none">
+                          <div className="font-bold text-white truncate">{hovered.label}</div>
+                          <div className="text-cyan-300 font-mono">{formatCOP(hovered.amount)}</div>
+                          <div className="text-slate-400 font-mono">≈ {formatUSD(trm > 0 ? hovered.amount / trm : 0)} USD</div>
+                          <div className="text-slate-300 mt-0.5">
+                            {visibleTotal > 0 ? Math.round((hovered.amount / visibleTotal) * 100) : 0}% • {hovered.count} OC
+                          </div>
                         </div>
-                        <div className="w-full h-2.5 bg-[#1E293B] rounded-full overflow-hidden">
+                      )}
+                    </div>
+                    <div className="flex-1 w-full space-y-1.5 max-h-40 overflow-y-auto">
+                      {byDestination.slice(0, 6).map((d, i) => {
+                        const isHidden = hiddenDests.includes(d.label);
+                        const active = drillFilter?.type === 'dest' && drillFilter.value === d.label;
+                        const color = colors[i % colors.length];
+                        return (
                           <div
-                            className={`h-full rounded-full transition-all duration-300 group-hover:shadow-[0_0_10px_rgba(34,211,238,0.6)] ${
-                              d.isProject
-                                ? 'bg-gradient-to-r from-blue-600 to-cyan-400'
-                                : 'bg-gradient-to-r from-amber-500 to-cyan-400'
+                            key={d.label}
+                            className={`flex items-center justify-between gap-2 text-[11px] px-2 py-1 rounded-lg border ${
+                              active ? 'bg-sky-500/15 border-sky-400/40' : 'border-transparent hover:bg-white/[0.03]'
                             }`}
-                            style={{ width: `${Math.max(4, pct)}%` }}
-                          />
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => setDrillFilter(active ? null : { type: 'dest', value: d.label })}
+                              className={`flex items-center gap-1.5 truncate cursor-pointer ${isHidden ? 'opacity-40 line-through' : 'text-slate-200 font-semibold'}`}
+                            >
+                              <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: color }} />
+                              <span className="truncate">{d.label}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setHiddenDests((prev) => prev.includes(d.label) ? prev.filter((x) => x !== d.label) : [...prev, d.label])}
+                              className="text-[10px] text-slate-400 hover:text-white cursor-pointer shrink-0"
+                              title={isHidden ? 'Mostrar' : 'Ocultar'}
+                            >
+                              {isHidden ? 'Mostrar' : 'Ocultar'}
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
 
-            {/* Top Proveedores (Gradient Pill Bars) */}
-            <div className="bg-[#111827] border border-white/[0.08] rounded-2xl p-4 space-y-3">
-              <h4 className="text-xs font-bold text-white uppercase tracking-wider">Top Proveedores (clic para filtrar)</h4>
+            {/* 2. Top Proveedores (Barras Horizontales Agrupadas con Ejes) */}
+            <div className="bg-[#111827] border border-white/[0.08] rounded-2xl p-4 space-y-3 relative">
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="text-xs font-bold text-white uppercase tracking-wider">Top Proveedores</h4>
+                <div className="flex items-center gap-2 text-[10px] text-slate-400">
+                  <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#0EA5E9]" /> OC</span>
+                  <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#10B981]" /> EA</span>
+                </div>
+              </div>
               {bySupplier.length === 0 ? (
                 <div className="text-xs text-slate-500 py-8 text-center">Sin proveedores en el periodo.</div>
-              ) : (
-                <div className="space-y-3">
-                  {bySupplier.slice(0, 6).map((s) => {
-                    const pct = kpis.total > 0 ? Math.round((s.amount / kpis.total) * 100) : 0;
-                    const otif = s.received + s.overdue > 0 ? `${Math.round((s.onTime / (s.received + s.overdue)) * 100)}%` : 'N/D';
-                    const active = drillFilter?.type === 'supplier' && drillFilter.value === s.name;
-                    return (
-                      <button
-                        key={s.name}
-                        type="button"
-                        onClick={() => setDrillFilter(active ? null : { type: 'supplier', value: s.name })}
-                        className={`w-full text-left group transition-all cursor-pointer rounded-lg p-1 ${
-                          active ? 'ring-1 ring-cyan-400/60 bg-cyan-500/5' : ''
-                        }`}
-                      >
-                        <div className="flex items-center justify-between text-xs mb-1.5 gap-2">
-                          <span className="font-bold text-slate-200 group-hover:text-cyan-300 truncate">{s.name}</span>
-                          <span className="font-mono text-slate-300 tabular-nums shrink-0">
-                            {formatCOP(s.amount)} <span className="text-[10px] text-cyan-400 font-bold">({pct}%)</span>
-                          </span>
+              ) : (() => {
+                const maxSup = Math.max(...bySupplier.map((s) => s.amount), 1);
+                const maxM = Math.ceil(maxSup / 1_000_000);
+                return (
+                  <div className="space-y-2.5">
+                    {bySupplier.slice(0, 5).map((s, idx) => {
+                      const ocPct = Math.round((s.amount / maxSup) * 100);
+                      const eaPct = Math.round((s.receivedAmount / maxSup) * 100);
+                      const otif = s.received + s.overdue > 0 ? `${Math.round((s.onTime / (s.received + s.overdue)) * 100)}%` : 'N/D';
+                      const active = drillFilter?.type === 'supplier' && drillFilter.value === s.name;
+                      return (
+                        <div
+                          key={s.name}
+                          onMouseEnter={() => setHoveredSupIdx(idx)}
+                          onMouseLeave={() => setHoveredSupIdx(null)}
+                          onClick={() => setDrillFilter(active ? null : { type: 'supplier', value: s.name })}
+                          className={`relative p-1.5 rounded-xl border cursor-pointer transition-all ${
+                            active ? 'bg-sky-500/15 border-sky-400/40' : 'border-transparent hover:bg-white/[0.03]'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between text-[11px] mb-1 gap-2">
+                            <span className="font-bold text-slate-200 truncate">{s.name}</span>
+                            <span className="font-mono text-slate-300 tabular-nums shrink-0">{formatCOP(s.amount)}</span>
+                          </div>
+                          <div className="space-y-1">
+                            <div className="w-full h-2 bg-[#1E293B] rounded-full overflow-hidden">
+                              <div className="h-full bg-[#0EA5E9] rounded-full" style={{ width: `${Math.max(3, ocPct)}%` }} />
+                            </div>
+                            <div className="w-full h-2 bg-[#1E293B] rounded-full overflow-hidden">
+                              <div className="h-full bg-[#10B981] rounded-full" style={{ width: `${eaPct}%` }} />
+                            </div>
+                          </div>
+                          {hoveredSupIdx === idx && (
+                            <div className="absolute right-2 -top-12 z-20 p-2 rounded-xl bg-[#0F172A] border border-cyan-400/40 shadow-xl text-[10px] pointer-events-none">
+                              <div className="font-bold text-white">{s.count} OC • OTIF: {otif}</div>
+                              <div className="text-slate-300 font-mono">Pend. EA: {formatCOP(Math.max(0, s.amount - s.receivedAmount))}</div>
+                            </div>
+                          )}
                         </div>
-                        <div className="w-full h-2.5 bg-[#1E293B] rounded-full overflow-hidden">
-                          <div
-                            className="h-full rounded-full bg-gradient-to-r from-sky-500 to-cyan-300 transition-all duration-300 group-hover:shadow-[0_0_10px_rgba(34,211,238,0.6)]"
-                            style={{ width: `${Math.max(4, pct)}%` }}
-                          />
-                        </div>
-                        <div className="text-[10px] text-slate-500 mt-1 flex justify-between">
-                          <span>{s.count} OC</span>
-                          <span>OTIF: {otif}</span>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
+                      );
+                    })}
+                    <div className="flex justify-between text-[9px] font-mono text-slate-500 border-t border-white/5 pt-1">
+                      <span>$0</span>
+                      <span>${Math.round(maxM / 2)}M</span>
+                      <span>${maxM}M COP</span>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
 
-            {/* Evolución temporal SVG Spline Area Chart */}
-            <div className="bg-[#111827] border border-white/[0.08] rounded-2xl p-4 flex flex-col">
-              <h4 className="text-xs font-bold text-white uppercase tracking-wider mb-3">Evolución Temporal del Gasto</h4>
+            {/* 3. Evolución Temporal del Gasto (Combinado Barras + Línea con Ejes) */}
+            <div className="bg-[#111827] border border-white/[0.08] rounded-2xl p-4 flex flex-col relative">
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <h4 className="text-xs font-bold text-white uppercase tracking-wider">Evolución del Gasto</h4>
+                <div className="flex items-center gap-2 text-[10px]">
+                  <button
+                    type="button"
+                    onClick={() => setShowCommittedSeries((v) => !v)}
+                    className={`flex items-center gap-1 cursor-pointer ${showCommittedSeries ? 'text-sky-300 font-bold' : 'text-slate-500 line-through'}`}
+                  >
+                    <span className="w-2 h-2 rounded-sm bg-[#0EA5E9]" /> OC
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowCausedSeries((v) => !v)}
+                    className={`flex items-center gap-1 cursor-pointer ${showCausedSeries ? 'text-emerald-300 font-bold' : 'text-slate-500 line-through'}`}
+                  >
+                    <span className="w-2 h-2 rounded-full bg-[#10B981]" /> EA
+                  </button>
+                </div>
+              </div>
               {timeSeries.length === 0 ? (
                 <div className="flex-1 flex items-center justify-center text-xs text-slate-500 text-center py-8">
                   Sin órdenes registradas en el periodo.
                 </div>
-              ) : (
-                <div className="flex-1 flex flex-col justify-end relative">
-                  {(() => {
-                    const data = timeSeries.length === 1
-                      ? [{ label: 'Inicio', amount: 0 }, timeSeries[0]]
-                      : timeSeries;
-                    const maxVal = Math.max(...data.map((t) => t.amount), 1);
-                    const w = 300;
-                    const h = 120;
-                    const pts = data.map((t, i) => ({
-                      x: (i / Math.max(1, data.length - 1)) * w,
-                      y: h - (t.amount / maxVal) * (h - 24) - 12,
-                      label: t.label,
-                      amount: t.amount,
-                    }));
-                    let line = `M${pts[0].x},${pts[0].y}`;
-                    for (let i = 1; i < pts.length; i++) {
-                      const prev = pts[i - 1];
-                      const curr = pts[i];
-                      const cx = (prev.x + curr.x) / 2;
-                      line += ` C${cx},${prev.y} ${cx},${curr.y} ${curr.x},${curr.y}`;
-                    }
-                    const area = `${line} L${w},${h} L0,${h} Z`;
-                    const hovered = hoveredSplineIdx !== null ? pts[hoveredSplineIdx] : null;
-                    return (
-                      <>
-                        {hovered && (
-                          <div className="absolute -top-1 right-0 px-2 py-0.5 rounded bg-[#0B1E38] border border-cyan-400/40 text-[10px] font-mono text-cyan-200">
-                            {hovered.label}: {formatCOP(hovered.amount)}
-                          </div>
+              ) : (() => {
+                const maxVal = Math.max(...timeSeries.map((t) => Math.max(t.amount, t.caused)), 1);
+                const maxM = Math.ceil(maxVal / 1_000_000);
+                const w = 260;
+                const h = 110;
+                const barW = Math.min(28, Math.max(12, Math.floor(w / Math.max(2, timeSeries.length * 2))));
+                const pts = timeSeries.map((t, i) => {
+                  const x = timeSeries.length === 1 ? w / 2 : (i / (timeSeries.length - 1)) * (w - 40) + 20;
+                  return {
+                    x,
+                    yAmt: h - (t.amount / maxVal) * (h - 16) - 8,
+                    yCaused: h - (t.caused / maxVal) * (h - 16) - 8,
+                    ...t,
+                  };
+                });
+                const lineCaused = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x},${p.yCaused}`).join(' ');
+                const hovered = hoveredSplineIdx !== null ? pts[hoveredSplineIdx] : null;
+                return (
+                  <div className="flex-1 flex flex-col justify-end relative">
+                    {hovered && (
+                      <div className="absolute -top-1 right-0 z-20 px-2 py-1 rounded-lg bg-[#0F172A] border border-cyan-400/40 text-[10px] font-mono text-slate-200 pointer-events-none">
+                        <div className="font-bold text-white">{hovered.label}</div>
+                        <div className="text-sky-300">OC: {formatCOP(hovered.amount)}</div>
+                        <div className="text-emerald-300">EA: {formatCOP(hovered.caused)}</div>
+                      </div>
+                    )}
+                    <div className="flex items-stretch gap-2">
+                      <div className="flex flex-col justify-between text-[9px] font-mono text-slate-500 py-1 text-right w-8 shrink-0">
+                        <span>${maxM}M</span>
+                        <span>${Math.round(maxM / 2)}M</span>
+                        <span>$0</span>
+                      </div>
+                      <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-32 overflow-visible border-l border-b border-white/10">
+                        <line x1="0" y1={h * 0.25} x2={w} y2={h * 0.25} stroke="rgba(255,255,255,0.05)" />
+                        <line x1="0" y1={h * 0.5} x2={w} y2={h * 0.5} stroke="rgba(255,255,255,0.05)" />
+                        <line x1="0" y1={h * 0.75} x2={w} y2={h * 0.75} stroke="rgba(255,255,255,0.05)" />
+                        {showCommittedSeries && pts.map((p, i) => (
+                          <rect
+                            key={`bar-${i}`}
+                            x={p.x - barW / 2}
+                            y={p.yAmt}
+                            width={barW}
+                            height={Math.max(2, h - p.yAmt)}
+                            rx="4"
+                            fill="#0EA5E9"
+                            fillOpacity="0.75"
+                            className="cursor-pointer hover:fill-opacity-100"
+                            onMouseEnter={() => setHoveredSplineIdx(i)}
+                            onMouseLeave={() => setHoveredSplineIdx(null)}
+                          />
+                        ))}
+                        {showCausedSeries && pts.length >= 2 && (
+                          <path d={lineCaused} fill="none" stroke="#10B981" strokeWidth="2.5" />
                         )}
-                        <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-36 overflow-visible">
-                          <defs>
-                            <linearGradient id="procSplineGrad" x1="0" y1="0" x2="0" y2="1">
-                              <stop offset="0%" stopColor="#22d3ee" stopOpacity="0.45" />
-                              <stop offset="100%" stopColor="#22d3ee" stopOpacity="0" />
-                            </linearGradient>
-                          </defs>
-                          <path d={area} fill="url(#procSplineGrad)" />
-                          <path d={line} fill="none" stroke="#22d3ee" strokeWidth="2.5" strokeLinecap="round" />
-                          {pts.map((p, i) => (
-                            <circle
-                              key={i}
-                              cx={p.x}
-                              cy={p.y}
-                              r={hoveredSplineIdx === i ? 5.5 : 3.5}
-                              fill="#22d3ee"
-                              stroke="#0B1E38"
-                              strokeWidth="2"
-                              className="cursor-pointer transition-all"
-                              onMouseEnter={() => setHoveredSplineIdx(i)}
-                              onMouseLeave={() => setHoveredSplineIdx(null)}
-                            />
-                          ))}
-                        </svg>
-                        <div className="flex justify-between text-[10px] font-mono text-slate-500 mt-1">
-                          <span>{data[0].label}</span>
-                          <span>{data[data.length - 1].label}</span>
-                        </div>
-                      </>
-                    );
-                  })()}
-                </div>
-              )}
+                        {showCausedSeries && pts.map((p, i) => (
+                          <circle
+                            key={`dot-${i}`}
+                            cx={p.x}
+                            cy={p.yCaused}
+                            r="4"
+                            fill="#10B981"
+                            stroke="#0F172A"
+                            strokeWidth="1.5"
+                            className="cursor-pointer"
+                            onMouseEnter={() => setHoveredSplineIdx(i)}
+                            onMouseLeave={() => setHoveredSplineIdx(null)}
+                          />
+                        ))}
+                      </svg>
+                    </div>
+                    <div className="flex justify-between text-[9px] font-mono text-slate-500 mt-1 pl-10">
+                      <span>{pts[0].label}</span>
+                      <span>{pts[pts.length - 1].label}</span>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           </div>
 
@@ -788,11 +911,7 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
                             </td>
                             <td className="px-3 py-2.5 font-semibold">{po.supplierName}</td>
                             <td className="px-3 py-2.5">
-                              <span className={`px-2 py-0.5 rounded font-mono text-[10px] font-bold ${
-                                isProjectPurchaseOrder(po)
-                                  ? 'bg-indigo-500/20 text-indigo-300'
-                                  : 'bg-amber-500/20 text-amber-300'
-                              }`}>
+                              <span className="px-2 py-0.5 rounded font-mono text-[10px] font-bold bg-indigo-500/15 text-indigo-300 border border-indigo-500/35">
                                 {getDestinationLabel(po)}
                               </span>
                             </td>
@@ -800,10 +919,10 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
                             <td className="px-3 py-2.5 text-center">
                               <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                                 threeWay === 'Pagado'
-                                  ? 'bg-emerald-500/20 text-emerald-300'
+                                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/35'
                                   : threeWay === 'Listo para Pago'
-                                  ? 'bg-sky-500/20 text-sky-300'
-                                  : 'bg-amber-500/20 text-amber-300'
+                                  ? 'bg-sky-500/20 text-sky-300 border border-sky-500/35'
+                                  : 'bg-amber-500/15 text-amber-300 border border-amber-500/40'
                               }`}>
                                 {threeWay}
                               </span>
@@ -816,37 +935,56 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
                             </td>
                           </tr>
                           {isExpanded && (
-                            <tr className="bg-[#0B1E38]/40">
-                              <td colSpan={9} className="px-6 py-3">
-                                <div className="flex items-center justify-between gap-2 max-w-2xl">
-                                  {[
+                            <tr className="bg-[#090D16] border-l-[3px] border-[#0EA5E9]">
+                              <td colSpan={9} className="px-6 py-3.5">
+                                {(() => {
+                                  const steps = [
                                     { label: 'SOLPED', detail: po.solpedNumber ? '100%' : 'Directa', done: true },
                                     { label: 'OC Emitida', detail: '100%', done: true },
                                     { label: 'Almacén EA', detail: `${pct}%`, done: pct === 100 },
                                     { label: 'Factura', detail: invoiceDone ? 'Validada' : 'Pendiente', done: invoiceDone },
-                                  ].map((step, i, arr) => (
-                                    <React.Fragment key={step.label}>
-                                      <div className="flex items-center gap-2">
-                                        <span
-                                          className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${
-                                            step.done
-                                              ? 'bg-cyan-400 text-[#0B1E38]'
-                                              : 'bg-slate-700 text-slate-300'
-                                          }`}
-                                        >
-                                          {step.done ? '✓' : i + 1}
-                                        </span>
-                                        <div className="text-[11px]">
-                                          <div className="font-bold text-white">{step.label}</div>
-                                          <div className="text-slate-400 font-mono text-[10px]">{step.detail}</div>
-                                        </div>
-                                      </div>
-                                      {i < arr.length - 1 && (
-                                        <div className={`flex-1 h-0.5 rounded-full ${step.done ? 'bg-cyan-400/60' : 'bg-slate-700'}`} />
-                                      )}
-                                    </React.Fragment>
-                                  ))}
-                                </div>
+                                  ];
+                                  const currentIdx = steps.findIndex((s) => !s.done);
+                                  return (
+                                    <div className="flex items-center justify-between gap-2 max-w-2xl">
+                                      {steps.map((step, i, arr) => {
+                                        const isCurrent = i === currentIdx;
+                                        return (
+                                          <React.Fragment key={step.label}>
+                                            <div className="flex items-center gap-2">
+                                              <span
+                                                className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold ${
+                                                  step.done
+                                                    ? 'bg-[#10B981] text-[#090D16]'
+                                                    : isCurrent
+                                                    ? 'bg-[#0F172A] border-2 border-[#0EA5E9] text-white shadow-[0_0_8px_rgba(14,165,233,0.5)]'
+                                                    : 'bg-[#0F172A] border border-slate-600 text-slate-400'
+                                                }`}
+                                              >
+                                                {step.done ? '✓' : i + 1}
+                                              </span>
+                                              <div className="text-[11px]">
+                                                <div className={`font-bold ${step.done || isCurrent ? 'text-white' : 'text-slate-400'}`}>{step.label}</div>
+                                                <div className="text-slate-400 font-mono text-[10px]">{step.detail}</div>
+                                              </div>
+                                            </div>
+                                            {i < arr.length - 1 && (
+                                              <div
+                                                className={`flex-1 h-0.5 ${
+                                                  step.done
+                                                    ? 'bg-[#10B981]'
+                                                    : isCurrent
+                                                    ? 'border-t-2 border-dashed border-[#0EA5E9]'
+                                                    : 'bg-slate-700'
+                                                }`}
+                                              />
+                                            )}
+                                          </React.Fragment>
+                                        );
+                                      })}
+                                    </div>
+                                  );
+                                })()}
                               </td>
                             </tr>
                           )}
