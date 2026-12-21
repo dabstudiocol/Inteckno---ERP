@@ -14,6 +14,8 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { PurchaseOrder, Project, Partner } from '../../../types';
+import { useErp } from '../../../core/storage/erpStore';
+import { isSupplierHomologated } from '../../../core/services/complianceGateService';
 import { formatCOP, formatUSD } from '../../../core/services/trmService';
 import { subscribeGranularCollection } from '../../../core/services/bloqueB2Repositories';
 import { COLECCIONES_V3 } from '../../../core/services/spanishSchemaV3';
@@ -109,6 +111,7 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
   trm,
   onSelectPo,
 }) => {
+  const { requisitions } = useErp();
   const [subTab, setSubTab] = useState<SubTab>('executive');
   const [period, setPeriod] = useState<PeriodFilter>('all');
   const [scope, setScope] = useState<ScopeFilter>('all');
@@ -260,10 +263,26 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
   }, [baseOrders, amountMode]);
 
   const bySupplier = useMemo(() => {
-    const map = new Map<string, { name: string; amount: number; receivedAmount: number; count: number; received: number; onTime: number; overdue: number; nonConform: number }>();
+    const map = new Map<string, {
+      name: string;
+      amount: number;
+      receivedAmount: number;
+      count: number;
+      received: number;
+      onTime: number;
+      overdue: number;
+      nonConform: number;
+      leadTimeSum: number;
+      leadTimeCount: number;
+      certRequired: number;
+      certAttached: number;
+    }>();
     baseOrders.forEach((po) => {
       const name = po.supplierName || 'Sin proveedor';
-      const cur = map.get(name) || { name, amount: 0, receivedAmount: 0, count: 0, received: 0, onTime: 0, overdue: 0, nonConform: 0 };
+      const cur = map.get(name) || {
+        name, amount: 0, receivedAmount: 0, count: 0, received: 0, onTime: 0, overdue: 0, nonConform: 0,
+        leadTimeSum: 0, leadTimeCount: 0, certRequired: 0, certAttached: 0,
+      };
       const val = getValue(po);
       const pct = getPoDeliveryPct(po);
       cur.amount += val;
@@ -271,6 +290,15 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
       cur.count += 1;
       const promised = (po as any).expectedArrivalDate || (po as any).estimatedArrivalDate || '';
       const actual = (po as any).receivedAt || (po as any).updatedAt || po.date;
+      if (po.date && promised) {
+        const diffDays = Math.max(1, Math.round((new Date(promised).getTime() - new Date(po.date).getTime()) / 86400000));
+        cur.leadTimeSum += diffDays;
+        cur.leadTimeCount += 1;
+      }
+      if (po.qualityCertificateRequired) {
+        cur.certRequired += 1;
+        if (po.qualityCertificateAttached) cur.certAttached += 1;
+      }
       if (pct === 100) {
         cur.received += 1;
         if (!promised || String(actual).slice(0, 10) <= String(promised).slice(0, 10)) cur.onTime += 1;
@@ -302,7 +330,12 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
         .sort((a, b) => a[0].localeCompare(b[0]))
         .map(([label, v]) => ({ label, amount: v.amount, caused: v.caused }));
     }
+    // Ventana mínima de 7 días para evitar un bloque gigante cuando hay 1 sola orden
     const dayMap = new Map<string, { amount: number; caused: number }>();
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(now.getTime() - i * 86400000).toISOString().split('T')[0];
+      dayMap.set(d, { amount: 0, caused: 0 });
+    }
     baseOrders.forEach((po) => {
       const key = (po.date || '').slice(0, 10);
       if (!key) return;
@@ -319,34 +352,110 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
   }, [baseOrders, amountMode]);
 
   const budgetRows = useMemo(() => {
-    const rows: Array<{ code: string; name: string; type: string; budget: number; committed: number; available: number }> = [];
+    const rows: Array<{
+      code: string;
+      name: string;
+      type: string;
+      budget: number;
+      reservedSolped: number;
+      committed: number;
+      causedEA: number;
+      available: number;
+      execPct: number;
+    }> = [];
     costCenters.forEach((cc) => {
-      const committed = purchaseOrders
-        .filter((po) => {
-          if (!po || (po.status as string) === 'cancelled' || po.status === 'rejected') return false;
-          if (po.projectCode === cc.code) return true;
-          if (cc.code === 'CC-ADM-01' && (po.projectCode === 'dep-1' || po.projectCode === 'OFICINA-ADMIN')) return true;
-          if (cc.linkedProjectId && po.projectId === cc.linkedProjectId) return true;
-          return false;
-        })
-        .reduce((acc, po) => acc + getValue(po), 0);
+      const matchesCc = (projectId?: string, projectCode?: string) => {
+        if (projectCode === cc.code) return true;
+        if (cc.code === 'CC-ADM-01' && (projectCode === 'dep-1' || projectCode === 'OFICINA-ADMIN')) return true;
+        if (cc.linkedProjectId && projectId === cc.linkedProjectId) return true;
+        return false;
+      };
+      const matchingPos = purchaseOrders.filter(
+        (po) => po && (po.status as string) !== 'cancelled' && po.status !== 'rejected' && matchesCc(po.projectId, po.projectCode)
+      );
+      const committed = matchingPos.reduce((acc, po) => acc + getValue(po), 0);
+      const causedEA = matchingPos.reduce((acc, po) => acc + Math.round(getValue(po) * (getPoDeliveryPct(po) / 100)), 0);
+      const reservedSolped = (requisitions || [])
+        .filter((r: any) =>
+          r &&
+          r.status === 'approved' &&
+          !r.generatedPoNumber &&
+          matchesCc(r.projectId, r.projectCode)
+        )
+        .reduce((acc: number, r: any) => {
+          const itemsSum = (r.items || []).reduce((s: number, it: any) => s + (Number(it.estimatedPrice || 0) * Number(it.qty || 1)), 0);
+          return acc + itemsSum;
+        }, 0);
       const budget = Number(cc.monthlyBudget || 0);
+      const execPct = budget > 0 ? Math.round((committed / budget) * 100) : 0;
       rows.push({
         code: cc.code,
         name: cc.name,
         type: cc.costCenterType || 'administrativo',
         budget,
+        reservedSolped,
         committed,
-        available: budget - committed,
+        causedEA,
+        available: budget - committed - reservedSolped,
+        execPct,
       });
     });
     return rows;
-  }, [costCenters, purchaseOrders, amountMode]);
+  }, [costCenters, purchaseOrders, requisitions, amountMode]);
 
   const uniqueSuppliers = useMemo(
     () => Array.from(new Set(purchaseOrders.map((p) => p.supplierName).filter(Boolean))).sort(),
     [purchaseOrders]
   );
+
+  const handlePrintReport = () => {
+    const win = window.open('', '_blank');
+    if (!win) return;
+    const rowsHtml = filteredOrders
+      .map(
+        (po) => `
+        <tr>
+          <td>${po.orderNumber}</td>
+          <td>${po.date}</td>
+          <td>${po.solpedNumber || 'Sin SOLPED'}</td>
+          <td>${po.supplierName}</td>
+          <td>${getDestinationLabel(po)}</td>
+          <td style="text-align:center">${getPoDeliveryPct(po)}%</td>
+          <td>${getThreeWayLabel(po)}</td>
+          <td style="text-align:right">${formatCOP(getPoNetSubtotal(po))}</td>
+          <td style="text-align:right"><strong>${formatCOP(getPoGrossWithIva(po))}</strong></td>
+        </tr>`
+      )
+      .join('');
+    win.document.write(`<!DOCTYPE html><html><head><title>Informe de Compras - INTECKNO S.A.S.</title>
+      <style>
+        body { font-family: Arial, sans-serif; color: #111; margin: 24px; font-size: 11px; }
+        h1 { margin: 0; font-size: 16px; color: #0B1E38; }
+        .meta { color: #555; margin: 4px 0 16px; }
+        .kpis { display: flex; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+        .kpi { border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px 12px; min-width: 130px; }
+        .kpi-label { font-size: 9px; text-transform: uppercase; color: #64748b; font-weight: bold; }
+        .kpi-val { font-size: 13px; font-weight: bold; margin-top: 2px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+        th { background: #0B1E38; color: #fff; text-align: left; padding: 6px 8px; font-size: 10px; }
+        td { border-bottom: 1px solid #e2e8f0; padding: 6px 8px; }
+      </style></head><body>
+      <h1>INTECKNO S.A.S. — Informe Ejecutivo de Compras</h1>
+      <div class="meta">Fecha de corte: ${todayIso} | TRM Oficial: ${formatCOP(trm)} | Modo: ${amountMode === 'net' ? 'Antes de IVA (Neto)' : 'Con IVA (Bruto)'}</div>
+      <div class="kpis">
+        <div class="kpi"><div class="kpi-label">Total Comprado</div><div class="kpi-val">${formatCOP(kpis.total)}</div></div>
+        <div class="kpi"><div class="kpi-label">En Proyectos STC</div><div class="kpi-val">${formatCOP(kpis.projectsTotal)}</div></div>
+        <div class="kpi"><div class="kpi-label">En Oficina & Sede</div><div class="kpi-val">${formatCOP(kpis.officeTotal)}</div></div>
+        <div class="kpi"><div class="kpi-label">OTIF</div><div class="kpi-val">${kpis.otifPct !== null ? `${kpis.otifPct}%` : 'N/D'}</div></div>
+      </div>
+      <table>
+        <thead><tr><th>N° Orden</th><th>Fecha</th><th>SOLPED</th><th>Proveedor</th><th>Destino</th><th>Entrega</th><th>Estado 3-Way</th><th style="text-align:right">Subtotal Neto</th><th style="text-align:right">Total</th></tr></thead>
+        <tbody>${rowsHtml || '<tr><td colspan="9" style="text-align:center">Sin órdenes en el periodo</td></tr>'}</tbody>
+      </table>
+      <script>window.onload = function() { window.print(); };</script>
+      </body></html>`);
+    win.document.close();
+  };
 
   const handleExportCSV = () => {
     const headers = [
@@ -432,7 +541,7 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
           </button>
           <button
             type="button"
-            onClick={() => window.print()}
+            onClick={handlePrintReport}
             className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
           >
             <Printer size={13} /> Imprimir Informe
@@ -582,205 +691,204 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
             })}
           </div>
 
-          {/* Gráficos interactivos */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            {/* 1. Gasto por Destino (Donut Chart SVG Interactivo) */}
-            <div className="bg-[#111827] border border-white/[0.08] rounded-2xl p-4 space-y-3 relative">
-              <h4 className="text-xs font-bold text-white uppercase tracking-wider">Gasto por Destino (Dona Interactiva)</h4>
-              {byDestination.length === 0 ? (
-                <div className="text-xs text-slate-500 py-8 text-center">Sin órdenes en el periodo.</div>
-              ) : (() => {
-                const colors = ['#0EA5E9', '#3B82F6', '#10B981', '#F59E0B', '#6366F1', '#EC4899'];
-                const visibleDests = byDestination.filter((d) => !hiddenDests.includes(d.label));
-                const visibleTotal = visibleDests.reduce((acc, d) => acc + d.amount, 0);
-                const r = 46;
-                const circ = 2 * Math.PI * r;
-                let accPct = 0;
-                const hovered = hoveredDestIdx !== null ? visibleDests[hoveredDestIdx] : null;
-                return (
-                  <div className="flex flex-col sm:flex-row items-center gap-4">
-                    <div className="relative shrink-0">
-                      <svg width="132" height="132" viewBox="0 0 132 132">
-                        <circle cx="66" cy="66" r={r} fill="none" stroke="#1E293B" strokeWidth="18" />
-                        {visibleDests.map((d, i) => {
-                          const pct = visibleTotal > 0 ? d.amount / visibleTotal : 0;
-                          const dash = pct * circ;
-                          const offset = -accPct * circ;
-                          accPct += pct;
+          {/* Gráficos interactivos en 2 filas */}
+          <div className="space-y-4">
+            {/* Fila 1: 40% Dona / 60% Top Proveedores */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+              {/* 1. Gasto por Destino (Donut Chart SVG Interactivo) */}
+              <div className="lg:col-span-5 bg-[#111827] border border-white/[0.08] rounded-2xl p-4 space-y-3 relative">
+                <h4 className="text-xs font-bold text-white uppercase tracking-wider">Gasto por Destino (Dona Interactiva)</h4>
+                {byDestination.length === 0 ? (
+                  <div className="text-xs text-slate-500 py-8 text-center">Sin órdenes en el periodo.</div>
+                ) : (() => {
+                  const colors = ['#0EA5E9', '#3B82F6', '#10B981', '#F59E0B', '#6366F1', '#EC4899'];
+                  const visibleDests = byDestination.filter((d) => !hiddenDests.includes(d.label));
+                  const visibleTotal = visibleDests.reduce((acc, d) => acc + d.amount, 0);
+                  const r = 64;
+                  const circ = 2 * Math.PI * r;
+                  let accPct = 0;
+                  const hovered = hoveredDestIdx !== null ? visibleDests[hoveredDestIdx] : null;
+                  return (
+                    <div className="flex flex-col sm:flex-row items-center gap-4">
+                      <div className="relative shrink-0">
+                        <svg width="184" height="184" viewBox="0 0 184 184">
+                          <circle cx="92" cy="92" r={r} fill="none" stroke="#1E293B" strokeWidth="22" />
+                          {visibleDests.map((d, i) => {
+                            const pct = visibleTotal > 0 ? d.amount / visibleTotal : 0;
+                            const dash = pct * circ;
+                            const offset = -accPct * circ;
+                            accPct += pct;
+                            const color = colors[i % colors.length];
+                            return (
+                              <circle
+                                key={d.label}
+                                cx="92"
+                                cy="92"
+                                r={r}
+                                fill="none"
+                                stroke={color}
+                                strokeWidth={hoveredDestIdx === i ? 26 : 22}
+                                strokeDasharray={`${dash} ${circ - dash}`}
+                                strokeDashoffset={offset}
+                                transform="rotate(-90 92 92)"
+                                className="cursor-pointer transition-all"
+                                onMouseEnter={() => setHoveredDestIdx(i)}
+                                onMouseLeave={() => setHoveredDestIdx(null)}
+                                onClick={() => setDrillFilter(drillFilter?.type === 'dest' && drillFilter.value === d.label ? null : { type: 'dest', value: d.label })}
+                              />
+                            );
+                          })}
+                        </svg>
+                        <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                          <span className="text-[10px] text-slate-400 uppercase font-bold">Total</span>
+                          <span className="text-sm font-black text-white font-mono">
+                            {visibleTotal >= 1_000_000 ? `$ ${(visibleTotal / 1_000_000).toFixed(1)}M` : formatCOP(visibleTotal)}
+                          </span>
+                        </div>
+                        {hovered && (
+                          <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 z-20 w-52 p-2 rounded-xl bg-[#0F172A] border border-cyan-400/40 shadow-xl text-[10px] pointer-events-none">
+                            <div className="font-bold text-white truncate">{hovered.label}</div>
+                            <div className="text-cyan-300 font-mono">{formatCOP(hovered.amount)}</div>
+                            <div className="text-slate-400 font-mono">≈ {formatUSD(trm > 0 ? hovered.amount / trm : 0)} USD</div>
+                            <div className="text-slate-300 mt-0.5">
+                              {visibleTotal > 0 ? Math.round((hovered.amount / visibleTotal) * 100) : 0}% • {hovered.count} OC
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex-1 w-full space-y-1.5 max-h-48 overflow-y-auto">
+                        {byDestination.slice(0, 6).map((d, i) => {
+                          const isHidden = hiddenDests.includes(d.label);
+                          const active = drillFilter?.type === 'dest' && drillFilter.value === d.label;
                           const color = colors[i % colors.length];
                           return (
-                            <circle
+                            <div
                               key={d.label}
-                              cx="66"
-                              cy="66"
-                              r={r}
-                              fill="none"
-                              stroke={color}
-                              strokeWidth={hoveredDestIdx === i ? 21 : 18}
-                              strokeDasharray={`${dash} ${circ - dash}`}
-                              strokeDashoffset={offset}
-                              transform="rotate(-90 66 66)"
-                              className="cursor-pointer transition-all"
-                              onMouseEnter={() => setHoveredDestIdx(i)}
-                              onMouseLeave={() => setHoveredDestIdx(null)}
-                              onClick={() => setDrillFilter(drillFilter?.type === 'dest' && drillFilter.value === d.label ? null : { type: 'dest', value: d.label })}
-                            />
+                              className={`flex items-center justify-between gap-2 text-[11px] px-2 py-1 rounded-lg border ${
+                                active ? 'bg-sky-500/15 border-sky-400/40' : 'border-transparent hover:bg-white/[0.03]'
+                              }`}
+                            >
+                              <button
+                                type="button"
+                                onClick={() => setDrillFilter(active ? null : { type: 'dest', value: d.label })}
+                                className={`flex items-center gap-1.5 truncate cursor-pointer ${isHidden ? 'opacity-40 line-through' : 'text-slate-200 font-semibold'}`}
+                              >
+                                <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: color }} />
+                                <span className="truncate">{d.label}</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setHiddenDests((prev) => prev.includes(d.label) ? prev.filter((x) => x !== d.label) : [...prev, d.label])}
+                                className="text-[10px] text-slate-400 hover:text-white cursor-pointer shrink-0"
+                                title={isHidden ? 'Mostrar' : 'Ocultar'}
+                              >
+                                {isHidden ? 'Mostrar' : 'Ocultar'}
+                              </button>
+                            </div>
                           );
                         })}
-                      </svg>
-                      <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                        <span className="text-[9px] text-slate-400 uppercase font-bold">Total</span>
-                        <span className="text-xs font-black text-white font-mono">
-                          {visibleTotal >= 1_000_000 ? `$ ${(visibleTotal / 1_000_000).toFixed(1)}M` : formatCOP(visibleTotal)}
-                        </span>
                       </div>
-                      {hovered && (
-                        <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 z-20 w-52 p-2 rounded-xl bg-[#0F172A] border border-cyan-400/40 shadow-xl text-[10px] pointer-events-none">
-                          <div className="font-bold text-white truncate">{hovered.label}</div>
-                          <div className="text-cyan-300 font-mono">{formatCOP(hovered.amount)}</div>
-                          <div className="text-slate-400 font-mono">≈ {formatUSD(trm > 0 ? hovered.amount / trm : 0)} USD</div>
-                          <div className="text-slate-300 mt-0.5">
-                            {visibleTotal > 0 ? Math.round((hovered.amount / visibleTotal) * 100) : 0}% • {hovered.count} OC
-                          </div>
-                        </div>
-                      )}
                     </div>
-                    <div className="flex-1 w-full space-y-1.5 max-h-40 overflow-y-auto">
-                      {byDestination.slice(0, 6).map((d, i) => {
-                        const isHidden = hiddenDests.includes(d.label);
-                        const active = drillFilter?.type === 'dest' && drillFilter.value === d.label;
-                        const color = colors[i % colors.length];
+                  );
+                })()}
+              </div>
+
+              {/* 2. Top Proveedores (Barras Horizontales Agrupadas con Ejes) */}
+              <div className="lg:col-span-7 bg-[#111827] border border-white/[0.08] rounded-2xl p-4 space-y-3 relative">
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="text-xs font-bold text-white uppercase tracking-wider">Top Proveedores</h4>
+                  <div className="flex items-center gap-2 text-[10px] text-slate-400">
+                    <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#0EA5E9]" /> OC</span>
+                    <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#10B981]" /> EA</span>
+                  </div>
+                </div>
+                {bySupplier.length === 0 ? (
+                  <div className="text-xs text-slate-500 py-8 text-center">Sin proveedores en el periodo.</div>
+                ) : (() => {
+                  const maxSup = Math.max(...bySupplier.map((s) => s.amount), 1);
+                  const maxM = Math.ceil(maxSup / 1_000_000);
+                  return (
+                    <div className="space-y-2.5">
+                      {bySupplier.slice(0, 5).map((s, idx) => {
+                        const ocPct = Math.round((s.amount / maxSup) * 100);
+                        const eaPct = Math.round((s.receivedAmount / maxSup) * 100);
+                        const otif = s.received + s.overdue > 0 ? `${Math.round((s.onTime / (s.received + s.overdue)) * 100)}%` : 'N/D';
+                        const active = drillFilter?.type === 'supplier' && drillFilter.value === s.name;
                         return (
                           <div
-                            key={d.label}
-                            className={`flex items-center justify-between gap-2 text-[11px] px-2 py-1 rounded-lg border ${
+                            key={s.name}
+                            onMouseEnter={() => setHoveredSupIdx(idx)}
+                            onMouseLeave={() => setHoveredSupIdx(null)}
+                            onClick={() => setDrillFilter(active ? null : { type: 'supplier', value: s.name })}
+                            className={`relative p-1.5 rounded-xl border cursor-pointer transition-all ${
                               active ? 'bg-sky-500/15 border-sky-400/40' : 'border-transparent hover:bg-white/[0.03]'
                             }`}
                           >
-                            <button
-                              type="button"
-                              onClick={() => setDrillFilter(active ? null : { type: 'dest', value: d.label })}
-                              className={`flex items-center gap-1.5 truncate cursor-pointer ${isHidden ? 'opacity-40 line-through' : 'text-slate-200 font-semibold'}`}
-                            >
-                              <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: color }} />
-                              <span className="truncate">{d.label}</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setHiddenDests((prev) => prev.includes(d.label) ? prev.filter((x) => x !== d.label) : [...prev, d.label])}
-                              className="text-[10px] text-slate-400 hover:text-white cursor-pointer shrink-0"
-                              title={isHidden ? 'Mostrar' : 'Ocultar'}
-                            >
-                              {isHidden ? 'Mostrar' : 'Ocultar'}
-                            </button>
+                            <div className="flex items-center justify-between text-[11px] mb-1 gap-2">
+                              <span className="font-bold text-slate-200 truncate">{s.name}</span>
+                              <span className="font-mono text-slate-300 tabular-nums shrink-0">{formatCOP(s.amount)}</span>
+                            </div>
+                            <div className="space-y-1">
+                              <div className="w-full h-2 bg-[#1E293B] rounded-full overflow-hidden">
+                                <div className="h-full bg-[#0EA5E9] rounded-full" style={{ width: `${Math.max(3, ocPct)}%` }} />
+                              </div>
+                              <div className="w-full h-2 bg-[#1E293B] rounded-full overflow-hidden">
+                                <div className="h-full bg-[#10B981] rounded-full" style={{ width: `${eaPct}%` }} />
+                              </div>
+                            </div>
+                            {hoveredSupIdx === idx && (
+                              <div className="absolute right-2 -top-12 z-20 p-2 rounded-xl bg-[#0F172A] border border-cyan-400/40 shadow-xl text-[10px] pointer-events-none">
+                                <div className="font-bold text-white">{s.count} OC • OTIF: {otif}</div>
+                                <div className="text-slate-300 font-mono">Pend. EA: {formatCOP(Math.max(0, s.amount - s.receivedAmount))}</div>
+                              </div>
+                            )}
                           </div>
                         );
                       })}
+                      <div className="flex justify-between text-[9px] font-mono text-slate-500 border-t border-white/5 pt-1">
+                        <span>$0</span>
+                        <span>${Math.round(maxM / 2)}M</span>
+                        <span>${maxM}M COP</span>
+                      </div>
                     </div>
-                  </div>
-                );
-              })()}
-            </div>
-
-            {/* 2. Top Proveedores (Barras Horizontales Agrupadas con Ejes) */}
-            <div className="bg-[#111827] border border-white/[0.08] rounded-2xl p-4 space-y-3 relative">
-              <div className="flex items-center justify-between gap-2">
-                <h4 className="text-xs font-bold text-white uppercase tracking-wider">Top Proveedores</h4>
-                <div className="flex items-center gap-2 text-[10px] text-slate-400">
-                  <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#0EA5E9]" /> OC</span>
-                  <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#10B981]" /> EA</span>
-                </div>
+                  );
+                })()}
               </div>
-              {bySupplier.length === 0 ? (
-                <div className="text-xs text-slate-500 py-8 text-center">Sin proveedores en el periodo.</div>
-              ) : (() => {
-                const maxSup = Math.max(...bySupplier.map((s) => s.amount), 1);
-                const maxM = Math.ceil(maxSup / 1_000_000);
-                return (
-                  <div className="space-y-2.5">
-                    {bySupplier.slice(0, 5).map((s, idx) => {
-                      const ocPct = Math.round((s.amount / maxSup) * 100);
-                      const eaPct = Math.round((s.receivedAmount / maxSup) * 100);
-                      const otif = s.received + s.overdue > 0 ? `${Math.round((s.onTime / (s.received + s.overdue)) * 100)}%` : 'N/D';
-                      const active = drillFilter?.type === 'supplier' && drillFilter.value === s.name;
-                      return (
-                        <div
-                          key={s.name}
-                          onMouseEnter={() => setHoveredSupIdx(idx)}
-                          onMouseLeave={() => setHoveredSupIdx(null)}
-                          onClick={() => setDrillFilter(active ? null : { type: 'supplier', value: s.name })}
-                          className={`relative p-1.5 rounded-xl border cursor-pointer transition-all ${
-                            active ? 'bg-sky-500/15 border-sky-400/40' : 'border-transparent hover:bg-white/[0.03]'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between text-[11px] mb-1 gap-2">
-                            <span className="font-bold text-slate-200 truncate">{s.name}</span>
-                            <span className="font-mono text-slate-300 tabular-nums shrink-0">{formatCOP(s.amount)}</span>
-                          </div>
-                          <div className="space-y-1">
-                            <div className="w-full h-2 bg-[#1E293B] rounded-full overflow-hidden">
-                              <div className="h-full bg-[#0EA5E9] rounded-full" style={{ width: `${Math.max(3, ocPct)}%` }} />
-                            </div>
-                            <div className="w-full h-2 bg-[#1E293B] rounded-full overflow-hidden">
-                              <div className="h-full bg-[#10B981] rounded-full" style={{ width: `${eaPct}%` }} />
-                            </div>
-                          </div>
-                          {hoveredSupIdx === idx && (
-                            <div className="absolute right-2 -top-12 z-20 p-2 rounded-xl bg-[#0F172A] border border-cyan-400/40 shadow-xl text-[10px] pointer-events-none">
-                              <div className="font-bold text-white">{s.count} OC • OTIF: {otif}</div>
-                              <div className="text-slate-300 font-mono">Pend. EA: {formatCOP(Math.max(0, s.amount - s.receivedAmount))}</div>
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                    <div className="flex justify-between text-[9px] font-mono text-slate-500 border-t border-white/5 pt-1">
-                      <span>$0</span>
-                      <span>${Math.round(maxM / 2)}M</span>
-                      <span>${maxM}M COP</span>
-                    </div>
-                  </div>
-                );
-              })()}
             </div>
 
-            {/* 3. Evolución Temporal del Gasto (Combinado Barras + Línea con Ejes) */}
+            {/* Fila 2: Ancho completo 100% — Evolución Temporal del Gasto */}
             <div className="bg-[#111827] border border-white/[0.08] rounded-2xl p-4 flex flex-col relative">
               <div className="flex items-center justify-between gap-2 mb-3">
-                <h4 className="text-xs font-bold text-white uppercase tracking-wider">Evolución del Gasto</h4>
-                <div className="flex items-center gap-2 text-[10px]">
+                <h4 className="text-xs font-bold text-white uppercase tracking-wider">Evolución Temporal del Gasto</h4>
+                <div className="flex items-center gap-3 text-[10px]">
                   <button
                     type="button"
                     onClick={() => setShowCommittedSeries((v) => !v)}
                     className={`flex items-center gap-1 cursor-pointer ${showCommittedSeries ? 'text-sky-300 font-bold' : 'text-slate-500 line-through'}`}
                   >
-                    <span className="w-2 h-2 rounded-sm bg-[#0EA5E9]" /> OC
+                    <span className="w-2.5 h-2.5 rounded-sm bg-[#0EA5E9]" /> Comprometido (OC)
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowCausedSeries((v) => !v)}
                     className={`flex items-center gap-1 cursor-pointer ${showCausedSeries ? 'text-emerald-300 font-bold' : 'text-slate-500 line-through'}`}
                   >
-                    <span className="w-2 h-2 rounded-full bg-[#10B981]" /> EA
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#10B981]" /> Causado (EA)
                   </button>
                 </div>
               </div>
-              {timeSeries.length === 0 ? (
-                <div className="flex-1 flex items-center justify-center text-xs text-slate-500 text-center py-8">
-                  Sin órdenes registradas en el periodo.
-                </div>
-              ) : (() => {
+              {(() => {
                 const maxVal = Math.max(...timeSeries.map((t) => Math.max(t.amount, t.caused)), 1);
                 const maxM = Math.ceil(maxVal / 1_000_000);
-                const w = 260;
-                const h = 110;
-                const barW = Math.min(28, Math.max(12, Math.floor(w / Math.max(2, timeSeries.length * 2))));
+                const w = 600;
+                const h = 130;
+                const barW = Math.min(28, Math.max(12, Math.floor(w / Math.max(2, timeSeries.length * 2.5))));
                 const pts = timeSeries.map((t, i) => {
-                  const x = timeSeries.length === 1 ? w / 2 : (i / (timeSeries.length - 1)) * (w - 40) + 20;
+                  const x = timeSeries.length === 1 ? w / 2 : (i / (timeSeries.length - 1)) * (w - 60) + 30;
                   return {
                     x,
-                    yAmt: h - (t.amount / maxVal) * (h - 16) - 8,
-                    yCaused: h - (t.caused / maxVal) * (h - 16) - 8,
+                    yAmt: h - (t.amount / maxVal) * (h - 18) - 8,
+                    yCaused: h - (t.caused / maxVal) * (h - 18) - 8,
                     ...t,
                   };
                 });
@@ -789,19 +897,19 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
                 return (
                   <div className="flex-1 flex flex-col justify-end relative">
                     {hovered && (
-                      <div className="absolute -top-1 right-0 z-20 px-2 py-1 rounded-lg bg-[#0F172A] border border-cyan-400/40 text-[10px] font-mono text-slate-200 pointer-events-none">
+                      <div className="absolute -top-1 right-0 z-20 px-2.5 py-1 rounded-lg bg-[#0F172A] border border-cyan-400/40 text-[10px] font-mono text-slate-200 pointer-events-none">
                         <div className="font-bold text-white">{hovered.label}</div>
                         <div className="text-sky-300">OC: {formatCOP(hovered.amount)}</div>
                         <div className="text-emerald-300">EA: {formatCOP(hovered.caused)}</div>
                       </div>
                     )}
                     <div className="flex items-stretch gap-2">
-                      <div className="flex flex-col justify-between text-[9px] font-mono text-slate-500 py-1 text-right w-8 shrink-0">
+                      <div className="flex flex-col justify-between text-[9px] font-mono text-slate-500 py-1 text-right w-10 shrink-0">
                         <span>${maxM}M</span>
                         <span>${Math.round(maxM / 2)}M</span>
                         <span>$0</span>
                       </div>
-                      <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-32 overflow-visible border-l border-b border-white/10">
+                      <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-36 overflow-visible border-l border-b border-white/10">
                         <line x1="0" y1={h * 0.25} x2={w} y2={h * 0.25} stroke="rgba(255,255,255,0.05)" />
                         <line x1="0" y1={h * 0.5} x2={w} y2={h * 0.5} stroke="rgba(255,255,255,0.05)" />
                         <line x1="0" y1={h * 0.75} x2={w} y2={h * 0.75} stroke="rgba(255,255,255,0.05)" />
@@ -839,9 +947,9 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
                         ))}
                       </svg>
                     </div>
-                    <div className="flex justify-between text-[9px] font-mono text-slate-500 mt-1 pl-10">
-                      <span>{pts[0].label}</span>
-                      <span>{pts[pts.length - 1].label}</span>
+                    <div className="flex justify-between text-[9px] font-mono text-slate-500 mt-1 pl-12">
+                      <span>{pts[0]?.label}</span>
+                      <span>{pts[pts.length - 1]?.label}</span>
                     </div>
                   </div>
                 );
@@ -999,47 +1107,105 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
         </>
       )}
 
-      {subTab === 'suppliers_iso' && (
-        <div className="bg-[#111827] border border-white/[0.08] rounded-2xl overflow-hidden">
-          <div className="px-4 py-3 border-b border-white/[0.08]">
-            <h4 className="text-xs font-bold text-white uppercase tracking-wider">
-              Desempeño de Proveedores (ISO 9001)
-            </h4>
+      {subTab === 'suppliers_iso' && (() => {
+        const evaluatedCount = bySupplier.length;
+        const otifValues = bySupplier
+          .filter((s) => s.received + s.overdue > 0)
+          .map((s) => Math.round((s.onTime / (s.received + s.overdue)) * 100));
+        const globalOtif = otifValues.length > 0 ? `${Math.round(otifValues.reduce((a, b) => a + b, 0) / otifValues.length)}%` : 'N/D';
+        const docAlerts = bySupplier.filter((s) => {
+          const p = partners.find((pt) => pt.name === s.name);
+          return !isSupplierHomologated(p);
+        }).length;
+        return (
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="bg-[#111827] border border-white/[0.08] rounded-2xl p-3.5">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Proveedores Evaluados</div>
+              <div className="text-lg font-black text-white font-mono mt-1">{evaluatedCount}</div>
+            </div>
+            <div className="bg-[#111827] border border-white/[0.08] rounded-2xl p-3.5">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Promedio Global OTIF</div>
+              <div className="text-lg font-black text-sky-400 font-mono mt-1">{globalOtif}</div>
+            </div>
+            <div className="bg-[#111827] border border-white/[0.08] rounded-2xl p-3.5">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Alertas Documentales</div>
+              <div className={`text-lg font-black font-mono mt-1 ${docAlerts > 0 ? 'text-amber-400' : 'text-emerald-400'}`}>{docAlerts}</div>
+            </div>
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left">
-              <thead>
-                <tr className="bg-[#0B1E38] text-white text-[10px] uppercase tracking-wider">
-                  <th className="px-3 py-2.5">Proveedor</th>
-                  <th className="px-3 py-2.5 text-center">Órdenes</th>
-                  <th className="px-3 py-2.5 text-right">Monto Total</th>
-                  <th className="px-3 py-2.5 text-center">% Entregas a Tiempo (OTIF)</th>
-                  <th className="px-3 py-2.5 text-center">Rechazos / No Conf.</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/[0.06]">
-                {bySupplier.length === 0 ? (
-                  <tr><td colSpan={5} className="px-4 py-8 text-center text-slate-500">Sin datos de proveedores en el periodo.</td></tr>
-                ) : (
-                  bySupplier.map((s) => {
-                    const evalCount = s.received + s.overdue;
-                    const otif = evalCount > 0 ? `${Math.round((s.onTime / evalCount) * 100)}%` : 'N/D';
-                    return (
-                      <tr key={s.name} className="hover:bg-white/[0.03] text-slate-200">
-                        <td className="px-3 py-2.5 font-bold">{s.name}</td>
-                        <td className="px-3 py-2.5 text-center font-mono">{s.count}</td>
-                        <td className="px-3 py-2.5 text-right font-mono tabular-nums font-bold text-white">{formatCOP(s.amount)}</td>
-                        <td className="px-3 py-2.5 text-center font-mono">{otif}</td>
-                        <td className="px-3 py-2.5 text-center font-mono">{s.nonConform}</td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
+
+          <div className="bg-[#111827] border border-white/[0.08] rounded-2xl overflow-hidden">
+            <div className="px-4 py-3 border-b border-white/[0.08]">
+              <h4 className="text-xs font-bold text-white uppercase tracking-wider">
+                Desempeño de Proveedores (ISO 9001)
+              </h4>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs text-left">
+                <thead>
+                  <tr className="bg-[#0B1E38] text-white text-[10px] uppercase tracking-wider">
+                    <th className="px-3 py-2.5">Proveedor</th>
+                    <th className="px-3 py-2.5 text-center">Estado Homologación</th>
+                    <th className="px-3 py-2.5 text-center">Órdenes</th>
+                    <th className="px-3 py-2.5 text-right">Monto Total</th>
+                    <th className="px-3 py-2.5 text-center">Lead Time Prom.</th>
+                    <th className="px-3 py-2.5 text-center">% OTIF</th>
+                    <th className="px-3 py-2.5 text-center">% Calidad / Cert.</th>
+                    <th className="px-3 py-2.5 text-center">Rechazos</th>
+                    <th className="px-3 py-2.5 text-center">Calificación ISO 9001</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/[0.06]">
+                  {bySupplier.length === 0 ? (
+                    <tr><td colSpan={9} className="px-4 py-8 text-center text-slate-500">Sin datos de proveedores en el periodo.</td></tr>
+                  ) : (
+                    bySupplier.map((s) => {
+                      const partner = partners.find((pt) => pt.name === s.name);
+                      const isHomol = isSupplierHomologated(partner);
+                      const evalCount = s.received + s.overdue;
+                      const otifNum = evalCount > 0 ? Math.round((s.onTime / evalCount) * 100) : null;
+                      const leadAvg = s.leadTimeCount > 0 ? `${Math.round(s.leadTimeSum / s.leadTimeCount)} d` : 'N/D';
+                      const qualPct = s.certRequired > 0 ? Math.round((s.certAttached / s.certRequired) * 100) : 100;
+                      const isoScore = Math.max(0, Math.min(100, Math.round(
+                        (isHomol ? 30 : 10) +
+                        (otifNum !== null ? (otifNum * 0.4) : 30) +
+                        (qualPct * 0.3) -
+                        (s.nonConform * 10)
+                      )));
+                      return (
+                        <tr key={s.name} className="hover:bg-white/[0.03] text-slate-200">
+                          <td className="px-3 py-2.5 font-bold">{s.name}</td>
+                          <td className="px-3 py-2.5 text-center">
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                              isHomol ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'
+                            }`}>
+                              {isHomol ? 'Homologado' : 'Pendiente'}
+                            </span>
+                          </td>
+                          <td className="px-3 py-2.5 text-center font-mono">{s.count}</td>
+                          <td className="px-3 py-2.5 text-right font-mono tabular-nums font-bold text-white">{formatCOP(s.amount)}</td>
+                          <td className="px-3 py-2.5 text-center font-mono">{leadAvg}</td>
+                          <td className="px-3 py-2.5 text-center font-mono">{otifNum !== null ? `${otifNum}%` : 'N/D'}</td>
+                          <td className="px-3 py-2.5 text-center font-mono">{qualPct}%</td>
+                          <td className="px-3 py-2.5 text-center font-mono">{s.nonConform}</td>
+                          <td className="px-3 py-2.5 text-center">
+                            <span className={`px-2 py-0.5 rounded-full font-mono text-[10px] font-bold ${
+                              isoScore >= 85 ? 'bg-emerald-500/20 text-emerald-300' : isoScore >= 70 ? 'bg-amber-500/20 text-amber-300' : 'bg-rose-500/20 text-rose-300'
+                            }`}>
+                              {isoScore} / 100
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {subTab === 'budget' && (
         <div className="bg-[#111827] border border-white/[0.08] rounded-2xl overflow-hidden">
@@ -1056,26 +1222,42 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
                   <th className="px-3 py-2.5">Nombre</th>
                   <th className="px-3 py-2.5">Tipo</th>
                   <th className="px-3 py-2.5 text-right">Presupuesto Asignado</th>
+                  <th className="px-3 py-2.5 text-right">Reservado SOLPED</th>
                   <th className="px-3 py-2.5 text-right">Comprometido (OC)</th>
-                  <th className="px-3 py-2.5 text-right">Disponible</th>
+                  <th className="px-3 py-2.5 text-right">Causado (EA)</th>
+                  <th className="px-3 py-2.5 text-center">% Ejecución</th>
+                  <th className="px-3 py-2.5 text-right">Desviación / Disp.</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/[0.06]">
                 {budgetRows.length === 0 ? (
-                  <tr><td colSpan={6} className="px-4 py-8 text-center text-slate-500">Sin centros de costos registrados.</td></tr>
+                  <tr><td colSpan={9} className="px-4 py-8 text-center text-slate-500">Sin centros de costos registrados.</td></tr>
                 ) : (
-                  budgetRows.map((b) => (
-                    <tr key={b.code} className="hover:bg-white/[0.03] text-slate-200">
-                      <td className="px-3 py-2.5 font-mono font-bold text-sky-400">{b.code}</td>
-                      <td className="px-3 py-2.5 font-semibold">{b.name}</td>
-                      <td className="px-3 py-2.5 uppercase text-[10px] text-slate-400">{b.type}</td>
-                      <td className="px-3 py-2.5 text-right font-mono tabular-nums">{formatCOP(b.budget)}</td>
-                      <td className="px-3 py-2.5 text-right font-mono tabular-nums font-bold text-white">{formatCOP(b.committed)}</td>
-                      <td className={`px-3 py-2.5 text-right font-mono tabular-nums font-bold ${b.available < 0 ? 'text-rose-400' : 'text-emerald-400'}`}>
-                        {formatCOP(b.available)}
-                      </td>
-                    </tr>
-                  ))
+                  budgetRows.map((b) => {
+                    const barColor = b.execPct > 90 ? 'bg-rose-500' : b.execPct >= 75 ? 'bg-amber-500' : 'bg-emerald-500';
+                    return (
+                      <tr key={b.code} className="hover:bg-white/[0.03] text-slate-200">
+                        <td className="px-3 py-2.5 font-mono font-bold text-sky-400">{b.code}</td>
+                        <td className="px-3 py-2.5 font-semibold">{b.name}</td>
+                        <td className="px-3 py-2.5 uppercase text-[10px] text-slate-400">{b.type}</td>
+                        <td className="px-3 py-2.5 text-right font-mono tabular-nums">{formatCOP(b.budget)}</td>
+                        <td className="px-3 py-2.5 text-right font-mono tabular-nums text-amber-300">{formatCOP(b.reservedSolped)}</td>
+                        <td className="px-3 py-2.5 text-right font-mono tabular-nums font-bold text-white">{formatCOP(b.committed)}</td>
+                        <td className="px-3 py-2.5 text-right font-mono tabular-nums text-emerald-300">{formatCOP(b.causedEA)}</td>
+                        <td className="px-3 py-2.5">
+                          <div className="w-24 mx-auto">
+                            <div className="text-[10px] font-mono text-center mb-0.5">{b.execPct}%</div>
+                            <div className="w-full h-1.5 bg-[#1E293B] rounded-full overflow-hidden">
+                              <div className={`h-full ${barColor}`} style={{ width: `${Math.min(100, b.execPct)}%` }} />
+                            </div>
+                          </div>
+                        </td>
+                        <td className={`px-3 py-2.5 text-right font-mono tabular-nums font-bold ${b.available < 0 ? 'text-rose-400' : 'text-emerald-400'}`}>
+                          {formatCOP(b.available)}
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
