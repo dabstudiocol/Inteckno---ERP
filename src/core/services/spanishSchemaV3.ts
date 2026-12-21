@@ -34,6 +34,7 @@ export const COLECCIONES_V3 = {
   importacionesOem: 'importaciones_oem',
   requisiciones: 'requisiciones',
   ordenesCompra: 'ordenes_compra',
+  ordenesTrabajo: 'ordenes_trabajo',
   remisiones: 'remisiones',
   movimientosFinancieros: 'movimientos_financieros',
   activosFijos: 'activos_fijos',

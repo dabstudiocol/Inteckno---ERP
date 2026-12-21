@@ -3,7 +3,7 @@ import { GitBranch, Wrench, Cable, Gauge, Truck, ArrowLeft, X } from 'lucide-rea
 import { subscribeGranularCollection, saveGranularRecord } from '../../core/services/bloqueB2Repositories';
 import { useErp } from '../../core/storage/erpStore';
 import { EamAssetsAndPlansTab } from './EamAssetsAndPlansTab';
-import { EamWorkOrdersTab } from './EamWorkOrdersTab';
+import { WorkOrdersTab } from './components/WorkOrdersTab';
 import { EamCableInspectionsTab } from './EamCableInspectionsTab';
 import { EamMetrologyTab } from './EamMetrologyTab';
 import { EamFleetTab } from './EamFleetTab';
@@ -151,14 +151,7 @@ export const EamOperationsModule: React.FC = () => {
           onGenerateWoFromPlan={handleGenerateWoFromPlan}
         />
       )}
-      {activeTab === 'ots' && (
-        <EamWorkOrdersTab
-          workOrders={workOrders}
-          assets={assets}
-          calibrations={calibrations}
-          projectFilterId={projectFilterId}
-        />
-      )}
+      {activeTab === 'ots' && <WorkOrdersTab />}
       {activeTab === 'cables' && <EamCableInspectionsTab inspections={cableInspections} />}
       {activeTab === 'metrologia' && <EamMetrologyTab calibrations={calibrations} />}
       {activeTab === 'flota' && <EamFleetTab vehicles={vehicles} logs={fleetLogs} />}

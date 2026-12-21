@@ -1344,5 +1344,6 @@ service cloud.firestore {
     match /centros_costos/{docId} { allow read, write: if hasErpAccess(); }
     match /cuadros_comparativos/{docId} { allow read, write: if hasErpAccess(); }
     match /bajas_inventario/{docId} { allow read, write: if hasErpAccess(); }
+    match /ordenes_trabajo/{docId} { allow read, write: if hasErpAccess(); }
   }
 }
