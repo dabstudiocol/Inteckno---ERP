@@ -24,6 +24,7 @@ import { COLECCIONES_V3 } from '../../../core/services/spanishSchemaV3';
 import { isSupplierHomologated } from '../../../core/services/complianceGateService';
 import { formatCOP } from '../../../core/services/trmService';
 import { CreatableSelect } from '../../../components/common/CreatableSelect';
+import { ConfirmDeleteModal } from '../../../components/common/ConfirmDeleteModal';
 import type { CostCenterAreaRecord } from '../../../types/compliance';
 
 export type WorkOrderStatus =
@@ -161,6 +162,33 @@ export const WorkOrdersTab: React.FC<{ prefillOt?: WorkOrderPrefill | null; onCl
   const [selectedOt, setSelectedOt] = useState<WorkOrderRecord | null>(null);
   const [detailTab, setDetailTab] = useState<'general' | 'bom' | 'route' | 'hseq' | 'costs'>('general');
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
+  const [deleteTargetOt, setDeleteTargetOt] = useState<WorkOrderRecord | null>(null);
+
+  const handleRequestDeleteOt = (ot: WorkOrderRecord) => {
+    if (ot.status === 'cerrada') {
+      notify('urgent', 'Eliminación Bloqueada', `La OT ${ot.code} está cerrada y no puede eliminarse.`);
+      return;
+    }
+    if (ot.bomItems.some((b) => (b.usedQty || 0) > 0)) {
+      notify('urgent', 'Eliminación Bloqueada', `La OT ${ot.code} ya tiene materiales despachados/consumidos en el BOM.`);
+      return;
+    }
+    setDeleteTargetOt(ot);
+  };
+
+  const handleConfirmDeleteOt = async () => {
+    if (!deleteTargetOt) return;
+    const updated = JSON.parse(JSON.stringify({
+      ...deleteTargetOt,
+      isDeleted: true,
+      deletedAt: new Date().toISOString(),
+      deletedBy: currentUser?.name || currentUser?.id || 'sistema',
+    }));
+    await saveGranularRecord(COLECCIONES_V3.ordenesTrabajo, updated, currentUser?.id || 'sistema', 'ELIMINAR_OT');
+    if (selectedOt?.id === deleteTargetOt.id) setSelectedOt(null);
+    notify('success', 'OT Eliminada', `La Orden de Trabajo ${deleteTargetOt.code} fue eliminada.`);
+    setDeleteTargetOt(null);
+  };
 
   const persistOt = async (updated: WorkOrderRecord, action: string) => {
     setSaveStatus('saving');
@@ -701,6 +729,9 @@ export const WorkOrdersTab: React.FC<{ prefillOt?: WorkOrderPrefill | null; onCl
                             </button>
                             <button type="button" title="Clonar OT" onClick={(e) => { e.stopPropagation(); handleCloneOt(ot); }} className="p-1 rounded hover:bg-white/10 text-slate-300 cursor-pointer">
                               <Copy size={13} />
+                            </button>
+                            <button type="button" title="Eliminar OT" onClick={(e) => { e.stopPropagation(); handleRequestDeleteOt(ot); }} className="p-1 rounded hover:bg-rose-500/20 text-rose-400 cursor-pointer">
+                              <Trash2 size={13} />
                             </button>
                           </div>
                         </td>
@@ -1395,9 +1426,35 @@ export const WorkOrdersTab: React.FC<{ prefillOt?: WorkOrderPrefill | null; onCl
                 );
               })()}
             </div>
+            <div className="px-5 py-3 border-t border-white/10 bg-[#0B0F19] flex items-center justify-between shrink-0">
+              <button
+                type="button"
+                onClick={() => handleRequestDeleteOt(selectedOt)}
+                className="px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              >
+                <Trash2 size={13} /> Eliminar OT
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedOt(null)}
+                className="px-4 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-slate-200 text-xs font-bold cursor-pointer"
+              >
+                Cerrar
+              </button>
+            </div>
           </div>
         </div>
       )}
+
+      <ConfirmDeleteModal
+        isOpen={Boolean(deleteTargetOt)}
+        title="Eliminar Orden de Trabajo"
+        description={deleteTargetOt ? `¿Estás seguro de eliminar la Orden de Trabajo ${deleteTargetOt.code}? Esta acción la retirará de la operación activa.` : ''}
+        itemName={deleteTargetOt?.code}
+        requireConfirmWord={true}
+        onConfirm={handleConfirmDeleteOt}
+        onCancel={() => setDeleteTargetOt(null)}
+      />
     </div>
   );
 };
