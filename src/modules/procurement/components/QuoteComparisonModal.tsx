@@ -14,11 +14,13 @@ import {
   Trash2,
   Save,
   Lock,
+  Upload,
+  FileText,
 } from 'lucide-react';
 import { Partner, Project } from '../../../types';
 import type { DueDiligenceRecord } from '../../../types/compliance';
 import { subscribeComplianceDueDiligenceShared } from '../../../core/storage/slices/cloudGranularSync';
-import { saveGranularRecord } from '../../../core/services/bloqueB2Repositories';
+import { saveGranularRecord, uploadInventoryDocument } from '../../../core/services/bloqueB2Repositories';
 import { COLECCIONES_V3 } from '../../../core/services/spanishSchemaV3';
 import { checkThirdPartyCompliance } from '../../../core/services/complianceGateService';
 import { useErp } from '../../../core/storage/erpStore';
@@ -40,6 +42,8 @@ export interface VendorQuoteCandidate {
   technicalCompliance: boolean; // Cumple ficha y certificado
   warrantyMonths: number;
   notes: string;
+  quotePdfUrl?: string;
+  nonOptimalReason?: string;
 }
 
 interface Props {
@@ -73,6 +77,9 @@ export const QuoteComparisonModal: React.FC<Props> = ({
   const [dueDiligenceRecords, setDueDiligenceRecords] = useState<DueDiligenceRecord[]>([]);
   const [isDirty, setIsDirty] = useState(false);
   const [isSavingProgress, setIsSavingProgress] = useState(false);
+  const [uploadingQuoteId, setUploadingQuoteId] = useState<string | null>(null);
+  const [pendingNonOptimalCandidate, setPendingNonOptimalCandidate] = useState<VendorQuoteCandidate | null>(null);
+  const [nonOptimalReason, setNonOptimalReason] = useState('');
   const activeTrm = Number(initialTender?.trmFijada) || currentTrm || getStoredTRM() || 4000;
   const getBaseCOP = (c: VendorQuoteCandidate) =>
     c.currency === 'USD'
@@ -217,7 +224,7 @@ export const QuoteComparisonModal: React.FC<Props> = ({
 
   const validCandidatesCount = candidates.filter((c) => c.supplierName.trim() && getBaseCOP(c) > 0).length;
 
-  const handleAward = (candidate: VendorQuoteCandidate) => {
+  const handleAward = (candidate: VendorQuoteCandidate, bypassNonOptimalPrompt = false, customReason?: string) => {
     if (!selectedProjectId) {
       notify('warning', 'Proyecto Requerido', 'Debes seleccionar el Proyecto o Centro de Costos antes de adjudicar la cotización.');
       return;
@@ -231,6 +238,12 @@ export const QuoteComparisonModal: React.FC<Props> = ({
         'Mínimo 3 Ofertas Requeridas',
         'Debes registrar al menos 3 ofertas válidas para adjudicar el comparativo, o marcar Proveedor Único OEM con justificación técnica documentada (mín. 15 caracteres).'
       );
+      return;
+    }
+
+    if (!bypassNonOptimalPrompt && bestPriceQuote && candidate.id !== bestPriceQuote.id) {
+      setNonOptimalReason('');
+      setPendingNonOptimalCandidate(candidate);
       return;
     }
 
@@ -256,12 +269,30 @@ export const QuoteComparisonModal: React.FC<Props> = ({
       }
     }
 
-    const enrichedCandidate: VendorQuoteCandidate = isOemSoleSource
-      ? {
-          ...candidate,
-          notes: `${candidate.notes ? candidate.notes + ' | ' : ''}[PROVEEDOR ÚNICO OEM: ${soleSourceJustification.trim()}]`,
-        }
-      : candidate;
+    const reasonParts: string[] = [];
+    if (candidate.notes) reasonParts.push(candidate.notes);
+    if (isOemSoleSource) reasonParts.push(`[PROVEEDOR ÚNICO OEM: ${soleSourceJustification.trim()}]`);
+    if (customReason?.trim()) reasonParts.push(`[ADJUDICACIÓN NO-ÓPTIMA: ${customReason.trim()}]`);
+
+    const enrichedCandidate: VendorQuoteCandidate = {
+      ...candidate,
+      notes: reasonParts.join(' | '),
+      ...(customReason?.trim() ? { nonOptimalReason: customReason.trim() } : {}),
+    };
+
+    if (initialTender?.id && customReason?.trim()) {
+      const updatedTender = JSON.parse(
+        JSON.stringify({
+          ...initialTender,
+          quotes: candidates,
+          justification: customReason.trim(),
+          status: 'adjudicada',
+          winningSupplierName: candidate.supplierName,
+          winningTotalCOP: getLandedCostCOP(candidate),
+        })
+      );
+      saveGranularRecord(COLECCIONES_V3.cuadrosComparativos, updatedTender, currentUser?.id || 'sistema').catch(() => {});
+    }
 
     onAwardQuote(enrichedCandidate, selectedProjectId, needDescription);
     onClose();
@@ -645,6 +676,48 @@ export const QuoteComparisonModal: React.FC<Props> = ({
                           className="w-full p-1.5 text-[11px] border border-slate-200 rounded-lg bg-white"
                         />
                       </div>
+
+                      <div className="flex items-center justify-between gap-2 pt-1">
+                        <label className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold flex items-center gap-1 cursor-pointer border border-slate-200">
+                          <Upload size={11} />
+                          {uploadingQuoteId === cand.id ? 'Subiendo...' : 'Subir Cotización (PDF)'}
+                          <input
+                            type="file"
+                            accept="application/pdf"
+                            className="hidden"
+                            disabled={uploadingQuoteId === cand.id}
+                            onChange={async (e) => {
+                              const file = e.target.files?.[0];
+                              e.target.value = '';
+                              if (!file) return;
+                              setUploadingQuoteId(cand.id);
+                              try {
+                                const res = await uploadInventoryDocument('cotizaciones_oc', file);
+                                if (res?.urlArchivo) {
+                                  handleUpdateCandidate(cand.id, 'quotePdfUrl', res.urlArchivo);
+                                  notify('success', 'Cotización Adjuntada', `PDF "${file.name}" guardado correctamente.`);
+                                } else {
+                                  notify('urgent', 'Error al subir PDF', 'No se obtuvo URL del archivo.');
+                                }
+                              } catch (err: any) {
+                                notify('urgent', 'Error al subir PDF', err?.message || 'No se pudo cargar la cotización.');
+                              } finally {
+                                setUploadingQuoteId(null);
+                              }
+                            }}
+                          />
+                        </label>
+                        {cand.quotePdfUrl && (
+                          <a
+                            href={cand.quotePdfUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-[10px] font-bold text-[#00668F] hover:underline flex items-center gap-1"
+                          >
+                            <FileText size={11} /> Ver PDF
+                          </a>
+                        )}
+                      </div>
                     </div>
                   </div>
 
@@ -737,6 +810,54 @@ export const QuoteComparisonModal: React.FC<Props> = ({
         </div>
 
       </div>
+
+      {/* Modal obligatorio: Motivo de Adjudicación No-Óptima */}
+      {pendingNonOptimalCandidate && (
+        <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <div className="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 p-5 space-y-4">
+            <div className="flex items-start gap-2.5">
+              <div className="p-2 rounded-xl bg-amber-100 text-amber-800 shrink-0">
+                <AlertTriangle size={18} />
+              </div>
+              <div>
+                <h4 className="font-bold text-sm text-slate-900">Motivo de Adjudicación No-Óptima</h4>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Estás adjudicando a <strong>{pendingNonOptimalCandidate.supplierName}</strong> en lugar del Ganador Óptimo ({bestPriceQuote?.supplierName}). Documenta la razón para auditoría.
+                </p>
+              </div>
+            </div>
+            <textarea
+              rows={3}
+              value={nonOptimalReason}
+              onChange={(e) => setNonOptimalReason(e.target.value)}
+              placeholder="Ej: Disponibilidad inmediata, mayor garantía técnica, compatibilidad certificada con el sistema..."
+              className="w-full p-2.5 text-xs border border-slate-300 rounded-xl bg-white text-slate-900"
+            />
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setPendingNonOptimalCandidate(null)}
+                className="px-3 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={nonOptimalReason.trim().length < 5}
+                onClick={() => {
+                  const target = pendingNonOptimalCandidate;
+                  const reason = nonOptimalReason.trim();
+                  setPendingNonOptimalCandidate(null);
+                  handleAward(target, true, reason);
+                }}
+                className="px-4 py-1.5 rounded-xl bg-[#003650] hover:bg-[#00283c] text-white text-xs font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                Confirmar y Adjudicar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

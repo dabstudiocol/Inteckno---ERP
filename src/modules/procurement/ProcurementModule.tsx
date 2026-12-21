@@ -309,21 +309,54 @@ export const ProcurementModule: React.FC = () => {
     }
 
     const comparativeCode = `CC-${new Date().getFullYear()}-${String((purchaseOrders || []).length + 1).padStart(3, '0')}`;
-    const awardedTotalCOP = Math.round(
-      (awardedQuote.totalCOP > 0 ? awardedQuote.totalCOP : Math.round((awardedQuote.totalUSD || 0) * currentTrm)) +
-        (Number(awardedQuote.logisticsCOP) || 0)
-    );
+    const logisticsCOP = Math.round(Number(awardedQuote.logisticsCOP) || 0);
+    const awardedMaterialCOP = awardedQuote.totalCOP > 0 ? awardedQuote.totalCOP : Math.round((awardedQuote.totalUSD || 0) * currentTrm);
+    const awardedTotalCOP = Math.round(awardedMaterialCOP + logisticsCOP);
+    const poItems: any[] = [
+      {
+        productId: 'PRD-AWARDED',
+        sku: 'MAT-STC-AWARD',
+        name: needDescription?.trim() || `Suministro Adjudicado a ${awardedQuote.supplierName}`,
+        qty: 1,
+        orderedQty: 1,
+        receivedQty: 0,
+        unitPriceCOP: awardedMaterialCOP,
+        unitPriceUSD: awardedQuote.totalUSD,
+        subtotalCOP: awardedMaterialCOP,
+        subtotalUSD: awardedQuote.totalUSD,
+      },
+    ];
+    if (logisticsCOP > 0) {
+      poItems.push({
+        productId: 'SRV-LOGISTICA',
+        sku: 'LOG-FLETE-SEG',
+        name: 'Fletes, Embalaje y Seguro — según comparativo',
+        qty: 1,
+        orderedQty: 1,
+        receivedQty: 0,
+        unitPriceCOP: logisticsCOP,
+        unitPriceUSD: currentTrm > 0 ? Math.round(logisticsCOP / currentTrm) : 0,
+        subtotalCOP: logisticsCOP,
+        subtotalUSD: currentTrm > 0 ? Math.round(logisticsCOP / currentTrm) : 0,
+      });
+    }
     createPurchaseOrder({
       supplierId: matchedPartner.id,
       supplierName: matchedPartner.name,
       supplierTaxId: matchedPartner.taxId || matchedPartner.nit || awardedQuote.supplierTaxId,
       supplierHomologated: awardedQuote.isHomologated,
-      ...({ comparativeId: awardedQuote.id, comparativeCode, winningTotalCOP: awardedTotalCOP } as any),
+      ...({
+        comparativeId: awardedQuote.id,
+        comparativeCode,
+        winningTotalCOP: awardedTotalCOP,
+        ...(awardedQuote.quotePdfUrl ? { quotePdfUrl: awardedQuote.quotePdfUrl } : {}),
+        ...(awardedQuote.nonOptimalReason ? { nonOptimalReason: awardedQuote.nonOptimalReason } : {}),
+      } as any),
       projectId: proj?.id,
       projectCode: proj?.code,
       date: new Date().toISOString().split('T')[0],
       currency: 'COP',
-      totalAmountCOP: awardedQuote.totalCOP,
+      totalAmountCOP: awardedTotalCOP,
       totalAmountUSD: awardedQuote.totalUSD,
       qualityCertificateRequired: awardedQuote.technicalCompliance,
       qualityCertificateAttached: false,
@@ -331,23 +364,10 @@ export const ProcurementModule: React.FC = () => {
       technicalQualityInspectionDone: false,
       estimatedArrivalDate: new Date(Date.now() + awardedQuote.deliveryDays * 24 * 3600 * 1000).toISOString().split('T')[0],
       paymentTermType: awardedQuote.paymentTerms as any,
-      notes: `Adjudicado desde Cuadro Comparativo de Ofertas${needDescription ? ` (${needDescription})` : ''}. Plazo: ${awardedQuote.paymentTerms}. Notas: ${awardedQuote.notes}`,
+      notes: `Adjudicado desde Cuadro Comparativo de Ofertas${needDescription ? ` (${needDescription})` : ''}. Plazo: ${awardedQuote.paymentTerms}. Notas: ${awardedQuote.notes}${awardedQuote.quotePdfUrl ? ` | Cotización PDF: ${awardedQuote.quotePdfUrl}` : ''}`,
       paymentStatus: 'pending',
       threeWayMatchStatus: 'pending',
-      items: [
-        {
-          productId: 'PRD-AWARDED',
-          sku: 'MAT-STC-AWARD',
-          name: needDescription?.trim() || `Suministro Adjudicado a ${awardedQuote.supplierName}`,
-          qty: 1,
-          orderedQty: 1,
-          receivedQty: 0,
-          unitPriceCOP: awardedQuote.totalCOP,
-          unitPriceUSD: awardedQuote.totalUSD,
-          subtotalCOP: awardedQuote.totalCOP,
-          subtotalUSD: awardedQuote.totalUSD,
-        },
-      ],
+      items: poItems,
     }, { dueDiligenceRecords });
   };
 
