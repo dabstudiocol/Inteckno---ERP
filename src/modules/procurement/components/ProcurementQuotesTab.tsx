@@ -3,7 +3,7 @@ import { Scale, Plus, HelpCircle, Search, X } from 'lucide-react';
 import { useErp } from '../../../core/storage/erpStore';
 import { subscribeGranularCollection, saveGranularRecord } from '../../../core/services/bloqueB2Repositories';
 import { COLECCIONES_V3 } from '../../../core/services/spanishSchemaV3';
-import { formatCOP } from '../../../core/services/trmService';
+import { formatCOP, getStoredTRM } from '../../../core/services/trmService';
 import { CreatableSelect } from '../../../components/common/CreatableSelect';
 
 export interface ComparativeQuoteRecord {
@@ -19,6 +19,18 @@ export interface ComparativeQuoteRecord {
   baseBudgetCOP: number;
   bestOfferCOP: number;
   dueDate?: string;
+  trmFijada?: number;
+  minQuotes?: number;
+  exceptionJustification?: string;
+  requireMillTest?: boolean;
+  invitedSupplierIds?: string[];
+  selectedItems?: Array<{
+    sku?: string;
+    name: string;
+    qty: number;
+    unit?: string;
+    estimatedPrice?: number;
+  }>;
   status: 'borrador' | 'cotizando' | 'en_evaluacion' | 'adjudicada' | 'cerrada';
   createdAt?: string;
   isDeleted?: boolean;
@@ -45,7 +57,7 @@ interface Props {
 }
 
 export const ProcurementQuotesTab: React.FC<Props> = ({ onOpenComparator }) => {
-  const { projects, requisitions, navigateWithContext, currentUser, notify } = useErp();
+  const { projects, requisitions, partners, navigateWithContext, currentUser, notify } = useErp();
   const [records, setRecords] = useState<ComparativeQuoteRecord[]>([]);
   const [showHelp, setShowHelp] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -59,6 +71,12 @@ export const ProcurementQuotesTab: React.FC<Props> = ({ onOpenComparator }) => {
   const [newReqId, setNewReqId] = useState('');
   const [newBudgetCOP, setNewBudgetCOP] = useState<number>(0);
   const [newDueDate, setNewDueDate] = useState('');
+  const [newTrmFijada, setNewTrmFijada] = useState<number>(() => getStoredTRM() || 4000);
+  const [newMinQuotes, setNewMinQuotes] = useState<number>(3);
+  const [newExceptionJust, setNewExceptionJust] = useState('');
+  const [newRequireMillTest, setNewRequireMillTest] = useState<boolean>(true);
+  const [newInvitedIds, setNewInvitedIds] = useState<string[]>([]);
+  const [selectedItemIdxs, setSelectedItemIdxs] = useState<number[]>([]);
 
   useEffect(() => {
     return subscribeGranularCollection<ComparativeQuoteRecord>(
@@ -66,6 +84,52 @@ export const ProcurementQuotesTab: React.FC<Props> = ({ onOpenComparator }) => {
       (rows) => setRecords(rows.filter((r) => !r.isDeleted))
     );
   }, []);
+
+  const selectedReq = requisitions.find((r) => r.id === newReqId);
+  const reqItems: any[] = selectedReq?.items || [];
+
+  const handleSelectReq = (reqId: string) => {
+    setNewReqId(reqId || '');
+    const req = requisitions.find((r) => r.id === reqId);
+    if (!req) {
+      setSelectedItemIdxs([]);
+      return;
+    }
+    if ((req as any).projectCode) {
+      setNewProjectCode((req as any).projectCode);
+    } else if (req.projectId) {
+      const prj = projects.find((p) => p.id === req.projectId);
+      if (prj) setNewProjectCode(prj.code);
+    }
+    const items = req.items || [];
+    const allIdxs = items.map((_, i) => i);
+    setSelectedItemIdxs(allIdxs);
+    const estSum = items.reduce(
+      (sum, it: any) => sum + (Number(it.qtyRequested || it.qty || 1) * Number(it.estimatedPrice || 0)),
+      0
+    );
+    if (estSum > 0) setNewBudgetCOP(Math.round(estSum));
+  };
+
+  const toggleItemIdx = (idx: number) => {
+    const next = selectedItemIdxs.includes(idx)
+      ? selectedItemIdxs.filter((i) => i !== idx)
+      : [...selectedItemIdxs, idx];
+    setSelectedItemIdxs(next);
+    const estSum = reqItems.reduce((sum, it: any, i) => {
+      if (!next.includes(i)) return sum;
+      return sum + (Number(it.qtyRequested || it.qty || 1) * Number(it.estimatedPrice || 0));
+    }, 0);
+    setNewBudgetCOP(Math.round(estSum));
+  };
+
+  const toggleInvitedSupplier = (id: string) => {
+    setNewInvitedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+
+  const activeSuppliers = (partners || []).filter(
+    (p: any) => !p.isDeleted && ['supplier', 'both', 'proveedor', 'ambos'].includes(String(p.type || '').toLowerCase())
+  );
 
   const todayIso = new Date().toISOString().split('T')[0];
 
@@ -94,16 +158,28 @@ export const ProcurementQuotesTab: React.FC<Props> = ({ onOpenComparator }) => {
     return true;
   });
 
-  const handleCreate = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const saveLicitacion = async (openAfter: boolean) => {
     if (!newDesc.trim()) {
       notify('urgent', 'Descripción requerida', 'Ingresa la descripción o paquete a licitar.');
       return;
     }
+    if (newMinQuotes < 3 && !newExceptionJust.trim()) {
+      notify('urgent', 'Justificación obligatoria', 'Debes documentar la justificación de excepción cuando el mínimo de ofertas es menor a 3.');
+      return;
+    }
     const seq = String(records.length + 1).padStart(3, '0');
     const code = `LIC-${new Date().getFullYear()}-${seq}`;
-    const req = requisitions.find((r) => r.id === newReqId);
     const prj = projects.find((p) => p.code === newProjectCode);
+
+    const selectedItems = reqItems
+      .filter((_, i) => selectedItemIdxs.includes(i))
+      .map((it: any) => ({
+        sku: it.productSku || it.sku || '',
+        name: it.productName || it.name || '',
+        qty: Number(it.qtyRequested || it.qty || 1),
+        unit: it.unit || 'und',
+        estimatedPrice: Number(it.estimatedPrice || 0),
+      }));
 
     const payload: ComparativeQuoteRecord = JSON.parse(
       JSON.stringify({
@@ -111,14 +187,20 @@ export const ProcurementQuotesTab: React.FC<Props> = ({ onOpenComparator }) => {
         code,
         projectId: prj?.id || '',
         projectCode: newProjectCode || 'OFICINA-ADMIN',
-        requisitionId: req?.id || '',
-        solpedNumber: req?.reqNumber || '',
+        requisitionId: selectedReq?.id || '',
+        solpedNumber: selectedReq?.reqNumber || '',
         description: newDesc.trim(),
         offersCount: 0,
-        targetOffers: 3,
+        targetOffers: newMinQuotes,
         baseBudgetCOP: Number(newBudgetCOP) || 0,
         bestOfferCOP: 0,
         dueDate: newDueDate || '',
+        trmFijada: Number(newTrmFijada) || getStoredTRM() || 4000,
+        minQuotes: newMinQuotes,
+        exceptionJustification: newMinQuotes < 3 ? newExceptionJust.trim() : '',
+        requireMillTest: newRequireMillTest,
+        invitedSupplierIds: newInvitedIds,
+        selectedItems,
         status: 'cotizando',
         createdAt: new Date().toISOString(),
         isDeleted: false,
@@ -137,7 +219,13 @@ export const ProcurementQuotesTab: React.FC<Props> = ({ onOpenComparator }) => {
     setNewReqId('');
     setNewBudgetCOP(0);
     setNewDueDate('');
+    setNewMinQuotes(3);
+    setNewExceptionJust('');
+    setNewRequireMillTest(true);
+    setNewInvitedIds([]);
+    setSelectedItemIdxs([]);
     setShowCreateModal(false);
+    if (openAfter) onOpenComparator();
   };
 
   return (
@@ -156,15 +244,18 @@ export const ProcurementQuotesTab: React.FC<Props> = ({ onOpenComparator }) => {
             className="flex items-center gap-1.5 px-3 py-2 bg-[#262B38] hover:bg-[#323846] text-[#94A3B8] hover:text-[#F8FAFC] text-xs font-bold rounded-xl transition-colors cursor-pointer"
           >
             <HelpCircle size={14} />
-            <span>? Ayuda / Políticas</span>
+            <span>Ayuda / Políticas</span>
           </button>
           <button
             type="button"
-            onClick={() => setShowCreateModal(true)}
+            onClick={() => {
+              setNewTrmFijada(getStoredTRM() || 4000);
+              setShowCreateModal(true);
+            }}
             className="flex items-center gap-1.5 px-4 py-2 bg-[#0284C7] hover:bg-[#0284C7]/90 text-white text-xs font-bold rounded-xl transition-colors cursor-pointer"
           >
             <Plus size={14} />
-            <span>+ Nueva Licitación / Comparativo</span>
+            <span>Nueva Licitación / Comparativo</span>
           </button>
         </div>
       </div>
@@ -245,7 +336,7 @@ export const ProcurementQuotesTab: React.FC<Props> = ({ onOpenComparator }) => {
           <div className="py-12 px-4 text-center space-y-2">
             <Scale size={28} className="mx-auto text-[#475569]" />
             <div className="text-sm font-bold text-[#F8FAFC]">No hay licitaciones ni cuadros comparativos registrados</div>
-            <p className="text-xs text-[#94A3B8]">Crea tu primera licitación real haciendo clic en “+ Nueva Licitación / Comparativo”.</p>
+            <p className="text-xs text-[#94A3B8]">Crea tu primera licitación real haciendo clic en “Nueva Licitación / Comparativo”.</p>
           </div>
         ) : (
           <table className="w-full text-left text-xs">
@@ -328,64 +419,188 @@ export const ProcurementQuotesTab: React.FC<Props> = ({ onOpenComparator }) => {
       {/* MODAL NUEVA LICITACIÓN */}
       {showCreateModal && (
         <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs">
-          <form onSubmit={handleCreate} className="w-[95vw] max-w-xl bg-[#161920] rounded-2xl p-6 space-y-4 text-xs text-[#F8FAFC]">
-            <div className="flex items-center justify-between pb-2 border-b border-[#262B38]">
+          <div className="w-[95vw] max-w-3xl max-h-[92vh] bg-[#161920] rounded-2xl p-6 flex flex-col overflow-hidden gap-4 text-xs text-[#F8FAFC]">
+            <div className="flex items-center justify-between pb-3 border-b border-[#262B38]">
               <h4 className="text-sm font-bold">Nueva Licitación / Cuadro Comparativo</h4>
               <button type="button" onClick={() => setShowCreateModal(false)} className="p-1 rounded-lg bg-[#262B38] text-[#94A3B8] hover:text-white cursor-pointer">
                 <X size={15} />
               </button>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="sm:col-span-2">
-                <label className="block font-bold text-[#94A3B8] mb-1">Descripción / Paquete *</label>
-                <input
-                  type="text"
-                  value={newDesc}
-                  onChange={(e) => setNewDesc(e.target.value)}
-                  placeholder="Ej: Suministro de repuestos mecánicos"
-                  className="w-full h-9 px-3 rounded-lg bg-[#262B38] text-[#F8FAFC] placeholder:text-[#64748B] focus:outline-hidden"
-                />
+
+            <div className="overflow-y-auto flex-1 space-y-4 pr-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-[#94A3B8] mb-1">SOLPED Origen (opcional)</label>
+                  <CreatableSelect
+                    options={requisitions.map((r) => ({ value: r.id, label: r.reqNumber }))}
+                    value={newReqId}
+                    onChange={(val) => handleSelectReq(val || '')}
+                    placeholder="Seleccionar SOLPED..."
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-[#94A3B8] mb-1">Proyecto / Centro de Costos</label>
+                  <CreatableSelect
+                    options={projects.map((p) => ({ value: p.code, label: `${p.code} — ${p.name}` }))}
+                    value={newProjectCode}
+                    onChange={(val) => setNewProjectCode(val || '')}
+                    placeholder="Seleccionar..."
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block font-bold text-[#94A3B8] mb-1">Descripción / Paquete *</label>
+                  <input
+                    type="text"
+                    value={newDesc}
+                    onChange={(e) => setNewDesc(e.target.value)}
+                    placeholder="Ej: Suministro de repuestos mecánicos"
+                    className="w-full h-9 px-3 rounded-lg bg-[#262B38] text-[#F8FAFC] placeholder:text-[#64748B] focus:outline-hidden"
+                  />
+                </div>
               </div>
-              <div>
-                <label className="block font-bold text-[#94A3B8] mb-1">Proyecto / Centro de Costos</label>
-                <CreatableSelect
-                  options={projects.map((p) => ({ value: p.code, label: `${p.code} — ${p.name}` }))}
-                  value={newProjectCode}
-                  onChange={(val) => setNewProjectCode(val || '')}
-                  placeholder="Seleccionar..."
-                />
+
+              {/* Ítems de la SOLPED a licitar */}
+              {reqItems.length > 0 && (
+                <div className="rounded-xl bg-[#1E222B] p-3 space-y-2">
+                  <div className="text-[11px] font-bold text-[#38BDF8] uppercase tracking-wider">Ítems de la SOLPED a Licitar</div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-[11px]">
+                      <thead className="bg-[#0B1E38] text-white">
+                        <tr>
+                          <th className="p-2 w-8"></th>
+                          <th className="p-2">Código</th>
+                          <th className="p-2">Descripción</th>
+                          <th className="p-2 text-right">Cantidad</th>
+                          <th className="p-2 text-center">Unidad</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#262B38]">
+                        {reqItems.map((it: any, idx: number) => (
+                          <tr key={idx}>
+                            <td className="p-2">
+                              <input
+                                type="checkbox"
+                                checked={selectedItemIdxs.includes(idx)}
+                                onChange={() => toggleItemIdx(idx)}
+                                className="cursor-pointer"
+                              />
+                            </td>
+                            <td className="p-2 font-mono text-[#94A3B8]">{it.productSku || it.sku || '—'}</td>
+                            <td className="p-2">{it.productName || it.name}</td>
+                            <td className="p-2 text-right font-mono">{it.qtyRequested || it.qty || 1}</td>
+                            <td className="p-2 text-center text-[#94A3B8]">{it.unit || 'und'}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {/* Presupuesto y Reglas de Control */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-[#1E222B] p-3.5 rounded-xl">
+                <div>
+                  <label className="block font-bold text-[#94A3B8] mb-1">Presupuesto Base APU (COP)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={newBudgetCOP || ''}
+                    onChange={(e) => setNewBudgetCOP(Number(e.target.value) || 0)}
+                    placeholder="0"
+                    className="w-full h-9 px-3 rounded-lg bg-[#262B38] text-[#F8FAFC] font-mono focus:outline-hidden"
+                  />
+                  {newBudgetCOP > 0 && (
+                    <div className="text-[10px] text-[#38BDF8] font-mono mt-1">{formatCOP(newBudgetCOP)}</div>
+                  )}
+                </div>
+                <div>
+                  <label className="block font-bold text-[#94A3B8] mb-1">Fecha Límite de Ofertas</label>
+                  <input
+                    type="date"
+                    value={newDueDate}
+                    onChange={(e) => setNewDueDate(e.target.value)}
+                    className="w-full h-9 px-3 rounded-lg bg-[#262B38] text-[#F8FAFC] font-mono focus:outline-hidden"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-[#94A3B8] mb-1">TRM Oficial Fijada (COP / USD)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={newTrmFijada || ''}
+                    onChange={(e) => setNewTrmFijada(Number(e.target.value) || 0)}
+                    placeholder="0"
+                    className="w-full h-9 px-3 rounded-lg bg-[#262B38] text-[#F8FAFC] font-mono focus:outline-hidden"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-[#94A3B8] mb-1">Mínimo de Ofertas Requeridas</label>
+                  <CreatableSelect
+                    options={[
+                      { value: '3', label: '3 Ofertas - Estándar' },
+                      { value: '1', label: '1 Oferta - Proveedor Único / Urgencia' },
+                    ]}
+                    value={String(newMinQuotes)}
+                    onChange={(val) => setNewMinQuotes(Number(val) === 1 ? 1 : 3)}
+                    placeholder="Seleccionar regla..."
+                  />
+                </div>
+                {newMinQuotes < 3 && (
+                  <div className="sm:col-span-2">
+                    <label className="block font-bold text-amber-400 mb-1">Justificación de Excepción *</label>
+                    <textarea
+                      rows={2}
+                      value={newExceptionJust}
+                      onChange={(e) => setNewExceptionJust(e.target.value)}
+                      placeholder="Documenta por qué se solicita menos de 3 ofertas..."
+                      className="w-full p-2.5 rounded-lg bg-[#262B38] text-[#F8FAFC] placeholder:text-[#64748B] focus:outline-hidden"
+                    />
+                  </div>
+                )}
+                <div className="sm:col-span-2 flex items-center justify-between pt-1">
+                  <span className="font-bold text-[#94A3B8]">Exigir Certificado Mill Test / Calidad</span>
+                  <button
+                    type="button"
+                    onClick={() => setNewRequireMillTest((v) => !v)}
+                    className={`px-3 py-1 rounded-lg font-bold text-[11px] cursor-pointer ${
+                      newRequireMillTest ? 'bg-emerald-500/20 text-emerald-300' : 'bg-[#262B38] text-[#94A3B8]'
+                    }`}
+                  >
+                    {newRequireMillTest ? 'Sí (Obligatorio)' : 'No'}
+                  </button>
+                </div>
               </div>
-              <div>
-                <label className="block font-bold text-[#94A3B8] mb-1">SOLPED Origen (opcional)</label>
-                <CreatableSelect
-                  options={requisitions.map((r) => ({ value: r.id, label: r.reqNumber }))}
-                  value={newReqId}
-                  onChange={(val) => setNewReqId(val || '')}
-                  placeholder="Seleccionar SOLPED..."
-                />
-              </div>
-              <div>
-                <label className="block font-bold text-[#94A3B8] mb-1">Presupuesto Base APU (COP)</label>
-                <input
-                  type="number"
-                  min={0}
-                  value={newBudgetCOP || ''}
-                  onChange={(e) => setNewBudgetCOP(Number(e.target.value) || 0)}
-                  placeholder="0"
-                  className="w-full h-9 px-3 rounded-lg bg-[#262B38] text-[#F8FAFC] font-mono focus:outline-hidden"
-                />
-              </div>
-              <div>
-                <label className="block font-bold text-[#94A3B8] mb-1">Fecha Límite de Ofertas</label>
-                <input
-                  type="date"
-                  value={newDueDate}
-                  onChange={(e) => setNewDueDate(e.target.value)}
-                  className="w-full h-9 px-3 rounded-lg bg-[#262B38] text-[#F8FAFC] font-mono focus:outline-hidden"
-                />
-              </div>
+
+              {/* Proveedores Invitados */}
+              {activeSuppliers.length > 0 && (
+                <div className="bg-[#1E222B] p-3.5 rounded-xl space-y-2">
+                  <div className="text-[11px] font-bold text-[#94A3B8] uppercase tracking-wider">Proveedores Invitados</div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-36 overflow-y-auto">
+                    {activeSuppliers.map((sup: any) => {
+                      const isHomol = Boolean(sup.legalApproved || sup.technicalApproved || sup.homologationStatus === 'HOMOLOGADO');
+                      return (
+                        <label key={sup.id} className="flex items-center justify-between gap-2 p-2 rounded-lg bg-[#262B38] cursor-pointer">
+                          <span className="flex items-center gap-2 truncate">
+                            <input
+                              type="checkbox"
+                              checked={newInvitedIds.includes(sup.id)}
+                              onChange={() => toggleInvitedSupplier(sup.id)}
+                              className="cursor-pointer"
+                            />
+                            <span className="truncate">{sup.name}</span>
+                          </span>
+                          <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded shrink-0 ${isHomol ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'}`}>
+                            {isHomol ? 'Homologado' : 'No Homol.'}
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
-            <div className="flex justify-end gap-2 pt-2">
+
+            <div className="flex flex-wrap justify-end gap-2 pt-3 border-t border-[#262B38]">
               <button
                 type="button"
                 onClick={() => setShowCreateModal(false)}
@@ -394,13 +609,21 @@ export const ProcurementQuotesTab: React.FC<Props> = ({ onOpenComparator }) => {
                 Cancelar
               </button>
               <button
-                type="submit"
-                className="px-4 py-2 rounded-xl bg-[#0284C7] hover:bg-[#0284C7]/90 text-white font-bold cursor-pointer"
+                type="button"
+                onClick={() => void saveLicitacion(false)}
+                className="px-4 py-2 rounded-xl bg-[#262B38] hover:bg-[#323846] text-[#38BDF8] font-bold cursor-pointer"
               >
                 Guardar Licitación
               </button>
+              <button
+                type="button"
+                onClick={() => void saveLicitacion(true)}
+                className="px-4 py-2 rounded-xl bg-[#0284C7] hover:bg-[#0284C7]/90 text-white font-bold cursor-pointer"
+              >
+                Guardar y Abrir Comparador
+              </button>
             </div>
-          </form>
+          </div>
         </div>
       )}
     </div>
