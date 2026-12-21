@@ -419,8 +419,8 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
                   <label className="font-bold text-[#94A3B8] mb-1 flex items-center text-xs">Proveedor</label>
                   <CreatableSelect
                     options={useErp().partners
-                      .filter((p) => (p.type === 'supplier' || p.type === 'both') && (p as any).status !== 'inactive')
-                      .map((p) => p.name)}
+                      .filter((p: any) => !p.isDeleted && (p.type === 'proveedor' || p.type === 'supplier' || p.type === 'both' || p.type === 'ambos' || p.role === 'proveedor' || p.isSupplier !== false))
+                      .map((p: any) => ({ value: p.name, label: `${p.name}${p.taxId ? ` (${p.taxId})` : ''}` }))}
                     value={(prodForm as any).supplierName || ''}
                     onChange={(val) => setProdForm({ ...(prodForm as any), supplierName: val })}
                     placeholder="Seleccionar o buscar proveedor..."
