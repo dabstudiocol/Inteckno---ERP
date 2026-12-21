@@ -17,7 +17,7 @@ import {
   Printer,
 } from 'lucide-react';
 import { useErp } from '../../../core/storage/erpStore';
-import { subscribeGranularCollection, saveGranularRecord } from '../../../core/services/bloqueB2Repositories';
+import { subscribeGranularCollection, saveGranularRecord, uploadInventoryDocument } from '../../../core/services/bloqueB2Repositories';
 import { COLECCIONES_V3 } from '../../../core/services/spanishSchemaV3';
 import { isSupplierHomologated } from '../../../core/services/complianceGateService';
 import { formatCOP } from '../../../core/services/trmService';
@@ -41,6 +41,7 @@ export interface WorkOrderBomItem {
   availableStock: number;
   unitCostCOP: number;
   requireMillTest?: boolean;
+  millTestUrl?: string;
 }
 
 export interface WorkOrderRouteTask {
@@ -112,6 +113,7 @@ export const WorkOrdersTab: React.FC = () => {
   const [projectFilter, setProjectFilter] = useState('all');
   const [typeFilter, setTypeFilter] = useState<'all' | 'interna' | 'externa'>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | WorkOrderStatus>('all');
+  const [onlyRiskFilter, setOnlyRiskFilter] = useState(false);
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [selectedOt, setSelectedOt] = useState<WorkOrderRecord | null>(null);
@@ -189,13 +191,14 @@ export const WorkOrdersTab: React.FC = () => {
       if (projectFilter !== 'all' && ot.projectCode !== projectFilter) return false;
       if (typeFilter !== 'all' && ot.type !== typeFilter) return false;
       if (statusFilter !== 'all' && ot.status !== statusFilter) return false;
+      if (onlyRiskFilter && !isSlaRisk(ot)) return false;
       if (search.trim()) {
         const q = search.toLowerCase();
         if (!ot.code.toLowerCase().includes(q) && !ot.scope.toLowerCase().includes(q)) return false;
       }
       return true;
     });
-  }, [workOrders, projectFilter, typeFilter, statusFilter, search]);
+  }, [workOrders, projectFilter, typeFilter, statusFilter, onlyRiskFilter, search]);
 
   const kpis = useMemo(() => {
     const active = workOrders.filter((o) => o.status !== 'cerrada').length;
@@ -384,6 +387,14 @@ export const WorkOrdersTab: React.FC = () => {
         return;
       }
     }
+    if (nextStatus === 'cerrada') {
+      const missingCert = ot.bomItems.some((b) => b.requireMillTest && !b.millTestUrl);
+      if (missingCert) {
+        notify('urgent', 'Candado de Calidad Activo', 'Adjunta el Certificado Mill Test / EN 12927 en los ítems requeridos antes de cerrar la OT.');
+        setDetailTab('bom');
+        return;
+      }
+    }
     const updated = JSON.parse(JSON.stringify({ ...ot, status: nextStatus }));
     await saveGranularRecord(COLECCIONES_V3.ordenesTrabajo, updated, currentUser?.id || 'sistema', 'ACTUALIZAR_ESTADO_OT');
     if (selectedOt?.id === ot.id) setSelectedOt(updated);
@@ -419,22 +430,29 @@ export const WorkOrdersTab: React.FC = () => {
 
   return (
     <div className="space-y-4">
-      {/* 5 KPIs Reales */}
+      {/* 5 KPIs Clicables */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
         {[
-          { label: 'OTs Activas', value: kpis.active, icon: <Wrench size={15} className="text-sky-400" /> },
-          { label: 'En Ejecución', value: kpis.inExec, icon: <Clock size={15} className="text-indigo-400" /> },
-          { label: 'En Espera Material', value: kpis.waitingMat, icon: <AlertTriangle size={15} className="text-amber-400" /> },
-          { label: 'Completadas / Cerradas', value: kpis.closed, icon: <CheckCircle2 size={15} className="text-emerald-400" /> },
-          { label: 'OTs Vencidas / En Riesgo', value: kpis.atRisk, icon: <AlertTriangle size={15} className="text-rose-400" /> },
+          { label: 'OTs Activas', value: kpis.active, icon: <Wrench size={15} className="text-sky-400" />, active: statusFilter === 'all' && !onlyRiskFilter, onClick: () => { setStatusFilter('all'); setOnlyRiskFilter(false); } },
+          { label: 'En Ejecución', value: kpis.inExec, icon: <Clock size={15} className="text-indigo-400" />, active: statusFilter === 'en_ejecucion' && !onlyRiskFilter, onClick: () => { setOnlyRiskFilter(false); setStatusFilter(statusFilter === 'en_ejecucion' ? 'all' : 'en_ejecucion'); } },
+          { label: 'En Espera Material / Compras', value: kpis.waitingMat, icon: <AlertTriangle size={15} className="text-amber-400" />, active: statusFilter === 'planificada_compras' && !onlyRiskFilter, onClick: () => { setOnlyRiskFilter(false); setStatusFilter(statusFilter === 'planificada_compras' ? 'all' : 'planificada_compras'); } },
+          { label: 'Completadas / Cerradas', value: kpis.closed, icon: <CheckCircle2 size={15} className="text-emerald-400" />, active: statusFilter === 'cerrada' && !onlyRiskFilter, onClick: () => { setOnlyRiskFilter(false); setStatusFilter(statusFilter === 'cerrada' ? 'all' : 'cerrada'); } },
+          { label: 'OTs Vencidas / En Riesgo', value: kpis.atRisk, icon: <AlertTriangle size={15} className="text-rose-400" />, active: onlyRiskFilter, onClick: () => { setStatusFilter('all'); setOnlyRiskFilter((v) => !v); } },
         ].map((k) => (
-          <div key={k.label} className="bg-[#111827] border border-white/[0.08] rounded-2xl p-3.5">
+          <button
+            key={k.label}
+            type="button"
+            onClick={k.onClick}
+            className={`text-left bg-[#111827] border rounded-2xl p-3.5 cursor-pointer transition-all ${
+              k.active ? 'border-sky-400/60 ring-1 ring-sky-400/30' : 'border-white/[0.08] hover:border-white/20'
+            }`}
+          >
             <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400">
               <span>{k.label}</span>
               {k.icon}
             </div>
             <div className="text-xl font-black text-white font-mono mt-1">{k.value}</div>
-          </div>
+          </button>
         ))}
       </div>
 
@@ -803,11 +821,45 @@ export const WorkOrdersTab: React.FC = () => {
                     selectedOt.bomItems.map((b, i) => {
                       const ok = b.availableStock >= b.requiredQty;
                       return (
-                        <div key={i} className="flex items-center justify-between p-2.5 rounded-xl bg-[#0B0F19]">
-                          <span>{b.sku} — {b.name} ({b.requiredQty} {b.unit}) {b.requireMillTest ? '• [Mill Test]' : ''}</span>
-                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${ok ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}`}>
-                            {ok ? `En Stock (${b.availableStock})` : `Faltan ${b.requiredQty - b.availableStock}`}
-                          </span>
+                        <div key={i} className="p-2.5 rounded-xl bg-[#0B0F19] space-y-2">
+                          <div className="flex items-center justify-between">
+                            <span>{b.sku} — {b.name} ({b.requiredQty} {b.unit}) {b.requireMillTest ? '• [Requiere Mill Test]' : ''}</span>
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${ok ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}`}>
+                              {ok ? `En Stock (${b.availableStock})` : `Faltan ${b.requiredQty - b.availableStock}`}
+                            </span>
+                          </div>
+                          {b.requireMillTest && (
+                            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-white/5 text-[11px]">
+                              <label className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-slate-200 font-bold cursor-pointer">
+                                {b.millTestUrl ? 'Reemplazar Certificado PDF' : 'Subir Certificado Mill Test (PDF)'}
+                                <input
+                                  type="file"
+                                  accept="application/pdf"
+                                  className="hidden"
+                                  onChange={async (e) => {
+                                    const file = e.target.files?.[0];
+                                    e.target.value = '';
+                                    if (!file) return;
+                                    const res = await uploadInventoryDocument('certificados_oc', file);
+                                    if (res?.urlArchivo) {
+                                      const nextBom = selectedOt.bomItems.map((it, idx) => idx === i ? { ...it, millTestUrl: res.urlArchivo } : it);
+                                      const updated = JSON.parse(JSON.stringify({ ...selectedOt, bomItems: nextBom }));
+                                      await saveGranularRecord(COLECCIONES_V3.ordenesTrabajo, updated, currentUser?.id || 'sistema', 'CERTIFICADO_OT');
+                                      setSelectedOt(updated);
+                                      notify('success', 'Certificado Adjuntado', `Certificado cargado para ${b.name}.`);
+                                    }
+                                  }}
+                                />
+                              </label>
+                              {b.millTestUrl ? (
+                                <a href={b.millTestUrl} target="_blank" rel="noreferrer" className="text-sky-400 hover:underline font-bold">
+                                  ✓ Ver Certificado
+                                </a>
+                              ) : (
+                                <span className="text-amber-300 font-bold">Pendiente para cerrar OT</span>
+                              )}
+                            </div>
+                          )}
                         </div>
                       );
                     })
