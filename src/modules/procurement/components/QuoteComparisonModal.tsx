@@ -394,40 +394,40 @@ export const QuoteComparisonModal: React.FC<Props> = ({
           </div>
         </div>
 
+        {/* Barra fija de Pesos de Ponderación y Botón Agregar Oferta */}
+        <div className="px-4 py-2.5 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 text-[11px]">
+            <span className="font-bold text-slate-700">Pesos de Ponderación (TRM Oficial: {formatCOP(activeTrm)}):</span>
+            <label className="flex items-center gap-1">Precio % <input type="number" min={0} max={100} value={weightPrice} onChange={(e) => setWeightPrice(Number(e.target.value) || 0)} className="w-12 px-1 py-0.5 rounded border border-slate-300 bg-white text-center font-mono" /></label>
+            <label className="flex items-center gap-1">Entrega % <input type="number" min={0} max={100} value={weightDelivery} onChange={(e) => setWeightDelivery(Number(e.target.value) || 0)} className="w-12 px-1 py-0.5 rounded border border-slate-300 bg-white text-center font-mono" /></label>
+            <label className="flex items-center gap-1">Pago % <input type="number" min={0} max={100} value={weightPayment} onChange={(e) => setWeightPayment(Number(e.target.value) || 0)} className="w-12 px-1 py-0.5 rounded border border-slate-300 bg-white text-center font-mono" /></label>
+            <label className="flex items-center gap-1">Calif. % <input type="number" min={0} max={100} value={weightRating} onChange={(e) => setWeightRating(Number(e.target.value) || 0)} className="w-12 px-1 py-0.5 rounded border border-slate-300 bg-white text-center font-mono" /></label>
+            {(() => {
+              const totalWeight = Number(weightPrice) + Number(weightDelivery) + Number(weightPayment) + Number(weightRating);
+              return (
+                <span
+                  className={`px-2 py-0.5 rounded-full font-mono font-bold text-[10px] ${
+                    totalWeight === 100
+                      ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                      : 'bg-rose-100 text-rose-800 border border-rose-200'
+                  }`}
+                >
+                  Total: {totalWeight}%
+                </span>
+              );
+            })()}
+          </div>
+          <button
+            type="button"
+            onClick={handleAddCandidate}
+            className="px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-[#00668F] font-bold text-xs flex items-center gap-1.5 border border-sky-200 cursor-pointer shrink-0"
+          >
+            <Plus size={13} /> Agregar Oferta de Proveedor
+          </button>
+        </div>
+
         {/* CUERPO DEL CUADRO COMPARATIVO */}
         <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 pb-8 space-y-4">
-          <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-3 text-[11px]">
-            <div className="font-bold text-slate-700">Pesos de Ponderación (TRM Oficial: {formatCOP(activeTrm)}):</div>
-            <div className="flex flex-wrap items-center gap-2">
-              <label className="flex items-center gap-1">Precio % <input type="number" min={0} max={100} value={weightPrice} onChange={(e) => setWeightPrice(Number(e.target.value) || 0)} className="w-12 px-1 py-0.5 rounded border border-slate-300 bg-white text-center font-mono" /></label>
-              <label className="flex items-center gap-1">Entrega % <input type="number" min={0} max={100} value={weightDelivery} onChange={(e) => setWeightDelivery(Number(e.target.value) || 0)} className="w-12 px-1 py-0.5 rounded border border-slate-300 bg-white text-center font-mono" /></label>
-              <label className="flex items-center gap-1">Pago % <input type="number" min={0} max={100} value={weightPayment} onChange={(e) => setWeightPayment(Number(e.target.value) || 0)} className="w-12 px-1 py-0.5 rounded border border-slate-300 bg-white text-center font-mono" /></label>
-              <label className="flex items-center gap-1">Calif. % <input type="number" min={0} max={100} value={weightRating} onChange={(e) => setWeightRating(Number(e.target.value) || 0)} className="w-12 px-1 py-0.5 rounded border border-slate-300 bg-white text-center font-mono" /></label>
-              {(() => {
-                const totalWeight = Number(weightPrice) + Number(weightDelivery) + Number(weightPayment) + Number(weightRating);
-                return (
-                  <span
-                    className={`px-2 py-0.5 rounded-full font-mono font-bold text-[10px] ${
-                      totalWeight === 100
-                        ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                        : 'bg-rose-100 text-rose-800 border border-rose-200'
-                    }`}
-                  >
-                    Total: {totalWeight}%
-                  </span>
-                );
-              })()}
-            </div>
-          </div>
-          <div className="flex justify-end">
-            <button
-              type="button"
-              onClick={handleAddCandidate}
-              className="px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-[#00668F] font-bold text-xs flex items-center gap-1.5 border border-sky-200 cursor-pointer"
-            >
-              <Plus size={13} /> Agregar Oferta de Proveedor
-            </button>
-          </div>
           {candidates.length === 0 ? (
             <div className="p-8 text-center text-slate-500 text-xs bg-slate-50 rounded-2xl border border-dashed border-slate-200">
               No hay cotizaciones cargadas. Haz clic en <strong>"Agregar Oferta de Proveedor"</strong> para iniciar la evaluación comparativa.
