@@ -118,12 +118,14 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
   const [amountMode, setAmountMode] = useState<AmountMode>('gross');
   const [supplierFilter, setSupplierFilter] = useState<string>('all');
   const [deliveryFilter, setDeliveryFilter] = useState<string>('all');
-  const [drillFilter, setDrillFilter] = useState<{ type: 'dest' | 'supplier'; value: string } | null>(null);
+  const [drillFilter, setDrillFilter] = useState<{ type: 'dest' | 'supplier' | 'date'; value: string } | null>(null);
   const [expandedPoId, setExpandedPoId] = useState<string | null>(null);
+  const [expandedSupplierName, setExpandedSupplierName] = useState<string | null>(null);
   const [hoveredSplineIdx, setHoveredSplineIdx] = useState<number | null>(null);
   const [hiddenDests, setHiddenDests] = useState<string[]>([]);
   const [hoveredDestIdx, setHoveredDestIdx] = useState<number | null>(null);
   const [hoveredSupIdx, setHoveredSupIdx] = useState<number | null>(null);
+  const [hoveredBudgetIdx, setHoveredBudgetIdx] = useState<number | null>(null);
   const [showCommittedSeries, setShowCommittedSeries] = useState(true);
   const [showCausedSeries, setShowCausedSeries] = useState(true);
 
@@ -187,11 +189,11 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
 
   const filteredOrders = useMemo(() => {
     if (!drillFilter) return baseOrders;
-    return baseOrders.filter((po) =>
-      drillFilter.type === 'dest'
-        ? getDestinationLabel(po) === drillFilter.value
-        : po.supplierName === drillFilter.value
-    );
+    return baseOrders.filter((po) => {
+      if (drillFilter.type === 'dest') return getDestinationLabel(po) === drillFilter.value;
+      if (drillFilter.type === 'supplier') return po.supplierName === drillFilter.value;
+      return (po.date || '').startsWith(drillFilter.value);
+    });
   }, [baseOrders, drillFilter]);
 
   const kpis = useMemo(() => {
@@ -318,41 +320,42 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
   }, [baseOrders, amountMode, todayIso]);
 
   const timeSeries = useMemo(() => {
-    const monthMap = new Map<string, { amount: number; caused: number }>();
+    const monthMap = new Map<string, { amount: number; caused: number; orders: string[] }>();
     baseOrders.forEach((po) => {
       const key = (po.date || '').slice(0, 7);
       if (!key) return;
       const val = getValue(po);
       const pct = getPoDeliveryPct(po);
-      const cur = monthMap.get(key) || { amount: 0, caused: 0 };
+      const cur = monthMap.get(key) || { amount: 0, caused: 0, orders: [] };
       cur.amount += val;
       cur.caused += Math.round(val * (pct / 100));
+      if (po.orderNumber) cur.orders.push(po.orderNumber);
       monthMap.set(key, cur);
     });
     if (monthMap.size >= 2) {
       return Array.from(monthMap.entries())
         .sort((a, b) => a[0].localeCompare(b[0]))
-        .map(([label, v]) => ({ label, amount: v.amount, caused: v.caused }));
+        .map(([label, v]) => ({ label, amount: v.amount, caused: v.caused, orders: v.orders }));
     }
-    // Ventana mínima de 7 días para evitar un bloque gigante cuando hay 1 sola orden
-    const dayMap = new Map<string, { amount: number; caused: number }>();
+    const dayMap = new Map<string, { amount: number; caused: number; orders: string[] }>();
     for (let i = 6; i >= 0; i--) {
       const d = new Date(now.getTime() - i * 86400000).toISOString().split('T')[0];
-      dayMap.set(d, { amount: 0, caused: 0 });
+      dayMap.set(d, { amount: 0, caused: 0, orders: [] });
     }
     baseOrders.forEach((po) => {
       const key = (po.date || '').slice(0, 10);
       if (!key) return;
       const val = getValue(po);
       const pct = getPoDeliveryPct(po);
-      const cur = dayMap.get(key) || { amount: 0, caused: 0 };
+      const cur = dayMap.get(key) || { amount: 0, caused: 0, orders: [] };
       cur.amount += val;
       cur.caused += Math.round(val * (pct / 100));
+      if (po.orderNumber) cur.orders.push(po.orderNumber);
       dayMap.set(key, cur);
     });
     return Array.from(dayMap.entries())
       .sort((a, b) => a[0].localeCompare(b[0]))
-      .map(([label, v]) => ({ label, amount: v.amount, caused: v.caused }));
+      .map(([label, v]) => ({ label, amount: v.amount, caused: v.caused, orders: v.orders }));
   }, [baseOrders, amountMode]);
 
   const budgetRows = useMemo(() => {
@@ -703,7 +706,7 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
           {/* Bento Grid 2x2 simétrico */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {/* Tarjeta 1: Gasto por Destino (Dona Centrada con Callouts SVG) */}
-            <div className="bg-[#111827] border border-white/[0.08] rounded-2xl p-4 flex flex-col justify-between">
+            <div className="bg-[#111827] border border-white/[0.08] rounded-2xl p-4 flex flex-col justify-between relative overflow-visible">
               <h4 className="text-xs font-bold text-white uppercase tracking-wider mb-2">Gasto por Destino (clic para filtrar)</h4>
               {byDestination.length === 0 ? (
                 <div className="text-xs text-slate-500 py-12 text-center">Sin órdenes en el periodo.</div>
@@ -717,8 +720,19 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
                 const circ = 2 * Math.PI * r;
                 let accAngle = -Math.PI / 2;
                 let accPct = 0;
+                const hoveredDest = hoveredDestIdx !== null ? visibleDests[hoveredDestIdx] : null;
                 return (
-                  <div className="flex items-center justify-center">
+                  <div className="flex items-center justify-center relative">
+                    {hoveredDest && (
+                      <div className="absolute -top-2 right-0 z-30 w-52 p-2.5 rounded-xl bg-[#0F172A] border border-cyan-400/40 shadow-2xl text-[10px] pointer-events-none">
+                        <div className="font-bold text-white truncate">{hoveredDest.label}</div>
+                        <div className="text-cyan-300 font-mono">{formatCOP(hoveredDest.amount)}</div>
+                        <div className="text-slate-400 font-mono">≈ {formatUSD(trm > 0 ? hoveredDest.amount / trm : 0)} USD</div>
+                        <div className="text-slate-300 mt-0.5">
+                          {visibleTotal > 0 ? Math.round((hoveredDest.amount / visibleTotal) * 100) : 0}% del total • {hoveredDest.count} OC
+                        </div>
+                      </div>
+                    )}
                     <svg viewBox="0 0 340 210" className="w-full max-w-[360px] h-52 overflow-visible">
                       <circle cx={cx} cy={cy} r={r} fill="none" stroke="#1E293B" strokeWidth="20" />
                       {visibleDests.map((d, i) => {
@@ -784,11 +798,14 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
                           </g>
                         );
                       })}
-                      <text x={cx} y={cy - 4} textAnchor="middle" className="fill-slate-400 text-[9px] font-bold uppercase">
-                        TOTAL
+                      <text x={cx} y={cy - 4} textAnchor="middle" className="fill-slate-400 text-[8.5px] font-bold uppercase">
+                        {hoveredDest ? hoveredDest.label : 'TOTAL'}
                       </text>
                       <text x={cx} y={cy + 12} textAnchor="middle" className="fill-white text-[12px] font-black font-mono">
-                        {visibleTotal >= 1_000_000 ? `$ ${(visibleTotal / 1_000_000).toFixed(1)}M` : formatCOP(visibleTotal)}
+                        {(() => {
+                          const amt = hoveredDest ? hoveredDest.amount : visibleTotal;
+                          return amt >= 1_000_000 ? `$ ${(amt / 1_000_000).toFixed(1)}M` : formatCOP(amt);
+                        })()}
                       </text>
                     </svg>
                   </div>
@@ -797,12 +814,12 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
             </div>
 
             {/* Tarjeta 2: Ranking de Proveedores (Tabla Visual Compacta) */}
-            <div className="bg-[#111827] border border-white/[0.08] rounded-2xl p-4 flex flex-col">
-              <h4 className="text-xs font-bold text-white uppercase tracking-wider mb-3">Ranking de Proveedores (clic para filtrar)</h4>
+            <div className="bg-[#111827] border border-white/[0.08] rounded-2xl p-4 flex flex-col relative overflow-visible">
+              <h4 className="text-xs font-bold text-white uppercase tracking-wider mb-3">Ranking de Proveedores (clic para ver órdenes)</h4>
               {bySupplier.length === 0 ? (
                 <div className="text-xs text-slate-500 py-12 text-center">Sin proveedores en el periodo.</div>
               ) : (
-                <div className="overflow-x-auto">
+                <div className="overflow-visible">
                   <table className="w-full text-xs text-left">
                     <thead>
                       <tr className="text-[10px] uppercase text-slate-400 border-b border-white/[0.06]">
@@ -817,27 +834,72 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
                       {bySupplier.slice(0, 5).map((s, idx) => {
                         const pct = kpis.total > 0 ? Math.round((s.amount / kpis.total) * 100) : 0;
                         const otif = s.received + s.overdue > 0 ? `${Math.round((s.onTime / (s.received + s.overdue)) * 100)}%` : 'N/D';
-                        const active = drillFilter?.type === 'supplier' && drillFilter.value === s.name;
+                        const isExpanded = expandedSupplierName === s.name;
+                        const supOrders = baseOrders.filter((o) => o.supplierName === s.name);
+                        const partner = partners.find((pt) => pt.name === s.name);
+                        const isHomol = isSupplierHomologated(partner);
+                        const leadAvg = s.leadTimeCount > 0 ? `${Math.round(s.leadTimeSum / s.leadTimeCount)} d` : s.openDaysMax > 0 ? `En curso (${s.openDaysMax} d)` : 'N/D';
                         return (
-                          <tr
-                            key={s.name}
-                            onClick={() => setDrillFilter(active ? null : { type: 'supplier', value: s.name })}
-                            className={`cursor-pointer transition-colors ${active ? 'bg-sky-500/15' : 'hover:bg-white/[0.03]'}`}
-                          >
-                            <td className="py-2 pr-2 font-mono text-slate-400">{idx + 1}</td>
-                            <td className="py-2 pr-2 font-bold text-slate-200 truncate max-w-[140px]">{s.name}</td>
-                            <td className="py-2 pr-2">
-                              <div className="w-20 h-2 bg-[#1E293B] rounded-full overflow-hidden">
-                                <div className="h-full bg-[#0EA5E9] rounded-full" style={{ width: `${Math.max(5, pct)}%` }} />
-                              </div>
-                            </td>
-                            <td className="py-2 pr-2 text-right font-mono tabular-nums font-bold text-white">{formatCOP(s.amount)}</td>
-                            <td className="py-2 text-center">
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[#1E293B] text-cyan-300">
-                                {otif}
-                              </span>
-                            </td>
-                          </tr>
+                          <React.Fragment key={s.name}>
+                            <tr
+                              onMouseEnter={() => setHoveredSupIdx(idx)}
+                              onMouseLeave={() => setHoveredSupIdx(null)}
+                              onClick={() => setExpandedSupplierName(isExpanded ? null : s.name)}
+                              className={`cursor-pointer transition-colors ${isExpanded ? 'bg-sky-500/15' : 'hover:bg-white/[0.03]'}`}
+                            >
+                              <td className="py-2 pr-2 font-mono text-slate-400">{idx + 1}</td>
+                              <td className="py-2 pr-2 font-bold text-slate-200 truncate max-w-[140px]">{s.name}</td>
+                              <td className="py-2 pr-2 relative">
+                                <div className="w-20 h-2 bg-[#1E293B] rounded-full overflow-hidden">
+                                  <div className="h-full bg-[#0EA5E9] rounded-full" style={{ width: `${Math.max(5, pct)}%` }} />
+                                </div>
+                                {hoveredSupIdx === idx && (
+                                  <div className="absolute -top-7 left-0 z-30 px-2 py-0.5 rounded bg-[#0F172A] border border-cyan-400/40 text-[10px] font-mono text-cyan-200 whitespace-nowrap pointer-events-none">
+                                    Concentración: {pct}%
+                                  </div>
+                                )}
+                              </td>
+                              <td className="py-2 pr-2 text-right font-mono tabular-nums font-bold text-white">{formatCOP(s.amount)}</td>
+                              <td className="py-2 text-center">
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[#1E293B] text-cyan-300">
+                                  {otif}
+                                </span>
+                              </td>
+                            </tr>
+                            {isExpanded && (
+                              <tr className="bg-[#090D16] border-l-[3px] border-[#0EA5E9]">
+                                <td colSpan={5} className="p-2.5 space-y-2 text-[11px]">
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <div className="flex items-center gap-2">
+                                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${isHomol ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'}`}>
+                                        {isHomol ? 'Homologado' : 'No Homologado'}
+                                      </span>
+                                      <span className="text-slate-400 font-mono">Lead Time: {leadAvg}</span>
+                                    </div>
+                                    <button
+                                      type="button"
+                                      onClick={() => setDrillFilter(drillFilter?.type === 'supplier' && drillFilter.value === s.name ? null : { type: 'supplier', value: s.name })}
+                                      className="px-2 py-0.5 rounded bg-sky-600 hover:bg-sky-500 text-white text-[10px] font-bold cursor-pointer"
+                                    >
+                                      Filtrar Tablero
+                                    </button>
+                                  </div>
+                                  <div className="flex flex-wrap gap-1.5">
+                                    {supOrders.map((o) => (
+                                      <button
+                                        key={o.id}
+                                        type="button"
+                                        onClick={() => onSelectPo?.(o)}
+                                        className="px-2 py-0.5 rounded bg-[#1E293B] hover:bg-sky-500/20 text-sky-300 font-mono text-[10px] cursor-pointer"
+                                      >
+                                        {o.orderNumber} ({formatCOP(getValue(o))})
+                                      </button>
+                                    ))}
+                                  </div>
+                                </td>
+                              </tr>
+                            )}
+                          </React.Fragment>
                         );
                       })}
                     </tbody>
@@ -846,14 +908,14 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
               )}
             </div>
 
-            {/* Tarjeta 3: Evolución Acumulada del Gasto (Curva Suavizada) */}
-            <div className="bg-[#111827] border border-white/[0.08] rounded-2xl p-4 flex flex-col justify-between relative">
+            {/* Tarjeta 3: Evolución Acumulada del Gasto (Crosshair + Tooltip) */}
+            <div className="bg-[#111827] border border-white/[0.08] rounded-2xl p-4 flex flex-col justify-between relative overflow-visible">
               <h4 className="text-xs font-bold text-white uppercase tracking-wider mb-3">Evolución Acumulada del Gasto</h4>
               {(() => {
                 let running = 0;
                 const cumSeries = timeSeries.map((t) => {
                   running += t.amount;
-                  return { label: t.label, amount: running };
+                  return { label: t.label, dayAmount: t.amount, orders: t.orders, amount: running };
                 });
                 const rawMax = Math.max(...cumSeries.map((t) => t.amount), 1);
                 const maxVal = Math.max(Math.round(rawMax * 1.2), 1);
@@ -874,9 +936,19 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
                 }
                 const area = `${spline} L${pts[pts.length - 1].x},${h} L${pts[0].x},${h} Z`;
                 const peak = pts[pts.length - 1];
+                const hovered = hoveredSplineIdx !== null ? pts[hoveredSplineIdx] : null;
                 return (
                   <div className="flex-1 flex flex-col justify-end relative">
-                    {peak && (
+                    {hovered ? (
+                      <div className="absolute -top-2 right-0 z-30 p-2 rounded-xl bg-[#0F172A] border border-cyan-400/40 shadow-2xl text-[10px] font-mono pointer-events-none">
+                        <div className="font-bold text-white">{hovered.label}</div>
+                        <div className="text-cyan-300">Acumulado: {formatCOP(hovered.amount)}</div>
+                        <div className="text-emerald-300">Del día: {formatCOP(hovered.dayAmount)}</div>
+                        {hovered.orders.length > 0 && (
+                          <div className="text-slate-400 mt-0.5">{hovered.orders.join(', ')}</div>
+                        )}
+                      </div>
+                    ) : peak && (
                       <div className="self-end mb-1 px-2 py-0.5 rounded-full bg-[#0F172A] border border-cyan-400/40 text-[10px] font-mono text-cyan-300 font-bold">
                         Acumulado: {formatCOP(peak.amount)}
                       </div>
@@ -899,8 +971,23 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
                         <line x1="0" y1={h * 0.75} x2={w} y2={h * 0.75} stroke="rgba(255,255,255,0.05)" />
                         <path d={area} fill="url(#procCumGrad)" />
                         <path d={spline} fill="none" stroke="#0EA5E9" strokeWidth="2.5" strokeLinecap="round" />
+                        {hovered && (
+                          <line x1={hovered.x} y1={0} x2={hovered.x} y2={h} stroke="#0EA5E9" strokeWidth="1" strokeDasharray="3 3" />
+                        )}
                         {pts.map((p, i) => (
-                          <circle key={i} cx={p.x} cy={p.y} r={i === pts.length - 1 ? 5 : 3} fill="#0EA5E9" stroke="#0F172A" strokeWidth="1.5" />
+                          <circle
+                            key={i}
+                            cx={p.x}
+                            cy={p.y}
+                            r={hoveredSplineIdx === i ? 6 : i === pts.length - 1 ? 4.5 : 3.5}
+                            fill="#0EA5E9"
+                            stroke="#0F172A"
+                            strokeWidth="1.5"
+                            className="cursor-pointer transition-all"
+                            onMouseEnter={() => setHoveredSplineIdx(i)}
+                            onMouseLeave={() => setHoveredSplineIdx(null)}
+                            onClick={() => setDrillFilter(drillFilter?.type === 'date' && drillFilter.value === p.label ? null : { type: 'date', value: p.label })}
+                          />
                         ))}
                       </svg>
                     </div>
@@ -914,20 +1001,36 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
             </div>
 
             {/* Tarjeta 4: Ejecución Presupuestal por Destino (Barras Verticales con Pista) */}
-            <div className="bg-[#111827] border border-white/[0.08] rounded-2xl p-4 flex flex-col justify-between">
+            <div className="bg-[#111827] border border-white/[0.08] rounded-2xl p-4 flex flex-col justify-between relative overflow-visible">
               <h4 className="text-xs font-bold text-white uppercase tracking-wider mb-3">Ejecución Presupuestal por Destino</h4>
               {budgetRows.length === 0 ? (
                 <div className="text-xs text-slate-500 py-12 text-center">Sin centros de costos configurados.</div>
               ) : (
                 <div className="flex items-end justify-around gap-3 h-44 pt-4">
-                  {budgetRows.slice(0, 6).map((b) => {
+                  {budgetRows.slice(0, 6).map((b, idx) => {
                     const pct = Math.min(100, Math.max(0, b.execPct));
                     const colorClass = b.execPct > 95 ? 'bg-[#EF4444]' : b.execPct >= 80 ? 'bg-[#F59E0B]' : 'bg-[#0EA5E9]';
                     const textClass = b.execPct > 95 ? 'text-rose-400' : b.execPct >= 80 ? 'text-amber-400' : 'text-cyan-300';
+                    const active = drillFilter?.type === 'dest' && drillFilter.value === b.code;
                     return (
-                      <div key={b.code} className="flex flex-col items-center gap-1.5 flex-1 max-w-[68px] h-full justify-end">
+                      <div
+                        key={b.code}
+                        onMouseEnter={() => setHoveredBudgetIdx(idx)}
+                        onMouseLeave={() => setHoveredBudgetIdx(null)}
+                        onClick={() => setDrillFilter(active ? null : { type: 'dest', value: b.code })}
+                        className="relative flex flex-col items-center gap-1.5 flex-1 max-w-[68px] h-full justify-end cursor-pointer"
+                      >
+                        {hoveredBudgetIdx === idx && (
+                          <div className="absolute -top-20 left-1/2 -translate-x-1/2 z-30 w-48 p-2 rounded-xl bg-[#0F172A] border border-cyan-400/40 shadow-2xl text-[10px] font-mono pointer-events-none">
+                            <div className="font-bold text-white truncate">{b.code}</div>
+                            <div className="text-slate-300">Presup: {formatCOP(b.budget)}</div>
+                            <div className="text-sky-300">Comprom: {formatCOP(b.committed)}</div>
+                            <div className="text-emerald-300">Causado EA: {formatCOP(b.causedEA)}</div>
+                            <div className="text-cyan-200 font-bold">Disp: {formatCOP(b.available)}</div>
+                          </div>
+                        )}
                         <span className={`text-[10px] font-mono font-bold ${textClass}`}>{b.execPct}%</span>
-                        <div className="w-8 flex-1 bg-[#1E293B] rounded-t-lg overflow-hidden flex items-end">
+                        <div className={`w-8 flex-1 bg-[#1E293B] rounded-t-lg overflow-hidden flex items-end ${active ? 'ring-2 ring-cyan-400' : ''}`}>
                           <div
                             className={`w-full rounded-t-lg transition-all ${colorClass}`}
                             style={{ height: `${Math.max(4, pct)}%` }}
