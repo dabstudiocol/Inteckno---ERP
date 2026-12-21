@@ -42,7 +42,8 @@ export const ProcurementPendingDeliveryTab: React.FC<Props> = ({
   initialPoId,
   onClearInitialPoId,
 }) => {
-  const { receivePurchaseOrderPartial } = useErp();
+  const { receivePurchaseOrderPartial, employees, users, currentUser } = useErp();
+  const [itemQuality, setItemQuality] = useState<Record<string, { status: 'Conforme' | 'No Conforme'; notes: string; photoUrl?: string }>>({});
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'in_transit' | 'delayed'>('all');
   const [receivingPo, setReceivingPo] = useState<PurchaseOrder | null>(null);
@@ -72,19 +73,22 @@ export const ProcurementPendingDeliveryTab: React.FC<Props> = ({
     setReceivedDateInput(new Date().toISOString().split('T')[0]);
     setReceivedWarehouse('BOD-MED-01');
     setGuideNumberInput(po.trackingNumber || '');
-    setCarrierNameInput(po.carrierName || '');
-    setReceivedByInput('');
+    setCarrierNameInput((po as any).carrierName || (po as any).carrier || (po as any).transportCompany || '');
+    setReceivedByInput(currentUser?.name || '');
     setQualityStatusInput('Conforme');
     setReceiptNotesInput('');
     setReceiptAttachmentName('');
     setReceiptAttachmentDataUrl('');
     const initialQtys: Record<string, number> = {};
+    const initialQuality: Record<string, { status: 'Conforme' | 'No Conforme'; notes: string; photoUrl?: string }> = {};
     (po.items || []).forEach((it) => {
       const ordered = it.orderedQty ?? it.qty ?? 0;
       const already = it.receivedQty ?? 0;
       initialQtys[it.sku] = Math.max(0, ordered - already);
+      initialQuality[it.sku] = { status: 'Conforme', notes: '' };
     });
     setReceiptQtys(initialQtys);
+    setItemQuality(initialQuality);
   };
 
   const handleReceiptAttachmentChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -441,6 +445,56 @@ export const ProcurementPendingDeliveryTab: React.FC<Props> = ({
                               className="w-20 px-2 py-1 bg-[#161920]   rounded-lg font-mono text-right font-bold text-[#F8FAFC] disabled:opacity-50"
                             />
                           </td>
+                          <td className="px-2 py-2">
+                            <div className="flex flex-col gap-1">
+                              <div className="flex items-center gap-1.5">
+                                <select
+                                  value={itemQuality[item.sku]?.status || 'Conforme'}
+                                  onChange={(e) => {
+                                    const st = e.target.value as 'Conforme' | 'No Conforme';
+                                    const next = { ...itemQuality, [item.sku]: { ...(itemQuality[item.sku] || { notes: '' }), status: st } };
+                                    setItemQuality(next);
+                                    const hasIssue = Object.values(next).some((q) => q.status === 'No Conforme');
+                                    setQualityStatusInput(hasIssue ? 'Con Novedad / Dañado' : 'Conforme');
+                                  }}
+                                  className={`px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#161920] border border-white/10 ${itemQuality[item.sku]?.status === 'No Conforme' ? 'text-rose-300' : 'text-emerald-300'}`}
+                                >
+                                  <option value="Conforme">Conforme</option>
+                                  <option value="No Conforme">No Conforme</option>
+                                </select>
+                                <label className="px-1.5 py-0.5 rounded bg-white/10 hover:bg-white/15 text-[10px] text-slate-200 font-bold cursor-pointer">
+                                  {itemQuality[item.sku]?.photoUrl ? 'Foto ✓' : 'Foto'}
+                                  <input
+                                    type="file"
+                                    accept="image/*,application/pdf"
+                                    className="hidden"
+                                    onChange={async (e) => {
+                                      const f = e.target.files?.[0];
+                                      e.target.value = '';
+                                      if (!f) return;
+                                      const res = await uploadInventoryDocument('remisiones_oc', f);
+                                      if (res?.urlArchivo) {
+                                        setItemQuality((prev) => ({
+                                          ...prev,
+                                          [item.sku]: { ...(prev[item.sku] || { status: 'Conforme', notes: '' }), photoUrl: res.urlArchivo },
+                                        }));
+                                      }
+                                    }}
+                                  />
+                                </label>
+                              </div>
+                              <input
+                                type="text"
+                                value={itemQuality[item.sku]?.notes || ''}
+                                onChange={(e) => setItemQuality((prev) => ({
+                                  ...prev,
+                                  [item.sku]: { ...(prev[item.sku] || { status: 'Conforme' }), notes: e.target.value },
+                                }))}
+                                placeholder="Obs. ítem..."
+                                className="w-full px-1.5 py-0.5 rounded bg-[#161920] border border-white/10 text-[10px] text-slate-200"
+                              />
+                            </div>
+                          </td>
                         </tr>
                       );
                     })}
@@ -516,14 +570,15 @@ export const ProcurementPendingDeliveryTab: React.FC<Props> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-[#94A3B8] mb-1">Responsable que Recibe *</label>
-                  <input
-                    type="text"
-                    required
+                  <CreatableSelect
+                    label="Responsable que Recibe *"
                     value={receivedByInput}
-                    onChange={(e) => setReceivedByInput(e.target.value)}
-                    placeholder="Nombre completo en almacén"
-                    className="w-full px-3 py-2 bg-[#161920]   rounded-xl text-xs font-semibold text-[#F8FAFC]"
+                    onChange={(val) => setReceivedByInput(val)}
+                    options={Array.from(new Set([
+                      ...(employees || []).map((e) => e.name),
+                      ...(users || []).map((u) => u.name),
+                    ].filter(Boolean)))}
+                    placeholder="Seleccionar colaborador de almacén..."
                   />
                 </div>
                 <div>
