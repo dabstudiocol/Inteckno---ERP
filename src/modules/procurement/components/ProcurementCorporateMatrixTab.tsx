@@ -1,24 +1,21 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   FileSpreadsheet,
   Download,
   Search,
-  Filter,
   Eye,
-  Calendar,
-  Building2,
-  DollarSign,
-  Package,
-  CheckCircle2,
-  Clock,
-  AlertTriangle,
+  List,
   Layers,
-  ArrowUpDown,
+  ShieldCheck,
 } from 'lucide-react';
 import { PurchaseOrder, Partner, Project } from '../../../types';
 import { LightTable } from '../../../components/ui/LightTable';
 import { formatCOP, formatUSD } from '../../../core/services/trmService';
 import { CreatableSelect } from '../../../components/common/CreatableSelect';
+import { useErp } from '../../../core/storage/erpStore';
+import { subscribeGranularCollection } from '../../../core/services/bloqueB2Repositories';
+import { COLECCIONES_V3 } from '../../../core/services/spanishSchemaV3';
+import type { ComparativeQuoteRecord } from './ProcurementQuotesTab';
 
 interface Props {
   purchaseOrders: PurchaseOrder[];
@@ -35,11 +32,49 @@ export const ProcurementCorporateMatrixTab: React.FC<Props> = ({
   currentTrm,
   onSelectPo,
 }) => {
+  const { navigateWithContext } = useErp();
+  const [viewMode, setViewMode] = useState<'po' | 'item'>('po');
+  const [onlyBlockedOrOverdue, setOnlyBlockedOrOverdue] = useState(false);
+  const [comparatives, setComparatives] = useState<ComparativeQuoteRecord[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedWeek, setSelectedWeek] = useState<string>('all');
   const [selectedProject, setSelectedProject] = useState<string>('all');
   const [selectedPaymentStatus, setSelectedPaymentStatus] = useState<string>('all');
   const [selectedDeliveryStatus, setSelectedDeliveryStatus] = useState<string>('all');
+
+  useEffect(() => {
+    return subscribeGranularCollection<ComparativeQuoteRecord>(
+      COLECCIONES_V3.cuadrosComparativos,
+      (rows) => setComparatives(rows.filter((r) => !r.isDeleted))
+    );
+  }, []);
+
+  const todayIso = new Date().toISOString().split('T')[0];
+
+  const getPoDeliveryProgress = (po: PurchaseOrder) => {
+    const items = po.items || [];
+    const totalOrdered = items.reduce((acc, it) => acc + (Number(it.orderedQty ?? it.qty) || 0), 0);
+    const totalReceived = items.reduce((acc, it) => acc + (Number(it.receivedQty) || 0), 0);
+    const pct =
+      totalOrdered > 0
+        ? Math.min(100, Math.round((totalReceived / totalOrdered) * 100))
+        : po.status === 'received' || po.physicalReceiptDone
+        ? 100
+        : 0;
+    const promisedDate = (po as any).expectedArrivalDate || (po as any).estimatedArrivalDate || '';
+    const isOverdue = Boolean(promisedDate && promisedDate < todayIso && pct < 100 && (po.status as string) !== 'cancelled');
+    return { totalOrdered, totalReceived, pct, promisedDate, isOverdue };
+  };
+
+  const getThreeWayMatchLabel = (po: PurchaseOrder) => {
+    if (po.paymentStatus === 'paid') return 'Pagado';
+    const { pct } = getPoDeliveryProgress(po);
+    if (pct < 100 && !po.physicalReceiptDone) return 'Bloqueado (Falta EA)';
+    if (!(po as any).supplierInvoiceNumber && po.threeWayMatchStatus !== 'matched') {
+      return 'Bloqueado (Falta Factura)';
+    }
+    return 'Listo para Pago';
+  };
 
   // Cálculo de Semanas Únicas
   const weeksList = useMemo(() => {
@@ -86,6 +121,12 @@ export const ProcurementCorporateMatrixTab: React.FC<Props> = ({
         }
       }
 
+      if (onlyBlockedOrOverdue) {
+        const { isOverdue } = getPoDeliveryProgress(po);
+        const matchLabel = getThreeWayMatchLabel(po);
+        if (!isOverdue && !matchLabel.startsWith('Bloqueado')) return false;
+      }
+
       if (searchTerm.trim()) {
         const q = searchTerm.toLowerCase();
         const matchNum = (po.orderNumber || '').toLowerCase().includes(q);
@@ -102,68 +143,97 @@ export const ProcurementCorporateMatrixTab: React.FC<Props> = ({
 
       return true;
     });
-  }, [purchaseOrders, selectedWeek, selectedProject, selectedPaymentStatus, selectedDeliveryStatus, searchTerm]);
+  }, [purchaseOrders, selectedWeek, selectedProject, selectedPaymentStatus, selectedDeliveryStatus, searchTerm, onlyBlockedOrOverdue]);
 
-  // Exportar a CSV (Matriz Excel BD COMPRAS)
+  // Exportar a CSV (Matriz Excel BD COMPRAS - 28 columnas planas por ítem)
   const handleExportCSV = () => {
     const headers = [
       'Semana',
-      'Fecha Solicitud',
-      'SOLPED',
-      'Nro Orden Compra',
-      'Proveedor',
-      'NIT Proveedor',
+      'Fecha Emisión',
+      'N° OC',
+      'Versión/Enmienda',
+      '# SOLPED',
       'Solicitante',
-      'Centro de Costos / Proyecto',
-      'Rubro de Gasto',
-      'Concepto / Insumos',
+      'Proyecto/Centro Costos',
+      'Cuadro Comparativo',
+      'NIT Proveedor',
+      'Razón Social',
+      'Estado Homologación',
+      'SKU/Código',
+      'Descripción Ítem',
+      'UM',
+      'Cant. Pedida',
+      'Cant. Recibida',
+      'Cant. Pendiente',
       'Moneda',
-      'Total COP',
-      'Total USD',
-      'Forma de Pago',
-      'Vencimiento Factura',
+      'TRM',
+      'Precio Unitario',
+      'Subtotal',
+      'IVA',
+      'Descuentos',
+      'Retenciones',
+      'Total Neto',
+      'Estado 3-Way Match',
       'Estado Pago',
-      'Valor Pagado COP',
-      'Saldo Pendiente COP',
-      'Estado Entrega',
-      'Transportadora',
-      'Nro Guia',
-      'Notas',
+      'Fecha Prometida',
     ];
 
-    const rows = filteredList.map((po) => {
+    const rows: string[] = [];
+    filteredList.forEach((po) => {
       const d = new Date(po.date);
       const start = new Date(d.getFullYear(), 0, 1);
       const weekNum = po.weekOfYear || Math.ceil((((d.getTime() - start.getTime()) / 86400000) + start.getDay() + 1) / 7);
-      const totalCOP = po.totalAmountCOP || 0;
-      const paidCOP = po.paidAmountCOP || (po.paymentStatus === 'paid' ? totalCOP : 0);
-      const balanceCOP = Math.max(0, totalCOP - paidCOP);
-      const itemConcepts = po.items?.map((i) => `${i.qty}x ${i.name}`).join('; ') || po.notes || 'Insumo general';
+      const amendmentsCount = Array.isArray((po as any).amendments) ? (po as any).amendments.length : 0;
+      const versionStr = amendmentsCount > 0 ? `Rev. ${amendmentsCount}` : 'Original';
+      const partner = partners.find((p) => p.id === po.supplierId);
+      const homolStr = (po as any).supplierHomologated || (partner as any)?.homologationStatus === 'HOMOLOGADO' ? 'Homologado' : 'No Homologado';
+      const matchLabel = getThreeWayMatchLabel(po);
+      const promisedDate = (po as any).expectedArrivalDate || (po as any).estimatedArrivalDate || 'S/F';
+      const items = po.items && po.items.length > 0 ? po.items : [{ sku: 'GEN', name: po.notes || 'Insumo general', qty: 1, orderedQty: 1, receivedQty: 0, unitPriceCOP: po.totalAmountCOP || 0, subtotalCOP: po.totalAmountCOP || 0, unit: 'UND' } as any];
 
-      return [
-        `Semana ${weekNum}`,
-        po.date,
-        po.solpedNumber || 'S/N',
-        po.orderNumber,
-        `"${(po.supplierName || '').replace(/"/g, '""')}"`,
-        po.supplierTaxId || 'S/N',
-        `"${(po.requesterName || 'Sin asignar').replace(/"/g, '""')}"`,
-        po.projectCode || 'General / Oficina',
-        po.costCategory || 'Repuestos / Fabricación',
-        `"${itemConcepts.replace(/"/g, '""')}"`,
-        po.currency || 'COP',
-        totalCOP,
-        po.totalAmountUSD || Math.round(totalCOP / currentTrm),
-        po.paymentTermType || 'Crédito 30 días',
-        po.paymentDueDate || 'S/N',
-        po.paymentStatus || 'pending',
-        paidCOP,
-        balanceCOP,
-        po.deliveryStatus || (po.status === 'received' ? 'entregado' : 'pendiente'),
-        po.carrierName || 'Envía Colvanes',
-        po.trackingNumber || 'S/N',
-        `"${(po.notes || '').replace(/"/g, '""')}"`,
-      ].join(',');
+      items.forEach((it: any) => {
+        const ordered = Number(it.orderedQty ?? it.qty) || 0;
+        const received = Number(it.receivedQty) || 0;
+        const pending = Math.max(0, ordered - received);
+        const unitPrice = Number(it.unitPriceCOP) || 0;
+        const lineSub = Number(it.subtotalCOP) || ordered * unitPrice;
+        const ivaRate = Number(it.ivaRate ?? 19);
+        const lineIva = Math.round(lineSub * (ivaRate / 100));
+        const discount = Number((po as any).discountCOP) || 0;
+        const retention = Number((po as any).retentionCOP) || 0;
+        const totalNeto = lineSub + lineIva;
+
+        rows.push([
+          `Semana ${weekNum}`,
+          po.date,
+          po.orderNumber,
+          versionStr,
+          po.solpedNumber || 'S/N',
+          `"${(po.requesterName || 'Sin asignar').replace(/"/g, '""')}"`,
+          po.projectCode || 'General / Oficina',
+          (po as any).comparativeCode || 'Directa',
+          po.supplierTaxId || 'S/N',
+          `"${(po.supplierName || '').replace(/"/g, '""')}"`,
+          homolStr,
+          it.sku || it.productId || 'S/N',
+          `"${(it.name || '').replace(/"/g, '""')}"`,
+          it.unit || 'UND',
+          ordered,
+          received,
+          pending,
+          po.currency || 'COP',
+          currentTrm,
+          unitPrice,
+          lineSub,
+          lineIva,
+          discount,
+          retention,
+          totalNeto,
+          `"${matchLabel}"`,
+          po.paymentStatus || 'pending',
+          promisedDate,
+        ].join(','));
+      });
     });
 
     const csvContent = 'data:text/csv;charset=utf-8,\uFEFF' + [headers.join(','), ...rows].join('\n');
@@ -178,6 +248,70 @@ export const ProcurementCorporateMatrixTab: React.FC<Props> = ({
 
   const totalFilteredCOP = filteredList.reduce((acc, po) => acc + (po.totalAmountCOP || 0), 0);
   const totalFilteredPaidCOP = filteredList.reduce((acc, po) => acc + (po.paidAmountCOP || (po.paymentStatus === 'paid' ? (po.totalAmountCOP || 0) : 0)), 0);
+
+  const otifStats = useMemo(() => {
+    const receivedPos = filteredList.filter((po) => getPoDeliveryProgress(po).pct === 100);
+    if (receivedPos.length === 0) return { pct: 100, count: 0 };
+    const onTime = receivedPos.filter((po) => {
+      const promised = (po as any).expectedArrivalDate || (po as any).estimatedArrivalDate;
+      const actual = (po as any).receivedAt || (po as any).updatedAt || po.date;
+      if (!promised || !actual) return true;
+      return String(actual).slice(0, 10) <= String(promised).slice(0, 10);
+    }).length;
+    return { pct: Math.round((onTime / receivedPos.length) * 100), count: receivedPos.length };
+  }, [filteredList]);
+
+  const totalSavingsCOP = useMemo(() => {
+    return comparatives
+      .filter((c) => c.status === 'adjudicada' && Number(c.baseBudgetCOP) > 0 && Number(c.bestOfferCOP) > 0)
+      .reduce((acc, c) => acc + Math.max(0, Number(c.baseBudgetCOP) - Number(c.bestOfferCOP)), 0);
+  }, [comparatives]);
+
+  const blockedOrOverdueCount = useMemo(() => {
+    return purchaseOrders.filter((po) => {
+      const { isOverdue } = getPoDeliveryProgress(po);
+      const m = getThreeWayMatchLabel(po);
+      return isOverdue || m.startsWith('Bloqueado');
+    }).length;
+  }, [purchaseOrders]);
+
+  const detailedItemRows = useMemo(() => {
+    const rows: Array<{
+      rowId: string;
+      po: PurchaseOrder;
+      item: any;
+      ordered: number;
+      received: number;
+      pending: number;
+      unitPrice: number;
+      ivaRate: number;
+      lineTotal: number;
+    }> = [];
+    filteredList.forEach((po) => {
+      const items = po.items && po.items.length > 0 ? po.items : [{ sku: 'GEN', name: po.notes || 'Insumo general', qty: 1, orderedQty: 1, receivedQty: 0, unitPriceCOP: po.totalAmountCOP || 0, subtotalCOP: po.totalAmountCOP || 0, unit: 'UND' } as any];
+      items.forEach((it: any, idx: number) => {
+        const ordered = Number(it.orderedQty ?? it.qty) || 0;
+        const received = Number(it.receivedQty) || 0;
+        const pending = Math.max(0, ordered - received);
+        const unitPrice = Number(it.unitPriceCOP) || 0;
+        const sub = Number(it.subtotalCOP) || ordered * unitPrice;
+        const ivaRate = Number(it.ivaRate ?? 19);
+        const lineTotal = Math.round(sub * (1 + ivaRate / 100));
+        rows.push({
+          rowId: `${po.id}-item-${idx}`,
+          po,
+          item: it,
+          ordered,
+          received,
+          pending,
+          unitPrice,
+          ivaRate,
+          lineTotal,
+        });
+      });
+    });
+    return rows;
+  }, [filteredList]);
 
   return (
     <div className="space-y-4">
@@ -197,14 +331,36 @@ export const ProcurementCorporateMatrixTab: React.FC<Props> = ({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleExportCSV}
-          className="px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all shadow-xs cursor-pointer self-start md:self-auto"
-        >
-          <Download size={14} />
-          <span>Exportar a Excel (CSV)</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
+          <div className="flex rounded-xl border border-slate-200 bg-slate-100 p-0.5 text-xs font-bold">
+            <button
+              type="button"
+              onClick={() => setViewMode('po')}
+              className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 cursor-pointer transition-all ${
+                viewMode === 'po' ? 'bg-[#003650] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Layers size={13} /> Vista por OC
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('item')}
+              className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 cursor-pointer transition-all ${
+                viewMode === 'item' ? 'bg-[#003650] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <List size={13} /> Vista Detallada por Ítem
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={handleExportCSV}
+            className="px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all shadow-xs cursor-pointer"
+          >
+            <Download size={14} />
+            <span>Exportar a Excel (CSV)</span>
+          </button>
+        </div>
       </div>
 
       {/* 2. BARRA DE FILTROS MULTICRITERIO */}
@@ -328,21 +484,37 @@ export const ProcurementCorporateMatrixTab: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* 3. RESUMEN FINANCIERO DE LA VISTA */}
+      {/* 3. RESUMEN FINANCIERO Y KPIs OPERATIVOS */}
       <div className="bg-slate-50 p-3 rounded-xl border border-slate-200/80 flex flex-wrap items-center justify-between gap-3 text-xs">
-        <div className="flex items-center gap-3">
-          <span className="text-slate-500">Registros mostrados: <strong className="text-slate-800">{filteredList.length}</strong></span>
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-slate-500">Registros: <strong className="text-slate-800">{viewMode === 'po' ? filteredList.length : detailedItemRows.length}</strong></span>
           <span className="text-slate-300">•</span>
           <span className="text-slate-500">Total Comprado: <strong className="text-slate-900 font-mono">{formatCOP(totalFilteredCOP)}</strong></span>
           <span className="text-slate-300">•</span>
           <span className="text-slate-500">Total Pagado: <strong className="text-emerald-700 font-mono">{formatCOP(totalFilteredPaidCOP)}</strong></span>
           <span className="text-slate-300">•</span>
           <span className="text-slate-500">Saldo Cartera: <strong className="text-rose-600 font-mono">{formatCOP(Math.max(0, totalFilteredCOP - totalFilteredPaidCOP))}</strong></span>
+          <span className="text-slate-300">•</span>
+          <span className="text-slate-500">OTIF: <strong className="text-[#003650] font-mono">{otifStats.pct}%</strong></span>
+          <span className="text-slate-300">•</span>
+          <span className="text-slate-500">Ahorro Consolidado: <strong className="text-emerald-700 font-mono">{formatCOP(totalSavingsCOP)}</strong></span>
         </div>
+        <button
+          type="button"
+          onClick={() => setOnlyBlockedOrOverdue((prev) => !prev)}
+          className={`px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer transition-all ${
+            onlyBlockedOrOverdue
+              ? 'bg-rose-600 text-white shadow-xs'
+              : 'bg-rose-100 text-rose-800 hover:bg-rose-200'
+          }`}
+        >
+          Órdenes Vencidas / Bloqueadas: {blockedOrOverdueCount}
+        </button>
       </div>
 
       {/* 4. TABLA CONSOLIDADA */}
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-4 sm:p-5">
+        {viewMode === 'po' ? (
         <LightTable
           data={filteredList}
           keyExtractor={(po) => po.id}
@@ -368,14 +540,47 @@ export const ProcurementCorporateMatrixTab: React.FC<Props> = ({
             {
               key: 'orderAndSolped',
               header: 'N° OC & # SOLPED',
-              render: (po) => (
-                <div>
-                  <div className="font-bold text-xs text-[#003650] font-mono">{po.orderNumber}</div>
-                  <div className="text-[11px] text-slate-500 font-mono">
-                    {po.solpedNumber ? `# SOLPED: ${po.solpedNumber}` : 'Sin SOLPED'}
+              render: (po) => {
+                const compCode = (po as any).comparativeCode;
+                const linkedComp = compCode ? comparatives.find((c) => c.code === compCode) : undefined;
+                const savingsPct =
+                  linkedComp && Number(linkedComp.baseBudgetCOP) > 0 && Number(linkedComp.bestOfferCOP) > 0
+                    ? Math.round(((Number(linkedComp.baseBudgetCOP) - Number(linkedComp.bestOfferCOP)) / Number(linkedComp.baseBudgetCOP)) * 100)
+                    : null;
+                return (
+                  <div className="space-y-0.5">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onSelectPo(po);
+                      }}
+                      className="font-bold text-xs text-[#003650] hover:underline font-mono cursor-pointer block"
+                    >
+                      {po.orderNumber}
+                    </button>
+                    {po.solpedNumber ? (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          navigateWithContext('compras', 'view_requisition', { solpedNumber: po.solpedNumber });
+                        }}
+                        className="text-[11px] text-[#00668F] hover:underline font-mono cursor-pointer block"
+                      >
+                        # SOLPED: {po.solpedNumber}
+                      </button>
+                    ) : (
+                      <div className="text-[11px] text-slate-400 font-mono">Sin SOLPED</div>
+                    )}
+                    {compCode && (
+                      <span className="inline-block px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 font-mono text-[10px] font-bold">
+                        {compCode}{savingsPct !== null ? ` (${savingsPct >= 0 ? `-${savingsPct}%` : `+${Math.abs(savingsPct)}%`})` : ''}
+                      </span>
+                    )}
                   </div>
-                </div>
-              ),
+                );
+              },
             },
             {
               key: 'supplier',
@@ -394,9 +599,19 @@ export const ProcurementCorporateMatrixTab: React.FC<Props> = ({
               header: 'Proyecto & Solicitante',
               render: (po) => (
                 <div>
-                  <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-800 font-bold text-[10px] font-mono">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      navigateWithContext(po.projectId ? 'proyectos' : 'cost_centers', 'view', {
+                        projectId: po.projectId,
+                        projectCode: po.projectCode,
+                      });
+                    }}
+                    className="px-2 py-0.5 rounded bg-slate-100 hover:bg-sky-100 text-slate-800 hover:text-[#003650] font-bold text-[10px] font-mono cursor-pointer"
+                  >
                     {po.projectCode || 'General'}
-                  </span>
+                  </button>
                   <div className="text-[11px] text-slate-500 mt-0.5 truncate max-w-[150px]">
                     {po.requesterName || 'Sin asignar'}
                   </div>
@@ -434,26 +649,19 @@ export const ProcurementCorporateMatrixTab: React.FC<Props> = ({
             },
             {
               key: 'paymentStatus',
-              header: 'Estado de Pago',
+              header: 'Estado de Pago (3-Way)',
               align: 'center',
               render: (po) => {
-                if (po.paymentStatus === 'paid') {
-                  return (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-900">
-                      Pagado 100%
-                    </span>
-                  );
-                }
-                if (po.paymentStatus === 'advance_paid') {
-                  return (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-900">
-                      Anticipo Pagado
-                    </span>
-                  );
-                }
+                const matchLabel = getThreeWayMatchLabel(po);
+                const badgeClass =
+                  matchLabel === 'Pagado'
+                    ? 'bg-emerald-100 text-emerald-900'
+                    : matchLabel === 'Listo para Pago'
+                    ? 'bg-sky-100 text-sky-900'
+                    : 'bg-amber-100 text-amber-900';
                 return (
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900">
-                    Por Pagar
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap ${badgeClass}`}>
+                    {matchLabel}
                   </span>
                 );
               },
@@ -463,25 +671,23 @@ export const ProcurementCorporateMatrixTab: React.FC<Props> = ({
               header: 'Entrega en Almacén',
               align: 'center',
               render: (po) => {
-                const deliv = po.deliveryStatus || (po.status === 'received' ? 'entregado' : 'pendiente');
-                if (deliv === 'entregado') {
-                  return (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-900">
-                      En Almacén
-                    </span>
-                  );
-                }
-                if (deliv === 'en_transito' || po.trackingNumber) {
-                  return (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-900">
-                      En Tránsito
-                    </span>
-                  );
-                }
+                const { pct, promisedDate, isOverdue } = getPoDeliveryProgress(po);
+                const label = pct === 100 ? '100% Recibido' : pct > 0 ? `${pct}% Parcial` : '0% En Tránsito';
+                const barColor = pct === 100 ? 'bg-emerald-500' : pct > 0 ? 'bg-amber-500' : 'bg-slate-300';
                 return (
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">
-                    Pendiente
-                  </span>
+                  <div className="w-28 mx-auto text-left">
+                    <div className="flex items-center justify-between text-[10px] font-bold text-slate-700 mb-0.5">
+                      <span>{label}</span>
+                    </div>
+                    <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                      <div className={`h-full ${barColor}`} style={{ width: `${pct}%` }} />
+                    </div>
+                    {promisedDate && (
+                      <div className={`text-[9px] font-mono mt-0.5 ${isOverdue ? 'text-rose-600 font-bold' : 'text-slate-400'}`}>
+                        Prom: {promisedDate}
+                      </div>
+                    )}
+                  </div>
                 );
               },
             },
@@ -505,6 +711,93 @@ export const ProcurementCorporateMatrixTab: React.FC<Props> = ({
             },
           ]}
         />
+        ) : (
+        <LightTable
+          data={detailedItemRows}
+          keyExtractor={(r) => r.rowId}
+          onRowClick={(r) => onSelectPo(r.po)}
+          columns={[
+            {
+              key: 'oc',
+              header: 'N° OC / Proyecto',
+              render: (r) => (
+                <div>
+                  <div className="font-bold text-xs text-[#003650] font-mono">{r.po.orderNumber}</div>
+                  <div className="text-[10px] text-slate-500 font-mono">{r.po.projectCode || 'General'}</div>
+                </div>
+              ),
+            },
+            {
+              key: 'sku',
+              header: 'SKU / Descripción',
+              render: (r) => (
+                <div>
+                  <div className="font-mono text-[10px] text-slate-500">{r.item.sku || r.item.productId || 'S/N'}</div>
+                  <div className="font-semibold text-xs text-slate-900 line-clamp-1">{r.item.name}</div>
+                </div>
+              ),
+            },
+            {
+              key: 'um',
+              header: 'UM',
+              align: 'center',
+              render: (r) => <span className="font-mono text-xs text-slate-700">{r.item.unit || 'UND'}</span>,
+            },
+            {
+              key: 'qty',
+              header: 'Pedida / Recibida / Pend.',
+              align: 'center',
+              render: (r) => (
+                <div className="font-mono text-xs">
+                  <span className="font-bold text-slate-900">{r.ordered}</span>
+                  <span className="text-slate-400"> / </span>
+                  <span className="font-bold text-emerald-700">{r.received}</span>
+                  <span className="text-slate-400"> / </span>
+                  <span className={r.pending > 0 ? 'font-bold text-amber-700' : 'text-slate-400'}>{r.pending}</span>
+                </div>
+              ),
+            },
+            {
+              key: 'price',
+              header: 'Precio Unit. / IVA',
+              align: 'right',
+              render: (r) => (
+                <div className="text-right font-mono">
+                  <div className="text-xs font-bold text-slate-800">{formatCOP(r.unitPrice)}</div>
+                  <div className="text-[10px] text-slate-400">IVA {r.ivaRate}%</div>
+                </div>
+              ),
+            },
+            {
+              key: 'total',
+              header: 'Total Línea',
+              align: 'right',
+              render: (r) => <span className="font-mono text-xs font-black text-slate-900">{formatCOP(r.lineTotal)}</span>,
+            },
+            {
+              key: 'quality',
+              header: 'Mill Test / Calidad',
+              align: 'center',
+              render: (r) => (
+                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                  r.po.qualityCertificateRequired
+                    ? r.po.qualityCertificateAttached
+                      ? 'bg-emerald-100 text-emerald-800'
+                      : 'bg-amber-100 text-amber-800'
+                    : 'bg-slate-100 text-slate-600'
+                }`}>
+                  <ShieldCheck size={11} />
+                  {r.po.qualityCertificateRequired
+                    ? r.po.qualityCertificateAttached
+                      ? 'Adjunto'
+                      : 'Pendiente'
+                    : 'N/A'}
+                </span>
+              ),
+            },
+          ]}
+        />
+        )}
       </div>
     </div>
   );
