@@ -307,11 +307,17 @@ export const ProcurementModule: React.FC = () => {
       return;
     }
 
+    const comparativeCode = `CC-${new Date().getFullYear()}-${String((purchaseOrders || []).length + 1).padStart(3, '0')}`;
+    const awardedTotalCOP = Math.round(
+      (awardedQuote.totalCOP > 0 ? awardedQuote.totalCOP : Math.round((awardedQuote.totalUSD || 0) * currentTrm)) +
+        (Number(awardedQuote.logisticsCOP) || 0)
+    );
     createPurchaseOrder({
       supplierId: matchedPartner.id,
       supplierName: matchedPartner.name,
       supplierTaxId: matchedPartner.taxId || matchedPartner.nit || awardedQuote.supplierTaxId,
       supplierHomologated: awardedQuote.isHomologated,
+      ...({ comparativeId: awardedQuote.id, comparativeCode, winningTotalCOP: awardedTotalCOP } as any),
       projectId: proj?.id,
       projectCode: proj?.code,
       date: new Date().toISOString().split('T')[0],

@@ -302,6 +302,11 @@ export const PurchaseOrderDetailDrawer: React.FC<Props> = ({
                   # SOLPED: {po.solpedNumber}
                 </button>
               )}
+              {(po as any).comparativeCode && (
+                <span className="font-mono text-xs font-bold px-2 py-0.5 rounded-md bg-emerald-400/20 text-emerald-200 border border-emerald-300/30">
+                  Cuadro Comparativo: {(po as any).comparativeCode}
+                </span>
+              )}
               {po.projectCode ? (
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <button
