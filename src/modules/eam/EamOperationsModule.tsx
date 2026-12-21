@@ -3,7 +3,7 @@ import { GitBranch, Wrench, Cable, Gauge, Truck, ArrowLeft, X } from 'lucide-rea
 import { subscribeGranularCollection, saveGranularRecord } from '../../core/services/bloqueB2Repositories';
 import { useErp } from '../../core/storage/erpStore';
 import { EamAssetsAndPlansTab } from './EamAssetsAndPlansTab';
-import { WorkOrdersTab } from './components/WorkOrdersTab';
+import { WorkOrdersTab, WorkOrderPrefill } from './components/WorkOrdersTab';
 import { EamCableInspectionsTab } from './EamCableInspectionsTab';
 import { EamMetrologyTab } from './EamMetrologyTab';
 import { EamFleetTab } from './EamFleetTab';
@@ -23,6 +23,7 @@ export const EamOperationsModule: React.FC = () => {
   const { projects, currentUser, navigationContext, clearNavigationContext, navigateWithContext, notify } = useErp();
 
   const [activeTab, setActiveTab] = useState<EamTabId>('activos');
+  const [prefillOt, setPrefillOt] = useState<WorkOrderPrefill | null>(null);
   const [projectFilterId, setProjectFilterId] = useState('');
 
   const [assets, setAssets] = useState<StcAssetRecord[]>([]);
@@ -151,7 +152,7 @@ export const EamOperationsModule: React.FC = () => {
           onGenerateWoFromPlan={handleGenerateWoFromPlan}
         />
       )}
-      {activeTab === 'ots' && <WorkOrdersTab />}
+      {activeTab === 'ots' && <WorkOrdersTab prefillOt={prefillOt} onClearPrefill={() => setPrefillOt(null)} />}
       {activeTab === 'cables' && <EamCableInspectionsTab inspections={cableInspections} />}
       {activeTab === 'metrologia' && <EamMetrologyTab calibrations={calibrations} />}
       {activeTab === 'flota' && <EamFleetTab vehicles={vehicles} logs={fleetLogs} />}

@@ -126,7 +126,18 @@ const KANBAN_COLUMNS: WorkOrderStatus[] = [
   'cerrada',
 ];
 
-export const WorkOrdersTab: React.FC = () => {
+export interface WorkOrderPrefill {
+  destType: 'activo' | 'cable' | 'metrologia' | 'flota';
+  destRefId: string;
+  projectId?: string;
+  scope?: string;
+  meterReading?: number;
+}
+
+export const WorkOrdersTab: React.FC<{ prefillOt?: WorkOrderPrefill | null; onClearPrefill?: () => void }> = ({
+  prefillOt,
+  onClearPrefill,
+}) => {
   const { projects, products, employees, users, partners, currentUser, notify, navigateWithContext } = useErp();
   const [workOrders, setWorkOrders] = useState<WorkOrderRecord[]>([]);
   const [costCenters, setCostCenters] = useState<CostCenterAreaRecord[]>([]);
@@ -172,6 +183,18 @@ export const WorkOrdersTab: React.FC = () => {
   const [newTaskOutsourced, setNewTaskOutsourced] = useState(false);
   const [newTaskSupplier, setNewTaskSupplier] = useState('');
   const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    if (!prefillOt) return;
+    resetForm();
+    setFormDestType(prefillOt.destType);
+    setFormDestRefId(prefillOt.destRefId);
+    if (prefillOt.projectId) setFormProjectKey(prefillOt.projectId);
+    if (prefillOt.scope) setFormScope(prefillOt.scope);
+    if (prefillOt.meterReading) setFormMeterReading(prefillOt.meterReading);
+    setIsCreateOpen(true);
+    onClearPrefill?.();
+  }, [prefillOt]);
 
   useEffect(() => {
     const u1 = subscribeGranularCollection<WorkOrderRecord>(COLECCIONES_V3.ordenesTrabajo, (rows) => setWorkOrders(rows.filter((r) => !r.isDeleted)));
