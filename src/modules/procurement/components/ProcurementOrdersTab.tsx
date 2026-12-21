@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   ShieldCheck,
   ShieldAlert,
@@ -34,6 +34,22 @@ export const ProcurementOrdersTab: React.FC<Props> = ({
   onDeletePo,
   onNavigateToProject,
 }) => {
+  const [onlyExpediting, setOnlyExpediting] = useState(false);
+
+  const expeditingOrders = useMemo(() => {
+    const nowMs = Date.now();
+    return purchaseOrders.filter((po) => {
+      if (po.status === 'received' || po.status === 'rejected') return false;
+      const promisedDate = (po as any).expectedArrivalDate || (po as any).expectedDeliveryDate;
+      if (!promisedDate) return false;
+      const diffDays = (new Date(promisedDate).getTime() - nowMs) / 86400000;
+      return diffDays <= 3;
+    });
+  }, [purchaseOrders]);
+
+  const expeditingCount = expeditingOrders.length;
+  const filteredOrders = onlyExpediting ? expeditingOrders : purchaseOrders;
+
   return (
     <div className="bg-white rounded-xl p-4 sm:p-5 border border-slate-200 shadow-2xs space-y-3.5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-2 border-b border-slate-100 gap-2">
@@ -41,10 +57,25 @@ export const ProcurementOrdersTab: React.FC<Props> = ({
           <h3 className="text-base font-bold text-slate-900">Registro de Órdenes de Compra Emitidas a Proveedores</h3>
           <p className="text-xs text-slate-500">Trazabilidad de pedidos al proveedor, imputación presupuestal y recepción de almacén</p>
         </div>
+        <button
+          type="button"
+          onClick={() => setOnlyExpediting((prev) => !prev)}
+          className={`px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shrink-0 ${
+            onlyExpediting
+              ? 'bg-amber-600 text-white shadow-sm'
+              : 'bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100'
+          }`}
+        >
+          <Clock size={13} />
+          <span>Seguimiento / Próximas a Vencer (&lt;= 3d o Vencidas)</span>
+          <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${onlyExpediting ? 'bg-white/20 text-white' : 'bg-amber-200/80 text-amber-900'}`}>
+            {expeditingCount}
+          </span>
+        </button>
       </div>
 
       <LightTable
-        data={purchaseOrders}
+        data={filteredOrders}
         keyExtractor={(po) => po.id}
         onRowClick={onSelectPo}
         columns={[

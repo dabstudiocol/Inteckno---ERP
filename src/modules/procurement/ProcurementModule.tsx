@@ -427,16 +427,6 @@ export const ProcurementModule: React.FC = () => {
             <span>Nueva SOLPED</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => setIsConfigModalOpen(true)}
-            className="px-3.5 py-2 rounded-xl bg-[#262B38] hover:bg-[#323846] text-[#F8FAFC] text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
-            title="Configurar catálogos de Compras y Proveedores"
-          >
-            <Settings size={14} />
-            <span>Configuración</span>
-          </button>
-
           {activeTab !== 'quotes' && (
             <button
               type="button"
