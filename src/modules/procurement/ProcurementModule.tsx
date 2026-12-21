@@ -588,6 +588,7 @@ export const ProcurementModule: React.FC = () => {
           projects={projects}
           partners={safePartners}
           trm={currentTrm}
+          onSelectPo={(po) => setSelectedPoForDetail(po)}
         />
       )}
 
