@@ -249,13 +249,21 @@ export const ProcurementCorporateMatrixTab: React.FC<Props> = ({
   const getPoGrossWithIvaCOP = (po: PurchaseOrder) => {
     const items = po.items || [];
     if (items.length === 0) return po.totalAmountCOP || 0;
-    return items.reduce((acc, it: any) => {
-      const ordered = Number(it.orderedQty ?? it.qty) || 0;
-      const unitPrice = Number(it.unitPriceCOP) || 0;
-      const sub = Number(it.subtotalCOP) || ordered * unitPrice;
-      const ivaRate = Number(it.ivaRate ?? 19);
-      return acc + Math.round(sub * (1 + ivaRate / 100));
-    }, 0);
+    const { subtotalBruto, ivaCOP } = items.reduce(
+      (acc, it: any) => {
+        const ordered = Number(it.orderedQty ?? it.qty) || 0;
+        const unitPrice = Number(it.unitPriceCOP) || 0;
+        const sub = Number(it.subtotalCOP) || ordered * unitPrice;
+        const ivaRate = Number(it.ivaRate ?? 19);
+        return {
+          subtotalBruto: acc.subtotalBruto + sub,
+          ivaCOP: acc.ivaCOP + Math.round(sub * (ivaRate / 100)),
+        };
+      },
+      { subtotalBruto: 0, ivaCOP: 0 }
+    );
+    const discountCOP = Number((po as any).discountCOP ?? (po as any).discountAmount ?? 0);
+    return Math.round(subtotalBruto - discountCOP + ivaCOP);
   };
 
   const totalFilteredGrossCOP = filteredList.reduce((acc, po) => acc + getPoGrossWithIvaCOP(po), 0);
@@ -652,17 +660,7 @@ export const ProcurementCorporateMatrixTab: React.FC<Props> = ({
               header: 'Valor Total COP',
               align: 'right',
               render: (po) => {
-                const items = po.items || [];
-                const grossWithIvaCOP =
-                  items.length > 0
-                    ? items.reduce((acc, it: any) => {
-                        const ordered = Number(it.orderedQty ?? it.qty) || 0;
-                        const unitPrice = Number(it.unitPriceCOP) || 0;
-                        const sub = Number(it.subtotalCOP) || ordered * unitPrice;
-                        const ivaRate = Number(it.ivaRate ?? 19);
-                        return acc + Math.round(sub * (1 + ivaRate / 100));
-                      }, 0)
-                    : po.totalAmountCOP || 0;
+                const grossWithIvaCOP = getPoGrossWithIvaCOP(po);
                 const netTotalCOP = po.totalAmountCOP || 0;
                 const hasAdj =
                   Number((po as any).discountCOP) > 0 ||
