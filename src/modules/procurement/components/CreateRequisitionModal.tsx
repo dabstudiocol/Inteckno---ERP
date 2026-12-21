@@ -208,6 +208,7 @@ export const CreateRequisitionModal: React.FC<CreateRequisitionModalProps> = ({
   const handleSelectFromCatalog = (id: string, productId: string) => {
     const prod = products.find((p) => p.id === productId);
     if (!prod) return;
+    const resolvedPrice = Number((prod as any).unitCostCOP ?? (prod as any).costCOP ?? prod.costPriceCOP ?? (prod as any).priceCOP ?? 0);
     setItems(
       items.map((it) => {
         if (it.id === id) {
@@ -216,7 +217,8 @@ export const CreateRequisitionModal: React.FC<CreateRequisitionModalProps> = ({
             name: prod.name,
             sku: prod.sku,
             unit: prod.unit || 'unid',
-            estimatedPriceCOP: Number((prod as any).unitCostCOP ?? (prod as any).costCOP ?? prod.costPriceCOP ?? (prod as any).priceCOP ?? 0),
+            estimatedPriceCOP: resolvedPrice,
+            estimatedPrice: resolvedPrice,
             availableStockInWarehouse: prod.availableStock,
           };
         }
