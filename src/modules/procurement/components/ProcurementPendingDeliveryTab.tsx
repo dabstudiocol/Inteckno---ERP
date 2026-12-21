@@ -42,7 +42,7 @@ export const ProcurementPendingDeliveryTab: React.FC<Props> = ({
   initialPoId,
   onClearInitialPoId,
 }) => {
-  const { receivePurchaseOrderPartial, employees, users, currentUser } = useErp();
+  const { receivePurchaseOrderPartial, employees, users, currentUser, notify } = useErp();
   const [itemQuality, setItemQuality] = useState<Record<string, { status: 'Conforme' | 'No Conforme'; notes: string; photoUrl?: string }>>({});
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'in_transit' | 'delayed'>('all');
@@ -144,17 +144,34 @@ export const ProcurementPendingDeliveryTab: React.FC<Props> = ({
     const totalReceivingNow = itemReceipts.reduce((sum, r) => sum + r.receivedQty, 0);
     if (totalReceivingNow <= 0) return;
 
+    const nonConformingItems = (receivingPo.items || []).filter(
+      (it) => (receiptQtys[it.sku] || 0) > 0 && itemQuality[it.sku]?.status === 'No Conforme'
+    );
+    const missingObs = nonConformingItems.find((it) => !itemQuality[it.sku]?.notes?.trim());
+    if (missingObs) {
+      notify('urgent', 'Observación requerida', `Indica por qué no está conforme el ítem ${missingObs.name}.`);
+      return;
+    }
+
     receivePurchaseOrderPartial(receivingPo.id, itemReceipts, {
       date: receivedDateInput,
       warehouseCode: receivedWarehouse,
       guideNumber: guideNumberInput.trim(),
       carrierName: carrierNameInput.trim() || undefined,
       receivedBy: receivedByInput.trim(),
-      qualityStatus: qualityStatusInput,
-      notes: receiptNotesInput.trim() || undefined,
+      qualityStatus: nonConformingItems.length > 0 ? 'Con Novedad / Dañado' : qualityStatusInput,
+      notes: [
+        receiptNotesInput.trim(),
+        ...nonConformingItems.map((it) => `[NO CONFORME - ${it.name}]: ${itemQuality[it.sku]?.notes?.trim()}`),
+      ].filter(Boolean).join(' | ') || undefined,
       attachmentName: receiptAttachmentName || undefined,
       attachmentDataUrl: receiptAttachmentDataUrl || undefined,
     });
+
+    if (nonConformingItems.length > 0) {
+      const detail = nonConformingItems.map((it) => `${it.name} (${itemQuality[it.sku]?.notes?.trim()})`).join(', ');
+      notify('warning', 'Novedad en Recepción de OC', `Alerta a Compras — ${receivingPo.orderNumber}: ${detail}`);
+    }
 
     setReceivingPo(null);
   };
@@ -403,10 +420,11 @@ export const ProcurementPendingDeliveryTab: React.FC<Props> = ({
               <div className="  rounded-xl overflow-hidden">
                 <table className="w-full text-left -collapse table-fixed">
                   <colgroup>
-                    <col className="w-[42%]" />
-                    <col className="w-[18%]" />
-                    <col className="w-[18%]" />
-                    <col className="w-[22%]" />
+                    <col className="w-[34%]" />
+                    <col className="w-[12%]" />
+                    <col className="w-[14%]" />
+                    <col className="w-[16%]" />
+                    <col className="w-[24%]" />
                   </colgroup>
                   <thead>
                     <tr className="bg-[#0B1E38] text-white text-[10px] uppercase">
@@ -414,6 +432,7 @@ export const ProcurementPendingDeliveryTab: React.FC<Props> = ({
                       <th className="px-2 py-2 font-bold text-right">Pedida</th>
                       <th className="px-2 py-2 font-bold text-right">Ya Recibida</th>
                       <th className="px-3 py-2 font-bold text-right">Recibir Ahora</th>
+                      <th className="px-2 py-2 font-bold text-left">Inspección</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-xs">
@@ -446,53 +465,74 @@ export const ProcurementPendingDeliveryTab: React.FC<Props> = ({
                             />
                           </td>
                           <td className="px-2 py-2">
-                            <div className="flex flex-col gap-1">
-                              <div className="flex items-center gap-1.5">
-                                <select
-                                  value={itemQuality[item.sku]?.status || 'Conforme'}
-                                  onChange={(e) => {
-                                    const st = e.target.value as 'Conforme' | 'No Conforme';
-                                    const next = { ...itemQuality, [item.sku]: { ...(itemQuality[item.sku] || { notes: '' }), status: st } };
+                            <div className="flex flex-col gap-1.5">
+                              <div className="flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const next = { ...itemQuality, [item.sku]: { ...(itemQuality[item.sku] || { notes: '' }), status: 'Conforme' as const } };
                                     setItemQuality(next);
                                     const hasIssue = Object.values(next).some((q) => q.status === 'No Conforme');
                                     setQualityStatusInput(hasIssue ? 'Con Novedad / Dañado' : 'Conforme');
                                   }}
-                                  className={`px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#161920] border border-white/10 ${itemQuality[item.sku]?.status === 'No Conforme' ? 'text-rose-300' : 'text-emerald-300'}`}
+                                  className={`px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer transition-colors ${
+                                    (itemQuality[item.sku]?.status || 'Conforme') === 'Conforme'
+                                      ? 'bg-emerald-600 text-white'
+                                      : 'bg-[#161920] text-slate-400 hover:text-white'
+                                  }`}
                                 >
-                                  <option value="Conforme">Conforme</option>
-                                  <option value="No Conforme">No Conforme</option>
-                                </select>
-                                <label className="px-1.5 py-0.5 rounded bg-white/10 hover:bg-white/15 text-[10px] text-slate-200 font-bold cursor-pointer">
-                                  {itemQuality[item.sku]?.photoUrl ? 'Foto ✓' : 'Foto'}
-                                  <input
-                                    type="file"
-                                    accept="image/*,application/pdf"
-                                    className="hidden"
-                                    onChange={async (e) => {
-                                      const f = e.target.files?.[0];
-                                      e.target.value = '';
-                                      if (!f) return;
-                                      const res = await uploadInventoryDocument('remisiones_oc', f);
-                                      if (res?.urlArchivo) {
-                                        setItemQuality((prev) => ({
-                                          ...prev,
-                                          [item.sku]: { ...(prev[item.sku] || { status: 'Conforme', notes: '' }), photoUrl: res.urlArchivo },
-                                        }));
-                                      }
-                                    }}
-                                  />
-                                </label>
+                                  ✓ Conforme
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const next = { ...itemQuality, [item.sku]: { ...(itemQuality[item.sku] || { notes: '' }), status: 'No Conforme' as const } };
+                                    setItemQuality(next);
+                                    setQualityStatusInput('Con Novedad / Dañado');
+                                  }}
+                                  className={`px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer transition-colors ${
+                                    itemQuality[item.sku]?.status === 'No Conforme'
+                                      ? 'bg-rose-600 text-white'
+                                      : 'bg-[#161920] text-slate-400 hover:text-white'
+                                  }`}
+                                >
+                                  ✗ No Conforme
+                                </button>
                               </div>
-                              <input
-                                type="text"
-                                value={itemQuality[item.sku]?.notes || ''}
-                                onChange={(e) => setItemQuality((prev) => ({
-                                  ...prev,
-                                  [item.sku]: { ...(prev[item.sku] || { status: 'Conforme' }), notes: e.target.value },
-                                }))}
-                                placeholder="Obs. ítem..."
-                                className="w-full px-1.5 py-0.5 rounded bg-[#161920] border border-white/10 text-[10px] text-slate-200"
-                              />
+                              {itemQuality[item.sku]?.status === 'No Conforme' && (
+                                <div className="flex items-center gap-1">
+                                  <input
+                                    type="text"
+                                    value={itemQuality[item.sku]?.notes || ''}
+                                    onChange={(e) => setItemQuality((prev) => ({
+                                      ...prev,
+                                      [item.sku]: { ...(prev[item.sku] || { status: 'No Conforme' }), notes: e.target.value },
+                                    }))}
+                                    placeholder="¿Por qué no está conforme? *"
+                                    className="w-full px-1.5 py-0.5 rounded bg-[#161920] border border-rose-500/40 text-[10px] text-slate-200"
+                                  />
+                                  <label className="px-1.5 py-0.5 rounded bg-white/10 hover:bg-white/15 text-[10px] text-slate-200 font-bold cursor-pointer shrink-0">
+                                    {itemQuality[item.sku]?.photoUrl ? 'Foto ✓' : 'Foto'}
+                                    <input
+                                      type="file"
+                                      accept="image/*,application/pdf"
+                                      className="hidden"
+                                      onChange={async (e) => {
+                                        const f = e.target.files?.[0];
+                                        e.target.value = '';
+                                        if (!f) return;
+                                        const res = await uploadInventoryDocument('remisiones_oc', f);
+                                        if (res?.urlArchivo) {
+                                          setItemQuality((prev) => ({
+                                            ...prev,
+                                            [item.sku]: { ...(prev[item.sku] || { status: 'No Conforme', notes: '' }), photoUrl: res.urlArchivo },
+                                          }));
+                                        }
+                                      }}
+                                    />
+                                  </label>
+                                </div>
+                              )}
                             </div>
                           </td>
                         </tr>
