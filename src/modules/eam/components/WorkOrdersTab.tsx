@@ -15,6 +15,8 @@ import {
   DollarSign,
   Copy,
   Printer,
+  Eye,
+  Upload,
 } from 'lucide-react';
 import { useErp } from '../../../core/storage/erpStore';
 import { subscribeGranularCollection, saveGranularRecord, uploadInventoryDocument } from '../../../core/services/bloqueB2Repositories';
@@ -48,10 +50,19 @@ export interface WorkOrderRouteTask {
   id: string;
   title: string;
   estimatedHours: number;
+  actualHours?: number;
   completed: boolean;
   isOutsourced?: boolean;
   supplierName?: string;
 }
+
+const HSEQ_PERMITS = [
+  'Trabajo en Alturas',
+  'Trabajo en Caliente',
+  'Izaje de Cargas',
+  'Espacios Confinados',
+  'Bloqueo y Etiquetado LOTO',
+];
 
 export interface WorkOrderRecord {
   id: string;
@@ -75,6 +86,10 @@ export interface WorkOrderRecord {
   bomItems: WorkOrderBomItem[];
   routeTasks: WorkOrderRouteTask[];
   hseqChecks?: { ats: boolean; permiso: boolean; epp: boolean };
+  requiredHseqPermits?: string[];
+  engineeringDocUrl?: string;
+  engineeringDocVersion?: string;
+  auditLog?: Array<{ at: string; by: string; action: string }>;
   solpedRequested?: boolean;
   createdAt: string;
   createdBy: string;
@@ -123,7 +138,10 @@ export const WorkOrdersTab: React.FC = () => {
   const [formDestType, setFormDestType] = useState<'proyecto' | 'activo' | 'cable' | 'metrologia' | 'flota'>('proyecto');
   const [formDestRefId, setFormDestRefId] = useState('');
   const [formMeterReading, setFormMeterReading] = useState<number>(0);
-  const [autoGenerateSolped, setAutoGenerateSolped] = useState<boolean>(false);
+  const [formEngDocUrl, setFormEngDocUrl] = useState('');
+  const [formEngDocVersion, setFormEngDocVersion] = useState('');
+  const [formHseqPermits, setFormHseqPermits] = useState<string[]>([]);
+  const [autoGenerateSolped, setAutoGenerateSolped] = useState<boolean>(true);
   const [formProjectKey, setFormProjectKey] = useState('');
   const [formResponsibleId, setFormResponsibleId] = useState('');
   const [formSupervisorId, setFormSupervisorId] = useState('');
@@ -183,6 +201,13 @@ export const WorkOrdersTab: React.FC = () => {
   const todayIso = new Date().toISOString().split('T')[0];
   const in48hIso = new Date(Date.now() + 48 * 3600 * 1000).toISOString().split('T')[0];
 
+  const metrologyExpired = useMemo(() => {
+    if (formDestType !== 'metrologia' || !formDestRefId) return false;
+    const m = metrologyItems.find((x) => x.id === formDestRefId);
+    if (!m) return false;
+    return m.status === 'vencida' || (Boolean(m.nextCalibrationDate) && m.nextCalibrationDate < todayIso);
+  }, [formDestType, formDestRefId, metrologyItems, todayIso]);
+
   const isSlaRisk = (ot: WorkOrderRecord) =>
     ot.status !== 'cerrada' && Boolean(ot.dueDate) && ot.dueDate <= in48hIso;
 
@@ -214,7 +239,10 @@ export const WorkOrdersTab: React.FC = () => {
     setFormDestType('proyecto');
     setFormDestRefId('');
     setFormMeterReading(0);
-    setAutoGenerateSolped(false);
+    setFormEngDocUrl('');
+    setFormEngDocVersion('');
+    setFormHseqPermits([]);
+    setAutoGenerateSolped(true);
     setFormProjectKey('');
     setFormResponsibleId('');
     setFormSupervisorId('');
@@ -276,7 +304,7 @@ export const WorkOrdersTab: React.FC = () => {
       notify('warning', 'Datos incompletos', 'Selecciona un artículo del inventario e ingresa una cantidad mayor a 0.');
       return;
     }
-    const stock = Number((prod as any).stock ?? (prod as any).quantity ?? 0);
+    const stock = Math.max(0, Number((prod as any).stock ?? (prod as any).quantity ?? 0) - Number((prod as any).reserved ?? 0));
     const unitCost = Number((prod as any).unitCostCOP ?? (prod as any).costCOP ?? (prod as any).priceCOP ?? 0);
     setFormBom((prev) => [
       ...prev,
@@ -357,7 +385,11 @@ export const WorkOrdersTab: React.FC = () => {
           bomItems: formBom,
           routeTasks: formTasks,
           hseqChecks: { ats: false, permiso: false, epp: false },
-          solpedRequested: false,
+          requiredHseqPermits: formHseqPermits,
+          engineeringDocUrl: formEngDocUrl,
+          engineeringDocVersion: formEngDocVersion.trim(),
+          auditLog: [{ at: new Date().toISOString(), by: currentUser?.name || 'Operaciones', action: `Creación de OT (${STATUS_META[initialStatus].label})` }],
+          solpedRequested: autoGenerateSolped && hasMissingStock,
           createdAt: new Date().toISOString(),
           createdBy: currentUser?.name || 'Operaciones',
         })
@@ -395,7 +427,12 @@ export const WorkOrdersTab: React.FC = () => {
         return;
       }
     }
-    const updated = JSON.parse(JSON.stringify({ ...ot, status: nextStatus }));
+    const prevLog = ot.auditLog || [];
+    const updated = JSON.parse(JSON.stringify({
+      ...ot,
+      status: nextStatus,
+      auditLog: [...prevLog, { at: new Date().toISOString(), by: currentUser?.name || 'Operaciones', action: `Cambio de estado a ${STATUS_META[nextStatus].label}` }],
+    }));
     await saveGranularRecord(COLECCIONES_V3.ordenesTrabajo, updated, currentUser?.id || 'sistema', 'ACTUALIZAR_ESTADO_OT');
     if (selectedOt?.id === ot.id) setSelectedOt(updated);
     notify('success', 'Estado Actualizado', `${ot.code} ahora está en ${STATUS_META[nextStatus].label}.`);
@@ -553,9 +590,12 @@ export const WorkOrdersTab: React.FC = () => {
                         </td>
                         <td className="px-3 py-2.5">
                           <div className="w-24 mx-auto space-y-1">
-                            <div className="flex justify-between text-[9px] font-mono text-slate-400"><span>Op {opPct}%</span><span>Ppto {budPct}%</span></div>
+                            <div className="flex justify-between text-[9px] font-mono text-slate-400"><span>Fís {opPct}%</span><span>Ppto {budPct}%</span></div>
                             <div className="w-full h-1.5 bg-[#1E293B] rounded-full overflow-hidden">
                               <div className="h-full bg-[#0EA5E9]" style={{ width: `${opPct}%` }} />
+                            </div>
+                            <div className="w-full h-1.5 bg-[#1E293B] rounded-full overflow-hidden">
+                              <div className={`h-full ${budPct > 100 ? 'bg-rose-500' : budPct >= 80 ? 'bg-amber-500' : 'bg-emerald-500'}`} style={{ width: `${Math.min(100, budPct)}%` }} />
                             </div>
                           </div>
                         </td>
@@ -569,11 +609,14 @@ export const WorkOrdersTab: React.FC = () => {
                         </td>
                         <td className="px-3 py-2.5 text-right">
                           <div className="flex items-center justify-end gap-1">
-                            <button type="button" title="Clonar OT" onClick={(e) => { e.stopPropagation(); handleCloneOt(ot); }} className="p-1 rounded hover:bg-white/10 text-slate-300 cursor-pointer">
-                              <Copy size={13} />
+                            <button type="button" title="Abrir Detalle 360°" onClick={(e) => { e.stopPropagation(); setSelectedOt(ot); setDetailTab('general'); }} className="p-1 rounded hover:bg-white/10 text-slate-300 cursor-pointer">
+                              <Eye size={13} />
                             </button>
                             <button type="button" title="Imprimir Hoja de Ruta" onClick={(e) => { e.stopPropagation(); handlePrintRouteSheet(ot); }} className="p-1 rounded hover:bg-white/10 text-sky-300 cursor-pointer">
                               <Printer size={13} />
+                            </button>
+                            <button type="button" title="Clonar OT" onClick={(e) => { e.stopPropagation(); handleCloneOt(ot); }} className="p-1 rounded hover:bg-white/10 text-slate-300 cursor-pointer">
+                              <Copy size={13} />
                             </button>
                           </div>
                         </td>
@@ -646,6 +689,11 @@ export const WorkOrdersTab: React.FC = () => {
                   <div>
                     <label className="block font-bold mb-1">Seleccionar Activo / Equipo / Placa *</label>
                     <CreatableSelect options={polymorphicOptions} value={formDestRefId} onChange={(val) => setFormDestRefId(val)} placeholder="Seleccionar..." />
+                    {metrologyExpired && (
+                      <div className="mt-1 p-2 rounded-lg bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[11px] font-bold">
+                        Calibración vencida: no se puede emitir OT sobre este equipo hasta recalibrarlo.
+                      </div>
+                    )}
                   </div>
                 )}
                 {(formDestType === 'flota' || formDestType === 'activo') && (
@@ -682,6 +730,49 @@ export const WorkOrdersTab: React.FC = () => {
                 <textarea rows={2} value={formScope} onChange={(e) => setFormScope(e.target.value)} placeholder="Describe el trabajo técnico a ejecutar..." className="w-full p-2.5 rounded-xl bg-[#0B0F19] border border-white/10" />
               </div>
 
+              {/* Ingeniería y Permisos HSEQ */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 p-3.5 rounded-xl bg-[#0B0F19] border border-white/10">
+                <div className="space-y-2">
+                  <div className="font-bold text-white">Ingeniería (Plano / WPS / Ficha Técnica)</div>
+                  <div className="flex items-center gap-2">
+                    <label className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-slate-200 font-bold cursor-pointer flex items-center gap-1.5">
+                      <Upload size={13} /> {formEngDocUrl ? 'PDF Adjunto ✓' : 'Subir PDF'}
+                      <input
+                        type="file"
+                        accept="application/pdf,image/*"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const f = e.target.files?.[0];
+                          e.target.value = '';
+                          if (!f) return;
+                          const res = await uploadInventoryDocument('ordenes_trabajo', f);
+                          if (res?.urlArchivo) {
+                            setFormEngDocUrl(res.urlArchivo);
+                            notify('success', 'Documento Cargado', f.name);
+                          }
+                        }}
+                      />
+                    </label>
+                    <input type="text" value={formEngDocVersion} onChange={(e) => setFormEngDocVersion(e.target.value)} placeholder="Versión (ej. Rev. A)" className="flex-1 px-2.5 py-1.5 rounded-xl bg-[#161920] border border-white/10" />
+                  </div>
+                </div>
+                <div className="space-y-1.5">
+                  <div className="font-bold text-white">Permisos HSEQ Requeridos</div>
+                  <div className="flex flex-wrap gap-2">
+                    {HSEQ_PERMITS.map((perm) => (
+                      <label key={perm} className="flex items-center gap-1 text-[11px] text-slate-300 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={formHseqPermits.includes(perm)}
+                          onChange={(e) => setFormHseqPermits((prev) => e.target.checked ? [...prev, perm] : prev.filter((x) => x !== perm))}
+                        />
+                        {perm}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
               {/* BOM */}
               <div className="p-3.5 rounded-xl bg-[#0B0F19] border border-white/10 space-y-2.5">
                 <div className="font-bold text-white">Lista de Materiales (BOM)</div>
@@ -692,13 +783,13 @@ export const WorkOrdersTab: React.FC = () => {
                   <input type="number" min={0} value={newBomQty || ''} onChange={(e) => setNewBomQty(Number(e.target.value) || 0)} placeholder="0" className="w-20 px-2.5 py-1.5 rounded-xl bg-[#161920] border border-white/10 text-right font-mono" />
                   {newBomProductId && (() => {
                     const selProd = products.find((p) => p.id === newBomProductId);
-                    const avail = Number((selProd as any)?.stock ?? (selProd as any)?.quantity ?? 0);
+                    const avail = Math.max(0, Number((selProd as any)?.stock ?? (selProd as any)?.quantity ?? 0) - Number((selProd as any)?.reserved ?? 0));
                     const unit = (selProd as any)?.unit || 'und';
                     const req = newBomQty || 1;
                     const ok = avail >= req;
                     return (
                       <span className={`px-2 py-1 rounded-lg text-[10px] font-bold ${ok ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}`}>
-                        {ok ? `Disponible: ${avail} ${unit}` : `Disponible: ${avail} ${unit} (Faltan ${req - avail})`}
+                        {unit} • {ok ? `Disponible: ${avail}` : `Faltan ${req - avail}`}
                       </span>
                     );
                   })()}
@@ -757,7 +848,7 @@ export const WorkOrdersTab: React.FC = () => {
             </div>
             <div className="px-5 py-3 bg-[#0B0F19] border-t border-white/10 flex justify-end gap-2 shrink-0">
               <button type="button" onClick={() => setIsCreateOpen(false)} className="px-4 py-2 rounded-xl bg-white/10 text-xs font-bold cursor-pointer">Cancelar</button>
-              <button type="button" disabled={isSaving} onClick={handleCreateOt} className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold cursor-pointer disabled:opacity-50">
+              <button type="button" disabled={isSaving || metrologyExpired} onClick={handleCreateOt} className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
                 {isSaving ? 'Guardando...' : 'Crear Orden de Trabajo'}
               </button>
             </div>
@@ -785,10 +876,10 @@ export const WorkOrdersTab: React.FC = () => {
             <div className="flex gap-1 px-5 pt-3 border-b border-white/10 text-xs font-bold overflow-x-auto shrink-0">
               {[
                 { id: 'general', label: 'General' },
-                { id: 'bom', label: 'Materiales (BOM & SOLPED)' },
-                { id: 'route', label: 'Ruta & Tiempos' },
-                { id: 'hseq', label: 'Calidad & HSEQ' },
+                { id: 'bom', label: 'BOM, Bodega y Certificados' },
+                { id: 'hseq', label: 'Ejecución y HSEQ' },
                 { id: 'costs', label: 'Costos en Vivo' },
+                { id: 'route', label: 'Hoja de Ruta y Auditoría' },
               ].map((t) => (
                 <button key={t.id} type="button" onClick={() => setDetailTab(t.id as any)} className={`px-3 py-2 border-b-2 cursor-pointer ${detailTab === t.id ? 'border-sky-400 text-sky-400' : 'border-transparent text-slate-400'}`}>
                   {t.label}
@@ -840,7 +931,7 @@ export const WorkOrdersTab: React.FC = () => {
                                     const file = e.target.files?.[0];
                                     e.target.value = '';
                                     if (!file) return;
-                                    const res = await uploadInventoryDocument('certificados_oc', file);
+                                    const res = await uploadInventoryDocument('ordenes_trabajo', file);
                                     if (res?.urlArchivo) {
                                       const nextBom = selectedOt.bomItems.map((it, idx) => idx === i ? { ...it, millTestUrl: res.urlArchivo } : it);
                                       const updated = JSON.parse(JSON.stringify({ ...selectedOt, bomItems: nextBom }));
@@ -873,44 +964,110 @@ export const WorkOrdersTab: React.FC = () => {
               )}
 
               {detailTab === 'route' && (
-                <div className="space-y-2">
+                <div className="space-y-4">
+                  <div className="flex justify-between items-center">
+                    <span className="font-bold text-white">Ruta de Operaciones</span>
+                    <button type="button" onClick={() => handlePrintRouteSheet(selectedOt)} className="px-3 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer">
+                      <Printer size={12} /> Imprimir Hoja de Ruta
+                    </button>
+                  </div>
                   {selectedOt.routeTasks.length === 0 ? (
                     <div className="text-slate-400">Sin tareas en la ruta de operaciones.</div>
                   ) : (
                     selectedOt.routeTasks.map((t, i) => (
                       <div key={t.id} className="p-2.5 rounded-xl bg-[#0B0F19] flex justify-between">
                         <span>{i + 1}. {t.title} {t.isOutsourced ? `• Tercerizado (${t.supplierName || 'Por definir'})` : ''}</span>
-                        <span className="font-mono text-sky-300">{t.estimatedHours} h</span>
+                        <span className="font-mono text-sky-300">{t.actualHours ?? 0} / {t.estimatedHours} h</span>
                       </div>
                     ))
                   )}
+                  <div className="p-3 rounded-xl bg-[#0B0F19] space-y-1.5">
+                    <div className="font-bold text-white">Historial de Auditoría</div>
+                    {(selectedOt.auditLog || []).length === 0 ? (
+                      <div className="text-slate-400">Sin eventos registrados.</div>
+                    ) : (
+                      (selectedOt.auditLog || []).map((ev, idx) => (
+                        <div key={idx} className="text-[11px] text-slate-300 font-mono">
+                          {ev.at.slice(0, 16).replace('T', ' ')} — {ev.by}: {ev.action}
+                        </div>
+                      ))
+                    )}
+                  </div>
                 </div>
               )}
 
               {detailTab === 'hseq' && (
-                <div className="p-4 rounded-xl bg-[#0B0F19] space-y-3">
-                  <div className="flex items-center gap-2 font-bold text-white"><ShieldCheck size={15} className="text-emerald-400" /> Candado HSEQ (Obligatorio para pasar a En Ejecución)</div>
-                  {[
-                    { key: 'ats' as const, label: 'ATS (Análisis de Trabajo Seguro) diligenciado' },
-                    { key: 'permiso' as const, label: 'Permiso de Trabajo aprobado' },
-                    { key: 'epp' as const, label: 'EPP y equipos de altura verificados' },
-                  ].map((chk) => (
-                    <label key={chk.key} className="flex items-center gap-2 cursor-pointer text-slate-200">
-                      <input type="checkbox" checked={Boolean(selectedOt.hseqChecks?.[chk.key])} onChange={() => handleToggleHseqCheck(selectedOt, chk.key)} />
-                      {chk.label}
-                    </label>
-                  ))}
-                </div>
-              )}
-
-              {detailTab === 'costs' && (
-                <div className="p-4 rounded-xl bg-[#0B0F19] space-y-2">
-                  <div className="flex items-center gap-2 font-bold text-white"><DollarSign size={15} className="text-sky-400" /> Costo Estimado BOM</div>
-                  <div className="text-lg font-black font-mono text-white">
-                    {formatCOP(selectedOt.bomItems.reduce((acc, b) => acc + b.requiredQty * b.unitCostCOP, 0))}
+                <div className="space-y-4">
+                  <div className="p-4 rounded-xl bg-[#0B0F19] space-y-3">
+                    <div className="flex items-center gap-2 font-bold text-white"><ShieldCheck size={15} className="text-emerald-400" /> Candado HSEQ (Obligatorio para pasar a En Ejecución)</div>
+                    {[
+                      { key: 'ats' as const, label: 'ATS (Análisis de Trabajo Seguro) diligenciado' },
+                      { key: 'permiso' as const, label: 'Permiso de Trabajo aprobado' },
+                      { key: 'epp' as const, label: 'EPP y equipos de altura verificados' },
+                    ].map((chk) => (
+                      <label key={chk.key} className="flex items-center gap-2 cursor-pointer text-slate-200">
+                        <input type="checkbox" checked={Boolean(selectedOt.hseqChecks?.[chk.key])} onChange={() => handleToggleHseqCheck(selectedOt, chk.key)} />
+                        {chk.label}
+                      </label>
+                    ))}
+                  </div>
+                  <div className="p-4 rounded-xl bg-[#0B0F19] space-y-2">
+                    <div className="font-bold text-white">Registro de Avance y Horas Reales</div>
+                    {selectedOt.routeTasks.map((t, idx) => (
+                      <div key={t.id} className="flex items-center justify-between gap-2 p-2 rounded-lg bg-[#161920]">
+                        <label className="flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={t.completed}
+                            onChange={async () => {
+                              const nextTasks = selectedOt.routeTasks.map((x, i) => i === idx ? { ...x, completed: !x.completed } : x);
+                              const updated = JSON.parse(JSON.stringify({ ...selectedOt, routeTasks: nextTasks }));
+                              await saveGranularRecord(COLECCIONES_V3.ordenesTrabajo, updated, currentUser?.id || 'sistema', 'AVANCE_OT');
+                              setSelectedOt(updated);
+                            }}
+                          />
+                          <span>{t.title}</span>
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={t.actualHours || ''}
+                          placeholder="0 h"
+                          onChange={async (e) => {
+                            const hrs = Number(e.target.value) || 0;
+                            const nextTasks = selectedOt.routeTasks.map((x, i) => i === idx ? { ...x, actualHours: hrs } : x);
+                            const updated = JSON.parse(JSON.stringify({ ...selectedOt, routeTasks: nextTasks }));
+                            await saveGranularRecord(COLECCIONES_V3.ordenesTrabajo, updated, currentUser?.id || 'sistema', 'HORAS_OT');
+                            setSelectedOt(updated);
+                          }}
+                          className="w-20 px-2 py-1 rounded bg-[#0B0F19] border border-white/10 text-right font-mono"
+                        />
+                      </div>
+                    ))}
                   </div>
                 </div>
               )}
+
+              {detailTab === 'costs' && (() => {
+                const matCost = selectedOt.bomItems.reduce((acc, b) => acc + b.requiredQty * b.unitCostCOP, 0);
+                const estHours = selectedOt.routeTasks.reduce((acc, t) => acc + (t.estimatedHours || 0), 0);
+                const actHours = selectedOt.routeTasks.reduce((acc, t) => acc + (t.actualHours || 0), 0);
+                return (
+                  <div className="p-4 rounded-xl bg-[#0B0F19] space-y-2">
+                    <div className="flex items-center gap-2 font-bold text-white"><DollarSign size={15} className="text-sky-400" /> Costos en Vivo (Materiales + Mano de Obra)</div>
+                    <div className="grid grid-cols-2 gap-3 pt-2">
+                      <div className="p-3 rounded-lg bg-[#161920]">
+                        <div className="text-slate-400 text-[10px]">Materiales BOM</div>
+                        <div className="text-base font-black font-mono text-white">{formatCOP(matCost)}</div>
+                      </div>
+                      <div className="p-3 rounded-lg bg-[#161920]">
+                        <div className="text-slate-400 text-[10px]">Horas (Real / Est.)</div>
+                        <div className="text-base font-black font-mono text-sky-300">{actHours} h / {estHours} h</div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           </div>
         </div>
