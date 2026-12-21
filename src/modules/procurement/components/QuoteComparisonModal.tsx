@@ -18,7 +18,7 @@ import type { DueDiligenceRecord } from '../../../types/compliance';
 import { subscribeComplianceDueDiligenceShared } from '../../../core/storage/slices/cloudGranularSync';
 import { checkThirdPartyCompliance } from '../../../core/services/complianceGateService';
 import { useErp } from '../../../core/storage/erpStore';
-import { formatCOP, formatUSD } from '../../../core/services/trmService';
+import { formatCOP, formatUSD, getStoredTRM } from '../../../core/services/trmService';
 import { CreatableSelect } from '../../../components/common/CreatableSelect';
 
 export interface VendorQuoteCandidate {
@@ -28,6 +28,7 @@ export interface VendorQuoteCandidate {
   isHomologated: boolean;
   totalCOP: number;
   totalUSD: number;
+  logisticsCOP?: number; // Fletes, embalaje y seguros (Landed Cost)
   deliveryDays: number; // Tiempo de entrega prometido
   paymentTerms: string; // 30 días, 50% anticipo, contado
   technicalCompliance: boolean; // Cumple ficha y certificado
@@ -57,7 +58,14 @@ export const QuoteComparisonModal: React.FC<Props> = ({
   const [needDescription, setNeedDescription] = useState('');
   const [isOemSoleSource, setIsOemSoleSource] = useState(false);
   const [soleSourceJustification, setSoleSourceJustification] = useState('');
+  const [weightPrice, setWeightPrice] = useState(50);
+  const [weightDelivery, setWeightDelivery] = useState(25);
+  const [weightPayment, setWeightPayment] = useState(15);
+  const [weightRating, setWeightRating] = useState(10);
   const [dueDiligenceRecords, setDueDiligenceRecords] = useState<DueDiligenceRecord[]>([]);
+  const activeTrm = currentTrm || getStoredTRM() || 4000;
+  const getLandedCostCOP = (c: VendorQuoteCandidate) =>
+    (c.totalCOP > 0 ? c.totalCOP : Math.round((c.totalUSD || 0) * activeTrm)) + (Number(c.logisticsCOP) || 0);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -78,6 +86,7 @@ export const QuoteComparisonModal: React.FC<Props> = ({
         isHomologated: true,
         totalCOP: 0,
         totalUSD: 0,
+        logisticsCOP: 0,
         deliveryDays: 1,
         paymentTerms: '30 días factura fecha',
         technicalCompliance: true,
@@ -211,6 +220,15 @@ export const QuoteComparisonModal: React.FC<Props> = ({
 
         {/* CUERPO DEL CUADRO COMPARATIVO */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+          <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-3 text-[11px]">
+            <div className="font-bold text-slate-700">Pesos de Ponderación (TRM Oficial: {formatCOP(activeTrm)}):</div>
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="flex items-center gap-1">Precio % <input type="number" min={0} max={100} value={weightPrice} onChange={(e) => setWeightPrice(Number(e.target.value) || 0)} className="w-12 px-1 py-0.5 rounded border border-slate-300 bg-white text-center font-mono" /></label>
+              <label className="flex items-center gap-1">Entrega % <input type="number" min={0} max={100} value={weightDelivery} onChange={(e) => setWeightDelivery(Number(e.target.value) || 0)} className="w-12 px-1 py-0.5 rounded border border-slate-300 bg-white text-center font-mono" /></label>
+              <label className="flex items-center gap-1">Pago % <input type="number" min={0} max={100} value={weightPayment} onChange={(e) => setWeightPayment(Number(e.target.value) || 0)} className="w-12 px-1 py-0.5 rounded border border-slate-300 bg-white text-center font-mono" /></label>
+              <label className="flex items-center gap-1">Calif. % <input type="number" min={0} max={100} value={weightRating} onChange={(e) => setWeightRating(Number(e.target.value) || 0)} className="w-12 px-1 py-0.5 rounded border border-slate-300 bg-white text-center font-mono" /></label>
+            </div>
+          </div>
           <div className="flex justify-end">
             <button
               type="button"
@@ -228,18 +246,30 @@ export const QuoteComparisonModal: React.FC<Props> = ({
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {candidates.map((cand, idx) => {
               const isBest = cand.id === bestPriceQuote?.id && cand.technicalCompliance;
+              const landedCost = getLandedCostCOP(cand);
+              const compliantList = candidates.filter((c) => c.technicalCompliance && getLandedCostCOP(c) > 0);
+              const minLanded = compliantList.length > 0 ? Math.min(...compliantList.map(getLandedCostCOP)) : 0;
+              const minDays = compliantList.length > 0 ? Math.min(...compliantList.map((c) => Math.max(1, c.deliveryDays || 1))) : 1;
+              const totalW = weightPrice + weightDelivery + weightPayment + weightRating || 100;
+              const priceScore = landedCost > 0 && minLanded > 0 ? (minLanded / landedCost) * weightPrice : 0;
+              const delivScore = (minDays / Math.max(1, cand.deliveryDays || 1)) * weightDelivery;
+              const payScore = (cand.paymentTerms || '').toLowerCase().includes('60') ? weightPayment : (cand.paymentTerms || '').toLowerCase().includes('30') ? weightPayment * 0.75 : weightPayment * 0.4;
+              const rateScore = cand.isHomologated ? weightRating : weightRating * 0.5;
+              const totalScore = cand.technicalCompliance ? Math.round(((priceScore + delivScore + payScore + rateScore) / totalW) * 100) : 0;
               return (
                 <div
                   key={cand.id}
                   className={`rounded-2xl border-2 p-4 flex flex-col justify-between transition-all relative ${
-                    isBest
+                    !cand.technicalCompliance
+                      ? 'border-slate-200 bg-slate-100 opacity-60'
+                      : isBest
                       ? 'border-emerald-500 bg-emerald-50/20 shadow-md ring-2 ring-emerald-500/20'
                       : 'border-slate-200 bg-white'
                   }`}
                 >
                   {isBest && (
-                    <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full bg-emerald-600 text-white font-black text-[10px] uppercase tracking-wider flex items-center gap-1 shadow-xs">
-                      <Sparkles size={11} /> Oferta Recomendada
+                    <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full bg-emerald-600 text-white font-black text-[10px] uppercase tracking-wider flex items-center gap-1 shadow-xs whitespace-nowrap">
+                      <Sparkles size={11} /> Ganador Óptimo ({totalScore} pts)
                     </div>
                   )}
 
@@ -360,6 +390,39 @@ export const QuoteComparisonModal: React.FC<Props> = ({
                       </div>
 
                       <div>
+                        <span className="text-slate-500 block mb-0.5">Fletes / Embalaje / Seguro (COP):</span>
+                        <input
+                          type="number"
+                          min={0}
+                          value={cand.logisticsCOP || ''}
+                          onChange={(e) => handleUpdateCandidate(cand.id, 'logisticsCOP', Number(e.target.value) || 0)}
+                          placeholder="0"
+                          className="w-full p-1.5 text-[11px] border border-slate-200 rounded-lg bg-white font-mono"
+                        />
+                        <div className="mt-1 flex items-center justify-between text-[11px] font-bold text-[#003650]">
+                          <span>Landed Cost:</span>
+                          <span className="font-mono">{formatCOP(landedCost)}</span>
+                        </div>
+                        <div className="flex items-center justify-between text-[10px] text-slate-500 mt-0.5">
+                          <span>Puntaje Ponderado:</span>
+                          <span className="font-mono font-bold text-slate-800">{totalScore} / 100</span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between pt-1">
+                        <span className="text-slate-600 font-semibold text-[11px]">Técnica / Mill Test:</span>
+                        <button
+                          type="button"
+                          onClick={() => handleUpdateCandidate(cand.id, 'technicalCompliance', !cand.technicalCompliance)}
+                          className={`px-2 py-0.5 rounded-md text-[10px] font-bold cursor-pointer ${
+                            cand.technicalCompliance ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
+                          }`}
+                        >
+                          {cand.technicalCompliance ? '✓ Pasa' : '✗ No Pasa'}
+                        </button>
+                      </div>
+
+                      <div>
                         <span className="text-slate-500 block mb-0.5">Observaciones Técnicas:</span>
                         <textarea
                           rows={2}
@@ -375,14 +438,16 @@ export const QuoteComparisonModal: React.FC<Props> = ({
                   <div className="pt-4 border-t border-slate-100 mt-4">
                     <button
                       type="button"
+                      disabled={!cand.technicalCompliance}
+                      title={!cand.technicalCompliance ? 'No cumple evaluación técnica (No Pasa)' : 'Adjudicar oferta y generar OC'}
                       onClick={() => handleAward(cand)}
-                      className={`w-full py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-xs ${
+                      className={`w-full py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-xs disabled:opacity-40 disabled:cursor-not-allowed ${
                         isBest
                           ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
                           : 'bg-[#003650] hover:bg-[#00283c] text-white'
                       }`}
                     >
-                      <Award size={15} /> Adjudicar y Generar Orden
+                      <Award size={15} /> {cand.technicalCompliance ? 'Adjudicar y Generar Orden' : 'No Apta (No Pasa)'}
                     </button>
                   </div>
                 </div>
