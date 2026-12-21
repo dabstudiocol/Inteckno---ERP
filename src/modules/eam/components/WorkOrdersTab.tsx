@@ -464,6 +464,7 @@ export const WorkOrdersTab: React.FC<{ prefillOt?: WorkOrderPrefill | null; onCl
           engineeringDocVersion: formEngDocVersion.trim(),
           auditLog: [{ at: new Date().toISOString(), by: currentUser?.name || 'Operaciones', action: `Creación de OT (${STATUS_META[initialStatus].label})` }],
           solpedRequested: autoGenerateSolped && hasMissingStock,
+          ...(autoGenerateSolped && hasMissingStock ? { linkedSolpedCode: `SOLPED-${code}` } : {}),
           createdAt: new Date().toISOString(),
           createdBy: currentUser?.name || 'Operaciones',
         })
@@ -525,7 +526,10 @@ export const WorkOrdersTab: React.FC<{ prefillOt?: WorkOrderPrefill | null; onCl
     setSelectedOt(updated);
   };
 
-  const handleGenerateSolped = (ot: WorkOrderRecord) => {
+  const handleGenerateSolped = async (ot: WorkOrderRecord) => {
+    if (!ot.linkedSolpedCode) {
+      await persistOt({ ...ot, linkedSolpedCode: `SOLPED-${ot.code}`, solpedRequested: true }, 'VINCULAR_SOLPED_OT');
+    }
     const missingItems = ot.bomItems
       .filter((b) => b.availableStock < b.requiredQty)
       .map((b) => ({
