@@ -2660,7 +2660,7 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         await syncSingleProductToCloud(cleanNewProd);
         setState((prev) => ({
           ...prev,
-          products: [cleanNewProd, ...prev.products],
+          products: [cleanNewProd, ...prev.products.filter((p) => p.id !== cleanNewProd.id)],
         }));
         notify('success', 'Repuesto Registrado', `${newProd.sku}: ${newProd.name} agregado a bodega.`);
       } catch (err: any) {
@@ -2699,18 +2699,20 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }));
   }, []);
 
-  const clearInventory = useCallback(() => {
+  const clearInventory = useCallback(async () => {
+    const toDelete = [...state.products];
     setState((prev) => ({
       ...prev,
       products: [],
     }));
+    await Promise.all(toDelete.map((p) => deleteProductFromCloud(p.id)));
     try {
       localStorage.removeItem('itk_excel_online_inventory_cache');
       localStorage.removeItem('itk_excel_online_salidas_cache');
       localStorage.removeItem('itk_excel_online_entradas_cache');
     } catch (e) {}
     notify('info', 'Inventario Vaciado', 'Se han eliminado todos los artículos del inventario.');
-  }, [notify]);
+  }, [state.products, notify]);
 
   const adjustProductStock = useCallback(
     (productId: string, delta: number, reason: string = 'Ajuste de existencias', projectCode?: string, source: InventoryAuditLog['source'] = 'erp_web') => {
