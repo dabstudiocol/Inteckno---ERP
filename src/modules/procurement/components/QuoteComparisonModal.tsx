@@ -13,6 +13,7 @@ import {
   Plus,
   Trash2,
   Save,
+  Lock,
 } from 'lucide-react';
 import { Partner, Project } from '../../../types';
 import type { DueDiligenceRecord } from '../../../types/compliance';
@@ -363,7 +364,7 @@ export const QuoteComparisonModal: React.FC<Props> = ({
         </div>
 
         {/* CUERPO DEL CUADRO COMPARATIVO */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+        <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 pb-8 space-y-4">
           <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-3 text-[11px]">
             <div className="font-bold text-slate-700">Pesos de Ponderación (TRM Oficial: {formatCOP(activeTrm)}):</div>
             <div className="flex flex-wrap items-center gap-2">
@@ -371,6 +372,20 @@ export const QuoteComparisonModal: React.FC<Props> = ({
               <label className="flex items-center gap-1">Entrega % <input type="number" min={0} max={100} value={weightDelivery} onChange={(e) => setWeightDelivery(Number(e.target.value) || 0)} className="w-12 px-1 py-0.5 rounded border border-slate-300 bg-white text-center font-mono" /></label>
               <label className="flex items-center gap-1">Pago % <input type="number" min={0} max={100} value={weightPayment} onChange={(e) => setWeightPayment(Number(e.target.value) || 0)} className="w-12 px-1 py-0.5 rounded border border-slate-300 bg-white text-center font-mono" /></label>
               <label className="flex items-center gap-1">Calif. % <input type="number" min={0} max={100} value={weightRating} onChange={(e) => setWeightRating(Number(e.target.value) || 0)} className="w-12 px-1 py-0.5 rounded border border-slate-300 bg-white text-center font-mono" /></label>
+              {(() => {
+                const totalWeight = Number(weightPrice) + Number(weightDelivery) + Number(weightPayment) + Number(weightRating);
+                return (
+                  <span
+                    className={`px-2 py-0.5 rounded-full font-mono font-bold text-[10px] ${
+                      totalWeight === 100
+                        ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                        : 'bg-rose-100 text-rose-800 border border-rose-200'
+                    }`}
+                  >
+                    Total: {totalWeight}%
+                  </span>
+                );
+              })()}
             </div>
           </div>
           <div className="flex justify-end">
@@ -658,7 +673,7 @@ export const QuoteComparisonModal: React.FC<Props> = ({
                               : 'bg-[#003650] hover:bg-[#00283c] text-white'
                           }`}
                         >
-                          <Award size={15} /> {!cand.technicalCompliance ? 'No Apta (No Pasa)' : 'Adjudicar y Generar Orden'}
+                          {isAwardDisabled ? <Lock size={15} /> : <Award size={15} />} {!cand.technicalCompliance ? 'No Apta (No Pasa)' : 'Adjudicar y Generar Orden'}
                         </button>
                       );
                     })()}
