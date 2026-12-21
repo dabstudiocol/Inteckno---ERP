@@ -714,8 +714,17 @@ export const WorkOrdersTab: React.FC = () => {
                 </div>
                 {formDestType !== 'proyecto' && (
                   <div>
-                    <label className="block font-bold mb-1">Seleccionar Activo / Equipo / Placa *</label>
-                    <CreatableSelect options={polymorphicOptions} value={formDestRefId} onChange={(val) => setFormDestRefId(val)} placeholder="Seleccionar..." />
+                    <label className="block font-bold mb-1">Activo / Equipo / Placa *</label>
+                    <select
+                      value={formDestRefId}
+                      onChange={(e) => setFormDestRefId(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-[#0B0F19] border border-white/10 text-slate-200"
+                    >
+                      <option value="">Seleccionar...</option>
+                      {polymorphicOptions.map((o) => (
+                        <option key={o.id} value={o.id}>{o.name}</option>
+                      ))}
+                    </select>
                     {metrologyExpired && (
                       <div className="mt-1 p-2 rounded-lg bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[11px] font-bold">
                         Calibración vencida: no se puede emitir OT sobre este equipo hasta recalibrarlo.
@@ -872,9 +881,16 @@ export const WorkOrdersTab: React.FC = () => {
                     Tercerizado / Subcontrato
                   </label>
                   {newTaskOutsourced && (
-                    <div className="w-48">
-                      <CreatableSelect options={homologatedSuppliers.map((s) => ({ id: s.name, name: s.name }))} value={newTaskSupplier} onChange={(val) => setNewTaskSupplier(val)} placeholder="Proveedor homologado..." />
-                    </div>
+                    <select
+                      value={newTaskSupplier}
+                      onChange={(e) => setNewTaskSupplier(e.target.value)}
+                      className="w-52 px-2.5 py-1.5 rounded-xl bg-[#161920] border border-white/10 text-slate-200"
+                    >
+                      <option value="">Proveedor Homologado *...</option>
+                      {homologatedSuppliers.map((s) => (
+                        <option key={s.id} value={s.name}>{s.name}</option>
+                      ))}
+                    </select>
                   )}
                   <button type="button" onClick={handleAddTask} className="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold cursor-pointer">+ Tarea</button>
                 </div>
