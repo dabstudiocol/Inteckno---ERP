@@ -286,6 +286,11 @@ export const PurchaseOrderDetailDrawer: React.FC<Props> = ({
               <span className="font-mono text-xs font-black px-2.5 py-0.5 rounded-md bg-white/20 text-white tracking-wider">
                 {po.orderNumber}
               </span>
+              {Array.isArray((po as any).amendments) && (po as any).amendments.length > 0 && (
+                <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-400/20 text-amber-200 border border-amber-300/30">
+                  Rev. {(po as any).amendments.length}
+                </span>
+              )}
               {po.solpedNumber && (
                 <button
                   type="button"
@@ -350,6 +355,15 @@ export const PurchaseOrderDetailDrawer: React.FC<Props> = ({
                   <AlertTriangle size={12} /> Proveedor No Homologado
                 </span>
               )}
+              {(po as any).gmApproved || po.status === 'ordered' || po.status === 'received' ? (
+                <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/30 text-emerald-200 border border-emerald-400/30">
+                  ✓ Aprobada GM
+                </span>
+              ) : po.status === 'pending_gm_approval' ? (
+                <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-md bg-amber-500/30 text-amber-200 border border-amber-400/30">
+                  Pendiente Firma GM
+                </span>
+              ) : null}
               {po.isFastTrackEmergency && (
                 <span className="text-[10px] font-black px-2 py-0.5 rounded-md bg-orange-500 text-white animate-pulse">
                   Canal Rápido de Emergencia en Obra

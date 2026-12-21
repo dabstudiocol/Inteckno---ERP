@@ -246,6 +246,19 @@ export const ProcurementCorporateMatrixTab: React.FC<Props> = ({
     document.body.removeChild(link);
   };
 
+  const getPoGrossWithIvaCOP = (po: PurchaseOrder) => {
+    const items = po.items || [];
+    if (items.length === 0) return po.totalAmountCOP || 0;
+    return items.reduce((acc, it: any) => {
+      const ordered = Number(it.orderedQty ?? it.qty) || 0;
+      const unitPrice = Number(it.unitPriceCOP) || 0;
+      const sub = Number(it.subtotalCOP) || ordered * unitPrice;
+      const ivaRate = Number(it.ivaRate ?? 19);
+      return acc + Math.round(sub * (1 + ivaRate / 100));
+    }, 0);
+  };
+
+  const totalFilteredGrossCOP = filteredList.reduce((acc, po) => acc + getPoGrossWithIvaCOP(po), 0);
   const totalFilteredCOP = filteredList.reduce((acc, po) => acc + (po.totalAmountCOP || 0), 0);
   const totalFilteredPaidCOP = filteredList.reduce((acc, po) => acc + (po.paidAmountCOP || (po.paymentStatus === 'paid' ? (po.totalAmountCOP || 0) : 0)), 0);
 
@@ -491,11 +504,11 @@ export const ProcurementCorporateMatrixTab: React.FC<Props> = ({
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-slate-500">Registros: <strong className="text-slate-800">{viewMode === 'po' ? filteredList.length : detailedItemRows.length}</strong></span>
           <span className="text-slate-300">•</span>
-          <span className="text-slate-500">Total Comprado: <strong className="text-slate-900 font-mono">{formatCOP(totalFilteredCOP)}</strong></span>
+          <span className="text-slate-500">Total Comprado: <strong className="text-slate-900 font-mono">{formatCOP(totalFilteredGrossCOP)}</strong></span>
           <span className="text-slate-300">•</span>
           <span className="text-slate-500">Total Pagado: <strong className="text-emerald-700 font-mono">{formatCOP(totalFilteredPaidCOP)}</strong></span>
           <span className="text-slate-300">•</span>
-          <span className="text-slate-500">Saldo Cartera: <strong className="text-rose-600 font-mono">{formatCOP(Math.max(0, totalFilteredCOP - totalFilteredPaidCOP))}</strong></span>
+          <span className="text-slate-500">Saldo Cartera (Neto): <strong className="text-rose-600 font-mono">{formatCOP(Math.max(0, totalFilteredCOP - totalFilteredPaidCOP))}</strong></span>
           <span className="text-slate-300">•</span>
           <span className="text-slate-500">OTIF: <strong className="text-[#003650] font-mono">{otifStats.pct !== null ? `${otifStats.pct}%` : 'N/D'}</strong></span>
           <span className="text-slate-300">•</span>
