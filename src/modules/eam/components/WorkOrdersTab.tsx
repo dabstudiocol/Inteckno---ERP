@@ -13,10 +13,13 @@ import {
   X,
   ShieldCheck,
   DollarSign,
+  Copy,
+  Printer,
 } from 'lucide-react';
 import { useErp } from '../../../core/storage/erpStore';
 import { subscribeGranularCollection, saveGranularRecord } from '../../../core/services/bloqueB2Repositories';
 import { COLECCIONES_V3 } from '../../../core/services/spanishSchemaV3';
+import { isSupplierHomologated } from '../../../core/services/complianceGateService';
 import { formatCOP } from '../../../core/services/trmService';
 import { CreatableSelect } from '../../../components/common/CreatableSelect';
 import type { CostCenterAreaRecord } from '../../../types/compliance';
@@ -37,6 +40,7 @@ export interface WorkOrderBomItem {
   requiredQty: number;
   availableStock: number;
   unitCostCOP: number;
+  requireMillTest?: boolean;
 }
 
 export interface WorkOrderRouteTask {
@@ -44,6 +48,8 @@ export interface WorkOrderRouteTask {
   title: string;
   estimatedHours: number;
   completed: boolean;
+  isOutsourced?: boolean;
+  supplierName?: string;
 }
 
 export interface WorkOrderRecord {
@@ -51,6 +57,9 @@ export interface WorkOrderRecord {
   code: string;
   type: 'interna' | 'externa';
   status: WorkOrderStatus;
+  destType?: 'proyecto' | 'activo' | 'metrologia' | 'flota';
+  destRefId?: string;
+  destRefLabel?: string;
   projectId?: string;
   projectCode: string;
   projectName: string;
@@ -60,11 +69,11 @@ export interface WorkOrderRecord {
   supervisorName?: string;
   scope: string;
   dueDate: string;
-  priority: 'baja' | 'media' | 'alta' | 'critica';
+  priority: 'baja' | 'normal' | 'alta' | 'critica';
   bomItems: WorkOrderBomItem[];
   routeTasks: WorkOrderRouteTask[];
-  hseqChecklistOk?: boolean;
-  hseqNotes?: string;
+  hseqChecks?: { ats: boolean; permiso: boolean; epp: boolean };
+  solpedRequested?: boolean;
   createdAt: string;
   createdBy: string;
   isDeleted?: boolean;
@@ -89,9 +98,12 @@ const KANBAN_COLUMNS: WorkOrderStatus[] = [
 ];
 
 export const WorkOrdersTab: React.FC = () => {
-  const { projects, products, employees, users, currentUser, notify, navigateWithContext } = useErp();
+  const { projects, products, employees, users, partners, currentUser, notify, navigateWithContext } = useErp();
   const [workOrders, setWorkOrders] = useState<WorkOrderRecord[]>([]);
   const [costCenters, setCostCenters] = useState<CostCenterAreaRecord[]>([]);
+  const [stcAssets, setStcAssets] = useState<any[]>([]);
+  const [metrologyItems, setMetrologyItems] = useState<any[]>([]);
+  const [fleetVehicles, setFleetVehicles] = useState<any[]>([]);
   const [viewMode, setViewMode] = useState<'table' | 'kanban'>('table');
 
   const [search, setSearch] = useState('');
@@ -103,60 +115,68 @@ export const WorkOrdersTab: React.FC = () => {
   const [selectedOt, setSelectedOt] = useState<WorkOrderRecord | null>(null);
   const [detailTab, setDetailTab] = useState<'general' | 'bom' | 'route' | 'hseq' | 'costs'>('general');
 
-  // Formulario limpio (cero valores preescritos)
   const [formType, setFormType] = useState<'interna' | 'externa'>('interna');
+  const [formDestType, setFormDestType] = useState<'proyecto' | 'activo' | 'metrologia' | 'flota'>('proyecto');
+  const [formDestRefId, setFormDestRefId] = useState('');
   const [formProjectKey, setFormProjectKey] = useState('');
   const [formResponsibleId, setFormResponsibleId] = useState('');
   const [formSupervisorId, setFormSupervisorId] = useState('');
   const [formScope, setFormScope] = useState('');
   const [formDueDate, setFormDueDate] = useState('');
-  const [formPriority, setFormPriority] = useState<'baja' | 'media' | 'alta' | 'critica'>('media');
+  const [formPriority, setFormPriority] = useState<'baja' | 'normal' | 'alta' | 'critica'>('normal');
   const [formBom, setFormBom] = useState<WorkOrderBomItem[]>([]);
   const [formTasks, setFormTasks] = useState<WorkOrderRouteTask[]>([]);
   const [newBomProductId, setNewBomProductId] = useState('');
   const [newBomQty, setNewBomQty] = useState<number>(0);
+  const [newBomMillTest, setNewBomMillTest] = useState(false);
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [newTaskHours, setNewTaskHours] = useState<number>(0);
+  const [newTaskOutsourced, setNewTaskOutsourced] = useState(false);
+  const [newTaskSupplier, setNewTaskSupplier] = useState('');
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
-    const u1 = subscribeGranularCollection<WorkOrderRecord>(
-      COLECCIONES_V3.ordenesTrabajo,
-      (rows) => setWorkOrders(rows.filter((r) => !r.isDeleted))
-    );
-    const u2 = subscribeGranularCollection<CostCenterAreaRecord>(
-      COLECCIONES_V3.centrosCostos,
-      (rows) => setCostCenters(rows.filter((r) => !(r as any).isDeleted))
-    );
-    return () => {
-      u1();
-      u2();
-    };
+    const u1 = subscribeGranularCollection<WorkOrderRecord>(COLECCIONES_V3.ordenesTrabajo, (rows) => setWorkOrders(rows.filter((r) => !r.isDeleted)));
+    const u2 = subscribeGranularCollection<CostCenterAreaRecord>(COLECCIONES_V3.centrosCostos, (rows) => setCostCenters(rows.filter((r) => !(r as any).isDeleted)));
+    const u3 = subscribeGranularCollection<any>('stc_assets', (rows) => setStcAssets(rows.filter((r) => !r.isDeleted)));
+    const u4 = subscribeGranularCollection<any>('metrology_calibrations', (rows) => setMetrologyItems(rows.filter((r) => !r.isDeleted)));
+    const u5 = subscribeGranularCollection<any>('fleet_vehicles', (rows) => setFleetVehicles(rows.filter((r) => !r.isDeleted)));
+    return () => { u1(); u2(); u3(); u4(); u5(); };
   }, []);
 
   const collaborators = useMemo(() => {
     const map = new Map<string, { id: string; name: string }>();
-    (employees || []).forEach((e: any) => {
-      if (e?.id && e?.name) map.set(e.id, { id: e.id, name: e.name });
-    });
-    (users || []).forEach((u: any) => {
-      if (u?.id && u?.name && !map.has(u.id)) map.set(u.id, { id: u.id, name: u.name });
-    });
+    (employees || []).forEach((e: any) => { if (e?.id && e?.name) map.set(e.id, { id: e.id, name: e.name }); });
+    (users || []).forEach((u: any) => { if (u?.id && u?.name && !map.has(u.id)) map.set(u.id, { id: u.id, name: u.name }); });
     return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
   }, [employees, users]);
 
+  const homologatedSuppliers = useMemo(
+    () => (partners || []).filter((p) => isSupplierHomologated(p)),
+    [partners]
+  );
+
   const destinationOptions = useMemo(() => {
     const opts: Array<{ id: string; name: string; code: string; projectId?: string }> = [];
-    projects.forEach((p) => {
-      opts.push({ id: p.id, name: `${p.code} — ${p.name}`, code: p.code, projectId: p.id });
-    });
+    projects.forEach((p) => opts.push({ id: p.id, name: `${p.code} — ${p.name}`, code: p.code, projectId: p.id }));
     costCenters.forEach((cc) => {
-      if (!opts.some((o) => o.code === cc.code)) {
-        opts.push({ id: cc.code, name: `${cc.code} — ${cc.name}`, code: cc.code, projectId: cc.linkedProjectId });
-      }
+      if (!opts.some((o) => o.code === cc.code)) opts.push({ id: cc.code, name: `${cc.code} — ${cc.name}`, code: cc.code, projectId: cc.linkedProjectId });
     });
     return opts;
   }, [projects, costCenters]);
+
+  const polymorphicOptions = useMemo(() => {
+    if (formDestType === 'activo') return stcAssets.map((a) => ({ id: a.id, name: a.hierarchyPath || a.name || a.id }));
+    if (formDestType === 'metrologia') return metrologyItems.map((m) => ({ id: m.id, name: `${m.equipmentName || m.name || m.id} (${m.serialNumber || 'S/N'})` }));
+    if (formDestType === 'flota') return fleetVehicles.map((v) => ({ id: v.id, name: `${v.plate || v.code || v.id} — ${v.brand || ''} ${v.model || ''}`.trim() }));
+    return [];
+  }, [formDestType, stcAssets, metrologyItems, fleetVehicles]);
+
+  const todayIso = new Date().toISOString().split('T')[0];
+  const in48hIso = new Date(Date.now() + 48 * 3600 * 1000).toISOString().split('T')[0];
+
+  const isSlaRisk = (ot: WorkOrderRecord) =>
+    ot.status !== 'cerrada' && Boolean(ot.dueDate) && ot.dueDate <= in48hIso;
 
   const filtered = useMemo(() => {
     return workOrders.filter((ot) => {
@@ -176,23 +196,67 @@ export const WorkOrdersTab: React.FC = () => {
     const inExec = workOrders.filter((o) => o.status === 'en_ejecucion').length;
     const waitingMat = workOrders.filter((o) => o.status === 'planificada_compras').length;
     const closed = workOrders.filter((o) => o.status === 'cerrada').length;
-    return { active, inExec, waitingMat, closed };
-  }, [workOrders]);
+    const atRisk = workOrders.filter(isSlaRisk).length;
+    return { active, inExec, waitingMat, closed, atRisk };
+  }, [workOrders, in48hIso]);
 
   const resetForm = () => {
     setFormType('interna');
+    setFormDestType('proyecto');
+    setFormDestRefId('');
     setFormProjectKey('');
     setFormResponsibleId('');
     setFormSupervisorId('');
     setFormScope('');
     setFormDueDate('');
-    setFormPriority('media');
+    setFormPriority('normal');
     setFormBom([]);
     setFormTasks([]);
     setNewBomProductId('');
     setNewBomQty(0);
+    setNewBomMillTest(false);
     setNewTaskTitle('');
     setNewTaskHours(0);
+    setNewTaskOutsourced(false);
+    setNewTaskSupplier('');
+  };
+
+  const handleCloneOt = (ot: WorkOrderRecord) => {
+    resetForm();
+    setFormType(ot.type);
+    setFormDestType(ot.destType || 'proyecto');
+    setFormDestRefId(ot.destRefId || '');
+    setFormProjectKey(ot.projectId || ot.projectCode);
+    setFormResponsibleId(ot.responsibleId);
+    setFormSupervisorId(ot.supervisorId || '');
+    setFormScope(ot.scope);
+    setFormPriority(ot.priority || 'normal');
+    setFormBom(ot.bomItems.map((b) => ({ ...b })));
+    setFormTasks(ot.routeTasks.map((t, i) => ({ ...t, id: `task-${Date.now()}-${i}`, completed: false })));
+    setIsCreateOpen(true);
+  };
+
+  const handlePrintRouteSheet = (ot: WorkOrderRecord) => {
+    const win = window.open('', '_blank');
+    if (!win) return;
+    const bomHtml = ot.bomItems
+      .map((b) => `<tr><td>${b.sku}</td><td>${b.name}</td><td style="text-align:center">${b.requiredQty} ${b.unit}</td><td>${b.requireMillTest ? 'Sí (Mill Test / EN 12927)' : 'No'}</td></tr>`)
+      .join('');
+    const routeHtml = ot.routeTasks
+      .map((t, i) => `<tr><td>${i + 1}</td><td>${t.title}</td><td style="text-align:center">${t.estimatedHours} h</td><td>${t.isOutsourced ? `Tercerizado (${t.supplierName || 'Por definir'})` : 'Interno'}</td></tr>`)
+      .join('');
+    win.document.write(`<!DOCTYPE html><html><head><title>Hoja de Ruta ${ot.code}</title>
+      <style>body{font-family:Arial,sans-serif;color:#111;margin:28px;font-size:12px;}h1{font-size:16px;color:#0B1E38;margin:0;}table{width:100%;border-collapse:collapse;margin:10px 0 18px;}th{background:#0B1E38;color:#fff;padding:6px;text-align:left;}td{border:1px solid #cbd5e1;padding:6px;}.sign{margin-top:40px;display:flex;justify-content:space-between;}.sign div{width:45%;border-top:1px solid #111;padding-top:6px;text-align:center;}</style></head><body>
+      <h1>INTECKNO S.A.S. — Hoja de Ruta Operativa (${ot.code})</h1>
+      <p><strong>Destino:</strong> ${ot.projectCode} ${ot.destRefLabel ? `| ${ot.destRefLabel}` : ''} | <strong>Responsable:</strong> ${ot.responsibleName} | <strong>Fecha Límite:</strong> ${ot.dueDate}</p>
+      <p><strong>Alcance Técnico:</strong> ${ot.scope}</p>
+      <h3>Lista de Materiales (BOM)</h3>
+      <table><thead><tr><th>SKU</th><th>Descripción</th><th>Cantidad</th><th>Certificado</th></tr></thead><tbody>${bomHtml || '<tr><td colspan="4">Sin materiales</td></tr>'}</tbody></table>
+      <h3>Ruta de Operaciones</h3>
+      <table><thead><tr><th>#</th><th>Operación</th><th>Horas Est.</th><th>Ejecución</th></tr></thead><tbody>${routeHtml || '<tr><td colspan="4">Sin tareas</td></tr>'}</tbody></table>
+      <div class="sign"><div>Firma Responsable Técnico</div><div>Firma Recibido / Control Calidad</div></div>
+      <script>window.onload=function(){window.print();};</script></body></html>`);
+    win.document.close();
   };
 
   const handleAddBomItem = () => {
@@ -213,10 +277,12 @@ export const WorkOrdersTab: React.FC = () => {
         requiredQty: newBomQty,
         availableStock: stock,
         unitCostCOP: unitCost,
+        requireMillTest: newBomMillTest,
       },
     ]);
     setNewBomProductId('');
     setNewBomQty(0);
+    setNewBomMillTest(false);
   };
 
   const handleAddTask = () => {
@@ -226,10 +292,19 @@ export const WorkOrdersTab: React.FC = () => {
     }
     setFormTasks((prev) => [
       ...prev,
-      { id: `task-${Date.now()}`, title: newTaskTitle.trim(), estimatedHours: newTaskHours, completed: false },
+      {
+        id: `task-${Date.now()}`,
+        title: newTaskTitle.trim(),
+        estimatedHours: newTaskHours,
+        completed: false,
+        isOutsourced: newTaskOutsourced,
+        supplierName: newTaskOutsourced ? newTaskSupplier : undefined,
+      },
     ]);
     setNewTaskTitle('');
     setNewTaskHours(0);
+    setNewTaskOutsourced(false);
+    setNewTaskSupplier('');
   };
 
   const handleCreateOt = async () => {
@@ -240,6 +315,7 @@ export const WorkOrdersTab: React.FC = () => {
     setIsSaving(true);
     try {
       const dest = destinationOptions.find((d) => d.id === formProjectKey || d.code === formProjectKey);
+      const poly = polymorphicOptions.find((p) => p.id === formDestRefId);
       const resp = collaborators.find((c) => c.id === formResponsibleId);
       const sup = collaborators.find((c) => c.id === formSupervisorId);
       const seq = String(workOrders.length + 1).padStart(3, '0');
@@ -253,6 +329,9 @@ export const WorkOrdersTab: React.FC = () => {
           code,
           type: formType,
           status: initialStatus,
+          destType: formDestType,
+          destRefId: formDestRefId || '',
+          destRefLabel: poly?.name || '',
           projectId: dest?.projectId || '',
           projectCode: dest?.code || formProjectKey,
           projectName: dest?.name || formProjectKey,
@@ -265,8 +344,8 @@ export const WorkOrdersTab: React.FC = () => {
           priority: formPriority,
           bomItems: formBom,
           routeTasks: formTasks,
-          hseqChecklistOk: false,
-          hseqNotes: '',
+          hseqChecks: { ats: false, permiso: false, epp: false },
+          solpedRequested: false,
           createdAt: new Date().toISOString(),
           createdBy: currentUser?.name || 'Operaciones',
         })
@@ -284,10 +363,25 @@ export const WorkOrdersTab: React.FC = () => {
   };
 
   const handleUpdateOtStatus = async (ot: WorkOrderRecord, nextStatus: WorkOrderStatus) => {
+    if (nextStatus === 'en_ejecucion') {
+      const h = ot.hseqChecks || { ats: false, permiso: false, epp: false };
+      if (!h.ats || !h.permiso || !h.epp) {
+        notify('urgent', 'Candado HSEQ Activo', 'Debes verificar ATS, Permiso de Trabajo y EPP en la pestaña Calidad & HSEQ antes de iniciar ejecución.');
+        setDetailTab('hseq');
+        return;
+      }
+    }
     const updated = JSON.parse(JSON.stringify({ ...ot, status: nextStatus }));
     await saveGranularRecord(COLECCIONES_V3.ordenesTrabajo, updated, currentUser?.id || 'sistema', 'ACTUALIZAR_ESTADO_OT');
     if (selectedOt?.id === ot.id) setSelectedOt(updated);
     notify('success', 'Estado Actualizado', `${ot.code} ahora está en ${STATUS_META[nextStatus].label}.`);
+  };
+
+  const handleToggleHseqCheck = async (ot: WorkOrderRecord, key: 'ats' | 'permiso' | 'epp') => {
+    const cur = ot.hseqChecks || { ats: false, permiso: false, epp: false };
+    const updated = JSON.parse(JSON.stringify({ ...ot, hseqChecks: { ...cur, [key]: !cur[key] } }));
+    await saveGranularRecord(COLECCIONES_V3.ordenesTrabajo, updated, currentUser?.id || 'sistema', 'HSEQ_OT');
+    setSelectedOt(updated);
   };
 
   const handleGenerateSolped = (ot: WorkOrderRecord) => {
@@ -312,13 +406,14 @@ export const WorkOrdersTab: React.FC = () => {
 
   return (
     <div className="space-y-4">
-      {/* 4 KPIs Reales */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      {/* 5 KPIs Reales */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
         {[
           { label: 'OTs Activas', value: kpis.active, icon: <Wrench size={15} className="text-sky-400" /> },
           { label: 'En Ejecución', value: kpis.inExec, icon: <Clock size={15} className="text-indigo-400" /> },
-          { label: 'En Espera Material / Compras', value: kpis.waitingMat, icon: <AlertTriangle size={15} className="text-amber-400" /> },
+          { label: 'En Espera Material', value: kpis.waitingMat, icon: <AlertTriangle size={15} className="text-amber-400" /> },
           { label: 'Completadas / Cerradas', value: kpis.closed, icon: <CheckCircle2 size={15} className="text-emerald-400" /> },
+          { label: 'OTs Vencidas / En Riesgo', value: kpis.atRisk, icon: <AlertTriangle size={15} className="text-rose-400" /> },
         ].map((k) => (
           <div key={k.label} className="bg-[#111827] border border-white/[0.08] rounded-2xl p-3.5">
             <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400">
@@ -335,67 +430,33 @@ export const WorkOrdersTab: React.FC = () => {
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <div className="relative">
             <Search size={13} className="absolute left-2.5 top-2 text-slate-400" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar # OT o alcance..."
-              className="pl-8 pr-3 py-1.5 rounded-xl bg-[#0B0F19] border border-white/10 text-slate-200 w-52"
-            />
+            <input type="text" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar # OT o alcance..." className="pl-8 pr-3 py-1.5 rounded-xl bg-[#0B0F19] border border-white/10 text-slate-200 w-52" />
           </div>
-          <select
-            value={projectFilter}
-            onChange={(e) => setProjectFilter(e.target.value)}
-            className="px-2.5 py-1.5 rounded-xl bg-[#0B0F19] border border-white/10 text-slate-200"
-          >
+          <select value={projectFilter} onChange={(e) => setProjectFilter(e.target.value)} className="px-2.5 py-1.5 rounded-xl bg-[#0B0F19] border border-white/10 text-slate-200">
             <option value="all">Todos los Destinos</option>
-            {destinationOptions.map((d) => (
-              <option key={d.id} value={d.code}>{d.code}</option>
-            ))}
+            {destinationOptions.map((d) => <option key={d.id} value={d.code}>{d.code}</option>)}
           </select>
-          <select
-            value={typeFilter}
-            onChange={(e) => setTypeFilter(e.target.value as any)}
-            className="px-2.5 py-1.5 rounded-xl bg-[#0B0F19] border border-white/10 text-slate-200"
-          >
+          <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value as any)} className="px-2.5 py-1.5 rounded-xl bg-[#0B0F19] border border-white/10 text-slate-200">
             <option value="all">Tipo: Todos</option>
             <option value="interna">OT Interna</option>
             <option value="externa">OT Externa / Subcontratación</option>
           </select>
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as any)}
-            className="px-2.5 py-1.5 rounded-xl bg-[#0B0F19] border border-white/10 text-slate-200"
-          >
+          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as any)} className="px-2.5 py-1.5 rounded-xl bg-[#0B0F19] border border-white/10 text-slate-200">
             <option value="all">Estado: Todos</option>
-            {KANBAN_COLUMNS.map((st) => (
-              <option key={st} value={st}>{STATUS_META[st].label}</option>
-            ))}
+            {KANBAN_COLUMNS.map((st) => <option key={st} value={st}>{STATUS_META[st].label}</option>)}
           </select>
         </div>
 
         <div className="flex items-center gap-2">
           <div className="flex rounded-xl border border-white/10 bg-[#0B0F19] p-0.5 text-xs font-bold">
-            <button
-              type="button"
-              onClick={() => setViewMode('table')}
-              className={`px-2.5 py-1 rounded-lg flex items-center gap-1 cursor-pointer ${viewMode === 'table' ? 'bg-sky-600 text-white' : 'text-slate-400'}`}
-            >
+            <button type="button" onClick={() => setViewMode('table')} className={`px-2.5 py-1 rounded-lg flex items-center gap-1 cursor-pointer ${viewMode === 'table' ? 'bg-sky-600 text-white' : 'text-slate-400'}`}>
               <Table2 size={13} /> Tabla Operativa
             </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('kanban')}
-              className={`px-2.5 py-1 rounded-lg flex items-center gap-1 cursor-pointer ${viewMode === 'kanban' ? 'bg-sky-600 text-white' : 'text-slate-400'}`}
-            >
+            <button type="button" onClick={() => setViewMode('kanban')} className={`px-2.5 py-1 rounded-lg flex items-center gap-1 cursor-pointer ${viewMode === 'kanban' ? 'bg-sky-600 text-white' : 'text-slate-400'}`}>
               <Columns3 size={13} /> Tablero Kanban
             </button>
           </div>
-          <button
-            type="button"
-            onClick={() => { resetForm(); setIsCreateOpen(true); }}
-            className="px-3.5 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-          >
+          <button type="button" onClick={() => { resetForm(); setIsCreateOpen(true); }} className="px-3.5 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer">
             <Plus size={14} /> Nueva Orden de Trabajo
           </button>
         </div>
@@ -409,42 +470,81 @@ export const WorkOrdersTab: React.FC = () => {
               <thead>
                 <tr className="bg-[#0B1E38] text-white text-[10px] uppercase tracking-wider">
                   <th className="px-3 py-2.5"># OT</th>
-                  <th className="px-3 py-2.5">Tipo</th>
-                  <th className="px-3 py-2.5">Proyecto / Centro Costos</th>
+                  <th className="px-3 py-2.5">Activo / Destino</th>
                   <th className="px-3 py-2.5">Alcance Técnico</th>
                   <th className="px-3 py-2.5">Responsable</th>
                   <th className="px-3 py-2.5 text-center">BOM</th>
+                  <th className="px-3 py-2.5 text-center">Avance Dual</th>
                   <th className="px-3 py-2.5">Fecha Límite</th>
                   <th className="px-3 py-2.5 text-center">Estado</th>
+                  <th className="px-3 py-2.5 text-right">Acciones</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/[0.06]">
                 {filtered.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="px-4 py-10 text-center text-slate-400">
+                    <td colSpan={9} className="px-4 py-10 text-center text-slate-400">
                       No hay Órdenes de Trabajo registradas. Haz clic en <strong>"Nueva Orden de Trabajo"</strong> para crear una.
                     </td>
                   </tr>
                 ) : (
                   filtered.map((ot) => {
                     const missingCount = ot.bomItems.filter((b) => b.availableStock < b.requiredQty).length;
+                    const opPct = ot.routeTasks.length > 0 ? Math.round((ot.routeTasks.filter((t) => t.completed).length / ot.routeTasks.length) * 100) : 0;
+                    const bomCost = ot.bomItems.reduce((acc, b) => acc + b.requiredQty * b.unitCostCOP, 0);
+                    const cc = costCenters.find((c) => c.code === ot.projectCode);
+                    const budPct = cc && Number(cc.monthlyBudget) > 0 ? Math.min(100, Math.round((bomCost / Number(cc.monthlyBudget)) * 100)) : 0;
+                    const overdue = ot.status !== 'cerrada' && Boolean(ot.dueDate) && ot.dueDate < todayIso;
+                    const nearDue = !overdue && isSlaRisk(ot);
                     return (
                       <tr key={ot.id} onClick={() => { setSelectedOt(ot); setDetailTab('general'); }} className="hover:bg-white/[0.03] text-slate-200 cursor-pointer">
                         <td className="px-3 py-2.5 font-mono font-bold text-sky-400">{ot.code}</td>
-                        <td className="px-3 py-2.5">{ot.type === 'interna' ? 'Interna' : 'Externa'}</td>
-                        <td className="px-3 py-2.5 font-mono text-[11px]">{ot.projectCode}</td>
-                        <td className="px-3 py-2.5 max-w-[240px] truncate">{ot.scope}</td>
+                        <td className="px-3 py-2.5">
+                          <div className="font-mono text-[11px] font-bold">{ot.projectCode}</div>
+                          {ot.destRefLabel && <div className="text-[10px] text-slate-400 truncate max-w-[150px]">{ot.destRefLabel}</div>}
+                        </td>
+                        <td className="px-3 py-2.5 max-w-[200px] truncate">{ot.scope}</td>
                         <td className="px-3 py-2.5">{ot.responsibleName}</td>
                         <td className="px-3 py-2.5 text-center">
-                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${missingCount > 0 ? 'bg-rose-500/20 text-rose-300' : 'bg-emerald-500/20 text-emerald-300'}`}>
-                            {missingCount > 0 ? `${missingCount} faltante(s)` : `${ot.bomItems.length} OK`}
-                          </span>
+                          {missingCount === 0 ? (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300">100% En Stock</span>
+                          ) : ot.status === 'planificada_compras' || ot.solpedRequested ? (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300">En Compras</span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={(e) => { e.stopPropagation(); handleGenerateSolped(ot); }}
+                              className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300 hover:bg-rose-500/30 cursor-pointer"
+                            >
+                              Faltante sin SOLPED
+                            </button>
+                          )}
                         </td>
-                        <td className="px-3 py-2.5 font-mono text-slate-400">{ot.dueDate}</td>
+                        <td className="px-3 py-2.5">
+                          <div className="w-24 mx-auto space-y-1">
+                            <div className="flex justify-between text-[9px] font-mono text-slate-400"><span>Op {opPct}%</span><span>Ppto {budPct}%</span></div>
+                            <div className="w-full h-1.5 bg-[#1E293B] rounded-full overflow-hidden">
+                              <div className="h-full bg-[#0EA5E9]" style={{ width: `${opPct}%` }} />
+                            </div>
+                          </div>
+                        </td>
+                        <td className={`px-3 py-2.5 font-mono ${overdue ? 'text-rose-400 font-bold' : nearDue ? 'text-amber-400 font-bold' : 'text-slate-400'}`}>
+                          {ot.dueDate}
+                        </td>
                         <td className="px-3 py-2.5 text-center">
                           <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${STATUS_META[ot.status].badge}`}>
                             {STATUS_META[ot.status].label}
                           </span>
+                        </td>
+                        <td className="px-3 py-2.5 text-right">
+                          <div className="flex items-center justify-end gap-1">
+                            <button type="button" title="Clonar OT" onClick={(e) => { e.stopPropagation(); handleCloneOt(ot); }} className="p-1 rounded hover:bg-white/10 text-slate-300 cursor-pointer">
+                              <Copy size={13} />
+                            </button>
+                            <button type="button" title="Imprimir Hoja de Ruta" onClick={(e) => { e.stopPropagation(); handlePrintRouteSheet(ot); }} className="p-1 rounded hover:bg-white/10 text-sky-300 cursor-pointer">
+                              <Printer size={13} />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -465,11 +565,7 @@ export const WorkOrdersTab: React.FC = () => {
                   <span className="px-1.5 py-0.5 rounded bg-white/10 font-mono text-[10px]">{colOts.length}</span>
                 </div>
                 {colOts.map((ot) => (
-                  <div
-                    key={ot.id}
-                    onClick={() => { setSelectedOt(ot); setDetailTab('general'); }}
-                    className="p-2.5 rounded-xl bg-[#0B0F19] border border-white/10 hover:border-sky-400/50 cursor-pointer space-y-1.5"
-                  >
+                  <div key={ot.id} onClick={() => { setSelectedOt(ot); setDetailTab('general'); }} className="p-2.5 rounded-xl bg-[#0B0F19] border border-white/10 hover:border-sky-400/50 cursor-pointer space-y-1.5">
                     <div className="flex items-center justify-between text-[11px]">
                       <span className="font-mono font-bold text-sky-400">{ot.code}</span>
                       <span className="text-[10px] text-slate-400 font-mono">{ot.projectCode}</span>
@@ -503,30 +599,30 @@ export const WorkOrdersTab: React.FC = () => {
                 </div>
                 <div>
                   <label className="block font-bold mb-1">Proyecto / Centro de Costos *</label>
-                  <CreatableSelect
-                    options={destinationOptions.map((d) => ({ id: d.id, name: d.name, code: d.code }))}
-                    value={formProjectKey}
-                    onChange={(val) => setFormProjectKey(val)}
-                    placeholder="Seleccionar proyecto o centro de costos..."
-                  />
+                  <CreatableSelect options={destinationOptions.map((d) => ({ id: d.id, name: d.name, code: d.code }))} value={formProjectKey} onChange={(val) => setFormProjectKey(val)} placeholder="Seleccionar proyecto o centro de costos..." />
                 </div>
                 <div>
+                  <label className="block font-bold mb-1">Tipo de Destino Técnico</label>
+                  <select value={formDestType} onChange={(e) => { setFormDestType(e.target.value as any); setFormDestRefId(''); }} className="w-full px-3 py-2 rounded-xl bg-[#0B0F19] border border-white/10">
+                    <option value="proyecto">Proyecto General</option>
+                    <option value="activo">Activo STC / Cable</option>
+                    <option value="metrologia">Equipo de Metrología</option>
+                    <option value="flota">Flota Vehicular</option>
+                  </select>
+                </div>
+                {formDestType !== 'proyecto' && (
+                  <div>
+                    <label className="block font-bold mb-1">Equipo / Activo Vinculado</label>
+                    <CreatableSelect options={polymorphicOptions} value={formDestRefId} onChange={(val) => setFormDestRefId(val)} placeholder="Seleccionar..." />
+                  </div>
+                )}
+                <div>
                   <label className="block font-bold mb-1">Responsable Técnico *</label>
-                  <CreatableSelect
-                    options={collaborators.map((c) => ({ id: c.id, name: c.name }))}
-                    value={formResponsibleId}
-                    onChange={(val) => setFormResponsibleId(val)}
-                    placeholder="Seleccionar colaborador..."
-                  />
+                  <CreatableSelect options={collaborators.map((c) => ({ id: c.id, name: c.name }))} value={formResponsibleId} onChange={(val) => setFormResponsibleId(val)} placeholder="Seleccionar colaborador..." />
                 </div>
                 <div>
                   <label className="block font-bold mb-1">Supervisor</label>
-                  <CreatableSelect
-                    options={collaborators.map((c) => ({ id: c.id, name: c.name }))}
-                    value={formSupervisorId}
-                    onChange={(val) => setFormSupervisorId(val)}
-                    placeholder="Seleccionar supervisor..."
-                  />
+                  <CreatableSelect options={collaborators.map((c) => ({ id: c.id, name: c.name }))} value={formSupervisorId} onChange={(val) => setFormSupervisorId(val)} placeholder="Seleccionar supervisor..." />
                 </div>
                 <div>
                   <label className="block font-bold mb-1">Fecha Límite *</label>
@@ -536,9 +632,9 @@ export const WorkOrdersTab: React.FC = () => {
                   <label className="block font-bold mb-1">Prioridad</label>
                   <select value={formPriority} onChange={(e) => setFormPriority(e.target.value as any)} className="w-full px-3 py-2 rounded-xl bg-[#0B0F19] border border-white/10">
                     <option value="baja">Baja</option>
-                    <option value="media">Media</option>
+                    <option value="normal">Normal</option>
                     <option value="alta">Alta</option>
-                    <option value="critica">Crítica</option>
+                    <option value="critica">Crítica / Parada de Planta</option>
                   </select>
                 </div>
               </div>
@@ -551,49 +647,53 @@ export const WorkOrdersTab: React.FC = () => {
               {/* BOM */}
               <div className="p-3.5 rounded-xl bg-[#0B0F19] border border-white/10 space-y-2.5">
                 <div className="font-bold text-white">Lista de Materiales (BOM)</div>
-                <div className="flex flex-wrap gap-2">
-                  <div className="flex-1 min-w-[220px]">
-                    <CreatableSelect
-                      options={products.map((p) => ({ id: p.id, name: `${p.sku || p.id} — ${p.name}`, code: p.sku }))}
-                      value={newBomProductId}
-                      onChange={(val) => setNewBomProductId(val)}
-                      placeholder="Buscar artículo en inventario..."
-                    />
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex-1 min-w-[200px]">
+                    <CreatableSelect options={products.map((p) => ({ id: p.id, name: `${p.sku || p.id} — ${p.name}`, code: p.sku }))} value={newBomProductId} onChange={(val) => setNewBomProductId(val)} placeholder="Buscar artículo en inventario..." />
                   </div>
-                  <input type="number" min={0} value={newBomQty || ''} onChange={(e) => setNewBomQty(Number(e.target.value) || 0)} placeholder="0" className="w-24 px-2.5 py-1.5 rounded-xl bg-[#161920] border border-white/10 text-right font-mono" />
+                  <input type="number" min={0} value={newBomQty || ''} onChange={(e) => setNewBomQty(Number(e.target.value) || 0)} placeholder="0" className="w-20 px-2.5 py-1.5 rounded-xl bg-[#161920] border border-white/10 text-right font-mono" />
+                  <label className="flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer">
+                    <input type="checkbox" checked={newBomMillTest} onChange={(e) => setNewBomMillTest(e.target.checked)} />
+                    Exigir Certificado Mill Test / EN 12927
+                  </label>
                   <button type="button" onClick={handleAddBomItem} className="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold cursor-pointer">+ Agregar</button>
                 </div>
-                {formBom.length > 0 && (
-                  <div className="space-y-1">
-                    {formBom.map((b, i) => {
-                      const ok = b.availableStock >= b.requiredQty;
-                      return (
-                        <div key={i} className="flex items-center justify-between gap-2 p-2 rounded-lg bg-[#161920] border border-white/5">
-                          <span className="truncate">{b.sku} — {b.name} ({b.requiredQty} {b.unit})</span>
-                          <div className="flex items-center gap-2 shrink-0">
-                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${ok ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}`}>
-                              {ok ? `En Stock (${b.availableStock})` : `Sin Stock / Requiere SOLPED (${b.availableStock})`}
-                            </span>
-                            <button type="button" onClick={() => setFormBom((prev) => prev.filter((_, idx) => idx !== i))} className="text-rose-400 cursor-pointer"><Trash2 size={13} /></button>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
+                {formBom.map((b, i) => {
+                  const ok = b.availableStock >= b.requiredQty;
+                  return (
+                    <div key={i} className="flex items-center justify-between gap-2 p-2 rounded-lg bg-[#161920] border border-white/5">
+                      <span className="truncate">{b.sku} — {b.name} ({b.requiredQty} {b.unit}) {b.requireMillTest ? '• [Mill Test]' : ''}</span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${ok ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}`}>
+                          {ok ? `En Stock (${b.availableStock})` : `Sin Stock / Requiere SOLPED (${b.availableStock})`}
+                        </span>
+                        <button type="button" onClick={() => setFormBom((prev) => prev.filter((_, idx) => idx !== i))} className="text-rose-400 cursor-pointer"><Trash2 size={13} /></button>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
 
               {/* Ruta de Operaciones */}
               <div className="p-3.5 rounded-xl bg-[#0B0F19] border border-white/10 space-y-2.5">
                 <div className="font-bold text-white">Ruta de Operaciones</div>
-                <div className="flex flex-wrap gap-2">
-                  <input type="text" value={newTaskTitle} onChange={(e) => setNewTaskTitle(e.target.value)} placeholder="Tarea / Operación..." className="flex-1 min-w-[200px] px-3 py-1.5 rounded-xl bg-[#161920] border border-white/10" />
-                  <input type="number" min={0} value={newTaskHours || ''} onChange={(e) => setNewTaskHours(Number(e.target.value) || 0)} placeholder="Horas" className="w-24 px-2.5 py-1.5 rounded-xl bg-[#161920] border border-white/10 text-right font-mono" />
+                <div className="flex flex-wrap items-center gap-2">
+                  <input type="text" value={newTaskTitle} onChange={(e) => setNewTaskTitle(e.target.value)} placeholder="Tarea / Operación..." className="flex-1 min-w-[180px] px-3 py-1.5 rounded-xl bg-[#161920] border border-white/10" />
+                  <input type="number" min={0} value={newTaskHours || ''} onChange={(e) => setNewTaskHours(Number(e.target.value) || 0)} placeholder="Horas" className="w-20 px-2.5 py-1.5 rounded-xl bg-[#161920] border border-white/10 text-right font-mono" />
+                  <label className="flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer">
+                    <input type="checkbox" checked={newTaskOutsourced} onChange={(e) => setNewTaskOutsourced(e.target.checked)} />
+                    Tercerizado / Subcontrato
+                  </label>
+                  {newTaskOutsourced && (
+                    <div className="w-48">
+                      <CreatableSelect options={homologatedSuppliers.map((s) => ({ id: s.name, name: s.name }))} value={newTaskSupplier} onChange={(val) => setNewTaskSupplier(val)} placeholder="Proveedor homologado..." />
+                    </div>
+                  )}
                   <button type="button" onClick={handleAddTask} className="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold cursor-pointer">+ Tarea</button>
                 </div>
                 {formTasks.map((t, i) => (
                   <div key={t.id} className="flex items-center justify-between p-2 rounded-lg bg-[#161920]">
-                    <span>{i + 1}. {t.title} ({t.estimatedHours} h)</span>
+                    <span>{i + 1}. {t.title} ({t.estimatedHours} h) {t.isOutsourced ? `• Tercerizado: ${t.supplierName || 'Por definir'}` : ''}</span>
                     <button type="button" onClick={() => setFormTasks((prev) => prev.filter((x) => x.id !== t.id))} className="text-rose-400 cursor-pointer"><Trash2 size={13} /></button>
                   </div>
                 ))}
@@ -621,7 +721,7 @@ export const WorkOrdersTab: React.FC = () => {
                     {STATUS_META[selectedOt.status].label}
                   </span>
                 </div>
-                <div className="text-xs text-slate-300 mt-0.5">{selectedOt.projectCode} — {selectedOt.responsibleName}</div>
+                <div className="text-xs text-slate-300 mt-0.5">{selectedOt.projectCode} {selectedOt.destRefLabel ? `• ${selectedOt.destRefLabel}` : ''} — {selectedOt.responsibleName}</div>
               </div>
               <button type="button" onClick={() => setSelectedOt(null)} className="text-slate-300 hover:text-white cursor-pointer"><X size={18} /></button>
             </div>
@@ -634,12 +734,7 @@ export const WorkOrdersTab: React.FC = () => {
                 { id: 'hseq', label: 'Calidad & HSEQ' },
                 { id: 'costs', label: 'Costos en Vivo' },
               ].map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setDetailTab(t.id as any)}
-                  className={`px-3 py-2 border-b-2 cursor-pointer ${detailTab === t.id ? 'border-sky-400 text-sky-400' : 'border-transparent text-slate-400'}`}
-                >
+                <button key={t.id} type="button" onClick={() => setDetailTab(t.id as any)} className={`px-3 py-2 border-b-2 cursor-pointer ${detailTab === t.id ? 'border-sky-400 text-sky-400' : 'border-transparent text-slate-400'}`}>
                   {t.label}
                 </button>
               ))}
@@ -656,9 +751,7 @@ export const WorkOrdersTab: React.FC = () => {
                   <div>
                     <label className="block font-bold mb-1">Cambiar Estado Operativo:</label>
                     <select value={selectedOt.status} onChange={(e) => handleUpdateOtStatus(selectedOt, e.target.value as WorkOrderStatus)} className="px-3 py-2 rounded-xl bg-[#0B0F19] border border-white/10">
-                      {KANBAN_COLUMNS.map((st) => (
-                        <option key={st} value={st}>{STATUS_META[st].label}</option>
-                      ))}
+                      {KANBAN_COLUMNS.map((st) => <option key={st} value={st}>{STATUS_META[st].label}</option>)}
                     </select>
                   </div>
                 </div>
@@ -673,7 +766,7 @@ export const WorkOrdersTab: React.FC = () => {
                       const ok = b.availableStock >= b.requiredQty;
                       return (
                         <div key={i} className="flex items-center justify-between p-2.5 rounded-xl bg-[#0B0F19]">
-                          <span>{b.sku} — {b.name} ({b.requiredQty} {b.unit})</span>
+                          <span>{b.sku} — {b.name} ({b.requiredQty} {b.unit}) {b.requireMillTest ? '• [Mill Test]' : ''}</span>
                           <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${ok ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}`}>
                             {ok ? `En Stock (${b.availableStock})` : `Faltan ${b.requiredQty - b.availableStock}`}
                           </span>
@@ -682,11 +775,7 @@ export const WorkOrdersTab: React.FC = () => {
                     })
                   )}
                   {(selectedOt.bomItems.some((b) => b.availableStock < b.requiredQty) || selectedOt.type === 'externa') && (
-                    <button
-                      type="button"
-                      onClick={() => handleGenerateSolped(selectedOt)}
-                      className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold flex items-center gap-1.5 cursor-pointer"
-                    >
+                    <button type="button" onClick={() => handleGenerateSolped(selectedOt)} className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold flex items-center gap-1.5 cursor-pointer">
                       <ShoppingCart size={14} /> Generar SOLPED por Faltantes
                     </button>
                   )}
@@ -700,7 +789,7 @@ export const WorkOrdersTab: React.FC = () => {
                   ) : (
                     selectedOt.routeTasks.map((t, i) => (
                       <div key={t.id} className="p-2.5 rounded-xl bg-[#0B0F19] flex justify-between">
-                        <span>{i + 1}. {t.title}</span>
+                        <span>{i + 1}. {t.title} {t.isOutsourced ? `• Tercerizado (${t.supplierName || 'Por definir'})` : ''}</span>
                         <span className="font-mono text-sky-300">{t.estimatedHours} h</span>
                       </div>
                     ))
@@ -709,9 +798,18 @@ export const WorkOrdersTab: React.FC = () => {
               )}
 
               {detailTab === 'hseq' && (
-                <div className="p-4 rounded-xl bg-[#0B0F19] space-y-2">
-                  <div className="flex items-center gap-2 font-bold text-white"><ShieldCheck size={15} className="text-emerald-400" /> Control de Calidad & HSEQ</div>
-                  <p className="text-slate-400">Estado checklist: {selectedOt.hseqChecklistOk ? 'Aprobado' : 'Pendiente de verificación'}</p>
+                <div className="p-4 rounded-xl bg-[#0B0F19] space-y-3">
+                  <div className="flex items-center gap-2 font-bold text-white"><ShieldCheck size={15} className="text-emerald-400" /> Candado HSEQ (Obligatorio para pasar a En Ejecución)</div>
+                  {[
+                    { key: 'ats' as const, label: 'ATS (Análisis de Trabajo Seguro) diligenciado' },
+                    { key: 'permiso' as const, label: 'Permiso de Trabajo aprobado' },
+                    { key: 'epp' as const, label: 'EPP y equipos de altura verificados' },
+                  ].map((chk) => (
+                    <label key={chk.key} className="flex items-center gap-2 cursor-pointer text-slate-200">
+                      <input type="checkbox" checked={Boolean(selectedOt.hseqChecks?.[chk.key])} onChange={() => handleToggleHseqCheck(selectedOt, chk.key)} />
+                      {chk.label}
+                    </label>
+                  ))}
                 </div>
               )}
 
