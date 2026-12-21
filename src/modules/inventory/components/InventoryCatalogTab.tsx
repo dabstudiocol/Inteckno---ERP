@@ -312,7 +312,7 @@ export const InventoryCatalogTab: React.FC<InventoryCatalogTabProps> = ({
                   <button onClick={() => onOpenEdit(p)} title="Editar Ficha del Artículo" className="p-2 rounded-xl text-gray-500 hover:text-[#00668F] bg-[#1E222B] transition-colors cursor-pointer shadow-2xs">
                     <Pencil size={14} />
                   </button>
-                  <button onClick={() => onRequestDelete(p)} title="Eliminar este artículo" className="p-2 rounded-xl text-gray-500 hover:text-rose-600 bg-[#1E222B] transition-colors cursor-pointer shadow-2xs">
+                  <button onClick={() => onRequestDelete(p)} title="Eliminar artículo del catálogo" className="p-2 rounded-xl text-gray-500 hover:text-rose-600 bg-[#1E222B] transition-colors cursor-pointer shadow-2xs">
                     <Trash2 size={14} />
                   </button>
                   <button onClick={() => onQuickDispatch(p)} title="Despachar este artículo" className="p-2 rounded-xl text-emerald-700 hover:text-emerald-800 bg-[#1E222B] transition-colors cursor-pointer shadow-2xs">
