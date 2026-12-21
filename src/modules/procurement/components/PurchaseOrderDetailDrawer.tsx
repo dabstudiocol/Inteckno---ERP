@@ -154,17 +154,39 @@ export const PurchaseOrderDetailDrawer: React.FC<Props> = ({
         subtotalCOP: Math.round(qty * unitPriceCOP),
       };
     });
+    const prevSub = po.items.reduce((acc, it) => acc + Number((it as any).subtotalCOP || (it.unitPriceCOP || 0) * (it.orderedQty || it.qty || 0)), 0);
+    const prevDisc = Number((po as any).discountAmount || 0);
+    const prevRet = Number((po as any).retentionAmount || 0);
     const newSub = updatedItems.reduce((acc, it) => acc + Number((it as any).subtotalCOP || (it.unitPriceCOP || 0) * (it.orderedQty || it.qty || 0)), 0);
-    const disc = Number((po as any).discountAmount || 0);
-    const ret = Number((po as any).retentionAmount || 0);
+
+    const discPct = Number((po as any).discountPercent || 0);
+    const isDiscPct = (po as any).discountMode === 'percent' || (po as any).discountType === '%' || discPct > 0;
+    const newDiscountCOP = isDiscPct && discPct > 0
+      ? Math.round(newSub * (discPct / 100))
+      : prevSub > 0 && prevDisc > 0 && prevDisc < prevSub
+      ? Math.round(newSub * (prevDisc / prevSub))
+      : prevDisc;
+
+    const prevBase = Math.max(0, prevSub - prevDisc);
+    const newBase = Math.max(0, newSub - newDiscountCOP);
+    const retPct = Number((po as any).retentionPercent || 0);
+    const isRetPct = (po as any).retentionMode === 'percent' || (po as any).retentionType === '%' || retPct > 0;
+    const newRetentionCOP = isRetPct && retPct > 0
+      ? Math.round(newBase * (retPct / 100))
+      : prevBase > 0 && prevRet > 0 && prevRet < prevBase
+      ? Math.round(newBase * (prevRet / prevBase))
+      : prevRet;
+
     const hasIvaFlag = (po as any).hasIva !== false;
     const ivaRateVal = Number((po as any).ivaRate ?? 19);
-    const newIva = updatedItems.reduce((acc, it) => {
-      const lineSub = Number((it as any).subtotalCOP || (it.unitPriceCOP || 0) * (it.orderedQty || it.qty || 0));
-      const rate = (it as any).ivaRate !== undefined ? Number((it as any).ivaRate) : hasIvaFlag ? ivaRateVal : 0;
-      return acc + (lineSub * rate) / 100;
-    }, 0);
-    const newTotalCOP = Math.round(newSub - disc + newIva - ret);
+    const newIva = Math.round(
+      updatedItems.reduce((acc, it) => {
+        const lineSub = Number((it as any).subtotalCOP || (it.unitPriceCOP || 0) * (it.orderedQty || it.qty || 0));
+        const rate = (it as any).ivaRate !== undefined ? Number((it as any).ivaRate) : hasIvaFlag ? ivaRateVal : 0;
+        return acc + (lineSub * rate) / 100;
+      }, 0)
+    );
+    const newTotalCOP = Math.round(newSub - newDiscountCOP + newIva - newRetentionCOP);
     const prevTotalCOP = computedTotalCOP || po.totalAmountCOP || 0;
 
     const newAmendment = {
@@ -179,6 +201,11 @@ export const PurchaseOrderDetailDrawer: React.FC<Props> = ({
       amendments: [newAmendment, ...currentAmendments],
       items: updatedItems,
       totalAmountCOP: newTotalCOP,
+      ...({
+        discountAmount: newDiscountCOP,
+        retentionAmount: newRetentionCOP,
+        ivaAmount: newIva,
+      } as any),
       ...(amendArrivalDate ? { estimatedArrivalDate: amendArrivalDate } : {}),
       ...(newTotalCOP > prevTotalCOP ? { status: 'pending_gm_approval', gmApproved: false } : {}),
     });
@@ -524,11 +551,11 @@ export const PurchaseOrderDetailDrawer: React.FC<Props> = ({
                   {amendItems.length > 0 && (
                     <div className="rounded-lg border border-amber-200 bg-white overflow-hidden">
                       <table className="w-full text-left text-[11px]">
-                        <thead className="bg-amber-100/70 text-amber-900">
+                        <thead className="bg-[#0B1E38] text-white">
                           <tr>
                             <th className="p-2">Ítem</th>
-                            <th className="p-2 w-24 text-right">Cantidad</th>
-                            <th className="p-2 w-32 text-right">Precio Unit. (COP)</th>
+                            <th className="p-2 w-24 text-right whitespace-nowrap">Cantidad</th>
+                            <th className="p-2 w-40 text-right whitespace-nowrap">Precio Unit. (COP)</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-amber-100">
@@ -648,7 +675,7 @@ export const PurchaseOrderDetailDrawer: React.FC<Props> = ({
                       <div key={am.id} className="p-2 rounded-lg bg-white border border-slate-200 text-xs">
                         <div className="flex items-center justify-between text-[11px] font-bold text-slate-500">
                           <span>{am.date} • {am.user}</span>
-                          <span className="font-mono text-[#00668F]">{am.id}</span>
+                          <span className="font-mono text-[#00668F]">{String(am.id).replace(/-\d{10,}$/, '')}</span>
                         </div>
                         <div className="font-semibold text-slate-800 mt-0.5">{am.reason}</div>
                         <div className="text-slate-600 text-[11px] mt-0.5">{am.changes}</div>

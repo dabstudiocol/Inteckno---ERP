@@ -108,9 +108,10 @@ export function openPurchaseOrderSupplierPdf(
     .c-item, .c-qty, .c-unit { text-align: center; }
     .c-price, .c-sub { text-align: right; white-space: nowrap; }
     .c-desc { white-space: pre-wrap; }
+    .bottom-table { width: 100%; table-layout: fixed; border-collapse: collapse; }
     .bottom-table td { border: 1px solid #333; padding: 4px 6px; font-size: 10px; }
     .obs-cell { vertical-align: top; width: 62%; font-weight: bold; }
-    .tot-lbl { font-weight: bold; text-align: center; width: 18%; }
+    .tot-lbl { font-weight: bold; text-align: right; padding-right: 10px; width: 18%; white-space: nowrap; }
     .tot-val { text-align: right; width: 20%; white-space: nowrap; }
     .grand { font-weight: bold; font-size: 11px; }
     @media print {
@@ -180,6 +181,11 @@ export function openPurchaseOrderSupplierPdf(
     </table>
 
     <table class="bottom-table" style="margin-top:-1px;">
+      <colgroup>
+        <col style="width:62%;" />
+        <col style="width:18%;" />
+        <col style="width:20%;" />
+      </colgroup>
       <tr>
         <td class="box-hdr" style="text-align:center;">OBSERVACIONES</td>
         <td class="tot-lbl">SUBTOTAL</td>
