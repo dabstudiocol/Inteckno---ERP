@@ -318,7 +318,7 @@ export const WorkOrdersTab: React.FC<{ prefillOt?: WorkOrderPrefill | null; onCl
     const win = window.open('', '_blank');
     if (!win) return;
     const bomHtml = ot.bomItems
-      .map((b) => `<tr><td>${b.sku}</td><td>${b.name}</td><td style="text-align:center">${b.requiredQty} ${b.unit}</td><td style="text-align:center">${b.usedQty ?? b.requiredQty} ${b.unit}</td><td>${b.requireMillTest ? 'Sí (Mill Test / EN 12927)' : 'No'}</td></tr>`)
+      .map((b) => `<tr><td>${b.sku}</td><td>${b.name}</td><td style="text-align:center">${b.requiredQty} ${b.unit}</td><td style="text-align:center">${b.usedQty ?? 0} ${b.unit}</td><td>${b.requireMillTest ? 'Sí (Mill Test / EN 12927)' : 'No'}</td></tr>`)
       .join('');
     const routeHtml = ot.routeTasks
       .map((t, i) => `<tr><td>${i + 1}</td><td>${t.title}</td><td style="text-align:center">${t.estimatedHours} h</td><td style="text-align:center">N:${t.normalHours || 0} / E:${t.extraHours || 0} / Noc:${t.nightHours || 0} / F:${t.holidayHours || 0}</td><td>${t.isOutsourced ? `Tercerizado (${t.supplierName || 'Por definir'})` : 'Interno'}</td></tr>`)
@@ -356,6 +356,7 @@ export const WorkOrdersTab: React.FC<{ prefillOt?: WorkOrderPrefill | null; onCl
         name: prod.name,
         unit: (prod as any).unit || 'UND',
         requiredQty: newBomQty,
+        usedQty: 0,
         availableStock: stock,
         unitCostCOP: unitCost,
         requireMillTest: newBomMillTest,
@@ -1106,6 +1107,18 @@ export const WorkOrdersTab: React.FC<{ prefillOt?: WorkOrderPrefill | null; onCl
                         {chk.label}
                       </label>
                     ))}
+                    {Array.isArray(selectedOt.requiredHseqPermits) && selectedOt.requiredHseqPermits.length > 0 && (
+                      <div className="pt-2 border-t border-white/10">
+                        <div className="text-[11px] font-semibold text-amber-300 mb-1.5">Permisos Especiales Requeridos en esta OT:</div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {selectedOt.requiredHseqPermits.map((perm) => (
+                            <span key={perm} className="px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-200 border border-amber-500/30 text-[11px] font-semibold">
+                              {perm}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
                   <div className="p-4 rounded-xl bg-[#0B0F19] space-y-3">
                     <div className="font-bold text-white">Tiempos Reales de Ejecución</div>
@@ -1240,6 +1253,17 @@ export const WorkOrdersTab: React.FC<{ prefillOt?: WorkOrderPrefill | null; onCl
                       <div><span className="text-slate-400 block">Supervisor HSEQ</span><strong className="text-white">{selectedOt.supervisorName || 'Por asignar'}</strong></div>
                       <div><span className="text-slate-400 block">Aprobado por</span><strong className="text-emerald-300">{selectedOt.closedBy ? `${selectedOt.closedBy} (${selectedOt.closedAt?.slice(0, 10)})` : 'Pendiente de cierre'}</strong></div>
                     </div>
+                    {selectedOt.status !== 'cerrada' && (
+                      <div className="flex justify-end pt-2">
+                        <button
+                          type="button"
+                          onClick={() => handleUpdateOtStatus(selectedOt, 'cerrada')}
+                          className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-lg shadow-emerald-900/30 cursor-pointer transition-colors"
+                        >
+                          ✓ Aprobar y Cerrar OT
+                        </button>
+                      </div>
+                    )}
                   </div>
                 );
               })()}

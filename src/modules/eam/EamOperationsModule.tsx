@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { GitBranch, Wrench, Cable, Gauge, Truck, ArrowLeft, X } from 'lucide-react';
 import { subscribeGranularCollection, saveGranularRecord } from '../../core/services/bloqueB2Repositories';
+import { COLECCIONES_V3 } from '../../core/services/spanishSchemaV3';
 import { useErp } from '../../core/storage/erpStore';
 import { EamAssetsAndPlansTab } from './EamAssetsAndPlansTab';
 import { WorkOrdersTab, WorkOrderPrefill } from './components/WorkOrdersTab';
@@ -29,6 +30,7 @@ export const EamOperationsModule: React.FC = () => {
   const [assets, setAssets] = useState<StcAssetRecord[]>([]);
   const [plans, setPlans] = useState<MaintenancePlanRecord[]>([]);
   const [workOrders, setWorkOrders] = useState<EamWorkOrderRecord[]>([]);
+  const [otCount, setOtCount] = useState(0);
   const [cableInspections, setCableInspections] = useState<CableInspectionRecord[]>([]);
   const [calibrations, setCalibrations] = useState<MetrologyCalibrationRecord[]>([]);
   const [vehicles, setVehicles] = useState<FleetVehicleRecord[]>([]);
@@ -42,7 +44,10 @@ export const EamOperationsModule: React.FC = () => {
     const u5 = subscribeGranularCollection<MetrologyCalibrationRecord>('metrology_calibrations', setCalibrations);
     const u6 = subscribeGranularCollection<FleetVehicleRecord>('fleet_vehicles', setVehicles);
     const u7 = subscribeGranularCollection<FleetLogRecord>('fleet_logs', setFleetLogs);
-    return () => { u1(); u2(); u3(); u4(); u5(); u6(); u7(); };
+    const u8 = subscribeGranularCollection<any>(COLECCIONES_V3.ordenesTrabajo, (rows) => {
+      setOtCount(rows.filter((r) => !r.isDeleted).length);
+    });
+    return () => { u1(); u2(); u3(); u4(); u5(); u6(); u7(); u8(); };
   }, []);
 
   useEffect(() => {
@@ -91,7 +96,7 @@ export const EamOperationsModule: React.FC = () => {
 
   const tabs: Array<{ id: EamTabId; label: string; icon: React.ComponentType<{ size?: number }>; count: number }> = [
     { id: 'activos', label: 'Activos STC y Planes', icon: GitBranch, count: assets.length },
-    { id: 'ots', label: 'Órdenes de Trabajo', icon: Wrench, count: workOrders.length },
+    { id: 'ots', label: 'Órdenes de Trabajo', icon: Wrench, count: otCount },
     { id: 'cables', label: 'Cables EN 12927', icon: Cable, count: cableInspections.length },
     { id: 'metrologia', label: 'Metrología', icon: Gauge, count: calibrations.length },
     { id: 'flota', label: 'Flota Vehicular', icon: Truck, count: vehicles.length },
