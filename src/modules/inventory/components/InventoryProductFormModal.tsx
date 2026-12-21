@@ -6,6 +6,7 @@ import { Product } from '../../../types';
 import { formatTRM, convertCOPToUSD, convertUSDToCOP } from '../../../core/services/trmService';
 import { getCalibrationStatus } from '../../../utils/calibrationUtils';
 import { CreatableSelect } from '../../../components/common/CreatableSelect';
+import { useErp } from '../../../core/storage/erpStore';
 
 export interface ProductFormState {
   sku: string;
@@ -416,12 +417,13 @@ export const InventoryProductFormModal: React.FC<InventoryProductFormModalProps>
                 </div>
                 <div>
                   <label className="font-bold text-[#94A3B8] mb-1 flex items-center text-xs">Proveedor</label>
-                  <input
-                    type="text"
+                  <CreatableSelect
+                    options={useErp().partners
+                      .filter((p) => (p.type === 'supplier' || p.type === 'both') && (p as any).status !== 'inactive')
+                      .map((p) => p.name)}
                     value={(prodForm as any).supplierName || ''}
-                    onChange={(e) => setProdForm({ ...(prodForm as any), supplierName: e.target.value })}
-                    placeholder="Nombre del proveedor..."
-                    className="w-full p-2.5 rounded-xl bg-[#1E222B] text-[#F8FAFC] text-xs focus:outline-hidden"
+                    onChange={(val) => setProdForm({ ...(prodForm as any), supplierName: val })}
+                    placeholder="Seleccionar o buscar proveedor..."
                   />
                 </div>
               </div>
