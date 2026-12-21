@@ -216,7 +216,7 @@ export const CreateRequisitionModal: React.FC<CreateRequisitionModalProps> = ({
             name: prod.name,
             sku: prod.sku,
             unit: prod.unit || 'unid',
-            estimatedPriceCOP: prod.costPriceCOP || 0,
+            estimatedPriceCOP: Number((prod as any).unitCostCOP ?? (prod as any).costCOP ?? prod.costPriceCOP ?? (prod as any).priceCOP ?? 0),
             availableStockInWarehouse: prod.availableStock,
           };
         }

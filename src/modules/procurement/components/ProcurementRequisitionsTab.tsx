@@ -92,7 +92,7 @@ export const ProcurementRequisitionsTab: React.FC<Props> = ({
                     }}
                   />
                 </div>
-                <div className="text-[11px] text-slate-400">{req.createdAt}</div>
+                <div className="text-[11px] text-slate-400">{(req as any).requestDate || (req.createdAt ? req.createdAt.slice(0, 10) : '') || (req as any).date || '—'}</div>
               </div>
             ),
           },
