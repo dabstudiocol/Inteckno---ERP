@@ -1125,7 +1125,7 @@ export async function syncSingleProductToCloud(product: Product): Promise<boolea
     return true;
   } catch (err) {
     console.error('[FirestoreSync] Error guardando producto individual:', err);
-    return false;
+    throw err;
   }
 }
 

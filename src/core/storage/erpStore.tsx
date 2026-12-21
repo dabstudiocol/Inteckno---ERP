@@ -2650,18 +2650,24 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
 
   const createProduct = useCallback(
-    (productData: Omit<Product, 'id'>) => {
+    async (productData: Omit<Product, 'id'>) => {
       const newProd: Product = {
         ...productData,
         id: (productData as any).id || `PROD-${Date.now()}`,
       };
       const cleanNewProd = JSON.parse(JSON.stringify(newProd));
-      setState((prev) => ({
-        ...prev,
-        products: [cleanNewProd, ...prev.products],
-      }));
-      syncSingleProductToCloud(cleanNewProd).catch((err) => reportSyncError('erpStore', err));
-      notify('success', 'Repuesto Registrado', `${newProd.sku}: ${newProd.name} agregado a bodega.`);
+      try {
+        await syncSingleProductToCloud(cleanNewProd);
+        setState((prev) => ({
+          ...prev,
+          products: [cleanNewProd, ...prev.products],
+        }));
+        notify('success', 'Repuesto Registrado', `${newProd.sku}: ${newProd.name} agregado a bodega.`);
+      } catch (err: any) {
+        reportSyncError('erpStore', err);
+        notify('urgent', 'Error al guardar en Firestore', err?.message || 'Permisos o conexión');
+        throw err;
+      }
     },
     [notify]
   );
