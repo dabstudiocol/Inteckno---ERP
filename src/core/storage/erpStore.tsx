@@ -2655,11 +2655,12 @@ export const ErpProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ...productData,
         id: (productData as any).id || `PROD-${Date.now()}`,
       };
+      const cleanNewProd = JSON.parse(JSON.stringify(newProd));
       setState((prev) => ({
         ...prev,
-        products: [newProd, ...prev.products],
+        products: [cleanNewProd, ...prev.products],
       }));
-      syncSingleProductToCloud(newProd).catch((err) => reportSyncError('erpStore', err));
+      syncSingleProductToCloud(cleanNewProd).catch((err) => reportSyncError('erpStore', err));
       notify('success', 'Repuesto Registrado', `${newProd.sku}: ${newProd.name} agregado a bodega.`);
     },
     [notify]
