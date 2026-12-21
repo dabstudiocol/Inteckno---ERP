@@ -159,10 +159,16 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
       const qtyFromStock = Math.min(qtyReq, liveAvailableStock);
       const qtyToPurchase = Math.max(0, qtyReq - qtyFromStock);
 
+      const fallbackPrice = matchedProduct
+        ? Number((matchedProduct as any).unitCostCOP ?? (matchedProduct as any).costCOP ?? matchedProduct.costPriceCOP ?? (matchedProduct as any).priceCOP ?? 0)
+        : 0;
+      const currentPrice = Number((item as any).estimatedPriceCOP || (item as any).estimatedPrice || 0);
+
       return {
         ...item,
         productId: matchedProduct?.id || item.productId,
         productSku: matchedProduct?.sku || item.productSku,
+        estimatedPriceCOP: currentPrice > 0 ? currentPrice : fallbackPrice,
         inStock: liveAvailableStock > 0,
         availableStock: liveAvailableStock,
         qtyFromStock,
