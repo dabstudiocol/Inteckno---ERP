@@ -274,6 +274,7 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
       nonConform: number;
       leadTimeSum: number;
       leadTimeCount: number;
+      openDaysMax: number;
       certRequired: number;
       certAttached: number;
     }>();
@@ -281,7 +282,7 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
       const name = po.supplierName || 'Sin proveedor';
       const cur = map.get(name) || {
         name, amount: 0, receivedAmount: 0, count: 0, received: 0, onTime: 0, overdue: 0, nonConform: 0,
-        leadTimeSum: 0, leadTimeCount: 0, certRequired: 0, certAttached: 0,
+        leadTimeSum: 0, leadTimeCount: 0, openDaysMax: 0, certRequired: 0, certAttached: 0,
       };
       const val = getValue(po);
       const pct = getPoDeliveryPct(po);
@@ -290,10 +291,13 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
       cur.count += 1;
       const promised = (po as any).expectedArrivalDate || (po as any).estimatedArrivalDate || '';
       const actual = (po as any).receivedAt || (po as any).updatedAt || po.date;
-      if (po.date && promised) {
-        const diffDays = Math.max(1, Math.round((new Date(promised).getTime() - new Date(po.date).getTime()) / 86400000));
+      if (pct === 100 && po.date && actual) {
+        const diffDays = Math.max(1, Math.round((new Date(String(actual).slice(0, 10)).getTime() - new Date(po.date).getTime()) / 86400000));
         cur.leadTimeSum += diffDays;
         cur.leadTimeCount += 1;
+      } else if (pct < 100 && po.date) {
+        const elapsed = Math.max(0, Math.round((new Date(todayIso).getTime() - new Date(po.date).getTime()) / 86400000));
+        if (elapsed > cur.openDaysMax) cur.openDaysMax = elapsed;
       }
       if (po.qualityCertificateRequired) {
         cur.certRequired += 1;
@@ -361,6 +365,7 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
       committed: number;
       causedEA: number;
       available: number;
+      apuSavings: number;
       execPct: number;
     }> = [];
     costCenters.forEach((cc) => {
@@ -386,6 +391,9 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
           const itemsSum = (r.items || []).reduce((s: number, it: any) => s + (Number(it.estimatedPrice || 0) * Number(it.qty || 1)), 0);
           return acc + itemsSum;
         }, 0);
+      const apuSavings = comparatives
+        .filter((c) => c.status === 'adjudicada' && Number(c.baseBudgetCOP) > 0 && Number(c.bestOfferCOP) > 0 && matchesCc(c.projectId, c.projectCode))
+        .reduce((acc, c) => acc + (Number(c.baseBudgetCOP) - Number(c.bestOfferCOP)), 0);
       const budget = Number(cc.monthlyBudget || 0);
       const execPct = budget > 0 ? Math.round((committed / budget) * 100) : 0;
       rows.push({
@@ -397,11 +405,12 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
         committed,
         causedEA,
         available: budget - committed - reservedSolped,
+        apuSavings,
         execPct,
       });
     });
     return rows;
-  }, [costCenters, purchaseOrders, requisitions, amountMode]);
+  }, [costCenters, purchaseOrders, requisitions, comparatives, amountMode]);
 
   const uniqueSuppliers = useMemo(
     () => Array.from(new Set(purchaseOrders.map((p) => p.supplierName).filter(Boolean))).sort(),
@@ -715,7 +724,8 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
                           <circle cx="92" cy="92" r={r} fill="none" stroke="#1E293B" strokeWidth="22" />
                           {visibleDests.map((d, i) => {
                             const pct = visibleTotal > 0 ? d.amount / visibleTotal : 0;
-                            const dash = pct * circ;
+                            const gap = visibleDests.length > 1 ? 4 : 0;
+                            const dash = Math.max(0, pct * circ - gap);
                             const offset = -accPct * circ;
                             accPct += pct;
                             const color = colors[i % colors.length];
@@ -727,7 +737,8 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
                                 r={r}
                                 fill="none"
                                 stroke={color}
-                                strokeWidth={hoveredDestIdx === i ? 26 : 22}
+                                strokeLinecap="round"
+                                strokeWidth={hoveredDestIdx === i ? 24 : 20}
                                 strokeDasharray={`${dash} ${circ - dash}`}
                                 strokeDashoffset={offset}
                                 transform="rotate(-90 92 92)"
@@ -828,12 +839,19 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
                               <span className="font-bold text-slate-200 truncate">{s.name}</span>
                               <span className="font-mono text-slate-300 tabular-nums shrink-0">{formatCOP(s.amount)}</span>
                             </div>
-                            <div className="space-y-1">
-                              <div className="w-full h-2 bg-[#1E293B] rounded-full overflow-hidden">
-                                <div className="h-full bg-[#0EA5E9] rounded-full" style={{ width: `${Math.max(3, ocPct)}%` }} />
+                            <div className="space-y-1.5 relative">
+                              <div className="w-full h-5 bg-[#1E293B] rounded-r-md overflow-hidden relative">
+                                <div className="absolute inset-y-0 left-1/2 border-l border-dashed border-white/10 pointer-events-none" />
+                                <div
+                                  className="h-full rounded-r-md"
+                                  style={{
+                                    width: `${Math.max(4, ocPct)}%`,
+                                    background: 'linear-gradient(to right, #38BDF8, #0284C7)',
+                                  }}
+                                />
                               </div>
-                              <div className="w-full h-2 bg-[#1E293B] rounded-full overflow-hidden">
-                                <div className="h-full bg-[#10B981] rounded-full" style={{ width: `${eaPct}%` }} />
+                              <div className="w-full h-3 bg-[#1E293B] rounded-r-md overflow-hidden">
+                                <div className="h-full bg-[#10B981] rounded-r-md" style={{ width: `${eaPct}%` }} />
                               </div>
                             </div>
                             {hoveredSupIdx === idx && (
@@ -892,6 +910,14 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
                     ...t,
                   };
                 });
+                let splineAmt = `M${pts[0].x},${pts[0].yAmt}`;
+                for (let i = 1; i < pts.length; i++) {
+                  const prev = pts[i - 1];
+                  const curr = pts[i];
+                  const cx = (prev.x + curr.x) / 2;
+                  splineAmt += ` C${cx},${prev.yAmt} ${cx},${curr.yAmt} ${curr.x},${curr.yAmt}`;
+                }
+                const areaAmt = `${splineAmt} L${pts[pts.length - 1].x},${h} L${pts[0].x},${h} Z`;
                 const lineCaused = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x},${p.yCaused}`).join(' ');
                 const hovered = hoveredSplineIdx !== null ? pts[hoveredSplineIdx] : null;
                 return (
@@ -910,33 +936,44 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
                         <span>$0</span>
                       </div>
                       <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-36 overflow-visible border-l border-b border-white/10">
+                        <defs>
+                          <linearGradient id="procAreaCyan" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor="#0EA5E9" stopOpacity="0.38" />
+                            <stop offset="100%" stopColor="#0EA5E9" stopOpacity="0" />
+                          </linearGradient>
+                        </defs>
                         <line x1="0" y1={h * 0.25} x2={w} y2={h * 0.25} stroke="rgba(255,255,255,0.05)" />
                         <line x1="0" y1={h * 0.5} x2={w} y2={h * 0.5} stroke="rgba(255,255,255,0.05)" />
                         <line x1="0" y1={h * 0.75} x2={w} y2={h * 0.75} stroke="rgba(255,255,255,0.05)" />
-                        {showCommittedSeries && pts.map((p, i) => (
-                          <rect
-                            key={`bar-${i}`}
-                            x={p.x - barW / 2}
-                            y={p.yAmt}
-                            width={barW}
-                            height={Math.max(2, h - p.yAmt)}
-                            rx="4"
-                            fill="#0EA5E9"
-                            fillOpacity="0.75"
-                            className="cursor-pointer hover:fill-opacity-100"
-                            onMouseEnter={() => setHoveredSplineIdx(i)}
-                            onMouseLeave={() => setHoveredSplineIdx(null)}
-                          />
-                        ))}
+                        {showCommittedSeries && (
+                          <>
+                            <path d={areaAmt} fill="url(#procAreaCyan)" />
+                            <path d={splineAmt} fill="none" stroke="#0EA5E9" strokeWidth="2.5" strokeLinecap="round" />
+                            {pts.map((p, i) => (
+                              <circle
+                                key={`amt-${i}`}
+                                cx={p.x}
+                                cy={p.yAmt}
+                                r={hoveredSplineIdx === i ? 6 : 3.5}
+                                fill="#0EA5E9"
+                                stroke="#0F172A"
+                                strokeWidth="2"
+                                className="cursor-pointer transition-all"
+                                onMouseEnter={() => setHoveredSplineIdx(i)}
+                                onMouseLeave={() => setHoveredSplineIdx(null)}
+                              />
+                            ))}
+                          </>
+                        )}
                         {showCausedSeries && pts.length >= 2 && (
-                          <path d={lineCaused} fill="none" stroke="#10B981" strokeWidth="2.5" />
+                          <path d={lineCaused} fill="none" stroke="#10B981" strokeWidth="2" strokeDasharray="4 3" />
                         )}
                         {showCausedSeries && pts.map((p, i) => (
                           <circle
                             key={`dot-${i}`}
                             cx={p.x}
                             cy={p.yCaused}
-                            r="4"
+                            r="3.5"
                             fill="#10B981"
                             stroke="#0F172A"
                             strokeWidth="1.5"
@@ -1164,7 +1201,12 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
                       const isHomol = isSupplierHomologated(partner);
                       const evalCount = s.received + s.overdue;
                       const otifNum = evalCount > 0 ? Math.round((s.onTime / evalCount) * 100) : null;
-                      const leadAvg = s.leadTimeCount > 0 ? `${Math.round(s.leadTimeSum / s.leadTimeCount)} d` : 'N/D';
+                      const leadAvg =
+                        s.leadTimeCount > 0
+                          ? `${Math.round(s.leadTimeSum / s.leadTimeCount)} d`
+                          : s.openDaysMax > 0
+                          ? `En curso (${s.openDaysMax} d)`
+                          : 'N/D';
                       const qualPct = s.certRequired > 0 ? Math.round((s.certAttached / s.certRequired) * 100) : 100;
                       const isoScore = Math.max(0, Math.min(100, Math.round(
                         (isHomol ? 30 : 10) +
@@ -1208,59 +1250,102 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
       })()}
 
       {subTab === 'budget' && (
-        <div className="bg-[#111827] border border-white/[0.08] rounded-2xl overflow-hidden">
-          <div className="px-4 py-3 border-b border-white/[0.08]">
-            <h4 className="text-xs font-bold text-white uppercase tracking-wider">
-              Control Presupuestal por Proyecto y Centro de Costos
-            </h4>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left">
-              <thead>
-                <tr className="bg-[#0B1E38] text-white text-[10px] uppercase tracking-wider">
-                  <th className="px-3 py-2.5">Código</th>
-                  <th className="px-3 py-2.5">Nombre</th>
-                  <th className="px-3 py-2.5">Tipo</th>
-                  <th className="px-3 py-2.5 text-right">Presupuesto Asignado</th>
-                  <th className="px-3 py-2.5 text-right">Reservado SOLPED</th>
-                  <th className="px-3 py-2.5 text-right">Comprometido (OC)</th>
-                  <th className="px-3 py-2.5 text-right">Causado (EA)</th>
-                  <th className="px-3 py-2.5 text-center">% Ejecución</th>
-                  <th className="px-3 py-2.5 text-right">Desviación / Disp.</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/[0.06]">
-                {budgetRows.length === 0 ? (
-                  <tr><td colSpan={9} className="px-4 py-8 text-center text-slate-500">Sin centros de costos registrados.</td></tr>
-                ) : (
-                  budgetRows.map((b) => {
-                    const barColor = b.execPct > 90 ? 'bg-rose-500' : b.execPct >= 75 ? 'bg-amber-500' : 'bg-emerald-500';
-                    return (
-                      <tr key={b.code} className="hover:bg-white/[0.03] text-slate-200">
-                        <td className="px-3 py-2.5 font-mono font-bold text-sky-400">{b.code}</td>
-                        <td className="px-3 py-2.5 font-semibold">{b.name}</td>
-                        <td className="px-3 py-2.5 uppercase text-[10px] text-slate-400">{b.type}</td>
-                        <td className="px-3 py-2.5 text-right font-mono tabular-nums">{formatCOP(b.budget)}</td>
-                        <td className="px-3 py-2.5 text-right font-mono tabular-nums text-amber-300">{formatCOP(b.reservedSolped)}</td>
-                        <td className="px-3 py-2.5 text-right font-mono tabular-nums font-bold text-white">{formatCOP(b.committed)}</td>
-                        <td className="px-3 py-2.5 text-right font-mono tabular-nums text-emerald-300">{formatCOP(b.causedEA)}</td>
-                        <td className="px-3 py-2.5">
-                          <div className="w-24 mx-auto">
-                            <div className="text-[10px] font-mono text-center mb-0.5">{b.execPct}%</div>
-                            <div className="w-full h-1.5 bg-[#1E293B] rounded-full overflow-hidden">
-                              <div className={`h-full ${barColor}`} style={{ width: `${Math.min(100, b.execPct)}%` }} />
+        <div className="space-y-4">
+          {budgetRows.length > 0 && (
+            <div className="bg-[#111827] border border-white/[0.08] rounded-2xl p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="text-xs font-bold text-white uppercase tracking-wider">Presupuesto vs. Comprometido vs. Causado</h4>
+                <div className="flex items-center gap-3 text-[10px] text-slate-400">
+                  <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-slate-500" /> Presupuesto</span>
+                  <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#0EA5E9]" /> Comprometido OC</span>
+                  <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#10B981]" /> Causado EA</span>
+                </div>
+              </div>
+              <div className="space-y-2.5">
+                {budgetRows.slice(0, 6).map((b) => {
+                  const maxB = Math.max(...budgetRows.map((x) => Math.max(x.budget, x.committed, x.causedEA)), 1);
+                  return (
+                    <div key={b.code} className="space-y-1">
+                      <div className="flex justify-between text-[11px]">
+                        <span className="font-bold text-slate-200">{b.code} — {b.name}</span>
+                        <span className="font-mono text-slate-400">{formatCOP(b.committed)} / {formatCOP(b.budget)}</span>
+                      </div>
+                      <div className="space-y-1">
+                        <div className="w-full h-2 bg-[#1E293B] rounded-full overflow-hidden">
+                          <div className="h-full bg-slate-500 rounded-full" style={{ width: `${Math.round((b.budget / maxB) * 100)}%` }} />
+                        </div>
+                        <div className="w-full h-2 bg-[#1E293B] rounded-full overflow-hidden">
+                          <div className="h-full bg-[#0EA5E9] rounded-full" style={{ width: `${Math.round((b.committed / maxB) * 100)}%` }} />
+                        </div>
+                        <div className="w-full h-2 bg-[#1E293B] rounded-full overflow-hidden">
+                          <div className="h-full bg-[#10B981] rounded-full" style={{ width: `${Math.round((b.causedEA / maxB) * 100)}%` }} />
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          <div className="bg-[#111827] border border-white/[0.08] rounded-2xl overflow-hidden">
+            <div className="px-4 py-3 border-b border-white/[0.08]">
+              <h4 className="text-xs font-bold text-white uppercase tracking-wider">
+                Control Presupuestal por Proyecto y Centro de Costos
+              </h4>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs text-left">
+                <thead>
+                  <tr className="bg-[#0B1E38] text-white text-[10px] uppercase tracking-wider">
+                    <th className="px-3 py-2.5">Código</th>
+                    <th className="px-3 py-2.5">Nombre</th>
+                    <th className="px-3 py-2.5">Tipo</th>
+                    <th className="px-3 py-2.5 text-right">Presupuesto Asignado</th>
+                    <th className="px-3 py-2.5 text-right">Reservado SOLPED</th>
+                    <th className="px-3 py-2.5 text-right">Comprometido (OC)</th>
+                    <th className="px-3 py-2.5 text-right">Causado (EA)</th>
+                    <th className="px-3 py-2.5 text-center">% Ejecución</th>
+                    <th className="px-3 py-2.5 text-right">Saldo Disponible</th>
+                    <th className="px-3 py-2.5 text-right">Ahorro / Desv. APU</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/[0.06]">
+                  {budgetRows.length === 0 ? (
+                    <tr><td colSpan={10} className="px-4 py-8 text-center text-slate-500">Sin centros de costos registrados.</td></tr>
+                  ) : (
+                    budgetRows.map((b) => {
+                      const barColor = b.execPct > 90 ? 'bg-rose-500' : b.execPct >= 75 ? 'bg-amber-500' : 'bg-emerald-500';
+                      return (
+                        <tr key={b.code} className="hover:bg-white/[0.03] text-slate-200">
+                          <td className="px-3 py-2.5 font-mono font-bold text-sky-400">{b.code}</td>
+                          <td className="px-3 py-2.5 font-semibold">{b.name}</td>
+                          <td className="px-3 py-2.5 uppercase text-[10px] text-slate-400">{b.type}</td>
+                          <td className="px-3 py-2.5 text-right font-mono tabular-nums">{formatCOP(b.budget)}</td>
+                          <td className="px-3 py-2.5 text-right font-mono tabular-nums text-amber-300">{formatCOP(b.reservedSolped)}</td>
+                          <td className="px-3 py-2.5 text-right font-mono tabular-nums font-bold text-white">{formatCOP(b.committed)}</td>
+                          <td className="px-3 py-2.5 text-right font-mono tabular-nums text-emerald-300">{formatCOP(b.causedEA)}</td>
+                          <td className="px-3 py-2.5">
+                            <div className="w-24 mx-auto">
+                              <div className="text-[10px] font-mono text-center mb-0.5">{b.execPct}%</div>
+                              <div className="w-full h-1.5 bg-[#1E293B] rounded-full overflow-hidden">
+                                <div className={`h-full ${barColor}`} style={{ width: `${Math.min(100, b.execPct)}%` }} />
+                              </div>
                             </div>
-                          </div>
-                        </td>
-                        <td className={`px-3 py-2.5 text-right font-mono tabular-nums font-bold ${b.available < 0 ? 'text-rose-400' : 'text-emerald-400'}`}>
-                          {formatCOP(b.available)}
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
+                          </td>
+                          <td className={`px-3 py-2.5 text-right font-mono tabular-nums font-bold ${b.available < 0 ? 'text-rose-400' : 'text-emerald-400'}`}>
+                            {formatCOP(b.available)}
+                          </td>
+                          <td className={`px-3 py-2.5 text-right font-mono tabular-nums font-bold ${b.apuSavings < 0 ? 'text-rose-400' : 'text-cyan-300'}`}>
+                            {formatCOP(b.apuSavings)}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}
