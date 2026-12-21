@@ -57,9 +57,10 @@ export interface WorkOrderRecord {
   code: string;
   type: 'interna' | 'externa';
   status: WorkOrderStatus;
-  destType?: 'proyecto' | 'activo' | 'metrologia' | 'flota';
+  destType?: 'proyecto' | 'activo' | 'cable' | 'metrologia' | 'flota';
   destRefId?: string;
   destRefLabel?: string;
+  meterReading?: number;
   projectId?: string;
   projectCode: string;
   projectName: string;
@@ -102,6 +103,7 @@ export const WorkOrdersTab: React.FC = () => {
   const [workOrders, setWorkOrders] = useState<WorkOrderRecord[]>([]);
   const [costCenters, setCostCenters] = useState<CostCenterAreaRecord[]>([]);
   const [stcAssets, setStcAssets] = useState<any[]>([]);
+  const [cableInspections, setCableInspections] = useState<any[]>([]);
   const [metrologyItems, setMetrologyItems] = useState<any[]>([]);
   const [fleetVehicles, setFleetVehicles] = useState<any[]>([]);
   const [viewMode, setViewMode] = useState<'table' | 'kanban'>('table');
@@ -116,8 +118,10 @@ export const WorkOrdersTab: React.FC = () => {
   const [detailTab, setDetailTab] = useState<'general' | 'bom' | 'route' | 'hseq' | 'costs'>('general');
 
   const [formType, setFormType] = useState<'interna' | 'externa'>('interna');
-  const [formDestType, setFormDestType] = useState<'proyecto' | 'activo' | 'metrologia' | 'flota'>('proyecto');
+  const [formDestType, setFormDestType] = useState<'proyecto' | 'activo' | 'cable' | 'metrologia' | 'flota'>('proyecto');
   const [formDestRefId, setFormDestRefId] = useState('');
+  const [formMeterReading, setFormMeterReading] = useState<number>(0);
+  const [autoGenerateSolped, setAutoGenerateSolped] = useState<boolean>(false);
   const [formProjectKey, setFormProjectKey] = useState('');
   const [formResponsibleId, setFormResponsibleId] = useState('');
   const [formSupervisorId, setFormSupervisorId] = useState('');
@@ -141,7 +145,8 @@ export const WorkOrdersTab: React.FC = () => {
     const u3 = subscribeGranularCollection<any>('stc_assets', (rows) => setStcAssets(rows.filter((r) => !r.isDeleted)));
     const u4 = subscribeGranularCollection<any>('metrology_calibrations', (rows) => setMetrologyItems(rows.filter((r) => !r.isDeleted)));
     const u5 = subscribeGranularCollection<any>('fleet_vehicles', (rows) => setFleetVehicles(rows.filter((r) => !r.isDeleted)));
-    return () => { u1(); u2(); u3(); u4(); u5(); };
+    const u6 = subscribeGranularCollection<any>('cable_inspections', (rows) => setCableInspections(rows.filter((r) => !r.isDeleted)));
+    return () => { u1(); u2(); u3(); u4(); u5(); u6(); };
   }, []);
 
   const collaborators = useMemo(() => {
@@ -152,7 +157,7 @@ export const WorkOrdersTab: React.FC = () => {
   }, [employees, users]);
 
   const homologatedSuppliers = useMemo(
-    () => (partners || []).filter((p) => isSupplierHomologated(p)),
+    () => (partners || []).filter((p) => (p as any).active !== false && isSupplierHomologated(p)),
     [partners]
   );
 
@@ -167,10 +172,11 @@ export const WorkOrdersTab: React.FC = () => {
 
   const polymorphicOptions = useMemo(() => {
     if (formDestType === 'activo') return stcAssets.map((a) => ({ id: a.id, name: a.hierarchyPath || a.name || a.id }));
+    if (formDestType === 'cable') return cableInspections.map((c) => ({ id: c.id, name: `${c.cableName || c.lineName || c.id} (${c.inspectionDate || ''})` }));
     if (formDestType === 'metrologia') return metrologyItems.map((m) => ({ id: m.id, name: `${m.equipmentName || m.name || m.id} (${m.serialNumber || 'S/N'})` }));
     if (formDestType === 'flota') return fleetVehicles.map((v) => ({ id: v.id, name: `${v.plate || v.code || v.id} — ${v.brand || ''} ${v.model || ''}`.trim() }));
     return [];
-  }, [formDestType, stcAssets, metrologyItems, fleetVehicles]);
+  }, [formDestType, stcAssets, cableInspections, metrologyItems, fleetVehicles]);
 
   const todayIso = new Date().toISOString().split('T')[0];
   const in48hIso = new Date(Date.now() + 48 * 3600 * 1000).toISOString().split('T')[0];
@@ -204,6 +210,8 @@ export const WorkOrdersTab: React.FC = () => {
     setFormType('interna');
     setFormDestType('proyecto');
     setFormDestRefId('');
+    setFormMeterReading(0);
+    setAutoGenerateSolped(false);
     setFormProjectKey('');
     setFormResponsibleId('');
     setFormSupervisorId('');
@@ -332,6 +340,7 @@ export const WorkOrdersTab: React.FC = () => {
           destType: formDestType,
           destRefId: formDestRefId || '',
           destRefLabel: poly?.name || '',
+          meterReading: formMeterReading || 0,
           projectId: dest?.projectId || '',
           projectCode: dest?.code || formProjectKey,
           projectName: dest?.name || formProjectKey,
@@ -353,8 +362,12 @@ export const WorkOrdersTab: React.FC = () => {
 
       await saveGranularRecord(COLECCIONES_V3.ordenesTrabajo, payload, currentUser?.id || 'sistema', 'CREAR_OT');
       notify('success', 'Orden de Trabajo Creada', `${code} registrada correctamente.`);
+      const shouldAutoSolped = autoGenerateSolped && hasMissingStock;
       resetForm();
       setIsCreateOpen(false);
+      if (shouldAutoSolped) {
+        handleGenerateSolped(payload);
+      }
     } catch (err: any) {
       notify('urgent', 'Error al guardar OT', err?.message || 'No se pudo guardar la Orden de Trabajo.');
     } finally {
@@ -606,14 +619,21 @@ export const WorkOrdersTab: React.FC = () => {
                   <select value={formDestType} onChange={(e) => { setFormDestType(e.target.value as any); setFormDestRefId(''); }} className="w-full px-3 py-2 rounded-xl bg-[#0B0F19] border border-white/10">
                     <option value="proyecto">Proyecto General</option>
                     <option value="activo">Activo STC / Cable</option>
+                    <option value="cable">Cable EN 12927</option>
                     <option value="metrologia">Equipo de Metrología</option>
                     <option value="flota">Flota Vehicular</option>
                   </select>
                 </div>
                 {formDestType !== 'proyecto' && (
                   <div>
-                    <label className="block font-bold mb-1">Equipo / Activo Vinculado</label>
+                    <label className="block font-bold mb-1">Seleccionar Activo / Equipo / Placa *</label>
                     <CreatableSelect options={polymorphicOptions} value={formDestRefId} onChange={(val) => setFormDestRefId(val)} placeholder="Seleccionar..." />
+                  </div>
+                )}
+                {(formDestType === 'flota' || formDestType === 'activo') && (
+                  <div>
+                    <label className="block font-bold mb-1">Horómetro / Odómetro actual</label>
+                    <input type="number" min={0} value={formMeterReading || ''} onChange={(e) => setFormMeterReading(Number(e.target.value) || 0)} placeholder="0" className="w-full px-3 py-2 rounded-xl bg-[#0B0F19] border border-white/10 font-mono" />
                   </div>
                 )}
                 <div>
@@ -652,6 +672,18 @@ export const WorkOrdersTab: React.FC = () => {
                     <CreatableSelect options={products.map((p) => ({ id: p.id, name: `${p.sku || p.id} — ${p.name}`, code: p.sku }))} value={newBomProductId} onChange={(val) => setNewBomProductId(val)} placeholder="Buscar artículo en inventario..." />
                   </div>
                   <input type="number" min={0} value={newBomQty || ''} onChange={(e) => setNewBomQty(Number(e.target.value) || 0)} placeholder="0" className="w-20 px-2.5 py-1.5 rounded-xl bg-[#161920] border border-white/10 text-right font-mono" />
+                  {newBomProductId && (() => {
+                    const selProd = products.find((p) => p.id === newBomProductId);
+                    const avail = Number((selProd as any)?.stock ?? (selProd as any)?.quantity ?? 0);
+                    const unit = (selProd as any)?.unit || 'und';
+                    const req = newBomQty || 1;
+                    const ok = avail >= req;
+                    return (
+                      <span className={`px-2 py-1 rounded-lg text-[10px] font-bold ${ok ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}`}>
+                        {ok ? `Disponible: ${avail} ${unit}` : `Disponible: ${avail} ${unit} (Faltan ${req - avail})`}
+                      </span>
+                    );
+                  })()}
                   <label className="flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer">
                     <input type="checkbox" checked={newBomMillTest} onChange={(e) => setNewBomMillTest(e.target.checked)} />
                     Exigir Certificado Mill Test / EN 12927
@@ -672,6 +704,12 @@ export const WorkOrdersTab: React.FC = () => {
                     </div>
                   );
                 })}
+                {formBom.some((b) => b.availableStock < b.requiredQty) && (
+                  <label className="flex items-center gap-2 pt-1 text-[11px] font-bold text-amber-300 cursor-pointer">
+                    <input type="checkbox" checked={autoGenerateSolped} onChange={(e) => setAutoGenerateSolped(e.target.checked)} />
+                    Generar SOLPED automática por faltantes al crear OT
+                  </label>
+                )}
               </div>
 
               {/* Ruta de Operaciones */}
