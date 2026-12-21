@@ -855,7 +855,8 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
                   running += t.amount;
                   return { label: t.label, amount: running };
                 });
-                const maxVal = Math.max(...cumSeries.map((t) => t.amount), 1);
+                const rawMax = Math.max(...cumSeries.map((t) => t.amount), 1);
+                const maxVal = Math.max(Math.round(rawMax * 1.2), 1);
                 const maxM = Math.ceil(maxVal / 1_000_000);
                 const w = 320;
                 const h = 120;
@@ -921,12 +922,14 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
                 <div className="flex items-end justify-around gap-3 h-44 pt-4">
                   {budgetRows.slice(0, 6).map((b) => {
                     const pct = Math.min(100, Math.max(0, b.execPct));
+                    const colorClass = b.execPct > 95 ? 'bg-[#EF4444]' : b.execPct >= 80 ? 'bg-[#F59E0B]' : 'bg-[#0EA5E9]';
+                    const textClass = b.execPct > 95 ? 'text-rose-400' : b.execPct >= 80 ? 'text-amber-400' : 'text-cyan-300';
                     return (
                       <div key={b.code} className="flex flex-col items-center gap-1.5 flex-1 max-w-[68px] h-full justify-end">
-                        <span className="text-[10px] font-mono font-bold text-cyan-300">{b.execPct}%</span>
+                        <span className={`text-[10px] font-mono font-bold ${textClass}`}>{b.execPct}%</span>
                         <div className="w-8 flex-1 bg-[#1E293B] rounded-t-lg overflow-hidden flex items-end">
                           <div
-                            className={`w-full rounded-t-lg transition-all ${b.execPct > 90 ? 'bg-rose-500' : b.execPct >= 75 ? 'bg-amber-500' : 'bg-[#0EA5E9]'}`}
+                            className={`w-full rounded-t-lg transition-all ${colorClass}`}
                             style={{ height: `${Math.max(4, pct)}%` }}
                           />
                         </div>
@@ -1196,37 +1199,39 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
         );
       })()}
 
-      {subTab === 'budget' && (
+      {subTab === 'budget' && (() => {
+        const filteredBudgetRows = budgetRows.filter((b) => {
+          if (scope === 'projects' && b.type !== 'proyecto') return false;
+          if (scope === 'office' && b.type === 'proyecto') return false;
+          if (drillFilter?.type === 'dest' && b.code !== drillFilter.value) return false;
+          return true;
+        });
+        return (
         <div className="space-y-4">
-          {budgetRows.length > 0 && (
-            <div className="bg-[#111827] border border-white/[0.08] rounded-2xl p-4 space-y-3">
+          {filteredBudgetRows.length > 0 && (
+            <div className="bg-[#111827] border border-white/[0.08] rounded-2xl p-3.5 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <h4 className="text-xs font-bold text-white uppercase tracking-wider">Presupuesto vs. Comprometido vs. Causado</h4>
                 <div className="flex items-center gap-3 text-[10px] text-slate-400">
-                  <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-slate-500" /> Presupuesto</span>
+                  <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#1E293B] border border-slate-500" /> Presupuesto (100%)</span>
                   <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#0EA5E9]" /> Comprometido OC</span>
                   <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#10B981]" /> Causado EA</span>
                 </div>
               </div>
-              <div className="space-y-2.5">
-                {budgetRows.slice(0, 6).map((b) => {
-                  const maxB = Math.max(...budgetRows.map((x) => Math.max(x.budget, x.committed, x.causedEA)), 1);
+              <div className="space-y-2">
+                {filteredBudgetRows.slice(0, 6).map((b) => {
+                  const base = Math.max(b.budget, b.committed, 1);
+                  const ocPct = Math.min(100, Math.round((b.committed / base) * 100));
+                  const eaPct = Math.min(100, Math.round((b.causedEA / base) * 100));
                   return (
                     <div key={b.code} className="space-y-1">
                       <div className="flex justify-between text-[11px]">
                         <span className="font-bold text-slate-200">{b.code} — {b.name}</span>
                         <span className="font-mono text-slate-400">{formatCOP(b.committed)} / {formatCOP(b.budget)}</span>
                       </div>
-                      <div className="space-y-1">
-                        <div className="w-full h-2 bg-[#1E293B] rounded-full overflow-hidden">
-                          <div className="h-full bg-slate-500 rounded-full" style={{ width: `${Math.round((b.budget / maxB) * 100)}%` }} />
-                        </div>
-                        <div className="w-full h-2 bg-[#1E293B] rounded-full overflow-hidden">
-                          <div className="h-full bg-[#0EA5E9] rounded-full" style={{ width: `${Math.round((b.committed / maxB) * 100)}%` }} />
-                        </div>
-                        <div className="w-full h-2 bg-[#1E293B] rounded-full overflow-hidden">
-                          <div className="h-full bg-[#10B981] rounded-full" style={{ width: `${Math.round((b.causedEA / maxB) * 100)}%` }} />
-                        </div>
+                      <div className="w-full h-4 bg-[#1E293B] rounded-full overflow-hidden relative">
+                        <div className="absolute inset-y-0 left-0 bg-[#0EA5E9] rounded-full" style={{ width: `${ocPct}%` }} />
+                        <div className="absolute inset-y-0 left-0 bg-[#10B981] rounded-full" style={{ width: `${eaPct}%` }} />
                       </div>
                     </div>
                   );
@@ -1258,11 +1263,11 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/[0.06]">
-                  {budgetRows.length === 0 ? (
-                    <tr><td colSpan={10} className="px-4 py-8 text-center text-slate-500">Sin centros de costos registrados.</td></tr>
+                  {filteredBudgetRows.length === 0 ? (
+                    <tr><td colSpan={10} className="px-4 py-8 text-center text-slate-500">Sin centros de costos que coincidan con el filtro.</td></tr>
                   ) : (
-                    budgetRows.map((b) => {
-                      const barColor = b.execPct > 90 ? 'bg-rose-500' : b.execPct >= 75 ? 'bg-amber-500' : 'bg-emerald-500';
+                    filteredBudgetRows.map((b) => {
+                      const barColor = b.execPct > 95 ? 'bg-[#EF4444]' : b.execPct >= 80 ? 'bg-[#F59E0B]' : 'bg-[#0EA5E9]';
                       return (
                         <tr key={b.code} className="hover:bg-white/[0.03] text-slate-200">
                           <td className="px-3 py-2.5 font-mono font-bold text-sky-400">{b.code}</td>
@@ -1295,7 +1300,8 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
     </div>
   );
 };
