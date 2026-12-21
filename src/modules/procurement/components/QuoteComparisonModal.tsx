@@ -12,10 +12,13 @@ import {
   AlertTriangle,
   Plus,
   Trash2,
+  Save,
 } from 'lucide-react';
 import { Partner, Project } from '../../../types';
 import type { DueDiligenceRecord } from '../../../types/compliance';
 import { subscribeComplianceDueDiligenceShared } from '../../../core/storage/slices/cloudGranularSync';
+import { saveGranularRecord } from '../../../core/services/bloqueB2Repositories';
+import { COLECCIONES_V3 } from '../../../core/services/spanishSchemaV3';
 import { checkThirdPartyCompliance } from '../../../core/services/complianceGateService';
 import { useErp } from '../../../core/storage/erpStore';
 import { formatCOP, formatUSD, getStoredTRM } from '../../../core/services/trmService';
@@ -26,6 +29,8 @@ export interface VendorQuoteCandidate {
   supplierName: string;
   supplierTaxId: string;
   isHomologated: boolean;
+  currency?: 'COP' | 'USD';
+  ivaRate?: number;
   totalCOP: number;
   totalUSD: number;
   logisticsCOP?: number; // Fletes, embalaje y seguros (Landed Cost)
@@ -55,7 +60,7 @@ export const QuoteComparisonModal: React.FC<Props> = ({
   initialTender,
   onAwardQuote,
 }) => {
-  const { notify } = useErp();
+  const { notify, currentUser } = useErp();
   const [selectedProjectId, setSelectedProjectId] = useState<string>('');
   const [needDescription, setNeedDescription] = useState('');
   const [isOemSoleSource, setIsOemSoleSource] = useState(false);
@@ -65,9 +70,17 @@ export const QuoteComparisonModal: React.FC<Props> = ({
   const [weightPayment, setWeightPayment] = useState(15);
   const [weightRating, setWeightRating] = useState(10);
   const [dueDiligenceRecords, setDueDiligenceRecords] = useState<DueDiligenceRecord[]>([]);
+  const [isDirty, setIsDirty] = useState(false);
+  const [isSavingProgress, setIsSavingProgress] = useState(false);
   const activeTrm = Number(initialTender?.trmFijada) || currentTrm || getStoredTRM() || 4000;
-  const getLandedCostCOP = (c: VendorQuoteCandidate) =>
-    (c.totalCOP > 0 ? c.totalCOP : Math.round((c.totalUSD || 0) * activeTrm)) + (Number(c.logisticsCOP) || 0);
+  const getBaseCOP = (c: VendorQuoteCandidate) =>
+    c.currency === 'USD'
+      ? Math.round((c.totalUSD || 0) * activeTrm)
+      : c.totalCOP > 0
+      ? c.totalCOP
+      : Math.round((c.totalUSD || 0) * activeTrm);
+  const getIvaCOP = (c: VendorQuoteCandidate) => Math.round(getBaseCOP(c) * ((Number(c.ivaRate) || 0) / 100));
+  const getLandedCostCOP = (c: VendorQuoteCandidate) => getBaseCOP(c) + getIvaCOP(c) + (Number(c.logisticsCOP) || 0);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -80,16 +93,19 @@ export const QuoteComparisonModal: React.FC<Props> = ({
 
   useEffect(() => {
     if (!isOpen || !initialTender) return;
+    setIsDirty(false);
     if (initialTender.projectId) {
       setSelectedProjectId(initialTender.projectId);
     } else if (initialTender.projectCode) {
       const matchedProj = projects.find((p) => p.code === initialTender.projectCode);
-      if (matchedProj) setSelectedProjectId(matchedProj.id);
+      setSelectedProjectId(matchedProj ? matchedProj.id : initialTender.projectCode);
     }
     if (initialTender.description) {
       setNeedDescription(initialTender.description);
     }
-    if (Array.isArray(initialTender.invitedSupplierIds) && initialTender.invitedSupplierIds.length > 0) {
+    if (Array.isArray(initialTender.quotes) && initialTender.quotes.length > 0) {
+      setCandidates(initialTender.quotes);
+    } else if (Array.isArray(initialTender.invitedSupplierIds) && initialTender.invitedSupplierIds.length > 0) {
       const preloaded: VendorQuoteCandidate[] = initialTender.invitedSupplierIds
         .map((id: string, idx: number) => {
           const sup = partners.find((p) => p.id === id);
@@ -102,11 +118,13 @@ export const QuoteComparisonModal: React.FC<Props> = ({
             supplierName: sup.name,
             supplierTaxId: sup.taxId || sup.nit || '',
             isHomologated: isHomol,
+            currency: 'COP',
+            ivaRate: 19,
             totalCOP: 0,
             totalUSD: 0,
             logisticsCOP: 0,
             deliveryDays: 1,
-            paymentTerms: sup.paymentTerms || '30 días factura fecha',
+            paymentTerms: 'Crédito 30 días',
             technicalCompliance: true,
             warrantyMonths: 12,
             notes: '',
@@ -118,6 +136,7 @@ export const QuoteComparisonModal: React.FC<Props> = ({
   }, [isOpen, initialTender, projects, partners]);
 
   const handleAddCandidate = () => {
+    setIsDirty(true);
     setCandidates((prev) => [
       ...prev,
       {
@@ -125,11 +144,13 @@ export const QuoteComparisonModal: React.FC<Props> = ({
         supplierName: '',
         supplierTaxId: '',
         isHomologated: true,
+        currency: 'COP',
+        ivaRate: 19,
         totalCOP: 0,
         totalUSD: 0,
         logisticsCOP: 0,
         deliveryDays: 1,
-        paymentTerms: '30 días factura fecha',
+        paymentTerms: 'Crédito 30 días',
         technicalCompliance: true,
         warrantyMonths: 12,
         notes: '',
@@ -137,13 +158,63 @@ export const QuoteComparisonModal: React.FC<Props> = ({
     ]);
   };
 
+  const handleSaveProgress = async (silent = false) => {
+    if (!initialTender?.id) return;
+    setIsSavingProgress(true);
+    try {
+      const validWithPrice = candidates.filter((c) => c.supplierName.trim() && getBaseCOP(c) > 0);
+      const offersReceived = validWithPrice.length;
+      const validLanded = validWithPrice.map(getLandedCostCOP).filter((v) => v > 0);
+      const bestOfferCOP = validLanded.length > 0 ? Math.min(...validLanded) : 0;
+      const nextStatus =
+        initialTender.status === 'adjudicada' || initialTender.status === 'cerrada'
+          ? initialTender.status
+          : offersReceived > 0
+          ? 'en_evaluacion'
+          : initialTender.status || 'cotizando';
+
+      const payload = JSON.parse(
+        JSON.stringify({
+          ...initialTender,
+          quotes: candidates,
+          offersReceived,
+          offersCount: offersReceived,
+          bestOfferCOP,
+          status: nextStatus,
+          estado: nextStatus === 'en_evaluacion' ? 'En Evaluación' : undefined,
+        })
+      );
+      await saveGranularRecord(COLECCIONES_V3.cuadrosComparativos, payload, currentUser?.id || 'sistema');
+      setIsDirty(false);
+      if (!silent) {
+        notify('success', 'Avance Guardado', `Se guardaron ${offersReceived} oferta(s) válida(s) en el cuadro comparativo.`);
+      }
+    } catch (err: any) {
+      if (!silent) {
+        notify('urgent', 'Error al guardar avance', err?.message || 'No se pudo actualizar el cuadro comparativo.');
+      }
+    } finally {
+      setIsSavingProgress(false);
+    }
+  };
+
+  const handleCloseWithSave = async () => {
+    if (isDirty && initialTender?.id) {
+      await handleSaveProgress(true);
+    }
+    onClose();
+  };
+
   if (!isOpen) return null;
 
-  // Encontrar la mejor oferta (menor precio > 0 con cumplimiento técnico)
-  const compliantQuotes = candidates.filter((c) => c.technicalCompliance && c.totalCOP > 0);
-  const bestPriceQuote = compliantQuotes.reduce((min, c) => (c.totalCOP < min.totalCOP ? c : min), compliantQuotes[0]);
+  // Encontrar la mejor oferta (menor Landed Cost > 0 con cumplimiento técnico y proveedor)
+  const compliantQuotes = candidates.filter((c) => c.technicalCompliance && c.supplierName.trim() && getBaseCOP(c) > 0);
+  const bestPriceQuote = compliantQuotes.reduce(
+    (min, c) => (getLandedCostCOP(c) < getLandedCostCOP(min) ? c : min),
+    compliantQuotes[0]
+  );
 
-  const validCandidatesCount = candidates.filter((c) => c.supplierName.trim() && c.totalCOP > 0).length;
+  const validCandidatesCount = candidates.filter((c) => c.supplierName.trim() && getBaseCOP(c) > 0).length;
 
   const handleAward = (candidate: VendorQuoteCandidate) => {
     if (!selectedProjectId) {
@@ -196,8 +267,25 @@ export const QuoteComparisonModal: React.FC<Props> = ({
   };
 
   const handleUpdateCandidate = (id: string, field: keyof VendorQuoteCandidate, value: any) => {
-    setCandidates(candidates.map((c) => (c.id === id ? { ...c, [field]: value } : c)));
+    setIsDirty(true);
+    setCandidates((prev) => prev.map((c) => (c.id === id ? { ...c, [field]: value } : c)));
   };
+
+  const projectOptions = projects.map((p) => ({
+    id: p.id,
+    name: `${p.code} — ${p.name} (${p.clientName})`,
+    code: p.code,
+  }));
+  if (
+    selectedProjectId &&
+    !projectOptions.some((o) => o.id === selectedProjectId || o.code === selectedProjectId)
+  ) {
+    projectOptions.unshift({
+      id: selectedProjectId,
+      name: `${selectedProjectId} — Centro de Costos / Oficina`,
+      code: selectedProjectId,
+    });
+  }
 
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-6 bg-slate-900/60 backdrop-blur-xs overflow-y-auto animate-in fade-in duration-150">
@@ -216,12 +304,31 @@ export const QuoteComparisonModal: React.FC<Props> = ({
               <p className="text-xs text-slate-300">
                 Evaluación multicriterio: Precio nivelado, tiempo de entrega, forma de pago y cumplimiento técnico
               </p>
+              {initialTender && (
+                <div className="flex flex-wrap items-center gap-2 mt-1.5 text-[11px]">
+                  {initialTender.code && (
+                    <span className="px-2 py-0.5 rounded bg-white/15 font-mono font-bold text-white">
+                      {initialTender.code}
+                    </span>
+                  )}
+                  {initialTender.solpedNumber && (
+                    <span className="px-2 py-0.5 rounded bg-sky-500/30 font-mono text-sky-100">
+                      SOLPED: {initialTender.solpedNumber}
+                    </span>
+                  )}
+                  {Number(initialTender.baseBudgetCOP) > 0 && (
+                    <span className="px-2 py-0.5 rounded bg-emerald-500/25 font-mono text-emerald-100">
+                      Presupuesto Base APU: {formatCOP(Number(initialTender.baseBudgetCOP))}
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleCloseWithSave}
             className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
           >
             <X size={18} />
@@ -235,11 +342,7 @@ export const QuoteComparisonModal: React.FC<Props> = ({
               Proyecto / Centro de Costos Imputado *
             </label>
             <CreatableSelect
-              options={projects.map((p) => ({
-                id: p.id,
-                name: `${p.code} — ${p.name} (${p.clientName})`,
-                code: p.code
-              }))}
+              options={projectOptions}
               value={selectedProjectId}
               onChange={(val) => setSelectedProjectId(val)}
               placeholder="Seleccionar o buscar proyecto..."
@@ -372,27 +475,70 @@ export const QuoteComparisonModal: React.FC<Props> = ({
                     </div>
 
                     {/* Precios */}
-                    <div className="p-3 rounded-xl bg-slate-50 space-y-1">
-                      <div className="text-[11px] text-slate-500 font-medium">Importe Total Cotizado (COP)</div>
+                    <div className="p-3 rounded-xl bg-slate-50 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] text-slate-500 font-medium">
+                          Importe Total ({cand.currency === 'USD' ? 'USD' : 'COP'})
+                        </span>
+                        <div className="flex rounded-lg border border-slate-300 overflow-hidden text-[10px] font-bold">
+                          <button
+                            type="button"
+                            onClick={() => handleUpdateCandidate(cand.id, 'currency', 'COP')}
+                            className={`px-2 py-0.5 cursor-pointer ${
+                              cand.currency !== 'USD' ? 'bg-[#003650] text-white' : 'bg-white text-slate-600'
+                            }`}
+                          >
+                            COP
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleUpdateCandidate(cand.id, 'currency', 'USD')}
+                            className={`px-2 py-0.5 cursor-pointer ${
+                              cand.currency === 'USD' ? 'bg-[#003650] text-white' : 'bg-white text-slate-600'
+                            }`}
+                          >
+                            USD
+                          </button>
+                        </div>
+                      </div>
                       <input
                         type="number"
                         min={0}
-                        value={cand.totalCOP || ''}
+                        value={cand.currency === 'USD' ? cand.totalUSD || '' : cand.totalCOP || ''}
                         placeholder="0"
                         onChange={(e) => {
-                          const cop = Number(e.target.value) || 0;
+                          const val = Number(e.target.value) || 0;
+                          setIsDirty(true);
                           setCandidates((prev) =>
-                            prev.map((c) =>
-                              c.id === cand.id
-                                ? { ...c, totalCOP: cop, totalUSD: Math.round(cop / currentTrm) }
-                                : c
-                            )
+                            prev.map((c) => {
+                              if (c.id !== cand.id) return c;
+                              if (c.currency === 'USD') {
+                                return { ...c, totalUSD: val, totalCOP: Math.round(val * activeTrm) };
+                              }
+                              return { ...c, totalCOP: val, totalUSD: Math.round(val / activeTrm) };
+                            })
                           );
                         }}
                         className="w-full px-2 py-1 rounded border border-slate-200 bg-white font-mono text-sm font-black text-slate-900"
                       />
-                      <div className="text-xs text-slate-500 font-mono">
-                        {formatCOP(cand.totalCOP)} ≈ {formatUSD(cand.totalUSD)} USD
+                      <div className="flex items-center justify-between gap-2 text-[11px]">
+                        <span className="text-slate-500 font-mono">
+                          {cand.currency === 'USD'
+                            ? `${formatUSD(cand.totalUSD)} ≈ ${formatCOP(getBaseCOP(cand))}`
+                            : `${formatCOP(getBaseCOP(cand))} ≈ ${formatUSD(cand.totalUSD)} USD`}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 text-[11px]">
+                        <span className="text-slate-500 font-medium">Tarifa IVA:</span>
+                        <select
+                          value={cand.ivaRate ?? 19}
+                          onChange={(e) => handleUpdateCandidate(cand.id, 'ivaRate', Number(e.target.value))}
+                          className="px-2 py-0.5 rounded border border-slate-300 bg-white text-[11px] font-bold text-slate-800"
+                        >
+                          <option value={0}>0% (Exento)</option>
+                          <option value={5}>5%</option>
+                          <option value={19}>19%</option>
+                        </select>
                       </div>
                     </div>
 
@@ -414,15 +560,18 @@ export const QuoteComparisonModal: React.FC<Props> = ({
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-slate-500 shrink-0">Forma de Pago:</span>
-                        <input
-                          type="text"
-                          value={cand.paymentTerms}
+                      <div className="space-y-0.5">
+                        <span className="text-slate-500 block">Forma de Pago:</span>
+                        <select
+                          value={cand.paymentTerms || 'Crédito 30 días'}
                           onChange={(e) => handleUpdateCandidate(cand.id, 'paymentTerms', e.target.value)}
-                          placeholder="Ej: 30 días, Contado..."
-                          className="w-36 px-2 py-0.5 text-[11px] border border-slate-200 rounded-lg bg-white text-right font-semibold text-slate-800"
-                        />
+                          className="w-full px-2 py-1 text-[11px] border border-slate-200 rounded-lg bg-white font-semibold text-slate-800"
+                        >
+                          <option value="Contado">Contado</option>
+                          <option value="Anticipo 50% / 50%">Anticipo 50% / 50%</option>
+                          <option value="Crédito 30 días">Crédito 30 días</option>
+                          <option value="Crédito 60 días">Crédito 60 días</option>
+                        </select>
                       </div>
 
                       <div className="flex items-center justify-between gap-2">
@@ -486,19 +635,33 @@ export const QuoteComparisonModal: React.FC<Props> = ({
 
                   {/* Botón de Adjudicación */}
                   <div className="pt-4 border-t border-slate-100 mt-4">
-                    <button
-                      type="button"
-                      disabled={!cand.technicalCompliance}
-                      title={!cand.technicalCompliance ? 'No cumple evaluación técnica (No Pasa)' : 'Adjudicar oferta y generar OC'}
-                      onClick={() => handleAward(cand)}
-                      className={`w-full py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-xs disabled:opacity-40 disabled:cursor-not-allowed ${
-                        isBest
-                          ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                          : 'bg-[#003650] hover:bg-[#00283c] text-white'
-                      }`}
-                    >
-                      <Award size={15} /> {cand.technicalCompliance ? 'Adjudicar y Generar Orden' : 'No Apta (No Pasa)'}
-                    </button>
+                    {(() => {
+                      const hasSupplierAndAmount = Boolean(cand.supplierName.trim()) && getBaseCOP(cand) > 0;
+                      const missingMinQuotes = validCandidatesCount < 3 && !isOemSoleSource;
+                      const isAwardDisabled = !hasSupplierAndAmount || !cand.technicalCompliance || missingMinQuotes;
+                      const disabledReason = !cand.technicalCompliance
+                        ? 'No cumple evaluación técnica (No Pasa)'
+                        : !hasSupplierAndAmount
+                        ? 'Selecciona un proveedor e ingresa un importe mayor a 0'
+                        : missingMinQuotes
+                        ? 'Se requieren mínimo 3 ofertas válidas o marcar Excepción Proveedor Único OEM'
+                        : 'Adjudicar oferta y generar OC';
+                      return (
+                        <button
+                          type="button"
+                          disabled={isAwardDisabled}
+                          title={disabledReason}
+                          onClick={() => handleAward(cand)}
+                          className={`w-full py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-xs disabled:opacity-40 disabled:cursor-not-allowed ${
+                            isBest && !isAwardDisabled
+                              ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                              : 'bg-[#003650] hover:bg-[#00283c] text-white'
+                          }`}
+                        >
+                          <Award size={15} /> {!cand.technicalCompliance ? 'No Apta (No Pasa)' : 'Adjudicar y Generar Orden'}
+                        </button>
+                      );
+                    })()}
                   </div>
                 </div>
               );
@@ -532,17 +695,29 @@ export const QuoteComparisonModal: React.FC<Props> = ({
               className="w-full p-2.5 text-xs border border-amber-300 rounded-xl bg-amber-50/40 text-slate-800"
             />
           )}
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs text-slate-500">
               Al adjudicar la oferta ganadora, el ERP valida SAGRILAFT/PTEE y transfiere los datos a una nueva Orden de Compra oficial.
             </p>
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold transition-colors cursor-pointer"
-            >
-              Cerrar Comparador
-            </button>
+            <div className="flex items-center gap-2">
+              {initialTender?.id && (
+                <button
+                  type="button"
+                  disabled={isSavingProgress}
+                  onClick={() => handleSaveProgress(false)}
+                  className="px-4 py-2 rounded-xl bg-[#003650] hover:bg-[#00283c] text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  <Save size={14} /> {isSavingProgress ? 'Guardando...' : 'Guardar Avance'}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handleCloseWithSave}
+                className="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold transition-colors cursor-pointer"
+              >
+                Cerrar Comparador
+              </button>
+            </div>
           </div>
         </div>
 
