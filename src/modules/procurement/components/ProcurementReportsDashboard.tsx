@@ -111,7 +111,7 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
   trm,
   onSelectPo,
 }) => {
-  const { requisitions } = useErp();
+  const { requisitions, navigateWithContext } = useErp();
   const [subTab, setSubTab] = useState<SubTab>('executive');
   const [period, setPeriod] = useState<PeriodFilter>('all');
   const [scope, setScope] = useState<ScopeFilter>('all');
@@ -606,16 +606,18 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
             <option value="projects">Solo Proyectos STC</option>
             <option value="office">Solo Oficina & Sede</option>
           </select>
-          <select
-            value={supplierFilter}
-            onChange={(e) => setSupplierFilter(e.target.value)}
-            className="px-2.5 py-1.5 rounded-xl bg-[#111827] border border-white/[0.08] text-slate-200 font-semibold"
-          >
-            <option value="all">Todos los Proveedores</option>
-            {uniqueSuppliers.map((s) => (
-              <option key={s} value={s}>{s}</option>
-            ))}
-          </select>
+          {subTab !== 'suppliers_iso' && (
+            <select
+              value={supplierFilter}
+              onChange={(e) => setSupplierFilter(e.target.value)}
+              className="px-2.5 py-1.5 rounded-xl bg-[#111827] border border-white/[0.08] text-slate-200 font-semibold"
+            >
+              <option value="all">Todos los Proveedores</option>
+              {uniqueSuppliers.map((s) => (
+                <option key={s} value={s}>{s}</option>
+              ))}
+            </select>
+          )}
           {subTab === 'suppliers_iso' ? (
             <>
               <input
@@ -1340,17 +1342,17 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
         return (
         <div className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="bg-[#111827] border border-white/[0.08] rounded-2xl p-3.5">
+            <div className="bg-[#111827] border border-white/[0.08] rounded-xl p-2.5">
               <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Proveedores Evaluados</div>
-              <div className="text-lg font-black text-white font-mono mt-1">{evaluatedCount}</div>
+              <div className="text-base font-black text-white font-mono mt-0.5">{evaluatedCount}</div>
             </div>
-            <div className="bg-[#111827] border border-white/[0.08] rounded-2xl p-3.5">
+            <div className="bg-[#111827] border border-white/[0.08] rounded-xl p-2.5">
               <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Promedio Global OTIF</div>
-              <div className="text-lg font-black text-sky-400 font-mono mt-1">{globalOtif}</div>
+              <div className="text-base font-black text-sky-400 font-mono mt-0.5">{globalOtif}</div>
             </div>
-            <div className="bg-[#111827] border border-white/[0.08] rounded-2xl p-3.5">
+            <div className="bg-[#111827] border border-white/[0.08] rounded-xl p-2.5">
               <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Alertas Documentales</div>
-              <div className={`text-lg font-black font-mono mt-1 ${docAlerts > 0 ? 'text-amber-400' : 'text-emerald-400'}`}>{docAlerts}</div>
+              <div className={`text-base font-black font-mono mt-0.5 ${docAlerts > 0 ? 'text-amber-400' : 'text-emerald-400'}`}>{docAlerts}</div>
             </div>
           </div>
 
@@ -1494,33 +1496,50 @@ export const ProcurementReportsDashboard: React.FC<ProcurementReportsDashboardPr
                                     <span className="text-slate-300">SAGRILAFT/HSEQ (20%): <strong className="text-white font-mono">{s.docPts}/20</strong></span>
                                     <span className="text-slate-300">Comercial (10%): <strong className="text-white font-mono">{s.commPts}/10</strong></span>
                                   </div>
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      printSupplierIsoPdf(s);
-                                    }}
-                                    className="px-3 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-bold cursor-pointer"
-                                  >
-                                    Exportar Ficha ISO 9001 (PDF)
-                                  </button>
+                                  <div className="flex items-center gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        navigateWithContext('compras', 'view_suppliers', { supplierName: s.name });
+                                      }}
+                                      className="px-3 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-slate-200 text-[11px] font-bold cursor-pointer"
+                                    >
+                                      Gestionar Estado
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        printSupplierIsoPdf(s);
+                                      }}
+                                      className="px-3 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-bold cursor-pointer"
+                                    >
+                                      Exportar Ficha ISO 9001 (PDF)
+                                    </button>
+                                  </div>
                                 </div>
                                 <div className="flex flex-wrap gap-2 text-[10px]">
                                   {[
-                                    { label: 'RUT', ok: checkDoc('rut') || s.isHomol },
-                                    { label: 'Cámara de Comercio', ok: checkDoc('camara') || checkDoc('cámara') || s.isHomol },
-                                    { label: 'SAGRILAFT', ok: s.isHomol },
-                                    { label: 'HSEQ', ok: checkDoc('hseq') || checkDoc('sst') || s.isHomol },
-                                  ].map((doc) => (
-                                    <span
-                                      key={doc.label}
-                                      className={`px-2 py-0.5 rounded-full font-bold ${
-                                        doc.ok ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30' : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
-                                      }`}
-                                    >
-                                      {doc.ok ? '✓' : '!'} {doc.label}
-                                    </span>
-                                  ))}
+                                    { label: 'RUT', kw: 'rut', ok: checkDoc('rut') || s.isHomol },
+                                    { label: 'Cámara de Comercio', kw: 'camara', ok: checkDoc('camara') || checkDoc('cámara') || s.isHomol },
+                                    { label: 'SAGRILAFT', kw: 'sagri', ok: s.isHomol },
+                                    { label: 'HSEQ', kw: 'hseq', ok: checkDoc('hseq') || checkDoc('sst') || s.isHomol },
+                                  ].map((doc) => {
+                                    const foundDoc = docs.find((d) => String(d?.name || d?.type || '').toLowerCase().includes(doc.kw));
+                                    const expiryTitle = foundDoc?.expiryDate ? `Vigencia: ${foundDoc.expiryDate}` : doc.ok ? 'Vigente / Homologado' : 'Sin fecha de vigencia registrada';
+                                    return (
+                                      <span
+                                        key={doc.label}
+                                        title={expiryTitle}
+                                        className={`px-2 py-0.5 rounded-full font-bold cursor-help ${
+                                          doc.ok ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30' : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                                        }`}
+                                      >
+                                        {doc.ok ? '✓' : '!'} {doc.label}
+                                      </span>
+                                    );
+                                  })}
                                 </div>
                               </td>
                             </tr>
