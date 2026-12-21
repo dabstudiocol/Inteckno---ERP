@@ -250,15 +250,17 @@ export const ProcurementCorporateMatrixTab: React.FC<Props> = ({
   const totalFilteredPaidCOP = filteredList.reduce((acc, po) => acc + (po.paidAmountCOP || (po.paymentStatus === 'paid' ? (po.totalAmountCOP || 0) : 0)), 0);
 
   const otifStats = useMemo(() => {
-    const receivedPos = filteredList.filter((po) => getPoDeliveryProgress(po).pct === 100);
-    if (receivedPos.length === 0) return { pct: 100, count: 0 };
+    const receivedPos = filteredList.filter((po) => getPoDeliveryProgress(po).pct === 100 || po.status === 'received');
+    const overduePos = filteredList.filter((po) => getPoDeliveryProgress(po).isOverdue);
+    const totalEvaluated = receivedPos.length + overduePos.length;
+    if (totalEvaluated === 0) return { pct: null as number | null, count: 0 };
     const onTime = receivedPos.filter((po) => {
       const promised = (po as any).expectedArrivalDate || (po as any).estimatedArrivalDate;
       const actual = (po as any).receivedAt || (po as any).updatedAt || po.date;
       if (!promised || !actual) return true;
       return String(actual).slice(0, 10) <= String(promised).slice(0, 10);
     }).length;
-    return { pct: Math.round((onTime / receivedPos.length) * 100), count: receivedPos.length };
+    return { pct: Math.round((onTime / totalEvaluated) * 100), count: totalEvaluated };
   }, [filteredList]);
 
   const totalSavingsCOP = useMemo(() => {
@@ -495,7 +497,7 @@ export const ProcurementCorporateMatrixTab: React.FC<Props> = ({
           <span className="text-slate-300">•</span>
           <span className="text-slate-500">Saldo Cartera: <strong className="text-rose-600 font-mono">{formatCOP(Math.max(0, totalFilteredCOP - totalFilteredPaidCOP))}</strong></span>
           <span className="text-slate-300">•</span>
-          <span className="text-slate-500">OTIF: <strong className="text-[#003650] font-mono">{otifStats.pct}%</strong></span>
+          <span className="text-slate-500">OTIF: <strong className="text-[#003650] font-mono">{otifStats.pct !== null ? `${otifStats.pct}%` : 'N/D'}</strong></span>
           <span className="text-slate-300">•</span>
           <span className="text-slate-500">Ahorro Consolidado: <strong className="text-emerald-700 font-mono">{formatCOP(totalSavingsCOP)}</strong></span>
         </div>
@@ -772,7 +774,19 @@ export const ProcurementCorporateMatrixTab: React.FC<Props> = ({
               key: 'total',
               header: 'Total Línea',
               align: 'right',
-              render: (r) => <span className="font-mono text-xs font-black text-slate-900">{formatCOP(r.lineTotal)}</span>,
+              render: (r) => {
+                const hasAdj = Number((r.po as any).discountCOP) > 0 || Number((r.po as any).retentionCOP) > 0;
+                return (
+                  <div className="text-right">
+                    <div className="font-mono text-xs font-black text-slate-900">{formatCOP(r.lineTotal)}</div>
+                    {hasAdj && (
+                      <div className="text-[10px] text-slate-500 font-mono">
+                        Neto OC (con Dcto/Ret): {formatCOP(r.po.totalAmountCOP || 0)}
+                      </div>
+                    )}
+                  </div>
+                );
+              },
             },
             {
               key: 'quality',
@@ -793,6 +807,24 @@ export const ProcurementCorporateMatrixTab: React.FC<Props> = ({
                       : 'Pendiente'
                     : 'N/A'}
                 </span>
+              ),
+            },
+            {
+              key: 'actions',
+              header: 'Acción',
+              align: 'right',
+              render: (r) => (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSelectPo(r.po);
+                  }}
+                  className="p-1 text-slate-400 hover:text-[#00668F] hover:bg-slate-100 rounded transition-colors cursor-pointer"
+                  title="Ver detalle de OC"
+                >
+                  <Eye size={13} />
+                </button>
               ),
             },
           ]}
