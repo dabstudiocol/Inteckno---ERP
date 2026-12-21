@@ -42,6 +42,7 @@ interface Props {
   projects: Project[];
   partners: Partner[];
   currentTrm: number;
+  initialTender?: any;
   onAwardQuote: (awardedQuote: VendorQuoteCandidate, projectId: string, needDescription?: string) => void;
 }
 
@@ -51,6 +52,7 @@ export const QuoteComparisonModal: React.FC<Props> = ({
   projects,
   partners,
   currentTrm,
+  initialTender,
   onAwardQuote,
 }) => {
   const { notify } = useErp();
@@ -63,7 +65,7 @@ export const QuoteComparisonModal: React.FC<Props> = ({
   const [weightPayment, setWeightPayment] = useState(15);
   const [weightRating, setWeightRating] = useState(10);
   const [dueDiligenceRecords, setDueDiligenceRecords] = useState<DueDiligenceRecord[]>([]);
-  const activeTrm = currentTrm || getStoredTRM() || 4000;
+  const activeTrm = Number(initialTender?.trmFijada) || currentTrm || getStoredTRM() || 4000;
   const getLandedCostCOP = (c: VendorQuoteCandidate) =>
     (c.totalCOP > 0 ? c.totalCOP : Math.round((c.totalUSD || 0) * activeTrm)) + (Number(c.logisticsCOP) || 0);
 
@@ -75,6 +77,45 @@ export const QuoteComparisonModal: React.FC<Props> = ({
 
   // Cotizaciones para comparar (inician limpias para que el usuario agregue las ofertas a evaluar)
   const [candidates, setCandidates] = useState<VendorQuoteCandidate[]>([]);
+
+  useEffect(() => {
+    if (!isOpen || !initialTender) return;
+    if (initialTender.projectId) {
+      setSelectedProjectId(initialTender.projectId);
+    } else if (initialTender.projectCode) {
+      const matchedProj = projects.find((p) => p.code === initialTender.projectCode);
+      if (matchedProj) setSelectedProjectId(matchedProj.id);
+    }
+    if (initialTender.description) {
+      setNeedDescription(initialTender.description);
+    }
+    if (Array.isArray(initialTender.invitedSupplierIds) && initialTender.invitedSupplierIds.length > 0) {
+      const preloaded: VendorQuoteCandidate[] = initialTender.invitedSupplierIds
+        .map((id: string, idx: number) => {
+          const sup = partners.find((p) => p.id === id);
+          if (!sup) return null;
+          const isHomol = Boolean(
+            (sup as any).legalApproved || (sup as any).technicalApproved || (sup as any).homologationStatus === 'HOMOLOGADO'
+          );
+          return {
+            id: `quote-inv-${id}-${idx}`,
+            supplierName: sup.name,
+            supplierTaxId: sup.taxId || sup.nit || '',
+            isHomologated: isHomol,
+            totalCOP: 0,
+            totalUSD: 0,
+            logisticsCOP: 0,
+            deliveryDays: 1,
+            paymentTerms: sup.paymentTerms || '30 días factura fecha',
+            technicalCompliance: true,
+            warrantyMonths: 12,
+            notes: '',
+          };
+        })
+        .filter(Boolean) as VendorQuoteCandidate[];
+      if (preloaded.length > 0) setCandidates(preloaded);
+    }
+  }, [isOpen, initialTender, projects, partners]);
 
   const handleAddCandidate = () => {
     setCandidates((prev) => [

@@ -53,7 +53,7 @@ const STATUS_STYLES: Record<string, string> = {
 };
 
 interface Props {
-  onOpenComparator: () => void;
+  onOpenComparator: (tender?: ComparativeQuoteRecord) => void;
 }
 
 export const ProcurementQuotesTab: React.FC<Props> = ({ onOpenComparator }) => {
@@ -225,7 +225,7 @@ export const ProcurementQuotesTab: React.FC<Props> = ({ onOpenComparator }) => {
     setNewInvitedIds([]);
     setSelectedItemIdxs([]);
     setShowCreateModal(false);
-    if (openAfter) onOpenComparator();
+    if (openAfter) onOpenComparator(payload);
   };
 
   return (
@@ -402,7 +402,7 @@ export const ProcurementQuotesTab: React.FC<Props> = ({ onOpenComparator }) => {
                     <td className="p-3 text-right">
                       <button
                         type="button"
-                        onClick={onOpenComparator}
+                        onClick={() => onOpenComparator(r)}
                         className="px-3 py-1 rounded-lg bg-[#262B38] hover:bg-[#323846] text-[#38BDF8] font-bold text-[11px] cursor-pointer"
                       >
                         Abrir Matriz

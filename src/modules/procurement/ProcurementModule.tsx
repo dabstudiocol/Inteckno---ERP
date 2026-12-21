@@ -101,6 +101,7 @@ export const ProcurementModule: React.FC = () => {
     }
   }, [navigationContext, clearNavigationContext]);
   const [isQuoteComparisonOpen, setIsQuoteComparisonOpen] = useState(false);
+  const [activeTender, setActiveTender] = useState<any | null>(null);
   const [isCreateReqModalOpen, setIsCreateReqModalOpen] = useState(false);
   const [selectedReqForDetail, setSelectedReqForDetail] = useState<InternalRequisition | null>(null);
   const [isReqDetailModalOpen, setIsReqDetailModalOpen] = useState(false);
@@ -512,7 +513,12 @@ export const ProcurementModule: React.FC = () => {
 
       {/* PESTAÑA 3: CUADRO COMPARATIVO DE OFERTAS */}
       {activeTab === 'quotes' && (
-        <ProcurementQuotesTab onOpenComparator={() => setIsQuoteComparisonOpen(true)} />
+        <ProcurementQuotesTab
+          onOpenComparator={(tender) => {
+            setActiveTender(tender || null);
+            setIsQuoteComparisonOpen(true);
+          }}
+        />
       )}
 
       {/* PESTAÑA 4: PROVEEDORES HOMOLOGADOS */}
@@ -586,7 +592,11 @@ export const ProcurementModule: React.FC = () => {
       {/* MODAL BLINDADO POKA-YOKE: CUADRO COMPARATIVO MULTICRITERIO */}
       <QuoteComparisonModal
         isOpen={isQuoteComparisonOpen}
-        onClose={() => setIsQuoteComparisonOpen(false)}
+        onClose={() => {
+          setIsQuoteComparisonOpen(false);
+          setActiveTender(null);
+        }}
+        initialTender={activeTender}
         projects={projects}
         partners={partners}
         currentTrm={currentTrm}
