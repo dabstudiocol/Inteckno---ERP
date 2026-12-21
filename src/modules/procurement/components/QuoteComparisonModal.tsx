@@ -173,7 +173,7 @@ export const QuoteComparisonModal: React.FC<Props> = ({
                 Cuadro Comparativo de Ofertas y Cotizaciones
               </h3>
               <p className="text-xs text-slate-300">
-                Evaluación multicriterio: Precio total, tiempo de entrega prometido y cumplimiento técnico de teleférico
+                Evaluación multicriterio: Precio nivelado, tiempo de entrega, forma de pago y cumplimiento técnico
               </p>
             </div>
           </div>
@@ -255,7 +255,10 @@ export const QuoteComparisonModal: React.FC<Props> = ({
               const delivScore = (minDays / Math.max(1, cand.deliveryDays || 1)) * weightDelivery;
               const payScore = (cand.paymentTerms || '').toLowerCase().includes('60') ? weightPayment : (cand.paymentTerms || '').toLowerCase().includes('30') ? weightPayment * 0.75 : weightPayment * 0.4;
               const rateScore = cand.isHomologated ? weightRating : weightRating * 0.5;
-              const totalScore = cand.technicalCompliance ? Math.round(((priceScore + delivScore + payScore + rateScore) / totalW) * 100) : 0;
+              const totalScore =
+                cand.technicalCompliance && cand.supplierName && landedCost > 0
+                  ? Math.round(((priceScore + delivScore + payScore + rateScore) / totalW) * 100)
+                  : null;
               return (
                 <div
                   key={cand.id}
@@ -306,15 +309,23 @@ export const QuoteComparisonModal: React.FC<Props> = ({
                         />
                       </div>
                       <div className="flex items-center gap-2 mt-1">
-                        <span className="font-mono text-[11px] text-slate-500">{cand.supplierTaxId || 'NIT pendiente'}</span>
-                        {cand.isHomologated ? (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold">
-                            Homologado
+                        {!cand.supplierName ? (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 font-bold">
+                            Selecciona un proveedor
                           </span>
                         ) : (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-bold">
-                            No Homologado
-                          </span>
+                          <>
+                            <span className="font-mono text-[11px] text-slate-500">{cand.supplierTaxId || 'NIT pendiente'}</span>
+                            {cand.isHomologated ? (
+                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold">
+                                Homologado
+                              </span>
+                            ) : (
+                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-bold">
+                                No Homologado
+                              </span>
+                            )}
+                          </>
                         )}
                       </div>
                     </div>
@@ -362,31 +373,27 @@ export const QuoteComparisonModal: React.FC<Props> = ({
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between">
-                        <span className="text-slate-500 flex items-center gap-1">
-                          <ShieldCheck size={13} /> Cumplimiento Calidad:
-                        </span>
-                        <label className="flex items-center gap-1 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={cand.technicalCompliance}
-                            onChange={(e) => handleUpdateCandidate(cand.id, 'technicalCompliance', e.target.checked)}
-                            className="rounded text-emerald-600 cursor-pointer"
-                          />
-                          <span className={cand.technicalCompliance ? 'text-emerald-700 font-bold' : 'text-rose-600 font-bold'}>
-                            {cand.technicalCompliance ? 'Conforme' : 'No Conforme'}
-                          </span>
-                        </label>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-slate-500 shrink-0">Forma de Pago:</span>
+                        <input
+                          type="text"
+                          value={cand.paymentTerms}
+                          onChange={(e) => handleUpdateCandidate(cand.id, 'paymentTerms', e.target.value)}
+                          placeholder="Ej: 30 días, Contado..."
+                          className="w-36 px-2 py-0.5 text-[11px] border border-slate-200 rounded-lg bg-white text-right font-semibold text-slate-800"
+                        />
                       </div>
 
-                      <div className="flex items-center justify-between">
-                        <span className="text-slate-500">Forma de Pago:</span>
-                        <span className="font-semibold text-slate-800">{cand.paymentTerms}</span>
-                      </div>
-
-                      <div className="flex items-center justify-between">
-                        <span className="text-slate-500">Garantía:</span>
-                        <span className="font-bold text-slate-800">{cand.warrantyMonths} meses</span>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-slate-500 shrink-0">Garantía (meses):</span>
+                        <input
+                          type="number"
+                          min={0}
+                          value={cand.warrantyMonths || ''}
+                          onChange={(e) => handleUpdateCandidate(cand.id, 'warrantyMonths', Number(e.target.value) || 0)}
+                          placeholder="0"
+                          className="w-20 px-2 py-0.5 text-[11px] border border-slate-200 rounded-lg bg-white text-right font-mono font-bold text-slate-800"
+                        />
                       </div>
 
                       <div>
@@ -405,12 +412,14 @@ export const QuoteComparisonModal: React.FC<Props> = ({
                         </div>
                         <div className="flex items-center justify-between text-[10px] text-slate-500 mt-0.5">
                           <span>Puntaje Ponderado:</span>
-                          <span className="font-mono font-bold text-slate-800">{totalScore} / 100</span>
+                          <span className="font-mono font-bold text-slate-800">{totalScore !== null ? `${totalScore} / 100` : '— / 100'}</span>
                         </div>
                       </div>
 
                       <div className="flex items-center justify-between pt-1">
-                        <span className="text-slate-600 font-semibold text-[11px]">Técnica / Mill Test:</span>
+                        <span className="text-slate-600 font-semibold text-[11px] flex items-center gap-1">
+                          <ShieldCheck size={13} /> Cumple Técnica / Mill Test:
+                        </span>
                         <button
                           type="button"
                           onClick={() => handleUpdateCandidate(cand.id, 'technicalCompliance', !cand.technicalCompliance)}
