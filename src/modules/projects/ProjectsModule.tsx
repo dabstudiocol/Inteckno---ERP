@@ -14,6 +14,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { useErp } from '../../core/storage/erpStore';
+import { hasSubPermission } from '../../core/auth/rbac';
 import { Project } from '../../types';
 import { TabDashboard } from './components/tabs/TabDashboard';
 import { TabWbsGantt } from './components/tabs/TabWbsGantt';
@@ -83,6 +84,7 @@ export const ProjectsModule: React.FC<ProjectsModuleProps> = ({ initialView }) =
     addWbsTask,
     updateTask,
     deleteTask,
+    currentUser,
   } = useErp();
 
   const currentTrm = getStoredTRM();
@@ -303,7 +305,9 @@ export const ProjectsModule: React.FC<ProjectsModuleProps> = ({ initialView }) =
   // If a project is selected, render the dynamic internal tabs detail view
   if (selectedProject) {
     const projectCategory = getProjectPortfolioCategory(selectedProject);
-    const visibleTabs = getVisibleTabs(projectCategory);
+    const visibleTabs = getVisibleTabs(projectCategory).filter((tab) =>
+      hasSubPermission(currentUser?.role || '', 'proyectos', tab.id)
+    );
     const currentTab = visibleTabs.some(t => t.id === activeTab) ? activeTab : 'dashboard';
 
     return (

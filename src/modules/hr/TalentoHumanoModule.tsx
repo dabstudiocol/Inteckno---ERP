@@ -10,6 +10,7 @@ import {
   Send,
 } from 'lucide-react';
 import { useErp } from '../../core/storage/erpStore';
+import { hasSubPermission } from '../../core/auth/rbac';
 import { UniversalModuleConfigModal } from '../../components/common/UniversalModuleConfigModal';
 import { Sprint16HrOperationsPanel } from './Sprint16HrOperationsPanel';
 import { HrDirectoryTab } from './components/HrDirectoryTab';
@@ -25,6 +26,7 @@ interface TalentoHumanoProps {
 
 export const TalentoHumanoModule: React.FC<TalentoHumanoProps> = ({ initialTab = 'empleados' }) => {
   const {
+    currentUser,
     activeModuleId,
     navigationContext,
     clearNavigationContext,
@@ -91,7 +93,7 @@ export const TalentoHumanoModule: React.FC<TalentoHumanoProps> = ({ initialTab =
     <div className="space-y-5 min-w-0">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200">
         <div className="flex items-center gap-2 overflow-x-auto min-w-0 pb-1 lg:pb-0">
-          {tabs.map((t) => {
+          {tabs.filter((t) => hasSubPermission(currentUser?.role || '', 'empleados', t.id)).map((t) => {
             const Icon = t.icon;
             const active = activeTab === t.id;
             return (

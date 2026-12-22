@@ -18,6 +18,7 @@ import {
   FileMinus2,
 } from 'lucide-react';
 import { useErp } from '../../core/storage/erpStore';
+import { hasSubPermission } from '../../core/auth/rbac';
 import { BillingMilestone } from '../../types';
 import { getStoredTRM, formatCOP } from '../../core/services/trmService';
 import { ConfirmDeleteModal } from '../../components/common/ConfirmDeleteModal';
@@ -252,7 +253,7 @@ export const BillingModule: React.FC<BillingModuleProps> = ({ initialView }) => 
     <div className="space-y-4 animate-in fade-in duration-200">
       <div className="flex flex-col 2xl:flex-row 2xl:items-center justify-between gap-3 pb-2 w-full min-w-0 bg-white p-2 sm:p-2.5 rounded-xl">
         <div className="flex items-center gap-1.5 overflow-x-auto max-w-full min-w-0">
-          {tabs.map((t) => (
+          {tabs.filter((t) => hasSubPermission(currentUser?.role || '', 'contabilidad', t.id)).map((t) => (
             <button
               key={t.id}
               type="button"

@@ -1056,33 +1056,37 @@ export const UserManagementModule: React.FC = () => {
 
         {/* Pestañas de la Consola TI */}
         <div className="flex items-center gap-2 border-b border-slate-100 pt-1">
-          <button
-            type="button"
-            onClick={() => setActiveTab('directorio')}
-            className={`pb-2.5 px-3 text-xs font-bold flex items-center gap-2 border-b-2 transition-all cursor-pointer ${
-              activeTab === 'directorio'
-                ? 'border-[#00668F] text-[#00668F]'
-                : 'border-transparent text-gray-500 hover:text-gray-900'
-            }`}
-          >
-            <Users size={14} />
-            <span>Directorio de Usuarios ({users.length})</span>
-          </button>
+          {hasSubPermission(currentUser?.role || '', 'usuarios-ti', 'directorio') && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('directorio')}
+              className={`pb-2.5 px-3 text-xs font-bold flex items-center gap-2 border-b-2 transition-all cursor-pointer ${
+                activeTab === 'directorio'
+                  ? 'border-[#00668F] text-[#00668F]'
+                  : 'border-transparent text-gray-500 hover:text-gray-900'
+              }`}
+            >
+              <Users size={14} />
+              <span>Directorio de Usuarios ({users.length})</span>
+            </button>
+          )}
 
-          <button
-            type="button"
-            onClick={() => setActiveTab('permisos')}
-            className={`py-2 px-3.5 rounded-xl text-xs font-bold flex items-center gap-2 border-b-2 transition-all cursor-pointer whitespace-nowrap ${
-              activeTab === 'permisos'
-                ? 'border-[#00668F] text-[#00668F]'
-                : 'border-transparent text-gray-500 hover:text-gray-900'
-            }`}
-          >
-            <Shield size={14} />
-            <span>Gobierno de Accesos & Permisos (RBAC)</span>
-          </button>
+          {hasSubPermission(currentUser?.role || '', 'usuarios-ti', 'permisos') && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('permisos')}
+              className={`py-2 px-3.5 rounded-xl text-xs font-bold flex items-center gap-2 border-b-2 transition-all cursor-pointer whitespace-nowrap ${
+                activeTab === 'permisos'
+                  ? 'border-[#00668F] text-[#00668F]'
+                  : 'border-transparent text-gray-500 hover:text-gray-900'
+              }`}
+            >
+              <Shield size={14} />
+              <span>Gobierno de Accesos & Permisos (RBAC)</span>
+            </button>
+          )}
 
-          {isFullAdmin && (
+          {isFullAdmin && hasSubPermission(currentUser?.role || '', 'usuarios-ti', 'auditoria') && (
             <button
               type="button"
               onClick={() => setActiveTab('auditoria')}

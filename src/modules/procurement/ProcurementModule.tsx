@@ -17,6 +17,7 @@ import {
   FileSpreadsheet,
 } from 'lucide-react';
 import { useErp } from '../../core/storage/erpStore';
+import { hasSubPermission } from '../../core/auth/rbac';
 import { PurchaseOrder, Partner, InternalRequisition } from '../../types';
 import { UniversalModuleConfigModal } from '../../components/common/UniversalModuleConfigModal';
 import { useModuleCatalog } from '../../core/services/moduleConfigService';
@@ -393,7 +394,7 @@ export const ProcurementModule: React.FC = () => {
               { id: 'matriz_compras', label: 'Matriz BD Compras', icon: <FileSpreadsheet size={14} /> },
               { id: 'reports', label: 'Reportes', icon: <BarChart3 size={14} /> },
             ] as const
-          ).map((t) => (
+          ).filter((t) => hasSubPermission(currentUser?.role || '', 'compras', t.id)).map((t) => (
             <button
               key={t.id}
               onClick={() => setActiveTab(t.id)}

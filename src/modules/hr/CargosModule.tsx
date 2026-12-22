@@ -10,6 +10,7 @@ import {
   Plus,
 } from 'lucide-react';
 import { useErp } from '../../core/storage/erpStore';
+import { hasSubPermission } from '../../core/auth/rbac';
 import { UniversalModuleConfigModal } from '../../components/common/UniversalModuleConfigModal';
 import { ConfirmDeleteModal } from '../../components/common/ConfirmDeleteModal';
 import { getStoredJobPositions } from '../../core/config/jobPositionsCatalog';
@@ -247,7 +248,7 @@ export const CargosModule: React.FC = () => {
             { id: 'vacantes', label: `Vacantes (${jobPositions.filter((p) => p.status === 'vacante_abierta').length})`, icon: Sparkles },
             { id: 'postulantes', label: `Postulantes (${candidates.length})`, icon: Users },
             { id: 'evaluaciones', label: 'Evaluaciones', icon: ClipboardCheck },
-          ].map((t) => {
+          ].filter((t) => hasSubPermission(currentUser?.role || '', 'cargos', t.id)).map((t) => {
             const Icon = t.icon;
             const isSelected = activeTab === t.id;
             return (

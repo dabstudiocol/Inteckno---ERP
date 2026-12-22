@@ -9,6 +9,7 @@ import {
   Grid3X3,
 } from 'lucide-react';
 import { useErp } from '../../core/storage/erpStore';
+import { hasSubPermission } from '../../core/auth/rbac';
 import { Project } from '../../types';
 import { TabHseqOffline } from '../projects/components/tabs/TabHseqOffline';
 import { HseqQualityCapaTab } from './components/HseqQualityCapaTab';
@@ -48,7 +49,7 @@ const GLOBAL_STC_PROJECT: Project = {
 } as unknown as Project;
 
 export const HseqModule: React.FC = () => {
-  const { projects = [], navigationContext, clearNavigationContext } = useErp();
+  const { currentUser, projects = [], navigationContext, clearNavigationContext } = useErp();
   const [activeTab, setActiveTab] = useState<HseqTabId>('permisos');
   const [selectedProjectId, setSelectedProjectId] = useState<string>('');
 
@@ -123,7 +124,7 @@ export const HseqModule: React.FC = () => {
 
       {/* Barra de pestañas */}
       <div className="bg-[#262930] rounded-2xl p-2 flex items-center gap-1.5 overflow-x-auto min-w-0 border-none">
-        {tabs.map((t) => {
+        {tabs.filter((t) => hasSubPermission(currentUser?.role || '', 'hseq', t.id)).map((t) => {
           const Icon = t.icon;
           const active = activeTab === t.id;
           return (

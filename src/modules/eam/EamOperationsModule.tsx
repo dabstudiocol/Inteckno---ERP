@@ -3,6 +3,7 @@ import { GitBranch, Wrench, Cable, Gauge, Truck, ArrowLeft, X } from 'lucide-rea
 import { subscribeGranularCollection, saveGranularRecord } from '../../core/services/bloqueB2Repositories';
 import { COLECCIONES_V3 } from '../../core/services/spanishSchemaV3';
 import { useErp } from '../../core/storage/erpStore';
+import { hasSubPermission } from '../../core/auth/rbac';
 import { EamAssetsAndPlansTab } from './EamAssetsAndPlansTab';
 import { WorkOrdersTab, WorkOrderPrefill } from './components/WorkOrdersTab';
 import { EamCableInspectionsTab } from './EamCableInspectionsTab';
@@ -106,7 +107,7 @@ export const EamOperationsModule: React.FC = () => {
     <div className="space-y-4 min-w-0">
       <div className="bg-white rounded-2xl border border-slate-200 p-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex overflow-x-auto min-w-0 gap-1.5">
-          {tabs.map((t) => {
+          {tabs.filter((t) => hasSubPermission(currentUser?.role || '', 'eam', t.id)).map((t) => {
             const Icon = t.icon;
             const active = activeTab === t.id;
             return (

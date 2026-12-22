@@ -3,6 +3,8 @@ import { ShieldCheck, Scale } from 'lucide-react';
 import { subscribeGranularCollection } from '../../core/services/bloqueB2Repositories';
 import { COLECCIONES_V3 } from '../../core/services/spanishSchemaV3';
 import { subscribeComplianceDueDiligenceShared } from '../../core/storage/slices/cloudGranularSync';
+import { useErp } from '../../core/storage/erpStore';
+import { hasSubPermission } from '../../core/auth/rbac';
 import type {
   ArcoRequestRecord,
   DueDiligenceRecord,
@@ -13,6 +15,7 @@ import { HabeasDataPanel } from './HabeasDataPanel';
 import { SagrilaftPteePanel } from './SagrilaftPteePanel';
 
 export const ComplianceModule: React.FC = () => {
+  const { currentUser } = useErp();
   const [activeTab, setActiveTab] = useState<'habeas-data' | 'sagrilaft'>('habeas-data');
   const [consents, setConsents] = useState<PrivacyConsentRecord[]>([]);
   const [arcoRequests, setArcoRequests] = useState<ArcoRequestRecord[]>([]);
@@ -75,30 +78,34 @@ export const ComplianceModule: React.FC = () => {
 
       <div className="rounded-2xl   bg-[#1E222B] p-4 shadow-sm md:p-6">
         <div className="mb-5 flex flex-wrap gap-2 pb-3">
-          <button
-            type="button"
-            onClick={() => setActiveTab('habeas-data')}
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition cursor-pointer ${
-              activeTab === 'habeas-data'
-                ? 'bg-[#0284C7] text-white'
-                : 'bg-[#262B38] text-[#94A3B8] hover:bg-[#323846]'
-            }`}
-          >
-            <Scale className="h-4 w-4" />
-            Ley 1581 / Habeas Data (ARCO & SIC)
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('sagrilaft')}
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition cursor-pointer ${
-              activeTab === 'sagrilaft'
-                ? 'bg-[#0284C7] text-white'
-                : 'bg-[#262B38] text-[#94A3B8] hover:bg-[#323846]'
-            }`}
-          >
-            <ShieldCheck className="h-4 w-4" />
-            SAGRILAFT / PTEE (Debida Diligencia)
-          </button>
+          {hasSubPermission(currentUser?.role || '', 'cumplimiento', 'habeas-data') && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('habeas-data')}
+              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition cursor-pointer ${
+                activeTab === 'habeas-data'
+                  ? 'bg-[#0284C7] text-white'
+                  : 'bg-[#262B38] text-[#94A3B8] hover:bg-[#323846]'
+              }`}
+            >
+              <Scale className="h-4 w-4" />
+              Ley 1581 / Habeas Data (ARCO & SIC)
+            </button>
+          )}
+          {hasSubPermission(currentUser?.role || '', 'cumplimiento', 'sagrilaft') && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('sagrilaft')}
+              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition cursor-pointer ${
+                activeTab === 'sagrilaft'
+                  ? 'bg-[#0284C7] text-white'
+                  : 'bg-[#262B38] text-[#94A3B8] hover:bg-[#323846]'
+              }`}
+            >
+              <ShieldCheck className="h-4 w-4" />
+              SAGRILAFT / PTEE (Debida Diligencia)
+            </button>
+          )}
         </div>
 
         {activeTab === 'habeas-data' ? (

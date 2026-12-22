@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { Camera, Sparkles, FileText, Wallet } from 'lucide-react';
 import { useErp, ensureProjectItems } from '../../core/storage/erpStore';
+import { hasSubPermission } from '../../core/auth/rbac';
 import { ExpenseEntry, ExpenseCategory, InvoiceLineItem } from '../../types';
 import {
   analyzeInvoiceReceiptImage,
@@ -433,29 +434,33 @@ export const ExpensesModule: React.FC = () => {
 
       {/* Selector de Pestañas: Comprobantes Generales vs Caja Menor & Gastos Menores */}
       <div className="flex items-center gap-2 border-b border-slate-200">
-        <button
-          onClick={() => setActiveTab('comprobantes')}
-          className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-all cursor-pointer ${
-            activeTab === 'comprobantes'
-              ? 'border-[#00668F] text-[#00668F] bg-sky-50/50'
-              : 'border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300'
-          }`}
-        >
-          <FileText size={15} />
-          <span>Comprobantes & Facturas ({expenses.length})</span>
-        </button>
+        {hasSubPermission(currentUser?.role || '', 'gastos', 'comprobantes') && (
+          <button
+            onClick={() => setActiveTab('comprobantes')}
+            className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-all cursor-pointer ${
+              activeTab === 'comprobantes'
+                ? 'border-[#00668F] text-[#00668F] bg-sky-50/50'
+                : 'border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300'
+            }`}
+          >
+            <FileText size={15} />
+            <span>Comprobantes & Facturas ({expenses.length})</span>
+          </button>
+        )}
 
-        <button
-          onClick={() => setActiveTab('caja_menor')}
-          className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-all cursor-pointer ${
-            activeTab === 'caja_menor'
-              ? 'border-[#00668F] text-[#00668F] bg-sky-50/50'
-              : 'border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300'
-          }`}
-        >
-          <Wallet size={15} />
-          <span>Caja Menor & Gastos Menores</span>
-        </button>
+        {hasSubPermission(currentUser?.role || '', 'gastos', 'caja_menor') && (
+          <button
+            onClick={() => setActiveTab('caja_menor')}
+            className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-all cursor-pointer ${
+              activeTab === 'caja_menor'
+                ? 'border-[#00668F] text-[#00668F] bg-sky-50/50'
+                : 'border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300'
+            }`}
+          >
+            <Wallet size={15} />
+            <span>Caja Menor & Gastos Menores</span>
+          </button>
+        )}
       </div>
 
       {activeTab === 'caja_menor' ? (

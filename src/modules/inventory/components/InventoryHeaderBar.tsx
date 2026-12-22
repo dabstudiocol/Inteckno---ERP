@@ -13,6 +13,8 @@ import {
   Plus,
 } from 'lucide-react';
 import { Product, DispatchRemission } from '../../../types';
+import { useErp } from '../../../core/storage/erpStore';
+import { hasSubPermission } from '../../../core/auth/rbac';
 
 interface InventoryHeaderBarProps {
   activeTab: 'unified' | 'dispatch' | 'return' | 'logistics' | 'history' | 'barcode' | 'audit' | 'writeoffs' | 'po_receipts';
@@ -41,6 +43,7 @@ export const InventoryHeaderBar: React.FC<InventoryHeaderBarProps> = ({
   onNewProduct,
   onOpenSettings,
 }) => {
+  const { currentUser } = useErp();
   const activeFieldCount = remissions.filter(
     (r) =>
       (r.status === 'en_campo' || r.status === 'retornado_parcial') &&
@@ -127,6 +130,7 @@ export const InventoryHeaderBar: React.FC<InventoryHeaderBarProps> = ({
           {[
             {
               key: 'area_catalogo',
+              subKey: 'unified',
               label: `1. Catálogo y Existencias (${products.length})`,
               icon: <Package size={14} />,
               active: activeTab === 'unified',
@@ -134,6 +138,7 @@ export const InventoryHeaderBar: React.FC<InventoryHeaderBarProps> = ({
             },
             {
               key: 'area_movimientos',
+              subKey: 'dispatch',
               label: `2. Movimientos (${activeFieldCount})`,
               icon: <Truck size={14} />,
               active: activeTab === 'dispatch' || activeTab === 'return' || activeTab === 'logistics',
@@ -141,6 +146,7 @@ export const InventoryHeaderBar: React.FC<InventoryHeaderBarProps> = ({
             },
             {
               key: 'area_kardex',
+              subKey: 'history',
               label: `3. Kardex Valorizado (NIC 2) (${remissions.length})`,
               icon: <History size={14} />,
               active: activeTab === 'history',
@@ -148,12 +154,15 @@ export const InventoryHeaderBar: React.FC<InventoryHeaderBarProps> = ({
             },
             {
               key: 'area_bajas_calib',
+              subKey: 'writeoffs',
               label: `4. Bajas, Calibración y Configuración (${auditCount})`,
               icon: <Scissors size={14} />,
               active: activeTab === 'writeoffs' || activeTab === 'barcode' || activeTab === 'audit',
               onClick: () => onTabChange('writeoffs'),
             },
-          ].map((area) => (
+          ]
+            .filter((area) => hasSubPermission(currentUser?.role || '', 'inventario', area.subKey))
+            .map((area) => (
             <button
               key={area.key}
               type="button"
