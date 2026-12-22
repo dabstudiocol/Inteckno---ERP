@@ -44,6 +44,9 @@ export const ProcurementPendingDeliveryTab: React.FC<Props> = ({
 }) => {
   const { receivePurchaseOrderPartial, employees, users, currentUser, notify } = useErp();
   const [itemQuality, setItemQuality] = useState<Record<string, { status: 'Conforme' | 'No Conforme'; notes: string; photoUrl?: string }>>({});
+  const [receiverSignatureDataUrl, setReceiverSignatureDataUrl] = useState('');
+  const signatureCanvasRef = React.useRef<HTMLCanvasElement | null>(null);
+  const isDrawingRef = React.useRef(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'in_transit' | 'delayed'>('all');
   const [receivingPo, setReceivingPo] = useState<PurchaseOrder | null>(null);
@@ -72,9 +75,10 @@ export const ProcurementPendingDeliveryTab: React.FC<Props> = ({
     setReceivingPo(po);
     setReceivedDateInput(new Date().toISOString().split('T')[0]);
     setReceivedWarehouse('BOD-MED-01');
-    setGuideNumberInput(po.trackingNumber || '');
+    setGuideNumberInput((po as any).trackingNumber || (po as any).guideNumber || (po as any).waybillNumber || '');
     setCarrierNameInput((po as any).carrierName || (po as any).carrier || (po as any).transportCompany || '');
-    setReceivedByInput(currentUser?.name || '');
+    setReceivedByInput('');
+    setReceiverSignatureDataUrl('');
     setQualityStatusInput('Conforme');
     setReceiptNotesInput('');
     setReceiptAttachmentName('');
@@ -166,7 +170,8 @@ export const ProcurementPendingDeliveryTab: React.FC<Props> = ({
       ].filter(Boolean).join(' | ') || undefined,
       attachmentName: receiptAttachmentName || undefined,
       attachmentDataUrl: receiptAttachmentDataUrl || undefined,
-    });
+      receiverSignatureDataUrl: receiverSignatureDataUrl || undefined,
+    } as any);
 
     if (nonConformingItems.length > 0) {
       const detail = nonConformingItems.map((it) => `${it.name} (${itemQuality[it.sku]?.notes?.trim()})`).join(', ');
@@ -654,6 +659,67 @@ export const ProcurementPendingDeliveryTab: React.FC<Props> = ({
                     }}
                   />
                 </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <label className="block font-bold text-[#94A3B8]">Firma de Quien Recibe</label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const canvas = signatureCanvasRef.current;
+                      if (canvas) {
+                        const ctx = canvas.getContext('2d');
+                        ctx?.clearRect(0, 0, canvas.width, canvas.height);
+                      }
+                      setReceiverSignatureDataUrl('');
+                    }}
+                    className="text-[11px] font-bold text-slate-400 hover:text-white cursor-pointer"
+                  >
+                    Limpiar Firma
+                  </button>
+                </div>
+                <canvas
+                  ref={signatureCanvasRef}
+                  width={480}
+                  height={96}
+                  onPointerDown={(e) => {
+                    const canvas = signatureCanvasRef.current;
+                    if (!canvas) return;
+                    const ctx = canvas.getContext('2d');
+                    if (!ctx) return;
+                    const rect = canvas.getBoundingClientRect();
+                    ctx.strokeStyle = '#38BDF8';
+                    ctx.lineWidth = 2;
+                    ctx.lineCap = 'round';
+                    ctx.beginPath();
+                    ctx.moveTo(((e.clientX - rect.left) / rect.width) * canvas.width, ((e.clientY - rect.top) / rect.height) * canvas.height);
+                    isDrawingRef.current = true;
+                  }}
+                  onPointerMove={(e) => {
+                    if (!isDrawingRef.current) return;
+                    const canvas = signatureCanvasRef.current;
+                    if (!canvas) return;
+                    const ctx = canvas.getContext('2d');
+                    if (!ctx) return;
+                    const rect = canvas.getBoundingClientRect();
+                    ctx.lineTo(((e.clientX - rect.left) / rect.width) * canvas.width, ((e.clientY - rect.top) / rect.height) * canvas.height);
+                    ctx.stroke();
+                  }}
+                  onPointerUp={() => {
+                    if (!isDrawingRef.current) return;
+                    isDrawingRef.current = false;
+                    const canvas = signatureCanvasRef.current;
+                    if (canvas) setReceiverSignatureDataUrl(canvas.toDataURL('image/png'));
+                  }}
+                  onPointerLeave={() => {
+                    if (!isDrawingRef.current) return;
+                    isDrawingRef.current = false;
+                    const canvas = signatureCanvasRef.current;
+                    if (canvas) setReceiverSignatureDataUrl(canvas.toDataURL('image/png'));
+                  }}
+                  className="w-full h-24 rounded-xl bg-[#161920] border border-white/10 touch-none cursor-crosshair"
+                />
               </div>
 
               <div className="flex justify-end gap-2 pt-2 -t ">
