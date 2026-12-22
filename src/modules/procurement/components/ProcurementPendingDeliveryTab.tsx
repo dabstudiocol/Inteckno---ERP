@@ -97,10 +97,20 @@ export const ProcurementPendingDeliveryTab: React.FC<Props> = ({
 
   const handleReceiptAttachmentChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
-    setReceiptAttachmentName(file.name);
-    const res = await uploadInventoryDocument(`ordenes_compra/${receivingPo?.id || 'general'}`, file);
-    setReceiptAttachmentDataUrl(res.urlArchivo);
+    if (!receivingPo?.id) {
+      notify('urgent', 'Orden de Compra requerida', 'Selecciona una Orden de Compra válida antes de subir el soporte.');
+      return;
+    }
+    try {
+      const res = await uploadInventoryDocument(`ordenes_compra/${receivingPo.id}`, file);
+      if (!res?.urlArchivo) throw new Error('No se obtuvo URL de descarga desde Storage.');
+      setReceiptAttachmentName(file.name);
+      setReceiptAttachmentDataUrl(res.urlArchivo);
+    } catch (err: any) {
+      notify('urgent', 'Error al subir archivo', err?.message || 'No se pudo subir el soporte a Storage.');
+    }
   };
 
   const todayStr = new Date().toISOString().split('T')[0];

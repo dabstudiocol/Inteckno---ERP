@@ -420,20 +420,42 @@ export const WarehouseReceiptModal: React.FC<WarehouseReceiptModalProps> = ({
                     accept="image/*,.pdf"
                     onChange={async (e) => {
                       const file = e.target.files?.[0];
+                      e.target.value = '';
                       if (!file) return;
-                      setAttachmentName(file.name);
-                      const res = await uploadInventoryDocument(`recepciones/general`, file);
-                      setAttachmentDataUrl(res.urlArchivo);
-                      setReceiptPhotoAttached(true);
-                      setSignedRemissionAttached(true);
-                      setHasUnsavedChanges(true);
+                      if (!selectedPO?.id) {
+                        erpStore.notify('urgent', 'Orden de Compra requerida', 'Selecciona una Orden de Compra antes de adjuntar el soporte.');
+                        return;
+                      }
+                      try {
+                        const res = await uploadInventoryDocument(`recepciones/${selectedPO.id}`, file);
+                        if (!res?.urlArchivo) throw new Error('No se obtuvo URL de descarga desde Storage.');
+                        setAttachmentName(file.name);
+                        setAttachmentDataUrl(res.urlArchivo);
+                        setReceiptPhotoAttached(true);
+                        setSignedRemissionAttached(true);
+                        setHasUnsavedChanges(true);
+                      } catch (err: any) {
+                        erpStore.notify('urgent', 'Error al subir archivo', err?.message || 'No se pudo subir el soporte a Storage.');
+                      }
                     }}
                     className="w-full text-xs text-[#94A3B8] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:-0 file:bg-[#003650] file:text-white file:font-bold file:cursor-pointer"
                   />
                   {attachmentName && (
-                    <span className="text-[11px] font-bold text-emerald-700 block mt-1">
-                      Adjunto cargado: {attachmentName}
-                    </span>
+                    <div className="flex items-center gap-2 mt-1">
+                      <span className="text-[11px] font-bold text-emerald-700">
+                        Adjunto cargado: {attachmentName}
+                      </span>
+                      {attachmentDataUrl && (
+                        <a
+                          href={attachmentDataUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-[11px] font-bold text-sky-400 hover:underline"
+                        >
+                          Abrir archivo
+                        </a>
+                      )}
+                    </div>
                   )}
                 </div>
 
