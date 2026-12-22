@@ -1030,7 +1030,7 @@ export async function loadAllModulesFromCloud(
     canReadHR ? loadGranularCollection(GRANULAR_COLLECTIONS.novelties, 1000) : Promise.resolve([]),
     loadGranularCollection(GRANULAR_COLLECTIONS.sstInspections, 1000),
     loadGranularCollection(GRANULAR_COLLECTIONS.jobPositions, 500),
-    loadGranularCollection(GRANULAR_COLLECTIONS.candidates, 1000),
+    canReadHR ? loadGranularCollection(GRANULAR_COLLECTIONS.candidates, 1000) : Promise.resolve([]),
     Promise.resolve([]),
     loadGranularCollection(GRANULAR_COLLECTIONS.contacts, 1500),
     loadGranularCollection(GRANULAR_COLLECTIONS.leads, 1000),
