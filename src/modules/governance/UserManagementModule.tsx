@@ -1802,13 +1802,13 @@ export const UserManagementModule: React.FC = () => {
               <div className="flex items-center gap-1.5 overflow-x-auto pb-1.5 scrollbar-none">
                 {(() => {
                   const resolveRoleFromJobTitle = (title?: string, fallbackId?: string): UserRole => {
-                    const t = (title || '').toLowerCase();
-                    if (t.includes('administrador de sistemas') || t.includes('sistemas & ti')) return 'admin_sistemas';
-                    if (t.includes('técnico de campo') || t.includes('tecnico de campo') || t.includes('tecnico stc')) return 'tecnico_stc';
+                    const t = (title || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+                    if (t.includes('administrador') || t.includes('sistemas')) return 'admin_sistemas';
+                    if ((t.includes('tecnico') && t.includes('campo')) || t.includes('tecnico stc')) return 'tecnico_stc';
                     if (t.includes('gerente general')) return 'gerente_general';
                     if (t.includes('gerente administrativa')) return 'gerente_administrativa';
                     if (t.includes('gerente de proyectos')) return 'gerente_proyectos';
-                    if (t.includes('líder de proyectos') || t.includes('lider de proyectos')) return 'lider_proyectos';
+                    if (t.includes('lider de proyectos')) return 'lider_proyectos';
                     if (t.includes('compras')) return 'coord_compras';
                     if (t.includes('almacenista')) return 'almacenista';
                     if (t.includes('comercial')) return 'coord_comercial';
