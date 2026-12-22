@@ -1903,7 +1903,7 @@ export const UserManagementModule: React.FC = () => {
                             title={isFullAdmin ? "Clic para alternar nivel de permiso" : "Solo Administrador TI puede cambiar permisos"}
                             className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all shrink-0 cursor-pointer disabled:cursor-default ${
                               level === 'admin'
-                                ? 'bg-purple-100 text-purple-900'
+                                ? 'bg-purple-600 text-white border border-purple-400/50'
                                 : level === 'write'
                                 ? 'bg-emerald-100 text-emerald-900'
                                 : level === 'read'
