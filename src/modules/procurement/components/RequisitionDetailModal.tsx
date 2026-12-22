@@ -587,7 +587,7 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
               <span>Guardar Cambios</span>
             </button>
 
-            {totalQtyFromStock > 0 && (
+            {totalQtyFromStock > 0 && ['admin_sistemas', 'gerente_general', 'gerente_administrativa', 'coord_compras', 'almacenista'].includes(currentUser?.role || '') && (
               <button
                 type="button"
                 onClick={() => {
