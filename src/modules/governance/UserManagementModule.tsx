@@ -326,7 +326,19 @@ export const UserManagementModule: React.FC = () => {
   };
 
   // Estados para vista amigable de Gobierno de Accesos (RBAC)
-  const [selectedRbacRole, setSelectedRbacRole] = useState<UserRole>('lider_proyectos');
+  const [selectedRbacRole, setSelectedRbacRole] = useState<UserRole>(() => {
+    const firstActive = (jobPositions || []).find((jp: any) => !jp.isDeleted) as any;
+    if (firstActive) {
+      if (firstActive.roleKey) return firstActive.roleKey as UserRole;
+      if (firstActive.rbacRole) return firstActive.rbacRole as UserRole;
+      const t = String(firstActive.title || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      if (t.includes('administrador') || t.includes('sistemas')) return 'admin_sistemas';
+      if (t.includes('tecnico') && t.includes('campo')) return 'tecnico_stc';
+      if (t.includes('compras')) return 'coord_compras';
+      return (firstActive.id || 'admin_sistemas') as UserRole;
+    }
+    return 'admin_sistemas';
+  });
   const [showRawMatrixTable, setShowRawMatrixTable] = useState(false);
   const [isM365TenantModalOpen, setIsM365TenantModalOpen] = useState(false);
 
