@@ -1,5 +1,6 @@
 import React from 'react';
 import { ShoppingCart, Settings, X, AlertTriangle } from 'lucide-react';
+import { useErp } from '../../../core/storage/erpStore';
 
 interface Props {
   editingPo: any;
@@ -17,7 +18,9 @@ export const PoModalHeader: React.FC<Props> = ({
   trmDiffPercent,
   currentTrm,
   onClose,
-}) => (
+}) => {
+  const { navigateWithContext } = useErp();
+  return (
   <>
     <div className="p-4 sm:p-5 bg-[#003650] text-white flex items-center justify-between shrink-0">
       <div className="flex items-center gap-2.5">
@@ -42,7 +45,7 @@ export const PoModalHeader: React.FC<Props> = ({
       <div className="flex items-center gap-2">
         <button
           type="button"
-          onClick={() => window.dispatchEvent(new CustomEvent('inteckno:open-module-config'))}
+          onClick={() => navigateWithContext('compras', 'open_module_config', {})}
           className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-[#1E222B]/10 transition-colors cursor-pointer flex items-center gap-1.5 text-xs font-semibold"
           title="Personalizar catálogos y opciones de compras"
         >
@@ -74,4 +77,5 @@ export const PoModalHeader: React.FC<Props> = ({
       </div>
     )}
   </>
-);
+  );
+};

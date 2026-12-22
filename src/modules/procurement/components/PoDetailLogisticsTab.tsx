@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Truck, ExternalLink, ShieldCheck } from 'lucide-react';
 import { CreatableSelect } from '../../../components/common/CreatableSelect';
 import { uploadInventoryDocument } from '../../../core/services/bloqueB2Repositories';
+import { useErp } from '../../../core/storage/erpStore';
 
 interface Props {
   carrier: string;
@@ -150,7 +151,7 @@ export const PoDetailLogisticsTab: React.FC<Props> = ({
         <button
           type="button"
           onClick={() => {
-            window.dispatchEvent(new CustomEvent('inteckno:notify-engineering-cert', { detail: { certNumber, certUrl } }));
+            useErp().navigateWithContext('ingenieria', 'notify_engineering_cert', { certNumber, certUrl });
           }}
           className="px-3.5 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold cursor-pointer transition-colors"
         >
