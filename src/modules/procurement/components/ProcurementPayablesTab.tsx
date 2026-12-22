@@ -100,8 +100,9 @@ export const ProcurementPayablesTab: React.FC<Props> = ({
     setPayingPo(po);
     const subtotalBruto = (po.items || []).reduce((acc: number, it: any) => acc + Number(it.orderedQty ?? it.qty ?? 0) * Number(it.unitPriceCOP ?? it.unitPrice ?? 0), 0) || (po as any).subtotalCOP || (po.totalAmountCOP || 0);
     const discountCOP = Number((po as any).discountAmount ?? (po as any).discountCOP ?? 0);
-    const ivaCOP = Number((po as any).ivaAmount ?? (po as any).ivaCOP ?? (po.items || []).reduce((acc: number, it: any) => acc + Math.round(Number(it.orderedQty ?? it.qty ?? 0) * Number(it.unitPriceCOP ?? it.unitPrice ?? 0) * (Number(it.ivaPercent ?? 19) / 100)), 0));
-    const invoicedTotal = Math.round(subtotalBruto - discountCOP + ivaCOP);
+    const baseGravable = Math.max(0, subtotalBruto - discountCOP);
+    const ivaCOP = Number((po as any).ivaAmount ?? (po as any).ivaCOP ?? Math.round(baseGravable * 0.19));
+    const invoicedTotal = Math.round(baseGravable + ivaCOP);
     const advancePaidCOP = Number((po as any).advancePaidCOP || 0);
     const balance = Math.max(0, invoicedTotal - (po.paidAmountCOP || 0) - advancePaidCOP);
     setPaymentAmountInput(balance);
@@ -111,19 +112,19 @@ export const ProcurementPayablesTab: React.FC<Props> = ({
     setReferenceNumberInput('');
     setSupplierInvoiceInput(po.fiscalInvoiceNumber || (po as any).invoiceNumber || '');
 
-    const subtotalBase = Math.round(balance / 1.19);
+    const poRetTotal = Number((po as any).retentionAmount ?? (po as any).retentionCOP ?? 0);
     const vendorRut = buildVendorRutFromPartner(po, partners);
     const taxCalc = calculateColombianTaxesAndWithholdings(
-      subtotalBase,
+      baseGravable,
       'compra_repuestos',
       vendorRut,
       true,
       { applyUvtThresholds: true }
     );
-    setReteFuenteInput(taxCalc.reteFuenteAmount);
-    setReteIcaInput(taxCalc.reteIcaAmount);
-    setReteIvaInput(taxCalc.reteIvaAmount);
-    setShowWithholdings(taxCalc.totalWithholdings > 0);
+    setReteFuenteInput(poRetTotal > 0 ? poRetTotal : taxCalc.reteFuenteAmount);
+    setReteIcaInput(poRetTotal > 0 ? 0 : taxCalc.reteIcaAmount);
+    setReteIvaInput(poRetTotal > 0 ? 0 : taxCalc.reteIvaAmount);
+    setShowWithholdings(poRetTotal > 0 || taxCalc.totalWithholdings > 0);
     setPaymentNotesInput('');
     setAttachmentName('');
     setAttachmentDataUrl('');

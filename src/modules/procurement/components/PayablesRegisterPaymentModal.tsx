@@ -160,8 +160,9 @@ export const PayablesRegisterPaymentModal: React.FC<Props> = ({
           {(() => {
             const subtotalBruto = (payingPo.items || []).reduce((acc: number, it: any) => acc + Number(it.orderedQty ?? it.qty ?? 0) * Number(it.unitPriceCOP ?? it.unitPrice ?? 0), 0) || (payingPo as any).subtotalCOP || (payingPo.totalAmountCOP || 0);
             const discountCOP = Number((payingPo as any).discountAmount ?? (payingPo as any).discountCOP ?? 0);
-            const ivaCOP = Number((payingPo as any).ivaAmount ?? (payingPo as any).ivaCOP ?? (payingPo.items || []).reduce((acc: number, it: any) => acc + Math.round(Number(it.orderedQty ?? it.qty ?? 0) * Number(it.unitPriceCOP ?? it.unitPrice ?? 0) * (Number(it.ivaPercent ?? 19) / 100)), 0));
-            const invoicedTotal = Math.round(subtotalBruto - discountCOP + ivaCOP);
+            const baseGravable = Math.max(0, subtotalBruto - discountCOP);
+            const ivaCOP = Number((payingPo as any).ivaAmount ?? (payingPo as any).ivaCOP ?? Math.round(baseGravable * 0.19));
+            const invoicedTotal = Math.round(baseGravable + ivaCOP);
             const totalRet = (reteFuenteInput || 0) + (reteIcaInput || 0) + (reteIvaInput || 0);
             const paidSoFar = payingPo.paidAmountCOP || 0;
             const advancePaidCOP = Number((payingPo as any).advancePaidCOP || 0);
@@ -324,14 +325,31 @@ export const PayablesRegisterPaymentModal: React.FC<Props> = ({
             </div>
             <div>
               <label className="block font-bold text-[#94A3B8] mb-1">N° Factura del Proveedor *</label>
-              <input
-                type="text"
-                required
-                value={supplierInvoiceInput}
-                onChange={(e) => setSupplierInvoiceInput(e.target.value)}
-                placeholder="Ej. FE-10452"
-                className="w-full px-3 py-2 bg-[#161920]   rounded-xl text-xs font-mono font-semibold text-[#F8FAFC]"
-              />
+              {(() => {
+                const radicatedInvoices = Array.from(new Set([
+                  (payingPo as any).fiscalInvoiceNumber,
+                  (payingPo as any).invoiceNumber,
+                ].filter((v): v is string => Boolean(v && String(v).trim()))));
+                return (
+                  <select
+                    required
+                    value={supplierInvoiceInput}
+                    onChange={(e) => setSupplierInvoiceInput(e.target.value)}
+                    className="w-full px-3 py-2 bg-[#161920] rounded-xl text-xs font-mono font-semibold text-[#F8FAFC]"
+                  >
+                    {radicatedInvoices.length === 0 ? (
+                      <option value="">Sin facturas radicadas (Use Solicitar Orden de Pago SoD)</option>
+                    ) : (
+                      <>
+                        <option value="">-- Seleccionar factura radicada --</option>
+                        {radicatedInvoices.map((inv) => (
+                          <option key={inv} value={inv}>{inv}</option>
+                        ))}
+                      </>
+                    )}
+                  </select>
+                );
+              })()}
             </div>
           </div>
 
@@ -478,7 +496,7 @@ export const PayablesRegisterPaymentModal: React.FC<Props> = ({
             </button>
             <button
               type="submit"
-              disabled={Boolean(threeWayMatchResult && !threeWayMatchResult.matched && (!activePaymentOrder || activePaymentOrder.status !== 'aprobada'))}
+              disabled={Boolean((!supplierInvoiceInput || (threeWayMatchResult && !threeWayMatchResult.matched)) && (!activePaymentOrder || activePaymentOrder.status !== 'aprobada'))}
               className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold transition-all shadow-2xs disabled:opacity-40 disabled:cursor-not-allowed"
             >
               Confirmar Pago
