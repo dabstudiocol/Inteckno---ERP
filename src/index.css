@@ -703,7 +703,7 @@ button,
     size: letter;
     margin: 0;
   }
-  body * {
+  body:has(#printable-proposal-sheet) * {
     visibility: hidden !important;
   }
   #printable-proposal-sheet,

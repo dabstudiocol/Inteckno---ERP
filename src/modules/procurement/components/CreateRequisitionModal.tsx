@@ -50,7 +50,7 @@ export const CreateRequisitionModal: React.FC<CreateRequisitionModalProps> = ({
   originDdrDate,
   originLocation,
 }) => {
-  const { projects, products, currentUser, createRequisition, notify } = useErp();
+  const { projects, products, currentUser, createRequisition, notify, navigateWithContext } = useErp();
 
   // Catálogos dinámicos configurables por el usuario para el módulo de requisiciones
   const requisitionTypeOptions = useModuleCatalog('requisitions', 'requisitionTypes');
@@ -310,7 +310,7 @@ export const CreateRequisitionModal: React.FC<CreateRequisitionModalProps> = ({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => window.dispatchEvent(new CustomEvent('inteckno:open-module-config'))}
+              onClick={() => navigateWithContext('compras', 'open_module_config', {})}
               className="p-1.5 rounded-xl bg-[#1E222B]/10 hover:bg-[#1E222B]/20 text-white transition-colors cursor-pointer flex items-center gap-1.5 text-xs font-semibold px-2.5"
               title="Configurar opciones de requisiciones"
             >

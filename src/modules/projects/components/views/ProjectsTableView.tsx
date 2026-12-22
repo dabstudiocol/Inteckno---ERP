@@ -123,7 +123,6 @@ export const ProjectsTableView: React.FC<ProjectsTableViewProps> = ({
                       ]}
                       placeholder="Estado..."
                       allowCustomText={false}
-                      isClearable={false}
                       compact={true}
                       inputClassName={`py-1.5 px-3 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 inline-flex items-center justify-center gap-1.5 ${badge.color}`}
                     />
