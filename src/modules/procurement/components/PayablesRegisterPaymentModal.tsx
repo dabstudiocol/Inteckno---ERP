@@ -123,10 +123,28 @@ export const PayablesRegisterPaymentModal: React.FC<Props> = ({
       <div className="bg-[#1E222B] rounded-2xl shadow-2xl   max-w-2xl w-full p-5 space-y-4 my-auto max-h-[92vh] overflow-y-auto">
         <div className="flex items-center justify-between -b  pb-2.5">
           <div>
-            <h3 className="text-sm font-bold text-[#F8FAFC]">Registrar Pago a Proveedor</h3>
+            <div className="flex items-center gap-2">
+              <h3 className="text-sm font-bold text-[#F8FAFC]">Registrar Pago a Proveedor</h3>
+              <span className="px-2 py-0.5 rounded-md bg-sky-500/20 text-sky-300 font-mono text-[10px] font-bold">
+                CE-{new Date().getFullYear()}-{String((payingPo.paymentHistory?.length || 0) + 1).padStart(3, '0')}
+              </span>
+            </div>
             <p className="text-[11px] text-[#94A3B8] font-mono">
               {payingPo.orderNumber} • {payingPo.supplierName}
             </p>
+            {(() => {
+              const supplierPartner = (useErp().partners || []).find(
+                (p: any) => p.id === payingPo.supplierId || p.name === payingPo.supplierName
+              ) as any;
+              const bankLabel = supplierPartner?.bankName || supplierPartner?.bank;
+              const acctNum = supplierPartner?.bankAccount || supplierPartner?.accountNumber;
+              const acctType = supplierPartner?.accountType || '';
+              return (
+                <p className="text-[10px] text-emerald-300/90 mt-0.5">
+                  Cuenta Destino: {bankLabel ? `${bankLabel} ${acctType} ${acctNum || ''}`.trim() : 'Sin cuenta bancaria registrada en ficha del proveedor'}
+                </p>
+              );
+            })()}
           </div>
           <button
             type="button"
@@ -165,9 +183,19 @@ export const PayablesRegisterPaymentModal: React.FC<Props> = ({
                 max={Math.max(0, (payingPo.totalAmountCOP || 0) - (payingPo.paidAmountCOP || 0))}
                 value={paymentAmountInput || ''}
                 placeholder="0"
-                onChange={(e) => setPaymentAmountInput(Number(e.target.value) || 0)}
+                onChange={(e) => {
+                  const nextAmt = Number(e.target.value) || 0;
+                  if (paymentAmountInput > 0 && nextAmt > 0 && nextAmt !== paymentAmountInput) {
+                    const ratio = nextAmt / paymentAmountInput;
+                    setReteFuenteInput(Math.round((reteFuenteInput || 0) * ratio));
+                    setReteIcaInput(Math.round((reteIcaInput || 0) * ratio));
+                    setReteIvaInput(Math.round((reteIvaInput || 0) * ratio));
+                  }
+                  setPaymentAmountInput(nextAmt);
+                }}
                 className="w-full px-3 py-2 bg-[#161920]   rounded-xl font-mono text-sm font-bold text-[#F8FAFC]"
               />
+              <div className="text-[10px] font-mono text-sky-300 mt-0.5 text-right">{formatCOP(paymentAmountInput || 0)}</div>
             </div>
             <div>
               <label className="block font-bold text-[#94A3B8] mb-1">Fecha de Transferencia / Pago *</label>
@@ -262,6 +290,7 @@ export const PayablesRegisterPaymentModal: React.FC<Props> = ({
                     onChange={(e) => setReteFuenteInput(Number(e.target.value) || 0)}
                     className="w-full px-2.5 py-1.5 bg-[#161920]   rounded-lg font-mono text-xs text-[#F8FAFC]"
                   />
+                  <div className="text-[10px] font-mono text-slate-400 mt-0.5 text-right">{formatCOP(reteFuenteInput || 0)}</div>
                 </div>
                 <div>
                   <label className="block text-[11px] font-bold text-[#94A3B8] mb-1">ReteICA (COP)</label>
@@ -273,6 +302,7 @@ export const PayablesRegisterPaymentModal: React.FC<Props> = ({
                     onChange={(e) => setReteIcaInput(Number(e.target.value) || 0)}
                     className="w-full px-2.5 py-1.5 bg-[#161920]   rounded-lg font-mono text-xs text-[#F8FAFC]"
                   />
+                  <div className="text-[10px] font-mono text-slate-400 mt-0.5 text-right">{formatCOP(reteIcaInput || 0)}</div>
                 </div>
                 <div>
                   <label className="block text-[11px] font-bold text-[#94A3B8] mb-1">ReteIVA (COP)</label>
@@ -284,6 +314,7 @@ export const PayablesRegisterPaymentModal: React.FC<Props> = ({
                     onChange={(e) => setReteIvaInput(Number(e.target.value) || 0)}
                     className="w-full px-2.5 py-1.5 bg-[#161920]   rounded-lg font-mono text-xs text-[#F8FAFC]"
                   />
+                  <div className="text-[10px] font-mono text-slate-400 mt-0.5 text-right">{formatCOP(reteIvaInput || 0)}</div>
                 </div>
               </div>
             )}
@@ -368,15 +399,6 @@ export const PayablesRegisterPaymentModal: React.FC<Props> = ({
                   </span>
                 )}
               </div>
-              <label className="flex items-start gap-2 text-[11px] font-semibold cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={threeWayOverrideConfirmed}
-                  onChange={(e) => setThreeWayOverrideConfirmed(e.target.checked)}
-                  className="mt-0.5 rounded -rose-300 text-rose-600"
-                />
-                <span>Confirmo trazabilidad de excepción 3-Way Match.</span>
-              </label>
             </div>
           )}
 
@@ -390,7 +412,8 @@ export const PayablesRegisterPaymentModal: React.FC<Props> = ({
             </button>
             <button
               type="submit"
-              className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold transition-all shadow-2xs"
+              disabled={Boolean(threeWayMatchResult && !threeWayMatchResult.matched && (!activePaymentOrder || activePaymentOrder.status !== 'aprobada'))}
+              className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold transition-all shadow-2xs disabled:opacity-40 disabled:cursor-not-allowed"
             >
               Confirmar Pago
             </button>

@@ -104,7 +104,7 @@ export const ProcurementPayablesTab: React.FC<Props> = ({
     setPaymentMethodInput('Transferencia Bancaria');
     setBankAccountInput('Bancolombia Cta. Cte.');
     setReferenceNumberInput('');
-    setSupplierInvoiceInput(po.fiscalInvoiceNumber || '');
+    setSupplierInvoiceInput(po.fiscalInvoiceNumber || (po as any).invoiceNumber || '');
 
     const subtotalBase = Math.round(balance / 1.19);
     const vendorRut = buildVendorRutFromPartner(po, partners);
