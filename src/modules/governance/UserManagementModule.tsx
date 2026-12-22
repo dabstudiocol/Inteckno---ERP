@@ -53,6 +53,7 @@ import { getFirebaseAuth, revokeFirebaseAuthUser } from '../../core/services/fir
 import { useModuleCatalog } from '../../core/services/moduleConfigService';
 import { CreatableSelect } from '../../components/common/CreatableSelect';
 import { getStoredJobPositions } from '../../core/config/jobPositionsCatalog';
+import { MODULE_SUB_PERMISSIONS, hasSubPermission, setRoleSubPermission } from '../../core/auth/rbac';
 import { recordAuditEvent, getAuditLogs, filterAuditLogs, loadAuditLogsFromCloud, subscribeToAuditLogs } from '../../core/services/auditService';
 import {
   fetchM365TenantUsers,
@@ -123,6 +124,7 @@ export const UserManagementModule: React.FC = () => {
   } = useErp();
 
   const [userToDelete, setUserToDelete] = useState<User | null>(null);
+  const [, setRbacRefreshTick] = useState(0);
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
 
@@ -1936,6 +1938,32 @@ export const UserManagementModule: React.FC = () => {
                               ? 'Solo Consulta'
                               : 'Bloqueado'}
                           </button>
+                        {level !== 'none' && MODULE_SUB_PERMISSIONS[mod.id] && (
+                          <details className="mt-2 pt-2 border-t border-slate-200/70 text-[11px] w-full">
+                            <summary className="cursor-pointer font-bold text-[#00668F] select-none">
+                              Sub-permisos ({MODULE_SUB_PERMISSIONS[mod.id].length})
+                            </summary>
+                            <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+                              {MODULE_SUB_PERMISSIONS[mod.id].map((sub) => {
+                                const checked = hasSubPermission(selectedRbacRole, mod.id, sub.key);
+                                return (
+                                  <label key={sub.key} className="flex items-center gap-1.5 text-slate-700 cursor-pointer">
+                                    <input
+                                      type="checkbox"
+                                      disabled={!isFullAdmin}
+                                      checked={checked}
+                                      onChange={(e) => {
+                                        setRoleSubPermission(selectedRbacRole, mod.id, sub.key, e.target.checked);
+                                        setRbacRefreshTick((v) => v + 1);
+                                      }}
+                                    />
+                                    <span className="truncate">{sub.label}</span>
+                                  </label>
+                                );
+                              })}
+                            </div>
+                          </details>
+                        )}
                         </div>
                       );
                     })}

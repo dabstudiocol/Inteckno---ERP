@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { InternalRequisition, InternalRequisitionItem } from '../../../types';
 import { useErp } from '../../../core/storage/erpStore';
+import { hasSubPermission } from '../../../core/auth/rbac';
 import { useModuleCatalog } from '../../../core/services/moduleConfigService';
 import { CreatableSelect } from '../../../components/common/CreatableSelect';
 import { RequisitionDetailItemsTable } from './RequisitionDetailItemsTable';
@@ -587,7 +588,7 @@ export const RequisitionDetailModal: React.FC<RequisitionDetailModalProps> = ({
               <span>Guardar Cambios</span>
             </button>
 
-            {totalQtyFromStock > 0 && ['admin_sistemas', 'gerente_general', 'gerente_administrativa', 'coord_compras', 'almacenista'].includes(currentUser?.role || '') && (
+            {totalQtyFromStock > 0 && hasSubPermission(currentUser?.role || '', 'requisiciones', 'despachar_bodega') && (
               <button
                 type="button"
                 onClick={() => {

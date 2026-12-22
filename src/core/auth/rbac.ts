@@ -640,6 +640,64 @@ export function getEffectiveModulePermission(role: UserRole, moduleId: string): 
   return getDefaultPermissionLevel(role, canonicalId);
 }
 
+export const MODULE_SUB_PERMISSIONS: Record<string, Array<{ key: string; label: string }>> = {
+  compras: [
+    { key: 'ordenes', label: 'Órdenes de Compra' },
+    { key: 'solped', label: 'SOLPED' },
+    { key: 'comparativo', label: 'Cuadro Comparativo' },
+    { key: 'proveedores', label: 'Proveedores' },
+    { key: 'matriz', label: 'Matriz BD Compras' },
+    { key: 'reportes', label: 'Reportes' },
+  ],
+  contabilidad: [
+    { key: 'facturacion', label: 'Facturación' },
+    { key: 'actas', label: 'Actas' },
+    { key: 'cartera', label: 'Cartera' },
+    { key: 'notas', label: 'Notas' },
+    { key: 'puc', label: 'PUC' },
+    { key: 'rut', label: 'RUT' },
+    { key: 'dse', label: 'DSE' },
+    { key: 'dian', label: 'DIAN' },
+    { key: 'nomina_elec', label: 'Nómina Electrónica' },
+    { key: 'pagos', label: 'Cuentas x Pagar' },
+    { key: 'centros_costos', label: 'Centros de Costos' },
+  ],
+  requisiciones: [
+    { key: 'despachar_bodega', label: 'Despachar de Bodega' },
+  ],
+};
+
+const SUB_PERM_STORAGE_KEY = 'inteckno_rbac_sub_permissions_v1';
+
+export function getStoredSubPermissions(): Record<string, Record<string, boolean>> {
+  try {
+    const raw = localStorage.getItem(SUB_PERM_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function hasSubPermission(role: UserRole | string, moduleId: string, subKey: string): boolean {
+  if (role === 'admin_sistemas') return true;
+  const canonicalId = resolveCanonicalModuleId(moduleId);
+  const all = getStoredSubPermissions();
+  const roleMap = all[role] || {};
+  const fullKey = `${canonicalId}.${subKey}`;
+  if (fullKey in roleMap) return Boolean(roleMap[fullKey]);
+  return true;
+}
+
+export function setRoleSubPermission(role: UserRole | string, moduleId: string, subKey: string, allowed: boolean): void {
+  const canonicalId = resolveCanonicalModuleId(moduleId);
+  const all = getStoredSubPermissions();
+  const roleMap = { ...(all[role] || {}), [`${canonicalId}.${subKey}`]: allowed };
+  const next = { ...all, [role]: roleMap };
+  try {
+    localStorage.setItem(SUB_PERM_STORAGE_KEY, JSON.stringify(next));
+  } catch {}
+}
+
 export interface SystemHubSubModule {
   id: string;
   label: string;
