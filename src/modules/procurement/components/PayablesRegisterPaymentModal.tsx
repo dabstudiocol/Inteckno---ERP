@@ -138,10 +138,11 @@ export const PayablesRegisterPaymentModal: React.FC<Props> = ({
               ) as any;
               const bankLabel = supplierPartner?.bankName || supplierPartner?.bank;
               const acctNum = supplierPartner?.bankAccount || supplierPartner?.accountNumber;
-              const acctType = supplierPartner?.accountType || '';
+              const acctType = supplierPartner?.bankAccountType || supplierPartner?.accountType || '';
+              const nit = supplierPartner?.taxId || supplierPartner?.nit || (payingPo as any).supplierTaxId || '';
               return (
                 <p className="text-[10px] text-emerald-300/90 mt-0.5">
-                  Cuenta Destino: {bankLabel ? `${bankLabel} ${acctType} ${acctNum || ''}`.trim() : 'Sin cuenta bancaria registrada en ficha del proveedor'}
+                  Cuenta Destino: {bankLabel ? `${bankLabel} ${acctType} ${acctNum || ''}`.trim() : 'Sin cuenta bancaria registrada en ficha del proveedor'}{nit ? ` • NIT ${nit}` : ''}
                 </p>
               );
             })()}
@@ -163,7 +164,8 @@ export const PayablesRegisterPaymentModal: React.FC<Props> = ({
             const invoicedTotal = Math.round(subtotalBruto - discountCOP + ivaCOP);
             const totalRet = (reteFuenteInput || 0) + (reteIcaInput || 0) + (reteIvaInput || 0);
             const paidSoFar = payingPo.paidAmountCOP || 0;
-            const netRemaining = Math.max(0, invoicedTotal - paidSoFar - totalRet);
+            const advancePaidCOP = Number((payingPo as any).advancePaidCOP || 0);
+            const netRemaining = Math.max(0, invoicedTotal - paidSoFar - advancePaidCOP - totalRet);
             return (
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 p-3 bg-[#161920] rounded-xl">
                 <div>
@@ -186,6 +188,12 @@ export const PayablesRegisterPaymentModal: React.FC<Props> = ({
                   <span className="block text-[10px] font-bold text-[#94A3B8] uppercase">(-) Retenciones / Pagado</span>
                   <span className="font-mono font-semibold text-rose-300">-{formatCOP(totalRet)} / {formatCOP(paidSoFar)}</span>
                 </div>
+                {advancePaidCOP > 0 && (
+                  <div>
+                    <span className="block text-[10px] font-bold text-[#94A3B8] uppercase">(-) Anticipos Cruzados</span>
+                    <span className="font-mono font-semibold text-amber-300">-{formatCOP(advancePaidCOP)}</span>
+                  </div>
+                )}
                 <div>
                   <span className="block text-[10px] font-bold text-[#94A3B8] uppercase">Saldo Neto por Girar</span>
                   <span className="font-mono font-black text-emerald-400">{formatCOP(netRemaining)}</span>

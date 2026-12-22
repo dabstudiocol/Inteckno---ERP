@@ -98,7 +98,12 @@ export const ProcurementPayablesTab: React.FC<Props> = ({
 
   const handleOpenPaymentModal = (po: PurchaseOrder) => {
     setPayingPo(po);
-    const balance = Math.max(0, (po.totalAmountCOP || 0) - (po.paidAmountCOP || 0));
+    const subtotalBruto = (po.items || []).reduce((acc: number, it: any) => acc + Number(it.orderedQty ?? it.qty ?? 0) * Number(it.unitPriceCOP ?? it.unitPrice ?? 0), 0) || (po as any).subtotalCOP || (po.totalAmountCOP || 0);
+    const discountCOP = Number((po as any).discountAmount ?? (po as any).discountCOP ?? 0);
+    const ivaCOP = Number((po as any).ivaAmount ?? (po as any).ivaCOP ?? (po.items || []).reduce((acc: number, it: any) => acc + Math.round(Number(it.orderedQty ?? it.qty ?? 0) * Number(it.unitPriceCOP ?? it.unitPrice ?? 0) * (Number(it.ivaPercent ?? 19) / 100)), 0));
+    const invoicedTotal = Math.round(subtotalBruto - discountCOP + ivaCOP);
+    const advancePaidCOP = Number((po as any).advancePaidCOP || 0);
+    const balance = Math.max(0, invoicedTotal - (po.paidAmountCOP || 0) - advancePaidCOP);
     setPaymentAmountInput(balance);
     setPaymentDateInput(new Date().toISOString().split('T')[0]);
     setPaymentMethodInput('Transferencia Bancaria');
