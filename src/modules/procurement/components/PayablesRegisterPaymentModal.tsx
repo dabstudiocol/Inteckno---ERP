@@ -202,6 +202,43 @@ export const PayablesRegisterPaymentModal: React.FC<Props> = ({
             );
           })()}
 
+          {(payingPo.items || []).length > 0 && (
+            <details open className="rounded-xl bg-[#161920] overflow-hidden border border-white/5">
+              <summary className="px-3 py-2 text-[11px] font-bold text-slate-200 cursor-pointer select-none flex items-center justify-between bg-[#0B1E38]/60">
+                <span>Ítems de la Orden de Compra ({(payingPo.items || []).length})</span>
+              </summary>
+              <div className="max-h-36 overflow-y-auto">
+                <table className="w-full text-[11px] text-left">
+                  <thead className="bg-[#0B1E38] text-[10px] text-slate-300 uppercase">
+                    <tr>
+                      <th className="px-2.5 py-1.5">SKU</th>
+                      <th className="px-2.5 py-1.5">Descripción</th>
+                      <th className="px-2.5 py-1.5 text-center">Cant. (Rec/Ped)</th>
+                      <th className="px-2.5 py-1.5 text-right">Precio Unit.</th>
+                      <th className="px-2.5 py-1.5 text-right">Subtotal</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/5">
+                    {(payingPo.items || []).map((it: any, idx: number) => {
+                      const ordered = Number(it.orderedQty ?? it.qty ?? 0);
+                      const received = Number(it.receivedQty ?? 0);
+                      const unitPrice = Number(it.unitPriceCOP ?? it.unitPrice ?? 0);
+                      return (
+                        <tr key={idx} className="text-slate-200">
+                          <td className="px-2.5 py-1.5 font-mono text-sky-300">{it.sku || '—'}</td>
+                          <td className="px-2.5 py-1.5">{it.name || it.description || '—'}</td>
+                          <td className="px-2.5 py-1.5 text-center font-mono">{received} / {ordered}</td>
+                          <td className="px-2.5 py-1.5 text-right font-mono">{formatCOP(unitPrice)}</td>
+                          <td className="px-2.5 py-1.5 text-right font-mono font-bold">{formatCOP(ordered * unitPrice)}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          )}
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block font-bold text-[#94A3B8] mb-1">Monto Bruto a Aplicar (COP) *</label>
