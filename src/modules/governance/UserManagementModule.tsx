@@ -158,7 +158,7 @@ export const UserManagementModule: React.FC = () => {
   // Cargos oficiales disponibles
   const [officialPositions, setOfficialPositions] = useState<JobPosition[]>([]);
   useEffect(() => {
-    setOfficialPositions(getStoredJobPositions());
+    setOfficialPositions(jobPositions || []);
   }, []);
 
   // Helper para resolver el cargo oficial de un usuario (por jobPosition, jobPositionId, rol o cruce con employees)

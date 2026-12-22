@@ -37,7 +37,6 @@ import {
   ChatGroup,
   UserPreferences,
   InventoryAuditLog,  SstInspectionRecord,  InventoryWriteOffRequest,  JobPosition,  JobApplicationCandidate,} from '../../types';
-import { INITIAL_JOB_POSITIONS } from '../config/jobPositionsCatalog';
 
 const DEFAULT_UNAUTHENTICATED_USER: User = {
   id: 'guest',

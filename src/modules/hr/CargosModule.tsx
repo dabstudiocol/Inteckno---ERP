@@ -67,10 +67,10 @@ export const CargosModule: React.FC = () => {
   ].includes(currentUser?.role);
 
   const [activeTab, setActiveTab] = useState<'cargos' | 'vacantes' | 'postulantes' | 'evaluaciones'>('cargos');
-  const [jobPositions, setJobPositions] = useState<JobPosition[]>(() => getStoredJobPositions(storeJobPositions));
+  const [jobPositions, setJobPositions] = useState<JobPosition[]>(() => storeJobPositions || []);
   const [candidates, setCandidates] = useState<JobApplicationCandidate[]>(() => storeCandidates);
 
-  useEffect(() => { setJobPositions(getStoredJobPositions(storeJobPositions)); }, [storeJobPositions]);
+  useEffect(() => { setJobPositions(storeJobPositions || []); }, [storeJobPositions]);
   useEffect(() => { setCandidates(storeCandidates); }, [storeCandidates]);
 
   const [searchQuery, setSearchQuery] = useState('');
