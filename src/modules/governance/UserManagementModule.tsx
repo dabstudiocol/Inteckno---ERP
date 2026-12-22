@@ -1801,10 +1801,26 @@ export const UserManagementModule: React.FC = () => {
               </div>
               <div className="flex items-center gap-1.5 overflow-x-auto pb-1.5 scrollbar-none">
                 {(() => {
+                  const resolveRoleFromJobTitle = (title?: string, fallbackId?: string): UserRole => {
+                    const t = (title || '').toLowerCase();
+                    if (t.includes('administrador de sistemas') || t.includes('sistemas & ti')) return 'admin_sistemas';
+                    if (t.includes('técnico de campo') || t.includes('tecnico de campo') || t.includes('tecnico stc')) return 'tecnico_stc';
+                    if (t.includes('gerente general')) return 'gerente_general';
+                    if (t.includes('gerente administrativa')) return 'gerente_administrativa';
+                    if (t.includes('gerente de proyectos')) return 'gerente_proyectos';
+                    if (t.includes('líder de proyectos') || t.includes('lider de proyectos')) return 'lider_proyectos';
+                    if (t.includes('compras')) return 'coord_compras';
+                    if (t.includes('almacenista')) return 'almacenista';
+                    if (t.includes('comercial')) return 'coord_comercial';
+                    if (t.includes('talento humano')) return 'coord_talento_humano';
+                    if (t.includes('hseq') || t.includes('sst')) return 'hseq';
+                    if (t.includes('conductor')) return 'conductor';
+                    return (fallbackId || 'admin_sistemas') as UserRole;
+                  };
                   const activePositions = (jobPositions || []).filter((jp: any) => !jp.isDeleted && jp.isActive !== false);
                   const rbacTabs = activePositions.length > 0
                     ? activePositions.map((jp: any) => ({
-                        role: ((jp.roleKey || jp.rbacRole || jp.id) as UserRole),
+                        role: ((jp.roleKey || jp.rbacRole || resolveRoleFromJobTitle(jp.title || jp.name, jp.id)) as UserRole),
                         label: jp.title || jp.name || jp.id,
                         key: jp.id,
                       }))
@@ -1832,7 +1848,8 @@ export const UserManagementModule: React.FC = () => {
 
             {/* Detalle del Cargo Seleccionado */}
             {(() => {
-              const currentRoleInfo = ROLE_OPTIONS.find((r) => r.role === selectedRbacRole);
+              const matchedJob = (jobPositions || []).find((jp: any) => (jp.roleKey || jp.rbacRole || jp.id) === selectedRbacRole);
+              const currentRoleInfo = ROLE_OPTIONS.find((r) => r.role === selectedRbacRole) || (matchedJob ? { role: selectedRbacRole, label: matchedJob.title || (matchedJob as any).name, defaultDept: matchedJob.department || 'General' } : undefined);
               const permissions = systemModules.map((mod) => ({
                 module: mod,
                 level: getEffectiveModulePermission(selectedRbacRole, mod.id),
