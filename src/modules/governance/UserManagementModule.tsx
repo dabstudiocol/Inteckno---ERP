@@ -109,6 +109,7 @@ export const UserManagementModule: React.FC = () => {
   const {
     users,
     employees = [],
+    jobPositions = [],
     currentUser,
     updateUserProfile,
     resetUserPassword,
@@ -1799,23 +1800,33 @@ export const UserManagementModule: React.FC = () => {
                 Selecciona un Cargo para Inspeccionar o Modificar sus Accesos:
               </div>
               <div className="flex items-center gap-1.5 overflow-x-auto pb-1.5 scrollbar-none">
-                {ROLE_OPTIONS.map((r) => {
-                  const isSelected = selectedRbacRole === r.role;
-                  return (
-                    <button
-                      key={r.role}
-                      type="button"
-                      onClick={() => setSelectedRbacRole(r.role)}
-                      className={`px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer flex items-center gap-1.5 ${
-                        isSelected
-                          ? 'bg-[#00668F] text-white shadow-xs'
-                          : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-                      }`}
-                    >
-                      <span>{r.label}</span>
-                    </button>
-                  );
-                })}
+                {(() => {
+                  const activePositions = (jobPositions || []).filter((jp: any) => !jp.isDeleted && jp.isActive !== false);
+                  const rbacTabs = activePositions.length > 0
+                    ? activePositions.map((jp: any) => ({
+                        role: ((jp.roleKey || jp.rbacRole || 'admin_sistemas') as UserRole),
+                        label: jp.title || jp.name || jp.id,
+                        key: jp.id,
+                      }))
+                    : [{ role: 'admin_sistemas' as UserRole, label: 'Administrador de Sistemas & TI', key: 'admin_sistemas' }];
+                  return rbacTabs.map((r) => {
+                    const isSelected = selectedRbacRole === r.role;
+                    return (
+                      <button
+                        key={r.key}
+                        type="button"
+                        onClick={() => setSelectedRbacRole(r.role)}
+                        className={`px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer flex items-center gap-1.5 ${
+                          isSelected
+                            ? 'bg-[#00668F] text-white shadow-xs'
+                            : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                        }`}
+                      >
+                        <span>{r.label}</span>
+                      </button>
+                    );
+                  });
+                })()}
               </div>
             </div>
 
