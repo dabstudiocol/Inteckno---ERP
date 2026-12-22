@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { calculatePurchaseOrderTotals } from '../utils/poTotals';
 import {
   X,
   Package,
@@ -90,23 +91,7 @@ export const PurchaseOrderDetailDrawer: React.FC<Props> = ({
     setCarrier((po as any).carrier || po.carrierName || (po as any).transportCompany || 'Envía Colvanes');
   }, [po.id, (po as any).carrier, po.carrierName]);
 
-  const computedTotalCOP = (() => {
-    const subtotalBruto = po.items.reduce(
-      (acc, it) => acc + Number((it as any).subtotalCOP || (it.unitPriceCOP || 0) * (it.orderedQty || it.qty || 0)),
-      0
-    );
-    const discountCOP = Number((po as any).discountAmount || 0);
-    const retentionCOP = Number((po as any).retentionAmount || 0);
-    const hasIvaFlag = (po as any).hasIva !== false;
-    const ivaRateVal = Number((po as any).ivaRate ?? 19);
-    const discountFactor = subtotalBruto > 0 ? Math.max(0, subtotalBruto - discountCOP) / subtotalBruto : 1;
-    const ivaCOP = Math.round(po.items.reduce((acc, it) => {
-      const lineSub = Number((it as any).subtotalCOP || (it.unitPriceCOP || 0) * (it.orderedQty || it.qty || 0));
-      const rate = (it as any).ivaRate !== undefined ? Number((it as any).ivaRate) : hasIvaFlag ? ivaRateVal : 0;
-      return acc + (lineSub * discountFactor * rate) / 100;
-    }, 0));
-    return Math.round(subtotalBruto - discountCOP + ivaCOP - retentionCOP);
-  })();
+  const computedTotalCOP = calculatePurchaseOrderTotals(po).netTotal;
   const [tracking, setTracking] = useState<string>(po.trackingNumber || '');
   const [certNumber, setCertNumber] = useState<string>(po.qualityCertificateNumber || '');
   const [certUrl, setCertUrl] = useState<string>(po.qualityCertificateUrl || '');

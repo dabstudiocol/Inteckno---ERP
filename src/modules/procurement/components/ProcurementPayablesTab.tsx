@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { calculatePurchaseOrderTotals } from '../utils/poTotals';
 import {
   DollarSign,
   AlertTriangle,
@@ -98,11 +99,7 @@ export const ProcurementPayablesTab: React.FC<Props> = ({
 
   const handleOpenPaymentModal = (po: PurchaseOrder) => {
     setPayingPo(po);
-    const subtotalBruto = (po.items || []).reduce((acc: number, it: any) => acc + Number(it.orderedQty ?? it.qty ?? 0) * Number(it.unitPriceCOP ?? it.unitPrice ?? 0), 0) || (po as any).subtotalCOP || (po.totalAmountCOP || 0);
-    const discountCOP = Number((po as any).discountAmount ?? (po as any).discountCOP ?? 0);
-    const baseGravable = Math.max(0, subtotalBruto - discountCOP);
-    const ivaCOP = Number((po as any).ivaAmount ?? (po as any).ivaCOP ?? Math.round(baseGravable * 0.19));
-    const invoicedTotal = Math.round(baseGravable + ivaCOP);
+    const { baseGravable, invoicedTotal, retentionCOP: poRetTotal } = calculatePurchaseOrderTotals(po);
     const advancePaidCOP = Number((po as any).advancePaidCOP || 0);
     const balance = Math.max(0, invoicedTotal - (po.paidAmountCOP || 0) - advancePaidCOP);
     setPaymentAmountInput(balance);
@@ -112,7 +109,6 @@ export const ProcurementPayablesTab: React.FC<Props> = ({
     setReferenceNumberInput('');
     setSupplierInvoiceInput(po.fiscalInvoiceNumber || (po as any).invoiceNumber || '');
 
-    const poRetTotal = Number((po as any).retentionAmount ?? (po as any).retentionCOP ?? 0);
     const vendorRut = buildVendorRutFromPartner(po, partners);
     const taxCalc = calculateColombianTaxesAndWithholdings(
       baseGravable,

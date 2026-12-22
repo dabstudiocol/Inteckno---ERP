@@ -3,6 +3,7 @@ import { CreatableSelect } from '../../../components/common/CreatableSelect';
 import { ChevronDown, ChevronUp, History, AlertTriangle } from 'lucide-react';
 import { AttachmentPicker } from '../../../components/common/AttachmentPicker';
 import { formatCOP } from '../../../core/services/trmService';
+import { calculatePurchaseOrderTotals } from '../utils/poTotals';
 import { verificarCumplimientoTercero } from '../../../core/services/complianceGateService';
 import { subscribeGranularCollection } from '../../../core/services/bloqueB2Repositories';
 import { COLECCIONES_V3 } from '../../../core/services/spanishSchemaV3';
@@ -159,11 +160,7 @@ export const PayablesRegisterPaymentModal: React.FC<Props> = ({
 
         <form onSubmit={handleComplianceSubmit} className="space-y-3.5 text-xs">
           {(() => {
-            const subtotalBruto = (payingPo.items || []).reduce((acc: number, it: any) => acc + Number(it.orderedQty ?? it.qty ?? 0) * Number(it.unitPriceCOP ?? it.unitPrice ?? 0), 0) || (payingPo as any).subtotalCOP || (payingPo.totalAmountCOP || 0);
-            const discountCOP = Number((payingPo as any).discountAmount ?? (payingPo as any).discountCOP ?? 0);
-            const baseGravable = Math.max(0, subtotalBruto - discountCOP);
-            const ivaCOP = Number((payingPo as any).ivaAmount ?? (payingPo as any).ivaCOP ?? Math.round(baseGravable * 0.19));
-            const invoicedTotal = Math.round(baseGravable + ivaCOP);
+            const { subtotalBruto, discountCOP, ivaCOP, invoicedTotal } = calculatePurchaseOrderTotals(payingPo);
             const totalRet = (reteFuenteInput || 0) + (reteIcaInput || 0) + (reteIvaInput || 0);
             const paidSoFar = payingPo.paidAmountCOP || 0;
             const advancePaidCOP = Number((payingPo as any).advancePaidCOP || 0);
