@@ -213,6 +213,9 @@ export const RegisterPurchaseOrderModal: React.FC<Props> = ({
     if (!editingPo && selectedSupplier) {
       if (selectedSupplier.paymentTerms) setPaymentTermType(selectedSupplier.paymentTerms);
       if ((selectedSupplier as any).incoterm) setIncoterm((selectedSupplier as any).incoterm);
+      const defaultRetRate = Number((selectedSupplier as any).reteFuentePercent ?? (selectedSupplier as any).retentionRate ?? 2.5);
+      setRetentionMode('percent');
+      setRetentionAmount(defaultRetRate);
       const contactStr = [selectedSupplier.email, selectedSupplier.phone].filter(Boolean).join(' · ');
       if (contactStr) setSupplierContact(contactStr);
     }

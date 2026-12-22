@@ -138,11 +138,12 @@ export const PayablesRegisterPaymentModal: React.FC<Props> = ({
               ) as any;
               const bankLabel = supplierPartner?.bankName || supplierPartner?.bank;
               const acctNum = supplierPartner?.bankAccount || supplierPartner?.accountNumber;
-              const acctType = supplierPartner?.bankAccountType || supplierPartner?.accountType || '';
+              const acctType = supplierPartner?.bankAccountType || supplierPartner?.accountType || 'Ahorros/Cte';
               const nit = supplierPartner?.taxId || supplierPartner?.nit || (payingPo as any).supplierTaxId || '';
+              const dv = supplierPartner?.dv || supplierPartner?.taxIdDv || '';
               return (
                 <p className="text-[10px] text-emerald-300/90 mt-0.5">
-                  Cuenta Destino: {bankLabel ? `${bankLabel} ${acctType} ${acctNum || ''}`.trim() : 'Sin cuenta bancaria registrada en ficha del proveedor'}{nit ? ` • NIT ${nit}` : ''}
+                  Cuenta Destino: {bankLabel ? `${bankLabel} (${acctType}) ${acctNum || ''}`.trim() : 'Sin cuenta bancaria registrada en ficha del proveedor'}{nit ? ` • NIT ${nit}${dv ? `-${dv}` : ''}` : ''}
                 </p>
               );
             })()}
