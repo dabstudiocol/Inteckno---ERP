@@ -1804,7 +1804,7 @@ export const UserManagementModule: React.FC = () => {
                   const activePositions = (jobPositions || []).filter((jp: any) => !jp.isDeleted && jp.isActive !== false);
                   const rbacTabs = activePositions.length > 0
                     ? activePositions.map((jp: any) => ({
-                        role: ((jp.roleKey || jp.rbacRole || 'admin_sistemas') as UserRole),
+                        role: ((jp.roleKey || jp.rbacRole || jp.id) as UserRole),
                         label: jp.title || jp.name || jp.id,
                         key: jp.id,
                       }))
@@ -1856,7 +1856,7 @@ export const UserManagementModule: React.FC = () => {
                     </div>
 
                     <div className="flex items-center gap-2 text-xs">
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-900">
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-600 text-white border border-purple-400/50">
                         {adminCount} Total
                       </span>
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-900">
