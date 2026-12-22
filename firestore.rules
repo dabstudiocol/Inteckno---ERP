@@ -1287,7 +1287,23 @@ service cloud.firestore {
     }
     match /usuarios/{uid} {
       allow read: if isHR() || isAdmin() || isSelfErpUser(uid) || (hasAuthEmail() && resource.data.get('correo', resource.data.get('email', '')) == request.auth.token.email);
-      allow create, update: if isAdmin() || (isAuthenticated() && uid == request.auth.uid);
+      allow create: if isAdmin() || (
+        isAuthenticated() && uid == request.auth.uid
+        && hasAuthEmail()
+        && request.resource.data.get('correo', '') == request.auth.token.email
+        && (
+          !('rol' in request.resource.data)
+          || request.resource.data.rol == ''
+          || (
+            exists(/databases/$(database)/documents/roles_por_correo/$(request.auth.token.email.lower()))
+            && request.resource.data.rol == get(/databases/$(database)/documents/roles_por_correo/$(request.auth.token.email.lower())).data.get('rol', '')
+          )
+        )
+      );
+      allow update: if isAdmin() || (
+        isAuthenticated() && uid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nombre','telefono','fotoUrl','avatar','cargo','ciudad','direccion','ultimaConexion','updatedAt'])
+      );
       allow delete: if isAdmin();
     }
     match /roles_por_correo/{correo} {
