@@ -108,21 +108,6 @@ export async function syncUserToCloud(user: User): Promise<boolean> {
 
     const cleanPayload = stripUndefinedDeep(payload);
     await setDoc(userRef, cleanPayload, { merge: true });
-    // Sincronizar proyección pública sin PII (user_directory) para selectores de personal
-    await setDoc(
-      doc(db, 'user_directory', user.id),
-      {
-        id: user.id,
-        name: payload.name,
-        role: payload.role,
-        roleLabel: payload.roleLabel || '',
-        department: payload.department || '',
-        avatarColor: payload.avatarColor || '#00668F',
-        isActive: payload.isActive,
-        updatedAt: new Date().toISOString(),
-      },
-      { merge: true }
-    );
     // Sincronizar índice de rol por email para validación Zero-Trust en Firestore Rules
     if (payload.email && payload.role) {
       await syncUserRoleIndexToCloud(payload.email, payload.role, user.id, user.isActive !== false);
@@ -433,21 +418,21 @@ export async function deleteUserFromCloud(userId: string, email?: string): Promi
   if (!db || !userId) return false;
 
   try {
-    const userRef = doc(db, 'users', userId);
+    const userRef = doc(db, COLECCIONES_V3.usuarios, userId);
     await setDoc(userRef, { isDeleted: true, isActive: false, accountStatus: 'desactivada' }, { merge: true }).catch((err) => reportSyncError('firestoreSyncService', err));
     await deleteDoc(userRef).catch((err) => reportSyncError('firestoreSyncService', err));
 
     if (email) {
       const cleanEmail = email.toLowerCase().trim();
-      await deleteDoc(doc(db, 'user_roles_by_email', cleanEmail)).catch((err) => reportSyncError('firestoreSyncService', err));
-      const usersCol = collection(db, 'users');
+      await deleteDoc(doc(db, COLECCIONES_V3.rolesPorCorreo, cleanEmail)).catch((err) => reportSyncError('firestoreSyncService', err));
+      const usersCol = collection(db, COLECCIONES_V3.usuarios);
       const snap = await getDocs(usersCol);
       const deletions: Promise<any>[] = [];
       snap.forEach((d) => {
         const data = d.data() as any;
-        if (d.id === userId || (data?.email && String(data.email).toLowerCase().trim() === cleanEmail)) {
-          markEntityAsDeletedPermanent([d.id, data?.email]);
-          deletions.push(deleteDoc(doc(db, 'users', d.id)).catch((err) => reportSyncError('firestoreSyncService', err)));
+        if (d.id === userId || (data?.email && String(data.email).toLowerCase().trim() === cleanEmail) || (data?.correo && String(data.correo).toLowerCase().trim() === cleanEmail)) {
+          markEntityAsDeletedPermanent([d.id, data?.email || data?.correo]);
+          deletions.push(deleteDoc(doc(db, COLECCIONES_V3.usuarios, d.id)).catch((err) => reportSyncError('firestoreSyncService', err)));
         }
       });
       await Promise.all(deletions);

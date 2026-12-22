@@ -2261,14 +2261,18 @@ export const UserManagementModule: React.FC = () => {
                         ref={wizardPhotoInputRef}
                         accept="image/*"
                         className="hidden"
-                        onChange={(e) => {
+                        onChange={async (e) => {
                           const file = e.target.files?.[0];
-                          if (file) {
-                            const reader = new FileReader();
-                            reader.onload = (ev) => {
-                              setNewUserData({ ...newUserData, photoUrl: ev.target?.result as string });
-                            };
-                            reader.readAsDataURL(file);
+                          e.target.value = '';
+                          if (!file) return;
+                          try {
+                            const { uploadInventoryDocument } = await import('../../core/services/bloqueB2Repositories');
+                            const res = await uploadInventoryDocument('usuarios/fotos', file);
+                            if (res?.urlArchivo) {
+                              setNewUserData({ ...newUserData, photoUrl: res.urlArchivo });
+                            }
+                          } catch (err: any) {
+                            notify('urgent', 'Error al subir foto', err?.message || 'No se pudo subir la foto a Storage.');
                           }
                         }}
                       />
