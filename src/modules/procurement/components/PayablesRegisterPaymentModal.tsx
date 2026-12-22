@@ -156,22 +156,43 @@ export const PayablesRegisterPaymentModal: React.FC<Props> = ({
         </div>
 
         <form onSubmit={handleComplianceSubmit} className="space-y-3.5 text-xs">
-          <div className="grid grid-cols-3 gap-2 p-3 bg-[#161920] rounded-xl  ">
-            <div>
-              <span className="block text-[10px] font-bold text-[#94A3B8] uppercase">Valor Total OC</span>
-              <span className="font-mono font-bold text-[#F8FAFC]">{formatCOP(payingPo.totalAmountCOP || 0)}</span>
-            </div>
-            <div>
-              <span className="block text-[10px] font-bold text-[#94A3B8] uppercase">Ya Pagado</span>
-              <span className="font-mono font-semibold text-emerald-700">{formatCOP(payingPo.paidAmountCOP || 0)}</span>
-            </div>
-            <div>
-              <span className="block text-[10px] font-bold text-[#94A3B8] uppercase">Saldo por Liquidar</span>
-              <span className="font-mono font-bold text-rose-600">
-                {formatCOP(Math.max(0, (payingPo.totalAmountCOP || 0) - (payingPo.paidAmountCOP || 0)))}
-              </span>
-            </div>
-          </div>
+          {(() => {
+            const subtotalBruto = (payingPo.items || []).reduce((acc: number, it: any) => acc + Number(it.orderedQty ?? it.qty ?? 0) * Number(it.unitPriceCOP ?? it.unitPrice ?? 0), 0) || (payingPo as any).subtotalCOP || (payingPo.totalAmountCOP || 0);
+            const discountCOP = Number((payingPo as any).discountAmount ?? (payingPo as any).discountCOP ?? 0);
+            const ivaCOP = Number((payingPo as any).ivaAmount ?? (payingPo as any).ivaCOP ?? (payingPo.items || []).reduce((acc: number, it: any) => acc + Math.round(Number(it.orderedQty ?? it.qty ?? 0) * Number(it.unitPriceCOP ?? it.unitPrice ?? 0) * (Number(it.ivaPercent ?? 19) / 100)), 0));
+            const invoicedTotal = Math.round(subtotalBruto - discountCOP + ivaCOP);
+            const totalRet = (reteFuenteInput || 0) + (reteIcaInput || 0) + (reteIvaInput || 0);
+            const paidSoFar = payingPo.paidAmountCOP || 0;
+            const netRemaining = Math.max(0, invoicedTotal - paidSoFar - totalRet);
+            return (
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 p-3 bg-[#161920] rounded-xl">
+                <div>
+                  <span className="block text-[10px] font-bold text-[#94A3B8] uppercase">Subtotal Bruto</span>
+                  <span className="font-mono font-bold text-[#F8FAFC]">{formatCOP(subtotalBruto)}</span>
+                </div>
+                <div>
+                  <span className="block text-[10px] font-bold text-[#94A3B8] uppercase">(-) Descuentos</span>
+                  <span className="font-mono font-semibold text-amber-300">-{formatCOP(discountCOP)}</span>
+                </div>
+                <div>
+                  <span className="block text-[10px] font-bold text-[#94A3B8] uppercase">(+) IVA</span>
+                  <span className="font-mono font-semibold text-sky-300">{formatCOP(ivaCOP)}</span>
+                </div>
+                <div>
+                  <span className="block text-[10px] font-bold text-[#94A3B8] uppercase">= Valor Facturado</span>
+                  <span className="font-mono font-bold text-white">{formatCOP(invoicedTotal)}</span>
+                </div>
+                <div>
+                  <span className="block text-[10px] font-bold text-[#94A3B8] uppercase">(-) Retenciones / Pagado</span>
+                  <span className="font-mono font-semibold text-rose-300">-{formatCOP(totalRet)} / {formatCOP(paidSoFar)}</span>
+                </div>
+                <div>
+                  <span className="block text-[10px] font-bold text-[#94A3B8] uppercase">Saldo Neto por Girar</span>
+                  <span className="font-mono font-black text-emerald-400">{formatCOP(netRemaining)}</span>
+                </div>
+              </div>
+            );
+          })()}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
