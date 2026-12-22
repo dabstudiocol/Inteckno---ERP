@@ -183,8 +183,8 @@ export const PoDetailReceiptsTab: React.FC<Props> = ({
                 <td className="p-2.5 text-slate-500">{ea.date}</td>
                 <td className="p-2.5 text-right font-bold text-emerald-700">+{ea.qty} und</td>
                 <td className="p-2.5 text-center">
-                  {ea.supportUrl ? (
-                    <a href={ea.supportUrl} target="_blank" rel="noreferrer" className="text-[#00668F] underline font-bold inline-flex items-center gap-1">
+                  {(ea.supportUrl || (ea as any).attachmentDataUrl) ? (
+                    <a href={ea.supportUrl || (ea as any).attachmentDataUrl} target="_blank" rel="noopener noreferrer" className="text-[#00668F] underline font-bold inline-flex items-center gap-1">
                       <ExternalLink size={12} /> Ver Soporte
                     </a>
                   ) : (
