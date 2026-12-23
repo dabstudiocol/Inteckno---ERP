@@ -150,9 +150,11 @@ export const Sprint26EdmsEtoPanel: React.FC<{ projectId?: string }> = ({ project
                     title: dTitle.trim() || dCode.trim(),
                     version: dVersion.trim() || 'Rev. 0',
                     revision: dRev,
+                    status: dRev,
                     ...(attachmentUrl ? { attachmentUrl } : {}),
-                    docScope: 'engineering_eto',
+                    docScope: 'plano',
                     projectId: effectiveProjectId,
+                    projectCode: effectiveProjectId,
                   })
                 );
                 await saveGranularRecord('documents', docPayload, undefined, 'REGISTRAR_PLANO_EDMS');
@@ -171,7 +173,7 @@ export const Sprint26EdmsEtoPanel: React.FC<{ projectId?: string }> = ({ project
           </div>
 
           <div className="overflow-x-auto rounded-xl border border-slate-200">
-            <table className="w-full table-fixed text-xs text-left">
+            <table className="w-full min-w-[820px] table-fixed text-xs text-left">
               <thead className="bg-[#0B1E38] text-white text-[11px] uppercase">
                 <tr>
                   <th className="px-3 py-2 w-28">Código</th>
@@ -310,9 +312,11 @@ export const Sprint26EdmsEtoPanel: React.FC<{ projectId?: string }> = ({ project
                         title: subj,
                         sentDate: new Date().toISOString().slice(0, 10),
                         dueDate: dueEl?.value || '',
+                        status: 'abierto',
                         rfiStatus: 'Abierto',
                         docScope: 'rfi',
                         projectId: effectiveProjectId,
+                        projectCode: effectiveProjectId,
                       })
                     );
                     await saveGranularRecord('documents', rfiPayload, undefined, 'REGISTRAR_RFI_EDMS');
@@ -336,7 +340,7 @@ export const Sprint26EdmsEtoPanel: React.FC<{ projectId?: string }> = ({ project
               </div>
             )}
             <div className="overflow-x-auto rounded-xl border border-slate-200">
-              <table className="w-full table-fixed text-xs text-left">
+              <table className="w-full min-w-[820px] table-fixed text-xs text-left">
                 <thead className="bg-[#0B1E38] text-white text-[11px] uppercase">
                   <tr>
                     <th className="px-3 py-2 w-28">N° RFI</th>
