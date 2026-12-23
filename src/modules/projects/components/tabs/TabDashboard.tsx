@@ -462,10 +462,31 @@ export const TabDashboard: React.FC<TabDashboardProps> = ({
               .reduce((s: number, m: any) => s + Number(m.amountCOP || m.valueCOP || 0), 0);
             const billedPct = contractVal > 0 ? Math.round((billedAmount / contractVal) * 100) : 0;
             const pendingToBill = Math.max(0, contractVal - billedAmount);
+            const polObj = (project as any).policies || {};
+            const nowMs = Date.now();
+            const policyDays = Object.values(polObj)
+              .filter(Boolean)
+              .map((d: any) => Math.ceil((new Date(String(d)).getTime() - nowMs) / (1000 * 60 * 60 * 24)))
+              .filter((n) => !isNaN(n));
+            const minPolicyDays = policyDays.length > 0 ? Math.min(...policyDays) : null;
+            const policyStatusText =
+              minPolicyDays === null
+                ? 'Sin pólizas registradas'
+                : minPolicyDays <= 5
+                ? `Crítico (${minPolicyDays}d)`
+                : minPolicyDays <= 30
+                ? `Por vencer (${minPolicyDays}d)`
+                : `Vigentes (${minPolicyDays}d)`;
+            const policyColor =
+              minPolicyDays !== null && minPolicyDays <= 5
+                ? 'text-rose-500 font-bold'
+                : minPolicyDays !== null && minPolicyDays <= 30
+                ? 'text-amber-500 font-bold'
+                : 'text-emerald-600';
             return (
               <div className="pt-1.5 border-t border-slate-100 dark:border-slate-800 space-y-0.5 text-[10px] text-slate-500">
                 <div><strong className="text-slate-700 dark:text-slate-300">Compras:</strong> {activePosCount} OCs · {pendingSolpedsCount} SOLPEDs</div>
-                <div><strong className="text-slate-700 dark:text-slate-300">Calidad / SGI:</strong> Equipos END/MRT al día</div>
+                <div><strong className="text-slate-700 dark:text-slate-300">Pólizas:</strong> <span className={policyColor}>{policyStatusText}</span></div>
                 <div><strong className="text-slate-700 dark:text-slate-300">Facturación:</strong> {billedPct}% · Saldo {formatCOP(pendingToBill)}</div>
               </div>
             );
@@ -585,6 +606,18 @@ export const TabDashboard: React.FC<TabDashboardProps> = ({
                     </div>
                   </div>
                 ))}
+                {(() => {
+                  const advPct = Number(project.advancePaymentPercentage || 0);
+                  const retPct = Number(project.retentionGuaranteePercentage || 0);
+                  const advAmort = Math.round(billedCollected * (advPct / 100));
+                  const retGar = Math.round(billedCollected * (retPct / 100));
+                  return (
+                    <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-500">
+                      <span>Amort. Anticipo ({advPct}%): <strong className="text-slate-700 dark:text-slate-200 tabular-nums">{formatCOP(advAmort)}</strong></span>
+                      <span>Rete-garantía ({retPct}%): <strong className="text-slate-700 dark:text-slate-200 tabular-nums">{formatCOP(retGar)}</strong></span>
+                    </div>
+                  );
+                })()}
               </div>
             </div>
           </div>

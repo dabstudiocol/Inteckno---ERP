@@ -174,6 +174,12 @@ export const ProjectDynamicForm: React.FC<ProjectDynamicFormProps> = ({
   const [endDate, setEndDate] = useState(initialData?.endDate || '');
   const [budgetCOP, setBudgetCOP] = useState<number>(initialData?.budgetPV || 0);
   const [budgetAdjustmentReason, setBudgetAdjustmentReason] = useState('');
+  const [policies, setPolicies] = useState<{
+    cumplimiento?: string;
+    buenManejoAnticipo?: string;
+    salariosPrestaciones?: string;
+    estabilidadObra?: string;
+  }>((initialData as any)?.policies || {});
   const [customTechParams, setCustomTechParams] = useState<Array<{ key: string; value: string }>>(
     (initialData as any)?.customTechParams || []
   );
@@ -280,6 +286,7 @@ export const ProjectDynamicForm: React.FC<ProjectDynamicFormProps> = ({
       serviceId: selectedService,
       serviceCategory: selectedCategory,
       serviceType: selectedService,
+      ...(Object.keys(policies).length > 0 ? { policies } : {}),
       ...(Object.keys(technicalParameters).length > 0 ? { technicalParameters } : {}),
       lineOfBusiness: (
         selectedCategory.includes('CONSULTORIA') || selectedCategory.includes('HERRAMIENTAS')
@@ -461,6 +468,33 @@ export const ProjectDynamicForm: React.FC<ProjectDynamicFormProps> = ({
             />
           </div>
         )}
+
+        {/* Pólizas y Garantías Contractuales */}
+        <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-3">
+          <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+            Pólizas y Garantías Contractuales (Vencimientos)
+          </h4>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {[
+              { key: 'cumplimiento', label: 'Cumplimiento' },
+              { key: 'buenManejoAnticipo', label: 'Buen Manejo de Anticipo' },
+              { key: 'salariosPrestaciones', label: 'Salarios y Prestaciones' },
+              { key: 'estabilidadObra', label: 'Estabilidad de Obra' },
+            ].map((pol) => (
+              <div key={pol.key}>
+                <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                  {pol.label}
+                </label>
+                <input
+                  type="date"
+                  value={(policies as any)[pol.key] || ''}
+                  onChange={(e) => setPolicies((prev) => ({ ...prev, [pol.key]: e.target.value }))}
+                  className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                />
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
 
       {/* Información General y Contractual */}
@@ -701,6 +735,33 @@ export const ProjectDynamicForm: React.FC<ProjectDynamicFormProps> = ({
             />
           </div>
         )}
+
+        {/* Pólizas y Garantías Contractuales */}
+        <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-3">
+          <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+            Pólizas y Garantías Contractuales (Vencimientos)
+          </h4>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {[
+              { key: 'cumplimiento', label: 'Cumplimiento' },
+              { key: 'buenManejoAnticipo', label: 'Buen Manejo de Anticipo' },
+              { key: 'salariosPrestaciones', label: 'Salarios y Prestaciones' },
+              { key: 'estabilidadObra', label: 'Estabilidad de Obra' },
+            ].map((pol) => (
+              <div key={pol.key}>
+                <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                  {pol.label}
+                </label>
+                <input
+                  type="date"
+                  value={(policies as any)[pol.key] || ''}
+                  onChange={(e) => setPolicies((prev) => ({ ...prev, [pol.key]: e.target.value }))}
+                  className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                />
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
 
       {selectedService && (
