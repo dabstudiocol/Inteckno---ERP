@@ -13,6 +13,7 @@ interface ProjectsTableViewProps {
   getStatusBadge: (status: string) => { color: string; label?: string };
   onSelectProject: (projectId: string, initialTab?: string) => void;
   onUpdateProjectStatus: (projectId: string, status: Project['status']) => void;
+  onEditProject?: (project: Project) => void;
   onDeleteProject: (project: Project) => void;
 }
 
@@ -23,6 +24,7 @@ export const ProjectsTableView: React.FC<ProjectsTableViewProps> = ({
   requisitions = [],
   getStatusBadge,
   onSelectProject,
+  onEditProject,
   onDeleteProject,
 }) => {
   const now = new Date();
@@ -145,12 +147,27 @@ export const ProjectsTableView: React.FC<ProjectsTableViewProps> = ({
 
                   {/* 4. Cronograma y Plazo */}
                   <td className="py-3 px-3 align-top text-[11px] leading-tight">
-                    <div className="text-slate-400">
-                      Ini: <span className="font-mono font-bold text-white">{proj.startDate || '—'}</span>
-                    </div>
-                    <div className="text-slate-400 mt-0.5">
-                      Fin: <span className="font-mono font-bold text-white">{proj.endDate || '—'}</span>
-                    </div>
+                    {!proj.startDate && !proj.endDate && onEditProject ? (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onEditProject(proj);
+                        }}
+                        className="px-2 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 text-[10px] font-bold cursor-pointer transition-colors"
+                      >
+                        + Definir fechas
+                      </button>
+                    ) : (
+                      <>
+                        <div className="text-slate-400">
+                          Ini: <span className="font-mono font-bold text-white">{proj.startDate || '—'}</span>
+                        </div>
+                        <div className="text-slate-400 mt-0.5">
+                          Fin: <span className="font-mono font-bold text-white">{proj.endDate || '—'}</span>
+                        </div>
+                      </>
+                    )}
                     {daysRemaining !== null && proj.status !== 'completed' && proj.status !== 'cancelled' && (
                       <div
                         className={`mt-1 inline-block px-1.5 py-0.5 rounded text-[10px] font-bold ${
@@ -201,13 +218,27 @@ export const ProjectsTableView: React.FC<ProjectsTableViewProps> = ({
                       <div>
                         <div className="flex justify-between text-[10px] mb-0.5">
                           <span className="text-slate-300">Presup.</span>
-                          <span className={`font-mono font-bold ${budgetConsumedPct > 95 ? 'text-rose-400' : 'text-emerald-400'}`}>
+                          <span
+                            className={`font-mono font-bold ${
+                              budgetConsumedPct > 95
+                                ? 'text-rose-400'
+                                : budgetConsumedPct - physicalProgress > 15
+                                ? 'text-amber-400'
+                                : 'text-emerald-400'
+                            }`}
+                          >
                             {budgetConsumedPct}%
                           </span>
                         </div>
                         <div className="w-full bg-slate-700 rounded-full h-1.5 overflow-hidden">
                           <div
-                            className={`h-1.5 rounded-full transition-all ${budgetConsumedPct > 95 ? 'bg-rose-500' : 'bg-emerald-500'}`}
+                            className={`h-1.5 rounded-full transition-all ${
+                              budgetConsumedPct > 95
+                                ? 'bg-rose-500'
+                                : budgetConsumedPct - physicalProgress > 15
+                                ? 'bg-amber-500'
+                                : 'bg-emerald-500'
+                            }`}
                             style={{ width: `${Math.min(100, Math.max(budgetConsumedPct, budgetConsumedPct > 0 ? 5 : 0))}%` }}
                           />
                         </div>

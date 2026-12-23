@@ -459,7 +459,7 @@ export const ProjectsModule: React.FC<ProjectsModuleProps> = ({ initialView }) =
                 Gestión de Proyectos STC
               </h1>
               <p className="text-xs text-slate-500">
-                Ingeniería Mecánica • Tuberías, Tanques API 650, Estructuras y Montaje
+                Sistemas de Transporte por Cable (STC) • Ensayos No Destructivos (END / MRT)
               </p>
             </div>
           </div>
@@ -626,7 +626,12 @@ export const ProjectsModule: React.FC<ProjectsModuleProps> = ({ initialView }) =
           const executedCost = Number(proj.actualCostAC || (proj as any).executedCostCOP || 0);
           const totalCost = Math.max(executedCost, committedCost);
           const marginPct = contractVal > 0 ? ((contractVal - totalCost) / contractVal) * 100 : 0;
-          const isOverBudget = contractVal > 0 ? totalCost > contractVal : false;
+          const physicalProgressPct =
+            proj.budgetPV > 0
+              ? Math.round(((proj.earnedValueEV || 0) / proj.budgetPV) * 100)
+              : Number((proj as any).progressPercent || 0);
+          const budgetConsumedPct = contractVal > 0 ? Math.round((totalCost / contractVal) * 100) : 0;
+          const isOverBudget = contractVal > 0 ? (totalCost > contractVal || budgetConsumedPct - physicalProgressPct > 15) : false;
           const pendingToBill = milestones
             .filter((m: any) => !m.isDeleted && m.projectId === proj.id && (m.status === 'approved' || m.status === 'pending_billing'))
             .reduce((s: number, m: any) => s + Number(m.amountCOP || m.valueCOP || 0), 0);
@@ -641,7 +646,9 @@ export const ProjectsModule: React.FC<ProjectsModuleProps> = ({ initialView }) =
           return { contractVal, totalCost, marginPct, isOverBudget, pendingToBill, isExpiring };
         };
 
-        const activeProjs = filteredProjects.filter((p) => p.status === 'active' || p.status === 'in_adjustments');
+        const activeProjs = filteredProjects.filter(
+          (p) => !['completed', 'cancelled', 'closed', 'archived', 'Finalizado', 'Cancelado', 'Cerrado', 'Archivado'].includes(String(p.status || ''))
+        );
         const activePortfolioCOP = activeProjs.reduce((s, p) => s + getMetrics(p).contractVal, 0);
         const activePortfolioUSD = currentTrm > 0 ? activePortfolioCOP / currentTrm : 0;
         const avgMarginPct = activeProjs.length > 0
@@ -668,7 +675,7 @@ export const ProjectsModule: React.FC<ProjectsModuleProps> = ({ initialView }) =
                 <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Cartera Activa</p>
                 <p className="text-xl font-black text-white mt-1 tabular-nums">{formatCOP(activePortfolioCOP)}</p>
                 <p className="text-[11px] text-sky-400 font-semibold mt-0.5 tabular-nums">
-                  ≈ USD {activePortfolioUSD.toLocaleString('es-CO', { maximumFractionDigits: 0 })} (TRM {formatCOP(currentTrm)})
+                  ≈ USD {activePortfolioUSD.toLocaleString('es-CO', { maximumFractionDigits: 0 })} (TRM $ {currentTrm.toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})
                 </p>
               </div>
               <div className="bg-[#181B22] border border-slate-800 rounded-2xl p-4">
@@ -746,6 +753,7 @@ export const ProjectsModule: React.FC<ProjectsModuleProps> = ({ initialView }) =
                   handleSelectProject(projectId, initialTab as InternalTab | undefined);
                 }}
                 onUpdateProjectStatus={(projectId, status) => updateProject(projectId, { status })}
+                onEditProject={(proj) => setEditingProject(proj)}
                 onDeleteProject={(proj) => setProjectToDelete(proj)}
               />
             ) : viewMode === 'kanban' ? (
