@@ -1916,44 +1916,46 @@ export const UserManagementModule: React.FC = () => {
                       return (
                         <div
                           key={mod.id}
-                          className={`p-3 rounded-xl border transition-all flex items-center justify-between gap-2 ${
+                          className={`p-3 rounded-xl border transition-all flex flex-col justify-between gap-2 ${
                             level === 'none'
                               ? 'bg-slate-50/50 border-slate-200/60 opacity-60'
                               : 'bg-white border-slate-200 shadow-2xs hover:border-slate-300'
                           }`}
                         >
-                          <div className="min-w-0">
-                            <span className="text-xs font-bold text-gray-900 block truncate">
-                              {mod.label}
-                            </span>
-                            <span className="text-[10px] text-gray-400 block truncate">
-                              Área: {mod.areaName}
-                            </span>
-                          </div>
+                          <div className="flex items-center justify-between gap-2 w-full">
+                            <div className="min-w-0 flex-1">
+                              <span className="text-xs font-bold text-gray-900 block truncate">
+                                {mod.label}
+                              </span>
+                              <span className="text-[10px] text-gray-400 block truncate">
+                                Área: {mod.areaName}
+                              </span>
+                            </div>
 
-                          <button
-                            type="button"
-                            disabled={!isFullAdmin}
-                            onClick={() => handleUpdatePermissionLevel(selectedRbacRole, mod.id, nextMap[level])}
-                            title={isFullAdmin ? "Clic para alternar nivel de permiso" : "Solo Administrador TI puede cambiar permisos"}
-                            className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all shrink-0 cursor-pointer disabled:cursor-default ${
-                              level === 'admin'
-                                ? 'bg-purple-600 text-white border border-purple-400/50'
+                            <button
+                              type="button"
+                              disabled={!isFullAdmin}
+                              onClick={() => handleUpdatePermissionLevel(selectedRbacRole, mod.id, nextMap[level])}
+                              title={isFullAdmin ? "Clic para alternar nivel de permiso" : "Solo Administrador TI puede cambiar permisos"}
+                              className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all shrink-0 cursor-pointer disabled:cursor-default ${
+                                level === 'admin'
+                                  ? 'bg-purple-600 text-white border border-purple-400/50'
+                                  : level === 'write'
+                                  ? 'bg-emerald-100 text-emerald-900'
+                                  : level === 'read'
+                                  ? 'bg-sky-100 text-sky-900'
+                                  : 'bg-slate-200 text-slate-500'
+                              }`}
+                            >
+                              {level === 'admin'
+                                ? 'Control Total'
                                 : level === 'write'
-                                ? 'bg-emerald-100 text-emerald-900'
+                                ? 'Lectura / Edición'
                                 : level === 'read'
-                                ? 'bg-sky-100 text-sky-900'
-                                : 'bg-slate-200 text-slate-500'
-                            }`}
-                          >
-                            {level === 'admin'
-                              ? 'Control Total'
-                              : level === 'write'
-                              ? 'Lectura / Edición'
-                              : level === 'read'
-                              ? 'Solo Consulta'
-                              : 'Bloqueado'}
-                          </button>
+                                ? 'Solo Consulta'
+                                : 'Bloqueado'}
+                            </button>
+                          </div>
                         {level !== 'none' && MODULE_SUB_PERMISSIONS[mod.id] && (
                           <details className="mt-2 pt-2 border-t border-slate-200/70 text-[11px] w-full">
                             <summary className="cursor-pointer font-bold text-[#00668F] select-none">
