@@ -73,6 +73,7 @@ export const UniversalModuleConfigModal: React.FC<UniversalModuleConfigModalProp
   const [paramModalService, setParamModalService] = useState<string | null>(null);
   const [paramLabel, setParamLabel] = useState('');
   const [paramType, setParamType] = useState<'text' | 'number' | 'select' | 'date'>('text');
+  const [paramUnit, setParamUnit] = useState('');
   const [paramOptions, setParamOptions] = useState('');
   const [paramRequired, setParamRequired] = useState(false);
 
@@ -712,9 +713,32 @@ export const UniversalModuleConfigModal: React.FC<UniversalModuleConfigModalProp
             </div>
             <div className="space-y-1 max-h-40 overflow-y-auto">
               {(projectCatalog.flatMap((c) => c.servicios).find((s) => s.nombre.toLowerCase() === paramModalService.toLowerCase())?.camposTecnicos || []).map((f) => (
-                <div key={f.id} className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-50 text-xs">
-                  <span className="font-semibold text-slate-800">{f.etiqueta} ({f.tipo})</span>
-                  <span className="text-[10px] text-slate-500">{f.requerido ? 'Obligatorio' : 'Opcional'}</span>
+                <div key={f.id} className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-50 text-xs gap-2">
+                  <span className="font-semibold text-slate-800 truncate">
+                    {f.etiqueta} {f.unidad ? `(${f.unidad})` : ''} · {f.tipo}
+                  </span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="text-[10px] text-slate-500">{f.requerido ? 'Obligatorio' : 'Opcional'}</span>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const next = projectCatalog.map((c) => ({
+                          ...c,
+                          servicios: c.servicios.map((s) =>
+                            s.nombre.toLowerCase() === paramModalService.toLowerCase()
+                              ? { ...s, camposTecnicos: (s.camposTecnicos || []).filter((p) => p.id !== f.id) }
+                              : s
+                          ),
+                        }));
+                        setProjectCatalog(next);
+                        await saveProjectServiceCatalog(next);
+                      }}
+                      title="Eliminar parámetro"
+                      className="text-rose-500 hover:text-rose-700 cursor-pointer"
+                    >
+                      <Trash2 size={12} />
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -734,20 +758,27 @@ export const UniversalModuleConfigModal: React.FC<UniversalModuleConfigModalProp
                 >
                   <option value="text">Texto</option>
                   <option value="number">Número</option>
-                  <option value="select">Selector</option>
+                  <option value="select">Lista / Select</option>
                   <option value="date">Fecha</option>
                 </select>
-                <label className="flex items-center gap-2 text-xs text-slate-700 px-2">
-                  <input type="checkbox" checked={paramRequired} onChange={(e) => setParamRequired(e.target.checked)} />
-                  <span>Obligatorio</span>
-                </label>
+                <input
+                  type="text"
+                  value={paramUnit}
+                  onChange={(e) => setParamUnit(e.target.value)}
+                  placeholder="Unidad (ej. mm, m, kN)"
+                  className="px-3 py-2 text-xs rounded-xl border border-slate-200"
+                />
               </div>
+              <label className="flex items-center gap-2 text-xs text-slate-700 px-1">
+                <input type="checkbox" checked={paramRequired} onChange={(e) => setParamRequired(e.target.checked)} />
+                <span>Obligatorio</span>
+              </label>
               {paramType === 'select' && (
                 <input
                   type="text"
                   value={paramOptions}
                   onChange={(e) => setParamOptions(e.target.value)}
-                  placeholder="Opciones separadas por coma"
+                  placeholder="Opciones separadas por coma (ej. EN 12927, ISO 4309)"
                   className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200"
                 />
               )}
@@ -764,6 +795,7 @@ export const UniversalModuleConfigModal: React.FC<UniversalModuleConfigModalProp
                       id: `param_${Date.now()}`,
                       etiqueta: label,
                       tipo: paramType,
+                      ...(paramUnit.trim() ? { unidad: paramUnit.trim() } : {}),
                       ...(paramType === 'select' ? { opciones: paramOptions.split(',').map((o) => o.trim()).filter(Boolean) } : {}),
                       requerido: paramRequired,
                     };
@@ -778,6 +810,7 @@ export const UniversalModuleConfigModal: React.FC<UniversalModuleConfigModalProp
                     setProjectCatalog(next);
                     await saveProjectServiceCatalog(next);
                     setParamLabel('');
+                    setParamUnit('');
                     setParamOptions('');
                   }}
                   className="px-3 py-1.5 rounded-lg bg-[#00668F] text-white text-xs font-bold cursor-pointer"
