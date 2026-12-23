@@ -552,7 +552,7 @@ export const UniversalModuleConfigModal: React.FC<UniversalModuleConfigModalProp
                         </div>
 
                         {isCatOpen && (
-                          <div className="p-2.5 ml-8 space-y-2 border-t border-slate-100">
+                          <div className="pl-6 ml-4 border-l-2 border-blue-500/40 space-y-2 mt-2 pb-2 pr-2">
                             {addingSrvForCat === cat.id && (
                               <div className="flex items-center gap-2 p-2 rounded-lg bg-sky-50 border border-sky-200">
                                 <input
@@ -621,7 +621,7 @@ export const UniversalModuleConfigModal: React.FC<UniversalModuleConfigModalProp
                                   </div>
 
                                   {isSrvOpen && (
-                                    <div className="px-3 py-2 ml-8 bg-slate-50 border-t border-slate-100 space-y-1">
+                                    <div className="pl-6 ml-4 border-l-2 border-emerald-500/40 space-y-2 mt-2 pb-2 pr-2">
                                       {srv.camposTecnicos.length === 0 ? (
                                         <p className="text-[11px] text-slate-400">Sin parámetros técnicos.</p>
                                       ) : (
