@@ -20,6 +20,8 @@ import {
   Key,
   ShieldCheck,
   AlertCircle,
+  ChevronRight,
+  ChevronDown,
 } from 'lucide-react';
 import {
   getModuleCatalogs,
@@ -76,6 +78,10 @@ export const UniversalModuleConfigModal: React.FC<UniversalModuleConfigModalProp
   const [paramUnit, setParamUnit] = useState('');
   const [paramOptions, setParamOptions] = useState('');
   const [paramRequired, setParamRequired] = useState(false);
+  const [expandedCatIds, setExpandedCatIds] = useState<Record<string, boolean>>({});
+  const [expandedSrvIds, setExpandedSrvIds] = useState<Record<string, boolean>>({});
+  const [addingSrvForCat, setAddingSrvForCat] = useState<string | null>(null);
+  const [inlineSrvName, setInlineSrvName] = useState('');
 
   useEffect(() => {
     if (isOpen && moduleId === 'proyectos') {
@@ -510,7 +516,149 @@ export const UniversalModuleConfigModal: React.FC<UniversalModuleConfigModalProp
               </div>
 
               {/* LISTA DE OPCIONES */}
-              <div className="space-y-1.5 max-h-72 overflow-y-auto pr-1 scrollbar-thin">
+              {moduleId === 'proyectos' && activeCatalogKey === 'businessLines' ? (
+                <div className="space-y-2 max-h-80 overflow-y-auto pr-1 scrollbar-thin">
+                  {projectCatalog.map((cat) => {
+                    const isCatOpen = Boolean(expandedCatIds[cat.id]);
+                    return (
+                      <div key={cat.id} className="rounded-xl border border-slate-200 bg-slate-50/70 overflow-hidden">
+                        <div className="px-3 py-2.5 flex items-center justify-between gap-2 bg-white">
+                          <button
+                            type="button"
+                            onClick={() => setExpandedCatIds((p) => ({ ...p, [cat.id]: !p[cat.id] }))}
+                            className="flex items-center gap-2 text-xs font-extrabold text-slate-800 cursor-pointer text-left min-w-0 flex-1"
+                          >
+                            {isCatOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                            <span className="truncate">{cat.nombre}</span>
+                            <span className="text-[10px] font-mono text-slate-400">({cat.servicios.length})</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setExpandedCatIds((p) => ({ ...p, [cat.id]: true }));
+                              setAddingSrvForCat(cat.id);
+                              setInlineSrvName('');
+                            }}
+                            className="px-2 py-1 rounded-lg bg-[#00668F]/10 hover:bg-[#00668F]/20 text-[#00668F] text-[10px] font-bold cursor-pointer shrink-0"
+                          >
+                            + Añadir Servicio
+                          </button>
+                        </div>
+
+                        {isCatOpen && (
+                          <div className="p-2.5 pl-6 space-y-2 border-t border-slate-100">
+                            {addingSrvForCat === cat.id && (
+                              <div className="flex items-center gap-2 p-2 rounded-lg bg-sky-50 border border-sky-200">
+                                <input
+                                  type="text"
+                                  value={inlineSrvName}
+                                  onChange={(e) => setInlineSrvName(e.target.value)}
+                                  placeholder="Nombre del nuevo servicio..."
+                                  className="flex-1 px-2.5 py-1 text-xs rounded-lg bg-white border border-slate-200"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    const name = inlineSrvName.trim();
+                                    if (!name) return;
+                                    const next = projectCatalog.map((c) =>
+                                      c.id === cat.id
+                                        ? {
+                                            ...c,
+                                            servicios: [
+                                              ...c.servicios,
+                                              { id: `srv_${Date.now()}`, nombre: name, activo: true, camposTecnicos: [] },
+                                            ],
+                                          }
+                                        : c
+                                    );
+                                    setProjectCatalog(next);
+                                    await saveProjectServiceCatalog(next);
+                                    setAddingSrvForCat(null);
+                                    setInlineSrvName('');
+                                  }}
+                                  className="px-2.5 py-1 rounded-lg bg-[#00668F] text-white text-[10px] font-bold cursor-pointer"
+                                >
+                                  Guardar
+                                </button>
+                              </div>
+                            )}
+
+                            {cat.servicios.map((srv) => {
+                              const isSrvOpen = Boolean(expandedSrvIds[srv.id]);
+                              return (
+                                <div key={srv.id} className="rounded-lg border border-slate-200 bg-white overflow-hidden">
+                                  <div className="px-2.5 py-2 flex items-center justify-between gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={() => setExpandedSrvIds((p) => ({ ...p, [srv.id]: !p[srv.id] }))}
+                                      className="flex items-center gap-1.5 text-xs font-bold text-slate-700 cursor-pointer text-left min-w-0 flex-1"
+                                    >
+                                      {isSrvOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+                                      <span className="truncate">{srv.nombre}</span>
+                                      <span className="text-[10px] font-mono text-slate-400">({srv.camposTecnicos.length})</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setParamModalService(srv.nombre);
+                                        setParamLabel('');
+                                        setParamType('text');
+                                        setParamUnit('');
+                                        setParamOptions('');
+                                        setParamRequired(false);
+                                      }}
+                                      className="px-2 py-0.5 rounded-md bg-sky-100 hover:bg-sky-200 text-sky-800 text-[10px] font-bold cursor-pointer shrink-0"
+                                    >
+                                      + Añadir Parámetro
+                                    </button>
+                                  </div>
+
+                                  {isSrvOpen && (
+                                    <div className="px-3 py-2 pl-6 bg-slate-50 border-t border-slate-100 space-y-1">
+                                      {srv.camposTecnicos.length === 0 ? (
+                                        <p className="text-[11px] text-slate-400">Sin parámetros técnicos.</p>
+                                      ) : (
+                                        srv.camposTecnicos.map((f) => (
+                                          <div key={f.id} className="flex items-center justify-between text-[11px] py-1">
+                                            <span className="font-medium text-slate-700">
+                                              {f.etiqueta} {f.unidad ? `(${f.unidad})` : ''} · <span className="text-slate-500">{f.tipo}</span>{' '}
+                                              {f.requerido ? <span className="text-rose-500">*</span> : ''}
+                                            </span>
+                                            <button
+                                              type="button"
+                                              onClick={async () => {
+                                                const next = projectCatalog.map((c) => ({
+                                                  ...c,
+                                                  servicios: c.servicios.map((s) =>
+                                                    s.id === srv.id
+                                                      ? { ...s, camposTecnicos: s.camposTecnicos.filter((p) => p.id !== f.id) }
+                                                      : s
+                                                  ),
+                                                }));
+                                                setProjectCatalog(next);
+                                                await saveProjectServiceCatalog(next);
+                                              }}
+                                              className="text-rose-500 hover:text-rose-700 cursor-pointer"
+                                            >
+                                              <Trash2 size={12} />
+                                            </button>
+                                          </div>
+                                        ))
+                                      )}
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : null}
+              <div className={`space-y-1.5 max-h-72 overflow-y-auto pr-1 scrollbar-thin ${moduleId === 'proyectos' && activeCatalogKey === 'businessLines' ? 'hidden' : ''}`}>
                 {filteredItems.length === 0 ? (
                   <div className="p-8 text-center text-xs text-slate-400 bg-slate-50 rounded-2xl">
                     No se encontraron opciones para "{searchQuery}".
