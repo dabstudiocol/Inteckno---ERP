@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { MessageSquare, X } from 'lucide-react';
 import {
   ArrowLeft,
   Edit,
@@ -43,6 +44,9 @@ export const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   onOpenHistoricalCost,
   onDeleteProject,
 }) => {
+  const [isBitacoraOpen, setIsBitacoraOpen] = useState(false);
+  const [isStatusModalOpen, setIsStatusModalOpen] = useState(false);
+  const [pendingStatus, setPendingStatus] = useState<string>('');
   const rawStatus = String(selectedProject.status || (selectedProject as any).estado || '').toLowerCase();
   const statusLabel =
     rawStatus === 'active' || rawStatus === 'en_ejecucion' || rawStatus === 'ejecucion'
@@ -123,29 +127,20 @@ export const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
                   {selectedProject.name}
                 </h1>
 
-                <div className="w-48 shrink-0">
-                  <CreatableSelect
-                    value={statusLabel}
-                    onChange={(val) => {
-                      if (val === 'En ejecución') onUpdateProject({ status: 'active' });
-                      else if (val === 'En ajustes') onUpdateProject({ status: 'in_adjustments' });
-                      else if (val === 'En espera (En pausa)') onUpdateProject({ status: 'on_hold' });
-                      else if (val === 'Cancelado') onUpdateProject({ status: 'cancelled' });
-                      else if (val === 'Cerrado / Finalizado') onUpdateProject({ status: 'completed' });
-                      else if (val === 'Archivado') onUpdateProject({ status: 'archived' });
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="px-3 py-1 rounded-full text-[11.5px] font-bold bg-[#31353F] text-[#F3F4F6] border border-slate-700">
+                    {statusLabel}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPendingStatus(statusLabel);
+                      setIsStatusModalOpen(true);
                     }}
-                    options={[
-                      'En ejecución',
-                      'En ajustes',
-                      'En espera (En pausa)',
-                      'Cancelado',
-                      'Cerrado / Finalizado',
-                      'Archivado',
-                    ]}
-                    placeholder="Estado..."
-                    allowCustomText={false}
-                    inputClassName="text-[11.5px] font-bold py-1.5 px-3 rounded-full border-none bg-[#31353F] text-[#F3F4F6]"
-                  />
+                    className="px-2.5 py-1 rounded-lg bg-[#00668F]/20 hover:bg-[#00668F]/40 text-[#93C5FD] text-[11px] font-bold cursor-pointer transition-colors"
+                  >
+                    Cambiar Estado
+                  </button>
                 </div>
               </div>
             </div>
@@ -154,11 +149,20 @@ export const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
           {/* Bloque Presupuesto y Botones de Acción */}
           <div className="flex flex-wrap items-center justify-end gap-2.5 shrink-0">
             <div className="text-right px-3 py-1.5 rounded-xl bg-[#31353F] border-none">
-              <span className="text-[10px] text-[#6E7480] block uppercase font-bold tracking-wider">Presupuesto Planificado</span>
+              <span className="text-[10px] text-[#6E7480] block uppercase font-bold tracking-wider">Valor Contrato</span>
               <span className="text-sm sm:text-base font-bold text-[#F3F4F6] tabular-nums">
                 {formatCOP(plannedBudget)}
               </span>
             </div>
+
+            <button
+              type="button"
+              onClick={() => setIsBitacoraOpen(true)}
+              className="px-3 py-2 rounded-xl bg-[#31353F] hover:bg-[#3B404C] text-[#F3F4F6] flex items-center gap-1.5 text-xs font-semibold cursor-pointer border-none"
+            >
+              <MessageSquare className="w-4 h-4 text-[#93C5FD]" />
+              <span>Bitácora</span>
+            </button>
 
             <button
               type="button"
@@ -237,14 +241,84 @@ export const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
 
       </div>
 
-      {/* Bitácora y Comentarios en Todo el Ancho */}
-      <div className="w-full">
-        <EntityCommentsPanel
-          entityType="project"
-          entityId={selectedProject.id}
-          title="Bitácora y Comentarios del Proyecto"
-        />
-      </div>
+      {/* Drawer Lateral de Bitácora */}
+      {isBitacoraOpen && (
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-xs">
+          <div className="w-full max-w-xl bg-[#181B22] border-l border-slate-800 h-full flex flex-col shadow-2xl">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-800">
+              <h3 className="text-sm font-extrabold text-white flex items-center gap-2">
+                <MessageSquare className="w-4 h-4 text-sky-400" />
+                <span>Bitácora y Comentarios del Proyecto</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setIsBitacoraOpen(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-4">
+              <EntityCommentsPanel
+                entityType="project"
+                entityId={selectedProject.id}
+                title="Bitácora y Comentarios del Proyecto"
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal de Confirmación para Cambio de Estado */}
+      {isStatusModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+          <div className="w-full max-w-md rounded-2xl bg-[#181B22] border border-slate-800 p-5 shadow-2xl space-y-4">
+            <h3 className="text-sm font-extrabold text-white">Confirmar Cambio de Estado</h3>
+            <p className="text-xs text-slate-400">
+              Selecciona el nuevo estado para <strong className="text-white">{selectedProject.name}</strong>:
+            </p>
+            <CreatableSelect
+              value={pendingStatus}
+              onChange={(val) => setPendingStatus(val)}
+              options={[
+                'En ejecución',
+                'En ajustes',
+                'En espera (En pausa)',
+                'Cancelado',
+                'Cerrado / Finalizado',
+                'Archivado',
+              ]}
+              placeholder="Estado..."
+              allowCustomText={false}
+              inputClassName="text-xs font-bold py-2 px-3 rounded-xl bg-[#262930] text-white border border-slate-700"
+            />
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setIsStatusModalOpen(false)}
+                className="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (pendingStatus === 'En ejecución') onUpdateProject({ status: 'active' });
+                  else if (pendingStatus === 'En ajustes') onUpdateProject({ status: 'in_adjustments' });
+                  else if (pendingStatus === 'En espera (En pausa)') onUpdateProject({ status: 'on_hold' });
+                  else if (pendingStatus === 'Cancelado') onUpdateProject({ status: 'cancelled' });
+                  else if (pendingStatus === 'Cerrado / Finalizado') onUpdateProject({ status: 'completed' });
+                  else if (pendingStatus === 'Archivado') onUpdateProject({ status: 'archived' });
+                  setIsStatusModalOpen(false);
+                }}
+                className="px-3 py-1.5 rounded-lg bg-[#00668F] hover:bg-[#005273] text-white text-xs font-bold cursor-pointer"
+              >
+                Confirmar Estado
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
