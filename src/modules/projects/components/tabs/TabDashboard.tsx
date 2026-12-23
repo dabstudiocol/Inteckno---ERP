@@ -408,7 +408,7 @@ export const TabDashboard: React.FC<TabDashboardProps> = ({
             </span>
           </div>
           <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1">
-            <span>CPI: <strong className={liveCpi !== null && liveCpi >= 1 ? 'text-emerald-700' : liveCpi !== null ? 'text-red-700' : 'text-slate-500'}>{liveCpi !== null ? liveCpi.toFixed(2) : 'N/A'}</strong></span>
+            <span>CPI: <strong className={liveCpi !== null && liveCpi >= 1 ? 'text-emerald-600' : liveCpi !== null && liveCpi >= 0.95 ? 'text-amber-500' : liveCpi !== null ? 'text-rose-600' : 'text-slate-500'}>{liveCpi !== null ? liveCpi.toFixed(2) : 'N/A'}</strong></span>
             <span>Margen EAC: <strong className={fin.projectedMarginPct !== null && fin.projectedMarginPct >= 0 ? 'text-emerald-700' : 'text-slate-600'}>{fin.projectedMarginPct !== null ? `${fin.projectedMarginPct}%` : 'N/D'}</strong></span>
           </div>
         </div>
@@ -466,14 +466,27 @@ export const TabDashboard: React.FC<TabDashboardProps> = ({
       {/* 2B. GRÁFICOS EJECUTIVOS: CURVA S & FLUJO DE CAJA DEL CONTRATO */}
       {(() => {
         const contractVal = Number(project.contractAmount || (project as any).contractValueCOP || budgetPV || 0);
+        const billedCollected = (milestones || [])
+          .filter((m: any) => !m.isDeleted && m.projectId === project.id && (m.status === 'invoiced' || m.status === 'paid'))
+          .reduce((s: number, m: any) => s + Number(m.amountCOP || m.valueCOP || 0), 0);
         const projectedNetMargin = contractVal - Math.max(executedAC, committedOC);
         const plannedPct = Math.min(100, Math.round((fin as any).plannedProgressPct || 100));
         const physicalPct = Math.min(100, Math.round((fin as any).physicalProgressPct || (budgetPV > 0 ? (earnedValueEV / budgetPV) * 100 : 0)));
         const financialPct = budgetPV > 0 ? Math.min(100, Math.round((Math.max(executedAC, committedOC) / budgetPV) * 100)) : 0;
-        const maxCash = Math.max(contractVal, committedOC, executedAC, 1);
+        const maxCash = Math.max(contractVal, committedOC, executedAC, billedCollected, 1);
+        const showProactiveAlert = budgetPV > 0 && committedOC > budgetPV * 0.15 && physicalPct === 0;
 
         return (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="space-y-3">
+            {showProactiveAlert && (
+              <div className="px-4 py-2.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-800 dark:text-amber-300 text-xs font-semibold flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0 text-amber-500" />
+                <span>
+                  Alerta proactiva: El comprometido en OCs supera el 15% del presupuesto ({formatCOP(committedOC)}) con avance físico en 0%. Registra el avance WBS o entregas en almacén.
+                </span>
+              </div>
+            )}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {/* Izquierda: Curva S */}
             <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm space-y-3">
               <div className="flex items-center justify-between">
@@ -536,6 +549,7 @@ export const TabDashboard: React.FC<TabDashboardProps> = ({
                   { label: 'Valor Contrato (Venta)', value: contractVal, color: 'bg-sky-500' },
                   { label: 'Comprometido (OC)', value: committedOC, color: 'bg-amber-500' },
                   { label: 'Ejecutado Real (AC)', value: executedAC, color: 'bg-emerald-500' },
+                  { label: 'Facturado / Recaudado', value: billedCollected, color: 'bg-indigo-500' },
                 ].map((bar) => (
                   <div key={bar.label} className="space-y-1">
                     <div className="flex justify-between text-[11px]">
@@ -552,6 +566,7 @@ export const TabDashboard: React.FC<TabDashboardProps> = ({
                 ))}
               </div>
             </div>
+          </div>
           </div>
         );
       })()}
