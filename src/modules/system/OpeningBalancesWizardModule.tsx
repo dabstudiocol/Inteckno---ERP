@@ -761,7 +761,7 @@ export const OpeningBalancesWizardModule: React.FC = () => {
       {/* Encabezado Ejecutivo y Fecha de Corte Global */}
       <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="flex items-start gap-3">
-          <div className="p-2.5 rounded-xl bg-[#EBF2FA] text-[#00668F] shrink-0">
+          <div className="p-2.5 rounded-xl bg-sky-900/50 text-sky-300 border border-sky-500/40 shrink-0">
             <Database size={22} />
           </div>
           <div>
@@ -770,7 +770,7 @@ export const OpeningBalancesWizardModule: React.FC = () => {
                 Asistente de Arranque y Saldos Iniciales de Empresa Real
               </h2>
               <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                Producción Limpia • Cero Mock Data
+                Producción Limpia • Cero Datos de Prueba
               </span>
             </div>
             <p className="text-xs text-slate-600 mt-1">

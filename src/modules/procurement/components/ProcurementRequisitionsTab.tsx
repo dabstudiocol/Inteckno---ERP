@@ -18,6 +18,7 @@ const REQ_STATUS_LABELS: Record<string, string> = {
   approved: 'Aprobada',
   auto_po_generated: 'OC Generada',
   dispatched: 'Despachada',
+  fulfilled: 'Completada',
   rejected: 'Rechazada',
 };
 

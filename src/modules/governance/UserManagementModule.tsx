@@ -2060,7 +2060,7 @@ export const UserManagementModule: React.FC = () => {
             <div>
               <h2 className="text-sm font-bold text-gray-900 flex items-center gap-2">
                 <FileText className="text-[#00668F]" size={16} />
-                Registro Inmutable de Eventos de Seguridad & Acceso (Audit Log)
+                Registro Inmutable de Eventos de Seguridad & Acceso (Registro de Auditoría)
               </h2>
               <p className="text-xs text-gray-500 mt-0.5">
                 Trazabilidad oficial exigida por estándares ISO 27001 y Ley de Protección de Datos Personales.
@@ -2160,7 +2160,15 @@ export const UserManagementModule: React.FC = () => {
                                 : 'bg-sky-600 text-white'
                             }`}
                           >
-                            {log.action.replace('_', ' ').toUpperCase()}
+                            {({
+                              user_login: 'INICIO DE SESIÓN',
+                              user_logout: 'CIERRE DE SESIÓN',
+                              permission_changed: 'CAMBIO DE PERMISO',
+                              password_reset: 'RESTABLECIMIENTO DE CLAVE',
+                              role_changed: 'CAMBIO DE ROL',
+                              account_deactivated: 'CUENTA DESACTIVADA',
+                              account_reactivated: 'CUENTA REACTIVADA',
+                            } as Record<string, string>)[log.action] || log.action.replace(/_/g, ' ').toUpperCase()}
                           </span>
                         </td>
                         <td className="py-2.5 px-3 font-semibold text-gray-800">
