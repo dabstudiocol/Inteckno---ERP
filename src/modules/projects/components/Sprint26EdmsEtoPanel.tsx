@@ -1,10 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import {
   subscribeGranularCollection,
-  saveGranularRecord,
   uploadInventoryDocument,
 } from '../../../core/services/bloqueB2Repositories';
-import { deleteDoc, doc } from 'firebase/firestore';
+import { collection, deleteDoc, doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { getFirebaseDb } from '../../../core/services/firebaseClient';
 import { COLECCIONES_V3 } from '../../../core/services/spanishSchemaV3';
 import { FileText, Factory, Plus, Upload, AlertTriangle, CheckCircle2, Lock, Trash2 } from 'lucide-react';
@@ -50,12 +49,17 @@ export const Sprint26EdmsEtoPanel: React.FC<{ projectId?: string }> = ({ project
 
   useEffect(() => {
     const effectiveId = (selectedProjectId || projectId || '').trim();
-    const u1 = subscribeGranularCollection<EngineeringDoc>(COLECCIONES_V3.documentosEdms as any, (items) => {
-      const matchesProject = (d: any) =>
-        !effectiveId || d.projectId === effectiveId || d.projectCode === effectiveId;
-      setDocs(items.filter((d) => d.docScope !== 'rfi' && matchesProject(d)));
-      setRfis(items.filter((d) => d.docScope === 'rfi' && matchesProject(d)));
-    });
+    const db = getFirebaseDb();
+    let u1 = () => {};
+    if (db) {
+      u1 = onSnapshot(collection(db, COLECCIONES_V3.documentosEdms), (snap) => {
+        const items = snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) })) as EngineeringDoc[];
+        const matchesProject = (d: any) =>
+          !effectiveId || d.projectId === effectiveId || d.projectCode === effectiveId;
+        setDocs(items.filter((d) => d.docScope !== 'rfi' && matchesProject(d)));
+        setRfis(items.filter((d) => d.docScope === 'rfi' && matchesProject(d)));
+      });
+    }
     const u2 = subscribeGranularCollection<EtoManufacturingOrder>('manufacturing_orders', setEtos);
     return () => { u1(); u2(); };
   }, [projectId, selectedProjectId]);
@@ -143,9 +147,12 @@ export const Sprint26EdmsEtoPanel: React.FC<{ projectId?: string }> = ({ project
                   const res = await uploadInventoryDocument(`documentos_erp/${effectiveProjectId}`, dFile);
                   attachmentUrl = res.urlArchivo;
                 }
+                const db = getFirebaseDb();
+                if (!db) throw new Error('Firestore no disponible');
+                const newId = `doc-${Date.now()}`;
                 const docPayload = JSON.parse(
                   JSON.stringify({
-                    id: `doc-${Date.now()}`,
+                    id: newId,
                     code: dCode.trim(),
                     title: dTitle.trim() || dCode.trim(),
                     version: dVersion.trim() || 'Rev. 0',
@@ -157,7 +164,8 @@ export const Sprint26EdmsEtoPanel: React.FC<{ projectId?: string }> = ({ project
                     projectCode: effectiveProjectId,
                   })
                 );
-                await saveGranularRecord('documents', docPayload, undefined, 'REGISTRAR_PLANO_EDMS');
+                await setDoc(doc(db, COLECCIONES_V3.documentosEdms, newId), docPayload);
+                setDocs((prev) => [docPayload, ...prev.filter((x) => x.id !== newId)]);
                 setDCode('');
                 setDTitle('');
                 setDFile(null);
@@ -305,9 +313,12 @@ export const Sprint26EdmsEtoPanel: React.FC<{ projectId?: string }> = ({ project
                     return;
                   }
                   try {
+                    const db = getFirebaseDb();
+                    if (!db) throw new Error('Firestore no disponible');
+                    const newId = `rfi-${Date.now()}`;
                     const rfiPayload = JSON.parse(
                       JSON.stringify({
-                        id: `rfi-${Date.now()}`,
+                        id: newId,
                         code: rfiNum,
                         title: subj,
                         sentDate: new Date().toISOString().slice(0, 10),
@@ -319,7 +330,8 @@ export const Sprint26EdmsEtoPanel: React.FC<{ projectId?: string }> = ({ project
                         projectCode: effectiveProjectId,
                       })
                     );
-                    await saveGranularRecord('documents', rfiPayload, undefined, 'REGISTRAR_RFI_EDMS');
+                    await setDoc(doc(db, COLECCIONES_V3.documentosEdms, newId), rfiPayload);
+                    setRfis((prev) => [rfiPayload, ...prev.filter((x) => x.id !== newId)]);
                     if (numEl) numEl.value = '';
                     if (subjEl) subjEl.value = '';
                     if (dueEl) dueEl.value = '';
@@ -380,8 +392,11 @@ export const Sprint26EdmsEtoPanel: React.FC<{ projectId?: string }> = ({ project
                             <button
                               type="button"
                               onClick={async () => {
+                                const db = getFirebaseDb();
+                                if (!db) return;
                                 const nextStatus = rfi.rfiStatus === 'Respondido' ? 'Abierto' : 'Respondido';
-                                await saveGranularRecord('documents', { ...rfi, rfiStatus: nextStatus }, rfi.id, 'ACTUALIZAR_ESTADO_RFI');
+                                const updated = { ...rfi, rfiStatus: nextStatus, status: nextStatus === 'Respondido' ? 'respondido' : 'abierto' };
+                                await setDoc(doc(db, COLECCIONES_V3.documentosEdms, rfi.id), updated, { merge: true });
                               }}
                               className={`px-2 py-0.5 rounded-full text-[10px] font-bold cursor-pointer ${
                                 rfi.rfiStatus === 'Respondido'
