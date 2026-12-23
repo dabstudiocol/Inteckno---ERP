@@ -1,5 +1,5 @@
-import React from 'react';
-import { AlertTriangle, ChevronRight, ShoppingBag, ShieldAlert, Trash2 } from 'lucide-react';
+import React, { useState } from 'react';
+import { AlertTriangle, ChevronRight, MoreVertical, Pencil, ShoppingBag, ShieldAlert, Trash2 } from 'lucide-react';
 import { Project, WBSTask } from '../../../../types';
 import { formatCOP } from '../../../../core/services/trmService';
 import { calculateProjectFinancials } from '../../../../core/services/projectFinancialEngine';
@@ -27,6 +27,7 @@ export const ProjectsTableView: React.FC<ProjectsTableViewProps> = ({
   onEditProject,
   onDeleteProject,
 }) => {
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const now = new Date();
 
   return (
@@ -220,7 +221,7 @@ export const ProjectsTableView: React.FC<ProjectsTableViewProps> = ({
                           <span className="text-slate-300">Presup.</span>
                           <span
                             className={`font-mono font-bold ${
-                              budgetConsumedPct > 95
+                              budgetConsumedPct > 95 || budgetConsumedPct - physicalProgress > 25
                                 ? 'text-rose-400'
                                 : budgetConsumedPct - physicalProgress > 15
                                 ? 'text-amber-400'
@@ -233,7 +234,7 @@ export const ProjectsTableView: React.FC<ProjectsTableViewProps> = ({
                         <div className="w-full bg-slate-700 rounded-full h-1.5 overflow-hidden">
                           <div
                             className={`h-1.5 rounded-full transition-all ${
-                              budgetConsumedPct > 95
+                              budgetConsumedPct > 95 || budgetConsumedPct - physicalProgress > 25
                                 ? 'bg-rose-500'
                                 : budgetConsumedPct - physicalProgress > 15
                                 ? 'bg-amber-500'
@@ -284,7 +285,7 @@ export const ProjectsTableView: React.FC<ProjectsTableViewProps> = ({
                       <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-200 border border-slate-700">
                         {statusLabel}
                       </span>
-                      <div className="flex items-center justify-end gap-1.5">
+                      <div className="relative flex items-center justify-end gap-1.5">
                         <button
                           type="button"
                           onClick={() => onSelectProject(proj.id)}
@@ -295,12 +296,46 @@ export const ProjectsTableView: React.FC<ProjectsTableViewProps> = ({
                         </button>
                         <button
                           type="button"
-                          onClick={() => onDeleteProject(proj)}
-                          title="Eliminar proyecto"
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                          onClick={() => setOpenMenuId(openMenuId === proj.id ? null : proj.id)}
+                          title="Más opciones"
+                          className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-700/60 transition-colors cursor-pointer"
                         >
-                          <Trash2 size={14} />
+                          <MoreVertical size={14} />
                         </button>
+                        {openMenuId === proj.id && (
+                          <div className="absolute right-0 top-full mt-1 w-44 rounded-xl bg-[#181B22] border border-slate-700 shadow-xl z-30 py-1 text-left">
+                            {onEditProject && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setOpenMenuId(null);
+                                  onEditProject(proj);
+                                }}
+                                className="w-full px-3 py-2 text-[11px] font-semibold text-slate-200 hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
+                              >
+                                <Pencil size={12} />
+                                <span>Editar Proyecto</span>
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              disabled={totalCost > 0}
+                              title={totalCost > 0 ? 'Bloqueado: el proyecto tiene costos imputados' : 'Eliminar proyecto'}
+                              onClick={() => {
+                                setOpenMenuId(null);
+                                onDeleteProject(proj);
+                              }}
+                              className={`w-full px-3 py-2 text-[11px] font-semibold flex items-center gap-2 ${
+                                totalCost > 0
+                                  ? 'text-slate-500 cursor-not-allowed'
+                                  : 'text-rose-400 hover:bg-rose-500/10 cursor-pointer'
+                              }`}
+                            >
+                              <Trash2 size={12} />
+                              <span>{totalCost > 0 ? 'Eliminar (Con costos)' : 'Eliminar Proyecto'}</span>
+                            </button>
+                          </div>
+                        )}
                       </div>
                     </div>
                   </td>
