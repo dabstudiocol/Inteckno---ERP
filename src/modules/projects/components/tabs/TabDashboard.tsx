@@ -408,7 +408,7 @@ export const TabDashboard: React.FC<TabDashboardProps> = ({
             </span>
           </div>
           <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1">
-            <span>CPI: <strong className={liveCpi !== null && liveCpi >= 1 ? 'text-emerald-600' : liveCpi !== null && liveCpi >= 0.95 ? 'text-amber-500' : liveCpi !== null ? 'text-rose-600' : 'text-slate-500'}>{liveCpi !== null ? liveCpi.toFixed(2) : 'N/A'}</strong></span>
+            <span title="Se activa al registrar primera OT o Acta de Entrada">CPI: <strong className={liveCpi !== null && liveCpi >= 1 ? 'text-emerald-600' : liveCpi !== null && liveCpi >= 0.95 ? 'text-amber-500' : liveCpi !== null ? 'text-rose-600' : 'text-slate-500'}>{liveCpi !== null ? liveCpi.toFixed(2) : 'N/A'}</strong></span>
             <span>Margen EAC: <strong className={fin.projectedMarginPct !== null && fin.projectedMarginPct >= 0 ? 'text-emerald-700' : 'text-slate-600'}>{fin.projectedMarginPct !== null ? `${fin.projectedMarginPct}%` : 'N/D'}</strong></span>
           </div>
         </div>
@@ -479,11 +479,22 @@ export const TabDashboard: React.FC<TabDashboardProps> = ({
         return (
           <div className="space-y-3">
             {showProactiveAlert && (
-              <div className="px-4 py-2.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-800 dark:text-amber-300 text-xs font-semibold flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 shrink-0 text-amber-500" />
-                <span>
-                  Alerta proactiva: El comprometido en OCs supera el 15% del presupuesto ({formatCOP(committedOC)}) con avance físico en 0%. Registra el avance WBS o entregas en almacén.
-                </span>
+              <div className="px-4 py-2.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-800 dark:text-amber-300 text-xs font-semibold flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0 text-amber-500" />
+                  <span>
+                    Alerta proactiva: El comprometido en OCs supera el 15% del presupuesto ({formatCOP(committedOC)}) con avance físico en 0%.
+                  </span>
+                </div>
+                {onNavigateTab && (
+                  <button
+                    type="button"
+                    onClick={() => onNavigateTab('wbs')}
+                    className="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 text-[11px] font-bold cursor-pointer shrink-0"
+                  >
+                    Ir a WBS / Registrar Avance →
+                  </button>
+                )}
               </div>
             )}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -641,6 +652,26 @@ export const TabDashboard: React.FC<TabDashboardProps> = ({
       )}
 
       {/* 4. RENDERIZADOR DE PARÁMETROS TÉCNICOS STC TELEFÉRICOS */}
+      {Object.keys(dyn).length === 0 && Object.keys((project as any).technicalParameters || {}).length === 0 ? (
+        <div className="bg-white dark:bg-slate-900 py-2.5 px-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-2 min-w-0">
+            <Radio size={15} className="text-[#00668F] shrink-0" />
+            <span className="font-bold text-slate-800 dark:text-slate-200 truncate">
+              Parámetros Técnicos — {(project as any).service || project.serviceType || 'STC'}
+            </span>
+            <span className="text-slate-400 hidden sm:inline">· Sin parámetros configurados</span>
+          </div>
+          {onNavigateTab && (
+            <button
+              type="button"
+              onClick={() => onNavigateTab('suministros')}
+              className="px-2.5 py-1 rounded-lg bg-[#00668F] hover:bg-[#005273] text-white text-[11px] font-bold cursor-pointer shrink-0"
+            >
+              + Configurar Parámetros
+            </button>
+          )}
+        </div>
+      ) : (
       <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
         <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
           <div className="flex items-center gap-2">
@@ -749,6 +780,7 @@ export const TabDashboard: React.FC<TabDashboardProps> = ({
           </div>
         )}
       </div>
+      )}
       <ProjectOperationsHub project={project} />
     </div>
   );
