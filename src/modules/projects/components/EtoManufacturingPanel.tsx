@@ -32,6 +32,8 @@ export const EtoManufacturingPanel: React.FC<EtoManufacturingPanelProps> = ({ pr
   const [partName, setPartName] = useState('');
   const [bomRef, setBomRef] = useState('');
   const [workshopHours, setWorkshopHours] = useState<number>(0);
+  const [dueDate, setDueDate] = useState('');
+  const [requiresSubcontract, setRequiresSubcontract] = useState(false);
 
   const [bomDesc, setBomDesc] = useState('');
   const [bomQty, setBomQty] = useState<number>(0);
@@ -192,6 +194,24 @@ export const EtoManufacturingPanel: React.FC<EtoManufacturingPanelProps> = ({ pr
             onChange={(e) => setWorkshopHours(Number(e.target.value) || 0)}
             className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
           />
+          <div className="flex flex-col gap-0.5">
+            <label className="text-[10px] font-bold text-slate-500 px-1">Fecha Compromiso</label>
+            <input
+              type="date"
+              value={dueDate}
+              onChange={(e) => setDueDate(e.target.value)}
+              className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs"
+            />
+          </div>
+          <label className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 flex items-center gap-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={requiresSubcontract}
+              onChange={(e) => setRequiresSubcontract(e.target.checked)}
+              className="rounded border-slate-300 text-[#00668F]"
+            />
+            Requiere Maquila Externa
+          </label>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
