@@ -343,7 +343,15 @@ export const Sprint26EdmsEtoPanel: React.FC<{ projectId?: string }> = ({ project
         </div>
       )}
 
-      {tab === 'eto' && <EtoManufacturingPanel projectId={projectId} etos={etos} />}
+      {tab === 'eto' && (
+        <EtoManufacturingPanel
+          projectId={projectId}
+          etos={etos}
+          afcDocs={docs
+            .filter((d) => String(d.revision) === 'AFC' || String(d.revision) === 'As-Built')
+            .map((d) => ({ id: d.id, code: d.code, title: d.title, revision: d.revision }))}
+        />
+      )}
     </div>
   );
 };

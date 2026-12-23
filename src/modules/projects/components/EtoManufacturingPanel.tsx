@@ -12,6 +12,7 @@ import {
 interface EtoManufacturingPanelProps {
   projectId?: string;
   etos: EtoManufacturingOrder[];
+  afcDocs?: Array<{ id: string; code: string; title: string; revision: string }>;
 }
 
 const ETO_STATUS_LABELS: Record<EtoManufacturingStatus, { label: string; color: string }> = {
@@ -19,13 +20,14 @@ const ETO_STATUS_LABELS: Record<EtoManufacturingStatus, { label: string; color: 
   bom_pendiente: { label: 'BOM Pendiente', color: 'bg-amber-100 text-amber-800' },
   en_fabricacion: { label: 'En Fabricación', color: 'bg-sky-100 text-sky-800' },
   pruebas_fat: { label: 'Pruebas FAT', color: 'bg-indigo-100 text-indigo-800' },
-  liberado: { label: 'Liberado', color: 'bg-emerald-100 text-emerald-800' },
+  liberado: { label: 'Liberado para Despacho', color: 'bg-emerald-100 text-emerald-800' },
 };
 
-export const EtoManufacturingPanel: React.FC<EtoManufacturingPanelProps> = ({ projectId, etos }) => {
+export const EtoManufacturingPanel: React.FC<EtoManufacturingPanelProps> = ({ projectId, etos, afcDocs = [] }) => {
   const { projects, notify, navigateWithContext, currentUser } = useErp();
 
   const [selectedProjectId, setSelectedProjectId] = useState(projectId || '');
+  const [selectedAfcDocCode, setSelectedAfcDocCode] = useState('');
   const [itemCode, setItemCode] = useState('');
   const [partName, setPartName] = useState('');
   const [bomRef, setBomRef] = useState('');
@@ -167,6 +169,21 @@ export const EtoManufacturingPanel: React.FC<EtoManufacturingPanelProps> = ({ pr
             onChange={(e) => setBomRef(e.target.value)}
             className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
           />
+          <select
+            value={selectedAfcDocCode}
+            onChange={(e) => {
+              setSelectedAfcDocCode(e.target.value);
+              if (e.target.value && !bomRef) setBomRef(e.target.value);
+            }}
+            className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold"
+          >
+            <option value="">Plano AFC...</option>
+            {afcDocs.map((d) => (
+              <option key={d.id} value={d.code}>
+                {d.code} — {d.title} ({d.revision})
+              </option>
+            ))}
+          </select>
           <input
             type="number"
             min="0"
@@ -267,8 +284,28 @@ export const EtoManufacturingPanel: React.FC<EtoManufacturingPanelProps> = ({ pr
                       <option value="bom_pendiente">BOM Pendiente</option>
                       <option value="en_fabricacion">En Fabricación</option>
                       <option value="pruebas_fat">Pruebas FAT</option>
-                      <option value="liberado">Liberado</option>
+                      <option value="liberado">Liberado para Despacho</option>
                     </select>
+                    {order.status !== 'liberado' && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          persistOrderUpdate(
+                            order,
+                            {
+                              status: 'liberado',
+                              fatPassed: true,
+                              fatReleasedAt: new Date().toISOString(),
+                              fatReleasedBy: currentUser?.name || currentUser?.email || 'Usuario',
+                            } as Partial<EtoManufacturingOrder>,
+                            'LIBERAR_FAT_ETO'
+                          )
+                        }
+                        className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold hover:bg-emerald-700 cursor-pointer flex items-center gap-1"
+                      >
+                        <CheckCircle2 size={12} /> Liberar FAT
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() =>
