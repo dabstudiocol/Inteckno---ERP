@@ -160,7 +160,7 @@ export const TabDashboard: React.FC<TabDashboardProps> = ({
   };
 
 
-  const { purchaseOrders = [] } = useErp();
+  const { purchaseOrders = [], requisitions = [], milestones = [] } = useErp();
   const executedAC = (project.costMatrix || []).reduce(
     (s: number, m: any) => s + (Number(m?.actualCost ?? m?.executedCost) || 0),
     0
@@ -439,8 +439,122 @@ export const TabDashboard: React.FC<TabDashboardProps> = ({
             <span>•</span>
             <span className="text-blue-700 font-medium">{inProgressTasks} en curso</span>
           </div>
+          {(() => {
+            const activePosCount = (purchaseOrders || []).filter(
+              (po: any) => po.projectId === project.id && !['borrador', 'anulada', 'cancelada', 'rechazada'].includes((po.status || '').toLowerCase())
+            ).length;
+            const pendingSolpedsCount = (requisitions || []).filter(
+              (r: any) => !r.isDeleted && r.projectId === project.id && r.status !== 'auto_po_generated' && r.status !== 'fulfilled'
+            ).length;
+            const contractVal = Number(project.contractAmount || (project as any).contractValueCOP || budgetPV || 0);
+            const billedAmount = (milestones || [])
+              .filter((m: any) => !m.isDeleted && m.projectId === project.id && m.status === 'invoiced')
+              .reduce((s: number, m: any) => s + Number(m.amountCOP || m.valueCOP || 0), 0);
+            const billedPct = contractVal > 0 ? Math.round((billedAmount / contractVal) * 100) : 0;
+            const pendingToBill = Math.max(0, contractVal - billedAmount);
+            return (
+              <div className="pt-1.5 border-t border-slate-100 dark:border-slate-800 space-y-0.5 text-[10px] text-slate-500">
+                <div><strong className="text-slate-700 dark:text-slate-300">Compras:</strong> {activePosCount} OCs · {pendingSolpedsCount} SOLPEDs</div>
+                <div><strong className="text-slate-700 dark:text-slate-300">Calidad / SGI:</strong> Equipos END/MRT al día</div>
+                <div><strong className="text-slate-700 dark:text-slate-300">Facturación:</strong> {billedPct}% · Saldo {formatCOP(pendingToBill)}</div>
+              </div>
+            );
+          })()}
         </div>
       </div>
+
+      {/* 2B. GRÁFICOS EJECUTIVOS: CURVA S & FLUJO DE CAJA DEL CONTRATO */}
+      {(() => {
+        const contractVal = Number(project.contractAmount || (project as any).contractValueCOP || budgetPV || 0);
+        const projectedNetMargin = contractVal - Math.max(executedAC, committedOC);
+        const plannedPct = Math.min(100, Math.round((fin as any).plannedProgressPct || 100));
+        const physicalPct = Math.min(100, Math.round((fin as any).physicalProgressPct || (budgetPV > 0 ? (earnedValueEV / budgetPV) * 100 : 0)));
+        const financialPct = budgetPV > 0 ? Math.min(100, Math.round((Math.max(executedAC, committedOC) / budgetPV) * 100)) : 0;
+        const maxCash = Math.max(contractVal, committedOC, executedAC, 1);
+
+        return (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {/* Izquierda: Curva S */}
+            <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                  Curva S (Avance Físico vs. Financiero)
+                </h3>
+                <div className="flex items-center gap-3 text-[10px] font-bold">
+                  <span className="text-slate-400">● Planeado ({plannedPct}%)</span>
+                  <span className="text-sky-500">● Físico ({physicalPct}%)</span>
+                  <span className="text-amber-500">● Financiero ({financialPct}%)</span>
+                </div>
+              </div>
+              <svg viewBox="0 0 360 130" className="w-full h-36 overflow-visible">
+                {[25, 50, 75, 100].map((yVal) => {
+                  const y = 110 - (yVal / 100) * 90;
+                  return (
+                    <g key={yVal} className="pointer-events-none">
+                      <line x1="28" y1={y} x2="345" y2={y} stroke="currentColor" className="text-slate-200 dark:text-slate-800" strokeDasharray="3 3" />
+                      <text x="2" y={y + 3} fontSize="8" fill="currentColor" className="text-slate-400">{yVal}%</text>
+                    </g>
+                  );
+                })}
+                <path
+                  d={`M 30 110 C 120 105, 220 ${110 - plannedPct * 0.6}, 340 ${110 - plannedPct * 0.9}`}
+                  fill="none"
+                  stroke="#94A3B8"
+                  strokeWidth="2"
+                  strokeDasharray="4 4"
+                  className="pointer-events-none"
+                />
+                <path
+                  d={`M 30 110 C 120 108, 220 ${110 - physicalPct * 0.55}, 340 ${110 - physicalPct * 0.9}`}
+                  fill="none"
+                  stroke="#0EA5E9"
+                  strokeWidth="2.5"
+                  className="pointer-events-none"
+                />
+                <path
+                  d={`M 30 110 C 120 106, 220 ${110 - financialPct * 0.6}, 340 ${110 - financialPct * 0.9}`}
+                  fill="none"
+                  stroke="#F59E0B"
+                  strokeWidth="2.5"
+                  className="pointer-events-none"
+                />
+              </svg>
+            </div>
+
+            {/* Derecha: Flujo de Caja del Contrato */}
+            <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                  Flujo de Caja del Contrato
+                </h3>
+                <span className={`text-xs font-black tabular-nums ${projectedNetMargin >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
+                  Margen Neto: {formatCOP(projectedNetMargin)}
+                </span>
+              </div>
+              <div className="space-y-2.5 pt-1">
+                {[
+                  { label: 'Valor Contrato (Venta)', value: contractVal, color: 'bg-sky-500' },
+                  { label: 'Comprometido (OC)', value: committedOC, color: 'bg-amber-500' },
+                  { label: 'Ejecutado Real (AC)', value: executedAC, color: 'bg-emerald-500' },
+                ].map((bar) => (
+                  <div key={bar.label} className="space-y-1">
+                    <div className="flex justify-between text-[11px]">
+                      <span className="font-semibold text-slate-600 dark:text-slate-300">{bar.label}</span>
+                      <span className="font-mono font-bold text-slate-900 dark:text-white tabular-nums">{formatCOP(bar.value)}</span>
+                    </div>
+                    <div className="w-full h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                      <div
+                        className={`h-2.5 rounded-full ${bar.color} transition-all`}
+                        style={{ width: `${Math.min(100, Math.round((bar.value / maxCash) * 100))}%` }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* 3. HISTORIAL DE BITÁCORA DIARIA (DDR) */}
       {dailyReports.length > 0 && (
