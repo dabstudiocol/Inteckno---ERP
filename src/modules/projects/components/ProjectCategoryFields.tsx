@@ -48,7 +48,7 @@ export const ProjectCategoryFields: React.FC<ProjectCategoryFieldsProps> = ({
           Parámetros Técnicos Específicos del Servicio
         </h3>
         <p className="text-[11px] text-slate-500 mt-0.5">
-          Datos técnicos requeridos para la ejecución operativa de este servicio en Inteckno
+          Datos técnicos requeridos para la ejecución operativa de este servicio en STC
         </p>
       </div>
 
@@ -230,7 +230,7 @@ export const ProjectContractualFields: React.FC<ProjectContractualFieldsProps> =
   <div className="p-4 bg-sky-50/60 dark:bg-sky-950/20 border border-sky-200 dark:border-sky-900/60 rounded-xl space-y-3.5">
     <h4 className="text-xs font-bold uppercase tracking-wider text-[#00668F] flex items-center gap-1.5">
       <DollarSign className="w-4 h-4 text-[#00668F]" />
-      Control Contractual, Facturación y Moneda (ADN Inteckno)
+      Control Contractual, Facturación y Moneda (STC)
     </h4>
 
     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -242,7 +242,7 @@ export const ProjectContractualFields: React.FC<ProjectContractualFieldsProps> =
           type="text"
           value={quoteCode}
           onChange={(e) => setQuoteCode(e.target.value)}
-          placeholder="Ej. ITK-202411-003"
+          placeholder="Ej. STC-2026-003"
           className="w-full text-xs font-mono px-3 py-2 border rounded-lg border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-1 focus:ring-[#00668F]"
         />
       </div>
