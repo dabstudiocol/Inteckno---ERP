@@ -2,8 +2,9 @@ import React, { useState, useEffect } from 'react';
 import {
   subscribeGranularCollection,
   saveGranularRecord,
+  uploadInventoryDocument,
 } from '../../../core/services/bloqueB2Repositories';
-import { FileText, Factory, Plus } from 'lucide-react';
+import { FileText, Factory, Plus, Upload, AlertTriangle, CheckCircle2, Lock } from 'lucide-react';
 import { useErp } from '../../../core/storage/erpStore';
 import { EtoManufacturingOrder } from '../../../types/ProjectSchema';
 import { EtoManufacturingPanel } from './EtoManufacturingPanel';
@@ -12,9 +13,14 @@ interface EngineeringDoc {
   id: string;
   code: string;
   title: string;
+  version?: string;
   revision: 'Rev A' | 'AFC' | 'As-Built' | 'Obsoleto';
-  docScope?: 'corporate_edms' | 'engineering_eto';
+  attachmentUrl?: string;
+  docScope?: 'corporate_edms' | 'engineering_eto' | 'rfi';
   projectId?: string;
+  sentDate?: string;
+  dueDate?: string;
+  rfiStatus?: 'Abierto' | 'Respondido';
 }
 
 export const Sprint26EdmsEtoPanel: React.FC<{ projectId?: string }> = ({ projectId }) => {
@@ -22,18 +28,31 @@ export const Sprint26EdmsEtoPanel: React.FC<{ projectId?: string }> = ({ project
   const [tab, setTab] = useState<'edms' | 'eto'>('edms');
 
   const [docs, setDocs] = useState<EngineeringDoc[]>([]);
+  const [rfis, setRfis] = useState<EngineeringDoc[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState(projectId || '');
   const [dCode, setDCode] = useState('');
   const [dTitle, setDTitle] = useState('');
+  const [dVersion, setDVersion] = useState('Rev. 0');
   const [dRev, setDRev] = useState<EngineeringDoc['revision']>('AFC');
+  const [dFile, setDFile] = useState<File | null>(null);
+  const [isUploadingDoc, setIsUploadingDoc] = useState(false);
 
   const [etos, setEtos] = useState<EtoManufacturingOrder[]>([]);
+
+  useEffect(() => {
+    if (projectId) setSelectedProjectId(projectId);
+  }, [projectId]);
 
   useEffect(() => {
     const u1 = subscribeGranularCollection<EngineeringDoc>('documents', (items) => {
       setDocs(
         items.filter(
           (d) => d.docScope === 'engineering_eto' && (!projectId || d.projectId === projectId)
+        )
+      );
+      setRfis(
+        items.filter(
+          (d) => d.docScope === 'rfi' && (!projectId || d.projectId === projectId)
         )
       );
     });
@@ -76,82 +95,156 @@ export const Sprint26EdmsEtoPanel: React.FC<{ projectId?: string }> = ({ project
             )}
             <input value={dCode} placeholder="Código Plano (ej. PL-001)" onChange={(e) => setDCode(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
             <input value={dTitle} placeholder="Título Plano / Documento" onChange={(e) => setDTitle(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+            <input value={dVersion} placeholder="Versión (ej. Rev. 0)" onChange={(e) => setDVersion(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono" />
             <select value={dRev} onChange={(e) => setDRev(e.target.value as EngineeringDoc['revision'])} className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold">
-              <option value="Rev A">Rev A</option>
+              <option value="Rev A">Rev A (IFR - Para Revisión)</option>
               <option value="AFC">AFC (Aprobado Construcción)</option>
               <option value="As-Built">As-Built</option>
               <option value="Obsoleto">Obsoleto</option>
             </select>
-            <button type="button" onClick={async () => {
+            <label className="px-3 py-2 rounded-xl border border-dashed border-slate-300 text-xs font-semibold text-slate-600 flex items-center gap-1.5 cursor-pointer hover:bg-slate-50 truncate">
+              <Upload size={13} className="shrink-0" />
+              <span className="truncate">{dFile ? dFile.name : 'Adjuntar PDF/CAD'}</span>
+              <input
+                type="file"
+                accept=".pdf,.png,.jpg,.jpeg,.dwg,.dxf"
+                className="hidden"
+                onChange={(e) => setDFile(e.target.files?.[0] || null)}
+              />
+            </label>
+            <button type="button" disabled={isUploadingDoc} onClick={async () => {
               const effectiveProjectId = (projectId || selectedProjectId).trim();
               if (!dCode.trim() || !effectiveProjectId) {
                 notify('warning', 'Campos Requeridos', 'Seleccione un proyecto e ingrese el código del plano.');
                 return;
               }
-              await saveGranularRecord('documents', {
-                id: `doc-${Date.now()}`,
-                code: dCode.trim(),
-                title: dTitle.trim() || dCode.trim(),
-                revision: dRev,
-                docScope: 'engineering_eto',
-                projectId: effectiveProjectId,
-              }, undefined, 'REGISTRAR_PLANO_EDMS');
-              setDCode(''); setDTitle('');
-              notify('success', 'EDMS', 'Documento guardado en la nube.');
-            }} className="px-3 py-2 bg-[#00668F] text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1 cursor-pointer">
-              <Plus size={14} /> Registrar Plano
+              setIsUploadingDoc(true);
+              try {
+                let attachmentUrl: string | undefined;
+                if (dFile) {
+                  const res = await uploadInventoryDocument(`documentos_erp/${effectiveProjectId}`, dFile);
+                  attachmentUrl = res.urlArchivo;
+                }
+                await saveGranularRecord('documents', {
+                  id: `doc-${Date.now()}`,
+                  code: dCode.trim(),
+                  title: dTitle.trim() || dCode.trim(),
+                  version: dVersion.trim() || 'Rev. 0',
+                  revision: dRev,
+                  ...(attachmentUrl ? { attachmentUrl } : {}),
+                  docScope: 'engineering_eto',
+                  projectId: effectiveProjectId,
+                }, undefined, 'REGISTRAR_PLANO_EDMS');
+                setDCode('');
+                setDTitle('');
+                setDFile(null);
+                notify('success', 'Plano Registrado', `Plano ${dCode.trim()} (${dVersion.trim() || 'Rev. 0'}) guardado en EDMS.`);
+              } catch (err: any) {
+                notify('urgent', 'Error al guardar plano', err?.message || 'No se pudo subir el archivo o guardar en Firestore.');
+              } finally {
+                setIsUploadingDoc(false);
+              }
+            }} className="px-3 py-2 bg-[#00668F] text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50">
+              <Plus size={14} /> {isUploadingDoc ? 'Subiendo...' : 'Registrar Plano'}
             </button>
           </div>
-          {docs
-            .filter((d) => (d as any).docScope !== 'rfi')
-            .map((d) => {
-              const isApproved = String(d.revision) === 'Rev. 0 (Aprobado para Construcción)' || String(d.revision) === 'AFC';
-              const isObsolete = d.revision === 'Obsoleto';
-              return (
-                <div key={d.id} className="p-2.5 rounded-xl border border-slate-200 text-xs flex justify-between items-center gap-2">
-                  <span className="font-bold text-slate-800">{d.code} — {d.title}</span>
-                  <span
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold shrink-0 ${
-                      isObsolete
-                        ? 'bg-rose-100 text-rose-800'
-                        : isApproved
-                        ? 'bg-emerald-100 text-emerald-800'
-                        : 'bg-amber-100 text-amber-800'
-                    }`}
-                  >
-                    {isObsolete
-                      ? 'OBSOLETO — BLOQUEADO EN CAMPO'
-                      : isApproved
-                      ? d.revision
-                      : `${d.revision} · NO APTO CONSTRUCCIÓN`}
-                  </span>
-                </div>
-              );
-            })}
+
+          {docs.length > 0 && (
+            <div className="overflow-x-auto rounded-xl border border-slate-200">
+              <table className="w-full table-fixed text-xs text-left">
+                <thead className="bg-[#0B1E38] text-white text-[11px] uppercase">
+                  <tr>
+                    <th className="px-3 py-2 w-28">Código</th>
+                    <th className="px-3 py-2 w-24">Versión</th>
+                    <th className="px-3 py-2">Título / Documento</th>
+                    <th className="px-3 py-2 w-36">Estado</th>
+                    <th className="px-3 py-2 w-28">Adjunto</th>
+                    <th className="px-3 py-2 w-44">Control Taller (OT)</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {docs.map((d) => {
+                    const isApproved = String(d.revision) === 'AFC' || String(d.revision) === 'As-Built';
+                    const isObsolete = d.revision === 'Obsoleto';
+                    return (
+                      <tr key={d.id} className="hover:bg-slate-50">
+                        <td className="px-3 py-2 font-mono font-bold text-[#00668F] truncate">{d.code}</td>
+                        <td className="px-3 py-2 font-mono text-slate-700">{d.version || 'Rev. 0'}</td>
+                        <td className="px-3 py-2 font-semibold text-slate-800 truncate">{d.title}</td>
+                        <td className="px-3 py-2">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold inline-block ${
+                              isObsolete
+                                ? 'bg-rose-100 text-rose-800'
+                                : isApproved
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : 'bg-amber-100 text-amber-800'
+                            }`}
+                          >
+                            {d.revision}
+                          </span>
+                        </td>
+                        <td className="px-3 py-2">
+                          {d.attachmentUrl ? (
+                            <a
+                              href={d.attachmentUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-[#00668F] hover:underline font-bold"
+                            >
+                              Ver PDF/CAD
+                            </a>
+                          ) : (
+                            <span className="text-slate-400">Sin adjunto</span>
+                          )}
+                        </td>
+                        <td className="px-3 py-2">
+                          {isApproved ? (
+                            <span className="inline-flex items-center gap-1 text-emerald-700 font-bold text-[11px]">
+                              <CheckCircle2 size={12} /> Habilitado para OT
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-rose-700 font-bold text-[11px]">
+                              <Lock size={12} /> {isObsolete ? 'Obsoleto: OT Bloqueada' : 'IFR: OT Bloqueada'}
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
 
           {/* Registro de RFIs (Solicitudes de Información Técnica) */}
           <div className="pt-4 mt-4 border-t border-slate-200 space-y-2.5">
             <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-700">
               Registro de RFIs (Solicitudes de Información Técnica)
             </h4>
-            <div className="grid grid-cols-1 md:grid-cols-5 gap-2">
+            <div className="grid grid-cols-1 md:grid-cols-5 gap-2 items-end">
               <input
                 id="rfi-num"
                 type="text"
                 placeholder="N° RFI (ej. RFI-001)"
-                className="px-2.5 py-1.5 text-xs rounded-xl border border-slate-200"
+                className="px-2.5 py-2 text-xs rounded-xl border border-slate-200"
               />
               <input
                 id="rfi-subj"
                 type="text"
                 placeholder="Asunto / Consulta técnica..."
-                className="md:col-span-2 px-2.5 py-1.5 text-xs rounded-xl border border-slate-200"
+                className="md:col-span-2 px-2.5 py-2 text-xs rounded-xl border border-slate-200"
               />
-              <input
-                id="rfi-due"
-                type="date"
-                className="px-2.5 py-1.5 text-xs rounded-xl border border-slate-200"
-              />
+              <div className="flex flex-col gap-0.5">
+                <label htmlFor="rfi-due" className="text-[10px] font-bold text-slate-500 px-1">
+                  Fecha Límite Respuesta
+                </label>
+                <input
+                  id="rfi-due"
+                  type="date"
+                  className="px-2.5 py-1.5 text-xs rounded-xl border border-slate-200"
+                />
+              </div>
               <button
                 type="button"
                 onClick={async () => {
@@ -185,33 +278,67 @@ export const Sprint26EdmsEtoPanel: React.FC<{ projectId?: string }> = ({ project
                 + Registrar RFI
               </button>
             </div>
-            <div className="space-y-1.5">
-              {docs
-                .filter((d) => (d as any).docScope === 'rfi')
-                .map((rfi: any) => {
-                  const daysElapsed = rfi.sentDate
-                    ? Math.max(0, Math.floor((Date.now() - new Date(rfi.sentDate).getTime()) / (1000 * 60 * 60 * 24)))
-                    : 0;
-                  return (
-                    <div key={rfi.id} className="p-2.5 rounded-xl border border-slate-200 text-xs flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <span className="font-mono font-bold text-[#00668F] mr-2">{rfi.code}</span>
-                        <span className="font-semibold text-slate-800">{rfi.title}</span>
-                        <span className="text-[10px] text-slate-500 ml-2">
-                          Envío: {rfi.sentDate || '—'} · Límite: {rfi.dueDate || '—'} · {daysElapsed}d transcurridos
-                        </span>
-                      </div>
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                          rfi.rfiStatus === 'Respondido' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
-                        }`}
-                      >
-                        {rfi.rfiStatus || 'Abierto'}
-                      </span>
-                    </div>
-                  );
-                })}
-            </div>
+            {rfis.some((r) => r.rfiStatus !== 'Respondido' && r.dueDate && r.dueDate < new Date().toISOString().slice(0, 10)) && (
+              <div className="px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold flex items-center gap-2">
+                <AlertTriangle size={14} className="shrink-0" />
+                Alerta de Ingeniería: Hay RFIs vencidos sin respuesta del cliente.
+              </div>
+            )}
+            {rfis.length > 0 && (
+              <div className="overflow-x-auto rounded-xl border border-slate-200">
+                <table className="w-full table-fixed text-xs text-left">
+                  <thead className="bg-[#0B1E38] text-white text-[11px] uppercase">
+                    <tr>
+                      <th className="px-3 py-2 w-28">N° RFI</th>
+                      <th className="px-3 py-2">Asunto / Consulta Técnica</th>
+                      <th className="px-3 py-2 w-28">Fecha Límite</th>
+                      <th className="px-3 py-2 w-32">Días Atraso / Transc.</th>
+                      <th className="px-3 py-2 w-28">Estado</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {rfis.map((rfi) => {
+                      const daysElapsed = rfi.sentDate
+                        ? Math.max(0, Math.floor((Date.now() - new Date(rfi.sentDate).getTime()) / (1000 * 60 * 60 * 24)))
+                        : 0;
+                      const isOverdue = Boolean(
+                        rfi.rfiStatus !== 'Respondido' &&
+                          rfi.dueDate &&
+                          rfi.dueDate < new Date().toISOString().slice(0, 10)
+                      );
+                      return (
+                        <tr key={rfi.id} className="hover:bg-slate-50">
+                          <td className="px-3 py-2 font-mono font-bold text-[#00668F] truncate">{rfi.code}</td>
+                          <td className="px-3 py-2 font-semibold text-slate-800 truncate">{rfi.title}</td>
+                          <td className="px-3 py-2 text-slate-600">{rfi.dueDate || '—'}</td>
+                          <td className={`px-3 py-2 font-bold ${isOverdue ? 'text-rose-700' : 'text-slate-600'}`}>
+                            {daysElapsed}d {isOverdue ? '(Vencido)' : ''}
+                          </td>
+                          <td className="px-3 py-2">
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const nextStatus = rfi.rfiStatus === 'Respondido' ? 'Abierto' : 'Respondido';
+                                await saveGranularRecord('documents', { ...rfi, rfiStatus: nextStatus }, rfi.id, 'ACTUALIZAR_ESTADO_RFI');
+                              }}
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold cursor-pointer ${
+                                rfi.rfiStatus === 'Respondido'
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : isOverdue
+                                  ? 'bg-rose-100 text-rose-800'
+                                  : 'bg-amber-100 text-amber-800'
+                              }`}
+                            >
+                              {rfi.rfiStatus || 'Abierto'}
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         </div>
       )}
