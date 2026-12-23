@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { formatCOP } from '../../../core/services/trmService';
 import { Building2, Compass, Check, Radio, Settings } from 'lucide-react';
 import { Project, Opportunity, User, Partner } from '../../../types';
@@ -126,6 +126,21 @@ export const ProjectDynamicForm: React.FC<ProjectDynamicFormProps> = ({
   const [selectedService, setSelectedService] = useState<string>(
     initialData?.serviceId || initialData?.serviceType || (initialData as any)?.service || ''
   );
+
+  useEffect(() => {
+    if (!initialData) return;
+    const cat = initialData.categoryId || (initialData as any).serviceCategory || (initialData as any).category || '';
+    const srv = initialData.serviceId || initialData.serviceType || (initialData as any).service || '';
+    if (cat) setSelectedCategory(cat);
+    if (srv) setSelectedService(srv);
+    const existingNit = (initialData as any).clientNit || '';
+    if (existingNit) {
+      setClientNit(existingNit);
+    } else if (initialData.clientName) {
+      const matched = knownClients.find((c) => c.name.toLowerCase() === initialData.clientName!.trim().toLowerCase());
+      if (matched?.taxId) setClientNit(matched.taxId);
+    }
+  }, [initialData, knownClients]);
 
   const [startDate, setStartDate] = useState(initialData?.startDate || '');
   const [endDate, setEndDate] = useState(initialData?.endDate || '');
@@ -297,7 +312,7 @@ export const ProjectDynamicForm: React.FC<ProjectDynamicFormProps> = ({
               {isEditing ? 'Editar Proyecto STC (Teleféricos)' : 'Registrar Proyecto STC (Teleféricos)'}
             </h2>
             <p className="text-xs text-slate-500">
-              Configuración de proyecto, centro de costos y parámetros técnicos del portafolio Inteckno
+              Configuración de proyecto, centro de costos y parámetros técnicos del portafolio STC
             </p>
           </div>
         </div>
