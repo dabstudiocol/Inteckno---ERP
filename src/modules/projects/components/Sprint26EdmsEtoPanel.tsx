@@ -4,7 +4,11 @@ import {
   saveGranularRecord,
   uploadInventoryDocument,
 } from '../../../core/services/bloqueB2Repositories';
-import { FileText, Factory, Plus, Upload, AlertTriangle, CheckCircle2, Lock } from 'lucide-react';
+import { deleteDoc, doc } from 'firebase/firestore';
+import { getFirebaseDb } from '../../../core/services/firebaseClient';
+import { COLECCIONES_V3 } from '../../../core/services/spanishSchemaV3';
+import { FileText, Factory, Plus, Upload, AlertTriangle, CheckCircle2, Lock, Trash2 } from 'lucide-react';
+import { ConfirmDeleteModal } from '../../../components/common/ConfirmDeleteModal';
 import { useErp } from '../../../core/storage/erpStore';
 import { EtoManufacturingOrder } from '../../../types/ProjectSchema';
 import { EtoManufacturingPanel } from './EtoManufacturingPanel';
@@ -36,6 +40,7 @@ export const Sprint26EdmsEtoPanel: React.FC<{ projectId?: string }> = ({ project
   const [dRev, setDRev] = useState<EngineeringDoc['revision']>('AFC');
   const [dFile, setDFile] = useState<File | null>(null);
   const [isUploadingDoc, setIsUploadingDoc] = useState(false);
+  const [docToDelete, setDocToDelete] = useState<EngineeringDoc | null>(null);
 
   const [etos, setEtos] = useState<EtoManufacturingOrder[]>([]);
 
@@ -160,6 +165,7 @@ export const Sprint26EdmsEtoPanel: React.FC<{ projectId?: string }> = ({ project
                     <th className="px-3 py-2 w-36">Estado</th>
                     <th className="px-3 py-2 w-28">Adjunto</th>
                     <th className="px-3 py-2 w-44">Control Taller (OT)</th>
+                    <th className="px-3 py-2 w-14 text-right">Acción</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -208,6 +214,16 @@ export const Sprint26EdmsEtoPanel: React.FC<{ projectId?: string }> = ({ project
                               <Lock size={12} /> {isObsolete ? 'Obsoleto: OT Bloqueada' : 'IFR: OT Bloqueada'}
                             </span>
                           )}
+                        </td>
+                        <td className="px-3 py-2 text-right">
+                          <button
+                            type="button"
+                            onClick={() => setDocToDelete(d)}
+                            title="Eliminar Plano"
+                            className="p-1 rounded-lg text-rose-600 hover:bg-rose-50 cursor-pointer"
+                          >
+                            <Trash2 size={13} />
+                          </button>
                         </td>
                       </tr>
                     );
@@ -294,6 +310,7 @@ export const Sprint26EdmsEtoPanel: React.FC<{ projectId?: string }> = ({ project
                       <th className="px-3 py-2 w-28">Fecha Límite</th>
                       <th className="px-3 py-2 w-32">Días Atraso / Transc.</th>
                       <th className="px-3 py-2 w-28">Estado</th>
+                      <th className="px-3 py-2 w-14 text-right">Acción</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -332,6 +349,16 @@ export const Sprint26EdmsEtoPanel: React.FC<{ projectId?: string }> = ({ project
                               {rfi.rfiStatus || 'Abierto'}
                             </button>
                           </td>
+                          <td className="px-3 py-2 text-right">
+                            <button
+                              type="button"
+                              onClick={() => setDocToDelete(rfi)}
+                              title="Eliminar RFI"
+                              className="p-1 rounded-lg text-rose-600 hover:bg-rose-50 cursor-pointer"
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          </td>
                         </tr>
                       );
                     })}
@@ -352,6 +379,21 @@ export const Sprint26EdmsEtoPanel: React.FC<{ projectId?: string }> = ({ project
             .map((d) => ({ id: d.id, code: d.code, title: d.title, revision: d.revision }))}
         />
       )}
+      <ConfirmDeleteModal
+        isOpen={Boolean(docToDelete)}
+        onClose={() => setDocToDelete(null)}
+        onConfirm={async () => {
+          if (!docToDelete) return;
+          const db = getFirebaseDb();
+          if (!db) return;
+          await deleteDoc(doc(db, COLECCIONES_V3.documentosEdms, docToDelete.id));
+          notify('success', 'Registro Eliminado', `${docToDelete.code} eliminado correctamente.`);
+          setDocToDelete(null);
+        }}
+        title="Eliminar Registro EDMS / RFI"
+        message={`¿Deseas eliminar permanentemente "${docToDelete?.code || ''} — ${docToDelete?.title || ''}"?`}
+        requireConfirmWord={true}
+      />
     </div>
   );
 };

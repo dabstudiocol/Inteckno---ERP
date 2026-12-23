@@ -1,7 +1,11 @@
 import React, { useState, useMemo } from 'react';
-import { Factory, Plus, CheckCircle2, Clock, ShoppingCart, ClipboardCheck } from 'lucide-react';
+import { Factory, Plus, CheckCircle2, Clock, ShoppingCart, ClipboardCheck, Trash2 } from 'lucide-react';
 import { useErp } from '../../../core/storage/erpStore';
 import { saveGranularRecord } from '../../../core/services/bloqueB2Repositories';
+import { deleteDoc, doc } from 'firebase/firestore';
+import { getFirebaseDb } from '../../../core/services/firebaseClient';
+import { COLECCIONES_V3 } from '../../../core/services/spanishSchemaV3';
+import { ConfirmDeleteModal } from '../../../components/common/ConfirmDeleteModal';
 import {
   EtoBomItem,
   EtoManufacturingOrder,
@@ -40,6 +44,7 @@ export const EtoManufacturingPanel: React.FC<EtoManufacturingPanelProps> = ({ pr
   const [bomUnit, setBomUnit] = useState('UND');
   const [draftBomItems, setDraftBomItems] = useState<EtoBomItem[]>([]);
   const [newQcName, setNewQcName] = useState<Record<string, string>>({});
+  const [etoToDelete, setEtoToDelete] = useState<EtoManufacturingOrder | null>(null);
 
   const visibleEtos = useMemo(() => {
     const activeProjectId = projectId || selectedProjectId;
@@ -109,12 +114,49 @@ export const EtoManufacturingPanel: React.FC<EtoManufacturingPanelProps> = ({ pr
 
     try {
       await saveGranularRecord('manufacturing_orders', newOrder, currentUser?.id, 'CREAR_ORDEN_ETO');
+      if (requiresSubcontract) {
+        const reqId = `solped-eto-${Date.now()}`;
+        await saveGranularRecord(
+          'requisitions',
+          {
+            id: reqId,
+            code: `SOL-MAQ-${String(Date.now()).slice(-4)}`,
+            projectId: proj.id,
+            projectCode: proj.code,
+            costCenter: proj.code,
+            requesterName: currentUser?.name || currentUser?.email || 'Ingeniería ETO',
+            requestDate: now.slice(0, 10),
+            neededByDate: dueDate || now.slice(0, 10),
+            status: 'pending',
+            priority: 'alta',
+            justification: `Solicitud automática de Maquila Externa para orden ETO: ${newOrder.partName} (${newOrder.bomRef})`,
+            items: [
+              {
+                id: `item-${Date.now()}`,
+                description: `Servicio de Maquila Externa — ${newOrder.partName}`,
+                quantity: 1,
+                unit: 'SRV',
+              },
+            ],
+          },
+          currentUser?.id,
+          'CREAR_SOLPED_MAQUILA_ETO'
+        );
+      }
       setPartName('');
       setBomRef('');
       setItemCode('');
       setWorkshopHours(0);
+      setDueDate('');
+      setRequiresSubcontract(false);
       setDraftBomItems([]);
-      notify('success', 'Orden ETO Creada', `Orden ${newOrder.partName} persistida para ${proj.code}.`);
+      notify(
+        'success',
+        'Orden ETO Creada',
+        requiresSubcontract
+          ? `Orden ${newOrder.partName} y solicitud de maquila creadas para ${proj.code}.`
+          : `Orden ${newOrder.partName} persistida para ${proj.code}.`
+      );
     } catch (err) {
       console.error('[EtoManufacturingPanel] Error creando orden ETO:', err);
       notify('urgent', 'Error al guardar', 'No se pudo persistir la orden de fabricación ETO.');
@@ -345,6 +387,14 @@ export const EtoManufacturingPanel: React.FC<EtoManufacturingPanelProps> = ({ pr
                       <CheckCircle2 size={12} />
                       {order.fatPassed ? 'Prueba FAT Aprobada' : 'Pendiente Prueba FAT'}
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => setEtoToDelete(order)}
+                      title="Eliminar Orden ETO"
+                      className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 cursor-pointer"
+                    >
+                      <Trash2 size={13} />
+                    </button>
                   </div>
                 </div>
 
@@ -400,6 +450,14 @@ export const EtoManufacturingPanel: React.FC<EtoManufacturingPanelProps> = ({ pr
                         <ShoppingCart size={11} /> Solicitar BOM (SOLPED)
                       </button>
                     )}
+                    <button
+                      type="button"
+                      onClick={() => setEtoToDelete(order)}
+                      title="Eliminar Orden ETO"
+                      className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 cursor-pointer"
+                    >
+                      <Trash2 size={13} />
+                    </button>
                   </div>
                 </div>
               </div>
@@ -407,6 +465,21 @@ export const EtoManufacturingPanel: React.FC<EtoManufacturingPanelProps> = ({ pr
           })}
         </div>
       )}
+      <ConfirmDeleteModal
+        isOpen={Boolean(etoToDelete)}
+        onClose={() => setEtoToDelete(null)}
+        onConfirm={async () => {
+          if (!etoToDelete) return;
+          const db = getFirebaseDb();
+          if (!db) return;
+          await deleteDoc(doc(db, 'ordenes_manufactura_eto', etoToDelete.id));
+          notify('success', 'Orden Eliminada', `Orden ETO ${etoToDelete.partName} eliminada.`);
+          setEtoToDelete(null);
+        }}
+        title="Eliminar Orden ETO"
+        message={`¿Deseas eliminar permanentemente la orden de manufactura "${etoToDelete?.partName || ''}"?`}
+        requireConfirmWord={true}
+      />
     </div>
   );
 };
