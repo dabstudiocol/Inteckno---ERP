@@ -49,21 +49,16 @@ export const Sprint26EdmsEtoPanel: React.FC<{ projectId?: string }> = ({ project
   }, [projectId]);
 
   useEffect(() => {
+    const effectiveId = (selectedProjectId || projectId || '').trim();
     const u1 = subscribeGranularCollection<EngineeringDoc>(COLECCIONES_V3.documentosEdms as any, (items) => {
-      setDocs(
-        items.filter(
-          (d) => d.docScope === 'engineering_eto' && (!projectId || d.projectId === projectId)
-        )
-      );
-      setRfis(
-        items.filter(
-          (d) => d.docScope === 'rfi' && (!projectId || d.projectId === projectId)
-        )
-      );
+      const matchesProject = (d: any) =>
+        !effectiveId || d.projectId === effectiveId || d.projectCode === effectiveId;
+      setDocs(items.filter((d) => d.docScope !== 'rfi' && matchesProject(d)));
+      setRfis(items.filter((d) => d.docScope === 'rfi' && matchesProject(d)));
     });
     const u2 = subscribeGranularCollection<EtoManufacturingOrder>('manufacturing_orders', setEtos);
     return () => { u1(); u2(); };
-  }, [projectId]);
+  }, [projectId, selectedProjectId]);
 
   return (
     <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-4">
@@ -164,7 +159,7 @@ export const Sprint26EdmsEtoPanel: React.FC<{ projectId?: string }> = ({ project
                 setDCode('');
                 setDTitle('');
                 setDFile(null);
-                notify('success', 'Plano Registrado', `Plano ${dCode.trim()} (${dVersion.trim() || 'Rev. 0'}) guardado en EDMS.`);
+                notify('info', 'Plano Registrado', `Plano ${dCode.trim()} (${dVersion.trim() || 'Rev. 0'}) guardado en EDMS.`);
               } catch (err: any) {
                 notify('urgent', 'Error al guardar plano', err?.message || 'No se pudo subir el archivo o guardar en Firestore.');
               } finally {
@@ -175,22 +170,28 @@ export const Sprint26EdmsEtoPanel: React.FC<{ projectId?: string }> = ({ project
             </button>
           </div>
 
-          {docs.length > 0 && (
-            <div className="overflow-x-auto rounded-xl border border-slate-200">
-              <table className="w-full table-fixed text-xs text-left">
-                <thead className="bg-[#0B1E38] text-white text-[11px] uppercase">
+          <div className="overflow-x-auto rounded-xl border border-slate-200">
+            <table className="w-full table-fixed text-xs text-left">
+              <thead className="bg-[#0B1E38] text-white text-[11px] uppercase">
+                <tr>
+                  <th className="px-3 py-2 w-28">Código</th>
+                  <th className="px-3 py-2 w-24">Versión</th>
+                  <th className="px-3 py-2">Título / Documento</th>
+                  <th className="px-3 py-2 w-36">Estado</th>
+                  <th className="px-3 py-2 w-28">Adjunto</th>
+                  <th className="px-3 py-2 w-44">Control Taller (OT)</th>
+                  <th className="px-3 py-2 w-14 text-right">Acción</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {docs.length === 0 ? (
                   <tr>
-                    <th className="px-3 py-2 w-28">Código</th>
-                    <th className="px-3 py-2 w-24">Versión</th>
-                    <th className="px-3 py-2">Título / Documento</th>
-                    <th className="px-3 py-2 w-36">Estado</th>
-                    <th className="px-3 py-2 w-28">Adjunto</th>
-                    <th className="px-3 py-2 w-44">Control Taller (OT)</th>
-                    <th className="px-3 py-2 w-14 text-right">Acción</th>
+                    <td colSpan={7} className="px-3 py-4 text-center text-slate-400 italic">
+                      Sin planos registrados
+                    </td>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {docs.map((d) => {
+                ) : (
+                  docs.map((d) => {
                     const isApproved = String(d.revision) === 'AFC' || String(d.revision) === 'As-Built';
                     const isObsolete = d.revision === 'Obsoleto';
                     return (
@@ -248,11 +249,11 @@ export const Sprint26EdmsEtoPanel: React.FC<{ projectId?: string }> = ({ project
                         </td>
                       </tr>
                     );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
 
           {/* Registro de RFIs (Solicitudes de Información Técnica) */}
           <div className="pt-4 mt-4 border-t border-slate-200 space-y-2.5">
@@ -318,7 +319,7 @@ export const Sprint26EdmsEtoPanel: React.FC<{ projectId?: string }> = ({ project
                     if (numEl) numEl.value = '';
                     if (subjEl) subjEl.value = '';
                     if (dueEl) dueEl.value = '';
-                    notify('success', 'RFI Registrado', `Solicitud de Información ${rfiNum} guardada correctamente.`);
+                    notify('info', 'RFI Registrado', `Solicitud de Información ${rfiNum} guardada correctamente.`);
                   } catch (err: any) {
                     notify('urgent', 'Error al guardar RFI', err?.message || 'No se pudo guardar el RFI en Firestore.');
                   }
@@ -334,21 +335,27 @@ export const Sprint26EdmsEtoPanel: React.FC<{ projectId?: string }> = ({ project
                 Alerta de Ingeniería: Hay RFIs vencidos sin respuesta del cliente.
               </div>
             )}
-            {rfis.length > 0 && (
-              <div className="overflow-x-auto rounded-xl border border-slate-200">
-                <table className="w-full table-fixed text-xs text-left">
-                  <thead className="bg-[#0B1E38] text-white text-[11px] uppercase">
+            <div className="overflow-x-auto rounded-xl border border-slate-200">
+              <table className="w-full table-fixed text-xs text-left">
+                <thead className="bg-[#0B1E38] text-white text-[11px] uppercase">
+                  <tr>
+                    <th className="px-3 py-2 w-28">N° RFI</th>
+                    <th className="px-3 py-2">Asunto / Consulta Técnica</th>
+                    <th className="px-3 py-2 w-28">Fecha Límite</th>
+                    <th className="px-3 py-2 w-32">Días Atraso / Transc.</th>
+                    <th className="px-3 py-2 w-28">Estado</th>
+                    <th className="px-3 py-2 w-14 text-right">Acción</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {rfis.length === 0 ? (
                     <tr>
-                      <th className="px-3 py-2 w-28">N° RFI</th>
-                      <th className="px-3 py-2">Asunto / Consulta Técnica</th>
-                      <th className="px-3 py-2 w-28">Fecha Límite</th>
-                      <th className="px-3 py-2 w-32">Días Atraso / Transc.</th>
-                      <th className="px-3 py-2 w-28">Estado</th>
-                      <th className="px-3 py-2 w-14 text-right">Acción</th>
+                      <td colSpan={6} className="px-3 py-4 text-center text-slate-400 italic">
+                        Sin RFIs registradas
+                      </td>
                     </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {rfis.map((rfi) => {
+                  ) : (
+                    rfis.map((rfi) => {
                       const daysElapsed = rfi.sentDate
                         ? Math.max(0, Math.floor((Date.now() - new Date(rfi.sentDate).getTime()) / (1000 * 60 * 60 * 24)))
                         : 0;
@@ -395,11 +402,11 @@ export const Sprint26EdmsEtoPanel: React.FC<{ projectId?: string }> = ({ project
                           </td>
                         </tr>
                       );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}
