@@ -195,47 +195,62 @@ export const EtoManufacturingPanel: React.FC<EtoManufacturingPanelProps> = ({ pr
               ))}
             </select>
           )}
-          <input
-            value={itemCode}
-            placeholder="Ítem (ej. ITEM 04)"
-            onChange={(e) => setItemCode(e.target.value)}
-            className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
-          />
-          <input
-            value={partName}
-            placeholder="Repuesto / Herramienta ETO *"
-            onChange={(e) => setPartName(e.target.value)}
-            className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
-          />
-          <input
-            value={bomRef}
-            placeholder="Ref. BOM / Maquila"
-            onChange={(e) => setBomRef(e.target.value)}
-            className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
-          />
-          <select
-            value={selectedAfcDocCode}
-            onChange={(e) => {
-              setSelectedAfcDocCode(e.target.value);
-              if (e.target.value && !bomRef) setBomRef(e.target.value);
-            }}
-            className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold"
-          >
-            <option value="">Plano AFC...</option>
-            {afcDocs.map((d) => (
-              <option key={d.id} value={d.code}>
-                {d.code} — {d.title} ({d.revision})
-              </option>
-            ))}
-          </select>
-          <input
-            type="number"
-            min="0"
-            value={workshopHours || ''}
-            placeholder="Horas taller (0)"
-            onChange={(e) => setWorkshopHours(Number(e.target.value) || 0)}
-            className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
-          />
+          <div className="flex flex-col gap-0.5">
+            <label className="text-[10px] font-bold text-slate-500 px-1">Ítem Presupuestal</label>
+            <input
+              value={itemCode}
+              placeholder="Ej. 01.02"
+              onChange={(e) => setItemCode(e.target.value)}
+              className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+            />
+          </div>
+          <div className="flex flex-col gap-0.5">
+            <label className="text-[10px] font-bold text-slate-500 px-1">Repuesto / Herramienta ETO *</label>
+            <input
+              value={partName}
+              placeholder="Nombre del repuesto o herramienta"
+              onChange={(e) => setPartName(e.target.value)}
+              className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+            />
+          </div>
+          <div className="flex flex-col gap-0.5">
+            <label className="text-[10px] font-bold text-slate-500 px-1">Ref. BOM / Maquila</label>
+            <input
+              value={bomRef}
+              placeholder="Ref. BOM / Maquila"
+              onChange={(e) => setBomRef(e.target.value)}
+              className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+            />
+          </div>
+          <div className="flex flex-col gap-0.5">
+            <label className="text-[10px] font-bold text-slate-500 px-1">Plano AFC</label>
+            <select
+              value={selectedAfcDocCode}
+              onChange={(e) => {
+                setSelectedAfcDocCode(e.target.value);
+                if (e.target.value && !bomRef) setBomRef(e.target.value);
+              }}
+              className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold"
+            >
+              <option value="">Plano AFC...</option>
+              {afcDocs.map((d) => (
+                <option key={d.id} value={d.code}>
+                  {d.code} — {d.title} ({d.revision})
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex flex-col gap-0.5">
+            <label className="text-[10px] font-bold text-slate-500 px-1">Horas taller</label>
+            <input
+              type="number"
+              min="0"
+              value={workshopHours || ''}
+              placeholder="0"
+              onChange={(e) => setWorkshopHours(Number(e.target.value) || 0)}
+              className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+            />
+          </div>
           <div className="flex flex-col gap-0.5">
             <label className="text-[10px] font-bold text-slate-500 px-1">Fecha Compromiso</label>
             <input

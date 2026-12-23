@@ -83,40 +83,58 @@ export const Sprint26EdmsEtoPanel: React.FC<{ projectId?: string }> = ({ project
 
       {tab === 'edms' && (
         <div className="space-y-3">
-          <div className="grid grid-cols-1 md:grid-cols-5 gap-2">
+          <div className="grid grid-cols-1 md:grid-cols-6 gap-2 items-end">
             {!projectId && (
-              <select
-                value={selectedProjectId}
-                onChange={(e) => setSelectedProjectId(e.target.value)}
-                className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold"
-              >
-                <option value="">Proyecto STC...</option>
-                {projects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.code} — {p.name}
-                  </option>
-                ))}
-              </select>
+              <div className="flex flex-col gap-0.5">
+                <label className="text-[10px] font-bold text-slate-500 px-1">Proyecto</label>
+                <select
+                  value={selectedProjectId}
+                  onChange={(e) => setSelectedProjectId(e.target.value)}
+                  className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold"
+                >
+                  <option value="">Proyecto STC...</option>
+                  {projects.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.code} — {p.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
             )}
-            <input value={dCode} placeholder="Código Plano (ej. PL-001)" onChange={(e) => setDCode(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
-            <input value={dTitle} placeholder="Título Plano / Documento" onChange={(e) => setDTitle(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
-            <input value={dVersion} placeholder="Versión (ej. Rev. 0)" onChange={(e) => setDVersion(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono" />
-            <select value={dRev} onChange={(e) => setDRev(e.target.value as EngineeringDoc['revision'])} className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold">
-              <option value="Rev A">Rev A (IFR - Para Revisión)</option>
-              <option value="AFC">AFC (Aprobado Construcción)</option>
-              <option value="As-Built">As-Built</option>
-              <option value="Obsoleto">Obsoleto</option>
-            </select>
-            <label className="px-3 py-2 rounded-xl border border-dashed border-slate-300 text-xs font-semibold text-slate-600 flex items-center gap-1.5 cursor-pointer hover:bg-slate-50 truncate">
-              <Upload size={13} className="shrink-0" />
-              <span className="truncate">{dFile ? dFile.name : 'Adjuntar PDF/CAD'}</span>
-              <input
-                type="file"
-                accept=".pdf,.png,.jpg,.jpeg,.dwg,.dxf"
-                className="hidden"
-                onChange={(e) => setDFile(e.target.files?.[0] || null)}
-              />
-            </label>
+            <div className="flex flex-col gap-0.5">
+              <label className="text-[10px] font-bold text-slate-500 px-1">Código Plano *</label>
+              <input value={dCode} placeholder="Ej. PL-001" onChange={(e) => setDCode(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+            </div>
+            <div className="flex flex-col gap-0.5">
+              <label className="text-[10px] font-bold text-slate-500 px-1">Título Plano</label>
+              <input value={dTitle} placeholder="Título Plano / Documento" onChange={(e) => setDTitle(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+            </div>
+            <div className="flex flex-col gap-0.5">
+              <label className="text-[10px] font-bold text-slate-500 px-1">Versión</label>
+              <input value={dVersion} placeholder="Ej. Rev. 0" onChange={(e) => setDVersion(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono" />
+            </div>
+            <div className="flex flex-col gap-0.5">
+              <label className="text-[10px] font-bold text-slate-500 px-1">Estado</label>
+              <select value={dRev} onChange={(e) => setDRev(e.target.value as EngineeringDoc['revision'])} className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold">
+                <option value="Rev A">Rev A (IFR - Para Revisión)</option>
+                <option value="AFC">AFC (Aprobado Construcción)</option>
+                <option value="As-Built">As-Built</option>
+                <option value="Obsoleto">Obsoleto</option>
+              </select>
+            </div>
+            <div className="flex flex-col gap-0.5">
+              <label className="text-[10px] font-bold text-slate-500 px-1">Adjunto PDF/CAD</label>
+              <label className="px-3 py-2 rounded-xl border border-dashed border-slate-300 text-xs font-semibold text-slate-600 flex items-center gap-1.5 cursor-pointer hover:bg-slate-50 truncate">
+                <Upload size={13} className="shrink-0" />
+                <span className="truncate">{dFile ? dFile.name : 'Adjuntar PDF/CAD'}</span>
+                <input
+                  type="file"
+                  accept=".pdf,.png,.jpg,.jpeg,.dwg,.dxf"
+                  className="hidden"
+                  onChange={(e) => setDFile(e.target.files?.[0] || null)}
+                />
+              </label>
+            </div>
             <button type="button" disabled={isUploadingDoc} onClick={async () => {
               const effectiveProjectId = (selectedProjectId || projectId || '').trim();
               if (!dCode.trim() || !effectiveProjectId) {
@@ -130,16 +148,19 @@ export const Sprint26EdmsEtoPanel: React.FC<{ projectId?: string }> = ({ project
                   const res = await uploadInventoryDocument(`documentos_erp/${effectiveProjectId}`, dFile);
                   attachmentUrl = res.urlArchivo;
                 }
-                await saveGranularRecord('documents', {
-                  id: `doc-${Date.now()}`,
-                  code: dCode.trim(),
-                  title: dTitle.trim() || dCode.trim(),
-                  version: dVersion.trim() || 'Rev. 0',
-                  revision: dRev,
-                  ...(attachmentUrl ? { attachmentUrl } : {}),
-                  docScope: 'engineering_eto',
-                  projectId: effectiveProjectId,
-                }, undefined, 'REGISTRAR_PLANO_EDMS');
+                const docPayload = JSON.parse(
+                  JSON.stringify({
+                    id: `doc-${Date.now()}`,
+                    code: dCode.trim(),
+                    title: dTitle.trim() || dCode.trim(),
+                    version: dVersion.trim() || 'Rev. 0',
+                    revision: dRev,
+                    ...(attachmentUrl ? { attachmentUrl } : {}),
+                    docScope: 'engineering_eto',
+                    projectId: effectiveProjectId,
+                  })
+                );
+                await saveGranularRecord('documents', docPayload, undefined, 'REGISTRAR_PLANO_EDMS');
                 setDCode('');
                 setDTitle('');
                 setDFile(null);
@@ -239,18 +260,24 @@ export const Sprint26EdmsEtoPanel: React.FC<{ projectId?: string }> = ({ project
               Registro de RFIs (Solicitudes de Información Técnica)
             </h4>
             <div className="grid grid-cols-1 md:grid-cols-5 gap-2 items-end">
-              <input
-                id="rfi-num"
-                type="text"
-                placeholder="N° RFI (ej. RFI-001)"
-                className="px-2.5 py-2 text-xs rounded-xl border border-slate-200"
-              />
-              <input
-                id="rfi-subj"
-                type="text"
-                placeholder="Asunto / Consulta técnica..."
-                className="md:col-span-2 px-2.5 py-2 text-xs rounded-xl border border-slate-200"
-              />
+              <div className="flex flex-col gap-0.5">
+                <label htmlFor="rfi-num" className="text-[10px] font-bold text-slate-500 px-1">N° RFI *</label>
+                <input
+                  id="rfi-num"
+                  type="text"
+                  placeholder="Ej. RFI-001"
+                  className="px-2.5 py-2 text-xs rounded-xl border border-slate-200"
+                />
+              </div>
+              <div className="md:col-span-2 flex flex-col gap-0.5">
+                <label htmlFor="rfi-subj" className="text-[10px] font-bold text-slate-500 px-1">Asunto / Consulta Técnica *</label>
+                <input
+                  id="rfi-subj"
+                  type="text"
+                  placeholder="Asunto / Consulta técnica..."
+                  className="px-2.5 py-2 text-xs rounded-xl border border-slate-200"
+                />
+              </div>
               <div className="flex flex-col gap-0.5">
                 <label htmlFor="rfi-due" className="text-[10px] font-bold text-slate-500 px-1">
                   Fecha Límite Respuesta
@@ -275,9 +302,8 @@ export const Sprint26EdmsEtoPanel: React.FC<{ projectId?: string }> = ({ project
                     return;
                   }
                   try {
-                    await saveGranularRecord(
-                      'documents',
-                      {
+                    const rfiPayload = JSON.parse(
+                      JSON.stringify({
                         id: `rfi-${Date.now()}`,
                         code: rfiNum,
                         title: subj,
@@ -286,10 +312,9 @@ export const Sprint26EdmsEtoPanel: React.FC<{ projectId?: string }> = ({ project
                         rfiStatus: 'Abierto',
                         docScope: 'rfi',
                         projectId: effectiveProjectId,
-                      },
-                      undefined,
-                      'REGISTRAR_RFI_EDMS'
+                      })
                     );
+                    await saveGranularRecord('documents', rfiPayload, undefined, 'REGISTRAR_RFI_EDMS');
                     if (numEl) numEl.value = '';
                     if (subjEl) subjEl.value = '';
                     if (dueEl) dueEl.value = '';
