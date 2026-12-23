@@ -49,7 +49,7 @@ export const Sprint26EdmsEtoPanel: React.FC<{ projectId?: string }> = ({ project
   }, [projectId]);
 
   useEffect(() => {
-    const u1 = subscribeGranularCollection<EngineeringDoc>('documents', (items) => {
+    const u1 = subscribeGranularCollection<EngineeringDoc>(COLECCIONES_V3.documentosEdms as any, (items) => {
       setDocs(
         items.filter(
           (d) => d.docScope === 'engineering_eto' && (!projectId || d.projectId === projectId)
