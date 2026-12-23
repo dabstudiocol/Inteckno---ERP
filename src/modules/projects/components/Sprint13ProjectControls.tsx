@@ -340,7 +340,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                           )}
                         </td>
                       </tr>
-                      {isExpanded && (
+                      {chapterPos.length > 0 && (
                         <tr>
                           <td colSpan={5} className="px-4 py-2 bg-slate-50 rounded-xl">
                             {chapterPos.length === 0 ? (
