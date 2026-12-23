@@ -559,7 +559,10 @@ export const TabDashboard: React.FC<TabDashboardProps> = ({
           .reduce((s: number, m: any) => s + Number(m.amountCOP || m.valueCOP || 0), 0);
         const projectedNetMargin = contractVal - Math.max(executedAC, committedOC);
         const plannedPct = Math.min(100, Math.round((fin as any).plannedProgressPct || 100));
-        const physicalPct = Math.min(100, Math.round((fin as any).physicalProgressPct || (budgetPV > 0 ? (earnedValueEV / budgetPV) * 100 : 0)));
+        const basePhysicalPct = Math.min(100, Math.round((fin as any).physicalProgressPct || (budgetPV > 0 ? (earnedValueEV / budgetPV) * 100 : 0)));
+        const eamOtTotal = Number((project as any).eamOpenOts || 0) + Number((project as any).eamInProgressOts || 0) + Number((project as any).eamClosedOts || 0);
+        const eamOtClosedPct = eamOtTotal > 0 ? Math.round((Number((project as any).eamClosedOts || 0) / eamOtTotal) * 100) : 0;
+        const physicalPct = basePhysicalPct === 0 && eamOtTotal > 0 ? eamOtClosedPct : basePhysicalPct;
         const financialPct = budgetPV > 0 ? Math.min(100, Math.round((Math.max(executedAC, committedOC) / budgetPV) * 100)) : 0;
         const maxCash = Math.max(contractVal, committedOC, executedAC, billedCollected, 1);
         const showProactiveAlert = budgetPV > 0 && committedOC > budgetPV * 0.15 && physicalPct === 0;

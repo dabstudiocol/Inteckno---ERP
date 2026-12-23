@@ -328,6 +328,10 @@ export const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
                       alert('No se puede cerrar el proyecto: debes completar los 5 ítems del Checklist Obligatorio de Cierre en Líneas Base & Cierre.');
                       return;
                     }
+                    if (Number((selectedProject as any).assignedAssetsCount || 0) > 0) {
+                      alert('No se puede cerrar el proyecto: aún existen activos o herramientas asignadas sin devolver.');
+                      return;
+                    }
                   }
                   if (pendingStatus === 'En ejecución') onUpdateProject({ status: 'active' });
                   else if (pendingStatus === 'En ajustes') onUpdateProject({ status: 'in_adjustments' });
