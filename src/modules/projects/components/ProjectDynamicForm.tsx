@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { formatCOP } from '../../../core/services/trmService';
 import { Building2, Compass, Check, Radio, Settings } from 'lucide-react';
 import { Project, Opportunity, User, Partner } from '../../../types';
 import { INTECKNO_PORTFOLIO } from '../../../core/config/portfolioCatalog';
@@ -112,11 +113,11 @@ export const ProjectDynamicForm: React.FC<ProjectDynamicFormProps> = ({
 
   // 5. Selector en Cascada basado en el Portafolio Oficial Inteckno
   const [selectedCategory, setSelectedCategory] = useState<string>(
-    initialData?.categoryId || (initialData as any)?.serviceCategory || ''
+    initialData?.categoryId || (initialData as any)?.serviceCategory || (initialData as any)?.category || ''
   );
   const currentCategoryObj = INTECKNO_PORTFOLIO.find(p => p.category === selectedCategory) || INTECKNO_PORTFOLIO[0];
   const [selectedService, setSelectedService] = useState<string>(
-    initialData?.serviceId || initialData?.serviceType || ''
+    initialData?.serviceId || initialData?.serviceType || (initialData as any)?.service || ''
   );
 
   const [startDate, setStartDate] = useState(initialData?.startDate || '');
@@ -363,6 +364,42 @@ export const ProjectDynamicForm: React.FC<ProjectDynamicFormProps> = ({
           <Building2 className="w-4 h-4 text-[#00668F]" />
           Información Contractual y General
         </h3>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800">
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Valor Contrato (Venta)
+            </label>
+            <input
+              type="number"
+              min={0}
+              value={contractAmount || ''}
+              onChange={(e) => setContractAmount(Number(e.target.value) || 0)}
+              placeholder="0"
+              className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+            />
+            <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 mt-1 block tabular-nums">
+              {formatCOP(contractAmount || 0)}
+            </span>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Presupuesto Costo Base
+            </label>
+            <input
+              type="number"
+              min={0}
+              value={budgetCOP || ''}
+              onChange={(e) => setBudgetCOP(Number(e.target.value) || 0)}
+              placeholder="0"
+              className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+            />
+            <span className="text-[11px] font-semibold text-sky-600 dark:text-sky-400 mt-1 block tabular-nums">
+              {formatCOP(budgetCOP || 0)}
+            </span>
+          </div>
+        </div>
 
         {/* Fila 1: Código de Proyecto y Nombre */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
