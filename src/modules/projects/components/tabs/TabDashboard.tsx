@@ -202,6 +202,63 @@ export const TabDashboard: React.FC<TabDashboardProps> = ({
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
+              onClick={() => {
+                const win = window.open('', '_blank');
+                if (!win) return;
+                const contractVal = Number(project.contractAmount || (project as any).contractValueCOP || budgetPV || 0);
+                const billedAmt = (milestones || [])
+                  .filter((m: any) => !m.isDeleted && m.projectId === project.id && (m.status === 'invoiced' || m.status === 'paid'))
+                  .reduce((s: number, m: any) => s + Number(m.amountCOP || m.valueCOP || 0), 0);
+                const projMargin = contractVal - Math.max(executedAC, committedOC);
+                const items = project.projectItems || [];
+                const pols = (project as any).policies || {};
+                const html = `<!doctype html><html><head><meta charset="utf-8"><title>Informe Ejecutivo ${project.code}</title>
+                  <style>
+                    @page { margin: 14mm; }
+                    body { font-family: Arial, sans-serif; color: #111827; background: #fff; font-size: 12px; }
+                    h1 { font-size: 18px; margin: 0 0 4px; color: #0B1E38; }
+                    h2 { font-size: 13px; margin: 16px 0 6px; color: #0B1E38; border-bottom: 1px solid #cbd5e1; padding-bottom: 3px; }
+                    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+                    .card { border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px; }
+                    .lbl { font-size: 10px; color: #64748b; text-transform: uppercase; }
+                    .val { font-size: 13px; font-weight: bold; margin-top: 2px; }
+                    table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 11px; }
+                    th, td { border: 1px solid #e2e8f0; padding: 6px; text-align: left; }
+                    th { background: #0B1E38; color: #fff; }
+                    .num { text-align: right; }
+                  </style></head><body>
+                  <h1>INTECKNO S.A.S. — Informe Ejecutivo de Proyecto STC</h1>
+                  <p><strong>${project.code}</strong> · ${project.name} | <strong>Cliente:</strong> ${project.clientName} | <strong>Ubicación:</strong> ${project.location || 'Colombia'} | <strong>Líder:</strong> ${project.supervisorName || 'Sin asignar'} | <strong>Estado:</strong> ${project.status} | <strong>Fecha:</strong> ${new Date().toLocaleDateString('es-CO')}</p>
+                  <h2>Resumen Financiero y Valor Ganado (EVM)</h2>
+                  <div class="grid">
+                    <div class="card"><div class="lbl">Valor Contrato (Venta)</div><div class="val">${formatCOP(contractVal)}</div></div>
+                    <div class="card"><div class="lbl">Presupuesto Base (BAC)</div><div class="val">${formatCOP(budgetPV)}</div></div>
+                    <div class="card"><div class="lbl">Comprometido (OC)</div><div class="val">${formatCOP(committedOC)}</div></div>
+                    <div class="card"><div class="lbl">Ejecutado Real (AC)</div><div class="val">${formatCOP(executedAC)}</div></div>
+                    <div class="card"><div class="lbl">Facturado / Recaudado</div><div class="val">${formatCOP(billedAmt)}</div></div>
+                    <div class="card"><div class="lbl">Margen Proyectado</div><div class="val">${formatCOP(projMargin)}</div></div>
+                    <div class="card"><div class="lbl">CPI</div><div class="val">${liveCpi !== null ? liveCpi.toFixed(2) : 'N/A'}</div></div>
+                    <div class="card"><div class="lbl">ETC / EAC</div><div class="val">${formatCOP(evmETC)} / ${formatCOP(evmEAC)}</div></div>
+                    <div class="card"><div class="lbl">VAC</div><div class="val">${formatCOP(evmVAC)}</div></div>
+                  </div>
+                  <h2>Control EPC por Capítulos</h2>
+                  <table><thead><tr><th>Capítulo</th><th class="num">Presupuestado</th></tr></thead><tbody>
+                  ${items.length === 0 ? '<tr><td colspan="2">Sin capítulos registrados</td></tr>' : items.map((it) => `<tr><td>${it.code} — ${it.name}</td><td class="num">${formatCOP(Number(it.budgetPlanned) || 0)}</td></tr>`).join('')}
+                  </tbody></table>
+                  <h2>Estado de Pólizas Contractuales</h2>
+                  <p>Cumplimiento: ${pols.cumplimiento || '—'} | Buen Manejo Anticipo: ${pols.buenManejoAnticipo || '—'} | Salarios: ${pols.salariosPrestaciones || '—'} | Estabilidad: ${pols.estabilidadObra || '—'}</p>
+                  <script>window.onload = () => { window.print(); };</script>
+                  </body></html>`;
+                win.document.write(html);
+                win.document.close();
+              }}
+              className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs flex items-center gap-1.5 transition-all shadow-sm cursor-pointer"
+            >
+              <FileText size={15} />
+              <span>Exportar Informe Ejecutivo PDF</span>
+            </button>
+            <button
+              type="button"
               onClick={() => setShowDdrForm(!showDdrForm)}
               className="px-3.5 py-2 rounded-xl bg-[#00668F] hover:bg-[#005073] text-white font-bold text-xs flex items-center gap-1.5 transition-all shadow-sm cursor-pointer active:scale-95"
             >
