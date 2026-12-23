@@ -547,12 +547,12 @@ export const UniversalModuleConfigModal: React.FC<UniversalModuleConfigModalProp
                             }}
                             className="px-2 py-1 rounded-lg bg-[#00668F]/10 hover:bg-[#00668F]/20 text-[#00668F] text-[10px] font-bold cursor-pointer shrink-0"
                           >
-                            + Añadir Servicio
+                            + Servicio
                           </button>
                         </div>
 
                         {isCatOpen && (
-                          <div className="p-2.5 pl-6 space-y-2 border-t border-slate-100">
+                          <div className="p-2.5 ml-8 space-y-2 border-t border-slate-100">
                             {addingSrvForCat === cat.id && (
                               <div className="flex items-center gap-2 p-2 rounded-lg bg-sky-50 border border-sky-200">
                                 <input
@@ -616,12 +616,12 @@ export const UniversalModuleConfigModal: React.FC<UniversalModuleConfigModalProp
                                       }}
                                       className="px-2 py-0.5 rounded-md bg-sky-100 hover:bg-sky-200 text-sky-800 text-[10px] font-bold cursor-pointer shrink-0"
                                     >
-                                      + Añadir Parámetro
+                                      + Parámetro
                                     </button>
                                   </div>
 
                                   {isSrvOpen && (
-                                    <div className="px-3 py-2 pl-6 bg-slate-50 border-t border-slate-100 space-y-1">
+                                    <div className="px-3 py-2 ml-8 bg-slate-50 border-t border-slate-100 space-y-1">
                                       {srv.camposTecnicos.length === 0 ? (
                                         <p className="text-[11px] text-slate-400">Sin parámetros técnicos.</p>
                                       ) : (
