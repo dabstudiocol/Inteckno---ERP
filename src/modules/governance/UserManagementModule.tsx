@@ -2148,16 +2148,16 @@ export const UserManagementModule: React.FC = () => {
                               log.action === 'user_created'
                                 ? 'bg-emerald-100 text-emerald-900'
                                 : log.action === 'password_reset'
-                                ? 'bg-amber-100 text-amber-900'
+                                ? 'bg-amber-600 text-white'
                                 : log.action === 'role_changed'
-                                ? 'bg-purple-100 text-purple-900'
+                                ? 'bg-purple-600 text-white'
                                 : log.action === 'account_deactivated'
-                                ? 'bg-rose-100 text-rose-900'
+                                ? 'bg-rose-600 text-white'
                                 : log.action === 'account_reactivated'
-                                ? 'bg-emerald-100 text-emerald-900'
+                                ? 'bg-emerald-600 text-white'
                                 : log.action === 'permission_changed'
-                                ? 'bg-indigo-100 text-indigo-900'
-                                : 'bg-sky-100 text-sky-900'
+                                ? 'bg-indigo-600 text-white'
+                                : 'bg-sky-600 text-white'
                             }`}
                           >
                             {log.action.replace('_', ' ').toUpperCase()}
