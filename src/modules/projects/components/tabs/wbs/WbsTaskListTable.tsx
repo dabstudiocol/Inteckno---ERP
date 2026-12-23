@@ -46,6 +46,25 @@ export const WbsTaskListTable: React.FC<WbsTaskListTableProps> = ({
           </div>
         ) : (
           <div className="divide-y divide-slate-100 dark:divide-slate-800">
+            {(() => {
+              const totalWeight = calculatedTasks.reduce((acc, t) => acc + (Number((t as any).weight) || 0), 0);
+              return (
+                <div className="bg-slate-50 dark:bg-slate-800/60 px-4 py-2 flex items-center justify-between border-b border-slate-200 dark:border-slate-700 text-xs">
+                  <span className="font-bold text-slate-600 dark:text-slate-300">
+                    Actividades WBS ({calculatedTasks.length})
+                  </span>
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full font-extrabold ${
+                      totalWeight === 100
+                        ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                        : 'bg-amber-100 text-amber-800 border border-amber-300'
+                    }`}
+                  >
+                    Suma de Pesos: {totalWeight}%
+                  </span>
+                </div>
+              );
+            })()}
             <div className="bg-[#0B1E38] text-white px-4 py-2.5 text-[10px] font-bold uppercase tracking-wider grid grid-cols-12 gap-2">
               <span className="col-span-1">Código</span>
               <span className="col-span-4">Actividad Técnica</span>

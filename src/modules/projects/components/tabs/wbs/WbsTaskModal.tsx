@@ -13,6 +13,7 @@ export interface WbsTaskFormState {
   plannedHours: number;
   actualHours: number;
   progressPct: number;
+  weight: number;
   startDate: string;
   endDate: string;
   durationDays: number;
@@ -308,17 +309,31 @@ export const WbsTaskModal: React.FC<WbsTaskModalProps> = ({
                   </select>
                 </div>
                 {taskForm.progressMethod === 'percent' && (
-                  <div>
-                    <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">Avance Físico (%)</label>
-                    <input
-                      type="number"
-                      min="0"
-                      max="100"
-                      value={taskForm.progressPct || ''}
-                      onChange={(e) => setTaskForm({ ...taskForm, progressPct: Math.min(100, Math.max(0, Number(e.target.value) || 0)) })}
-                      placeholder="0"
-                      className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-200 rounded-lg font-mono font-bold text-[#00668F]"
-                    />
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">Avance Físico (%)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        value={taskForm.progressPct || ''}
+                        onChange={(e) => setTaskForm({ ...taskForm, progressPct: Math.min(100, Math.max(0, Number(e.target.value) || 0)) })}
+                        placeholder="0"
+                        className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-200 rounded-lg font-mono font-bold text-[#00668F]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">Peso (%)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        value={taskForm.weight || ''}
+                        onChange={(e) => setTaskForm({ ...taskForm, weight: Math.min(100, Math.max(0, Number(e.target.value) || 0)) })}
+                        placeholder="0"
+                        className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-200 rounded-lg font-mono font-bold text-slate-800 dark:text-slate-100"
+                      />
+                    </div>
                   </div>
                 )}
               </div>

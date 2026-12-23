@@ -130,6 +130,7 @@ export const TabWbsGantt: React.FC<TabWbsGanttProps> = ({
       plannedHours: 0,
       actualHours: 0,
       progressPct: 0,
+      weight: 0,
       startDate: start,
       endDate: end,
       durationDays: 5,
@@ -166,6 +167,7 @@ export const TabWbsGantt: React.FC<TabWbsGanttProps> = ({
       plannedHours: task.plannedHours || 0,
       actualHours: task.actualHours || 0,
       progressPct: task.progressPct || 0,
+      weight: Number((task as any).weight) || 0,
       startDate: task.startDate || project.startDate || formatDateStr(new Date()),
       endDate: task.endDate || formatDateStr(addDays(parseISODateSafe(task.startDate), task.durationDays || 1)),
       durationDays: task.durationDays || 1,
@@ -258,6 +260,7 @@ export const TabWbsGantt: React.FC<TabWbsGanttProps> = ({
       predecessorLinks,
       actualHours,
       progressPct,
+      weight: Number(taskForm.weight) || 0,
       isCriticalPath: editingTask ? editingTask.isCriticalPath : false,
       status,
     };

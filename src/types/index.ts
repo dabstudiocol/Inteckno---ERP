@@ -451,6 +451,7 @@ export interface WBSTask {
   plannedHours: number;
   actualHours: number;
   progressPct: number;
+  weight?: number;
   isCriticalPath: boolean;
   predecessors: string[]; // Códigos simples para compatibilidad previa
   predecessorLinks?: Array<{ taskCode: string; type: 'FC' | 'CC' | 'FF' | 'CF'; lagDays?: number }>;

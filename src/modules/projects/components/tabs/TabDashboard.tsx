@@ -73,7 +73,17 @@ export const TabDashboard: React.FC<TabDashboardProps> = ({
 
   // Cálculos EVM y Financieros Centralizados (Fuente Única de Verdad)
   const fin = useMemo(() => calculateProjectFinancials(project, tasks), [project, tasks]);
-  const physicalProgressPct = fin.physicalProgressPct;
+  const weightedTasks = tasks.filter((t) => (Number((t as any).weight) || 0) > 0);
+  const totalWeight = weightedTasks.reduce((acc, t) => acc + (Number((t as any).weight) || 0), 0);
+  const physicalProgressPct =
+    totalWeight > 0
+      ? Math.round(
+          weightedTasks.reduce(
+            (acc, t) => acc + (Number(t.progressPct) || 0) * (Number((t as any).weight) || 0),
+            0
+          ) / totalWeight
+        )
+      : fin.physicalProgressPct;
   const expectedProgressPct = fin.expectedProgressPct;
   const budgetPV = fin.plannedCostPV;
   const actualCostAC = fin.actualCostAC;
