@@ -82,6 +82,10 @@ export const UniversalModuleConfigModal: React.FC<UniversalModuleConfigModalProp
   const [expandedSrvIds, setExpandedSrvIds] = useState<Record<string, boolean>>({});
   const [addingSrvForCat, setAddingSrvForCat] = useState<string | null>(null);
   const [inlineSrvName, setInlineSrvName] = useState('');
+  const [editingTreeCatId, setEditingTreeCatId] = useState<string | null>(null);
+  const [editingTreeCatName, setEditingTreeCatName] = useState('');
+  const [editingTreeSrvId, setEditingTreeSrvId] = useState<string | null>(null);
+  const [editingTreeSrvName, setEditingTreeSrvName] = useState('');
 
   useEffect(() => {
     if (isOpen && moduleId === 'proyectos') {
@@ -529,26 +533,79 @@ export const UniversalModuleConfigModal: React.FC<UniversalModuleConfigModalProp
                     return (
                       <div key={cat.id} className="rounded-xl border border-slate-200 bg-slate-50/70 overflow-hidden">
                         <div className="px-3 py-2.5 flex items-center justify-between gap-2 bg-white">
-                          <button
-                            type="button"
-                            onClick={() => setExpandedCatIds((p) => ({ ...p, [cat.id]: !p[cat.id] }))}
-                            className="flex items-center gap-2 text-xs font-extrabold text-slate-800 cursor-pointer text-left min-w-0 flex-1"
-                          >
-                            {isCatOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-                            <span className="truncate">{cat.nombre}</span>
-                            <span className="text-[10px] font-mono text-slate-400">({cat.servicios.length})</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setExpandedCatIds((p) => ({ ...p, [cat.id]: true }));
-                              setAddingSrvForCat(cat.id);
-                              setInlineSrvName('');
-                            }}
-                            className="px-2 py-1 rounded-lg bg-[#00668F]/10 hover:bg-[#00668F]/20 text-[#00668F] text-[10px] font-bold cursor-pointer shrink-0"
-                          >
-                            + Servicio
-                          </button>
+                          {editingTreeCatId === cat.id ? (
+                            <div className="flex items-center gap-1.5 flex-1">
+                              <input
+                                type="text"
+                                value={editingTreeCatName}
+                                onChange={(e) => setEditingTreeCatName(e.target.value)}
+                                className="flex-1 px-2 py-1 text-xs rounded-lg border border-slate-300"
+                              />
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const name = editingTreeCatName.trim();
+                                  if (!name) return;
+                                  const next = projectCatalog.map((c) => (c.id === cat.id ? { ...c, nombre: name } : c));
+                                  setProjectCatalog(next);
+                                  await saveProjectServiceCatalog(next);
+                                  setEditingTreeCatId(null);
+                                }}
+                                className="p-1 rounded bg-emerald-600 text-white cursor-pointer"
+                              >
+                                <Check size={12} />
+                              </button>
+                              <button type="button" onClick={() => setEditingTreeCatId(null)} className="p-1 rounded bg-slate-200 text-slate-600 cursor-pointer">
+                                <X size={12} />
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setExpandedCatIds((p) => ({ ...p, [cat.id]: !p[cat.id] }))}
+                              className="flex items-center gap-2 text-xs font-extrabold text-slate-800 cursor-pointer text-left min-w-0 flex-1"
+                            >
+                              {isCatOpen ? <ChevronDown size={14} className="shrink-0" /> : <ChevronRight size={14} className="shrink-0" />}
+                              <span className="truncate">{cat.nombre}</span>
+                              <span className="text-[10px] font-mono text-slate-400 shrink-0">({cat.servicios.length})</span>
+                            </button>
+                          )}
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setExpandedCatIds((p) => ({ ...p, [cat.id]: true }));
+                                setAddingSrvForCat(cat.id);
+                                setInlineSrvName('');
+                              }}
+                              className="px-2 py-1 rounded-lg bg-[#00668F]/10 hover:bg-[#00668F]/20 text-[#00668F] text-[10px] font-bold cursor-pointer"
+                            >
+                              + Servicio
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingTreeCatId(cat.id);
+                                setEditingTreeCatName(cat.nombre);
+                              }}
+                              title="Editar línea"
+                              className="p-1 rounded-lg text-slate-400 hover:text-[#00668F] hover:bg-slate-100 cursor-pointer"
+                            >
+                              <Edit2 size={12} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const next = projectCatalog.filter((c) => c.id !== cat.id);
+                                setProjectCatalog(next);
+                                await saveProjectServiceCatalog(next);
+                              }}
+                              title="Eliminar línea"
+                              className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                            >
+                              <Trash2 size={12} />
+                            </button>
+                          </div>
                         </div>
 
                         {isCatOpen && (
@@ -595,29 +652,88 @@ export const UniversalModuleConfigModal: React.FC<UniversalModuleConfigModalProp
                               return (
                                 <div key={srv.id} className="rounded-lg border border-slate-200 bg-white overflow-hidden">
                                   <div className="px-2.5 py-2 flex items-center justify-between gap-2">
-                                    <button
-                                      type="button"
-                                      onClick={() => setExpandedSrvIds((p) => ({ ...p, [srv.id]: !p[srv.id] }))}
-                                      className="flex items-center gap-1.5 text-xs font-bold text-slate-700 cursor-pointer text-left min-w-0 flex-1"
-                                    >
-                                      {isSrvOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-                                      <span className="truncate">{srv.nombre}</span>
-                                      <span className="text-[10px] font-mono text-slate-400">({srv.camposTecnicos.length})</span>
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setParamModalService(srv.nombre);
-                                        setParamLabel('');
-                                        setParamType('text');
-                                        setParamUnit('');
-                                        setParamOptions('');
-                                        setParamRequired(false);
-                                      }}
-                                      className="px-2 py-0.5 rounded-md bg-sky-100 hover:bg-sky-200 text-sky-800 text-[10px] font-bold cursor-pointer shrink-0"
-                                    >
-                                      + Parámetro
-                                    </button>
+                                    {editingTreeSrvId === srv.id ? (
+                                      <div className="flex items-center gap-1.5 flex-1">
+                                        <input
+                                          type="text"
+                                          value={editingTreeSrvName}
+                                          onChange={(e) => setEditingTreeSrvName(e.target.value)}
+                                          className="flex-1 px-2 py-1 text-xs rounded-lg border border-slate-300"
+                                        />
+                                        <button
+                                          type="button"
+                                          onClick={async () => {
+                                            const name = editingTreeSrvName.trim();
+                                            if (!name) return;
+                                            const next = projectCatalog.map((c) =>
+                                              c.id === cat.id
+                                                ? { ...c, servicios: c.servicios.map((s) => (s.id === srv.id ? { ...s, nombre: name } : s)) }
+                                                : c
+                                            );
+                                            setProjectCatalog(next);
+                                            await saveProjectServiceCatalog(next);
+                                            setEditingTreeSrvId(null);
+                                          }}
+                                          className="p-1 rounded bg-emerald-600 text-white cursor-pointer"
+                                        >
+                                          <Check size={12} />
+                                        </button>
+                                        <button type="button" onClick={() => setEditingTreeSrvId(null)} className="p-1 rounded bg-slate-200 text-slate-600 cursor-pointer">
+                                          <X size={12} />
+                                        </button>
+                                      </div>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        onClick={() => setExpandedSrvIds((p) => ({ ...p, [srv.id]: !p[srv.id] }))}
+                                        className="flex items-center gap-1.5 text-xs font-bold text-slate-700 cursor-pointer text-left min-w-0 flex-1"
+                                      >
+                                        {isSrvOpen ? <ChevronDown size={13} className="shrink-0" /> : <ChevronRight size={13} className="shrink-0" />}
+                                        <span className="truncate">{srv.nombre}</span>
+                                        <span className="text-[10px] font-mono text-slate-400 shrink-0">({srv.camposTecnicos.length})</span>
+                                      </button>
+                                    )}
+                                    <div className="flex items-center gap-1 shrink-0">
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setParamModalService(srv.nombre);
+                                          setParamLabel('');
+                                          setParamType('text');
+                                          setParamUnit('');
+                                          setParamOptions('');
+                                          setParamRequired(false);
+                                        }}
+                                        className="px-2 py-0.5 rounded-md bg-sky-100 hover:bg-sky-200 text-sky-800 text-[10px] font-bold cursor-pointer"
+                                      >
+                                        + Parámetro
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setEditingTreeSrvId(srv.id);
+                                          setEditingTreeSrvName(srv.nombre);
+                                        }}
+                                        title="Editar servicio"
+                                        className="p-1 rounded-lg text-slate-400 hover:text-[#00668F] hover:bg-slate-100 cursor-pointer"
+                                      >
+                                        <Edit2 size={12} />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={async () => {
+                                          const next = projectCatalog.map((c) =>
+                                            c.id === cat.id ? { ...c, servicios: c.servicios.filter((s) => s.id !== srv.id) } : c
+                                          );
+                                          setProjectCatalog(next);
+                                          await saveProjectServiceCatalog(next);
+                                        }}
+                                        title="Eliminar servicio"
+                                        className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                                      >
+                                        <Trash2 size={12} />
+                                      </button>
+                                    </div>
                                   </div>
 
                                   {isSrvOpen && (
