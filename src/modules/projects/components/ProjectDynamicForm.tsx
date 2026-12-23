@@ -1,5 +1,11 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { formatCOP } from '../../../core/services/trmService';
+import {
+  DynamicServiceCategory,
+  DynamicTechField,
+  loadProjectServiceCatalog,
+  saveProjectServiceCatalog,
+} from '../../../core/services/projectServiceCatalog';
 import { Building2, Compass, Check, Radio, Settings } from 'lucide-react';
 import { Project, Opportunity, User, Partner } from '../../../types';
 import { INTECKNO_PORTFOLIO } from '../../../core/config/portfolioCatalog';
@@ -122,6 +128,28 @@ export const ProjectDynamicForm: React.FC<ProjectDynamicFormProps> = ({
   const [selectedCategory, setSelectedCategory] = useState<string>(
     initialData?.categoryId || (initialData as any)?.serviceCategory || (initialData as any)?.category || ''
   );
+  const [catalogCategories, setCatalogCategories] = useState<DynamicServiceCategory[]>([]);
+  const [technicalParameters, setTechnicalParameters] = useState<Record<string, any>>(
+    (initialData as any)?.technicalParameters || {}
+  );
+  const [newCatModalOpen, setNewCatModalOpen] = useState(false);
+  const [newCatName, setNewCatName] = useState('');
+  const [newSrvModalOpen, setNewSrvModalOpen] = useState(false);
+  const [newSrvName, setNewSrvName] = useState('');
+  const [newParamModalOpen, setNewParamModalOpen] = useState(false);
+  const [newParamLabel, setNewParamLabel] = useState('');
+  const [newParamType, setNewParamType] = useState<'text' | 'number' | 'select' | 'date'>('text');
+  const [newParamUnit, setNewParamUnit] = useState('');
+  const [newParamOptions, setNewParamOptions] = useState('');
+  const [newParamRequired, setNewParamRequired] = useState(false);
+
+  useEffect(() => {
+    loadProjectServiceCatalog().then(setCatalogCategories);
+  }, []);
+
+  const currentCatalogCat = catalogCategories.find((c) => c.nombre === selectedCategory);
+  const currentCatalogSrv = currentCatalogCat?.servicios.find((s) => s.nombre === selectedService);
+
   const currentCategoryObj = INTECKNO_PORTFOLIO.find(p => p.category === selectedCategory) || INTECKNO_PORTFOLIO[0];
   const [selectedService, setSelectedService] = useState<string>(
     initialData?.serviceId || initialData?.serviceType || (initialData as any)?.service || ''
@@ -252,6 +280,7 @@ export const ProjectDynamicForm: React.FC<ProjectDynamicFormProps> = ({
       serviceId: selectedService,
       serviceCategory: selectedCategory,
       serviceType: selectedService,
+      ...(Object.keys(technicalParameters).length > 0 ? { technicalParameters } : {}),
       lineOfBusiness: (
         selectedCategory.includes('CONSULTORIA') || selectedCategory.includes('HERRAMIENTAS')
           ? 'Consultoría'
@@ -362,16 +391,25 @@ export const ProjectDynamicForm: React.FC<ProjectDynamicFormProps> = ({
             </label>
             <CreatableSelect
               options={[
-                ...INTECKNO_PORTFOLIO.map(item => ({
-                  id: item.category,
-                  name: item.category,
-                })),
-                ...(selectedCategory && !INTECKNO_PORTFOLIO.some(p => p.category === selectedCategory)
+                ...(catalogCategories.length > 0
+                  ? catalogCategories.filter((c) => c.activo).map((c) => ({ id: c.nombre, name: c.nombre }))
+                  : INTECKNO_PORTFOLIO.map((item) => ({ id: item.category, name: item.category }))),
+                ...(selectedCategory &&
+                !catalogCategories.some((c) => c.nombre === selectedCategory) &&
+                !INTECKNO_PORTFOLIO.some((p) => p.category === selectedCategory)
                   ? [{ id: selectedCategory, name: selectedCategory }]
                   : []),
+                { id: '__NEW_CAT__', name: '+ Nueva Categoría...' },
               ]}
               value={selectedCategory}
-              onChange={(val) => handleCategoryChange(val)}
+              onChange={(val) => {
+                if (val === '+ Nueva Categoría...' || val === '__NEW_CAT__') {
+                  setNewCatName('');
+                  setNewCatModalOpen(true);
+                  return;
+                }
+                handleCategoryChange(val);
+              }}
               allowCustomText={true}
               placeholder="Seleccionar o buscar categoría principal..."
             />
@@ -383,16 +421,25 @@ export const ProjectDynamicForm: React.FC<ProjectDynamicFormProps> = ({
             </label>
             <CreatableSelect
               options={[
-                ...currentCategoryObj.services.map(srv => ({
-                  id: srv,
-                  name: srv,
-                })),
-                ...(selectedService && !currentCategoryObj.services.includes(selectedService)
+                ...(currentCatalogCat
+                  ? currentCatalogCat.servicios.filter((s) => s.activo).map((s) => ({ id: s.nombre, name: s.nombre }))
+                  : currentCategoryObj.services.map((srv) => ({ id: srv, name: srv }))),
+                ...(selectedService &&
+                !(currentCatalogCat?.servicios || []).some((s) => s.nombre === selectedService) &&
+                !currentCategoryObj.services.includes(selectedService)
                   ? [{ id: selectedService, name: selectedService }]
                   : []),
+                ...(selectedCategory ? [{ id: '__NEW_SRV__', name: `+ Nuevo Servicio en ${selectedCategory}...` }] : []),
               ]}
               value={selectedService}
-              onChange={(val) => setSelectedService(val)}
+              onChange={(val) => {
+                if (val.startsWith('+ Nuevo Servicio en ') || val === '__NEW_SRV__') {
+                  setNewSrvName('');
+                  setNewSrvModalOpen(true);
+                  return;
+                }
+                setSelectedService(val);
+              }}
               allowCustomText={true}
               placeholder="Seleccionar o buscar servicio específico..."
             />
@@ -655,6 +702,242 @@ export const ProjectDynamicForm: React.FC<ProjectDynamicFormProps> = ({
           </div>
         )}
       </div>
+
+      {selectedService && (
+        <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-sky-500">
+              Parámetros Técnicos Dinámicos ({selectedService})
+            </h4>
+            <button
+              type="button"
+              onClick={() => {
+                setNewParamLabel('');
+                setNewParamType('text');
+                setNewParamUnit('');
+                setNewParamOptions('');
+                setNewParamRequired(false);
+                setNewParamModalOpen(true);
+              }}
+              className="px-2.5 py-1 rounded-lg bg-[#00668F] hover:bg-[#005273] text-white text-[11px] font-bold cursor-pointer"
+            >
+              + Añadir / Configurar parámetro
+            </button>
+          </div>
+
+          {(currentCatalogSrv?.camposTecnicos || []).length === 0 ? (
+            <p className="text-[11px] text-slate-400">
+              Este servicio no tiene parámetros dinámicos configurados. Usa "+ Añadir / Configurar parámetro" para agregarlos.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {(currentCatalogSrv?.camposTecnicos || []).map((field) => (
+                <div key={field.id}>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    {field.etiqueta} {field.unidad ? `(${field.unidad})` : ''} {field.requerido ? '*' : ''}
+                  </label>
+                  {field.tipo === 'select' ? (
+                    <select
+                      required={field.requerido}
+                      value={technicalParameters[field.id] || ''}
+                      onChange={(e) => setTechnicalParameters((prev) => ({ ...prev, [field.id]: e.target.value }))}
+                      className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                    >
+                      <option value="">Seleccionar...</option>
+                      {(field.opciones || []).map((opt) => (
+                        <option key={opt} value={opt}>{opt}</option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      type={field.tipo}
+                      required={field.requerido}
+                      value={technicalParameters[field.id] ?? ''}
+                      onChange={(e) =>
+                        setTechnicalParameters((prev) => ({
+                          ...prev,
+                          [field.id]: field.tipo === 'number' ? Number(e.target.value) : e.target.value,
+                        }))
+                      }
+                      placeholder={field.tipo === 'number' ? '0' : ''}
+                      className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                    />
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Mini-modal Nueva Categoría */}
+      {newCatModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div className="w-full max-w-sm rounded-2xl bg-[#181B22] border border-slate-700 p-4 space-y-3">
+            <h4 className="text-sm font-bold text-white">Nueva Categoría Principal</h4>
+            <input
+              type="text"
+              value={newCatName}
+              onChange={(e) => setNewCatName(e.target.value)}
+              placeholder="Ej. Inspección de Cables"
+              className="w-full px-3 py-2 text-xs rounded-xl bg-slate-900 border border-slate-700 text-white"
+            />
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setNewCatModalOpen(false)} className="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer">
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const name = newCatName.trim();
+                  if (!name) return;
+                  const next: DynamicServiceCategory[] = [
+                    ...catalogCategories,
+                    { id: `cat_${Date.now()}`, nombre: name, activo: true, servicios: [] },
+                  ];
+                  setCatalogCategories(next);
+                  await saveProjectServiceCatalog(next);
+                  setSelectedCategory(name);
+                  setSelectedService('');
+                  setNewCatModalOpen(false);
+                }}
+                className="px-3 py-1.5 rounded-lg bg-[#00668F] text-white text-xs font-bold cursor-pointer"
+              >
+                Guardar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Mini-modal Nuevo Servicio */}
+      {newSrvModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div className="w-full max-w-sm rounded-2xl bg-[#181B22] border border-slate-700 p-4 space-y-3">
+            <h4 className="text-sm font-bold text-white">Nuevo Servicio en {selectedCategory}</h4>
+            <input
+              type="text"
+              value={newSrvName}
+              onChange={(e) => setNewSrvName(e.target.value)}
+              placeholder="Nombre del servicio..."
+              className="w-full px-3 py-2 text-xs rounded-xl bg-slate-900 border border-slate-700 text-white"
+            />
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setNewSrvModalOpen(false)} className="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer">
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const name = newSrvName.trim();
+                  if (!name) return;
+                  const next = catalogCategories.map((c) =>
+                    c.nombre === selectedCategory
+                      ? {
+                          ...c,
+                          servicios: [...c.servicios, { id: `srv_${Date.now()}`, nombre: name, activo: true, camposTecnicos: [] }],
+                        }
+                      : c
+                  );
+                  setCatalogCategories(next);
+                  await saveProjectServiceCatalog(next);
+                  setSelectedService(name);
+                  setNewSrvModalOpen(false);
+                }}
+                className="px-3 py-1.5 rounded-lg bg-[#00668F] text-white text-xs font-bold cursor-pointer"
+              >
+                Guardar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Mini-modal Añadir Parámetro Técnico */}
+      {newParamModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div className="w-full max-w-sm rounded-2xl bg-[#181B22] border border-slate-700 p-4 space-y-3">
+            <h4 className="text-sm font-bold text-white">Añadir Parámetro Técnico</h4>
+            <input
+              type="text"
+              value={newParamLabel}
+              onChange={(e) => setNewParamLabel(e.target.value)}
+              placeholder="Etiqueta (ej. Diámetro de Cable)"
+              className="w-full px-3 py-2 text-xs rounded-xl bg-slate-900 border border-slate-700 text-white"
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <select
+                value={newParamType}
+                onChange={(e) => setNewParamType(e.target.value as any)}
+                className="px-3 py-2 text-xs rounded-xl bg-slate-900 border border-slate-700 text-white"
+              >
+                <option value="text">Texto</option>
+                <option value="number">Número</option>
+                <option value="select">Selector</option>
+                <option value="date">Fecha</option>
+              </select>
+              <input
+                type="text"
+                value={newParamUnit}
+                onChange={(e) => setNewParamUnit(e.target.value)}
+                placeholder="Unidad (ej. mm, m)"
+                className="px-3 py-2 text-xs rounded-xl bg-slate-900 border border-slate-700 text-white"
+              />
+            </div>
+            {newParamType === 'select' && (
+              <input
+                type="text"
+                value={newParamOptions}
+                onChange={(e) => setNewParamOptions(e.target.value)}
+                placeholder="Opciones separadas por coma"
+                className="w-full px-3 py-2 text-xs rounded-xl bg-slate-900 border border-slate-700 text-white"
+              />
+            )}
+            <label className="flex items-center gap-2 text-xs text-slate-300">
+              <input type="checkbox" checked={newParamRequired} onChange={(e) => setNewParamRequired(e.target.checked)} />
+              <span>Campo obligatorio</span>
+            </label>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setNewParamModalOpen(false)} className="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer">
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const label = newParamLabel.trim();
+                  if (!label) return;
+                  const newField: DynamicTechField = {
+                    id: `param_${Date.now()}`,
+                    etiqueta: label,
+                    tipo: newParamType,
+                    ...(newParamUnit.trim() ? { unidad: newParamUnit.trim() } : {}),
+                    ...(newParamType === 'select'
+                      ? { opciones: newParamOptions.split(',').map((o) => o.trim()).filter(Boolean) }
+                      : {}),
+                    requerido: newParamRequired,
+                  };
+                  const next = catalogCategories.map((c) =>
+                    c.nombre === selectedCategory
+                      ? {
+                          ...c,
+                          servicios: c.servicios.map((s) =>
+                            s.nombre === selectedService ? { ...s, camposTecnicos: [...(s.camposTecnicos || []), newField] } : s
+                          ),
+                        }
+                      : c
+                  );
+                  setCatalogCategories(next);
+                  await saveProjectServiceCatalog(next);
+                  setNewParamModalOpen(false);
+                }}
+                className="px-3 py-1.5 rounded-lg bg-[#00668F] text-white text-xs font-bold cursor-pointer"
+              >
+                Guardar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Parámetros Técnicos Específicos del Servicio */}
       <ProjectCategoryFields
