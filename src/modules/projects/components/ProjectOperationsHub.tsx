@@ -141,21 +141,66 @@ export const ProjectOperationsHub: React.FC<Props> = ({ project }) => {
         </div>
       )}
       {activeHubTab === 'hseq' && (
-        <div className="bg-[#1E222B] rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h4 className="text-sm font-extrabold text-white">HSEQ, Permisos ARO & Calidad ISO 9001 (NC/CAPA)</h4>
-            <p className="text-xs text-neutral-400 mt-1">
-              Administra permisos de alturas, no conformidades, acciones CAPA y auditorías del proyecto{' '}
-              <span className="font-bold text-[#38BDF8]">{project.code}</span> en el Centro Unificado HSEQ.
-            </p>
+        <div className="bg-[#1E222B] rounded-2xl p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h4 className="text-sm font-extrabold text-white">HSEQ, Permisos ARO & Calidad ISO 9001 (NC/CAPA)</h4>
+              <p className="text-xs text-neutral-400 mt-1">
+                Administra permisos de alturas, no conformidades, acciones CAPA y ensayos END/MRT del proyecto{' '}
+                <span className="font-bold text-[#38BDF8]">{project.code}</span> en el Centro Unificado HSEQ.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => navigateWithContext('hseq', 'open_permits', { projectId: project.id, projectCode: project.code })}
+                className="px-3 py-2 bg-emerald-700 hover:bg-emerald-600 text-white rounded-xl text-xs font-bold cursor-pointer"
+              >
+                + Emitir Permiso ARO
+              </button>
+              <button
+                type="button"
+                onClick={() => navigateWithContext('hseq', 'open_nc', { projectId: project.id, projectCode: project.code })}
+                className="px-3 py-2 bg-amber-700 hover:bg-amber-600 text-white rounded-xl text-xs font-bold cursor-pointer"
+              >
+                + Registrar No Conformidad
+              </button>
+              <button
+                type="button"
+                onClick={() => navigateWithContext('hseq', 'open_nc', { projectId: project.id, projectCode: project.code })}
+                className="px-4 py-2 bg-[#0284C7] hover:bg-[#0369A1] text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              >
+                Abrir HSEQ & Calidad <ArrowUpRight size={14} />
+              </button>
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={() => navigateWithContext('hseq', 'open_nc', { projectId: project.id })}
-            className="px-4 py-2.5 bg-[#0284C7] hover:bg-[#0369A1] text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0"
-          >
-            Abrir HSEQ & Calidad <ArrowUpRight size={14} />
-          </button>
+
+          {(() => {
+            const activePermits = Number((project as any).activeAroPermitsCount || 0);
+            const openNcs = Number((project as any).openNcCount || 0);
+            const endStatus = (project as any).endDossierStatus || 'Al día';
+            const hseqPct = Number((project as any).hseqCertifiedPct ?? 100);
+            return (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-slate-700/50">
+                <div className="p-3 rounded-xl bg-slate-800/60 border border-slate-700/50">
+                  <p className="text-[10px] font-bold uppercase text-slate-400">Permisos ARO / Alturas Activos</p>
+                  <p className="text-lg font-black text-white mt-0.5">{activePermits}</p>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-800/60 border border-slate-700/50">
+                  <p className="text-[10px] font-bold uppercase text-slate-400">NC / CAPA Abiertas</p>
+                  <p className={`text-lg font-black mt-0.5 ${openNcs > 0 ? 'text-rose-400' : 'text-emerald-400'}`}>{openNcs}</p>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-800/60 border border-slate-700/50">
+                  <p className="text-[10px] font-bold uppercase text-slate-400">Dossiers Calidad / END (MRT)</p>
+                  <p className="text-sm font-bold text-sky-400 mt-1">{endStatus}</p>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-800/60 border border-slate-700/50">
+                  <p className="text-[10px] font-bold uppercase text-slate-400">Personal Habilitado (HSEQ)</p>
+                  <p className="text-lg font-black text-emerald-400 mt-0.5">{hseqPct}%</p>
+                </div>
+              </div>
+            );
+          })()}
         </div>
       )}
       {activeHubTab === 'eam' && (
