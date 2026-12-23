@@ -240,7 +240,7 @@ export const UniversalModuleConfigModal: React.FC<UniversalModuleConfigModalProp
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-[#00668F] bg-sky-100/80 px-2 py-0.5 rounded-full">
-                  Personalización Inteckno
+                  Personalización STC
                 </span>
                 <span className="text-[10px] font-semibold text-slate-400">
                   {config.moduleId}
