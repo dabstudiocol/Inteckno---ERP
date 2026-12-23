@@ -1,14 +1,15 @@
 import React from 'react';
-import { ChevronRight, Info, Trash2 } from 'lucide-react';
+import { AlertTriangle, ChevronRight, ShoppingBag, ShieldAlert, Trash2 } from 'lucide-react';
 import { Project, WBSTask } from '../../../../types';
 import { formatCOP } from '../../../../core/services/trmService';
 import { calculateProjectFinancials } from '../../../../core/services/projectFinancialEngine';
-import { CreatableSelect } from '../../../../components/common/CreatableSelect';
 import { formatProjectStatus } from '../../ProjectsModule';
 
 interface ProjectsTableViewProps {
   filteredProjects: Project[];
   tasks: WBSTask[];
+  purchaseOrders?: any[];
+  requisitions?: any[];
   getStatusBadge: (status: string) => { color: string; label?: string };
   onSelectProject: (projectId: string, initialTab?: string) => void;
   onUpdateProjectStatus: (projectId: string, status: Project['status']) => void;
@@ -18,149 +19,258 @@ interface ProjectsTableViewProps {
 export const ProjectsTableView: React.FC<ProjectsTableViewProps> = ({
   filteredProjects,
   tasks,
+  purchaseOrders = [],
+  requisitions = [],
   getStatusBadge,
   onSelectProject,
-  onUpdateProjectStatus,
   onDeleteProject,
 }) => {
+  const now = new Date();
+
   return (
     <div className="bg-[#262930] rounded-2xl p-3 border-none">
       <div className="w-full overflow-x-auto">
-        <table className="w-full min-w-[1080px] table-auto text-left text-xs">
+        <table className="w-full min-w-[1220px] table-fixed text-left text-xs">
           <thead>
-            <tr className="bg-[#181A1F] text-white rounded-xl">
-              <th className="py-3.5 px-4 min-w-[240px] max-w-[300px]">Código / Proyecto</th>
-              <th className="py-3.5 px-3 min-w-[130px]">Cliente</th>
-              <th className="py-3.5 px-3 min-w-[110px]">Línea STC</th>
-              <th className="py-3.5 px-3 min-w-[130px]">Responsable</th>
-              <th className="py-3.5 px-3 min-w-[125px]">Fechas</th>
-              <th className="py-3.5 px-3 min-w-[120px] text-right">Presupuesto</th>
-              <th className="py-3.5 px-3 min-w-[90px] text-center">Avance</th>
-              <th className="py-3.5 px-3 min-w-[175px] text-center">Estado</th>
-              <th className="py-3.5 px-4 min-w-[130px] text-right">Detalle</th>
+            <tr className="bg-[#0B1E38] text-white">
+              <th className="py-3.5 px-3 w-[220px] rounded-tl-xl">Código y Proyecto</th>
+              <th className="py-3.5 px-3 w-[160px]">Cliente y Línea STC</th>
+              <th className="py-3.5 px-3 w-[130px]">Equipo Clave</th>
+              <th className="py-3.5 px-3 w-[140px]">Cronograma y Plazo</th>
+              <th className="py-3.5 px-3 w-[170px] text-right">Control Presupuestal</th>
+              <th className="py-3.5 px-3 w-[145px]">Avance Dual</th>
+              <th className="py-3.5 px-3 w-[110px] text-center">Radar Alertas</th>
+              <th className="py-3.5 px-3 w-[175px] text-right rounded-tr-xl">Estado y Acciones</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="divide-y divide-slate-700/40">
             {filteredProjects.map((proj) => {
               const badge = getStatusBadge(proj.status);
-              const progress =
+              const projTasks = tasks.filter((t) => t.projectId === proj.id);
+              const financials = calculateProjectFinancials(proj, projTasks);
+
+              const contractValue = Number((proj as any).contractValueCOP || (proj as any).contractValue || proj.budgetPV || financials.plannedCostPV || 0);
+              const projPos = purchaseOrders.filter((po: any) => !po.isDeleted && po.projectId === proj.id);
+              const committedCost = projPos.reduce((s: number, po: any) => s + Number(po.totalAmountCOP || po.totalCOP || 0), 0);
+              const executedCost = Number(proj.actualCostAC || (proj as any).executedCostCOP || 0);
+              const totalCost = Math.max(executedCost, committedCost);
+              const marginPct = contractValue > 0 ? ((contractValue - totalCost) / contractValue) * 100 : 0;
+
+              const physicalProgress =
                 proj.budgetPV > 0
                   ? Math.round(((proj.earnedValueEV || 0) / proj.budgetPV) * 100)
-                  : (proj as any).progressPercent || 0;
+                  : Number((proj as any).progressPercent || 0);
+              const budgetConsumedPct = contractValue > 0 ? Math.round((totalCost / contractValue) * 100) : 0;
+
+              let daysRemaining: number | null = null;
+              if (proj.endDate) {
+                const end = new Date(proj.endDate);
+                if (!isNaN(end.getTime())) {
+                  daysRemaining = Math.ceil((end.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+                }
+              }
+
+              const solpedCount = requisitions.filter((r: any) => !r.isDeleted && r.projectId === proj.id && r.status !== 'auto_po_generated' && r.status !== 'fulfilled').length;
+              const isOverBudget = contractValue > 0 && totalCost > contractValue;
+              const hseqAlerts = Number((proj as any).hseqAlertsCount || 0);
+              const amendmentsCount = Array.isArray((proj as any).amendments) ? (proj as any).amendments.length : 0;
+
+              const statusLabel =
+                proj.status === 'active'
+                  ? 'En ejecución'
+                  : proj.status === 'in_adjustments'
+                  ? 'En ajustes'
+                  : proj.status === 'on_hold'
+                  ? 'En espera'
+                  : proj.status === 'cancelled'
+                  ? 'Cancelado'
+                  : proj.status === 'completed'
+                  ? 'Cerrado'
+                  : proj.status === 'archived'
+                  ? 'Archivado'
+                  : badge.label || formatProjectStatus(proj.status || (proj as any).estado);
+
               return (
                 <tr
                   key={proj.id}
                   onClick={() => onSelectProject(proj.id)}
-                  className="hover:bg-[#31353F] cursor-pointer transition-colors border-none"
+                  className="hover:bg-[#31353F] cursor-pointer transition-colors"
                 >
-                  <td className="py-3.5 px-4 min-w-[240px] max-w-[300px]">
-                    <div className="font-mono text-[11px] font-black text-[#93C5FD] truncate" title={proj.code}>
-                      {proj.code}
+                  {/* 1. Código y Proyecto */}
+                  <td className="py-3 px-3 align-top">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="font-mono text-[11px] font-black text-[#93C5FD]" title={proj.code}>
+                        {proj.code}
+                      </span>
+                      {amendmentsCount > 0 && (
+                        <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold">
+                          Otrosí ({amendmentsCount})
+                        </span>
+                      )}
                     </div>
-                    <div className="font-bold text-[#FFFFFF] line-clamp-2 whitespace-normal mt-0.5 leading-snug" title={proj.name}>
+                    <div className="font-bold text-white line-clamp-2 mt-0.5 leading-snug" title={proj.name}>
                       {proj.name}
                     </div>
-                  </td>
-                  <td className="py-3.5 px-3 font-bold text-[#FFFFFF] truncate" title={proj.clientName}>
-                    {proj.clientName}
-                  </td>
-                  <td className="py-3.5 px-3">
-                    <span className="inline-block max-w-full truncate capitalize px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[rgba(25,103,158,0.28)] text-[#93C5FD] border-none">
-                      {proj.lineOfBusiness || 'Mantenimiento'}
-                    </span>
-                  </td>
-                  <td className="py-3.5 px-3 font-semibold text-[#E5E7EB] truncate" title={proj.supervisorName || 'Sin asignar'}>
-                    {proj.supervisorName || 'Sin asignar'}
-                  </td>
-                  <td className="py-3.5 px-3 text-[#A1A7B3] font-semibold text-[11px] whitespace-nowrap leading-tight">
-                    <div>Ini: <span className="font-mono font-bold text-[#FFFFFF]">{proj.startDate || '-'}</span></div>
-                    <div className="mt-0.5">Fin: <span className="font-mono font-bold text-[#FFFFFF]">{proj.endDate || '-'}</span></div>
-                  </td>
-                  <td className="py-3.5 px-3 font-extrabold text-[#FFFFFF] whitespace-nowrap tabular-nums text-right">
-                    {formatCOP(
-                      calculateProjectFinancials(proj, tasks.filter((t) => t.projectId === proj.id)).plannedCostPV ||
-                        proj.budgetPV ||
-                        0
+                    {((proj as any).contractNumber || (proj as any).poNumber) && (
+                      <div className="text-[10px] text-slate-400 font-mono truncate mt-0.5">
+                        CTO/OC: {(proj as any).contractNumber || (proj as any).poNumber}
+                      </div>
                     )}
                   </td>
-                  <td className="py-3.5 px-3 whitespace-nowrap">
-                    <div className="flex items-center justify-center gap-1.5">
-                      <div className="w-12 bg-[#E2E8F0] rounded-full h-2 overflow-hidden shrink-0">
-                        <div
-                          className="bg-[#0284C7] h-2 rounded-full transition-all"
-                          style={{ width: `${Math.max(Math.min(progress, 100), progress > 0 ? 6 : 0)}%` }}
-                        />
+
+                  {/* 2. Cliente y Línea STC */}
+                  <td className="py-3 px-3 align-top">
+                    <div className="font-bold text-white truncate" title={proj.clientName}>
+                      {proj.clientName}
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center gap-1">
+                      <span className="inline-block truncate capitalize px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[rgba(25,103,158,0.35)] text-[#93C5FD]">
+                        {proj.lineOfBusiness || 'STC / END'}
+                      </span>
+                    </div>
+                    {(proj as any).costCenterCode && (
+                      <div className="text-[10px] text-slate-400 font-mono truncate mt-0.5">
+                        CC: {(proj as any).costCenterCode}
                       </div>
-                      <span className="font-mono font-bold text-[11px] text-[#0284C7]">{progress}%</span>
+                    )}
+                  </td>
+
+                  {/* 3. Equipo Clave */}
+                  <td className="py-3 px-3 align-top">
+                    <div className="font-semibold text-[#E5E7EB] truncate" title={proj.supervisorName || 'Sin asignar'}>
+                      {proj.supervisorName || 'Sin asignar'}
+                    </div>
+                    <div className="text-[10px] text-slate-400 truncate mt-0.5">Responsable</div>
+                  </td>
+
+                  {/* 4. Cronograma y Plazo */}
+                  <td className="py-3 px-3 align-top text-[11px] leading-tight">
+                    <div className="text-slate-400">
+                      Ini: <span className="font-mono font-bold text-white">{proj.startDate || '—'}</span>
+                    </div>
+                    <div className="text-slate-400 mt-0.5">
+                      Fin: <span className="font-mono font-bold text-white">{proj.endDate || '—'}</span>
+                    </div>
+                    {daysRemaining !== null && proj.status !== 'completed' && proj.status !== 'cancelled' && (
+                      <div
+                        className={`mt-1 inline-block px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                          daysRemaining < 0
+                            ? 'bg-rose-500/20 text-rose-300'
+                            : daysRemaining <= 15
+                            ? 'bg-amber-500/20 text-amber-300'
+                            : 'bg-slate-700/60 text-slate-300'
+                        }`}
+                      >
+                        {daysRemaining < 0 ? `${Math.abs(daysRemaining)}d atraso` : `${daysRemaining}d rest.`}
+                      </div>
+                    )}
+                  </td>
+
+                  {/* 5. Control Presupuestal */}
+                  <td className="py-3 px-3 align-top text-right tabular-nums">
+                    <div className="font-extrabold text-white" title="Valor Contratado">
+                      {formatCOP(contractValue)}
+                    </div>
+                    <div className="text-[10px] text-slate-400 mt-0.5" title="Costo Ejecutado + Comprometido">
+                      Costo: {formatCOP(totalCost)}
+                    </div>
+                    <div
+                      className={`text-[10px] font-bold mt-0.5 ${
+                        marginPct >= 15 ? 'text-emerald-400' : marginPct >= 0 ? 'text-amber-400' : 'text-rose-400'
+                      }`}
+                    >
+                      Margen: {marginPct.toFixed(1)}%
                     </div>
                   </td>
-                  <td className="py-3.5 px-3 min-w-[175px]" onClick={(e) => e.stopPropagation()}>
-                    <CreatableSelect
-                      value={
-                        proj.status === 'active' ? 'En ejecución' :
-                        proj.status === 'in_adjustments' ? 'En ajustes' :
-                        proj.status === 'on_hold' ? 'En espera (En pausa)' :
-                        proj.status === 'cancelled' ? 'Cancelado' :
-                        proj.status === 'completed' ? 'Cerrado / Finalizado' :
-                        proj.status === 'archived' ? 'Archivado' :
-                        formatProjectStatus(proj.status || (proj as any).estado)
-                      }
-                      onChange={(val) => {
-                        if (val === 'En ejecución') onUpdateProjectStatus(proj.id, 'active');
-                        else if (val === 'En ajustes') onUpdateProjectStatus(proj.id, 'in_adjustments');
-                        else if (val === 'En espera (En pausa)') onUpdateProjectStatus(proj.id, 'on_hold');
-                        else if (val === 'Cancelado') onUpdateProjectStatus(proj.id, 'cancelled');
-                        else if (val === 'Cerrado / Finalizado') onUpdateProjectStatus(proj.id, 'completed');
-                        else if (val === 'Archivado') onUpdateProjectStatus(proj.id, 'archived');
-                      }}
-                      options={[
-                        'En ejecución',
-                        'En ajustes',
-                        'En espera (En pausa)',
-                        'Cancelado',
-                        'Cerrado / Finalizado',
-                        'Archivado',
-                      ]}
-                      placeholder="Estado..."
-                      allowCustomText={false}
-                      compact={true}
-                      inputClassName={`py-1.5 px-3 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 inline-flex items-center justify-center gap-1.5 ${badge.color}`}
-                    />
+
+                  {/* 6. Avance Dual */}
+                  <td className="py-3 px-3 align-top">
+                    <div className="space-y-1.5">
+                      <div>
+                        <div className="flex justify-between text-[10px] mb-0.5">
+                          <span className="text-slate-300">Físico</span>
+                          <span className="font-mono font-bold text-sky-400">{physicalProgress}%</span>
+                        </div>
+                        <div className="w-full bg-slate-700 rounded-full h-1.5 overflow-hidden">
+                          <div
+                            className="bg-sky-500 h-1.5 rounded-full transition-all"
+                            style={{ width: `${Math.min(100, Math.max(physicalProgress, physicalProgress > 0 ? 5 : 0))}%` }}
+                          />
+                        </div>
+                      </div>
+                      <div>
+                        <div className="flex justify-between text-[10px] mb-0.5">
+                          <span className="text-slate-300">Presup.</span>
+                          <span className={`font-mono font-bold ${budgetConsumedPct > 95 ? 'text-rose-400' : 'text-emerald-400'}`}>
+                            {budgetConsumedPct}%
+                          </span>
+                        </div>
+                        <div className="w-full bg-slate-700 rounded-full h-1.5 overflow-hidden">
+                          <div
+                            className={`h-1.5 rounded-full transition-all ${budgetConsumedPct > 95 ? 'bg-rose-500' : 'bg-emerald-500'}`}
+                            style={{ width: `${Math.min(100, Math.max(budgetConsumedPct, budgetConsumedPct > 0 ? 5 : 0))}%` }}
+                          />
+                        </div>
+                      </div>
+                    </div>
                   </td>
-                  <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                    <div className="flex items-center justify-end gap-2 shrink-0" onClick={(e) => e.stopPropagation()}>
-                      <button
-                        type="button"
-                        onClick={() => onSelectProject(proj.id, 'costos')}
-                        className="px-2.5 py-1.5 rounded-xl bg-[rgba(37,99,235,0.28)] hover:bg-[rgba(37,99,235,0.38)] text-[#93C5FD] text-[11px] font-bold transition-colors cursor-pointer border-none shrink-0"
-                        title="Ver Matriz de Costos"
+
+                  {/* 7. Radar de Alertas */}
+                  <td className="py-3 px-3 align-top">
+                    <div className="flex items-center justify-center gap-1.5">
+                      <span
+                        title={`SOLPEDs activas: ${solpedCount}`}
+                        className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                          solpedCount > 0 ? 'bg-amber-500/20 text-amber-300' : 'bg-slate-800 text-slate-500'
+                        }`}
                       >
-                        Matriz
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onSelectProject(proj.id, 'dashboard')}
-                        className="w-8 h-8 rounded-xl bg-[rgba(15,23,42,0.06)] hover:bg-[rgba(37,99,235,0.12)] text-[#475569] hover:text-[#1E3A8A] flex items-center justify-center transition-colors cursor-pointer border-none shrink-0"
-                        title="Ver detalles"
+                        <ShoppingBag size={11} />
+                        {solpedCount}
+                      </span>
+                      <span
+                        title={isOverBudget ? 'Alerta: Sobrecosto presupuestal' : 'Presupuesto en control'}
+                        className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                          isOverBudget ? 'bg-rose-500/20 text-rose-300' : 'bg-slate-800 text-slate-500'
+                        }`}
                       >
-                        <Info className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onDeleteProject(proj)}
-                        className="w-8 h-8 rounded-xl bg-[rgba(220,38,38,0.12)] hover:bg-[rgba(220,38,38,0.22)] text-[#991B1B] flex items-center justify-center transition-all cursor-pointer shrink-0 border-none"
-                        title="Eliminar proyecto"
+                        <AlertTriangle size={11} />
+                      </span>
+                      <span
+                        title={`Alertas HSEQ / Pólizas: ${hseqAlerts}`}
+                        className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                          hseqAlerts > 0 ? 'bg-rose-500/20 text-rose-300' : 'bg-slate-800 text-slate-500'
+                        }`}
                       >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onSelectProject(proj.id)}
-                        className="w-8 h-8 rounded-xl bg-[rgba(37,99,235,0.15)] hover:bg-[rgba(37,99,235,0.25)] text-[#1E3A8A] flex items-center justify-center transition-all cursor-pointer shrink-0 border-none"
-                        title="Abrir proyecto"
-                      >
-                        <ChevronRight className="w-4 h-4" />
-                      </button>
+                        <ShieldAlert size={11} />
+                        {hseqAlerts}
+                      </span>
+                    </div>
+                  </td>
+
+                  {/* 8. Estado y Acciones */}
+                  <td className="py-3 px-3 align-top text-right" onClick={(e) => e.stopPropagation()}>
+                    <div className="flex flex-col items-end gap-1.5">
+                      <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-200 border border-slate-700">
+                        {statusLabel}
+                      </span>
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => onSelectProject(proj.id)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#00668F] hover:bg-[#005273] text-white text-[11px] font-bold cursor-pointer transition-colors"
+                        >
+                          <span>Abrir Proyecto</span>
+                          <ChevronRight size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onDeleteProject(proj)}
+                          title="Eliminar proyecto"
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
                     </div>
                   </td>
                 </tr>

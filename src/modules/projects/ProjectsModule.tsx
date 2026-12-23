@@ -85,7 +85,11 @@ export const ProjectsModule: React.FC<ProjectsModuleProps> = ({ initialView }) =
     updateTask,
     deleteTask,
     currentUser,
+    purchaseOrders = [],
+    requisitions = [],
+    milestones = [],
   } = useErp();
+  const [quickFilter, setQuickFilter] = useState<'all' | 'risk' | 'to_bill' | 'expiring'>('all');
 
   const currentTrm = getStoredTRM();
 
@@ -612,52 +616,155 @@ export const ProjectsModule: React.FC<ProjectsModuleProps> = ({ initialView }) =
         </div>
       </div>
 
-      {/* Main Content by Selected View Mode */}
-      {filteredProjects.length === 0 ? (
-        <div className="p-12 text-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl">
-          <FolderKanban className="w-12 h-12 text-slate-300 dark:text-slate-700 mx-auto mb-3" />
-          <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-200">
-            No se encontraron proyectos
-          </h3>
-          <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
-            {projects.length === 0
-              ? 'No hay proyectos registrados en la base de datos de Firebase. Haz clic en "Nuevo Proyecto STC" para crear el primero.'
-              : 'Ningún proyecto coincide con los criterios de búsqueda o filtros seleccionados.'}
-          </p>
-          <button
-            onClick={() => setShowCreateModal(true)}
-            className="mt-4 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#00668F] hover:bg-[#005273] rounded-lg transition-colors"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            Crear Proyecto STC
-          </button>
-        </div>
-      ) : viewMode === 'table' ? (
-        <ProjectsTableView
-          filteredProjects={filteredProjects}
-          tasks={tasks || []}
-          getStatusBadge={getStatusBadge}
-          onSelectProject={(projectId, initialTab) => {
-            setDetailProject(null);
-            handleSelectProject(projectId, initialTab as InternalTab | undefined);
-          }}
-          onUpdateProjectStatus={(projectId, status) => updateProject(projectId, { status })}
-          onDeleteProject={(proj) => setProjectToDelete(proj)}
-        />
-      ) : viewMode === 'kanban' ? (
-        <ProjectsKanbanView
-          filteredProjects={filteredProjects}
-          onSelectProject={(projectId) => handleSelectProject(projectId)}
-          onDeleteProject={(proj) => setProjectToDelete(proj)}
-        />
-      ) : (
-        <ProjectsGanttView
-          filteredProjects={filteredProjects}
-          onOpenProjectWbs={(projectId) => {
-            handleSelectProject(projectId, 'wbs');
-          }}
-        />
-      )}
+      {/* Barra de 4 KPIs Ejecutivos + Pills de Filtros Rápidos */}
+      {(() => {
+        const now = new Date();
+        const getMetrics = (proj: Project) => {
+          const contractVal = Number((proj as any).contractValueCOP || (proj as any).contractValue || proj.budgetPV || 0);
+          const projPos = purchaseOrders.filter((po: any) => !po.isDeleted && po.projectId === proj.id);
+          const committedCost = projPos.reduce((s: number, po: any) => s + Number(po.totalAmountCOP || po.totalCOP || 0), 0);
+          const executedCost = Number(proj.actualCostAC || (proj as any).executedCostCOP || 0);
+          const totalCost = Math.max(executedCost, committedCost);
+          const marginPct = contractVal > 0 ? ((contractVal - totalCost) / contractVal) * 100 : 0;
+          const isOverBudget = contractVal > 0 ? totalCost > contractVal : false;
+          const pendingToBill = milestones
+            .filter((m: any) => !m.isDeleted && m.projectId === proj.id && (m.status === 'approved' || m.status === 'pending_billing'))
+            .reduce((s: number, m: any) => s + Number(m.amountCOP || m.valueCOP || 0), 0);
+          let daysRemaining: number | null = null;
+          if (proj.endDate) {
+            const end = new Date(proj.endDate);
+            if (!isNaN(end.getTime())) {
+              daysRemaining = Math.ceil((end.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+            }
+          }
+          const isExpiring = daysRemaining !== null && daysRemaining <= 15 && proj.status !== 'completed' && proj.status !== 'cancelled';
+          return { contractVal, totalCost, marginPct, isOverBudget, pendingToBill, isExpiring };
+        };
+
+        const activeProjs = filteredProjects.filter((p) => p.status === 'active' || p.status === 'in_adjustments');
+        const activePortfolioCOP = activeProjs.reduce((s, p) => s + getMetrics(p).contractVal, 0);
+        const activePortfolioUSD = currentTrm > 0 ? activePortfolioCOP / currentTrm : 0;
+        const avgMarginPct = activeProjs.length > 0
+          ? activeProjs.reduce((s, p) => s + getMetrics(p).marginPct, 0) / activeProjs.length
+          : 0;
+        const riskProjects = filteredProjects.filter((p) => getMetrics(p).isOverBudget || p.status === 'on_hold');
+        const toBillProjects = filteredProjects.filter((p) => getMetrics(p).pendingToBill > 0);
+        const expiringProjects = filteredProjects.filter((p) => getMetrics(p).isExpiring);
+        const totalPendingToBillCOP = filteredProjects.reduce((s, p) => s + getMetrics(p).pendingToBill, 0);
+
+        const displayedProjects =
+          quickFilter === 'risk'
+            ? riskProjects
+            : quickFilter === 'to_bill'
+            ? toBillProjects
+            : quickFilter === 'expiring'
+            ? expiringProjects
+            : filteredProjects;
+
+        return (
+          <>
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 mb-4">
+              <div className="bg-[#181B22] border border-slate-800 rounded-2xl p-4">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Cartera Activa</p>
+                <p className="text-xl font-black text-white mt-1 tabular-nums">{formatCOP(activePortfolioCOP)}</p>
+                <p className="text-[11px] text-sky-400 font-semibold mt-0.5 tabular-nums">
+                  ≈ USD {activePortfolioUSD.toLocaleString('es-CO', { maximumFractionDigits: 0 })} (TRM {formatCOP(currentTrm)})
+                </p>
+              </div>
+              <div className="bg-[#181B22] border border-slate-800 rounded-2xl p-4">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Margen Proyectado vs. Real</p>
+                <p className={`text-xl font-black mt-1 tabular-nums ${avgMarginPct >= 15 ? 'text-emerald-400' : avgMarginPct >= 0 ? 'text-amber-400' : 'text-rose-400'}`}>
+                  {avgMarginPct.toFixed(1)}%
+                </p>
+                <p className="text-[11px] text-slate-400 mt-0.5">Promedio sobre {activeProjs.length} proyectos activos</p>
+              </div>
+              <div className="bg-[#181B22] border border-slate-800 rounded-2xl p-4">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Salud Presupuestal</p>
+                <p className={`text-xl font-black mt-1 tabular-nums ${riskProjects.length > 0 ? 'text-rose-400' : 'text-emerald-400'}`}>
+                  {riskProjects.length} {riskProjects.length === 1 ? 'Proyecto' : 'Proyectos'}
+                </p>
+                <p className="text-[11px] text-slate-400 mt-0.5">Con sobrecosto o alerta presupuestal</p>
+              </div>
+              <div className="bg-[#181B22] border border-slate-800 rounded-2xl p-4">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Por Facturar</p>
+                <p className="text-xl font-black text-amber-400 mt-1 tabular-nums">{formatCOP(totalPendingToBillCOP)}</p>
+                <p className="text-[11px] text-slate-400 mt-0.5">{toBillProjects.length} proyectos con hitos aprobados</p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 mb-4">
+              {[
+                { id: 'all', label: `Todos (${filteredProjects.length})` },
+                { id: 'risk', label: `En Riesgo / Sobrecosto (${riskProjects.length})` },
+                { id: 'to_bill', label: `Por Facturar (${toBillProjects.length})` },
+                { id: 'expiring', label: `Próximos a Vencer (${expiringProjects.length})` },
+              ].map((pill) => (
+                <button
+                  key={pill.id}
+                  type="button"
+                  onClick={() => setQuickFilter(pill.id as any)}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
+                    quickFilter === pill.id
+                      ? 'bg-[#00668F] text-white shadow-sm'
+                      : 'bg-[#262930] text-slate-300 hover:bg-[#31353F] hover:text-white'
+                  }`}
+                >
+                  {pill.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Main Content by Selected View Mode */}
+            {displayedProjects.length === 0 ? (
+              <div className="p-12 text-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl">
+                <FolderKanban className="w-12 h-12 text-slate-300 dark:text-slate-700 mx-auto mb-3" />
+                <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+                  No se encontraron proyectos
+                </h3>
+                <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
+                  {projects.length === 0
+                    ? 'No hay proyectos registrados en la base de datos de Firebase. Haz clic en "Nuevo Proyecto STC" para crear el primero.'
+                    : 'Ningún proyecto coincide con los criterios de búsqueda o filtros seleccionados.'}
+                </p>
+                <button
+                  onClick={() => setShowCreateModal(true)}
+                  className="mt-4 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#00668F] hover:bg-[#005273] rounded-lg transition-colors"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Crear Proyecto STC
+                </button>
+              </div>
+            ) : viewMode === 'table' ? (
+              <ProjectsTableView
+                filteredProjects={displayedProjects}
+                tasks={tasks || []}
+                purchaseOrders={purchaseOrders}
+                requisitions={requisitions}
+                getStatusBadge={getStatusBadge}
+                onSelectProject={(projectId, initialTab) => {
+                  setDetailProject(null);
+                  handleSelectProject(projectId, initialTab as InternalTab | undefined);
+                }}
+                onUpdateProjectStatus={(projectId, status) => updateProject(projectId, { status })}
+                onDeleteProject={(proj) => setProjectToDelete(proj)}
+              />
+            ) : viewMode === 'kanban' ? (
+              <ProjectsKanbanView
+                filteredProjects={displayedProjects}
+                onSelectProject={(projectId) => handleSelectProject(projectId)}
+                onDeleteProject={(proj) => setProjectToDelete(proj)}
+              />
+            ) : (
+              <ProjectsGanttView
+                filteredProjects={displayedProjects}
+                onOpenProjectWbs={(projectId) => {
+                  handleSelectProject(projectId, 'wbs');
+                }}
+              />
+            )}
+          </>
+        );
+      })()}
 
       {renderModals()}
     </div>
