@@ -248,7 +248,9 @@ export const EtoManufacturingPanel: React.FC<EtoManufacturingPanelProps> = ({ pr
               label="Ref. BOM / Maquila"
               value={bomRef}
               onChange={(val) => setBomRef(val)}
-              options={partners.map((s) => ({ id: s.name, name: `${s.nit ? `${s.nit} — ` : ''}${s.name}` }))}
+              options={partners
+                .filter((p: any) => p.type === 'supplier' || p.type === 'proveedor' || p.isSupplier)
+                .map((s) => ({ id: s.name, name: `${s.nit ? `${s.nit} — ` : ''}${s.name}` }))}
               placeholder="Proveedor maquila o ref. BOM..."
             />
           </div>
