@@ -164,7 +164,7 @@ export const TabDashboard: React.FC<TabDashboardProps> = ({
   const executedAC = (project.costMatrix || []).reduce(
     (s: number, m: any) => s + (Number(m?.actualCost ?? m?.executedCost) || 0),
     0
-  ) || Number(project.actualCostAC || 0);
+  );
   const committedOC = (purchaseOrders || [])
     .filter(
       (po: any) =>
@@ -408,7 +408,7 @@ export const TabDashboard: React.FC<TabDashboardProps> = ({
             </span>
           </div>
           <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1">
-            <span>CPI: <strong className={liveCpi !== null && liveCpi >= 1 ? 'text-emerald-700' : liveCpi !== null ? 'text-red-700' : 'text-slate-500'}>{liveCpi !== null ? liveCpi.toFixed(2) : 'N/D'}</strong></span>
+            <span>CPI: <strong className={liveCpi !== null && liveCpi >= 1 ? 'text-emerald-700' : liveCpi !== null ? 'text-red-700' : 'text-slate-500'}>{liveCpi !== null ? liveCpi.toFixed(2) : 'N/A'}</strong></span>
             <span>Margen EAC: <strong className={fin.projectedMarginPct !== null && fin.projectedMarginPct >= 0 ? 'text-emerald-700' : 'text-slate-600'}>{fin.projectedMarginPct !== null ? `${fin.projectedMarginPct}%` : 'N/D'}</strong></span>
           </div>
         </div>
