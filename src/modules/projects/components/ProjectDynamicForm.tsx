@@ -147,13 +147,13 @@ export const ProjectDynamicForm: React.FC<ProjectDynamicFormProps> = ({
     loadProjectServiceCatalog().then(setCatalogCategories);
   }, []);
 
+  const [selectedService, setSelectedService] = useState<string>(
+    initialData?.serviceId || initialData?.serviceType || (initialData as any)?.service || ''
+  );
   const currentCatalogCat = catalogCategories.find((c) => c.nombre === selectedCategory);
   const currentCatalogSrv = currentCatalogCat?.servicios.find((s) => s.nombre === selectedService);
 
   const currentCategoryObj = INTECKNO_PORTFOLIO.find(p => p.category === selectedCategory) || INTECKNO_PORTFOLIO[0];
-  const [selectedService, setSelectedService] = useState<string>(
-    initialData?.serviceId || initialData?.serviceType || (initialData as any)?.service || ''
-  );
 
   useEffect(() => {
     if (!initialData) return;

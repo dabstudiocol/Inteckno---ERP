@@ -317,7 +317,7 @@ export const UniversalModuleConfigModal: React.FC<UniversalModuleConfigModalProp
                 }`}
               >
                 <span className="truncate">
-                  {moduleId === 'proyectos' && key === 'businessLines'
+                  {moduleId === 'proyectos' && key === 'linesOfBusiness'
                     ? 'Portafolio Jerárquico (Líneas → Servicios → Parámetros)'
                     : cat.title}
                 </span>
@@ -522,7 +522,7 @@ export const UniversalModuleConfigModal: React.FC<UniversalModuleConfigModalProp
               </div>
 
               {/* LISTA DE OPCIONES */}
-              {moduleId === 'proyectos' && activeCatalogKey === 'businessLines' ? (
+              {moduleId === 'proyectos' && activeCatalogKey === 'linesOfBusiness' ? (
                 <div className="space-y-2 max-h-80 overflow-y-auto pr-1 scrollbar-thin">
                   {projectCatalog.map((cat) => {
                     const isCatOpen = Boolean(expandedCatIds[cat.id]);
@@ -664,7 +664,7 @@ export const UniversalModuleConfigModal: React.FC<UniversalModuleConfigModalProp
                   })}
                 </div>
               ) : null}
-              <div className={`space-y-1.5 max-h-72 overflow-y-auto pr-1 scrollbar-thin ${moduleId === 'proyectos' && activeCatalogKey === 'businessLines' ? 'hidden' : ''}`}>
+              <div className={`space-y-1.5 max-h-72 overflow-y-auto pr-1 scrollbar-thin ${moduleId === 'proyectos' && activeCatalogKey === 'linesOfBusiness' ? 'hidden' : ''}`}>
                 {filteredItems.length === 0 ? (
                   <div className="p-8 text-center text-xs text-slate-400 bg-slate-50 rounded-2xl">
                     No se encontraron opciones para "{searchQuery}".
