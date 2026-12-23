@@ -49,8 +49,15 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
     );
     const matrix = project.costMatrix || [];
 
-    return items.map((it) => {
-      const budgeted = Number(it.budgetPlanned) || 0;
+    const totalItemsBudget = items.reduce((s, it) => s + (Number(it.budgetPlanned) || 0), 0);
+    const globalBaseBudget = Number(project.budgetPV || (project as any).budget || 0);
+
+    return items.map((it, idx) => {
+      const rawBudgeted = Number(it.budgetPlanned) || 0;
+      const budgeted =
+        totalItemsBudget === 0 && globalBaseBudget > 0 && (String(it.code || '').startsWith('01') || idx === 0)
+          ? globalBaseBudget
+          : rawBudgeted;
       const committed = pos
         .filter((po) => po.itemCode === it.code)
         .reduce((s, po) => {
@@ -285,7 +292,18 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                     <td className="p-3 text-right tabular-nums font-semibold text-[#0F172A]">{formatCOP(r.committed)}</td>
                     <td className="p-3 text-right tabular-nums font-semibold text-[#0F172A]">{formatCOP(r.executed)}</td>
                     <td className={`p-3 text-right tabular-nums font-bold rounded-r-xl ${r.overBudget ? 'text-[#991B1B] bg-[rgba(220,38,38,0.12)]' : 'text-[#065F46] bg-[rgba(5,150,105,0.14)]'}`}>
-                      {r.overBudget ? `BLOQUEADO (${formatCOP(r.available)})` : formatCOP(r.available)}
+                      {r.overBudget ? (
+                        <button
+                          type="button"
+                          onClick={() => notify('urgent', 'Sobrecosto en Capítulo', `El capítulo ${r.code} supera su presupuesto. Revisa Costos y Presupuesto u Órdenes de Cambio.`)}
+                          className="underline decoration-dotted hover:opacity-80 cursor-pointer"
+                          title="Clic para gestionar desviación en Costos y Presupuesto"
+                        >
+                          BLOQUEADO ({formatCOP(r.available)})
+                        </button>
+                      ) : (
+                        formatCOP(r.available)
+                      )}
                     </td>
                   </tr>
                 ))}

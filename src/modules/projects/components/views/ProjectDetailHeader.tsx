@@ -149,10 +149,19 @@ export const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
           {/* Bloque Presupuesto y Botones de Acción */}
           <div className="flex flex-wrap items-center justify-end gap-2.5 shrink-0">
             <div className="text-right px-3 py-1.5 rounded-xl bg-[#31353F] border-none">
-              <span className="text-[10px] text-[#6E7480] block uppercase font-bold tracking-wider">Valor Contrato</span>
-              <span className="text-sm sm:text-base font-bold text-[#F3F4F6] tabular-nums">
+              <span className="text-[10px] text-[#6E7480] block uppercase font-bold tracking-wider">VALOR CONTRATO (VENTA)</span>
+              <span className="text-sm sm:text-base font-bold text-[#F3F4F6] tabular-nums block">
                 {formatCOP(plannedBudget)}
               </span>
+              {(() => {
+                const baseBudget = Number(selectedProject.budgetPV || (selectedProject as any).budget || 0);
+                const targetMargin = plannedBudget > 0 ? ((plannedBudget - baseBudget) / plannedBudget) * 100 : 0;
+                return (
+                  <span className="text-[10px] font-semibold text-emerald-400 block">
+                    Margen Obj: {targetMargin.toFixed(1)}%
+                  </span>
+                );
+              })()}
             </div>
 
             <button
