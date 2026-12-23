@@ -618,11 +618,11 @@ export const DEFAULT_MODULE_CONFIGS: Record<string, ModuleConfigGroup> = {
       directCostCategories: {
         key: 'directCostCategories',
         title: 'Rubros de Costos Directos (Control de Proyecto)',
-        description: 'Estructura de costos según la hoja oficial de control de Inteckno.',
+        description: 'Estructura de costos según la hoja oficial de control de STC.',
         hasCode: true,
         codeLabel: 'Código',
         items: [
-          { id: 'dcc-1', name: 'Mano de Obra Técnica Inteckno (HH)', code: 'mano_obra_itk', isActive: true },
+          { id: 'dcc-1', name: 'Mano de Obra Técnica STC (HH)', code: 'mano_obra_itk', isActive: true },
           { id: 'dcc-2', name: 'Mano de Obra Externa / Especialistas', code: 'mano_obra_externa', isActive: true },
           { id: 'dcc-3', name: 'Transporte & Viáticos de Campo', code: 'viaticos_transporte', isActive: true },
           { id: 'dcc-4', name: 'Consumibles de Taller & EPP', code: 'consumibles_taller', isActive: true },

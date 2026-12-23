@@ -1,5 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import {
+  DynamicServiceCategory,
+  DynamicTechField,
+  loadProjectServiceCatalog,
+  saveProjectServiceCatalog,
+} from '../../core/services/projectServiceCatalog';
+import {
   Settings,
   X,
   Plus,
@@ -63,6 +69,18 @@ export const UniversalModuleConfigModal: React.FC<UniversalModuleConfigModalProp
 
   // Feedback toast
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
+  const [projectCatalog, setProjectCatalog] = useState<DynamicServiceCategory[]>([]);
+  const [paramModalService, setParamModalService] = useState<string | null>(null);
+  const [paramLabel, setParamLabel] = useState('');
+  const [paramType, setParamType] = useState<'text' | 'number' | 'select' | 'date'>('text');
+  const [paramOptions, setParamOptions] = useState('');
+  const [paramRequired, setParamRequired] = useState(false);
+
+  useEffect(() => {
+    if (isOpen && moduleId === 'proyectos') {
+      loadProjectServiceCatalog().then(setProjectCatalog);
+    }
+  }, [isOpen, moduleId]);
 
   // Estado para pestaña de IA Gemini si es gastos
   const [geminiApiKey, setGeminiApiKey] = useState('');
@@ -590,6 +608,29 @@ export const UniversalModuleConfigModal: React.FC<UniversalModuleConfigModalProp
                             {item.isActive ? 'Activo' : 'Inactivo'}
                           </button>
 
+                          {/* Botón Parámetros (N) para Tipos de Servicio Técnico Específico */}
+                          {moduleId === 'proyectos' && currentCatalog?.title?.includes('Servicio Técnico') && (() => {
+                            const matchedSrv = projectCatalog
+                              .flatMap((c) => c.servicios)
+                              .find((s) => s.nombre.toLowerCase() === item.name.toLowerCase());
+                            const paramCount = matchedSrv?.camposTecnicos?.length || 0;
+                            return (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setParamModalService(item.name);
+                                  setParamLabel('');
+                                  setParamType('text');
+                                  setParamOptions('');
+                                  setParamRequired(false);
+                                }}
+                                className="px-2 py-0.5 rounded-lg bg-sky-100 text-sky-800 hover:bg-sky-200 text-[10px] font-bold cursor-pointer transition-colors"
+                              >
+                                Parámetros ({paramCount})
+                              </button>
+                            );
+                          })()}
+
                           {/* Botón Editar */}
                           <button
                             type="button"
@@ -659,6 +700,95 @@ export const UniversalModuleConfigModal: React.FC<UniversalModuleConfigModalProp
           }}
           onCancel={() => setItemToDelete(null)}
         />
+
+      {paramModalService && (
+        <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/60 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white border border-slate-200 p-5 shadow-2xl space-y-3">
+            <div className="flex items-center justify-between">
+              <h4 className="text-sm font-extrabold text-slate-900">Parámetros: {paramModalService}</h4>
+              <button type="button" onClick={() => setParamModalService(null)} className="text-slate-400 hover:text-slate-700 cursor-pointer">
+                <X size={16} />
+              </button>
+            </div>
+            <div className="space-y-1 max-h-40 overflow-y-auto">
+              {(projectCatalog.flatMap((c) => c.servicios).find((s) => s.nombre.toLowerCase() === paramModalService.toLowerCase())?.camposTecnicos || []).map((f) => (
+                <div key={f.id} className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-50 text-xs">
+                  <span className="font-semibold text-slate-800">{f.etiqueta} ({f.tipo})</span>
+                  <span className="text-[10px] text-slate-500">{f.requerido ? 'Obligatorio' : 'Opcional'}</span>
+                </div>
+              ))}
+            </div>
+            <div className="pt-2 border-t border-slate-100 space-y-2">
+              <input
+                type="text"
+                value={paramLabel}
+                onChange={(e) => setParamLabel(e.target.value)}
+                placeholder="Etiqueta del parámetro..."
+                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200"
+              />
+              <div className="grid grid-cols-2 gap-2">
+                <select
+                  value={paramType}
+                  onChange={(e) => setParamType(e.target.value as any)}
+                  className="px-3 py-2 text-xs rounded-xl border border-slate-200"
+                >
+                  <option value="text">Texto</option>
+                  <option value="number">Número</option>
+                  <option value="select">Selector</option>
+                  <option value="date">Fecha</option>
+                </select>
+                <label className="flex items-center gap-2 text-xs text-slate-700 px-2">
+                  <input type="checkbox" checked={paramRequired} onChange={(e) => setParamRequired(e.target.checked)} />
+                  <span>Obligatorio</span>
+                </label>
+              </div>
+              {paramType === 'select' && (
+                <input
+                  type="text"
+                  value={paramOptions}
+                  onChange={(e) => setParamOptions(e.target.value)}
+                  placeholder="Opciones separadas por coma"
+                  className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200"
+                />
+              )}
+              <div className="flex justify-end gap-2 pt-1">
+                <button type="button" onClick={() => setParamModalService(null)} className="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer">
+                  Cerrar
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const label = paramLabel.trim();
+                    if (!label) return;
+                    const newField: DynamicTechField = {
+                      id: `param_${Date.now()}`,
+                      etiqueta: label,
+                      tipo: paramType,
+                      ...(paramType === 'select' ? { opciones: paramOptions.split(',').map((o) => o.trim()).filter(Boolean) } : {}),
+                      requerido: paramRequired,
+                    };
+                    const next = projectCatalog.map((c) => ({
+                      ...c,
+                      servicios: c.servicios.map((s) =>
+                        s.nombre.toLowerCase() === paramModalService.toLowerCase()
+                          ? { ...s, camposTecnicos: [...(s.camposTecnicos || []), newField] }
+                          : s
+                      ),
+                    }));
+                    setProjectCatalog(next);
+                    await saveProjectServiceCatalog(next);
+                    setParamLabel('');
+                    setParamOptions('');
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-[#00668F] text-white text-xs font-bold cursor-pointer"
+                >
+                  + Agregar Parámetro
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       </div>
     </div>
