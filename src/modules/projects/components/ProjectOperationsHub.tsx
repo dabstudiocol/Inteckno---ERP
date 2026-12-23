@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { ShieldAlert, Leaf, ClipboardCheck, Wrench, FileText, ArrowUpRight } from 'lucide-react';
 import { Project } from '../../../types';
 import { useErp } from '../../../core/storage/erpStore';
+import { getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { saveGranularRecord } from '../../../core/services/bloqueB2Repositories';
 import { Sprint13ProjectControls } from './Sprint13ProjectControls';
 import { Sprint26EdmsEtoPanel } from './Sprint26EdmsEtoPanel';
 
@@ -47,21 +49,69 @@ export const ProjectOperationsHub: React.FC<Props> = ({ project }) => {
 
       {activeHubTab === 'epc' && <Sprint13ProjectControls project={project} />}
       {activeHubTab === 'ambiental' && (
-        <div className="bg-[#1E222B] rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h4 className="text-sm font-extrabold text-white">Gestión Ambiental SGI — ISO 14001 & RESPEL</h4>
-            <p className="text-xs text-neutral-400 mt-1">
-              Gestiona manifiestos RESPEL, gestores autorizados, huella de carbono y aspectos ambientales del proyecto{' '}
-              <span className="font-bold text-[#38BDF8]">{project.code}</span> en el Centro Unificado HSEQ.
-            </p>
+        <div className="bg-[#1E222B] rounded-2xl p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h4 className="text-sm font-extrabold text-white">Gestión Ambiental SGI — ISO 14001 & RESPEL</h4>
+              <p className="text-xs text-neutral-400 mt-1">
+                Gestiona manifiestos RESPEL, gestores autorizados, huella de carbono y aspectos ambientales del proyecto{' '}
+                <span className="font-bold text-[#38BDF8]">{project.code}</span> en el Centro Unificado HSEQ.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <label className="px-3.5 py-2.5 bg-emerald-700 hover:bg-emerald-600 text-white rounded-xl text-xs font-bold cursor-pointer">
+                + Cargar Manifiesto RESPEL
+                <input
+                  type="file"
+                  accept=".pdf,image/*"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    try {
+                      const storageRef = ref(getStorage(), `ordenes_compra/${project.id}/respel_${Date.now()}_${file.name}`);
+                      await uploadBytes(storageRef, file);
+                      const urlArchivo = await getDownloadURL(storageRef);
+                      if (urlArchivo) {
+                        await saveGranularRecord('documents', {
+                          id: `respel-${Date.now()}`,
+                          code: `RESPEL-${project.code}`,
+                          title: file.name,
+                          docScope: 'respel',
+                          projectId: project.id,
+                          attachmentUrl: urlArchivo,
+                        }, undefined, 'CARGAR_MANIFIESTO_RESPEL');
+                      }
+                    } catch (err) {
+                      console.error('[Ambiental] Error subiendo manifiesto RESPEL:', err);
+                    }
+                  }}
+                />
+              </label>
+              <button
+                type="button"
+                onClick={() => navigateWithContext('hseq', 'open_environmental', { projectId: project.id })}
+                className="px-4 py-2.5 bg-[#0284C7] hover:bg-[#0369A1] text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0"
+              >
+                Abrir Ambiental del Proyecto <ArrowUpRight size={14} />
+              </button>
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={() => navigateWithContext('hseq', 'open_environmental', { projectId: project.id })}
-            className="px-4 py-2.5 bg-[#0284C7] hover:bg-[#0369A1] text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0"
-          >
-            Abrir Ambiental del Proyecto <ArrowUpRight size={14} />
-          </button>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-700/50">
+            <div className="p-3 rounded-xl bg-slate-800/60 border border-slate-700/50">
+              <p className="text-[10px] font-bold uppercase text-slate-400">Manifiestos RESPEL</p>
+              <p className="text-lg font-black text-white mt-0.5">{Number((project as any).respelManifestsCount || 0)}</p>
+            </div>
+            <div className="p-3 rounded-xl bg-slate-800/60 border border-slate-700/50">
+              <p className="text-[10px] font-bold uppercase text-slate-400">Permisos / Licencias Ambientales</p>
+              <p className="text-sm font-bold text-emerald-400 mt-1">{(project as any).environmentalPermitStatus || 'Sin novedades'}</p>
+            </div>
+            <div className="p-3 rounded-xl bg-slate-800/60 border border-slate-700/50">
+              <p className="text-[10px] font-bold uppercase text-slate-400">Incidentes / Derrames</p>
+              <p className="text-lg font-black text-emerald-400 mt-0.5">{Number((project as any).environmentalIncidentsCount || 0)}</p>
+            </div>
+          </div>
         </div>
       )}
       {activeHubTab === 'hseq' && (
