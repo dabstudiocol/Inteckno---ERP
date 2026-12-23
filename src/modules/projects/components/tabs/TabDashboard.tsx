@@ -160,6 +160,21 @@ export const TabDashboard: React.FC<TabDashboardProps> = ({
   };
 
 
+  const { purchaseOrders = [] } = useErp();
+  const executedAC = (project.costMatrix || []).reduce(
+    (s: number, m: any) => s + (Number(m?.actualCost ?? m?.executedCost) || 0),
+    0
+  ) || Number(project.actualCostAC || 0);
+  const committedOC = (purchaseOrders || [])
+    .filter(
+      (po: any) =>
+        po.projectId === project.id &&
+        !['borrador', 'anulada', 'cancelada', 'rechazada'].includes((po.status || '').toLowerCase())
+    )
+    .reduce((s: number, po: any) => s + (Number(po.totalAmountCOP) || 0), 0);
+  const liveCpi = executedAC > 0 ? earnedValueEV / executedAC : null;
+  const liveCV = earnedValueEV - executedAC;
+
   return (
     <div className="space-y-5 animate-in fade-in duration-200">
       {/* 1. CABECERA OPERATIVA DEL PROYECTO & DIARIO DE OBRA (DDR) */}
@@ -386,11 +401,14 @@ export const TabDashboard: React.FC<TabDashboardProps> = ({
             <DollarSign className="w-4 h-4 text-emerald-600" />
           </div>
           <div className="space-y-0.5">
-            <div className="text-base font-bold text-slate-900 dark:text-slate-100">{formatCOP(actualCostAC)}</div>
-            <span className="text-[11px] text-slate-500">de {formatCOP(budgetPV)} (Presupuesto Planificado)</span>
+            <div className="text-base font-bold text-slate-900 dark:text-slate-100">{formatCOP(executedAC)}</div>
+            <span className="text-[11px] text-slate-500 block">de {formatCOP(budgetPV)} (Presupuesto Planificado)</span>
+            <span className="text-[11px] text-amber-600 dark:text-amber-400 font-semibold block">
+              Comprometido (OC): {formatCOP(committedOC)}
+            </span>
           </div>
           <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1">
-            <span>CPI: <strong className={cpi !== null && cpi >= 1 ? 'text-emerald-700' : cpi !== null ? 'text-red-700' : 'text-slate-500'}>{cpi !== null ? cpi.toFixed(2) : 'N/D'}</strong></span>
+            <span>CPI: <strong className={liveCpi !== null && liveCpi >= 1 ? 'text-emerald-700' : liveCpi !== null ? 'text-red-700' : 'text-slate-500'}>{liveCpi !== null ? liveCpi.toFixed(2) : 'N/D'}</strong></span>
             <span>Margen EAC: <strong className={fin.projectedMarginPct !== null && fin.projectedMarginPct >= 0 ? 'text-emerald-700' : 'text-slate-600'}>{fin.projectedMarginPct !== null ? `${fin.projectedMarginPct}%` : 'N/D'}</strong></span>
           </div>
         </div>
@@ -403,8 +421,8 @@ export const TabDashboard: React.FC<TabDashboardProps> = ({
           </div>
           <div className="text-base font-bold text-slate-900 dark:text-slate-100">{formatCOP(earnedValueEV)}</div>
           <div className="text-[11px] text-slate-500">
-            Variación de Costo: <span className={costVariance >= 0 ? 'text-emerald-700 font-semibold' : 'text-red-700 font-semibold'}>
-              {costVariance >= 0 ? '+' : ''}{formatCOP(costVariance)}
+            Variación de Costo: <span className={liveCV >= 0 ? 'text-emerald-700 font-semibold' : 'text-red-700 font-semibold'}>
+              {liveCV >= 0 ? '+' : ''}{formatCOP(liveCV)}
             </span>
           </div>
         </div>
