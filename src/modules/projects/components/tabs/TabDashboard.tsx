@@ -174,6 +174,10 @@ export const TabDashboard: React.FC<TabDashboardProps> = ({
     .reduce((s: number, po: any) => s + (Number(po.totalAmountCOP) || 0), 0);
   const liveCpi = executedAC > 0 ? earnedValueEV / executedAC : null;
   const liveCV = earnedValueEV - executedAC;
+  const evmCpiForProj = executedAC > 0 && earnedValueEV > 0 ? earnedValueEV / executedAC : 1;
+  const evmETC = evmCpiForProj > 0 ? Math.max(0, (budgetPV - earnedValueEV) / evmCpiForProj) : Math.max(0, budgetPV - earnedValueEV);
+  const evmEAC = executedAC + evmETC;
+  const evmVAC = budgetPV - evmEAC;
 
   return (
     <div className="space-y-5 animate-in fade-in duration-200">
@@ -409,7 +413,13 @@ export const TabDashboard: React.FC<TabDashboardProps> = ({
           </div>
           <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1">
             <span title="Se activa al registrar primera OT o Acta de Entrada">CPI: <strong className={liveCpi !== null && liveCpi >= 1 ? 'text-emerald-600' : liveCpi !== null && liveCpi >= 0.95 ? 'text-amber-500' : liveCpi !== null ? 'text-rose-600' : 'text-slate-500'}>{liveCpi !== null ? liveCpi.toFixed(2) : 'N/A'}</strong></span>
-            <span>Margen EAC: <strong className={fin.projectedMarginPct !== null && fin.projectedMarginPct >= 0 ? 'text-emerald-700' : 'text-slate-600'}>{fin.projectedMarginPct !== null ? `${fin.projectedMarginPct}%` : 'N/D'}</strong></span>
+            <span>EAC: <strong className="text-slate-700 dark:text-slate-200 tabular-nums">{formatCOP(evmEAC)}</strong></span>
+          </div>
+          <div className="flex items-center justify-between text-[10px] text-slate-500 pt-0.5 border-t border-slate-100 dark:border-slate-800">
+            <span>ETC: <strong className="tabular-nums">{formatCOP(evmETC)}</strong></span>
+            <span className={evmVAC >= 0 ? 'text-emerald-600 font-bold' : 'text-rose-600 font-bold'}>
+              {evmVAC >= 0 ? `VAC: +${formatCOP(evmVAC)}` : `Desviación proyectada: ${formatCOP(evmVAC)}`}
+            </span>
           </div>
         </div>
 
