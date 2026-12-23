@@ -130,6 +130,16 @@ export const ProjectDynamicForm: React.FC<ProjectDynamicFormProps> = ({
   const [startDate, setStartDate] = useState(initialData?.startDate || '');
   const [endDate, setEndDate] = useState(initialData?.endDate || '');
   const [budgetCOP, setBudgetCOP] = useState<number>(initialData?.budgetPV || 0);
+  const [budgetAdjustmentReason, setBudgetAdjustmentReason] = useState('');
+  const [customTechParams, setCustomTechParams] = useState<Array<{ key: string; value: string }>>(
+    (initialData as any)?.customTechParams || []
+  );
+  const initialContractRef = Number(initialData?.contractAmount || 0);
+  const initialBudgetRef = Number(initialData?.budgetPV || 0);
+  const isFinancialModifiedInExecution =
+    Boolean(initialData) &&
+    ['active', 'En ejecución', 'in_progress'].includes(String(initialData?.status || '')) &&
+    (Number(contractAmount) !== initialContractRef || Number(budgetCOP) !== initialBudgetRef);
 
   // Parámetros Técnicos Específicos según el Servicio Seleccionado
   const [cableInterventionLengthMeters, setCableInterventionLengthMeters] = useState<number>((initialData?.dynamicData as any)?.cableInterventionLengthMeters || 0);
@@ -327,7 +337,7 @@ export const ProjectDynamicForm: React.FC<ProjectDynamicFormProps> = ({
       <div className="p-4 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-800 space-y-4">
         <h3 className="text-xs font-bold uppercase tracking-wider text-[#00668F] flex items-center gap-2">
           <Compass className="w-4 h-4" />
-          Portafolio de Servicios Inteckno S.A.S.
+          Portafolio de Servicios de la Empresa
         </h3>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -373,6 +383,22 @@ export const ProjectDynamicForm: React.FC<ProjectDynamicFormProps> = ({
             />
           </div>
         </div>
+
+        {isFinancialModifiedInExecution && (
+          <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30">
+            <label className="block text-xs font-bold text-amber-300 mb-1">
+              Motivo de ajuste presupuestal *
+            </label>
+            <input
+              type="text"
+              required
+              value={budgetAdjustmentReason}
+              onChange={(e) => setBudgetAdjustmentReason(e.target.value)}
+              placeholder="Ej. Otrosí N° 1 o ajuste de cantidades en obra..."
+              className="w-full px-3 py-2 text-xs rounded-xl border border-amber-500/40 bg-slate-900 text-white"
+            />
+          </div>
+        )}
       </div>
 
       {/* Información General y Contractual */}
@@ -597,6 +623,22 @@ export const ProjectDynamicForm: React.FC<ProjectDynamicFormProps> = ({
             </span>
           </div>
         </div>
+
+        {isFinancialModifiedInExecution && (
+          <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30">
+            <label className="block text-xs font-bold text-amber-300 mb-1">
+              Motivo de ajuste presupuestal *
+            </label>
+            <input
+              type="text"
+              required
+              value={budgetAdjustmentReason}
+              onChange={(e) => setBudgetAdjustmentReason(e.target.value)}
+              placeholder="Ej. Otrosí N° 1 o ajuste de cantidades en obra..."
+              className="w-full px-3 py-2 text-xs rounded-xl border border-amber-500/40 bg-slate-900 text-white"
+            />
+          </div>
+        )}
       </div>
 
       {/* Parámetros Técnicos Específicos del Servicio */}
