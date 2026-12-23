@@ -1353,7 +1353,7 @@ service cloud.firestore {
     match /auditoria_erp/{eventoId} { allow read: if isAdmin() || isHR(); allow create: if hasErpAccess(); allow update, delete: if false; }
     match /mensajes_chat/{msgId} { allow read, write: if hasErpAccess(); }
     match /carpetas_documentos/{carpetaId} { allow read, write: if hasErpAccess(); }
-    match /documentos_edms/{docId} { allow read: if hasErpAccess(); allow write: if isContractManager(); }
+    match /documentos_edms/{docId} { allow read: if hasErpAccess(); allow write: if rOps() || isContractManager(); }
     match /ia_auditoria/{logId} { allow read: if isAdmin(); allow write: if false; }
     match /ia_cuotas/{quotaId} { allow read: if isAdmin(); allow write: if false; }
     match /ia_idempotencia/{idemId} { allow read, write: if false; }

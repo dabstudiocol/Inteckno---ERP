@@ -118,9 +118,9 @@ export const Sprint26EdmsEtoPanel: React.FC<{ projectId?: string }> = ({ project
               />
             </label>
             <button type="button" disabled={isUploadingDoc} onClick={async () => {
-              const effectiveProjectId = (projectId || selectedProjectId).trim();
+              const effectiveProjectId = (selectedProjectId || projectId || '').trim();
               if (!dCode.trim() || !effectiveProjectId) {
-                notify('warning', 'Campos Requeridos', 'Seleccione un proyecto e ingrese el código del plano.');
+                notify('urgent', 'Campos Requeridos', 'Seleccione un proyecto e ingrese el código del plano.');
                 return;
               }
               setIsUploadingDoc(true);
@@ -269,25 +269,34 @@ export const Sprint26EdmsEtoPanel: React.FC<{ projectId?: string }> = ({ project
                   const dueEl = document.getElementById('rfi-due') as HTMLInputElement | null;
                   const rfiNum = numEl?.value?.trim() || '';
                   const subj = subjEl?.value?.trim() || '';
-                  if (!rfiNum || !subj) return;
-                  await saveGranularRecord(
-                    'documents',
-                    {
-                      id: `rfi-${Date.now()}`,
-                      code: rfiNum,
-                      title: subj,
-                      sentDate: new Date().toISOString().slice(0, 10),
-                      dueDate: dueEl?.value || '',
-                      rfiStatus: 'Abierto',
-                      docScope: 'rfi',
-                      projectId: selectedProjectId || projectId,
-                    },
-                    undefined,
-                    'REGISTRAR_RFI_EDMS'
-                  );
-                  if (numEl) numEl.value = '';
-                  if (subjEl) subjEl.value = '';
-                  notify('success', 'RFI', 'Solicitud de Información registrada.');
+                  const effectiveProjectId = (selectedProjectId || projectId || '').trim();
+                  if (!rfiNum || !subj || !effectiveProjectId) {
+                    notify('urgent', 'Campos Requeridos', 'Ingresa el N° de RFI, el asunto y asegúrate de tener un proyecto seleccionado.');
+                    return;
+                  }
+                  try {
+                    await saveGranularRecord(
+                      'documents',
+                      {
+                        id: `rfi-${Date.now()}`,
+                        code: rfiNum,
+                        title: subj,
+                        sentDate: new Date().toISOString().slice(0, 10),
+                        dueDate: dueEl?.value || '',
+                        rfiStatus: 'Abierto',
+                        docScope: 'rfi',
+                        projectId: effectiveProjectId,
+                      },
+                      undefined,
+                      'REGISTRAR_RFI_EDMS'
+                    );
+                    if (numEl) numEl.value = '';
+                    if (subjEl) subjEl.value = '';
+                    if (dueEl) dueEl.value = '';
+                    notify('success', 'RFI Registrado', `Solicitud de Información ${rfiNum} guardada correctamente.`);
+                  } catch (err: any) {
+                    notify('urgent', 'Error al guardar RFI', err?.message || 'No se pudo guardar el RFI en Firestore.');
+                  }
                 }}
                 className="px-3 py-1.5 bg-[#0B1E38] text-white rounded-xl text-xs font-bold cursor-pointer"
               >
