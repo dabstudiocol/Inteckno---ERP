@@ -204,21 +204,72 @@ export const ProjectOperationsHub: React.FC<Props> = ({ project }) => {
         </div>
       )}
       {activeHubTab === 'eam' && (
-        <div className="bg-[#1E222B] rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h4 className="text-sm font-extrabold text-white">Gestión Unificada EAM / CMMS, Cables EN 12927 y Metrología</h4>
-            <p className="text-xs text-neutral-400 mt-1">
-              Administra activos STC, planes preventivos, órdenes de trabajo e inspecciones de cable del proyecto{' '}
-              <span className="font-bold text-[#38BDF8]">{project.code}</span> en el módulo unificado de Operaciones EAM.
-            </p>
+        <div className="bg-[#1E222B] rounded-2xl p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h4 className="text-sm font-extrabold text-white">Gestión Unificada EAM / CMMS, Cables EN 12927 y Metrología</h4>
+              <p className="text-xs text-neutral-400 mt-1">
+                Administra activos STC, planes preventivos, órdenes de trabajo e inspecciones de cable del proyecto{' '}
+                <span className="font-bold text-[#38BDF8]">{project.code}</span> en el módulo unificado de Operaciones EAM.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => navigateWithContext('eam', 'open_ots', { projectId: project.id, projectCode: project.code })}
+                className="px-3 py-2 bg-emerald-700 hover:bg-emerald-600 text-white rounded-xl text-xs font-bold cursor-pointer"
+              >
+                + Nueva OT de Proyecto
+              </button>
+              <button
+                type="button"
+                onClick={() => navigateWithContext('eam', 'open_cables', { projectId: project.id, projectCode: project.code })}
+                className="px-3 py-2 bg-indigo-700 hover:bg-indigo-600 text-white rounded-xl text-xs font-bold cursor-pointer"
+              >
+                + Registrar Inspección / MRT
+              </button>
+              <button
+                type="button"
+                onClick={() => navigateWithContext('eam-operaciones', 'filter_project', { projectId: project.id })}
+                className="px-4 py-2 bg-[#0284C7] hover:bg-[#0369A1] text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              >
+                Abrir EAM del Proyecto <ArrowUpRight size={14} />
+              </button>
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={() => navigateWithContext('eam-operaciones', 'filter_project', { projectId: project.id })}
-            className="px-4 py-2.5 bg-[#0284C7] hover:bg-[#0369A1] text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0"
-          >
-            Abrir EAM del Proyecto <ArrowUpRight size={14} />
-          </button>
+
+          {(() => {
+            const otOpen = Number((project as any).eamOpenOts || 0);
+            const otExec = Number((project as any).eamInProgressOts || 0);
+            const otClosed = Number((project as any).eamClosedOts || 0);
+            const mrtStatus = (project as any).mrtInspectionStatus || 'Al día';
+            const metrologyExpired = Number((project as any).metrologyExpiredCount || 0);
+            const assetsCount = Number((project as any).assignedAssetsCount || 0);
+            return (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-slate-700/50">
+                <div className="p-3 rounded-xl bg-slate-800/60 border border-slate-700/50">
+                  <p className="text-[10px] font-bold uppercase text-slate-400">Órdenes de Trabajo (OT)</p>
+                  <p className="text-xs font-bold text-white mt-1">
+                    {otOpen} abiertas · {otExec} en curso · {otClosed} cerradas
+                  </p>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-800/60 border border-slate-700/50">
+                  <p className="text-[10px] font-bold uppercase text-slate-400">Inspecciones EN 12927 / MRT</p>
+                  <p className={`text-sm font-bold mt-1 ${mrtStatus === 'Al día' ? 'text-emerald-400' : 'text-amber-400'}`}>{mrtStatus}</p>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-800/60 border border-slate-700/50">
+                  <p className="text-[10px] font-bold uppercase text-slate-400">Metrología Calibrada</p>
+                  <p className={`text-sm font-bold mt-1 ${metrologyExpired > 0 ? 'text-rose-400' : 'text-emerald-400'}`}>
+                    {metrologyExpired > 0 ? `${metrologyExpired} vencido(s)` : 'Vigentes'}
+                  </p>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-800/60 border border-slate-700/50">
+                  <p className="text-[10px] font-bold uppercase text-slate-400">Activos y Herramienta</p>
+                  <p className="text-lg font-black text-white mt-0.5">{assetsCount}</p>
+                </div>
+              </div>
+            );
+          })()}
         </div>
       )}
       {activeHubTab === 'edms' && <Sprint26EdmsEtoPanel />}
