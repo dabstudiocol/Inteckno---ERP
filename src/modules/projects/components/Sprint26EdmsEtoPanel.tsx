@@ -102,14 +102,117 @@ export const Sprint26EdmsEtoPanel: React.FC<{ projectId?: string }> = ({ project
               <Plus size={14} /> Registrar Plano
             </button>
           </div>
-          {docs.map((d) => (
-            <div key={d.id} className="p-2.5 rounded-xl border border-slate-200 text-xs flex justify-between items-center">
-              <span className="font-bold text-slate-800">{d.code} — {d.title}</span>
-              <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${d.revision === 'Obsoleto' ? 'bg-red-100 text-red-800' : 'bg-emerald-100 text-emerald-800'}`}>
-                {d.revision === 'Obsoleto' ? 'OBSOLETO — BLOQUEADO EN CAMPO' : d.revision}
-              </span>
+          {docs
+            .filter((d) => (d as any).docScope !== 'rfi')
+            .map((d) => {
+              const isApproved = String(d.revision) === 'Rev. 0 (Aprobado para Construcción)' || String(d.revision) === 'AFC';
+              const isObsolete = d.revision === 'Obsoleto';
+              return (
+                <div key={d.id} className="p-2.5 rounded-xl border border-slate-200 text-xs flex justify-between items-center gap-2">
+                  <span className="font-bold text-slate-800">{d.code} — {d.title}</span>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold shrink-0 ${
+                      isObsolete
+                        ? 'bg-rose-100 text-rose-800'
+                        : isApproved
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : 'bg-amber-100 text-amber-800'
+                    }`}
+                  >
+                    {isObsolete
+                      ? 'OBSOLETO — BLOQUEADO EN CAMPO'
+                      : isApproved
+                      ? d.revision
+                      : `${d.revision} · NO APTO CONSTRUCCIÓN`}
+                  </span>
+                </div>
+              );
+            })}
+
+          {/* Registro de RFIs (Solicitudes de Información Técnica) */}
+          <div className="pt-4 mt-4 border-t border-slate-200 space-y-2.5">
+            <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-700">
+              Registro de RFIs (Solicitudes de Información Técnica)
+            </h4>
+            <div className="grid grid-cols-1 md:grid-cols-5 gap-2">
+              <input
+                id="rfi-num"
+                type="text"
+                placeholder="N° RFI (ej. RFI-001)"
+                className="px-2.5 py-1.5 text-xs rounded-xl border border-slate-200"
+              />
+              <input
+                id="rfi-subj"
+                type="text"
+                placeholder="Asunto / Consulta técnica..."
+                className="md:col-span-2 px-2.5 py-1.5 text-xs rounded-xl border border-slate-200"
+              />
+              <input
+                id="rfi-due"
+                type="date"
+                className="px-2.5 py-1.5 text-xs rounded-xl border border-slate-200"
+              />
+              <button
+                type="button"
+                onClick={async () => {
+                  const numEl = document.getElementById('rfi-num') as HTMLInputElement | null;
+                  const subjEl = document.getElementById('rfi-subj') as HTMLInputElement | null;
+                  const dueEl = document.getElementById('rfi-due') as HTMLInputElement | null;
+                  const rfiNum = numEl?.value?.trim() || '';
+                  const subj = subjEl?.value?.trim() || '';
+                  if (!rfiNum || !subj) return;
+                  await saveGranularRecord(
+                    'documents',
+                    {
+                      id: `rfi-${Date.now()}`,
+                      code: rfiNum,
+                      title: subj,
+                      sentDate: new Date().toISOString().slice(0, 10),
+                      dueDate: dueEl?.value || '',
+                      rfiStatus: 'Abierto',
+                      docScope: 'rfi',
+                      projectId: selectedProjectId || projectId,
+                    },
+                    undefined,
+                    'REGISTRAR_RFI_EDMS'
+                  );
+                  if (numEl) numEl.value = '';
+                  if (subjEl) subjEl.value = '';
+                  notify('success', 'RFI', 'Solicitud de Información registrada.');
+                }}
+                className="px-3 py-1.5 bg-[#0B1E38] text-white rounded-xl text-xs font-bold cursor-pointer"
+              >
+                + Registrar RFI
+              </button>
             </div>
-          ))}
+            <div className="space-y-1.5">
+              {docs
+                .filter((d) => (d as any).docScope === 'rfi')
+                .map((rfi: any) => {
+                  const daysElapsed = rfi.sentDate
+                    ? Math.max(0, Math.floor((Date.now() - new Date(rfi.sentDate).getTime()) / (1000 * 60 * 60 * 24)))
+                    : 0;
+                  return (
+                    <div key={rfi.id} className="p-2.5 rounded-xl border border-slate-200 text-xs flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <span className="font-mono font-bold text-[#00668F] mr-2">{rfi.code}</span>
+                        <span className="font-semibold text-slate-800">{rfi.title}</span>
+                        <span className="text-[10px] text-slate-500 ml-2">
+                          Envío: {rfi.sentDate || '—'} · Límite: {rfi.dueDate || '—'} · {daysElapsed}d transcurridos
+                        </span>
+                      </div>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          rfi.rfiStatus === 'Respondido' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+                        }`}
+                      >
+                        {rfi.rfiStatus || 'Abierto'}
+                      </span>
+                    </div>
+                  );
+                })}
+            </div>
+          </div>
         </div>
       )}
 
