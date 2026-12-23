@@ -145,6 +145,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
   const [certRet, setCertRet] = useState<number>(0);
   const [certPeriodStart, setCertPeriodStart] = useState<string>(() => new Date().toISOString().slice(0, 10));
   const [certPeriodEnd, setCertPeriodEnd] = useState<string>(() => new Date().toISOString().slice(0, 10));
+  const [expandedChapterCode, setExpandedChapterCode] = useState<string | null>(null);
 
   const handleAddCertificate = async () => {
     if (certGross <= 0) return;
@@ -285,41 +286,89 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                 </tr>
               </thead>
               <tbody>
-                {threeWayRows.map((r) => (
-                  <tr key={r.code} className="bg-[rgba(15,23,42,0.06)] hover:bg-[rgba(37,99,235,0.10)] transition-colors rounded-xl border-none">
-                    <td className="p-3 font-bold text-[#0F172A] rounded-l-xl">{r.code} — {r.name}</td>
-                    <td className="p-3 text-right tabular-nums font-semibold text-[#0F172A]">{formatCOP(r.budgeted)}</td>
-                    <td className="p-3 text-right tabular-nums font-semibold text-[#0F172A]">
-                      {r.committed > 0 ? (
-                        <button
-                          type="button"
-                          onClick={() => notify('info', 'Suministros y Equipos OC', `El capítulo ${r.code} tiene ${formatCOP(r.committed)} comprometidos en Órdenes de Compra.`)}
-                          className="text-sky-700 hover:underline cursor-pointer font-bold"
-                          title="Ver detalle en Suministros y Equipos OC"
-                        >
-                          {formatCOP(r.committed)}
-                        </button>
-                      ) : (
-                        formatCOP(r.committed)
+                {threeWayRows.map((r) => {
+                  const chapterPos = purchaseOrders.filter(
+                    (po) =>
+                      po.projectId === project.id &&
+                      po.itemCode === r.code &&
+                      !['borrador', 'anulada', 'cancelada', 'rechazada'].includes((po.status || '').toLowerCase())
+                  );
+                  const isExpanded = expandedChapterCode === r.code;
+                  return (
+                    <React.Fragment key={r.code}>
+                      <tr
+                        onClick={() => setExpandedChapterCode(isExpanded ? null : r.code)}
+                        className="bg-[rgba(15,23,42,0.06)] hover:bg-[rgba(37,99,235,0.10)] transition-colors rounded-xl border-none cursor-pointer"
+                      >
+                        <td className="p-3 font-bold text-[#0F172A] rounded-l-xl">
+                          {r.code} — {r.name} <span className="text-[10px] text-sky-700 ml-1">({chapterPos.length} OCs)</span>
+                        </td>
+                        <td className="p-3 text-right tabular-nums font-semibold text-[#0F172A]">{formatCOP(r.budgeted)}</td>
+                        <td className="p-3 text-right tabular-nums font-semibold text-[#0F172A]">
+                          {r.committed > 0 ? (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                notify('info', 'Suministros y Equipos OC', `El capítulo ${r.code} tiene ${formatCOP(r.committed)} comprometidos en Órdenes de Compra.`);
+                              }}
+                              className="text-sky-700 hover:underline cursor-pointer font-bold"
+                              title="Ver detalle en Suministros y Equipos OC"
+                            >
+                              {formatCOP(r.committed)}
+                            </button>
+                          ) : (
+                            formatCOP(r.committed)
+                          )}
+                        </td>
+                        <td className="p-3 text-right tabular-nums font-semibold text-[#0F172A]">{formatCOP(r.executed)}</td>
+                        <td className={`p-3 text-right tabular-nums font-bold rounded-r-xl ${r.overBudget ? 'text-[#991B1B] bg-[rgba(220,38,38,0.12)]' : 'text-[#065F46] bg-[rgba(5,150,105,0.14)]'}`}>
+                          {r.overBudget ? (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                notify('urgent', 'Sobrecosto en Capítulo', `El capítulo ${r.code} supera su presupuesto. Revisa Costos y Presupuesto u Órdenes de Cambio.`);
+                              }}
+                              className="underline decoration-dotted hover:opacity-80 cursor-pointer"
+                              title="Clic para gestionar desviación en Costos y Presupuesto"
+                            >
+                              BLOQUEADO ({formatCOP(r.available)})
+                            </button>
+                          ) : (
+                            formatCOP(r.available)
+                          )}
+                        </td>
+                      </tr>
+                      {isExpanded && (
+                        <tr>
+                          <td colSpan={5} className="px-4 py-2 bg-slate-50 rounded-xl">
+                            {chapterPos.length === 0 ? (
+                              <span className="text-[11px] text-slate-500">Sin OCs asociadas a este capítulo.</span>
+                            ) : (
+                              <div className="space-y-1">
+                                {chapterPos.map((po: any) => (
+                                  <div key={po.id} className="flex flex-wrap items-center justify-between gap-2 text-[11px] py-1 border-b border-slate-200/70 last:border-none">
+                                    <span className="font-mono font-bold text-[#00668F]">{po.code || po.id} — {po.supplierName || 'Proveedor'}</span>
+                                    <div className="flex items-center gap-1.5">
+                                      <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold text-[10px]">OC Aprobada</span>
+                                      <span className={`px-1.5 py-0.5 rounded font-bold text-[10px] ${po.status === 'received' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
+                                        Acta Entrada: {po.status === 'received' ? 'Sí' : 'Pend.'}
+                                      </span>
+                                      <span className={`px-1.5 py-0.5 rounded font-bold text-[10px] ${po.fiscalInvoiceNumber ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}`}>
+                                        Factura: {po.fiscalInvoiceNumber || 'Pend.'}
+                                      </span>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </td>
+                        </tr>
                       )}
-                    </td>
-                    <td className="p-3 text-right tabular-nums font-semibold text-[#0F172A]">{formatCOP(r.executed)}</td>
-                    <td className={`p-3 text-right tabular-nums font-bold rounded-r-xl ${r.overBudget ? 'text-[#991B1B] bg-[rgba(220,38,38,0.12)]' : 'text-[#065F46] bg-[rgba(5,150,105,0.14)]'}`}>
-                      {r.overBudget ? (
-                        <button
-                          type="button"
-                          onClick={() => notify('urgent', 'Sobrecosto en Capítulo', `El capítulo ${r.code} supera su presupuesto. Revisa Costos y Presupuesto u Órdenes de Cambio.`)}
-                          className="underline decoration-dotted hover:opacity-80 cursor-pointer"
-                          title="Clic para gestionar desviación en Costos y Presupuesto"
-                        >
-                          BLOQUEADO ({formatCOP(r.available)})
-                        </button>
-                      ) : (
-                        formatCOP(r.available)
-                      )}
-                    </td>
-                  </tr>
-                ))}
+                    </React.Fragment>
+                  );
+                })}
               </tbody>
             </table>
           )}

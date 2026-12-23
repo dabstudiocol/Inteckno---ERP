@@ -321,6 +321,14 @@ export const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
               <button
                 type="button"
                 onClick={() => {
+                  if (pendingStatus === 'Cerrado / Finalizado') {
+                    const checklist = (selectedProject as any).closureChecklist || {};
+                    const completedCount = Object.values(checklist).filter(Boolean).length;
+                    if (completedCount < 5) {
+                      alert('No se puede cerrar el proyecto: debes completar los 5 ítems del Checklist Obligatorio de Cierre en Líneas Base & Cierre.');
+                      return;
+                    }
+                  }
                   if (pendingStatus === 'En ejecución') onUpdateProject({ status: 'active' });
                   else if (pendingStatus === 'En ajustes') onUpdateProject({ status: 'in_adjustments' });
                   else if (pendingStatus === 'En espera (En pausa)') onUpdateProject({ status: 'on_hold' });
