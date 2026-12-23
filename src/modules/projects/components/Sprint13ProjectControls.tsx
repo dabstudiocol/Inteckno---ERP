@@ -242,7 +242,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
         <div className="flex flex-wrap gap-1.5">
           {[
             { id: '3way', label: 'Control 3 Vías', icon: ShieldAlert },
-            { id: 'bitacora', label: 'Bitácora Digital', icon: CloudRain },
+
             { id: 'actas', label: 'Actas de Corte', icon: FileCheck2 },
             { id: 'subcontratistas', label: 'Subcontratistas', icon: HardHat },
             { id: 'wbs_cierre', label: 'Líneas Base & Cierre', icon: Layers },
@@ -289,7 +289,20 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                   <tr key={r.code} className="bg-[rgba(15,23,42,0.06)] hover:bg-[rgba(37,99,235,0.10)] transition-colors rounded-xl border-none">
                     <td className="p-3 font-bold text-[#0F172A] rounded-l-xl">{r.code} — {r.name}</td>
                     <td className="p-3 text-right tabular-nums font-semibold text-[#0F172A]">{formatCOP(r.budgeted)}</td>
-                    <td className="p-3 text-right tabular-nums font-semibold text-[#0F172A]">{formatCOP(r.committed)}</td>
+                    <td className="p-3 text-right tabular-nums font-semibold text-[#0F172A]">
+                      {r.committed > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => notify('info', 'Suministros y Equipos OC', `El capítulo ${r.code} tiene ${formatCOP(r.committed)} comprometidos en Órdenes de Compra.`)}
+                          className="text-sky-700 hover:underline cursor-pointer font-bold"
+                          title="Ver detalle en Suministros y Equipos OC"
+                        >
+                          {formatCOP(r.committed)}
+                        </button>
+                      ) : (
+                        formatCOP(r.committed)
+                      )}
+                    </td>
                     <td className="p-3 text-right tabular-nums font-semibold text-[#0F172A]">{formatCOP(r.executed)}</td>
                     <td className={`p-3 text-right tabular-nums font-bold rounded-r-xl ${r.overBudget ? 'text-[#991B1B] bg-[rgba(220,38,38,0.12)]' : 'text-[#065F46] bg-[rgba(5,150,105,0.14)]'}`}>
                       {r.overBudget ? (

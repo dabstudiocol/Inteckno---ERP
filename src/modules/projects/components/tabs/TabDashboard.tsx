@@ -520,7 +520,7 @@ export const TabDashboard: React.FC<TabDashboardProps> = ({
             </div>
             <div>
               <h3 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100">
-                Parámetros Técnicos del Sistema de Cable ({project.serviceType || 'Teleférico'})
+                Parámetros Técnicos — {(project as any).service || project.serviceType || 'STC'}
               </h3>
               <p className="text-[10px] text-slate-500">
                 Especificaciones de teleférico según la especialidad técnica
@@ -533,9 +533,18 @@ export const TabDashboard: React.FC<TabDashboardProps> = ({
         </div>
 
         {/* Renderizado Condicional por Especialidad de Cable */}
-        {Object.keys(dyn).length === 0 ? (
-          <div className="p-6 text-center text-slate-400 bg-slate-50 dark:bg-slate-800/40 rounded-xl text-xs">
-            No se han configurado especificaciones técnicas adicionales para este proyecto.
+        {Object.keys(dyn).length === 0 && Object.keys((project as any).technicalParameters || {}).length === 0 ? (
+          <div className="px-4 py-2.5 flex items-center justify-between gap-3 bg-slate-50 dark:bg-slate-800/40 rounded-xl text-xs">
+            <span className="text-slate-400">Sin parámetros técnicos configurados para este servicio.</span>
+            {onNavigateTab && (
+              <button
+                type="button"
+                onClick={() => onNavigateTab('suministros')}
+                className="px-2.5 py-1 rounded-lg bg-[#00668F] hover:bg-[#005273] text-white text-[11px] font-bold cursor-pointer shrink-0"
+              >
+                + Configurar Parámetros
+              </button>
+            )}
           </div>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
