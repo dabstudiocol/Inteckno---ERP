@@ -1,8 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import {
-  subscribeGranularCollection,
-  uploadInventoryDocument,
-} from '../../../core/services/bloqueB2Repositories';
+import { uploadInventoryDocument } from '../../../core/services/bloqueB2Repositories';
 import { collection, deleteDoc, doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { getFirebaseDb } from '../../../core/services/firebaseClient';
 import { COLECCIONES_V3 } from '../../../core/services/spanishSchemaV3';
@@ -51,6 +48,7 @@ export const Sprint26EdmsEtoPanel: React.FC<{ projectId?: string }> = ({ project
     const effectiveId = (selectedProjectId || projectId || '').trim();
     const db = getFirebaseDb();
     let u1 = () => {};
+    let u2 = () => {};
     if (db) {
       u1 = onSnapshot(collection(db, COLECCIONES_V3.documentosEdms), (snap) => {
         const items = snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) })) as EngineeringDoc[];
@@ -59,8 +57,13 @@ export const Sprint26EdmsEtoPanel: React.FC<{ projectId?: string }> = ({ project
         setDocs(items.filter((d) => d.docScope !== 'rfi' && matchesProject(d)));
         setRfis(items.filter((d) => d.docScope === 'rfi' && matchesProject(d)));
       });
+      u2 = onSnapshot(collection(db, COLECCIONES_V3.ordenesTrabajo), (snap) => {
+        const items = snap.docs
+          .map((d) => ({ id: d.id, ...(d.data() as any) }))
+          .filter((d) => d.docScope === 'eto') as EtoManufacturingOrder[];
+        setEtos(items);
+      });
     }
-    const u2 = subscribeGranularCollection<EtoManufacturingOrder>('manufacturing_orders', setEtos);
     return () => { u1(); u2(); };
   }, [projectId, selectedProjectId]);
 

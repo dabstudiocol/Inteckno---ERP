@@ -2,10 +2,11 @@ import React, { useState, useMemo } from 'react';
 import { Factory, Plus, CheckCircle2, Clock, ShoppingCart, ClipboardCheck, Trash2 } from 'lucide-react';
 import { useErp } from '../../../core/storage/erpStore';
 import { saveGranularRecord } from '../../../core/services/bloqueB2Repositories';
-import { deleteDoc, doc } from 'firebase/firestore';
+import { deleteDoc, doc, setDoc } from 'firebase/firestore';
 import { getFirebaseDb } from '../../../core/services/firebaseClient';
 import { COLECCIONES_V3 } from '../../../core/services/spanishSchemaV3';
 import { ConfirmDeleteModal } from '../../../components/common/ConfirmDeleteModal';
+import { CreatableSelect } from '../../../components/common/CreatableSelect';
 import {
   EtoBomItem,
   EtoManufacturingOrder,
@@ -28,9 +29,23 @@ const ETO_STATUS_LABELS: Record<EtoManufacturingStatus, { label: string; color: 
 };
 
 export const EtoManufacturingPanel: React.FC<EtoManufacturingPanelProps> = ({ projectId, etos, afcDocs = [] }) => {
-  const { projects, notify, navigateWithContext, currentUser } = useErp();
+  const { projects, products, notify, navigateWithContext, currentUser } = useErp();
 
   const [selectedProjectId, setSelectedProjectId] = useState(projectId || '');
+  const activeProject = useMemo(
+    () => projects.find((p) => p.id === (projectId || selectedProjectId)),
+    [projects, projectId, selectedProjectId]
+  );
+  const costItems = useMemo(() => {
+    const matrix = (activeProject as any)?.costMatrix;
+    if (Array.isArray(matrix) && matrix.length > 0) {
+      return matrix.map((m: any) => ({
+        code: m.itemCode || m.code || '01',
+        label: `${m.itemCode || m.code || '01'} — ${m.name || m.description || 'Partida'}`,
+      }));
+    }
+    return [{ code: '01', label: '01 — Suministros y Mano de Obra Técnica' }];
+  }, [activeProject]);
   const [selectedAfcDocCode, setSelectedAfcDocCode] = useState('');
   const [itemCode, setItemCode] = useState('');
   const [partName, setPartName] = useState('');
@@ -113,7 +128,10 @@ export const EtoManufacturingPanel: React.FC<EtoManufacturingPanelProps> = ({ pr
     };
 
     try {
-      await saveGranularRecord('manufacturing_orders', newOrder, currentUser?.id, 'CREAR_ORDEN_ETO');
+      const db = getFirebaseDb();
+      if (!db) throw new Error('Firestore no disponible');
+      const cleanOrder = JSON.parse(JSON.stringify({ ...newOrder, docScope: 'eto' }));
+      await setDoc(doc(db, COLECCIONES_V3.ordenesTrabajo, newOrder.id), cleanOrder);
       if (requiresSubcontract) {
         const reqId = `solped-eto-${Date.now()}`;
         await saveGranularRecord(
@@ -170,7 +188,10 @@ export const EtoManufacturingPanel: React.FC<EtoManufacturingPanelProps> = ({ pr
       updatedAt: new Date().toISOString(),
     };
     try {
-      await saveGranularRecord('manufacturing_orders', updated, currentUser?.id, actionLabel);
+      const db = getFirebaseDb();
+      if (!db) throw new Error('Firestore no disponible');
+      const cleanUpdated = JSON.parse(JSON.stringify({ ...updated, docScope: 'eto' }));
+      await setDoc(doc(db, COLECCIONES_V3.ordenesTrabajo, updated.id), cleanUpdated, { merge: true });
     } catch (err) {
       console.error(`[EtoManufacturingPanel] Error en ${actionLabel}:`, err);
       notify('urgent', 'Error de Sincronización', 'No se pudo guardar la actualización de la orden ETO.');
@@ -182,27 +203,36 @@ export const EtoManufacturingPanel: React.FC<EtoManufacturingPanelProps> = ({ pr
       <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
         <div className="grid grid-cols-1 md:grid-cols-5 gap-2">
           {!projectId && (
-            <select
-              value={selectedProjectId}
-              onChange={(e) => setSelectedProjectId(e.target.value)}
-              className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold"
-            >
-              <option value="">Proyecto STC...</option>
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.code} — {p.name}
-                </option>
-              ))}
-            </select>
+            <div className="flex flex-col gap-0.5">
+              <label className="text-[10px] font-bold text-slate-500 px-1">Proyecto *</label>
+              <select
+                value={selectedProjectId}
+                onChange={(e) => setSelectedProjectId(e.target.value)}
+                className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold"
+              >
+                <option value="">Proyecto STC...</option>
+                {projects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.code} — {p.name}
+                  </option>
+                ))}
+              </select>
+            </div>
           )}
           <div className="flex flex-col gap-0.5">
             <label className="text-[10px] font-bold text-slate-500 px-1">Ítem Presupuestal</label>
-            <input
+            <select
               value={itemCode}
-              placeholder="Ej. 01.02"
               onChange={(e) => setItemCode(e.target.value)}
-              className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
-            />
+              className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold"
+            >
+              <option value="">Seleccionar ítem...</option>
+              {costItems.map((ci) => (
+                <option key={ci.code} value={ci.code}>
+                  {ci.label}
+                </option>
+              ))}
+            </select>
           </div>
           <div className="flex flex-col gap-0.5">
             <label className="text-[10px] font-bold text-slate-500 px-1">Repuesto / Herramienta ETO *</label>
@@ -271,27 +301,40 @@ export const EtoManufacturingPanel: React.FC<EtoManufacturingPanelProps> = ({ pr
           </label>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <input
-            value={bomDesc}
-            onChange={(e) => setBomDesc(e.target.value)}
-            placeholder="Insumo BOM (ej. Acero SAE 4140)"
-            className="flex-1 min-w-[180px] px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs"
-          />
-          <input
-            type="number"
-            min="0"
-            value={bomQty || ''}
-            onChange={(e) => setBomQty(Number(e.target.value) || 0)}
-            placeholder="0"
-            className="w-20 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs"
-          />
-          <input
-            value={bomUnit}
-            onChange={(e) => setBomUnit(e.target.value)}
-            placeholder="UND"
-            className="w-20 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs"
-          />
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="flex-1 min-w-[220px]">
+            <CreatableSelect
+              label="Insumo / Material"
+              value={bomDesc}
+              onChange={(val) => {
+                setBomDesc(val);
+                const prod = products.find((p) => p.name === val || p.sku === val);
+                if (prod?.unit) setBomUnit(prod.unit);
+              }}
+              options={products.map((p) => ({ id: p.name, name: `${p.sku ? `${p.sku} — ` : ''}${p.name}` }))}
+              placeholder="Buscar insumo en Inventario..."
+            />
+          </div>
+          <div className="flex flex-col gap-0.5">
+            <label className="text-[10px] font-bold text-slate-500 px-1">Cantidad</label>
+            <input
+              type="number"
+              min="0"
+              value={bomQty || ''}
+              onChange={(e) => setBomQty(Number(e.target.value) || 0)}
+              placeholder="0"
+              className="w-20 px-2.5 py-2 rounded-lg border border-slate-200 bg-white text-xs"
+            />
+          </div>
+          <div className="flex flex-col gap-0.5">
+            <label className="text-[10px] font-bold text-slate-500 px-1">Unidad</label>
+            <input
+              value={bomUnit}
+              onChange={(e) => setBomUnit(e.target.value)}
+              placeholder="UND"
+              className="w-20 px-2.5 py-2 rounded-lg border border-slate-200 bg-white text-xs"
+            />
+          </div>
           <button
             type="button"
             onClick={handleAddDraftBom}
@@ -487,7 +530,7 @@ export const EtoManufacturingPanel: React.FC<EtoManufacturingPanelProps> = ({ pr
           if (!etoToDelete) return;
           const db = getFirebaseDb();
           if (!db) return;
-          await deleteDoc(doc(db, 'ordenes_manufactura_eto', etoToDelete.id));
+          await deleteDoc(doc(db, COLECCIONES_V3.ordenesTrabajo, etoToDelete.id));
           notify('success', 'Orden Eliminada', `Orden ETO ${etoToDelete.partName} eliminada.`);
           setEtoToDelete(null);
         }}
