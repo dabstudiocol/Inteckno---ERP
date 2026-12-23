@@ -29,7 +29,7 @@ const ETO_STATUS_LABELS: Record<EtoManufacturingStatus, { label: string; color: 
 };
 
 export const EtoManufacturingPanel: React.FC<EtoManufacturingPanelProps> = ({ projectId, etos, afcDocs = [] }) => {
-  const { projects, products, notify, navigateWithContext, currentUser } = useErp();
+  const { projects, products, partners, notify, navigateWithContext, currentUser } = useErp();
 
   const [selectedProjectId, setSelectedProjectId] = useState(projectId || '');
   const activeProject = useMemo(
@@ -235,21 +235,21 @@ export const EtoManufacturingPanel: React.FC<EtoManufacturingPanelProps> = ({ pr
             </select>
           </div>
           <div className="flex flex-col gap-0.5">
-            <label className="text-[10px] font-bold text-slate-500 px-1">Repuesto / Herramienta ETO *</label>
-            <input
+            <CreatableSelect
+              label="Repuesto / Herramienta ETO *"
               value={partName}
-              placeholder="Nombre del repuesto o herramienta"
-              onChange={(e) => setPartName(e.target.value)}
-              className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+              onChange={(val) => setPartName(val)}
+              options={products.map((p) => ({ id: p.name, name: `${p.sku ? `${p.sku} — ` : ''}${p.name}` }))}
+              placeholder="Seleccionar o escribir repuesto..."
             />
           </div>
           <div className="flex flex-col gap-0.5">
-            <label className="text-[10px] font-bold text-slate-500 px-1">Ref. BOM / Maquila</label>
-            <input
+            <CreatableSelect
+              label="Ref. BOM / Maquila"
               value={bomRef}
-              placeholder="Ref. BOM / Maquila"
-              onChange={(e) => setBomRef(e.target.value)}
-              className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+              onChange={(val) => setBomRef(val)}
+              options={partners.map((s) => ({ id: s.name, name: `${s.nit ? `${s.nit} — ` : ''}${s.name}` }))}
+              placeholder="Proveedor maquila o ref. BOM..."
             />
           </div>
           <div className="flex flex-col gap-0.5">
