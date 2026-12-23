@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { ShieldAlert, Leaf, ClipboardCheck, Wrench, FileText, ArrowUpRight } from 'lucide-react';
 import { Project } from '../../../types';
 import { useErp } from '../../../core/storage/erpStore';
 import { getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
-import { saveGranularRecord } from '../../../core/services/bloqueB2Repositories';
+import { saveGranularRecord, subscribeGranularCollection } from '../../../core/services/bloqueB2Repositories';
 import { Sprint13ProjectControls } from './Sprint13ProjectControls';
 import { Sprint26EdmsEtoPanel } from './Sprint26EdmsEtoPanel';
 
@@ -14,6 +14,14 @@ interface Props {
 export const ProjectOperationsHub: React.FC<Props> = ({ project }) => {
   const { navigateWithContext } = useErp();
   const [activeHubTab, setActiveHubTab] = useState<'epc' | 'ambiental' | 'hseq' | 'eam' | 'edms'>('epc');
+  const [respelDocs, setRespelDocs] = useState<any[]>([]);
+
+  useEffect(() => {
+    const unsub = subscribeGranularCollection('documents', (rows: any[]) => {
+      setRespelDocs(rows.filter((d) => d.projectId === project.id && d.docScope === 'respel'));
+    });
+    return () => unsub();
+  }, [project.id]);
 
   const tabs = [
     { id: 'epc', label: 'Control EPC & Obra', icon: ShieldAlert },
@@ -101,7 +109,7 @@ export const ProjectOperationsHub: React.FC<Props> = ({ project }) => {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-700/50">
             <div className="p-3 rounded-xl bg-slate-800/60 border border-slate-700/50">
               <p className="text-[10px] font-bold uppercase text-slate-400">Manifiestos RESPEL</p>
-              <p className="text-lg font-black text-white mt-0.5">{Number((project as any).respelManifestsCount || 0)}</p>
+              <p className="text-lg font-black text-white mt-0.5">{respelDocs.length}</p>
             </div>
             <div className="p-3 rounded-xl bg-slate-800/60 border border-slate-700/50">
               <p className="text-[10px] font-bold uppercase text-slate-400">Permisos / Licencias Ambientales</p>
@@ -112,6 +120,24 @@ export const ProjectOperationsHub: React.FC<Props> = ({ project }) => {
               <p className="text-lg font-black text-emerald-400 mt-0.5">{Number((project as any).environmentalIncidentsCount || 0)}</p>
             </div>
           </div>
+          {respelDocs.length > 0 && (
+            <div className="pt-2 border-t border-slate-700/50 space-y-1">
+              <p className="text-[10px] font-bold uppercase text-slate-400">Manifiestos Cargados</p>
+              <div className="flex flex-wrap gap-2">
+                {respelDocs.map((d) => (
+                  <a
+                    key={d.id}
+                    href={d.attachmentUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-400 text-[11px] font-semibold underline"
+                  >
+                    {d.title || d.code}
+                  </a>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
       {activeHubTab === 'hseq' && (
