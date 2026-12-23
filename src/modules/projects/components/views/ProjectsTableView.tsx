@@ -28,6 +28,7 @@ export const ProjectsTableView: React.FC<ProjectsTableViewProps> = ({
   onDeleteProject,
 }) => {
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [openRadar, setOpenRadar] = useState<{ projectId: string; type: 'COM' | 'PRE' | 'SGI' } | null>(null);
   const now = new Date();
 
   return (
@@ -73,9 +74,21 @@ export const ProjectsTableView: React.FC<ProjectsTableViewProps> = ({
                 }
               }
 
-              const solpedCount = requisitions.filter((r: any) => !r.isDeleted && r.projectId === proj.id && r.status !== 'auto_po_generated' && r.status !== 'fulfilled').length;
+              const activeSolpeds = requisitions.filter(
+                (r: any) => !r.isDeleted && r.projectId === proj.id && r.status !== 'auto_po_generated' && r.status !== 'fulfilled'
+              );
+              const pendingDeliveries = projPos.filter(
+                (po: any) => po.status !== 'received' && po.status !== 'closed' && po.status !== 'cancelled'
+              );
+              const comCount = activeSolpeds.length + pendingDeliveries.length;
+
               const isOverBudget = contractValue > 0 && totalCost > contractValue;
+              const budgetDeviation = budgetConsumedPct - physicalProgress;
+              const preCount = (isOverBudget ? 1 : 0) + (budgetDeviation > 15 ? 1 : 0);
+              const preCritical = isOverBudget || budgetDeviation > 25;
+
               const hseqAlerts = Number((proj as any).hseqAlertsCount || 0);
+              const sgiCount = hseqAlerts;
               const amendmentsCount = Array.isArray((proj as any).amendments) ? (proj as any).amendments.length : 0;
 
               const statusLabel =
@@ -248,34 +261,92 @@ export const ProjectsTableView: React.FC<ProjectsTableViewProps> = ({
                   </td>
 
                   {/* 7. Radar de Alertas */}
-                  <td className="py-3 px-3 align-top">
-                    <div className="flex items-center justify-center gap-1.5">
-                      <span
-                        title={`SOLPEDs activas: ${solpedCount}`}
-                        className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold ${
-                          solpedCount > 0 ? 'bg-amber-500/20 text-amber-300' : 'bg-slate-800 text-slate-500'
-                        }`}
-                      >
-                        <ShoppingBag size={11} />
-                        {solpedCount}
-                      </span>
-                      <span
-                        title={isOverBudget ? 'Alerta: Sobrecosto presupuestal' : 'Presupuesto en control'}
-                        className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold ${
-                          isOverBudget ? 'bg-rose-500/20 text-rose-300' : 'bg-slate-800 text-slate-500'
-                        }`}
-                      >
-                        <AlertTriangle size={11} />
-                      </span>
-                      <span
-                        title={`Alertas HSEQ / Pólizas: ${hseqAlerts}`}
-                        className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold ${
-                          hseqAlerts > 0 ? 'bg-rose-500/20 text-rose-300' : 'bg-slate-800 text-slate-500'
-                        }`}
-                      >
-                        <ShieldAlert size={11} />
-                        {hseqAlerts}
-                      </span>
+                  <td className="py-3 px-3 align-top relative" onClick={(e) => e.stopPropagation()}>
+                    <div className="flex items-center justify-center gap-1">
+                      {(
+                        [
+                          {
+                            type: 'COM' as const,
+                            count: comCount,
+                            critical: false,
+                            title: 'Compras y Abastecimiento',
+                            tab: 'suministros',
+                            tabLabel: 'Ir a Suministros del Proyecto →',
+                            alerts: [
+                              ...(activeSolpeds.length > 0 ? [`${activeSolpeds.length} SOLPED(s) pendientes de gestión`] : []),
+                              ...(pendingDeliveries.length > 0 ? [`${pendingDeliveries.length} OC(s) con entrega pendiente`] : []),
+                            ],
+                          },
+                          {
+                            type: 'PRE' as const,
+                            count: preCount,
+                            critical: preCritical,
+                            title: 'Presupuesto y Costos',
+                            tab: 'costos',
+                            tabLabel: 'Ir a Costos del Proyecto →',
+                            alerts: [
+                              ...(isOverBudget ? [`Sobrecosto real: ${formatCOP(totalCost)} > ${formatCOP(contractValue)}`] : []),
+                              ...(budgetDeviation > 15 ? [`Desviación presupuestal de +${budgetDeviation}% vs. avance físico`] : []),
+                            ],
+                          },
+                          {
+                            type: 'SGI' as const,
+                            count: sgiCount,
+                            critical: sgiCount > 0,
+                            title: 'Calidad, HSEQ y Pólizas',
+                            tab: 'hseq',
+                            tabLabel: 'Ir a HSEQ del Proyecto →',
+                            alerts: sgiCount > 0 ? [`${sgiCount} alerta(s) de HSEQ / Pólizas / Calibración END`] : [],
+                          },
+                        ]
+                      ).map((pill) => {
+                        const isOpen = openRadar?.projectId === proj.id && openRadar?.type === pill.type;
+                        const colorClass =
+                          pill.count === 0
+                            ? 'opacity-40 bg-slate-800/60 border-slate-700/50 text-slate-400'
+                            : pill.critical
+                            ? 'bg-rose-500/15 border-rose-500/40 text-rose-300'
+                            : 'bg-amber-500/15 border-amber-500/40 text-amber-300';
+
+                        return (
+                          <div key={pill.type} className="relative">
+                            <button
+                              type="button"
+                              onClick={() => setOpenRadar(isOpen ? null : { projectId: proj.id, type: pill.type })}
+                              className={`px-1.5 py-0.5 rounded-md border text-[10px] font-mono font-bold cursor-pointer transition-all ${colorClass}`}
+                              title={pill.title}
+                            >
+                              {pill.type} {pill.count}
+                            </button>
+                            {isOpen && (
+                              <div className="absolute right-0 top-full mt-1.5 w-64 rounded-xl bg-[#181B22] border border-slate-700 shadow-2xl z-40 p-3 text-left">
+                                <div className="text-[11px] font-extrabold text-white border-b border-slate-700/70 pb-1.5 mb-2">
+                                  {pill.title}
+                                </div>
+                                {pill.alerts.length === 0 ? (
+                                  <p className="text-[11px] text-slate-400 mb-2">Sin alertas activas en este frente.</p>
+                                ) : (
+                                  <ul className="space-y-1 mb-2.5 text-[11px] text-slate-200 list-disc pl-4">
+                                    {pill.alerts.map((a, idx) => (
+                                      <li key={idx}>{a}</li>
+                                    ))}
+                                  </ul>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setOpenRadar(null);
+                                    onSelectProject(proj.id, pill.tab);
+                                  }}
+                                  className="w-full text-left text-[11px] font-bold text-sky-400 hover:text-sky-300 cursor-pointer"
+                                >
+                                  {pill.tabLabel}
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
                   </td>
 
