@@ -349,15 +349,30 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                               <div className="space-y-1">
                                 {chapterPos.map((po: any) => (
                                   <div key={po.id} className="flex flex-wrap items-center justify-between gap-2 text-[11px] py-1 border-b border-slate-200/70 last:border-none">
-                                    <span className="font-mono font-bold text-[#00668F]">{po.code || po.id} — {po.supplierName || 'Proveedor'}</span>
                                     <div className="flex items-center gap-1.5">
-                                      <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold text-[10px]">OC Aprobada</span>
-                                      <span className={`px-1.5 py-0.5 rounded font-bold text-[10px] ${po.status === 'received' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
-                                        Acta Entrada: {po.status === 'received' ? 'Sí' : 'Pend.'}
+                                      <button
+                                        type="button"
+                                        onClick={() => navigateWithContext('compras', 'view_po', { poId: po.id })}
+                                        className="font-mono font-bold text-[#00668F] hover:underline cursor-pointer"
+                                        title="Abrir OC en Compras"
+                                      >
+                                        {po.code || po.id}
+                                      </button>
+                                      <span className="text-slate-600">— {po.supplierName || 'Proveedor'}</span>
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                      <span className="font-mono font-bold text-slate-900 tabular-nums">
+                                        {formatCOP(Number(po.totalAmountCOP) || 0)}
                                       </span>
-                                      <span className={`px-1.5 py-0.5 rounded font-bold text-[10px] ${po.fiscalInvoiceNumber ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}`}>
-                                        Factura: {po.fiscalInvoiceNumber || 'Pend.'}
-                                      </span>
+                                      <div className="flex items-center gap-1.5">
+                                        <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold text-[10px]">OC Aprobada</span>
+                                        <span className={`px-1.5 py-0.5 rounded font-bold text-[10px] ${po.status === 'received' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
+                                          Acta Entrada: {po.status === 'received' ? 'Sí' : 'Pend.'}
+                                        </span>
+                                        <span className={`px-1.5 py-0.5 rounded font-bold text-[10px] ${po.fiscalInvoiceNumber ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}`}>
+                                          Factura: {po.fiscalInvoiceNumber || 'Pend.'}
+                                        </span>
+                                      </div>
                                     </div>
                                   </div>
                                 ))}
