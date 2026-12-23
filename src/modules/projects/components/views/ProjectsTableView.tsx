@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AlertTriangle, ChevronRight, MoreVertical, Pencil, ShoppingBag, ShieldAlert, Trash2 } from 'lucide-react';
 import { Project, WBSTask } from '../../../../types';
 import { formatCOP } from '../../../../core/services/trmService';
@@ -27,8 +28,17 @@ export const ProjectsTableView: React.FC<ProjectsTableViewProps> = ({
   onEditProject,
   onDeleteProject,
 }) => {
-  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
-  const [openRadar, setOpenRadar] = useState<{ projectId: string; type: 'COM' | 'PRE' | 'SGI' } | null>(null);
+  const [openMenu, setOpenMenu] = useState<{ proj: Project; totalCost: number; top: number; left: number } | null>(null);
+  const [openRadar, setOpenRadar] = useState<{
+    projectId: string;
+    type: 'COM' | 'PRE' | 'SGI';
+    top: number;
+    left: number;
+    title: string;
+    alerts: string[];
+    tab: string;
+    tabLabel: string;
+  } | null>(null);
   const now = new Date();
 
   return (
@@ -312,38 +322,29 @@ export const ProjectsTableView: React.FC<ProjectsTableViewProps> = ({
                           <div key={pill.type} className="relative">
                             <button
                               type="button"
-                              onClick={() => setOpenRadar(isOpen ? null : { projectId: proj.id, type: pill.type })}
+                              onClick={(e) => {
+                                if (isOpen) {
+                                  setOpenRadar(null);
+                                } else {
+                                  const rect = e.currentTarget.getBoundingClientRect();
+                                  setOpenMenu(null);
+                                  setOpenRadar({
+                                    projectId: proj.id,
+                                    type: pill.type,
+                                    top: rect.bottom + 6,
+                                    left: Math.min(window.innerWidth - 270, Math.max(12, rect.right - 256)),
+                                    title: pill.title,
+                                    alerts: pill.alerts,
+                                    tab: pill.tab,
+                                    tabLabel: pill.tabLabel,
+                                  });
+                                }
+                              }}
                               className={`px-1.5 py-0.5 rounded-md border text-[10px] font-mono font-bold cursor-pointer transition-all ${colorClass}`}
                               title={pill.title}
                             >
                               {pill.type} {pill.count}
                             </button>
-                            {isOpen && (
-                              <div className="absolute right-0 top-full mt-1.5 w-64 rounded-xl bg-[#181B22] border border-slate-700 shadow-2xl z-40 p-3 text-left">
-                                <div className="text-[11px] font-extrabold text-white border-b border-slate-700/70 pb-1.5 mb-2">
-                                  {pill.title}
-                                </div>
-                                {pill.alerts.length === 0 ? (
-                                  <p className="text-[11px] text-slate-400 mb-2">Sin alertas activas en este frente.</p>
-                                ) : (
-                                  <ul className="space-y-1 mb-2.5 text-[11px] text-slate-200 list-disc pl-4">
-                                    {pill.alerts.map((a, idx) => (
-                                      <li key={idx}>{a}</li>
-                                    ))}
-                                  </ul>
-                                )}
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setOpenRadar(null);
-                                    onSelectProject(proj.id, pill.tab);
-                                  }}
-                                  className="w-full text-left text-[11px] font-bold text-sky-400 hover:text-sky-300 cursor-pointer"
-                                >
-                                  {pill.tabLabel}
-                                </button>
-                              </div>
-                            )}
                           </div>
                         );
                       })}
@@ -367,46 +368,25 @@ export const ProjectsTableView: React.FC<ProjectsTableViewProps> = ({
                         </button>
                         <button
                           type="button"
-                          onClick={() => setOpenMenuId(openMenuId === proj.id ? null : proj.id)}
+                          onClick={(e) => {
+                            if (openMenu?.proj.id === proj.id) {
+                              setOpenMenu(null);
+                            } else {
+                              const rect = e.currentTarget.getBoundingClientRect();
+                              setOpenRadar(null);
+                              setOpenMenu({
+                                proj,
+                                totalCost,
+                                top: rect.bottom + 4,
+                                left: Math.min(window.innerWidth - 190, Math.max(12, rect.right - 176)),
+                              });
+                            }
+                          }}
                           title="Más opciones"
                           className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-700/60 transition-colors cursor-pointer"
                         >
                           <MoreVertical size={14} />
                         </button>
-                        {openMenuId === proj.id && (
-                          <div className="absolute right-0 top-full mt-1 w-44 rounded-xl bg-[#181B22] border border-slate-700 shadow-xl z-30 py-1 text-left">
-                            {onEditProject && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setOpenMenuId(null);
-                                  onEditProject(proj);
-                                }}
-                                className="w-full px-3 py-2 text-[11px] font-semibold text-slate-200 hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
-                              >
-                                <Pencil size={12} />
-                                <span>Editar Proyecto</span>
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              disabled={totalCost > 0}
-                              title={totalCost > 0 ? 'Bloqueado: el proyecto tiene costos imputados' : 'Eliminar proyecto'}
-                              onClick={() => {
-                                setOpenMenuId(null);
-                                onDeleteProject(proj);
-                              }}
-                              className={`w-full px-3 py-2 text-[11px] font-semibold flex items-center gap-2 ${
-                                totalCost > 0
-                                  ? 'text-slate-500 cursor-not-allowed'
-                                  : 'text-rose-400 hover:bg-rose-500/10 cursor-pointer'
-                              }`}
-                            >
-                              <Trash2 size={12} />
-                              <span>{totalCost > 0 ? 'Eliminar (Con costos)' : 'Eliminar Proyecto'}</span>
-                            </button>
-                          </div>
-                        )}
                       </div>
                     </div>
                   </td>
@@ -416,6 +396,88 @@ export const ProjectsTableView: React.FC<ProjectsTableViewProps> = ({
           </tbody>
         </table>
       </div>
+
+      {openRadar &&
+        createPortal(
+          <div
+            style={{ position: 'fixed', top: openRadar.top, left: openRadar.left }}
+            className="w-64 rounded-xl bg-[#181B22] border border-slate-700 shadow-2xl z-[9999] p-3 text-left"
+          >
+            <div className="text-[11px] font-extrabold text-white border-b border-slate-700/70 pb-1.5 mb-2 flex items-center justify-between">
+              <span>{openRadar.title}</span>
+              <button
+                type="button"
+                onClick={() => setOpenRadar(null)}
+                className="text-slate-400 hover:text-white text-xs cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+            {openRadar.alerts.length === 0 ? (
+              <p className="text-[11px] text-slate-400 mb-2">Sin alertas activas en este frente.</p>
+            ) : (
+              <ul className="space-y-1 mb-2.5 text-[11px] text-slate-200 list-disc pl-4">
+                {openRadar.alerts.map((a, idx) => (
+                  <li key={idx}>{a}</li>
+                ))}
+              </ul>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                const { projectId, tab } = openRadar;
+                setOpenRadar(null);
+                onSelectProject(projectId, tab);
+              }}
+              className="w-full text-left text-[11px] font-bold text-sky-400 hover:text-sky-300 cursor-pointer"
+            >
+              {openRadar.tabLabel}
+            </button>
+          </div>,
+          document.body
+        )}
+
+      {openMenu &&
+        createPortal(
+          <div
+            style={{ position: 'fixed', top: openMenu.top, left: openMenu.left }}
+            className="w-44 rounded-xl bg-[#181B22] border border-slate-700 shadow-2xl z-[9999] py-1 text-left"
+          >
+            {onEditProject && (
+              <button
+                type="button"
+                onClick={() => {
+                  const p = openMenu.proj;
+                  setOpenMenu(null);
+                  onEditProject(p);
+                }}
+                className="w-full px-3 py-2 text-[11px] font-semibold text-slate-200 hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
+              >
+                <Pencil size={12} />
+                <span>Editar Proyecto</span>
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={openMenu.totalCost > 0}
+              title={openMenu.totalCost > 0 ? 'Bloqueado: el proyecto tiene costos imputados' : 'Eliminar proyecto'}
+              onClick={() => {
+                const p = openMenu.proj;
+                setOpenMenu(null);
+                onDeleteProject(p);
+              }}
+              className={`w-full px-3 py-2 text-[11px] font-semibold flex items-center gap-2 ${
+                openMenu.totalCost > 0
+                  ? 'text-slate-500 cursor-not-allowed'
+                  : 'text-rose-400 hover:bg-rose-500/10 cursor-pointer'
+              }`}
+            >
+              <Trash2 size={12} />
+              <span>{openMenu.totalCost > 0 ? 'Eliminar (Con costos)' : 'Eliminar Proyecto'}</span>
+            </button>
+          </div>,
+          document.body
+        )}
     </div>
   );
 };
