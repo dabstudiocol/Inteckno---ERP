@@ -118,7 +118,9 @@ export const UniversalModuleConfigModal: React.FC<UniversalModuleConfigModalProp
   if (!isOpen) return null;
 
   const currentCatalog = config.catalogs[activeCatalogKey];
-  const catalogKeys = Object.keys(config.catalogs);
+  const catalogKeys = Object.keys(config.catalogs).filter(
+    (k) => !(moduleId === 'proyectos' && k === 'serviceTypes')
+  );
 
   const showToast = (msg: string) => {
     setFeedbackMessage(msg);
@@ -314,7 +316,11 @@ export const UniversalModuleConfigModal: React.FC<UniversalModuleConfigModalProp
                     : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
                 }`}
               >
-                <span className="truncate">{cat.title}</span>
+                <span className="truncate">
+                  {moduleId === 'proyectos' && key === 'businessLines'
+                    ? 'Portafolio Jerárquico (Líneas → Servicios → Parámetros)'
+                    : cat.title}
+                </span>
                 <span
                   className={`text-[10px] px-1.5 py-0.2 rounded-md shrink-0 ${
                     isSelected ? 'bg-white/25 text-white' : 'bg-slate-200 text-slate-600'
