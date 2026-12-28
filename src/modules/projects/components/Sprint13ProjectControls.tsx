@@ -228,6 +228,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
   const [recaudoBank, setRecaudoBank] = useState<string>('Bancolombia');
   const [recaudoReceived, setRecaudoReceived] = useState<number>(0);
   const [recaudoRetentions, setRecaudoRetentions] = useState<number>(0);
+  const [auditModalAct, setAuditModalAct] = useState<any | null>(null);
   const [expandedChapterCode, setExpandedChapterCode] = useState<string | null>(null);
 
   useEffect(() => {
@@ -1439,6 +1440,23 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                 : st === 'facturada'
                                 ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40'
                                 : 'bg-violet-500/20 text-violet-300 border border-violet-500/40';
+                            if (st === 'facturada' || st === 'recaudada') {
+                              return (
+                                <button
+                                  type="button"
+                                  title="Ver factura / recaudo en Facturación y Cartera"
+                                  onClick={() =>
+                                    navigateWithContext('facturacion', 'view_billing', {
+                                      projectId: project.id,
+                                      invoiceNumber: a.dianInvoiceNumber || '',
+                                    })
+                                  }
+                                  className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase cursor-pointer hover:opacity-80 ${badgeCls}`}
+                                >
+                                  {st}
+                                </button>
+                              );
+                            }
                             return (
                               <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${badgeCls}`}>
                                 {st}
@@ -1823,17 +1841,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                             </button>
                             <button
                               type="button"
-                              onClick={() => {
-                                const log = (a.auditLog || []) as Array<{ status: string; user: string; at: string; note?: string }>;
-                                if (log.length === 0) {
-                                  notify('info', 'Bitácora de Auditoría', 'Sin eventos registrados aún.');
-                                  return;
-                                }
-                                const summary = log
-                                  .map((l) => `${l.at.slice(0, 16).replace('T', ' ')} | ${l.status.toUpperCase()} | ${l.user}${l.note ? ` — ${l.note}` : ''}`)
-                                  .join('\n');
-                                window.alert(`Trazabilidad ${a.number || a.id}:\n\n${summary}`);
-                              }}
+                              onClick={() => setAuditModalAct(a)}
                               title="Ver Bitácora de Auditoría"
                               className="p-1 rounded-lg text-slate-600 hover:bg-slate-100 cursor-pointer"
                             >
@@ -2185,6 +2193,66 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                       className="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold cursor-pointer"
                     >
                       Confirmar Recaudo
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Modal de Bitácora de Auditoría */}
+            {auditModalAct && (
+              <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
+                <div className="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-hidden flex flex-col text-white shadow-2xl">
+                  <div className="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
+                    <h3 className="text-sm font-bold">
+                      Bitácora de Auditoría — {auditModalAct.number || auditModalAct.id}
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => setAuditModalAct(null)}
+                      className="text-slate-400 hover:text-white text-sm cursor-pointer"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                  <div className="p-5 space-y-4 overflow-y-auto flex-1 text-xs">
+                    {(auditModalAct.paymentDate || auditModalAct.recaudoInfo) && (
+                      <div className="p-3 rounded-xl bg-violet-950/40 border border-violet-700/60 space-y-1">
+                        <div className="font-bold text-violet-300">Resumen de Recaudo Bancario</div>
+                        <div className="text-slate-200">
+                          Fecha: {auditModalAct.paymentDate || auditModalAct.recaudoInfo?.date || '—'} · Banco: {auditModalAct.paymentBank || auditModalAct.recaudoInfo?.bank || '—'}
+                        </div>
+                        <div className="text-slate-200">
+                          Recibido: <strong>{formatCOP(Number(auditModalAct.receivedAmount ?? auditModalAct.recaudoInfo?.received ?? 0))}</strong> · Retenciones: <strong>{formatCOP(Number(auditModalAct.practicedRetentions ?? auditModalAct.recaudoInfo?.retentions ?? 0))}</strong>
+                        </div>
+                      </div>
+                    )}
+                    {(!auditModalAct.auditLog || auditModalAct.auditLog.length === 0) ? (
+                      <div className="py-6 text-center text-slate-400 italic">
+                        Sin eventos de auditoría registrados aún.
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        {(auditModalAct.auditLog as Array<{ status: string; user: string; at: string; note?: string }>).map((ev, idx) => (
+                          <div key={idx} className="p-3 rounded-xl bg-slate-800/70 border border-slate-700/60 flex flex-col gap-1">
+                            <div className="flex items-center justify-between text-[11px]">
+                              <span className="font-bold text-sky-300 uppercase">{ev.status}</span>
+                              <span className="font-mono text-slate-400">{ev.at ? ev.at.slice(0, 16).replace('T', ' ') : '—'}</span>
+                            </div>
+                            <div className="text-slate-200">{ev.note || 'Cambio de estado'}</div>
+                            <div className="text-[10px] text-slate-400">Usuario: {ev.user || 'Sistema'}</div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <div className="px-5 py-3 border-t border-slate-800 flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => setAuditModalAct(null)}
+                      className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white cursor-pointer"
+                    >
+                      Cerrar
                     </button>
                   </div>
                 </div>
