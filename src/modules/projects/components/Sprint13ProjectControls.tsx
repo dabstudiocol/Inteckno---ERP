@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { uploadInventoryDocument } from '../../../core/services/bloqueB2Repositories';
 import { ConfirmDeleteModal } from '../../../components/common/ConfirmDeleteModal';
+import { CreatableSelect } from '../../../components/common/CreatableSelect';
 import {
   Project,
   SiteLogEntry,
@@ -42,6 +43,8 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
   const erp = useErp() as any;
   const { updateProject, purchaseOrders, currentUser, notify, navigateWithContext } = erp;
   const sstInspections = erp.sstInspections || [];
+  const employees = erp.employees || [];
+  const partners = erp.partners || [];
   const [subTab, setSubTab] = useState<'3way' | 'bitacora' | 'actas' | 'subcontratistas' | 'wbs_cierre'>('3way');
 
   // 1. Control Presupuestal en 3 Vías
@@ -640,13 +643,13 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
             {/* Identificación, Tipo de Acta y Respaldo de Avance */}
             <div className="grid grid-cols-1 md:grid-cols-5 gap-3 items-start">
               <div className="flex flex-col gap-1">
-                <label className="text-[11px] font-bold text-slate-600">Consecutivo</label>
+                <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-600">Consecutivo</label>
                 <div className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-100 text-xs font-extrabold text-[#0B1E38]">
                   {nextActaNumber}
                 </div>
               </div>
               <div className="flex flex-col gap-1">
-                <label className="text-[11px] font-bold text-slate-600">Tipo de Acta</label>
+                <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-600">Tipo de Acta</label>
                 <select
                   value={actType}
                   onChange={(e) => setActType(e.target.value as any)}
@@ -660,7 +663,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                 </select>
               </div>
               <div className="flex flex-col gap-1">
-                <label className="text-[11px] font-bold text-slate-600">Referencia Contractual / Radicado</label>
+                <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-600">Referencia Contractual / Radicado</label>
                 <input
                   type="text"
                   value={actRef}
@@ -670,8 +673,8 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                 />
               </div>
               <div className="flex flex-col gap-1">
-                <label className="text-[11px] font-bold text-slate-600">
-                  % Avance Certificado del Periodo {hasWorkItems && <span className="text-[10px] font-normal text-slate-400">(Calculado desde ítems)</span>}
+                <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-600">
+                  % Avance Certificado del Periodo
                 </label>
                 <input
                   type="number"
@@ -699,15 +702,26 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                       : 'border border-slate-200'
                   }`}
                 />
+                {hasWorkItems && (
+                  <span className="block text-[10px] text-slate-400 mt-0.5">Calculado desde ítems</span>
+                )}
               </div>
               <div className="flex flex-col gap-1">
-                <label className="text-[11px] font-bold text-slate-600">Interventor / Aprobador</label>
-                <input
-                  type="text"
+                <CreatableSelect
+                  label="Interventor / Aprobador"
                   value={actInterventor}
-                  placeholder="Nombre o correo"
-                  onChange={(e) => setActInterventor(e.target.value)}
-                  className="px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                  onChange={(val) => setActInterventor(val)}
+                  options={[
+                    ...employees.map((emp: any) => ({
+                      id: emp.name || emp.nombre || emp.email,
+                      name: `${emp.name || emp.nombre || emp.email}${emp.position || emp.cargo ? ` (${emp.position || emp.cargo})` : ''}`,
+                    })),
+                    ...partners.map((p: any) => ({
+                      id: p.name,
+                      name: `${p.name}${p.nit ? ` — NIT ${p.nit}` : ''}`,
+                    })),
+                  ]}
+                  placeholder="Seleccionar o escribir interventor..."
                 />
               </div>
             </div>
@@ -715,7 +729,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
             {/* Periodo, Valores y Esquema Tributario */}
             <div className="grid grid-cols-1 md:grid-cols-6 gap-3 items-start">
               <div className="flex flex-col gap-1">
-                <label className="text-[11px] font-bold text-slate-600">Inicio Periodo</label>
+                <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-600">Inicio Periodo</label>
                 <input
                   type="date"
                   value={certPeriodStart}
@@ -724,7 +738,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                 />
               </div>
               <div className="flex flex-col gap-1">
-                <label className="text-[11px] font-bold text-slate-600">Fecha Corte</label>
+                <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-600">Fecha Corte</label>
                 <input
                   type="date"
                   value={certPeriodEnd}
@@ -733,8 +747,8 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                 />
               </div>
               <div className="flex flex-col gap-1">
-                <label className="text-[11px] font-bold text-slate-600">
-                  Valor Bruto Acta (COP) {hasWorkItems && <span className="text-[10px] font-normal text-slate-400">(Calculado desde ítems)</span>}
+                <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-600">
+                  Valor Bruto Acta (COP)
                 </label>
                 <input
                   type="number"
@@ -757,9 +771,12 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                   }`}
                 />
                 <span className="text-[10px] font-semibold text-slate-500">{formatCOP(gross)}</span>
+                {hasWorkItems && (
+                  <span className="block text-[10px] text-slate-400">Calculado desde ítems</span>
+                )}
               </div>
               <div className="flex flex-col gap-1">
-                <label className="text-[11px] font-bold text-slate-600">Amortización Anticipo</label>
+                <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-600">Amortización Anticipo</label>
                 <input
                   type="number"
                   value={certAmort || ''}
@@ -770,7 +787,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                 <span className="text-[10px] font-semibold text-slate-500">{formatCOP(Number(certAmort || 0))}</span>
               </div>
               <div className="flex flex-col gap-1">
-                <label className="text-[11px] font-bold text-slate-600">Retegarantía</label>
+                <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-600">Retegarantía</label>
                 <input
                   type="number"
                   value={certRet || ''}
@@ -781,7 +798,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                 <span className="text-[10px] font-semibold text-slate-500">{formatCOP(Number(certRet || 0))}</span>
               </div>
               <div className="flex flex-col gap-1">
-                <label className="text-[11px] font-bold text-slate-600">Estampillas / Contribuciones (COP)</label>
+                <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-600">Estampillas / Contribuciones (COP)</label>
                 <input
                   type="number"
                   value={actStampDuty || ''}
