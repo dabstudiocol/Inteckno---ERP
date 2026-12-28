@@ -1856,6 +1856,16 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                             className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono"
                           />
                           <span className="block text-[11px] text-amber-400 mt-1">{formatCOP(glosaModalAmount)}</span>
+                          {(() => {
+                            const g = Number(glosaTargetActa?.grossAmount || 0);
+                            const n = Number(glosaTargetActa?.netToBill ?? glosaTargetActa?.netAmount ?? 0);
+                            const ratio = g > 0 ? Math.max(0, (g - glosaModalAmount) / g) : 0;
+                            return (
+                              <span className="block text-[10px] text-emerald-400 mt-1">
+                                Nuevo Bruto Aprobado: {formatCOP(Math.max(0, g - glosaModalAmount))} | Neto a Facturar ajustado: {formatCOP(Math.round(n * ratio))}
+                              </span>
+                            );
+                          })()}
                         </div>
                         <div>
                           <label className="block font-bold text-slate-300 mb-1">Fecha Límite Subsanación</label>

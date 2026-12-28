@@ -545,8 +545,8 @@ export const BillingModule: React.FC<BillingModuleProps> = ({ initialView }) => 
                 const availablePct = Math.max(0, 100 - assignedPct);
                 return (
                   <div className="px-3 py-2 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-between text-[11px] font-bold">
-                    <span className="text-slate-700">Asignado: {assignedPct}%</span>
-                    <span className={availablePct > 0 ? 'text-emerald-700' : 'text-rose-700'}>Disponible: {availablePct}%</span>
+                    <span className="text-slate-700">Asignado: {assignedPct.toFixed(2)}%</span>
+                    <span className={availablePct > 0 ? 'text-emerald-700' : 'text-rose-700'}>Disponible: {availablePct.toFixed(2)}%</span>
                   </div>
                 );
               })()}
@@ -603,7 +603,7 @@ export const BillingModule: React.FC<BillingModuleProps> = ({ initialView }) => 
                       setMsAmountCOP(cop);
                       const selProj = projects.find((p) => p.id === msProjectId);
                       const vig = Number(selProj?.contractAmount || (selProj as any)?.contractValueCOP || (selProj as any)?.budget || selProj?.budgetPV || 0);
-                      if (vig > 0) setMsPercentage(Math.min(100, Math.round((cop / vig) * 100)));
+                      if (vig > 0) setMsPercentage(Math.min(100, Number(((cop / vig) * 100).toFixed(2))));
                     }}
                     className="w-full p-2.5 rounded-xl border border-slate-200 text-right font-mono"
                   />
@@ -622,7 +622,7 @@ export const BillingModule: React.FC<BillingModuleProps> = ({ initialView }) => 
                       setMsAmountUSD(currentTrm > 0 ? Math.round((cop / currentTrm) * 100) / 100 : 0);
                       const selProj = projects.find((p) => p.id === msProjectId);
                       const vig = Number(selProj?.contractAmount || (selProj as any)?.contractValueCOP || (selProj as any)?.budget || selProj?.budgetPV || 0);
-                      if (vig > 0) setMsPercentage(Math.min(100, Math.round((cop / vig) * 100)));
+                      if (vig > 0) setMsPercentage(Math.min(100, Number(((cop / vig) * 100).toFixed(2))));
                     }}
                     className="w-full p-2.5 rounded-xl border border-slate-200 text-right font-mono"
                   />
@@ -633,6 +633,7 @@ export const BillingModule: React.FC<BillingModuleProps> = ({ initialView }) => 
                   <label className="block font-bold text-slate-700 mb-1">% Contrato</label>
                   <input
                     type="number"
+                    step="0.01"
                     min="0"
                     max="100"
                     value={msPercentage || ''}
