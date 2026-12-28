@@ -422,6 +422,7 @@ export const BillingPaymentModal: React.FC<BillingPaymentModalProps> = ({
                   <input
                     type="number"
                     min="0"
+                    step="any"
                     value={reteFuente || ''}
                     placeholder="0"
                     onChange={(e) => setReteFuente(Number(e.target.value) || 0)}
@@ -438,6 +439,7 @@ export const BillingPaymentModal: React.FC<BillingPaymentModalProps> = ({
                   <input
                     type="number"
                     min="0"
+                    step="any"
                     value={reteIca || ''}
                     placeholder="0"
                     onChange={(e) => setReteIca(Number(e.target.value) || 0)}
@@ -454,6 +456,7 @@ export const BillingPaymentModal: React.FC<BillingPaymentModalProps> = ({
                   <input
                     type="number"
                     min="0"
+                    step="any"
                     value={reteIva || ''}
                     placeholder="0"
                     onChange={(e) => setReteIva(Number(e.target.value) || 0)}
@@ -481,7 +484,7 @@ export const BillingPaymentModal: React.FC<BillingPaymentModalProps> = ({
               type="number"
               required
               min="0"
-              step="1000"
+              step="any"
               value={paymentAmountCOP || ''}
               onChange={(e) => setPaymentAmountCOP(Number(e.target.value))}
               placeholder="0"
