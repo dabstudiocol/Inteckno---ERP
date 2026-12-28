@@ -46,7 +46,7 @@ interface PettyCashFund {
 }
 
 export const Sprint15TreasuryPanel: React.FC = () => {
-  const { milestones, purchaseOrders, employees, currentUser, notify } = useErp();
+  const { milestones, purchaseOrders, employees, currentUser, notify, navigationContext } = useErp();
   const [tab, setTab] = useState<'anticipos' | 'caja_menor' | 'bancos' | 'flujo'>('anticipos');
 
   const [advances, setAdvances] = useState<TravelAdvance[]>([]);
@@ -106,6 +106,26 @@ export const Sprint15TreasuryPanel: React.FC = () => {
       u4();
     };
   }, []);
+
+  useEffect(() => {
+    if (navigationContext?.action === 'treasury_banks') {
+      setTab('bancos');
+      const targetBankId = navigationContext?.data?.bankAccountId;
+      const targetRef = navigationContext?.data?.reference;
+      if (targetBankId) {
+        setSelectedBankId(targetBankId);
+        setExpandedBankId(targetBankId);
+      } else if (targetRef && ssotAccounts.length > 0) {
+        const found = ssotAccounts.find((a: any) =>
+          (a.movimientos || []).some((mv: any) => mv.referencia === targetRef)
+        );
+        if (found?.id) {
+          setSelectedBankId(found.id);
+          setExpandedBankId(found.id);
+        }
+      }
+    }
+  }, [navigationContext, ssotAccounts]);
 
   const hasOverdueAdvance = advances.some((a) => a.status === 'mora');
 

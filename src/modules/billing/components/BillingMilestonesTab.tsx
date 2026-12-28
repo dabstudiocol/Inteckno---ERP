@@ -1,4 +1,5 @@
 import React from 'react';
+import { useErp } from '../../../core/storage/erpStore';
 import {
   Clock,
   CheckCircle2,
@@ -41,6 +42,7 @@ export const BillingMilestonesTab: React.FC<BillingMilestonesTabProps> = ({
   onDeleteMilestone,
   onNavigateProjectCosts,
 }) => {
+  const { navigateWithContext } = useErp();
   if (mode === 'acts') {
     return (
       <div className="space-y-4">
@@ -250,8 +252,10 @@ export const BillingMilestonesTab: React.FC<BillingMilestonesTabProps> = ({
               align: 'right',
               render: (m) => (
                 <div className="text-right">
-                  <div className="font-bold text-xs text-gray-900">USD ${m.amountUSD.toLocaleString()}</div>
-                  <div className="text-[10px] text-gray-400">({m.percentage}% del contrato)</div>
+                  <div className="font-bold text-xs text-gray-900">{formatCOP(m.amountCOP || 0)}</div>
+                  <div className="text-[10px] text-gray-400">
+                    ({m.percentage}% del contrato · USD ${Number(m.amountUSD || 0).toLocaleString()})
+                  </div>
                 </div>
               ),
             },
@@ -333,14 +337,27 @@ export const BillingMilestonesTab: React.FC<BillingMilestonesTabProps> = ({
                   );
                 } else if (m.isPaid) {
                   primaryAction = (
-                    <div className="text-right">
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        navigateWithContext?.('facturacion', 'treasury_banks', {
+                          bankAccountId: (m as any).bankAccountId || '',
+                          reference: m.paymentReference || '',
+                        });
+                      }}
+                      title="Ver movimiento en Bancos & Conciliación"
+                      className="text-right cursor-pointer group"
+                    >
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 group-hover:bg-emerald-100">
                         <CheckCircle2 size={12} /> Recaudado
                       </span>
                       {m.paymentReference && (
-                        <span className="block text-[10px] text-gray-400 mt-0.5">Ref: {m.paymentReference}</span>
+                        <span className="block text-[10px] text-gray-400 group-hover:text-sky-600 mt-0.5">
+                          Ref: {m.paymentReference}
+                        </span>
                       )}
-                    </div>
+                    </button>
                   );
                 }
                 return (
