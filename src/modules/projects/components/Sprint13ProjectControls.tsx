@@ -653,7 +653,9 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
         const amortizadoAcum = actas.reduce((acc, a) => acc + Number(a.advanceAmortization || 0), 0);
         const anticipoPorAmortizar = Math.max(0, anticipoTotal - amortizadoAcum);
         const retegarantiaAcumulada = actas.reduce((acc, a) => acc + Number(a.retentionAmount || 0), 0);
-        const acumuladoActas = actas.reduce((acc, a) => acc + Number(a.grossAmount || 0), 0);
+        const acumuladoActas = actas
+          .filter((a) => a.status !== 'borrador')
+          .reduce((acc, a) => acc + Number(a.grossAmount || 0), 0);
         const saldoPorCortar = Math.max(0, valorVigente - acumuladoActas);
         const pctCortado = valorVigente > 0 ? Math.round((acumuladoActas / valorVigente) * 100) : 0;
 
@@ -1177,21 +1179,21 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
 
             {/* Tabla histórica de Actas de Corte */}
             <div className="overflow-x-auto rounded-xl border border-slate-200">
-              <table className="w-full min-w-[1100px] table-fixed text-xs text-left">
-                <thead className="bg-[#0B1E38] text-white text-[11px] uppercase">
+              <table className="w-full table-fixed text-xs text-left">
+                <thead className="bg-[#0B1E38] text-white text-[10px] uppercase">
                   <tr>
-                    <th className="px-3 py-2 w-32">N° / Tipo</th>
-                    <th className="px-3 py-2 w-36">Periodo</th>
-                    <th className="px-3 py-2 w-24">Bruto</th>
-                    <th className="px-3 py-2 w-24">Amortización</th>
-                    <th className="px-3 py-2 w-24">Retegarantía</th>
-                    <th className="px-3 py-2 w-28">IVA / Estampillas</th>
-                    <th className="px-3 py-2 w-28">Neto a Facturar</th>
-                    <th className="px-3 py-2 w-40">Interventor / Glosa</th>
-                    <th className="px-3 py-2 w-28">Factura DIAN</th>
-                    <th className="px-3 py-2 w-20">Soporte</th>
-                    <th className="px-3 py-2 w-28">Estado</th>
-                    <th className="px-3 py-2 w-14 text-right">Acción</th>
+                    <th className="px-2 py-2 w-[8%]">N° / Tipo</th>
+                    <th className="px-2 py-2 w-[10%]">Periodo</th>
+                    <th className="px-2 py-2 w-[8%]">Bruto</th>
+                    <th className="px-2 py-2 w-[8%]">Amort.</th>
+                    <th className="px-2 py-2 w-[8%]">Reteg.</th>
+                    <th className="px-2 py-2 w-[9%]">IVA / Est.</th>
+                    <th className="px-2 py-2 w-[9%]">Neto</th>
+                    <th className="px-2 py-2 w-[12%]">Interventor / Glosa</th>
+                    <th className="px-2 py-2 w-[9%]">Factura DIAN</th>
+                    <th className="px-2 py-2 w-[6%]">Soporte</th>
+                    <th className="px-2 py-2 w-[9%]">Estado</th>
+                    <th className="px-2 py-2 w-[12%] text-right">Acción</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -1202,24 +1204,32 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                       </td>
                     </tr>
                   ) : (
-                    actas.map((a: any) => (
+                    actas.map((a: any) => {
+                      const netEffective = Math.max(0, Number(a.netToBill ?? a.netAmount ?? 0) - Number(a.glosaAmount || 0));
+                      const canEditDian = ['aprobada', 'facturada', 'recaudada'].includes(a.status);
+                      return (
                       <tr key={a.id} className="hover:bg-slate-50">
-                        <td className="px-3 py-2">
-                          <div className="font-bold text-slate-800">{a.number || a.id}</div>
-                          <div className="text-[10px] text-slate-500 uppercase">{a.actType || 'parcial'}</div>
+                        <td className="px-2 py-2">
+                          <div className="font-bold text-slate-800 truncate">{a.number || a.id}</div>
+                          <div className="text-[10px] text-slate-500 uppercase truncate">{a.actType || 'parcial'}</div>
                         </td>
-                        <td className="px-3 py-2 font-mono text-[11px] text-slate-700">
+                        <td className="px-2 py-2 font-mono text-[10px] text-slate-700 truncate">
                           {a.periodStart || a.startDate || '—'} → {a.periodEnd || a.endDate || '—'}
                         </td>
-                        <td className="px-3 py-2 font-semibold">{formatCOP(Number(a.grossAmount || 0))}</td>
-                        <td className="px-3 py-2 text-slate-600">{formatCOP(Number(a.advanceAmortization || 0))}</td>
-                        <td className="px-3 py-2 text-slate-600">{formatCOP(Number(a.retentionAmount || 0))}</td>
-                        <td className="px-3 py-2 text-[11px]">
+                        <td className="px-2 py-2 font-semibold truncate">{formatCOP(Number(a.grossAmount || 0))}</td>
+                        <td className="px-2 py-2 text-slate-600 truncate">{formatCOP(Number(a.advanceAmortization || 0))}</td>
+                        <td className="px-2 py-2 text-slate-600 truncate">{formatCOP(Number(a.retentionAmount || 0))}</td>
+                        <td className="px-2 py-2 text-[10px] truncate">
                           <div className="text-sky-700">IVA: {formatCOP(Number(a.ivaAmount || 0))}</div>
                           <div className="text-slate-500">Est: {formatCOP(Number(a.stampDuty || 0))}</div>
                         </td>
-                        <td className="px-3 py-2 font-bold text-emerald-700">{formatCOP(Number(a.netToBill ?? a.netAmount ?? 0))}</td>
-                        <td className="px-3 py-2 space-y-1">
+                        <td className="px-2 py-2 font-bold text-emerald-700 truncate">
+                          {formatCOP(netEffective)}
+                          {Number(a.glosaAmount || 0) > 0 && (
+                            <div className="text-[9px] text-rose-600 font-semibold">Glosa: -{formatCOP(Number(a.glosaAmount))}</div>
+                          )}
+                        </td>
+                        <td className="px-2 py-2 space-y-1">
                           <div className="text-[10px] font-semibold text-slate-600 truncate">{a.interventor || 'Sin interventor'}</div>
                           <input
                             type="text"
@@ -1236,23 +1246,34 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                             className="w-full px-1.5 py-1 rounded border border-slate-200 text-[10px]"
                           />
                         </td>
-                        <td className="px-3 py-2">
+                        <td className="px-2 py-2">
                           <input
                             type="text"
+                            disabled={!canEditDian}
+                            title={!canEditDian ? 'Disponible solo tras Aprobar por Cliente' : undefined}
                             defaultValue={a.dianInvoiceNumber || ''}
                             placeholder="FE-..."
                             onBlur={async (e) => {
-                              const val = e.target.value;
+                              if (!canEditDian) return;
+                              const val = e.target.value.trim();
                               if (val === (a.dianInvoiceNumber || '')) return;
                               const updated = actas.map((item) =>
-                                item.id === a.id ? { ...item, dianInvoiceNumber: val } : item
+                                item.id === a.id
+                                  ? {
+                                      ...item,
+                                      dianInvoiceNumber: val,
+                                      ...(val && item.status === 'aprobada' ? { status: 'facturada' } : {}),
+                                    }
+                                  : item
                               );
                               await updateProject(project.id, { progressCertificates: updated as any });
                             }}
-                            className="w-full px-1.5 py-1 rounded border border-slate-200 text-[10px] font-mono"
+                            className={`w-full px-1.5 py-1 rounded border border-slate-200 text-[10px] font-mono ${
+                              !canEditDian ? 'opacity-50 cursor-not-allowed bg-slate-100' : ''
+                            }`}
                           />
                         </td>
-                        <td className="px-3 py-2">
+                        <td className="px-2 py-2">
                           {a.pdfUrl ? (
                             <a href={a.pdfUrl} target="_blank" rel="noopener noreferrer" className="text-[#00668F] font-bold hover:underline">
                               Ver PDF
@@ -1261,7 +1282,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                             <span className="text-slate-400">—</span>
                           )}
                         </td>
-                        <td className="px-3 py-2">
+                        <td className="px-2 py-2">
                           <select
                             value={a.status || 'radicada'}
                             onChange={async (e) => {
@@ -1321,8 +1342,12 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                   onClick={async () => {
                                     const reason = window.prompt('Motivo de glosa / devolución:', a.glosaNote || '');
                                     if (reason === null) return;
+                                    const amountStr = window.prompt('Monto glosado (COP, opcional, 0 si no aplica):', String(a.glosaAmount || 0));
+                                    const glosaAmount = amountStr !== null ? Math.max(0, Number(amountStr) || 0) : Number(a.glosaAmount || 0);
                                     const updated = actas.map((item) =>
-                                      item.id === a.id ? { ...item, status: 'borrador', glosaNote: reason.trim() } : item
+                                      item.id === a.id
+                                        ? { ...item, status: 'borrador', glosaNote: reason.trim(), glosaAmount }
+                                        : item
                                     );
                                     await updateProject(project.id, { progressCertificates: updated as any });
                                     notify('info', 'Acta glosada', `${a.number || 'Acta'} devuelta a borrador.`);
@@ -1415,7 +1440,8 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                           </div>
                         </td>
                       </tr>
-                    ))
+                      );
+                    })
                   )}
                 </tbody>
               </table>
