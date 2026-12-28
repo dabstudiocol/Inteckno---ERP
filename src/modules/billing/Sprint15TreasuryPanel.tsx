@@ -82,6 +82,7 @@ export const Sprint15TreasuryPanel: React.FC = () => {
   const [legalizeAdv, setLegalizeAdv] = useState<TravelAdvance | null>(null);
   const [legalizeSpent, setLegalizeSpent] = useState<number>(0);
   const [legalizeProjectId, setLegalizeProjectId] = useState<string>('');
+  const [supportPreviewUrl, setSupportPreviewUrl] = useState<string | null>(null);
   const [selectedBankId, setSelectedBankId] = useState('');
   const [statementBalance, setStatementBalance] = useState<number>(0);
   const [parsedLinesCount, setParsedLinesCount] = useState<number>(0);
@@ -773,14 +774,13 @@ export const Sprint15TreasuryPanel: React.FC = () => {
                                           <td className="p-1.5 text-right font-mono font-bold">{formatCOP(mv.saldo || 0)}</td>
                                           <td className="p-1.5 text-center">
                                             {resolvedSupport ? (
-                                              <a
-                                                href={resolvedSupport}
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                className="text-sky-600 hover:text-sky-700 underline font-semibold"
+                                              <button
+                                                type="button"
+                                                onClick={() => setSupportPreviewUrl(resolvedSupport)}
+                                                className="text-sky-600 hover:text-sky-700 underline font-semibold cursor-pointer"
                                               >
                                                 Ver Soporte
-                                              </a>
+                                              </button>
                                             ) : (
                                               '—'
                                             )}
@@ -1145,6 +1145,53 @@ export const Sprint15TreasuryPanel: React.FC = () => {
                 className="px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-bold cursor-pointer"
               >
                 Confirmar Legalización
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {supportPreviewUrl && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+          <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-3xl w-full max-h-[90vh] overflow-hidden flex flex-col shadow-2xl">
+            <div className="px-5 py-3 border-b border-slate-800 flex items-center justify-between">
+              <h4 className="font-bold text-sm text-white">Soporte de Recaudo</h4>
+              <button
+                type="button"
+                onClick={() => setSupportPreviewUrl(null)}
+                className="text-slate-400 hover:text-white cursor-pointer px-2 py-1"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="p-4 overflow-y-auto flex-1 flex items-center justify-center bg-slate-950/60">
+              {supportPreviewUrl.startsWith('data:application/pdf') || supportPreviewUrl.toLowerCase().includes('.pdf') ? (
+                <iframe
+                  src={supportPreviewUrl}
+                  title="Soporte de recaudo PDF"
+                  className="w-full h-[70vh] rounded border border-slate-700"
+                />
+              ) : (
+                <img
+                  src={supportPreviewUrl}
+                  alt="Soporte de pago"
+                  className="max-w-full max-h-[70vh] mx-auto rounded object-contain"
+                />
+              )}
+            </div>
+            <div className="px-5 py-3 border-t border-slate-800 flex justify-end gap-2">
+              <a
+                href={supportPreviewUrl}
+                download="soporte-recaudo"
+                className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold"
+              >
+                Descargar
+              </a>
+              <button
+                type="button"
+                onClick={() => setSupportPreviewUrl(null)}
+                className="px-4 py-2 rounded-xl border border-slate-700 text-xs font-semibold text-slate-300 hover:bg-slate-800 cursor-pointer"
+              >
+                Cerrar
               </button>
             </div>
           </div>
