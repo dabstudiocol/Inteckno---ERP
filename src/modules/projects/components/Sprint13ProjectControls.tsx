@@ -167,6 +167,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
   const [chkPolizas, setChkPolizas] = useState<boolean>(false);
   const [chkMemoria, setChkMemoria] = useState<boolean>(false);
   const [chkDossier, setChkDossier] = useState<boolean>(false);
+  const [actItemQtys, setActItemQtys] = useState<Record<string, number>>({});
   const [expandedChapterCode, setExpandedChapterCode] = useState<string | null>(null);
 
   const handleSaveAct = async (targetStatus: 'borrador' | 'radicada') => {
@@ -240,6 +241,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
         retentionAmount: Number(certRet || 0),
         netToBill,
         pdfUrl: certPdfUrl || '',
+        itemQuantities: actItemQtys,
         dianInvoiceNumber: '',
         glosaNote: '',
         status: targetStatus,
@@ -262,6 +264,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
     setChkPolizas(false);
     setChkMemoria(false);
     setChkDossier(false);
+    setActItemQtys({});
     notify(
       'info',
       targetStatus === 'borrador' ? 'Borrador guardado' : 'Corte radicado (48h)',
@@ -788,7 +791,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
               {actTaxRegime === 'aiu' && (
                 <>
                   <div className="flex flex-col gap-1">
-                    <label className="text-[11px] font-bold text-slate-600">% Admin (A)</label>
+                    <label className="text-[11px] font-bold text-slate-600">% Administración</label>
                     <input
                       type="number"
                       min={0}
@@ -800,7 +803,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                     />
                   </div>
                   <div className="flex flex-col gap-1">
-                    <label className="text-[11px] font-bold text-slate-600">% Imprevistos (I)</label>
+                    <label className="text-[11px] font-bold text-slate-600">% Imprevistos</label>
                     <input
                       type="number"
                       min={0}
@@ -812,7 +815,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                     />
                   </div>
                   <div className="flex flex-col gap-1">
-                    <label className="text-[11px] font-bold text-slate-600">% Utilidad (U)</label>
+                    <label className="text-[11px] font-bold text-slate-600">% Utilidad</label>
                     <input
                       type="number"
                       min={0}
@@ -826,6 +829,82 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                 </>
               )}
             </div>
+
+            {/* Tabla intermedia de Cantidades de Obra */}
+            {(() => {
+              const workItems: any[] = (project as any).projectItems || (project as any).costMatrix || [];
+              if (workItems.length === 0) return null;
+              return (
+                <div className="overflow-x-auto rounded-xl border border-slate-200">
+                  <table className="w-full min-w-[780px] table-fixed text-xs text-left">
+                    <thead className="bg-[#0B1E38] text-white text-[11px] uppercase">
+                      <tr>
+                        <th className="px-3 py-2">Ítem</th>
+                        <th className="px-3 py-2 w-20">Unidad</th>
+                        <th className="px-3 py-2 w-28">Cant. Contratada</th>
+                        <th className="px-3 py-2 w-28">Acum. Anterior</th>
+                        <th className="px-3 py-2 w-32">Cant. Este Corte</th>
+                        <th className="px-3 py-2 w-24">Saldo</th>
+                        <th className="px-3 py-2 w-32 text-right">Subtotal</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {workItems.map((it: any, idx: number) => {
+                        const key = String(it.id || it.itemCode || it.code || idx);
+                        const contracted = Number(it.quantity || it.qty || it.plannedQty || 0);
+                        const unitPrice = Number(it.unitPrice || it.price || it.budgetedUnitPrice || 0);
+                        const prevAccum = actas.reduce(
+                          (acc: number, a: any) => acc + Number((a.itemQuantities && a.itemQuantities[key]) || 0),
+                          0
+                        );
+                        const maxAllowed = Math.max(0, contracted - prevAccum);
+                        const currentQty = Number(actItemQtys[key] || 0);
+                        const saldo = Math.max(0, maxAllowed - currentQty);
+                        const subtotal = Math.round(currentQty * unitPrice);
+                        return (
+                          <tr key={key} className="hover:bg-slate-50">
+                            <td className="px-3 py-2 font-semibold text-slate-800 truncate">
+                              {it.itemCode || it.code ? `${it.itemCode || it.code} — ` : ''}
+                              {it.name || it.description || 'Ítem'}
+                            </td>
+                            <td className="px-3 py-2 text-slate-600">{it.unit || 'UND'}</td>
+                            <td className="px-3 py-2 font-mono">{contracted}</td>
+                            <td className="px-3 py-2 font-mono text-slate-600">{prevAccum}</td>
+                            <td className="px-3 py-2">
+                              <input
+                                type="number"
+                                min={0}
+                                max={maxAllowed}
+                                value={currentQty || ''}
+                                placeholder="0"
+                                onChange={(e) => {
+                                  const raw = Math.max(0, Number(e.target.value) || 0);
+                                  const clamped = maxAllowed > 0 ? Math.min(maxAllowed, raw) : raw;
+                                  const nextQtys = { ...actItemQtys, [key]: clamped };
+                                  setActItemQtys(nextQtys);
+                                  const nuevoGross = workItems.reduce((sum: number, w: any, wIdx: number) => {
+                                    const wKey = String(w.id || w.itemCode || w.code || wIdx);
+                                    const wPrice = Number(w.unitPrice || w.price || w.budgetedUnitPrice || 0);
+                                    return sum + Math.round(Number(nextQtys[wKey] || 0) * wPrice);
+                                  }, 0);
+                                  setCertGross(nuevoGross);
+                                  if (valorVigente > 0) {
+                                    setActProgressPct(Math.round((nuevoGross / valorVigente) * 100));
+                                  }
+                                }}
+                                className="w-full px-2 py-1 rounded-lg border border-slate-200 text-xs font-mono"
+                              />
+                            </td>
+                            <td className="px-3 py-2 font-mono text-slate-600">{saldo}</td>
+                            <td className="px-3 py-2 text-right font-bold text-slate-800">{formatCOP(subtotal)}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              );
+            })()}
 
             {/* Checklist de Soportes Obligatorios */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2 text-xs bg-amber-50/70 border border-amber-200 rounded-xl p-3">
@@ -898,13 +977,22 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                 >
                   Guardar Borrador
                 </button>
-                <button
-                  type="button"
-                  onClick={() => handleSaveAct('radicada')}
-                  className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Plus size={14} /> Radicar Corte (48h)
-                </button>
+                {(() => {
+                  const canRadicar = chkPila && chkPolizas && chkMemoria && chkDossier && Boolean(certPdfUrl);
+                  return (
+                    <button
+                      type="button"
+                      disabled={!canRadicar}
+                      title={!canRadicar ? 'Requiere los 4 soportes marcados y el PDF del acta adjunto' : undefined}
+                      onClick={() => handleSaveAct('radicada')}
+                      className={`px-3.5 py-2 bg-emerald-600 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 ${
+                        !canRadicar ? 'opacity-50 cursor-not-allowed' : 'hover:bg-emerald-700 cursor-pointer'
+                      }`}
+                    >
+                      <Plus size={14} /> Radicar Corte (48h)
+                    </button>
+                  );
+                })()}
               </div>
             </div>
 
