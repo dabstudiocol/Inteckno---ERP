@@ -736,7 +736,8 @@ export function createProjectsActions(deps: ErpSliceDeps) {
   // MÓDULOS INTECKNO (TRANSVERSALES)
   // ============================================================================
 
-  const updateProject = (id: string, data: Partial<Project>) => {
+  const updateProject = async (id: string, data: Partial<Project>): Promise<void> => {
+    let targetForCloud: Project | undefined;
     deps.setState((prev) => {
       const nowStr = new Date().toISOString();
       const activeTrm = getStoredTRM();
@@ -861,6 +862,7 @@ export function createProjectsActions(deps: ErpSliceDeps) {
       });
 
       const targetUpdated = updatedProjects.find((p) => p.id === id);
+      targetForCloud = targetUpdated;
 
       saveStateToIdb({ ...prev, projects: updatedProjects, milestones: updatedMilestones }).catch((err) => reportSyncError('projectsSlice', err));
 
@@ -888,6 +890,19 @@ export function createProjectsActions(deps: ErpSliceDeps) {
         milestones: updatedMilestones,
       };
     });
+
+    if (targetForCloud) {
+      const db = getFirebaseDb();
+      if (db) {
+        const cleanMergedProject = JSON.parse(JSON.stringify(targetForCloud));
+        try {
+          await setDoc(doc(db, COLECCIONES_V3.proyectos, id), cleanMergedProject, { merge: true });
+        } catch (err: any) {
+          console.error('[projectsSlice] Error persistiendo proyecto en Firestore:', err);
+          throw err;
+        }
+      }
+    }
     deps.notify('success', 'Proyecto Actualizado', 'Los cambios en la ficha técnica y matriz presupuestal fueron guardados.');
   };
 
