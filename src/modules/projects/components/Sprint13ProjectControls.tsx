@@ -198,10 +198,10 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
       .reduce((acc: number, co: any) => acc + Number(co.amount || co.valueCOP || 0), 0);
     const valorVigente = contratoInicial + otrosiesAprobados;
     const anticipoPct = Number(
-      (project as any).advancePct || (project as any).advancePaymentPercentage || (project as any).advancePercentage || 0
+      (project as any).advancePercentage ?? (project as any).advancePaymentPercentage ?? (project as any).advancePct ?? 0
     );
     const retegarantiaPct = Number(
-      (project as any).retentionPct || (project as any).retentionPercentage || 0
+      (project as any).retentionGuaranteePercentage ?? (project as any).retentionPct ?? (project as any).retentionPercentage ?? 0
     );
     const anticipoTotal = Math.round((valorVigente * anticipoPct) / 100);
     const amortizadoAcum = actas.reduce((acc, a) => acc + Number(a.advanceAmortization || 0), 0);
@@ -647,8 +647,8 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
           .filter((co: any) => ['aprobado', 'approved', 'vigente'].includes(String(co.status || '').toLowerCase()))
           .reduce((acc: number, co: any) => acc + Number(co.amount || co.valueCOP || 0), 0);
         const valorVigente = contratoInicial + otrosiesAprobados;
-        const advPct = Number((project as any).advancePaymentPercentage || 0);
-        const retPct = Number((project as any).retentionPercentage || 0);
+        const advPct = Number((project as any).advancePercentage ?? (project as any).advancePaymentPercentage ?? (project as any).advancePct ?? 0);
+        const retPct = Number((project as any).retentionGuaranteePercentage ?? (project as any).retentionPct ?? (project as any).retentionPercentage ?? 0);
         const anticipoTotal = Math.round((valorVigente * advPct) / 100);
         const amortizadoAcum = actas.reduce((acc, a) => acc + Number(a.advanceAmortization || 0), 0);
         const anticipoPorAmortizar = Math.max(0, anticipoTotal - amortizadoAcum);
@@ -1343,6 +1343,13 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                   await updateProject(project.id, { progressCertificates: updated as any });
                                   navigateWithContext('contabilidad', 'create_milestone', {
                                     projectId: project.id,
+                                    projectCode: project.code,
+                                    certificateNumber: a.number || a.id,
+                                    grossAmount: Number(a.grossAmount || 0),
+                                    advanceAmortization: Number(a.advanceAmortization || 0),
+                                    retentionAmount: Number(a.retentionAmount || 0),
+                                    ivaAmount: Number(a.ivaAmount || 0),
+                                    netToBill: Number(a.netToBill ?? a.netAmount ?? 0),
                                     amount: Number(a.netToBill ?? a.netAmount ?? 0),
                                   });
                                 }}
