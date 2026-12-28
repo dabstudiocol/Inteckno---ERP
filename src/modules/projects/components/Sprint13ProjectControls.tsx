@@ -1641,21 +1641,19 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                   if (existingIdx >= 0) nextBillingItems[existingIdx] = { ...nextBillingItems[existingIdx], ...bItem };
                                   else nextBillingItems.unshift(bItem);
 
-                                  await updateProject(project.id, {
-                                    progressCertificates: updated as any,
-                                    billingItems: nextBillingItems,
-                                  });
-                                  navigateWithContext('contabilidad', 'create_milestone', {
-                                    projectId: project.id,
-                                    projectCode: project.code,
-                                    certificateNumber: a.number || a.id,
-                                    grossAmount: Number(a.grossAmount || 0),
-                                    advanceAmortization: Number(a.advanceAmortization || 0),
-                                    retentionAmount: Number(a.retentionAmount || 0),
-                                    ivaAmount: Number(a.ivaAmount || 0),
-                                    netToBill: netEffective,
-                                    amount: netEffective,
-                                  });
+                                  try {
+                                    await updateProject(project.id, {
+                                      progressCertificates: updated as any,
+                                      billingItems: nextBillingItems,
+                                    });
+                                    notify('info', 'Factura y CXC generadas', `Factura ${val} causada en Cartera.`);
+                                    navigateWithContext('facturacion', 'view_billing', {
+                                      projectId: project.id,
+                                      invoiceNumber: val,
+                                    });
+                                  } catch (err: any) {
+                                    notify('urgent', 'Error al generar CXC', err?.message || 'No se pudo guardar en Firestore.');
+                                  }
                                 }}
                                 className="px-2 py-1 rounded-lg bg-[#00668F] text-white text-[10px] font-bold hover:bg-[#005070] cursor-pointer whitespace-nowrap"
                               >
