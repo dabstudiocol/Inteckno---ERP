@@ -552,12 +552,17 @@ export const BillingModule: React.FC<BillingModuleProps> = ({ initialView }) => 
                   <input
                     type="number"
                     min="0"
+                    step="0.01"
                     value={msAmountUSD || ''}
                     placeholder="0"
                     onChange={(e) => {
                       const v = Number(e.target.value) || 0;
+                      const cop = Math.round(v * currentTrm);
                       setMsAmountUSD(v);
-                      setMsAmountCOP(Math.round(v * currentTrm));
+                      setMsAmountCOP(cop);
+                      const selProj = projects.find((p) => p.id === msProjectId);
+                      const vig = Number(selProj?.contractAmount || (selProj as any)?.contractValueCOP || (selProj as any)?.budget || selProj?.budgetPV || 0);
+                      if (vig > 0) setMsPercentage(Math.min(100, Math.round((cop / vig) * 100)));
                     }}
                     className="w-full p-2.5 rounded-xl border border-slate-200 text-right font-mono"
                   />
@@ -570,7 +575,14 @@ export const BillingModule: React.FC<BillingModuleProps> = ({ initialView }) => 
                     required
                     value={msAmountCOP || ''}
                     placeholder="0"
-                    onChange={(e) => setMsAmountCOP(Number(e.target.value) || 0)}
+                    onChange={(e) => {
+                      const cop = Number(e.target.value) || 0;
+                      setMsAmountCOP(cop);
+                      setMsAmountUSD(currentTrm > 0 ? Math.round((cop / currentTrm) * 100) / 100 : 0);
+                      const selProj = projects.find((p) => p.id === msProjectId);
+                      const vig = Number(selProj?.contractAmount || (selProj as any)?.contractValueCOP || (selProj as any)?.budget || selProj?.budgetPV || 0);
+                      if (vig > 0) setMsPercentage(Math.min(100, Math.round((cop / vig) * 100)));
+                    }}
                     className="w-full p-2.5 rounded-xl border border-slate-200 text-right font-mono"
                   />
                 </div>
@@ -578,7 +590,25 @@ export const BillingModule: React.FC<BillingModuleProps> = ({ initialView }) => 
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">% Contrato</label>
-                  <input type="number" min="0" max="100" value={msPercentage || ''} placeholder="0" onChange={(e) => setMsPercentage(Number(e.target.value) || 0)} className="w-full p-2.5 rounded-xl border border-slate-200 text-right" />
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    value={msPercentage || ''}
+                    placeholder="0"
+                    onChange={(e) => {
+                      const pct = Math.min(100, Math.max(0, Number(e.target.value) || 0));
+                      setMsPercentage(pct);
+                      const selProj = projects.find((p) => p.id === msProjectId);
+                      const vig = Number(selProj?.contractAmount || (selProj as any)?.contractValueCOP || (selProj as any)?.budget || selProj?.budgetPV || 0);
+                      if (vig > 0) {
+                        const cop = Math.round((vig * pct) / 100);
+                        setMsAmountCOP(cop);
+                        setMsAmountUSD(currentTrm > 0 ? Math.round((cop / currentTrm) * 100) / 100 : 0);
+                      }
+                    }}
+                    className="w-full p-2.5 rounded-xl border border-slate-200 text-right"
+                  />
                 </div>
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Vencimiento</label>

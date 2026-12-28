@@ -216,6 +216,12 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
   const [chkMemoria, setChkMemoria] = useState<boolean>(false);
   const [chkDossier, setChkDossier] = useState<boolean>(false);
   const [actItemQtys, setActItemQtys] = useState<Record<string, number>>({});
+  const [glosaTargetActa, setGlosaTargetActa] = useState<any | null>(null);
+  const [glosaModalType, setGlosaModalType] = useState<'parcial' | 'total'>('parcial');
+  const [glosaModalAmount, setGlosaModalAmount] = useState<number>(0);
+  const [glosaModalNote, setGlosaModalNote] = useState<string>('');
+  const [glosaModalSupportUrl, setGlosaModalSupportUrl] = useState<string>('');
+  const [isUploadingGlosaPdf, setIsUploadingGlosaPdf] = useState<boolean>(false);
   const [expandedChapterCode, setExpandedChapterCode] = useState<string | null>(null);
 
   useEffect(() => {
@@ -784,13 +790,17 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                 </select>
               </div>
               <div className="flex flex-col gap-1">
-                <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-600">Referencia Contractual / Radicado</label>
-                <input
-                  type="text"
+                <CreatableSelect
+                  label="Referencia Contractual / Radicado"
                   value={actRef}
-                  placeholder="Ej. RAD-2026-014"
-                  onChange={(e) => setActRef(e.target.value)}
-                  className="px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                  onChange={(val) => setActRef(val)}
+                  options={((erp.milestones || []) as any[])
+                    .filter((m) => m.projectId === project.id || m.projectCode === project.code)
+                    .map((m) => ({
+                      id: m.title || m.id,
+                      name: `${m.title || 'Hito'} (${formatCOP(Number(m.amountCOP || 0))})`,
+                    }))}
+                  placeholder="Seleccionar hito o escribir radicado..."
                 />
               </div>
               <div className="flex flex-col gap-1">
@@ -1468,18 +1478,12 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={async () => {
-                                    const reason = window.prompt('Motivo de glosa / devolución:', a.glosaNote || '');
-                                    if (reason === null) return;
-                                    const amountStr = window.prompt('Monto glosado (COP, opcional, 0 si no aplica):', String(a.glosaAmount || 0));
-                                    const glosaAmount = amountStr !== null ? Math.max(0, Number(amountStr) || 0) : Number(a.glosaAmount || 0);
-                                    const updated = actas.map((item) =>
-                                      item.id === a.id
-                                        ? { ...item, status: 'borrador', glosaNote: reason.trim(), glosaAmount }
-                                        : item
-                                    );
-                                    await updateProject(project.id, { progressCertificates: updated as any });
-                                    notify('info', 'Acta glosada', `${a.number || 'Acta'} devuelta a borrador.`);
+                                  onClick={() => {
+                                    setGlosaTargetActa(a);
+                                    setGlosaModalType(Number(a.glosaAmount || 0) > 0 ? 'parcial' : 'total');
+                                    setGlosaModalAmount(Number(a.glosaAmount || 0));
+                                    setGlosaModalNote(a.glosaNote || '');
+                                    setGlosaModalSupportUrl(a.glosaSupportUrl || '');
                                   }}
                                   title="Glosar / Devolver a Borrador"
                                   className="px-2 py-1 rounded-lg bg-amber-600 text-white text-[10px] font-bold hover:bg-amber-700 cursor-pointer whitespace-nowrap"
@@ -1808,6 +1812,142 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
               message={`¿Deseas eliminar permanentemente el acta "${certToDelete?.number || certToDelete?.id || ''}"?`}
               requireConfirmWord={true}
             />
+
+            {/* Modal propio de Glosa / Devolución */}
+            {glosaTargetActa && (
+              <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
+                <div className="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-lg max-h-[90vh] overflow-hidden flex flex-col text-white shadow-2xl">
+                  <div className="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
+                    <h3 className="text-sm font-bold">
+                      Registrar Glosa / Devolución — {glosaTargetActa.number || glosaTargetActa.id}
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => setGlosaTargetActa(null)}
+                      className="text-slate-400 hover:text-white text-sm cursor-pointer"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                  <div className="p-5 space-y-4 overflow-y-auto flex-1 text-xs">
+                    <div>
+                      <label className="block font-bold text-slate-300 mb-1">Tipo de Objeción</label>
+                      <select
+                        value={glosaModalType}
+                        onChange={(e) => setGlosaModalType(e.target.value as 'parcial' | 'total')}
+                        className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white"
+                      >
+                        <option value="parcial">Glosa Parcial (descuenta valor objetado)</option>
+                        <option value="total">Devolución Total a Borrador</option>
+                      </select>
+                    </div>
+                    {glosaModalType === 'parcial' && (
+                      <div>
+                        <label className="block font-bold text-slate-300 mb-1">Valor Glosado (COP)</label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={glosaModalAmount || ''}
+                          placeholder="0"
+                          onChange={(e) => setGlosaModalAmount(Math.max(0, Number(e.target.value) || 0))}
+                          className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono"
+                        />
+                        <span className="block text-[11px] text-amber-400 mt-1">{formatCOP(glosaModalAmount)}</span>
+                      </div>
+                    )}
+                    <div>
+                      <label className="block font-bold text-slate-300 mb-1">Motivo / Observación de Interventoría *</label>
+                      <textarea
+                        rows={3}
+                        value={glosaModalNote}
+                        onChange={(e) => setGlosaModalNote(e.target.value)}
+                        placeholder="Describe el motivo de la glosa o los ítems objetados..."
+                        className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-bold text-slate-300 mb-1">Soporte de Glosa (opcional)</label>
+                      <div className="flex items-center gap-2">
+                        <label className="px-3 py-1.5 rounded-xl border border-slate-600 text-xs font-semibold text-slate-200 flex items-center gap-1.5 cursor-pointer hover:bg-slate-800">
+                          <Upload size={13} />
+                          <span>{isUploadingGlosaPdf ? 'Subiendo...' : glosaModalSupportUrl ? 'Soporte Adjuntado' : 'Adjuntar PDF / Imagen'}</span>
+                          <input
+                            type="file"
+                            accept="application/pdf,image/*"
+                            className="hidden"
+                            onChange={async (e) => {
+                              const file = e.target.files?.[0];
+                              if (!file) return;
+                              setIsUploadingGlosaPdf(true);
+                              try {
+                                const res = await uploadInventoryDocument(`documentos_erp/${project.id}`, file);
+                                setGlosaModalSupportUrl(res.urlArchivo);
+                                notify('info', 'Soporte cargado', 'Soporte de glosa adjuntado.');
+                              } catch (err: any) {
+                                notify('urgent', 'Error al subir soporte', err?.message || 'No se pudo subir el archivo.');
+                              } finally {
+                                setIsUploadingGlosaPdf(false);
+                              }
+                            }}
+                          />
+                        </label>
+                        {glosaModalSupportUrl && (
+                          <a href={glosaModalSupportUrl} target="_blank" rel="noopener noreferrer" className="text-sky-400 underline">
+                            Ver Soporte
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="px-5 py-3 border-t border-slate-800 flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setGlosaTargetActa(null)}
+                      className="px-4 py-2 rounded-xl border border-slate-700 text-xs font-semibold text-slate-300 hover:bg-slate-800 cursor-pointer"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!glosaModalNote.trim()) {
+                          notify('urgent', 'Motivo requerido', 'Ingresa el motivo de la glosa o devolución.');
+                          return;
+                        }
+                        const finalAmount = glosaModalType === 'parcial' ? glosaModalAmount : 0;
+                        const updated = actas.map((item: any) =>
+                          item.id === glosaTargetActa.id
+                            ? {
+                                ...item,
+                                status: 'borrador',
+                                glosaType: glosaModalType,
+                                glosaAmount: finalAmount,
+                                glosaNote: glosaModalNote.trim(),
+                                glosaSupportUrl: glosaModalSupportUrl || '',
+                                auditLog: [
+                                  ...(item.auditLog || []),
+                                  {
+                                    status: 'borrador',
+                                    user: currentUser?.name || 'Sistema',
+                                    at: new Date().toISOString(),
+                                    note: `Glosa (${glosaModalType}): ${glosaModalNote.trim()}`,
+                                  },
+                                ],
+                              }
+                            : item
+                        );
+                        await updateProject(project.id, { progressCertificates: updated as any });
+                        notify('info', 'Acta glosada', `${glosaTargetActa.number || 'Acta'} devuelta a borrador.`);
+                        setGlosaTargetActa(null);
+                      }}
+                      className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer"
+                    >
+                      Confirmar Glosa
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         );
       })()}
