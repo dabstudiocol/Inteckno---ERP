@@ -142,7 +142,7 @@ export const BillingModule: React.FC<BillingModuleProps> = ({ initialView }) => 
       } else if (navigationContext.action === 'view_acts') {
         setActiveTab('acts');
         clearNavigationContext();
-      } else if (navigationContext.action === 'view_cartera' || navigationContext.action === 'aging') {
+      } else if (navigationContext.action === 'view_cartera' || navigationContext.action === 'aging' || navigationContext.action === 'view_billing') {
         setActiveTab('cartera');
         clearNavigationContext();
       } else if (navigationContext.action === 'view_invoices' || navigationContext.action === 'view_milestones') {

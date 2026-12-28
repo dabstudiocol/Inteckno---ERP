@@ -1647,7 +1647,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                       billingItems: nextBillingItems,
                                     });
                                     notify('info', 'Factura y CXC generadas', `Factura ${val} causada en Cartera.`);
-                                    navigateWithContext('facturacion', 'view_billing', {
+                                    navigateWithContext('facturacion', 'view_cartera', {
                                       projectId: project.id,
                                       invoiceNumber: val,
                                     });
