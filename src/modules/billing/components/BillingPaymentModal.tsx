@@ -1,9 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { DollarSign } from 'lucide-react';
-import { doc, onSnapshot, setDoc } from 'firebase/firestore';
+import { doc, onSnapshot } from 'firebase/firestore';
 import type { BillingMilestone } from '../../../types';
 import { AttachmentPicker } from '../../../components/common/AttachmentPicker';
-import { CreatableSelect } from '../../../components/common/CreatableSelect';
 import { postJournalEntryToCloud } from '../services/accountingRepository';
 import { getFirebaseDb } from '../../../core/services/firebaseClient';
 import { COLECCIONES_V3 } from '../../../core/services/spanishSchemaV3';
@@ -51,16 +50,42 @@ export const BillingPaymentModal: React.FC<BillingPaymentModalProps> = ({
   const icaRate = Number((project as any)?.icaRatePerMil || 6.9);
   const taxProf = String((project as any)?.clientTaxProfile || 'Régimen Común');
   const rivaApplies = taxProf === 'Gran Contribuyente' || taxProf === 'Entidad Estatal';
+  const rfRate = taxProf === 'Autorretenedor' ? 0 : Number((project as any)?.reteFuentePct ?? 2);
+
+  const matchingActa = useMemo(
+    () =>
+      ((project as any)?.progressCertificates || []).find(
+        (a: any) => a.id === milestone.id || (milestone.invoiceNumber && a.dianInvoiceNumber === milestone.invoiceNumber)
+      ),
+    [project, milestone.id, milestone.invoiceNumber]
+  );
+
+  const getTaxBases = (grossWithIva: number) => {
+    if (matchingActa && Number(matchingActa.grossAmount || 0) > 0) {
+      const taxableBase =
+        matchingActa.taxRegime === 'aiu'
+          ? Math.round(Number(matchingActa.grossAmount || 0) * (Number(matchingActa.aiuU || 0) / 100))
+          : Number(matchingActa.grossAmount || 0);
+      const ivaBase = Number(matchingActa.ivaAmount || 0);
+      return { taxableBase, ivaBase };
+    }
+    const taxableBase = Math.round(grossWithIva / 1.19);
+    const ivaBase = Math.max(0, grossWithIva - taxableBase);
+    return { taxableBase, ivaBase };
+  };
+
+  const initialGross = initialAmountCOP || milestone.amountCOP || 0;
+  const initialBases = getTaxBases(initialGross);
 
   const [paymentRef, setPaymentRef] = useState('');
   const [paymentAmountCOP, setPaymentAmountCOP] = useState<number>(initialAmountCOP);
   const [paymentDate, setPaymentDate] = useState(new Date().toISOString().split('T')[0]);
   const [paymentBankAccount, setPaymentBankAccount] = useState('');
-  const [bankAccounts, setBankAccounts] = useState<string[]>([]);
+  const [bankAccounts, setBankAccounts] = useState<Array<{ value: string; label: string; puc?: string }>>([]);
   const [showWithholdings, setShowWithholdings] = useState(false);
-  const [reteFuente, setReteFuente] = useState<number>(() => Math.round((initialAmountCOP || milestone.amountCOP || 0) * 0.02));
-  const [reteIca, setReteIca] = useState<number>(() => Math.round((initialAmountCOP || milestone.amountCOP || 0) * (icaRate / 1000)));
-  const [reteIva, setReteIva] = useState<number>(0);
+  const [reteFuente, setReteFuente] = useState<number>(() => Math.round(initialBases.taxableBase * (rfRate / 100)));
+  const [reteIca, setReteIca] = useState<number>(() => Math.round(initialBases.taxableBase * (icaRate / 1000)));
+  const [reteIva, setReteIva] = useState<number>(() => (rivaApplies ? Math.round(initialBases.ivaBase * 0.15) : 0));
   const [notes, setNotes] = useState('');
   const [attachmentName, setAttachmentName] = useState('');
   const [attachmentDataUrl, setAttachmentDataUrl] = useState('');
@@ -74,8 +99,24 @@ export const BillingPaymentModal: React.FC<BillingPaymentModalProps> = ({
     const unsub = onSnapshot(doc(db, COLECCIONES_V3.configuracionErp, 'cuentas_bancarias'), (snap) => {
       if (snap.exists()) {
         const data = snap.data() as any;
-        const list = Array.isArray(data?.cuentas) ? data.cuentas.filter((c: any) => typeof c === 'string' && c.trim()) : [];
-        setBankAccounts(list);
+        const rawList = Array.isArray(data?.cuentas) ? data.cuentas : [];
+        const formatted = rawList
+          .filter((c: any) => {
+            if (typeof c === 'string') return Boolean(c.trim());
+            if (c && typeof c === 'object') {
+              const active = c.activa !== false && String(c.estado || 'Activa').toLowerCase() !== 'inactiva';
+              const currencyOk = !c.moneda || String(c.moneda).toUpperCase() === 'COP';
+              return active && currencyOk;
+            }
+            return false;
+          })
+          .map((c: any) => {
+            if (typeof c === 'string') return { value: c, label: c };
+            const mask = c.numeroCuenta ? ` ***${String(c.numeroCuenta).slice(-4)}` : '';
+            const label = `${c.banco || 'Banco'} - ${c.tipoCuenta || 'Cta.'}${mask} (${c.moneda || 'COP'})`;
+            return { value: label, label, puc: c.cuentaPuc };
+          });
+        setBankAccounts(formatted);
       }
     });
     return () => unsub();
@@ -83,9 +124,10 @@ export const BillingPaymentModal: React.FC<BillingPaymentModalProps> = ({
 
   const recalcSuggested = () => {
     const base = Number(paymentAmountCOP) || milestone.amountCOP || 0;
-    setReteFuente(Math.round(base * 0.02));
-    setReteIca(Math.round(base * (icaRate / 1000)));
-    setReteIva(rivaApplies ? Math.round(base * 0.19 * 0.15) : 0);
+    const { taxableBase, ivaBase } = getTaxBases(base);
+    setReteFuente(Math.round(taxableBase * (rfRate / 100)));
+    setReteIca(Math.round(taxableBase * (icaRate / 1000)));
+    setReteIva(rivaApplies ? Math.round(ivaBase * 0.15) : 0);
   };
 
   const gross = Number(paymentAmountCOP) || milestone.amountCOP || 0;
@@ -263,31 +305,23 @@ export const BillingPaymentModal: React.FC<BillingPaymentModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block font-bold text-slate-700 mb-1">Cuenta Bancaria *</label>
-              <CreatableSelect
+              <select
+                required
                 value={paymentBankAccount}
-                onChange={async (val) => {
-                  const cleanVal = String(val || '').trim();
-                  setPaymentBankAccount(cleanVal);
-                  if (cleanVal && !bankAccounts.some((b) => b.toLowerCase() === cleanVal.toLowerCase())) {
-                    const nextAccounts = [...bankAccounts, cleanVal];
-                    setBankAccounts(nextAccounts);
-                    try {
-                      const db = getFirebaseDb();
-                      if (db) {
-                        await setDoc(
-                          doc(db, COLECCIONES_V3.configuracionErp, 'cuentas_bancarias'),
-                          { cuentas: nextAccounts, updatedAt: new Date().toISOString() },
-                          { merge: true }
-                        );
-                      }
-                    } catch (err) {
-                      console.error('Error guardando cuenta bancaria:', err);
-                    }
-                  }
-                }}
-                options={bankAccounts.map((b) => ({ value: b, label: b }))}
-                placeholder="Seleccionar o crear cuenta..."
-              />
+                onChange={(e) => setPaymentBankAccount(e.target.value)}
+                className="w-full p-2.5 rounded-xl border border-slate-200 font-semibold text-slate-800 bg-white"
+              >
+                <option value="">
+                  {bankAccounts.length > 0
+                    ? 'Seleccionar cuenta bancaria...'
+                    : 'Sin cuentas activas en Tesorería'}
+                </option>
+                {bankAccounts.map((b) => (
+                  <option key={b.value} value={b.value}>
+                    {b.label}
+                  </option>
+                ))}
+              </select>
             </div>
             <div>
               <label className="block font-bold text-slate-700 mb-1">
@@ -341,7 +375,7 @@ export const BillingPaymentModal: React.FC<BillingPaymentModalProps> = ({
                 </div>
                 <div className="grid grid-cols-3 gap-2">
                   <div>
-                    <label className="block text-[10px] font-bold text-slate-600 mb-1">ReteFuente (2%)</label>
+                    <label className="block text-[10px] font-bold text-slate-600 mb-1">ReteFuente ({rfRate}%)</label>
                     <input
                       type="number"
                       min="0"
