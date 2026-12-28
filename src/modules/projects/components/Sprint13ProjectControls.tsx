@@ -179,6 +179,15 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
       notify('urgent', 'Valor requerido', 'Ingresa el Valor Bruto del Acta.');
       return;
     }
+    if (certPeriodStart && certPeriodEnd && certPeriodStart > certPeriodEnd) {
+      notify('urgent', 'Fechas inválidas', 'La fecha de inicio no puede ser posterior a la fecha de corte.');
+      return;
+    }
+    const totalDeductions = Number(certAmort || 0) + Number(certRet || 0) + Number(actStampDuty || 0);
+    if (totalDeductions > gross) {
+      notify('urgent', 'Descuentos excesivos', 'La suma de amortización, retegarantía y estampillas supera el Valor Bruto.');
+      return;
+    }
     const actas = project.progressCertificates || [];
     const contratoInicial = Number(project.contractAmount || (project as any).contractValueCOP || (project as any).budget || project.budgetPV || 0);
     const otrosiesAprobados = ((project as any).changeOrders || [])
@@ -213,7 +222,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
     }
     const now = new Date();
     const deadline = new Date(now.getTime() + 48 * 3600 * 1000).toISOString();
-    const nextNum = actas.length + 1;
+    const nextNum = Math.max(0, ...actas.map((a) => Number(String(a.number || '').replace(/\D+/g, '')) || 0)) + 1;
     const ivaCalculado =
       actTaxRegime === 'aiu'
         ? Math.round(gross * (Number(actUtilityPct || 0) / 100) * 0.19)
@@ -252,27 +261,31 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
         billingDeadline48h: deadline,
       })
     );
-    await updateProject(project.id, {
-      progressCertificates: [cert, ...actas],
-    });
-    setCertGross(0);
-    setCertAmort(0);
-    setCertRet(0);
-    setActStampDuty(0);
-    setActRef('');
-    setActProgressPct(0);
-    setActInterventor('');
-    setCertPdfUrl('');
-    setChkPila(false);
-    setChkPolizas(false);
-    setChkMemoria(false);
-    setChkDossier(false);
-    setActItemQtys({});
-    notify(
-      'info',
-      targetStatus === 'borrador' ? 'Borrador guardado' : 'Corte radicado (48h)',
-      `${cert.number} guardado. Neto a facturar: ${formatCOP(netToBill)}.`
-    );
+    try {
+      await updateProject(project.id, {
+        progressCertificates: [cert, ...actas],
+      });
+      setCertGross(0);
+      setCertAmort(0);
+      setCertRet(0);
+      setActStampDuty(0);
+      setActRef('');
+      setActProgressPct(0);
+      setActInterventor('');
+      setCertPdfUrl('');
+      setChkPila(false);
+      setChkPolizas(false);
+      setChkMemoria(false);
+      setChkDossier(false);
+      setActItemQtys({});
+      notify(
+        'info',
+        targetStatus === 'borrador' ? 'Borrador guardado' : 'Corte radicado (48h)',
+        `${cert.number} guardado. Neto a facturar: ${formatCOP(netToBill)}.`
+      );
+    } catch (err: any) {
+      notify('urgent', 'Error al guardar acta', err?.message || 'No se pudo guardar en Firestore.');
+    }
   };
 
   // 4. Subcontratistas
@@ -591,7 +604,9 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
           0,
           gross - Number(certAmort || 0) - Number(certRet || 0) - Number(actStampDuty || 0) + ivaCalculado
         );
-        const nextActaNumber = `Acta N° ${String(actas.length + 1).padStart(2, '0')}`;
+        const nextActaNumber = `Acta N° ${String(
+          Math.max(0, ...actas.map((a) => Number(String(a.number || '').replace(/\D+/g, '')) || 0)) + 1
+        ).padStart(2, '0')}`;
         const isProjectClosed = project.status === 'completed' || (project.status as string) === 'Cerrado';
         const workItems: any[] = (project as any).projectItems || (project as any).costMatrix || [];
         const hasWorkItems = workItems.length > 0;
@@ -956,10 +971,6 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                     return sum + Math.round(Number(nextQtys[wKey] || 0) * wPrice);
                                   }, 0);
                                   setCertGross(nuevoGross);
-                                  if (actType !== 'anticipo') {
-                                    setCertAmort(Math.min(anticipoPorAmortizar, Math.round((nuevoGross * advPct) / 100)));
-                                    setCertRet(Math.round((nuevoGross * retPct) / 100));
-                                  }
                                   if (valorVigente > 0) {
                                     setActProgressPct(Math.round((nuevoGross / valorVigente) * 100));
                                   }
