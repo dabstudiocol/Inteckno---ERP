@@ -127,6 +127,7 @@ export const BillingPaymentModal: React.FC<BillingPaymentModalProps> = ({
     setReteFuente(Math.round(taxableBase * (rfRate / 100)));
     setReteIca(Math.round(taxableBase * (icaRate / 1000)));
     setReteIva(rivaApplies ? Math.round(ivaBase * 0.15) : 0);
+    notify('info', 'Retenciones sugeridas aplicadas', 'Se recalcularon las retenciones sobre la base gravable actual.');
   };
 
   const gross = Number(paymentAmountCOP) || milestone.amountCOP || 0;
@@ -328,7 +329,7 @@ export const BillingPaymentModal: React.FC<BillingPaymentModalProps> = ({
                     onClose();
                     navigateWithContext?.('facturacion', 'treasury_banks', {});
                   }}
-                  className="text-xs text-sky-400 hover:text-sky-300 mt-1 inline-flex items-center gap-1 cursor-pointer"
+                  className="text-xs text-sky-400 hover:text-sky-300 mt-1 inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
                 >
                   Configurar cuentas en Tesorería →
                 </button>

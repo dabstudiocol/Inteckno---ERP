@@ -154,6 +154,9 @@ export const BillingModule: React.FC<BillingModuleProps> = ({ initialView }) => 
         setActiveTab('payables');
         setTargetPoId(navigationContext?.data?.poId || null);
         clearNavigationContext();
+      } else if (navigationContext.action === 'treasury_banks') {
+        setActiveTab('cartera');
+        clearNavigationContext();
       }
     }
   }, [navigationContext, clearNavigationContext]);
