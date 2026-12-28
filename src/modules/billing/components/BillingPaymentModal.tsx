@@ -42,7 +42,7 @@ export const BillingPaymentModal: React.FC<BillingPaymentModalProps> = ({
   onConfirmPayment,
   notify,
 }) => {
-  const { projects } = useErp();
+  const { projects, navigateWithContext } = useErp();
   const project = useMemo(
     () => (projects || []).find((p: any) => p.id === milestone.projectId || p.code === milestone.projectCode),
     [projects, milestone.projectId, milestone.projectCode]
@@ -82,7 +82,6 @@ export const BillingPaymentModal: React.FC<BillingPaymentModalProps> = ({
   const [paymentDate, setPaymentDate] = useState(new Date().toISOString().split('T')[0]);
   const [paymentBankAccount, setPaymentBankAccount] = useState('');
   const [bankAccounts, setBankAccounts] = useState<Array<{ value: string; label: string; puc?: string }>>([]);
-  const [showWithholdings, setShowWithholdings] = useState(false);
   const [reteFuente, setReteFuente] = useState<number>(() => Math.round(initialBases.taxableBase * (rfRate / 100)));
   const [reteIca, setReteIca] = useState<number>(() => Math.round(initialBases.taxableBase * (icaRate / 1000)));
   const [reteIva, setReteIva] = useState<number>(() => (rivaApplies ? Math.round(initialBases.ivaBase * 0.15) : 0));
@@ -322,6 +321,18 @@ export const BillingPaymentModal: React.FC<BillingPaymentModalProps> = ({
                   </option>
                 ))}
               </select>
+              {bankAccounts.length === 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    navigateWithContext?.('facturacion', 'treasury_banks', {});
+                  }}
+                  className="text-xs text-sky-400 hover:text-sky-300 mt-1 inline-flex items-center gap-1 cursor-pointer"
+                >
+                  Configurar cuentas en Tesorería →
+                </button>
+              )}
             </div>
             <div>
               <label className="block font-bold text-slate-700 mb-1">
@@ -354,64 +365,68 @@ export const BillingPaymentModal: React.FC<BillingPaymentModalProps> = ({
           </div>
 
           <div className="border border-slate-200 rounded-xl overflow-hidden">
-            <button
-              type="button"
-              onClick={() => setShowWithholdings((p) => !p)}
-              className="w-full px-3 py-2 bg-slate-50 hover:bg-slate-100 text-left text-[11px] font-bold text-slate-700 flex justify-between items-center"
-            >
+            <div className="px-3 py-2 bg-slate-50 text-[11px] font-bold text-slate-700 flex justify-between items-center">
               <span>Retenciones Practicadas (ReteFuente, ReteICA, ReteIVA)</span>
-              <span>{showWithholdings ? '▲' : '▼'}</span>
-            </button>
-            {showWithholdings && (
-              <div className="p-3 bg-white border-t border-slate-100 space-y-2">
-                <div className="flex justify-end">
-                  <button
-                    type="button"
-                    onClick={recalcSuggested}
-                    className="text-[11px] font-semibold text-sky-600 hover:text-sky-700 underline cursor-pointer"
-                  >
-                    Recalcular sugeridas
-                  </button>
+              <button
+                type="button"
+                onClick={recalcSuggested}
+                className="text-[11px] font-semibold text-sky-600 hover:text-sky-700 underline cursor-pointer"
+              >
+                Recalcular sugeridas
+              </button>
+            </div>
+            <div className="p-3 bg-white border-t border-slate-100">
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-600 mb-1">
+                    ReteFuente ({rfRate}%)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={reteFuente || ''}
+                    placeholder="0"
+                    onChange={(e) => setReteFuente(Number(e.target.value) || 0)}
+                    className="w-full p-1.5 rounded-lg border border-slate-200 text-right font-mono"
+                  />
+                  <span className="text-[11px] text-slate-400 mt-0.5 block text-right">
+                    $ {Number(reteFuente || 0).toLocaleString('es-CO')}
+                  </span>
                 </div>
-                <div className="grid grid-cols-3 gap-2">
-                  <div>
-                    <label className="block text-[10px] font-bold text-slate-600 mb-1">ReteFuente ({rfRate}%)</label>
-                    <input
-                      type="number"
-                      min="0"
-                      value={reteFuente || ''}
-                      placeholder="0"
-                      onChange={(e) => setReteFuente(Number(e.target.value) || 0)}
-                      className="w-full p-1.5 rounded-lg border border-slate-200 text-right font-mono"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[10px] font-bold text-slate-600 mb-1">ReteICA ({icaRate}‰)</label>
-                    <input
-                      type="number"
-                      min="0"
-                      value={reteIca || ''}
-                      placeholder="0"
-                      onChange={(e) => setReteIca(Number(e.target.value) || 0)}
-                      className="w-full p-1.5 rounded-lg border border-slate-200 text-right font-mono"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[10px] font-bold text-slate-600 mb-1">
-                      ReteIVA ({rivaApplies ? '15% IVA' : '0% si no aplica'})
-                    </label>
-                    <input
-                      type="number"
-                      min="0"
-                      value={reteIva || ''}
-                      placeholder="0"
-                      onChange={(e) => setReteIva(Number(e.target.value) || 0)}
-                      className="w-full p-1.5 rounded-lg border border-slate-200 text-right font-mono"
-                    />
-                  </div>
+                <div>
+                  <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-600 mb-1">
+                    ReteICA ({icaRate}‰)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={reteIca || ''}
+                    placeholder="0"
+                    onChange={(e) => setReteIca(Number(e.target.value) || 0)}
+                    className="w-full p-1.5 rounded-lg border border-slate-200 text-right font-mono"
+                  />
+                  <span className="text-[11px] text-slate-400 mt-0.5 block text-right">
+                    $ {Number(reteIca || 0).toLocaleString('es-CO')}
+                  </span>
+                </div>
+                <div>
+                  <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-600 mb-1">
+                    ReteIVA ({rivaApplies ? '15%' : '0%'})
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={reteIva || ''}
+                    placeholder="0"
+                    onChange={(e) => setReteIva(Number(e.target.value) || 0)}
+                    className="w-full p-1.5 rounded-lg border border-slate-200 text-right font-mono"
+                  />
+                  <span className="text-[11px] text-slate-400 mt-0.5 block text-right">
+                    $ {Number(reteIva || 0).toLocaleString('es-CO')}
+                  </span>
                 </div>
               </div>
-            )}
+            </div>
             <div className="px-3 py-2 bg-emerald-50/70 border-t border-slate-200 flex justify-between items-center">
               <span className="font-bold text-emerald-900">Neto Consignado:</span>
               <span className="font-mono font-black text-emerald-700">
@@ -423,7 +438,6 @@ export const BillingPaymentModal: React.FC<BillingPaymentModalProps> = ({
           <div>
             <div className="flex items-center justify-between mb-1">
               <label className="font-bold text-slate-700">Monto Bruto Aplicado (COP) *</label>
-              <span className="text-[11px] font-bold text-emerald-700">$ {Number(paymentAmountCOP || 0).toLocaleString('es-CO')} COP</span>
             </div>
             <input
               type="number"
@@ -435,6 +449,9 @@ export const BillingPaymentModal: React.FC<BillingPaymentModalProps> = ({
               placeholder="0"
               className="w-full p-2.5 rounded-xl border border-slate-200 font-bold text-slate-800 text-right"
             />
+            <span className="text-[11px] text-slate-400 mt-0.5 block text-right">
+              $ {Number(paymentAmountCOP || 0).toLocaleString('es-CO')}
+            </span>
           </div>
 
           <div>
