@@ -54,26 +54,31 @@ export const ProjectDynamicForm: React.FC<ProjectDynamicFormProps> = ({
 
   const [name, setName] = useState(initialData?.name || '');
 
-  // 2. Clientes conectados con catálogo real de Inteckno + Terceros/CRM
+  // 2. Clientes conectados exclusivamente con Terceros reales de Firestore (partners)
   const knownClients = useMemo(() => {
-    const map = new Map<string, { name: string; taxId?: string; city?: string }>();
-    INTECKNO_CLIENTES_REALES.forEach(c => {
-      const city = `${c.city}, ${c.country}`;
-      map.set(c.name.trim().toLowerCase(), { name: c.name.trim(), city });
-      map.set(c.shortName.trim().toLowerCase(), { name: c.shortName.trim(), city });
-    });
-    partners.forEach(p => {
-      if (p.name && (p.type === 'customer' || p.type === 'both' || !p.type)) {
-        map.set(p.name.trim().toLowerCase(), { name: p.name.trim(), taxId: p.taxId, city: p.city });
-      }
-    });
-    opportunities.forEach(opp => {
-      if (opp.clientName && !map.has(opp.clientName.trim().toLowerCase())) {
-        map.set(opp.clientName.trim().toLowerCase(), { name: opp.clientName.trim() });
+    const map = new Map<string, { id?: string; name: string; taxId?: string; city?: string }>();
+    partners.forEach((p: any) => {
+      const isSupplierOnly = (p.type === 'supplier' || p.type === 'proveedor') && !p.isClient;
+      const isClient =
+        p.type === 'client' ||
+        p.type === 'cliente' ||
+        p.type === 'customer' ||
+        p.type === 'both' ||
+        p.isClient ||
+        p.role === 'client' ||
+        !p.type;
+      const displayName = (p.name || p.razonSocial || '').trim();
+      if (displayName && isClient && !isSupplierOnly) {
+        map.set(displayName.toLowerCase(), {
+          id: p.id,
+          name: displayName,
+          taxId: p.nit || p.taxId || p.documentNumber || '',
+          city: p.city,
+        });
       }
     });
     return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
-  }, [partners, opportunities]);
+  }, [partners]);
 
   const [clientName, setClientName] = useState(initialData?.clientName || '');
   const [clientNit, setClientNit] = useState(() => {
