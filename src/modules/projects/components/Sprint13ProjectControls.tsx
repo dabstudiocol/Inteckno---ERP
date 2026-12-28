@@ -227,7 +227,9 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
   const [recaudoDate, setRecaudoDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
   const [recaudoBank, setRecaudoBank] = useState<string>('Bancolombia');
   const [recaudoReceived, setRecaudoReceived] = useState<number>(0);
-  const [recaudoRetentions, setRecaudoRetentions] = useState<number>(0);
+  const [recaudoRetefuente, setRecaudoRetefuente] = useState<number>(0);
+  const [recaudoReteica, setRecaudoReteica] = useState<number>(0);
+  const [recaudoReteiva, setRecaudoReteiva] = useState<number>(0);
   const [recaudoReference, setRecaudoReference] = useState<string>('');
   const [recaudoBankFees, setRecaudoBankFees] = useState<number>(0);
   const [auditModalAct, setAuditModalAct] = useState<any | null>(null);
@@ -1647,11 +1649,20 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                   onClick={() => {
                                     const prevPaid = (a.paymentHistory || []).reduce((s: number, p: any) => s + Number(p.grossApplied || 0), 0);
                                     const pend = Math.max(0, netEffective - prevPaid);
+                                    const g = Number(a.grossAmount || 0);
+                                    const iva = Number(a.ivaAmount || 0);
+                                    const icaRate = Number((project as any).icaRatePerMil || 6.9);
+                                    const taxProf = String((project as any).clientTaxProfile || 'Régimen Común');
+                                    const rf = Math.round(g * 0.02);
+                                    const rica = Math.round(g * (icaRate / 1000));
+                                    const riva = taxProf === 'Gran Contribuyente' || taxProf === 'Entidad Estatal' ? Math.round(iva * 0.15) : 0;
                                     setRecaudoTargetActa(a);
                                     setRecaudoDate(new Date().toISOString().slice(0, 10));
                                     setRecaudoBank('Bancolombia');
-                                    setRecaudoReceived(pend);
-                                    setRecaudoRetentions(0);
+                                    setRecaudoRetefuente(rf);
+                                    setRecaudoReteica(rica);
+                                    setRecaudoReteiva(riva);
+                                    setRecaudoReceived(Math.max(0, pend - rf - rica - riva));
                                     setRecaudoReference('');
                                     setRecaudoBankFees(0);
                                   }}
@@ -2240,7 +2251,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                         </select>
                       </div>
                     </div>
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                       <div>
                         <label className="block font-bold text-slate-300 mb-1">Valor Recibido en Bancos (COP)</label>
                         <input
@@ -2254,16 +2265,40 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                         <span className="block text-[11px] text-emerald-400 mt-1">{formatCOP(recaudoReceived)}</span>
                       </div>
                       <div>
-                        <label className="block font-bold text-slate-300 mb-1">Retenciones Practicadas (COP)</label>
+                        <label className="block font-bold text-slate-300 mb-1">ReteFuente (COP)</label>
                         <input
                           type="number"
                           min={0}
-                          value={recaudoRetentions || ''}
+                          value={recaudoRetefuente || ''}
                           placeholder="0"
-                          onChange={(e) => setRecaudoRetentions(Math.max(0, Number(e.target.value) || 0))}
+                          onChange={(e) => setRecaudoRetefuente(Math.max(0, Number(e.target.value) || 0))}
                           className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono"
                         />
-                        <span className="block text-[11px] text-amber-400 mt-1">{formatCOP(recaudoRetentions)}</span>
+                        <span className="block text-[11px] text-amber-400 mt-1">{formatCOP(recaudoRetefuente)}</span>
+                      </div>
+                      <div>
+                        <label className="block font-bold text-slate-300 mb-1">ReteICA (COP)</label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={recaudoReteica || ''}
+                          placeholder="0"
+                          onChange={(e) => setRecaudoReteica(Math.max(0, Number(e.target.value) || 0))}
+                          className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono"
+                        />
+                        <span className="block text-[11px] text-amber-400 mt-1">{formatCOP(recaudoReteica)}</span>
+                      </div>
+                      <div>
+                        <label className="block font-bold text-slate-300 mb-1">ReteIVA (COP)</label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={recaudoReteiva || ''}
+                          placeholder="0"
+                          onChange={(e) => setRecaudoReteiva(Math.max(0, Number(e.target.value) || 0))}
+                          className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono"
+                        />
+                        <span className="block text-[11px] text-amber-400 mt-1">{formatCOP(recaudoReteiva)}</span>
                       </div>
                     </div>
                     <div className="grid grid-cols-2 gap-3">
@@ -2294,11 +2329,12 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                       const expected = Math.max(0, Number(recaudoTargetActa.netToBill ?? recaudoTargetActa.netAmount ?? 0) - Number(recaudoTargetActa.glosaAmount || 0));
                       const prevPaid = (recaudoTargetActa.paymentHistory || []).reduce((s: number, p: any) => s + Number(p.grossApplied || 0), 0);
                       const pending = Math.max(0, expected - prevPaid);
-                      const grossApplied = recaudoReceived + recaudoRetentions + recaudoBankFees;
+                      const totalRet = recaudoRetefuente + recaudoReteica + recaudoReteiva;
+                      const grossApplied = recaudoReceived + totalRet + recaudoBankFees;
                       const diff = pending - grossApplied;
                       return (
                         <div className={`p-3 rounded-xl border text-[11px] font-semibold ${diff === 0 ? 'bg-emerald-950/40 border-emerald-700 text-emerald-300' : 'bg-amber-950/40 border-amber-700 text-amber-300'}`}>
-                          Saldo Pendiente: {formatCOP(pending)} · Aplicado (Bancos + Ret + Gastos): {formatCOP(grossApplied)} · Restante: {formatCOP(Math.max(0, diff))}
+                          Saldo Pendiente: {formatCOP(pending)} · Aplicado (Bancos + Ret: {formatCOP(totalRet)} + Gastos): {formatCOP(grossApplied)} · Restante: {formatCOP(Math.max(0, diff))}
                         </div>
                       );
                     })()}
@@ -2323,6 +2359,16 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                           return;
                         }
                         const nowIso = new Date().toISOString();
+                        const totalRetentions = recaudoRetefuente + recaudoReteica + recaudoReteiva;
+                        const grossApplied = recaudoReceived + totalRetentions + recaudoBankFees;
+                        if (totalRetentions + recaudoBankFees > grossApplied || recaudoReceived < 0) {
+                          notify(
+                            'urgent',
+                            'Deducciones excesivas',
+                            'Las retenciones y gastos bancarios no pueden superar el Monto Bruto Aplicado.'
+                          );
+                          return;
+                        }
                         const expected = Math.max(
                           0,
                           Number(recaudoTargetActa.netToBill ?? recaudoTargetActa.netAmount ?? 0) -
@@ -2332,19 +2378,34 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                           (acc: number, p: any) => acc + Number(p.grossApplied || 0),
                           0
                         );
-                        const grossApplied = recaudoReceived + recaudoRetentions + recaudoBankFees;
                         const totalPaidNow = previousPaid + grossApplied;
                         const isFullyPaid = totalPaidNow >= expected;
                         const nextStatus = isFullyPaid ? 'recaudada' : 'facturada';
+                        const receiptNumber = `RC-${String(Date.now()).slice(-4)}`;
 
                         const newPayment = {
+                          receiptNumber,
                           reference: recaudoReference.trim(),
                           date: recaudoDate,
                           bank: recaudoBank,
                           received: recaudoReceived,
-                          retentions: recaudoRetentions,
+                          retentions: totalRetentions,
+                          reteFuente: recaudoRetefuente,
+                          reteIca: recaudoReteica,
+                          reteIva: recaudoReteiva,
                           bankFees: recaudoBankFees,
                           grossApplied,
+                        };
+
+                        const taxCertificatesPending = {
+                          clientName: project.clientName || '',
+                          clientNit: (project as any).clientNit || '',
+                          invoiceNumber: recaudoTargetActa.dianInvoiceNumber || '',
+                          receiptNumber,
+                          reteFuente: recaudoRetefuente,
+                          reteIca: recaudoReteica,
+                          reteIva: recaudoReteiva,
+                          paidAt: recaudoDate,
                         };
 
                         const updated = actas.map((item: any) =>
@@ -2356,21 +2417,23 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                 paymentDate: recaudoDate,
                                 paymentBank: recaudoBank,
                                 receivedAmount: recaudoReceived,
-                                practicedRetentions: recaudoRetentions,
+                                practicedRetentions: totalRetentions,
                                 bankFees: recaudoBankFees,
+                                taxCertificatesPending,
                                 paymentHistory: [...(item.paymentHistory || []), newPayment],
                                 recaudoInfo: {
+                                  receiptNumber,
                                   bankAccount: recaudoBank,
                                   paidAt: recaudoDate,
                                   reference: recaudoReference.trim(),
                                   received: recaudoReceived,
-                                  retentions: recaudoRetentions,
+                                  retentions: totalRetentions,
                                   bankFees: recaudoBankFees,
                                 },
                                 recaudoAccountingEntry: {
                                   debit: [
                                     { account: '111005', name: `Bancos (${recaudoBank})`, amount: recaudoReceived },
-                                    { account: '135515/135518/135517', name: 'Retenciones Practicadas', amount: recaudoRetentions },
+                                    { account: '135515/135518/135517', name: 'Retenciones Practicadas', amount: totalRetentions },
                                     ...(recaudoBankFees > 0
                                       ? [{ account: '530505', name: 'Gastos Bancarios / Descuentos', amount: recaudoBankFees }]
                                       : []),
@@ -2385,7 +2448,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                     status: nextStatus,
                                     user: currentUser?.name || 'Sistema',
                                     at: nowIso,
-                                    note: `${isFullyPaid ? 'Recaudo total' : 'Abono parcial'} ${recaudoBank} (${recaudoReference.trim()}): ${formatCOP(recaudoReceived)} (+ Ret: ${formatCOP(recaudoRetentions)}, Gastos: ${formatCOP(recaudoBankFees)})`,
+                                    note: `${isFullyPaid ? 'Recaudo total' : 'Abono parcial'} ${receiptNumber} (${recaudoBank} • ${recaudoReference.trim()}): ${formatCOP(recaudoReceived)} (+ Ret: ${formatCOP(totalRetentions)}, Gastos: ${formatCOP(recaudoBankFees)})`,
                                   },
                                 ],
                               }
@@ -2444,6 +2507,38 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                         <div className="text-slate-200">
                           Recibido: <strong>{formatCOP(Number(auditModalAct.receivedAmount ?? auditModalAct.recaudoInfo?.received ?? 0))}</strong> · Retenciones: <strong>{formatCOP(Number(auditModalAct.practicedRetentions ?? auditModalAct.recaudoInfo?.retentions ?? 0))}</strong>
                         </div>
+                        {auditModalAct.recaudoInfo?.receiptNumber && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const rc = auditModalAct.recaudoInfo.receiptNumber;
+                              const w = window.open('', '_blank', 'width=800,height=650');
+                              if (!w) return;
+                              const rec = Number(auditModalAct.receivedAmount ?? auditModalAct.recaudoInfo?.received ?? 0);
+                              const ret = Number(auditModalAct.practicedRetentions ?? auditModalAct.recaudoInfo?.retentions ?? 0);
+                              const fees = Number(auditModalAct.bankFees ?? auditModalAct.recaudoInfo?.bankFees ?? 0);
+                              w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"/><title>Recibo de Caja ${rc}</title>
+                                <style>@page{size:letter;margin:0}body{font-family:Arial,sans-serif;padding:12mm;color:#0f172a;background:#fff;font-size:11px}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:left}th{background:#0B1E38;color:#fff}.r{text-align:right}</style>
+                                </head><body>
+                                <h2>RECIBO DE CAJA ${rc} — ${INTECKNO_COMPANY_INFO.legalName}</h2>
+                                <p><strong>NIT:</strong> ${INTECKNO_COMPANY_INFO.nit} | <strong>Proyecto:</strong> ${project.code} — ${project.name}</p>
+                                <p><strong>Cliente:</strong> ${project.clientName || '—'} | <strong>Factura DIAN:</strong> ${auditModalAct.dianInvoiceNumber || '—'} | <strong>Fecha Pago:</strong> ${auditModalAct.recaudoInfo.paidAt || '—'}</p>
+                                <table>
+                                  <tr><th>Cuenta PUC</th><th>Concepto</th><th class="r">Débito</th><th class="r">Crédito</th></tr>
+                                  <tr><td>111005</td><td>Bancos (${auditModalAct.recaudoInfo.bankAccount || '—'})</td><td class="r">${formatCOP(rec)}</td><td class="r">—</td></tr>
+                                  <tr><td>135515/135518/135517</td><td>Retenciones Practicadas</td><td class="r">${formatCOP(ret)}</td><td class="r">—</td></tr>
+                                  ${fees > 0 ? `<tr><td>530505</td><td>Gastos Bancarios / Descuentos</td><td class="r">${formatCOP(fees)}</td><td class="r">—</td></tr>` : ''}
+                                  <tr><td>130505</td><td>Clientes Nacionales</td><td class="r">—</td><td class="r">${formatCOP(rec + ret + fees)}</td></tr>
+                                </table>
+                                <script>window.onload=function(){setTimeout(function(){window.print();},200);};</script>
+                                </body></html>`);
+                              w.document.close();
+                            }}
+                            className="mt-2 px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-[11px] font-bold cursor-pointer"
+                          >
+                            Imprimir Recibo de Caja ({auditModalAct.recaudoInfo.receiptNumber})
+                          </button>
+                        )}
                       </div>
                     )}
                     {(!auditModalAct.auditLog || auditModalAct.auditLog.length === 0) ? (
