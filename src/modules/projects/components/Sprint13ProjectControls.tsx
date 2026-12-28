@@ -956,6 +956,10 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                     return sum + Math.round(Number(nextQtys[wKey] || 0) * wPrice);
                                   }, 0);
                                   setCertGross(nuevoGross);
+                                  if (actType !== 'anticipo') {
+                                    setCertAmort(Math.min(anticipoPorAmortizar, Math.round((nuevoGross * advPct) / 100)));
+                                    setCertRet(Math.round((nuevoGross * retPct) / 100));
+                                  }
                                   if (valorVigente > 0) {
                                     setActProgressPct(Math.round((nuevoGross / valorVigente) * 100));
                                   }
