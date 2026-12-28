@@ -52,33 +52,38 @@ export const ProjectDynamicForm: React.FC<ProjectDynamicFormProps> = ({
     setCostCenter(newCode);
   };
 
+  const { notify, clients = [] } = useErp() as any;
   const [name, setName] = useState(initialData?.name || '');
 
-  // 2. Clientes conectados exclusivamente con Terceros reales de Firestore (partners)
+  // 2. Clientes conectados exclusivamente con Terceros reales de Firestore (partners + clients)
   const knownClients = useMemo(() => {
     const map = new Map<string, { id?: string; name: string; taxId?: string; city?: string }>();
-    partners.forEach((p: any) => {
-      const isSupplierOnly = (p.type === 'supplier' || p.type === 'proveedor') && !p.isClient;
+    [...(partners || []), ...(clients || [])].forEach((p: any) => {
+      const rawType = String(p.type || p.tipo || p.role || p.rol || '').toLowerCase();
+      const isSupplierOnly = (rawType === 'supplier' || rawType === 'proveedor') && !p.isClient && !p.esCliente;
       const isClient =
-        p.type === 'client' ||
-        p.type === 'cliente' ||
-        p.type === 'customer' ||
-        p.type === 'both' ||
-        p.isClient ||
-        p.role === 'client' ||
-        !p.type;
-      const displayName = (p.name || p.razonSocial || '').trim();
-      if (displayName && isClient && !isSupplierOnly) {
+        !isSupplierOnly &&
+        (rawType === 'client' ||
+          rawType === 'cliente' ||
+          rawType === 'customer' ||
+          rawType === 'both' ||
+          rawType === 'ambos' ||
+          Boolean(p.isClient || p.esCliente) ||
+          !rawType);
+      const displayName = String(p.name || p.razonSocial || p.nombre || p.companyName || '').trim();
+      const taxId = String(p.nit || p.taxId || p.documentNumber || p.documento || '').trim();
+      const city = String(p.city || p.ciudad || p.location || '').trim();
+      if (displayName && isClient) {
         map.set(displayName.toLowerCase(), {
           id: p.id,
           name: displayName,
-          taxId: p.nit || p.taxId || p.documentNumber || '',
-          city: p.city,
+          taxId,
+          city,
         });
       }
     });
     return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
-  }, [partners]);
+  }, [partners, clients]);
 
   const [clientName, setClientName] = useState(initialData?.clientName || '');
   const [clientNit, setClientNit] = useState(() => {
@@ -236,7 +241,6 @@ export const ProjectDynamicForm: React.FC<ProjectDynamicFormProps> = ({
     }
   };
 
-  const { notify } = useErp();
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
