@@ -39,7 +39,9 @@ const DEFAULT_CLOSURE_ITEMS = [
 ];
 
 export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
-  const { updateProject, purchaseOrders, currentUser, notify, navigateWithContext } = useErp();
+  const erp = useErp() as any;
+  const { updateProject, purchaseOrders, currentUser, notify, navigateWithContext } = erp;
+  const sstInspections = erp.sstInspections || [];
   const [subTab, setSubTab] = useState<'3way' | 'bitacora' | 'actas' | 'subcontratistas' | 'wbs_cierre'>('3way');
 
   // 1. Control Presupuestal en 3 Vías
@@ -182,6 +184,21 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
     }
     if (!chkPila || !chkPolizas || !chkMemoria || !chkDossier) {
       notify('urgent', 'Soportes incompletos', 'Confirma los 4 soportes obligatorios antes de radicar.');
+      return;
+    }
+    const hasOpenCriticalNc = (sstInspections || []).some(
+      (n: any) =>
+        (n.projectId === project.id || n.projectCode === project.code) &&
+        (n.severity === 'critica' || n.severity === 'critical') &&
+        n.status !== 'cerrada' &&
+        n.status !== 'closed'
+    );
+    if (hasOpenCriticalNc) {
+      notify(
+        'urgent',
+        'Bloqueo por No Conformidad Crítica',
+        'Cierra la NC/CAPA crítica abierta antes de radicar el acta.'
+      );
       return;
     }
     const now = new Date();
@@ -635,7 +652,18 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                   max={100}
                   value={actProgressPct || ''}
                   placeholder="0"
-                  onChange={(e) => setActProgressPct(Math.min(100, Math.max(0, Number(e.target.value) || 0)))}
+                  onChange={(e) => {
+                    const pct = Math.min(100, Math.max(0, Number(e.target.value) || 0));
+                    setActProgressPct(pct);
+                    if (valorContrato > 0 && pct > 0) {
+                      const suggestedGross = Math.round((valorContrato * pct) / 100);
+                      setCertGross(suggestedGross);
+                      if (actType !== 'anticipo') {
+                        setCertAmort(Math.min(anticipoPorAmortizar, Math.round((suggestedGross * advPct) / 100)));
+                        setCertRet(Math.round((suggestedGross * retPct) / 100));
+                      }
+                    }
+                  }}
                   className="px-3 py-2 rounded-xl border border-slate-200 text-xs"
                 />
               </div>
@@ -801,13 +829,18 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
 
             {/* Desglose en tiempo real + Adjunto + Botón Radicar */}
             <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-900 text-white rounded-xl px-4 py-3">
-              <div className="flex flex-wrap items-center gap-3 text-xs">
-                <span>Bruto: <strong>{formatCOP(gross)}</strong></span>
-                <span className="text-slate-300">(-) Amortización: {formatCOP(Number(certAmort || 0))}</span>
-                <span className="text-slate-300">(-) Retegarantía: {formatCOP(Number(certRet || 0))}</span>
-                <span className="text-slate-300">(-) Estampillas: {formatCOP(Number(actStampDuty || 0))}</span>
-                <span className="text-sky-300">(+) IVA: {formatCOP(ivaCalculado)}</span>
-                <span className="text-emerald-400 font-bold text-sm">(=) Neto a Facturar: {formatCOP(netToBill)}</span>
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-3 text-xs">
+                  <span>Bruto: <strong>{formatCOP(gross)}</strong></span>
+                  <span className="text-slate-300">(-) Amortización: {formatCOP(Number(certAmort || 0))}</span>
+                  <span className="text-slate-300">(-) Retegarantía: {formatCOP(Number(certRet || 0))}</span>
+                  <span className="text-slate-300">(-) Estampillas: {formatCOP(Number(actStampDuty || 0))}</span>
+                  <span className="text-sky-300">(+) IVA: {formatCOP(ivaCalculado)}</span>
+                  <span className="text-emerald-400 font-bold text-sm">(=) Neto a Facturar: {formatCOP(netToBill)}</span>
+                </div>
+                <div className="text-[11px] text-slate-400">
+                  Retenciones est. Tesorería: Retefuente (2%): {formatCOP(Math.round(gross * 0.02))} · ReteICA (0.69%): {formatCOP(Math.round(gross * 0.0069))} · ReteIVA (15% IVA): {formatCOP(Math.round(ivaCalculado * 0.15))}
+                </div>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <label className="px-3 py-1.5 rounded-xl border border-slate-600 text-xs font-semibold text-slate-200 flex items-center gap-1.5 cursor-pointer hover:bg-slate-800">
@@ -843,7 +876,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                   onClick={handleAddCertificate}
                   className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer"
                 >
-                  <Plus size={14} /> + Radicar Corte (48h)
+                  <Plus size={14} /> Radicar Corte (48h)
                 </button>
               </div>
             </div>
@@ -954,14 +987,68 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                           </select>
                         </td>
                         <td className="px-3 py-2 text-right">
-                          <button
-                            type="button"
-                            onClick={() => setCertToDelete(a)}
-                            title="Eliminar Acta"
-                            className="p-1 rounded-lg text-rose-600 hover:bg-rose-50 cursor-pointer"
-                          >
-                            <Trash2 size={13} />
-                          </button>
+                          <div className="inline-flex items-center gap-1 justify-end">
+                            {a.status === 'radicada' && (
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  if (!a.pdfUrl) {
+                                    notify('urgent', 'Soporte requerido', 'Adjunta el PDF firmado antes de aprobar.');
+                                    return;
+                                  }
+                                  const updated = actas.map((item) =>
+                                    item.id === a.id ? { ...item, status: 'aprobada' } : item
+                                  );
+                                  await updateProject(project.id, { progressCertificates: updated as any });
+                                  notify('info', 'Acta aprobada', `${a.number || 'Acta'} aprobada por el cliente.`);
+                                }}
+                                className="px-2 py-1 rounded-lg bg-emerald-600 text-white text-[10px] font-bold hover:bg-emerald-700 cursor-pointer whitespace-nowrap"
+                              >
+                                Aprobar por Cliente
+                              </button>
+                            )}
+                            {a.status === 'aprobada' && (
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const updated = actas.map((item) =>
+                                    item.id === a.id ? { ...item, status: 'facturada' } : item
+                                  );
+                                  await updateProject(project.id, { progressCertificates: updated as any });
+                                  navigateWithContext('contabilidad', 'create_milestone', {
+                                    projectId: project.id,
+                                    amount: Number(a.netToBill ?? a.netAmount ?? 0),
+                                  });
+                                }}
+                                className="px-2 py-1 rounded-lg bg-[#00668F] text-white text-[10px] font-bold hover:bg-[#005070] cursor-pointer whitespace-nowrap"
+                              >
+                                Generar Factura / CXC
+                              </button>
+                            )}
+                            {a.status === 'facturada' && (
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const updated = actas.map((item) =>
+                                    item.id === a.id ? { ...item, status: 'recaudada' } : item
+                                  );
+                                  await updateProject(project.id, { progressCertificates: updated as any });
+                                  notify('info', 'Recaudo registrado', `${a.number || 'Acta'} marcada como recaudada.`);
+                                }}
+                                className="px-2 py-1 rounded-lg bg-indigo-600 text-white text-[10px] font-bold hover:bg-indigo-700 cursor-pointer whitespace-nowrap"
+                              >
+                                Registrar Recaudo
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => setCertToDelete(a)}
+                              title="Eliminar Acta"
+                              className="p-1 rounded-lg text-rose-600 hover:bg-rose-50 cursor-pointer"
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))
