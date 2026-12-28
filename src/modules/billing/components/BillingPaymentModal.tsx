@@ -1,8 +1,14 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { DollarSign } from 'lucide-react';
+import { doc, onSnapshot, setDoc } from 'firebase/firestore';
 import type { BillingMilestone } from '../../../types';
 import { AttachmentPicker } from '../../../components/common/AttachmentPicker';
+import { CreatableSelect } from '../../../components/common/CreatableSelect';
 import { postJournalEntryToCloud } from '../services/accountingRepository';
+import { getFirebaseDb } from '../../../core/services/firebaseClient';
+import { COLECCIONES_V3 } from '../../../core/services/spanishSchemaV3';
+import { uploadInventoryDocument } from '../../../core/services/bloqueB2Repositories';
+import { useErp } from '../../../core/storage/erpStore';
 
 interface BillingPaymentModalProps {
   milestone: BillingMilestone;
@@ -23,8 +29,9 @@ interface BillingPaymentModalProps {
       notes?: string;
       attachmentName?: string;
       attachmentDataUrl?: string;
+      supportUrl?: string;
     }
-  ) => void;
+  ) => void | Promise<void>;
   notify: (type: 'success' | 'urgent' | 'warning' | 'info', title: string, message: string) => void;
 }
 
@@ -36,18 +43,50 @@ export const BillingPaymentModal: React.FC<BillingPaymentModalProps> = ({
   onConfirmPayment,
   notify,
 }) => {
+  const { projects } = useErp();
+  const project = useMemo(
+    () => (projects || []).find((p: any) => p.id === milestone.projectId || p.code === milestone.projectCode),
+    [projects, milestone.projectId, milestone.projectCode]
+  );
+  const icaRate = Number((project as any)?.icaRatePerMil || 6.9);
+  const taxProf = String((project as any)?.clientTaxProfile || 'Régimen Común');
+  const rivaApplies = taxProf === 'Gran Contribuyente' || taxProf === 'Entidad Estatal';
+
   const [paymentRef, setPaymentRef] = useState('');
   const [paymentAmountCOP, setPaymentAmountCOP] = useState<number>(initialAmountCOP);
   const [paymentDate, setPaymentDate] = useState(new Date().toISOString().split('T')[0]);
-  const [paymentBankAccount, setPaymentBankAccount] = useState('Bancolombia Cta. Cte.');
+  const [paymentBankAccount, setPaymentBankAccount] = useState('');
+  const [bankAccounts, setBankAccounts] = useState<string[]>([]);
   const [showWithholdings, setShowWithholdings] = useState(false);
-  const [reteFuente, setReteFuente] = useState<number>(0);
-  const [reteIca, setReteIca] = useState<number>(0);
+  const [reteFuente, setReteFuente] = useState<number>(() => Math.round((initialAmountCOP || milestone.amountCOP || 0) * 0.02));
+  const [reteIca, setReteIca] = useState<number>(() => Math.round((initialAmountCOP || milestone.amountCOP || 0) * (icaRate / 1000)));
   const [reteIva, setReteIva] = useState<number>(0);
   const [notes, setNotes] = useState('');
   const [attachmentName, setAttachmentName] = useState('');
   const [attachmentDataUrl, setAttachmentDataUrl] = useState('');
+  const [supportUrl, setSupportUrl] = useState('');
+  const [isUploadingSupport, setIsUploadingSupport] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    const db = getFirebaseDb();
+    if (!db) return;
+    const unsub = onSnapshot(doc(db, COLECCIONES_V3.configuracionErp, 'cuentas_bancarias'), (snap) => {
+      if (snap.exists()) {
+        const data = snap.data() as any;
+        const list = Array.isArray(data?.cuentas) ? data.cuentas.filter((c: any) => typeof c === 'string' && c.trim()) : [];
+        setBankAccounts(list);
+      }
+    });
+    return () => unsub();
+  }, []);
+
+  const recalcSuggested = () => {
+    const base = Number(paymentAmountCOP) || milestone.amountCOP || 0;
+    setReteFuente(Math.round(base * 0.02));
+    setReteIca(Math.round(base * (icaRate / 1000)));
+    setReteIva(rivaApplies ? Math.round(base * 0.19 * 0.15) : 0);
+  };
 
   const gross = Number(paymentAmountCOP) || milestone.amountCOP || 0;
   const retTotal = (reteFuente || 0) + (reteIca || 0) + (reteIva || 0);
@@ -56,6 +95,14 @@ export const BillingPaymentModal: React.FC<BillingPaymentModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSubmitting) return;
+    if (!paymentBankAccount.trim()) {
+      notify('urgent', 'Cuenta bancaria requerida', 'Selecciona o crea la cuenta bancaria destino.');
+      return;
+    }
+    if (retTotal > gross) {
+      notify('urgent', 'Deducciones excesivas', 'Las retenciones no pueden superar el Monto Bruto Aplicado.');
+      return;
+    }
     setIsSubmitting(true);
     try {
       const refNum = paymentRef.trim() || 'Transferencia Bancaria';
@@ -146,19 +193,23 @@ export const BillingPaymentModal: React.FC<BillingPaymentModalProps> = ({
         actorId
       );
 
-      onConfirmPayment(milestone.id, {
-        paidAt: paymentDate,
-        paymentReference: refNum,
-        paymentAmountCOP: gross,
-        bankAccount: paymentBankAccount,
-        reteFuenteCOP: reteFuente || 0,
-        reteIcaCOP: reteIca || 0,
-        reteIvaCOP: reteIva || 0,
-        netReceivedCOP: netReceived,
-        notes: notes.trim() || undefined,
-        attachmentName: attachmentName || undefined,
-        attachmentDataUrl: attachmentDataUrl || undefined,
-      });
+      const cleanPayload = JSON.parse(
+        JSON.stringify({
+          paidAt: paymentDate,
+          paymentReference: refNum,
+          paymentAmountCOP: gross,
+          bankAccount: paymentBankAccount,
+          reteFuenteCOP: reteFuente || 0,
+          reteIcaCOP: reteIca || 0,
+          reteIvaCOP: reteIva || 0,
+          netReceivedCOP: netReceived,
+          notes: notes.trim() || undefined,
+          attachmentName: attachmentName || undefined,
+          attachmentDataUrl: attachmentDataUrl || undefined,
+          supportUrl: supportUrl || undefined,
+        })
+      );
+      await onConfirmPayment(milestone.id, cleanPayload);
       onClose();
     } catch (err: any) {
       notify('urgent', 'Error Contable en Recaudo', err?.message || 'No se pudo contabilizar el recaudo.');
@@ -212,24 +263,57 @@ export const BillingPaymentModal: React.FC<BillingPaymentModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block font-bold text-slate-700 mb-1">Cuenta Bancaria *</label>
-              <select
+              <CreatableSelect
                 value={paymentBankAccount}
-                onChange={(e) => setPaymentBankAccount(e.target.value)}
-                className="w-full p-2.5 rounded-xl border border-slate-200 font-semibold text-slate-800"
-              >
-                <option value="Bancolombia Cta. Cte.">Bancolombia Cta. Cte.</option>
-                <option value="Davivienda Cta. Cte.">Davivienda Cta. Cte.</option>
-                <option value="Banco de Bogotá">Banco de Bogotá</option>
-                <option value="Caja General">Caja General</option>
-              </select>
+                onChange={async (val) => {
+                  const cleanVal = String(val || '').trim();
+                  setPaymentBankAccount(cleanVal);
+                  if (cleanVal && !bankAccounts.some((b) => b.toLowerCase() === cleanVal.toLowerCase())) {
+                    const nextAccounts = [...bankAccounts, cleanVal];
+                    setBankAccounts(nextAccounts);
+                    try {
+                      const db = getFirebaseDb();
+                      if (db) {
+                        await setDoc(
+                          doc(db, COLECCIONES_V3.configuracionErp, 'cuentas_bancarias'),
+                          { cuentas: nextAccounts, updatedAt: new Date().toISOString() },
+                          { merge: true }
+                        );
+                      }
+                    } catch (err) {
+                      console.error('Error guardando cuenta bancaria:', err);
+                    }
+                  }
+                }}
+                options={bankAccounts.map((b) => ({ value: b, label: b }))}
+                placeholder="Seleccionar o crear cuenta..."
+              />
             </div>
             <div>
-              <label className="block font-bold text-slate-700 mb-1">Soporte</label>
+              <label className="block font-bold text-slate-700 mb-1">
+                Soporte {isUploadingSupport ? '(Subiendo...)' : ''}
+              </label>
               <AttachmentPicker
                 fileName={attachmentName}
-                onSelect={(name, dataUrl) => {
+                onSelect={async (name, dataUrl) => {
                   setAttachmentName(name);
                   setAttachmentDataUrl(dataUrl);
+                  if (!dataUrl) {
+                    setSupportUrl('');
+                    return;
+                  }
+                  setIsUploadingSupport(true);
+                  try {
+                    const blob = await fetch(dataUrl).then((r) => r.blob());
+                    const file = new File([blob], name || 'soporte_recaudo', { type: blob.type || 'application/octet-stream' });
+                    const res = await uploadInventoryDocument(`documentos_erp/${milestone.projectId || 'general'}`, file);
+                    setSupportUrl(res.urlArchivo);
+                    notify('info', 'Soporte cargado', 'El comprobante se subió a Firebase Storage.');
+                  } catch (err: any) {
+                    notify('urgent', 'Error al subir soporte', err?.message || 'No se pudo subir el soporte a Storage.');
+                  } finally {
+                    setIsUploadingSupport(false);
+                  }
                 }}
               />
             </div>
@@ -245,39 +329,52 @@ export const BillingPaymentModal: React.FC<BillingPaymentModalProps> = ({
               <span>{showWithholdings ? '▲' : '▼'}</span>
             </button>
             {showWithholdings && (
-              <div className="p-3 grid grid-cols-3 gap-2 bg-white border-t border-slate-100">
-                <div>
-                  <label className="block text-[10px] font-bold text-slate-600 mb-1">ReteFuente</label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={reteFuente || ''}
-                    placeholder="0"
-                    onChange={(e) => setReteFuente(Number(e.target.value) || 0)}
-                    className="w-full p-1.5 rounded-lg border border-slate-200 text-right font-mono"
-                  />
+              <div className="p-3 bg-white border-t border-slate-100 space-y-2">
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={recalcSuggested}
+                    className="text-[11px] font-semibold text-sky-600 hover:text-sky-700 underline cursor-pointer"
+                  >
+                    Recalcular sugeridas
+                  </button>
                 </div>
-                <div>
-                  <label className="block text-[10px] font-bold text-slate-600 mb-1">ReteICA</label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={reteIca || ''}
-                    placeholder="0"
-                    onChange={(e) => setReteIca(Number(e.target.value) || 0)}
-                    className="w-full p-1.5 rounded-lg border border-slate-200 text-right font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-bold text-slate-600 mb-1">ReteIVA</label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={reteIva || ''}
-                    placeholder="0"
-                    onChange={(e) => setReteIva(Number(e.target.value) || 0)}
-                    className="w-full p-1.5 rounded-lg border border-slate-200 text-right font-mono"
-                  />
+                <div className="grid grid-cols-3 gap-2">
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-600 mb-1">ReteFuente (2%)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={reteFuente || ''}
+                      placeholder="0"
+                      onChange={(e) => setReteFuente(Number(e.target.value) || 0)}
+                      className="w-full p-1.5 rounded-lg border border-slate-200 text-right font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-600 mb-1">ReteICA ({icaRate}‰)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={reteIca || ''}
+                      placeholder="0"
+                      onChange={(e) => setReteIca(Number(e.target.value) || 0)}
+                      className="w-full p-1.5 rounded-lg border border-slate-200 text-right font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-600 mb-1">
+                      ReteIVA ({rivaApplies ? '15% IVA' : '0% si no aplica'})
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={reteIva || ''}
+                      placeholder="0"
+                      onChange={(e) => setReteIva(Number(e.target.value) || 0)}
+                      className="w-full p-1.5 rounded-lg border border-slate-200 text-right font-mono"
+                    />
+                  </div>
                 </div>
               </div>
             )}
