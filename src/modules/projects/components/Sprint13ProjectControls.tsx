@@ -711,16 +711,44 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                   label="Interventor / Aprobador"
                   value={actInterventor}
                   onChange={(val) => setActInterventor(val)}
-                  options={[
-                    ...employees.map((emp: any) => ({
-                      id: emp.name || emp.nombre || emp.email,
-                      name: `${emp.name || emp.nombre || emp.email}${emp.position || emp.cargo ? ` (${emp.position || emp.cargo})` : ''}`,
-                    })),
-                    ...partners.map((p: any) => ({
-                      id: p.name,
-                      name: `${p.name}${p.nit ? ` — NIT ${p.nit}` : ''}`,
-                    })),
-                  ]}
+                  options={(() => {
+                    const map = new Map<string, { id: string; name: string }>();
+                    const addOpt = (id: string, name: string) => {
+                      const norm = id.trim().toLowerCase();
+                      if (norm && !map.has(norm)) map.set(norm, { id: id.trim(), name: name.trim() });
+                    };
+                    // 1. Cliente del proyecto o clientes (excluyendo proveedores)
+                    partners
+                      .filter((p: any) => {
+                        const isProjClient =
+                          (project.clientId && p.id === project.clientId) ||
+                          ((project as any).terceroId && p.id === (project as any).terceroId);
+                        const isClientType =
+                          (p.type === 'client' || p.type === 'cliente' || p.isClient) &&
+                          p.type !== 'supplier' &&
+                          p.type !== 'proveedor';
+                        return isProjClient || isClientType;
+                      })
+                      .forEach((p: any) => {
+                        const contact = p.contactName || p.contacto;
+                        const label = contact ? `${contact} — ${p.name}` : p.name;
+                        addOpt(label, label);
+                      });
+                    // 2. Colaboradores con rol de dirección/aprobación
+                    employees
+                      .filter((emp: any) => {
+                        const role = String(emp.position || emp.cargo || '').toLowerCase();
+                        const isApprover = /(director|gerente|l[ií]der|coordinador|ingeniero|administrador)/.test(role);
+                        const isPureTech = /t[eé]cnico/.test(role) && !/l[ií]der/.test(role);
+                        return isApprover && !isPureTech;
+                      })
+                      .forEach((emp: any) => {
+                        const empName = emp.name || emp.nombre || emp.email || '';
+                        const cargo = emp.position || emp.cargo;
+                        addOpt(empName, cargo ? `${empName} (${cargo})` : empName);
+                      });
+                    return Array.from(map.values());
+                  })()}
                   placeholder="Seleccionar o escribir interventor..."
                 />
               </div>
