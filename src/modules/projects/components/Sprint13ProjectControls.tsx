@@ -1212,21 +1212,35 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
 
             {/* Tabla histórica de Actas de Corte */}
             <div className="overflow-x-auto rounded-xl border border-slate-200">
-              <table className="w-full table-fixed text-xs text-left">
+              <table className="w-full table-fixed text-[11px] text-left">
+                <colgroup>
+                  <col style={{ width: '8%' }} />
+                  <col style={{ width: '8%' }} />
+                  <col style={{ width: '7%' }} />
+                  <col style={{ width: '7%' }} />
+                  <col style={{ width: '7%' }} />
+                  <col style={{ width: '8%' }} />
+                  <col style={{ width: '8%' }} />
+                  <col style={{ width: '11%' }} />
+                  <col style={{ width: '8%' }} />
+                  <col style={{ width: '5%' }} />
+                  <col style={{ width: '7%' }} />
+                  <col style={{ width: '16%' }} />
+                </colgroup>
                 <thead className="bg-[#0B1E38] text-white text-[10px] uppercase">
                   <tr>
-                    <th className="px-2 py-2 w-[8%]">N° / Tipo</th>
-                    <th className="px-2 py-2 w-[10%]">Periodo</th>
-                    <th className="px-2 py-2 w-[8%]">Bruto</th>
-                    <th className="px-2 py-2 w-[8%]">Amort.</th>
-                    <th className="px-2 py-2 w-[8%]">Reteg.</th>
-                    <th className="px-2 py-2 w-[9%]">IVA / Est.</th>
-                    <th className="px-2 py-2 w-[9%]">Neto</th>
-                    <th className="px-2 py-2 w-[12%]">Interventor / Glosa</th>
-                    <th className="px-2 py-2 w-[9%]">Factura DIAN</th>
-                    <th className="px-2 py-2 w-[6%]">Soporte</th>
-                    <th className="px-2 py-2 w-[9%]">Estado</th>
-                    <th className="px-2 py-2 w-[12%] text-right">Acción</th>
+                    <th className="px-2 py-2">N° / Tipo</th>
+                    <th className="px-2 py-2">Periodo</th>
+                    <th className="px-2 py-2 text-right">Bruto</th>
+                    <th className="px-2 py-2 text-right">Amort.</th>
+                    <th className="px-2 py-2 text-right">Reteg.</th>
+                    <th className="px-2 py-2 text-right">IVA / Est.</th>
+                    <th className="px-2 py-2 text-right">Neto</th>
+                    <th className="px-2 py-2">Interventor / Glosa</th>
+                    <th className="px-2 py-2">Factura DIAN</th>
+                    <th className="px-2 py-2">Soporte</th>
+                    <th className="px-2 py-2">Estado</th>
+                    <th className="px-2 py-2 text-right">Acción</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -1246,17 +1260,18 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                           <div className="font-bold text-slate-800 truncate">{a.number || a.id}</div>
                           <div className="text-[10px] text-slate-500 uppercase truncate">{a.actType || 'parcial'}</div>
                         </td>
-                        <td className="px-2 py-2 font-mono text-[10px] text-slate-700 truncate">
-                          {a.periodStart || a.startDate || '—'} → {a.periodEnd || a.endDate || '—'}
+                        <td className="px-2 py-2 font-mono text-[10px] text-slate-700 leading-tight">
+                          <div>{a.periodStart || a.startDate || '—'}</div>
+                          <div className="text-[10px] text-slate-400">→ {a.periodEnd || a.endDate || '—'}</div>
                         </td>
-                        <td className="px-2 py-2 font-semibold truncate">{formatCOP(Number(a.grossAmount || 0))}</td>
-                        <td className="px-2 py-2 text-slate-600 truncate">{formatCOP(Number(a.advanceAmortization || 0))}</td>
-                        <td className="px-2 py-2 text-slate-600 truncate">{formatCOP(Number(a.retentionAmount || 0))}</td>
-                        <td className="px-2 py-2 text-[10px] truncate">
+                        <td className="px-2 py-2 font-semibold text-right truncate">{formatCOP(Number(a.grossAmount || 0))}</td>
+                        <td className="px-2 py-2 text-slate-600 text-right truncate">{formatCOP(Number(a.advanceAmortization || 0))}</td>
+                        <td className="px-2 py-2 text-slate-600 text-right truncate">{formatCOP(Number(a.retentionAmount || 0))}</td>
+                        <td className="px-2 py-2 text-[10px] text-right truncate">
                           <div className="text-sky-700">IVA: {formatCOP(Number(a.ivaAmount || 0))}</div>
                           <div className="text-slate-500">Est: {formatCOP(Number(a.stampDuty || 0))}</div>
                         </td>
-                        <td className="px-2 py-2 font-bold text-emerald-700 truncate">
+                        <td className="px-2 py-2 font-bold text-emerald-700 text-right truncate">
                           {formatCOP(netEffective)}
                           {Number(a.glosaAmount || 0) > 0 && (
                             <div className="text-[9px] text-rose-600 font-semibold">Glosa: -{formatCOP(Number(a.glosaAmount))}</div>
@@ -1381,8 +1396,8 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                             <option value="recaudada">Recaudada</option>
                           </select>
                         </td>
-                        <td className="px-3 py-2 text-right">
-                          <div className="inline-flex items-center gap-1 justify-end">
+                        <td className="px-2 py-2 text-right">
+                          <div className="flex flex-wrap items-center justify-end gap-1">
                             {a.status === 'borrador' && (
                               <button
                                 type="button"
@@ -1413,9 +1428,10 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                     await updateProject(project.id, { progressCertificates: updated as any });
                                     notify('info', 'Acta aprobada', `${a.number || 'Acta'} aprobada por el cliente.`);
                                   }}
+                                  title="Aprobar por Cliente"
                                   className="px-2 py-1 rounded-lg bg-emerald-600 text-white text-[10px] font-bold hover:bg-emerald-700 cursor-pointer whitespace-nowrap"
                                 >
-                                  Aprobar por Cliente
+                                  Aprobar
                                 </button>
                                 <button
                                   type="button"
@@ -1432,9 +1448,10 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                     await updateProject(project.id, { progressCertificates: updated as any });
                                     notify('info', 'Acta glosada', `${a.number || 'Acta'} devuelta a borrador.`);
                                   }}
+                                  title="Glosar / Devolver a Borrador"
                                   className="px-2 py-1 rounded-lg bg-amber-600 text-white text-[10px] font-bold hover:bg-amber-700 cursor-pointer whitespace-nowrap"
                                 >
-                                  Glosar / Devolver
+                                  Glosar
                                 </button>
                               </>
                             )}
