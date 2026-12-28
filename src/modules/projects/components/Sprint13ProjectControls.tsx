@@ -228,6 +228,8 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
   const [recaudoBank, setRecaudoBank] = useState<string>('Bancolombia');
   const [recaudoReceived, setRecaudoReceived] = useState<number>(0);
   const [recaudoRetentions, setRecaudoRetentions] = useState<number>(0);
+  const [recaudoReference, setRecaudoReference] = useState<string>('');
+  const [recaudoBankFees, setRecaudoBankFees] = useState<number>(0);
   const [auditModalAct, setAuditModalAct] = useState<any | null>(null);
   const [expandedChapterCode, setExpandedChapterCode] = useState<string | null>(null);
 
@@ -1487,6 +1489,16 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                       Sin respaldo en Cartera
                                     </div>
                                   )}
+                                  {st === 'facturada' && (() => {
+                                    const prevPaid = (a.paymentHistory || []).reduce((s: number, p: any) => s + Number(p.grossApplied || 0), 0);
+                                    const pend = Math.max(0, netEffective - prevPaid);
+                                    if (prevPaid <= 0 || pend <= 0) return null;
+                                    return (
+                                      <div className="text-[9px] font-bold text-amber-600 leading-tight">
+                                        Saldo pendiente: {formatCOP(pend)}
+                                      </div>
+                                    );
+                                  })()}
                                 </div>
                               );
                             }
@@ -1633,11 +1645,15 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                 <button
                                   type="button"
                                   onClick={() => {
+                                    const prevPaid = (a.paymentHistory || []).reduce((s: number, p: any) => s + Number(p.grossApplied || 0), 0);
+                                    const pend = Math.max(0, netEffective - prevPaid);
                                     setRecaudoTargetActa(a);
                                     setRecaudoDate(new Date().toISOString().slice(0, 10));
                                     setRecaudoBank('Bancolombia');
-                                    setRecaudoReceived(netEffective);
+                                    setRecaudoReceived(pend);
                                     setRecaudoRetentions(0);
+                                    setRecaudoReference('');
+                                    setRecaudoBankFees(0);
                                   }}
                                   className="px-2 py-1 rounded-lg bg-indigo-600 text-white text-[10px] font-bold hover:bg-indigo-700 cursor-pointer whitespace-nowrap"
                                 >
@@ -2250,12 +2266,39 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                         <span className="block text-[11px] text-amber-400 mt-1">{formatCOP(recaudoRetentions)}</span>
                       </div>
                     </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block font-bold text-slate-300 mb-1">Referencia / Comprobante *</label>
+                        <input
+                          type="text"
+                          value={recaudoReference}
+                          onChange={(e) => setRecaudoReference(e.target.value)}
+                          placeholder="Ej. TRF-984512"
+                          className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-bold text-slate-300 mb-1">Otros Descuentos / Gastos Bancarios (COP)</label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={recaudoBankFees || ''}
+                          placeholder="0"
+                          onChange={(e) => setRecaudoBankFees(Math.max(0, Number(e.target.value) || 0))}
+                          className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono"
+                        />
+                        <span className="block text-[11px] text-slate-400 mt-1">{formatCOP(recaudoBankFees)}</span>
+                      </div>
+                    </div>
                     {(() => {
                       const expected = Math.max(0, Number(recaudoTargetActa.netToBill ?? recaudoTargetActa.netAmount ?? 0) - Number(recaudoTargetActa.glosaAmount || 0));
-                      const diff = expected - (recaudoReceived + recaudoRetentions);
+                      const prevPaid = (recaudoTargetActa.paymentHistory || []).reduce((s: number, p: any) => s + Number(p.grossApplied || 0), 0);
+                      const pending = Math.max(0, expected - prevPaid);
+                      const grossApplied = recaudoReceived + recaudoRetentions + recaudoBankFees;
+                      const diff = pending - grossApplied;
                       return (
                         <div className={`p-3 rounded-xl border text-[11px] font-semibold ${diff === 0 ? 'bg-emerald-950/40 border-emerald-700 text-emerald-300' : 'bg-amber-950/40 border-amber-700 text-amber-300'}`}>
-                          Neto Acta: {formatCOP(expected)} · Cuadre (Recibido + Retenciones): {formatCOP(recaudoReceived + recaudoRetentions)} · Diferencia: {formatCOP(diff)}
+                          Saldo Pendiente: {formatCOP(pending)} · Aplicado (Bancos + Ret + Gastos): {formatCOP(grossApplied)} · Restante: {formatCOP(Math.max(0, diff))}
                         </div>
                       );
                     })()}
@@ -2271,53 +2314,99 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                     <button
                       type="button"
                       onClick={async () => {
+                        if (!recaudoReference.trim()) {
+                          notify(
+                            'urgent',
+                            'Comprobante requerido',
+                            'Ingresa la referencia o número de transacción bancaria antes de confirmar el recaudo.'
+                          );
+                          return;
+                        }
                         const nowIso = new Date().toISOString();
+                        const expected = Math.max(
+                          0,
+                          Number(recaudoTargetActa.netToBill ?? recaudoTargetActa.netAmount ?? 0) -
+                            Number(recaudoTargetActa.glosaAmount || 0)
+                        );
+                        const previousPaid = (recaudoTargetActa.paymentHistory || []).reduce(
+                          (acc: number, p: any) => acc + Number(p.grossApplied || 0),
+                          0
+                        );
+                        const grossApplied = recaudoReceived + recaudoRetentions + recaudoBankFees;
+                        const totalPaidNow = previousPaid + grossApplied;
+                        const isFullyPaid = totalPaidNow >= expected;
+                        const nextStatus = isFullyPaid ? 'recaudada' : 'facturada';
+
+                        const newPayment = {
+                          reference: recaudoReference.trim(),
+                          date: recaudoDate,
+                          bank: recaudoBank,
+                          received: recaudoReceived,
+                          retentions: recaudoRetentions,
+                          bankFees: recaudoBankFees,
+                          grossApplied,
+                        };
+
                         const updated = actas.map((item: any) =>
                           item.id === recaudoTargetActa.id
                             ? {
                                 ...item,
-                                status: 'recaudada',
+                                status: nextStatus,
+                                paidAmount: totalPaidNow,
                                 paymentDate: recaudoDate,
                                 paymentBank: recaudoBank,
                                 receivedAmount: recaudoReceived,
                                 practicedRetentions: recaudoRetentions,
+                                bankFees: recaudoBankFees,
+                                paymentHistory: [...(item.paymentHistory || []), newPayment],
                                 recaudoInfo: {
                                   bankAccount: recaudoBank,
                                   paidAt: recaudoDate,
+                                  reference: recaudoReference.trim(),
                                   received: recaudoReceived,
                                   retentions: recaudoRetentions,
+                                  bankFees: recaudoBankFees,
                                 },
                                 recaudoAccountingEntry: {
                                   debit: [
                                     { account: '111005', name: `Bancos (${recaudoBank})`, amount: recaudoReceived },
                                     { account: '135515/135518/135517', name: 'Retenciones Practicadas', amount: recaudoRetentions },
+                                    ...(recaudoBankFees > 0
+                                      ? [{ account: '530505', name: 'Gastos Bancarios / Descuentos', amount: recaudoBankFees }]
+                                      : []),
                                   ],
                                   credit: [
-                                    { account: '130505', name: 'Clientes Nacionales', amount: recaudoReceived + recaudoRetentions },
+                                    { account: '130505', name: 'Clientes Nacionales', amount: grossApplied },
                                   ],
                                 },
                                 auditLog: [
                                   ...(item.auditLog || []),
                                   {
-                                    status: 'recaudada',
+                                    status: nextStatus,
                                     user: currentUser?.name || 'Sistema',
                                     at: nowIso,
-                                    note: `Recaudo ${recaudoBank}: ${formatCOP(recaudoReceived)} (+ Ret: ${formatCOP(recaudoRetentions)})`,
+                                    note: `${isFullyPaid ? 'Recaudo total' : 'Abono parcial'} ${recaudoBank} (${recaudoReference.trim()}): ${formatCOP(recaudoReceived)} (+ Ret: ${formatCOP(recaudoRetentions)}, Gastos: ${formatCOP(recaudoBankFees)})`,
                                   },
                                 ],
                               }
                             : item
                         );
-                        const nextBillingItems = (project.billingItems || []).map((b: any) =>
-                          b.id === recaudoTargetActa.id
-                            ? { ...b, status: 'paid', paymentDate: recaudoDate, paidAmount: recaudoReceived }
-                            : b
-                        );
+                        const nextBillingItems = isFullyPaid
+                          ? (project.billingItems || []).map((b: any) =>
+                              b.id === recaudoTargetActa.id
+                                ? { ...b, status: 'paid', paymentDate: recaudoDate, paidAmount: totalPaidNow }
+                                : b
+                            )
+                          : project.billingItems;
                         await updateProject(project.id, {
                           progressCertificates: updated as any,
-                          billingItems: nextBillingItems,
+                          ...(isFullyPaid ? { billingItems: nextBillingItems } : {}),
                         });
-                        notify('info', 'Recaudo registrado', `${recaudoTargetActa.number || 'Acta'} marcada como recaudada.`);
+                        notify(
+                          'info',
+                          isFullyPaid ? 'Recaudo registrado' : 'Abono parcial registrado',
+                          `${recaudoTargetActa.number || 'Acta'}: ${formatCOP(grossApplied)} aplicados.`
+                        );
                         setRecaudoTargetActa(null);
                       }}
                       className="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold cursor-pointer"
