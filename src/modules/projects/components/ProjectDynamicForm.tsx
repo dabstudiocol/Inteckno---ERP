@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { useErp } from '../../../core/storage/erpStore';
 import { formatCOP } from '../../../core/services/trmService';
 import {
   DynamicServiceCategory,
@@ -230,7 +231,8 @@ export const ProjectDynamicForm: React.FC<ProjectDynamicFormProps> = ({
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const { notify } = useErp();
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     let dynamicData: Record<string, any> = {
@@ -332,7 +334,16 @@ export const ProjectDynamicForm: React.FC<ProjectDynamicFormProps> = ({
       dynamicData,
     };
 
-    onSubmit(projectPayload);
+    if (startDate && endDate && startDate > endDate) {
+      notify('urgent', 'Fechas inválidas', 'La fecha de inicio no puede ser posterior a la fecha estimada de entrega.');
+      return;
+    }
+    const cleanPayload = JSON.parse(JSON.stringify(projectPayload));
+    try {
+      await onSubmit(cleanPayload);
+    } catch (err: any) {
+      notify('urgent', 'Error al guardar proyecto', err?.message || 'No se pudo guardar en Firestore.');
+    }
   };
 
   return (
@@ -691,6 +702,18 @@ export const ProjectDynamicForm: React.FC<ProjectDynamicFormProps> = ({
               {formatCOP(budgetCOP || 0)}
             </span>
           </div>
+          {(() => {
+            const marginVal = (Number(contractAmount) || 0) - (Number(budgetCOP) || 0);
+            const marginPct = (Number(contractAmount) || 0) > 0 ? Math.round((marginVal / Number(contractAmount)) * 100) : 0;
+            return (
+              <div className="md:col-span-2 pt-2 border-t border-sky-500/20 flex items-center justify-between text-xs">
+                <span className="font-semibold text-slate-600 dark:text-slate-300">Margen Objetivo:</span>
+                <span className={`font-bold tabular-nums ${marginVal >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                  {formatCOP(marginVal)} ({marginPct}%)
+                </span>
+              </div>
+            );
+          })()}
         </div>
 
         {isFinancialModifiedInExecution && (
