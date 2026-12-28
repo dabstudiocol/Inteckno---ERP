@@ -250,12 +250,20 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
     const retegarantiaPct = Number(
       (project as any).retentionGuaranteePercentage ?? (project as any).retentionPct ?? (project as any).retentionPercentage ?? 0
     );
+    const acumuladoActas = actas
+      .filter((a) => a.status !== 'borrador')
+      .reduce((acc, a) => acc + Number(a.grossAmount || 0), 0);
     const anticipoTotal = Math.round((valorVigente * anticipoPct) / 100);
     const amortizadoAcum = actas.reduce((acc, a) => acc + Number(a.advanceAmortization || 0), 0);
     const anticipoPorAmortizar = Math.max(0, anticipoTotal - amortizadoAcum);
+    const isFinalCut = actType === 'final' || (valorVigente > 0 && Math.max(0, valorVigente - acumuladoActas - gross) === 0);
     const amortCalc = Math.round(gross * (anticipoPct / 100));
     const retCalc = Math.round(gross * (retegarantiaPct / 100));
-    setCertAmort(Math.min(anticipoPorAmortizar, amortCalc));
+    setCertAmort(
+      isFinalCut && anticipoPorAmortizar <= gross
+        ? anticipoPorAmortizar
+        : Math.min(anticipoPorAmortizar, amortCalc)
+    );
     setCertRet(retCalc);
   }, [certGross, actType, project]);
 
@@ -757,6 +765,18 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                   Retegarantía Acumulada: <strong className="text-indigo-700">{formatCOP(retegarantiaAcumulada)}</strong>
                 </span>
               </div>
+              {(() => {
+                const nowIso = new Date().toISOString();
+                const overdueAct = actas.find(
+                  (x: any) => x.status === 'radicada' && x.billingDeadline48h && x.billingDeadline48h < nowIso
+                );
+                if (!overdueAct) return null;
+                return (
+                  <span className="px-2.5 py-1 rounded-lg bg-rose-100 border border-rose-300 text-rose-800 text-[11px] font-bold">
+                    SLA 48h vencido en {overdueAct.number || overdueAct.id}
+                  </span>
+                );
+              })()}
               {isProjectClosed && retegarantiaAcumulada > 0 && (
                 <button
                   type="button"
@@ -1609,19 +1629,60 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                               </button>
                             )}
                             {a.status === 'facturada' && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setRecaudoTargetActa(a);
-                                  setRecaudoDate(new Date().toISOString().slice(0, 10));
-                                  setRecaudoBank('Bancolombia');
-                                  setRecaudoReceived(netEffective);
-                                  setRecaudoRetentions(0);
-                                }}
-                                className="px-2 py-1 rounded-lg bg-indigo-600 text-white text-[10px] font-bold hover:bg-indigo-700 cursor-pointer whitespace-nowrap"
-                              >
-                                Registrar Recaudo
-                              </button>
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setRecaudoTargetActa(a);
+                                    setRecaudoDate(new Date().toISOString().slice(0, 10));
+                                    setRecaudoBank('Bancolombia');
+                                    setRecaudoReceived(netEffective);
+                                    setRecaudoRetentions(0);
+                                  }}
+                                  className="px-2 py-1 rounded-lg bg-indigo-600 text-white text-[10px] font-bold hover:bg-indigo-700 cursor-pointer whitespace-nowrap"
+                                >
+                                  Registrar Recaudo
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    const reason = window.prompt('Motivo de Nota Crédito (opcional):', '');
+                                    if (reason === null) return;
+                                    const nowIso = new Date().toISOString();
+                                    const prevInv = a.dianInvoiceNumber || '';
+                                    const updated = actas.map((item: any) =>
+                                      item.id === a.id
+                                        ? {
+                                            ...item,
+                                            status: 'aprobada',
+                                            dianInvoiceNumber: '',
+                                            auditLog: [
+                                              ...(item.auditLog || []),
+                                              {
+                                                status: 'aprobada',
+                                                user: currentUser?.name || 'Sistema',
+                                                at: nowIso,
+                                                note: `Nota Crédito sobre factura ${prevInv}${reason.trim() ? `: ${reason.trim()}` : ''}`,
+                                              },
+                                            ],
+                                          }
+                                        : item
+                                    );
+                                    const nextBillingItems = (project.billingItems || []).map((b: any) =>
+                                      b.id === a.id ? { ...b, status: 'credit_note' } : b
+                                    );
+                                    await updateProject(project.id, {
+                                      progressCertificates: updated as any,
+                                      billingItems: nextBillingItems,
+                                    });
+                                    notify('info', 'Nota Crédito emitida', `${a.number || 'Acta'} devuelta a aprobada para refacturar.`);
+                                  }}
+                                  title="Anular factura con Nota Crédito y refacturar"
+                                  className="px-2 py-1 rounded-lg bg-rose-600 text-white text-[10px] font-bold hover:bg-rose-700 cursor-pointer whitespace-nowrap"
+                                >
+                                  Nota Crédito
+                                </button>
+                              </>
                             )}
                             <button
                               type="button"
@@ -2226,6 +2287,15 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                   received: recaudoReceived,
                                   retentions: recaudoRetentions,
                                 },
+                                recaudoAccountingEntry: {
+                                  debit: [
+                                    { account: '111005', name: `Bancos (${recaudoBank})`, amount: recaudoReceived },
+                                    { account: '135515/135518/135517', name: 'Retenciones Practicadas', amount: recaudoRetentions },
+                                  ],
+                                  credit: [
+                                    { account: '130505', name: 'Clientes Nacionales', amount: recaudoReceived + recaudoRetentions },
+                                  ],
+                                },
                                 auditLog: [
                                   ...(item.auditLog || []),
                                   {
@@ -2239,7 +2309,9 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                             : item
                         );
                         const nextBillingItems = (project.billingItems || []).map((b: any) =>
-                          b.id === recaudoTargetActa.id ? { ...b, status: 'paid', paidAmount: recaudoReceived } : b
+                          b.id === recaudoTargetActa.id
+                            ? { ...b, status: 'paid', paymentDate: recaudoDate, paidAmount: recaudoReceived }
+                            : b
                         );
                         await updateProject(project.id, {
                           progressCertificates: updated as any,
