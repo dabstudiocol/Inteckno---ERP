@@ -16,6 +16,9 @@ import {
   Printer,
   History,
 } from 'lucide-react';
+import { doc, onSnapshot, setDoc } from 'firebase/firestore';
+import { getFirebaseDb } from '../../../core/services/firebaseClient';
+import { COLECCIONES_V3 } from '../../../core/services/spanishSchemaV3';
 import { uploadInventoryDocument } from '../../../core/services/bloqueB2Repositories';
 import { ConfirmDeleteModal } from '../../../components/common/ConfirmDeleteModal';
 import { CreatableSelect } from '../../../components/common/CreatableSelect';
@@ -225,15 +228,32 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
   const [isUploadingGlosaPdf, setIsUploadingGlosaPdf] = useState<boolean>(false);
   const [recaudoTargetActa, setRecaudoTargetActa] = useState<any | null>(null);
   const [recaudoDate, setRecaudoDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
-  const [recaudoBank, setRecaudoBank] = useState<string>('Bancolombia');
+  const [recaudoBank, setRecaudoBank] = useState<string>('');
+  const [bankAccounts, setBankAccounts] = useState<string[]>([]);
   const [recaudoReceived, setRecaudoReceived] = useState<number>(0);
   const [recaudoRetefuente, setRecaudoRetefuente] = useState<number>(0);
   const [recaudoReteica, setRecaudoReteica] = useState<number>(0);
   const [recaudoReteiva, setRecaudoReteiva] = useState<number>(0);
+  const [retentionsEditedManually, setRetentionsEditedManually] = useState<boolean>(false);
   const [recaudoReference, setRecaudoReference] = useState<string>('');
   const [recaudoBankFees, setRecaudoBankFees] = useState<number>(0);
+  const [recaudoSupportUrl, setRecaudoSupportUrl] = useState<string>('');
+  const [isUploadingRecaudoSupport, setIsUploadingRecaudoSupport] = useState<boolean>(false);
   const [auditModalAct, setAuditModalAct] = useState<any | null>(null);
   const [expandedChapterCode, setExpandedChapterCode] = useState<string | null>(null);
+
+  useEffect(() => {
+    const db = getFirebaseDb();
+    if (!db) return;
+    const unsub = onSnapshot(doc(db, COLECCIONES_V3.configuracionErp, 'cuentas_bancarias'), (snap) => {
+      if (snap.exists()) {
+        const data = snap.data() as any;
+        const list = Array.isArray(data?.cuentas) ? data.cuentas.filter((c: any) => typeof c === 'string' && c.trim()) : [];
+        setBankAccounts(list);
+      }
+    });
+    return () => unsub();
+  }, []);
 
   useEffect(() => {
     const gross = Number(certGross || 0);
@@ -1658,13 +1678,15 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                     const riva = taxProf === 'Gran Contribuyente' || taxProf === 'Entidad Estatal' ? Math.round(iva * 0.15) : 0;
                                     setRecaudoTargetActa(a);
                                     setRecaudoDate(new Date().toISOString().slice(0, 10));
-                                    setRecaudoBank('Bancolombia');
+                                    setRecaudoBank('');
                                     setRecaudoRetefuente(rf);
                                     setRecaudoReteica(rica);
                                     setRecaudoReteiva(riva);
+                                    setRetentionsEditedManually(false);
                                     setRecaudoReceived(Math.max(0, pend - rf - rica - riva));
                                     setRecaudoReference('');
                                     setRecaudoBankFees(0);
+                                    setRecaudoSupportUrl('');
                                   }}
                                   className="px-2 py-1 rounded-lg bg-indigo-600 text-white text-[10px] font-bold hover:bg-indigo-700 cursor-pointer whitespace-nowrap"
                                 >
@@ -2237,70 +2259,131 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                         />
                       </div>
                       <div>
-                        <label className="block font-bold text-slate-300 mb-1">Cuenta Bancaria Destino</label>
-                        <select
+                        <label className="block font-bold text-slate-300 mb-1">Cuenta Bancaria *</label>
+                        <CreatableSelect
                           value={recaudoBank}
-                          onChange={(e) => setRecaudoBank(e.target.value)}
-                          className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white"
-                        >
-                          <option value="Bancolombia">Bancolombia</option>
-                          <option value="Davivienda">Davivienda</option>
-                          <option value="Banco de Bogotá">Banco de Bogotá</option>
-                          <option value="BBVA">BBVA</option>
-                          <option value="Banco de Occidente">Banco de Occidente</option>
-                        </select>
+                          onChange={async (val) => {
+                            const cleanVal = String(val || '').trim();
+                            setRecaudoBank(cleanVal);
+                            if (cleanVal && !bankAccounts.some((b) => b.toLowerCase() === cleanVal.toLowerCase())) {
+                              const nextAccounts = [...bankAccounts, cleanVal];
+                              setBankAccounts(nextAccounts);
+                              try {
+                                const db = getFirebaseDb();
+                                if (db) {
+                                  await setDoc(
+                                    doc(db, COLECCIONES_V3.configuracionErp, 'cuentas_bancarias'),
+                                    { cuentas: nextAccounts, updatedAt: new Date().toISOString() },
+                                    { merge: true }
+                                  );
+                                }
+                              } catch (err) {
+                                console.error('Error guardando cuenta bancaria:', err);
+                              }
+                            }
+                          }}
+                          options={bankAccounts.map((b) => ({ value: b, label: b }))}
+                          placeholder="Seleccionar o crear cuenta bancaria..."
+                        />
                       </div>
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-                      <div>
-                        <label className="block font-bold text-slate-300 mb-1">Valor Recibido en Bancos (COP)</label>
-                        <input
-                          type="number"
-                          min={0}
-                          value={recaudoReceived || ''}
-                          placeholder="0"
-                          onChange={(e) => setRecaudoReceived(Math.max(0, Number(e.target.value) || 0))}
-                          className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono"
-                        />
-                        <span className="block text-[11px] text-emerald-400 mt-1">{formatCOP(recaudoReceived)}</span>
-                      </div>
-                      <div>
-                        <label className="block font-bold text-slate-300 mb-1">ReteFuente (COP)</label>
-                        <input
-                          type="number"
-                          min={0}
-                          value={recaudoRetefuente || ''}
-                          placeholder="0"
-                          onChange={(e) => setRecaudoRetefuente(Math.max(0, Number(e.target.value) || 0))}
-                          className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono"
-                        />
-                        <span className="block text-[11px] text-amber-400 mt-1">{formatCOP(recaudoRetefuente)}</span>
-                      </div>
-                      <div>
-                        <label className="block font-bold text-slate-300 mb-1">ReteICA (COP)</label>
-                        <input
-                          type="number"
-                          min={0}
-                          value={recaudoReteica || ''}
-                          placeholder="0"
-                          onChange={(e) => setRecaudoReteica(Math.max(0, Number(e.target.value) || 0))}
-                          className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono"
-                        />
-                        <span className="block text-[11px] text-amber-400 mt-1">{formatCOP(recaudoReteica)}</span>
-                      </div>
-                      <div>
-                        <label className="block font-bold text-slate-300 mb-1">ReteIVA (COP)</label>
-                        <input
-                          type="number"
-                          min={0}
-                          value={recaudoReteiva || ''}
-                          placeholder="0"
-                          onChange={(e) => setRecaudoReteiva(Math.max(0, Number(e.target.value) || 0))}
-                          className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono"
-                        />
-                        <span className="block text-[11px] text-amber-400 mt-1">{formatCOP(recaudoReteiva)}</span>
-                      </div>
-                    </div>
+                    {(() => {
+                      const icaRate = Number((project as any).icaRatePerMil || 6.9);
+                      const taxProf = String((project as any).clientTaxProfile || 'Régimen Común');
+                      const rivaApplies = taxProf === 'Gran Contribuyente' || taxProf === 'Entidad Estatal';
+                      const recalcSuggested = () => {
+                        const expected = Math.max(0, Number(recaudoTargetActa.netToBill ?? recaudoTargetActa.netAmount ?? 0) - Number(recaudoTargetActa.glosaAmount || 0));
+                        const prevPaid = (recaudoTargetActa.paymentHistory || []).reduce((s: number, p: any) => s + Number(p.grossApplied || 0), 0);
+                        const pend = Math.max(0, expected - prevPaid);
+                        const g = Number(recaudoTargetActa.grossAmount || 0);
+                        const iva = Number(recaudoTargetActa.ivaAmount || 0);
+                        const rf = Math.round(g * 0.02);
+                        const rica = Math.round(g * (icaRate / 1000));
+                        const riva = rivaApplies ? Math.round(iva * 0.15) : 0;
+                        setRecaudoRetefuente(rf);
+                        setRecaudoReteica(rica);
+                        setRecaudoReteiva(riva);
+                        setRetentionsEditedManually(false);
+                        setRecaudoReceived(Math.max(0, pend - rf - rica - riva - recaudoBankFees));
+                      };
+                      return (
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wide">
+                              Retenciones Practicadas (ReteFuente, ReteICA, ReteIVA)
+                            </span>
+                            <button
+                              type="button"
+                              onClick={recalcSuggested}
+                              className="text-[11px] font-semibold text-sky-400 hover:text-sky-300 underline cursor-pointer"
+                            >
+                              Recalcular sugeridas
+                            </button>
+                          </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                            <div>
+                              <label className="block font-bold text-slate-300 mb-1">Valor Recibido en Bancos (COP)</label>
+                              <input
+                                type="number"
+                                min={0}
+                                value={recaudoReceived || ''}
+                                placeholder="0"
+                                onChange={(e) => setRecaudoReceived(Math.max(0, Number(e.target.value) || 0))}
+                                className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono"
+                              />
+                              <span className="block text-[11px] text-emerald-400 mt-1">{formatCOP(recaudoReceived)}</span>
+                            </div>
+                            <div>
+                              <label className="block font-bold text-slate-300 mb-1">ReteFuente (2%)</label>
+                              <input
+                                type="number"
+                                min={0}
+                                value={recaudoRetefuente || ''}
+                                placeholder="0"
+                                onChange={(e) => {
+                                  setRetentionsEditedManually(true);
+                                  setRecaudoRetefuente(Math.max(0, Number(e.target.value) || 0));
+                                }}
+                                className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono"
+                              />
+                              <span className="block text-[11px] text-amber-400 mt-1">{formatCOP(recaudoRetefuente)}</span>
+                            </div>
+                            <div>
+                              <label className="block font-bold text-slate-300 mb-1">ReteICA ({icaRate}‰)</label>
+                              <input
+                                type="number"
+                                min={0}
+                                value={recaudoReteica || ''}
+                                placeholder="0"
+                                onChange={(e) => {
+                                  setRetentionsEditedManually(true);
+                                  setRecaudoReteica(Math.max(0, Number(e.target.value) || 0));
+                                }}
+                                className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono"
+                              />
+                              <span className="block text-[11px] text-amber-400 mt-1">{formatCOP(recaudoReteica)}</span>
+                            </div>
+                            <div>
+                              <label className="block font-bold text-slate-300 mb-1">
+                                ReteIVA ({rivaApplies ? '15% IVA' : '0% si no aplica'})
+                              </label>
+                              <input
+                                type="number"
+                                min={0}
+                                value={recaudoReteiva || ''}
+                                placeholder="0"
+                                onChange={(e) => {
+                                  setRetentionsEditedManually(true);
+                                  setRecaudoReteiva(Math.max(0, Number(e.target.value) || 0));
+                                }}
+                                className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono"
+                              />
+                              <span className="block text-[11px] text-amber-400 mt-1">{formatCOP(recaudoReteiva)}</span>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })()}
                     <div className="grid grid-cols-2 gap-3">
                       <div>
                         <label className="block font-bold text-slate-300 mb-1">Referencia / Comprobante *</label>
@@ -2323,6 +2406,42 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                           className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono"
                         />
                         <span className="block text-[11px] text-slate-400 mt-1">{formatCOP(recaudoBankFees)}</span>
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block font-bold text-slate-300 mb-1">Soporte de Recaudo (PDF / Imagen)</label>
+                      <div className="flex items-center gap-3">
+                        <input
+                          type="file"
+                          accept=".pdf,image/*"
+                          disabled={isUploadingRecaudoSupport}
+                          onChange={async (e) => {
+                            const file = e.target.files?.[0];
+                            if (!file) return;
+                            setIsUploadingRecaudoSupport(true);
+                            try {
+                              const res = await uploadInventoryDocument(`documentos_erp/${project.id}`, file);
+                              setRecaudoSupportUrl(res.urlArchivo);
+                              notify('info', 'Soporte cargado', 'El comprobante se subió a Firebase Storage.');
+                            } catch (err: any) {
+                              notify('urgent', 'Error al subir soporte', err?.message || 'No se pudo subir el archivo.');
+                            } finally {
+                              setIsUploadingRecaudoSupport(false);
+                            }
+                          }}
+                          className="text-xs text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-800 file:text-sky-400 hover:file:bg-slate-700 cursor-pointer"
+                        />
+                        {isUploadingRecaudoSupport && <span className="text-[11px] text-amber-400">Subiendo...</span>}
+                        {recaudoSupportUrl && (
+                          <a
+                            href={recaudoSupportUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-[11px] text-emerald-400 underline font-semibold"
+                          >
+                            Ver soporte adjunto ↗
+                          </a>
+                        )}
                       </div>
                     </div>
                     {(() => {
@@ -2350,6 +2469,14 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                     <button
                       type="button"
                       onClick={async () => {
+                        if (!recaudoBank.trim()) {
+                          notify(
+                            'urgent',
+                            'Cuenta bancaria requerida',
+                            'Selecciona o crea la cuenta bancaria destino antes de confirmar el recaudo.'
+                          );
+                          return;
+                        }
                         if (!recaudoReference.trim()) {
                           notify(
                             'urgent',
@@ -2395,6 +2522,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                           reteIva: recaudoReteiva,
                           bankFees: recaudoBankFees,
                           grossApplied,
+                          supportUrl: recaudoSupportUrl || undefined,
                         };
 
                         const taxCertificatesPending = {
@@ -2429,6 +2557,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                   received: recaudoReceived,
                                   retentions: totalRetentions,
                                   bankFees: recaudoBankFees,
+                                  supportUrl: recaudoSupportUrl || undefined,
                                 },
                                 recaudoAccountingEntry: {
                                   debit: [
@@ -2461,16 +2590,27 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                 : b
                             )
                           : project.billingItems;
-                        await updateProject(project.id, {
-                          progressCertificates: updated as any,
-                          ...(isFullyPaid ? { billingItems: nextBillingItems } : {}),
-                        });
-                        notify(
-                          'info',
-                          isFullyPaid ? 'Recaudo registrado' : 'Abono parcial registrado',
-                          `${recaudoTargetActa.number || 'Acta'}: ${formatCOP(grossApplied)} aplicados.`
+                        const cleanPayload = JSON.parse(
+                          JSON.stringify({
+                            progressCertificates: updated,
+                            ...(isFullyPaid ? { billingItems: nextBillingItems } : {}),
+                          })
                         );
-                        setRecaudoTargetActa(null);
+                        try {
+                          await updateProject(project.id, cleanPayload);
+                          notify(
+                            'info',
+                            isFullyPaid ? 'Recaudo registrado' : 'Abono parcial registrado',
+                            `${recaudoTargetActa.number || 'Acta'}: ${formatCOP(grossApplied)} aplicados.`
+                          );
+                          setRecaudoTargetActa(null);
+                        } catch (err: any) {
+                          notify(
+                            'urgent',
+                            'Error al guardar recaudo',
+                            err?.message || 'No se pudo guardar el recaudo en Firestore.'
+                          );
+                        }
                       }}
                       className="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold cursor-pointer"
                     >
