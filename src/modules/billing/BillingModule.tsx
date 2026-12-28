@@ -385,9 +385,18 @@ export const BillingModule: React.FC<BillingModuleProps> = ({ initialView }) => 
                               <CheckCircle2 size={12} /> Recaudar
                             </button>
                           )}
-                          <button type="button" onClick={() => setMilestoneToDelete(inv)} className="p-1.5 rounded-lg bg-rose-50 text-rose-600 cursor-pointer">
-                            <Trash2 size={13} />
-                          </button>
+                          {!((inv as any).billingItemId || inv.invoiceNumber) ? (
+                            <button type="button" onClick={() => setMilestoneToDelete(inv)} className="p-1.5 rounded-lg bg-rose-50 text-rose-600 cursor-pointer">
+                              <Trash2 size={13} />
+                            </button>
+                          ) : (
+                            <span
+                              title="Protegida: proviene de un Acta de Corte"
+                              className="p-1.5 rounded-lg bg-slate-100 text-slate-300 cursor-not-allowed inline-flex items-center"
+                            >
+                              <Trash2 size={13} />
+                            </span>
+                          )}
                         </div>
                       </td>
                     </tr>
