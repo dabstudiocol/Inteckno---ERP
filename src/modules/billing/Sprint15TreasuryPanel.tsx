@@ -727,41 +727,67 @@ export const Sprint15TreasuryPanel: React.FC = () => {
                                       </td>
                                     </tr>
                                   ) : (
-                                    movs.map((mv: any, mIdx: number) => (
-                                      <tr key={mv.id || mIdx}>
-                                        <td className="p-1.5 font-mono">{mv.fecha || '—'}</td>
-                                        <td className="p-1.5 font-semibold">{mv.tipo || '—'}</td>
-                                        <td className="p-1.5">
-                                          <div>{mv.concepto || '—'}</div>
-                                          {(mv.clientName || mv.projectCode || mv.retentionsSummary) && (
-                                            <div className="text-[10px] text-slate-400">
-                                              {[mv.clientName, mv.projectCode].filter(Boolean).join(' · ')}
-                                              {mv.retentionsSummary && (mv.retentionsSummary.reteFuente > 0 || mv.retentionsSummary.reteIca > 0 || mv.retentionsSummary.reteIva > 0)
-                                                ? `${mv.clientName || mv.projectCode ? ' · ' : ''}RF: ${formatCOP(mv.retentionsSummary.reteFuente || 0)} | RICA: ${formatCOP(mv.retentionsSummary.reteIca || 0)} | RIVA: ${formatCOP(mv.retentionsSummary.reteIva || 0)}`
-                                                : ''}
-                                            </div>
-                                          )}
-                                        </td>
-                                        <td className="p-1.5 font-mono">{mv.referencia || '—'}</td>
-                                        <td className="p-1.5 text-right font-mono text-emerald-700">{mv.debito ? formatCOP(mv.debito) : '—'}</td>
-                                        <td className="p-1.5 text-right font-mono text-rose-600">{mv.credito ? formatCOP(mv.credito) : '—'}</td>
-                                        <td className="p-1.5 text-right font-mono font-bold">{formatCOP(mv.saldo || 0)}</td>
-                                        <td className="p-1.5 text-center">
-                                          {mv.supportUrl ? (
-                                            <a
-                                              href={mv.supportUrl}
-                                              target="_blank"
-                                              rel="noopener noreferrer"
-                                              className="text-sky-600 hover:text-sky-700 underline font-semibold"
-                                            >
-                                              Ver Soporte
-                                            </a>
-                                          ) : (
-                                            '—'
-                                          )}
-                                        </td>
-                                      </tr>
-                                    ))
+                                    movs.map((mv: any, mIdx: number) => {
+                                      const matchedMilestone = (milestones || []).find((m: any) =>
+                                        (m.paymentHistory || []).some((p: any) => p.referenceNumber === mv.referencia) ||
+                                        (mv.referencia && m.paymentReference === mv.referencia)
+                                      );
+                                      const matchedPayment = matchedMilestone
+                                        ? (matchedMilestone.paymentHistory || []).find((p: any) => p.referenceNumber === mv.referencia)
+                                        : null;
+                                      const resolvedSupport =
+                                        mv.supportUrl ||
+                                        (matchedPayment as any)?.supportUrl ||
+                                        (matchedPayment as any)?.attachmentDataUrl ||
+                                        (matchedMilestone as any)?.attachmentDataUrl ||
+                                        '';
+                                      const resolvedClient = mv.clientName || (matchedMilestone as any)?.clientName || '';
+                                      const resolvedProject = mv.projectCode || matchedMilestone?.projectCode || '';
+                                      const resolvedRet =
+                                        mv.retentionsSummary ||
+                                        (matchedPayment
+                                          ? {
+                                              reteFuente: (matchedPayment as any).reteFuenteCOP || 0,
+                                              reteIca: (matchedPayment as any).reteIcaCOP || 0,
+                                              reteIva: (matchedPayment as any).reteIvaCOP || 0,
+                                            }
+                                          : null);
+                                      return (
+                                        <tr key={mv.id || mIdx}>
+                                          <td className="p-1.5 font-mono">{mv.fecha || '—'}</td>
+                                          <td className="p-1.5 font-semibold">{mv.tipo || '—'}</td>
+                                          <td className="p-1.5">
+                                            <div>{mv.concepto || '—'}</div>
+                                            {(resolvedClient || resolvedProject || resolvedRet) && (
+                                              <div className="text-[10px] text-slate-400">
+                                                {[resolvedClient, resolvedProject].filter(Boolean).join(' · ')}
+                                                {resolvedRet && (resolvedRet.reteFuente > 0 || resolvedRet.reteIca > 0 || resolvedRet.reteIva > 0)
+                                                  ? `${resolvedClient || resolvedProject ? ' · ' : ''}RF: ${formatCOP(resolvedRet.reteFuente || 0)} | RICA: ${formatCOP(resolvedRet.reteIca || 0)} | RIVA: ${formatCOP(resolvedRet.reteIva || 0)}`
+                                                  : ''}
+                                              </div>
+                                            )}
+                                          </td>
+                                          <td className="p-1.5 font-mono">{mv.referencia || '—'}</td>
+                                          <td className="p-1.5 text-right font-mono text-emerald-700">{mv.debito ? formatCOP(mv.debito) : '—'}</td>
+                                          <td className="p-1.5 text-right font-mono text-rose-600">{mv.credito ? formatCOP(mv.credito) : '—'}</td>
+                                          <td className="p-1.5 text-right font-mono font-bold">{formatCOP(mv.saldo || 0)}</td>
+                                          <td className="p-1.5 text-center">
+                                            {resolvedSupport ? (
+                                              <a
+                                                href={resolvedSupport}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="text-sky-600 hover:text-sky-700 underline font-semibold"
+                                              >
+                                                Ver Soporte
+                                              </a>
+                                            ) : (
+                                              '—'
+                                            )}
+                                          </td>
+                                        </tr>
+                                      );
+                                    })
                                   )}
                                 </tbody>
                               </table>
