@@ -169,37 +169,43 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
   const [chkDossier, setChkDossier] = useState<boolean>(false);
   const [expandedChapterCode, setExpandedChapterCode] = useState<string | null>(null);
 
-  const handleAddCertificate = async () => {
+  const handleSaveAct = async (targetStatus: 'borrador' | 'radicada') => {
     const gross = Number(certGross || 0);
     if (gross <= 0) {
       notify('urgent', 'Valor requerido', 'Ingresa el Valor Bruto del Acta.');
       return;
     }
     const actas = project.progressCertificates || [];
-    const valorContrato = Number(project.contractAmount || (project as any).contractValueCOP || (project as any).budget || project.budgetPV || 0);
+    const contratoInicial = Number(project.contractAmount || (project as any).contractValueCOP || (project as any).budget || project.budgetPV || 0);
+    const otrosiesAprobados = ((project as any).changeOrders || [])
+      .filter((co: any) => ['aprobado', 'approved', 'vigente'].includes(String(co.status || '').toLowerCase()))
+      .reduce((acc: number, co: any) => acc + Number(co.amount || co.valueCOP || 0), 0);
+    const valorVigente = contratoInicial + otrosiesAprobados;
     const acumuladoActas = actas.reduce((acc, a) => acc + Number(a.grossAmount || 0), 0);
-    if (valorContrato > 0 && acumuladoActas + gross > valorContrato) {
-      notify('urgent', 'Excede Valor Contrato', 'El acumulado de actas supera el Valor Contrato.');
+    if (valorVigente > 0 && acumuladoActas + gross > valorVigente) {
+      notify('urgent', 'Excede Valor Vigente', 'El acumulado de actas supera el Valor Vigente del contrato.');
       return;
     }
-    if (!chkPila || !chkPolizas || !chkMemoria || !chkDossier) {
-      notify('urgent', 'Soportes incompletos', 'Confirma los 4 soportes obligatorios antes de radicar.');
-      return;
-    }
-    const hasOpenCriticalNc = (sstInspections || []).some(
-      (n: any) =>
-        (n.projectId === project.id || n.projectCode === project.code) &&
-        (n.severity === 'critica' || n.severity === 'critical') &&
-        n.status !== 'cerrada' &&
-        n.status !== 'closed'
-    );
-    if (hasOpenCriticalNc) {
-      notify(
-        'urgent',
-        'Bloqueo por No Conformidad Crítica',
-        'Cierra la NC/CAPA crítica abierta antes de radicar el acta.'
+    if (targetStatus === 'radicada') {
+      if (!chkPila || !chkPolizas || !chkMemoria || !chkDossier) {
+        notify('urgent', 'Soportes incompletos', 'Confirma los 4 soportes obligatorios antes de radicar.');
+        return;
+      }
+      const hasOpenCriticalNc = (sstInspections || []).some(
+        (n: any) =>
+          (n.projectId === project.id || n.projectCode === project.code) &&
+          (n.severity === 'critica' || n.severity === 'critical') &&
+          n.status !== 'cerrada' &&
+          n.status !== 'closed'
       );
-      return;
+      if (hasOpenCriticalNc) {
+        notify(
+          'urgent',
+          'Bloqueo por No Conformidad Crítica',
+          'Cierra la NC/CAPA crítica abierta antes de radicar el acta.'
+        );
+        return;
+      }
     }
     const now = new Date();
     const deadline = new Date(now.getTime() + 48 * 3600 * 1000).toISOString();
@@ -236,7 +242,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
         pdfUrl: certPdfUrl || '',
         dianInvoiceNumber: '',
         glosaNote: '',
-        status: 'radicada',
+        status: targetStatus,
         createdAt: now.toISOString(),
         billingDeadline48h: deadline,
       })
@@ -256,7 +262,11 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
     setChkPolizas(false);
     setChkMemoria(false);
     setChkDossier(false);
-    notify('info', 'Acta radicada', `${cert.number} radicada. Neto a facturar: ${formatCOP(netToBill)}.`);
+    notify(
+      'info',
+      targetStatus === 'borrador' ? 'Borrador guardado' : 'Corte radicado (48h)',
+      `${cert.number} guardado. Neto a facturar: ${formatCOP(netToBill)}.`
+    );
   };
 
   // 4. Subcontratistas
@@ -551,16 +561,20 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
 
       {subTab === 'actas' && (() => {
         const actas = project.progressCertificates || [];
-        const valorContrato = Number(project.contractAmount || (project as any).contractValueCOP || (project as any).budget || project.budgetPV || 0);
+        const contratoInicial = Number(project.contractAmount || (project as any).contractValueCOP || (project as any).budget || project.budgetPV || 0);
+        const otrosiesAprobados = ((project as any).changeOrders || [])
+          .filter((co: any) => ['aprobado', 'approved', 'vigente'].includes(String(co.status || '').toLowerCase()))
+          .reduce((acc: number, co: any) => acc + Number(co.amount || co.valueCOP || 0), 0);
+        const valorVigente = contratoInicial + otrosiesAprobados;
         const advPct = Number((project as any).advancePaymentPercentage || 0);
         const retPct = Number((project as any).retentionPercentage || 0);
-        const anticipoTotal = Math.round((valorContrato * advPct) / 100);
+        const anticipoTotal = Math.round((valorVigente * advPct) / 100);
         const amortizadoAcum = actas.reduce((acc, a) => acc + Number(a.advanceAmortization || 0), 0);
         const anticipoPorAmortizar = Math.max(0, anticipoTotal - amortizadoAcum);
         const retegarantiaAcumulada = actas.reduce((acc, a) => acc + Number(a.retentionAmount || 0), 0);
         const acumuladoActas = actas.reduce((acc, a) => acc + Number(a.grossAmount || 0), 0);
-        const saldoPorCortar = Math.max(0, valorContrato - acumuladoActas);
-        const pctCortado = valorContrato > 0 ? Math.round((acumuladoActas / valorContrato) * 100) : 0;
+        const saldoPorCortar = Math.max(0, valorVigente - acumuladoActas);
+        const pctCortado = valorVigente > 0 ? Math.round((acumuladoActas / valorVigente) * 100) : 0;
 
         const gross = Number(certGross || 0);
         const ivaCalculado =
@@ -580,7 +594,13 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
             <div className="flex flex-wrap items-center justify-between gap-3 text-xs bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5">
               <div className="flex flex-wrap gap-4">
                 <span>
-                  Valor Contrato: <strong className="text-slate-900">{formatCOP(valorContrato)}</strong>
+                  Contrato Inicial: <strong className="text-slate-900">{formatCOP(contratoInicial)}</strong>
+                </span>
+                <span className={otrosiesAprobados > 0 ? 'text-sky-600 font-bold' : ''}>
+                  + Otrosíes: <strong>{formatCOP(otrosiesAprobados)}</strong>
+                </span>
+                <span>
+                  = Valor Vigente: <strong className="text-slate-900">{formatCOP(valorVigente)}</strong>
                 </span>
                 <span>
                   Acumulado Actas: <strong className="text-[#00668F]">{formatCOP(acumuladoActas)} ({pctCortado}%)</strong>
@@ -655,8 +675,8 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                   onChange={(e) => {
                     const pct = Math.min(100, Math.max(0, Number(e.target.value) || 0));
                     setActProgressPct(pct);
-                    if (valorContrato > 0 && pct > 0) {
-                      const suggestedGross = Math.round((valorContrato * pct) / 100);
+                    if (valorVigente > 0 && pct > 0) {
+                      const suggestedGross = Math.round((valorVigente * pct) / 100);
                       setCertGross(suggestedGross);
                       if (actType !== 'anticipo') {
                         setCertAmort(Math.min(anticipoPorAmortizar, Math.round((suggestedGross * advPct) / 100)));
@@ -873,7 +893,14 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                 )}
                 <button
                   type="button"
-                  onClick={handleAddCertificate}
+                  onClick={() => handleSaveAct('borrador')}
+                  className="px-3.5 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-xl text-xs font-bold cursor-pointer"
+                >
+                  Guardar Borrador
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSaveAct('radicada')}
                   className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer"
                 >
                   <Plus size={14} /> Radicar Corte (48h)
@@ -988,6 +1015,21 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                         </td>
                         <td className="px-3 py-2 text-right">
                           <div className="inline-flex items-center gap-1 justify-end">
+                            {a.status === 'borrador' && (
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const updated = actas.map((item) =>
+                                    item.id === a.id ? { ...item, status: 'radicada' } : item
+                                  );
+                                  await updateProject(project.id, { progressCertificates: updated as any });
+                                  notify('info', 'Corte radicado (48h)', `${a.number || 'Acta'} radicada.`);
+                                }}
+                                className="px-2 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-[10px] font-bold cursor-pointer whitespace-nowrap"
+                              >
+                                Radicar (48h)
+                              </button>
+                            )}
                             {a.status === 'radicada' && (
                               <button
                                 type="button"
