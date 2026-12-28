@@ -58,22 +58,14 @@ export const ProjectDynamicForm: React.FC<ProjectDynamicFormProps> = ({
   // 2. Clientes conectados exclusivamente con Terceros reales de Firestore (partners + clients)
   const knownClients = useMemo(() => {
     const map = new Map<string, { id?: string; name: string; taxId?: string; city?: string }>();
-    [...(partners || []), ...(clients || [])].forEach((p: any) => {
+    const combined = [...(partners || []), ...(clients || [])];
+    combined.forEach((p: any) => {
       const rawType = String(p.type || p.tipo || p.role || p.rol || '').toLowerCase();
       const isSupplierOnly = (rawType === 'supplier' || rawType === 'proveedor') && !p.isClient && !p.esCliente;
-      const isClient =
-        !isSupplierOnly &&
-        (rawType === 'client' ||
-          rawType === 'cliente' ||
-          rawType === 'customer' ||
-          rawType === 'both' ||
-          rawType === 'ambos' ||
-          Boolean(p.isClient || p.esCliente) ||
-          !rawType);
       const displayName = String(p.name || p.razonSocial || p.nombre || p.companyName || '').trim();
       const taxId = String(p.nit || p.taxId || p.documentNumber || p.documento || '').trim();
       const city = String(p.city || p.ciudad || p.location || '').trim();
-      if (displayName && isClient) {
+      if (displayName && !isSupplierOnly) {
         map.set(displayName.toLowerCase(), {
           id: p.id,
           name: displayName,
@@ -82,6 +74,19 @@ export const ProjectDynamicForm: React.FC<ProjectDynamicFormProps> = ({
         });
       }
     });
+    if (map.size === 0 && partners.length > 0) {
+      partners.forEach((p: any) => {
+        const displayName = String(p.name || p.razonSocial || p.nombre || p.companyName || '').trim();
+        if (displayName) {
+          map.set(displayName.toLowerCase(), {
+            id: p.id,
+            name: displayName,
+            taxId: String(p.nit || p.taxId || p.documentNumber || p.documento || '').trim(),
+            city: String(p.city || p.ciudad || p.location || '').trim(),
+          });
+        }
+      });
+    }
     return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
   }, [partners, clients]);
 
