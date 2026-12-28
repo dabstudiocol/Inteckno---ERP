@@ -1441,20 +1441,33 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                 ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40'
                                 : 'bg-violet-500/20 text-violet-300 border border-violet-500/40';
                             if (st === 'facturada' || st === 'recaudada') {
+                              const hasDian = Boolean(a.dianInvoiceNumber && String(a.dianInvoiceNumber).trim());
+                              const hasRecaudo = Boolean(
+                                (a.recaudoInfo?.bankAccount && a.recaudoInfo?.paidAt) ||
+                                (a.paymentBank && a.paymentDate)
+                              );
+                              const hasValidBacking = st === 'facturada' ? hasDian : hasDian && hasRecaudo;
                               return (
-                                <button
-                                  type="button"
-                                  title="Ver factura / recaudo en Facturación y Cartera"
-                                  onClick={() =>
-                                    navigateWithContext('facturacion', 'view_billing', {
-                                      projectId: project.id,
-                                      invoiceNumber: a.dianInvoiceNumber || '',
-                                    })
-                                  }
-                                  className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase cursor-pointer hover:opacity-80 ${badgeCls}`}
-                                >
-                                  {st}
-                                </button>
+                                <div className="space-y-1">
+                                  <button
+                                    type="button"
+                                    title="Ver factura / recaudo en Facturación y Cartera"
+                                    onClick={() =>
+                                      navigateWithContext('facturacion', 'view_billing', {
+                                        projectId: project.id,
+                                        invoiceNumber: a.dianInvoiceNumber || '',
+                                      })
+                                    }
+                                    className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase cursor-pointer hover:opacity-80 ${badgeCls}`}
+                                  >
+                                    {st}
+                                  </button>
+                                  {!hasValidBacking && (
+                                    <div className="text-[9px] font-bold text-rose-600 leading-tight">
+                                      Sin respaldo en Cartera
+                                    </div>
+                                  )}
+                                </div>
                               );
                             }
                             return (
@@ -1563,6 +1576,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                   const existingIdx = nextBillingItems.findIndex((b) => b.id === a.id);
                                   const bItem: any = {
                                     id: a.id,
+                                    milestoneName: a.number || a.id,
                                     description: `${a.number || 'Acta'} — Factura ${val}`,
                                     invoiceNumber: val,
                                     subtotal: netEffective,
@@ -1839,6 +1853,44 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                             >
                               <Printer size={13} />
                             </button>
+                            {(a.status === 'facturada' || a.status === 'recaudada') && (() => {
+                              const hasDian = Boolean(a.dianInvoiceNumber && String(a.dianInvoiceNumber).trim());
+                              const hasRecaudo = Boolean(
+                                (a.recaudoInfo?.bankAccount && a.recaudoInfo?.paidAt) ||
+                                (a.paymentBank && a.paymentDate)
+                              );
+                              const missingBacking = a.status === 'facturada' ? !hasDian : !(hasDian && hasRecaudo);
+                              if (!missingBacking) return null;
+                              return (
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    const updated = actas.map((item: any) =>
+                                      item.id === a.id
+                                        ? {
+                                            ...item,
+                                            status: 'radicada',
+                                            auditLog: [
+                                              ...(item.auditLog || []),
+                                              {
+                                                status: 'radicada',
+                                                user: currentUser?.name || 'Sistema',
+                                                at: new Date().toISOString(),
+                                                note: 'Reversada a Radicada por falta de respaldo en Cartera',
+                                              },
+                                            ],
+                                          }
+                                        : item
+                                    );
+                                    await updateProject(project.id, { progressCertificates: updated as any });
+                                    notify('info', 'Acta reversada', `${a.number || 'Acta'} devuelta a radicada.`);
+                                  }}
+                                  className="px-2 py-1 rounded-lg bg-rose-600 text-white text-[10px] font-bold hover:bg-rose-700 cursor-pointer whitespace-nowrap"
+                                >
+                                  Reversar a Radicada
+                                </button>
+                              );
+                            })()}
                             <button
                               type="button"
                               onClick={() => setAuditModalAct(a)}
@@ -2168,6 +2220,12 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                 paymentBank: recaudoBank,
                                 receivedAmount: recaudoReceived,
                                 practicedRetentions: recaudoRetentions,
+                                recaudoInfo: {
+                                  bankAccount: recaudoBank,
+                                  paidAt: recaudoDate,
+                                  received: recaudoReceived,
+                                  retentions: recaudoRetentions,
+                                },
                                 auditLog: [
                                   ...(item.auditLog || []),
                                   {
