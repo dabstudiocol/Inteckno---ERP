@@ -11,7 +11,11 @@ import {
   ArrowRight,
   MapPin,
   Clock,
+  Trash2,
+  Upload,
 } from 'lucide-react';
+import { uploadInventoryDocument } from '../../../core/services/bloqueB2Repositories';
+import { ConfirmDeleteModal } from '../../../components/common/ConfirmDeleteModal';
 import {
   Project,
   SiteLogEntry,
@@ -145,34 +149,45 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
   const [certRet, setCertRet] = useState<number>(0);
   const [certPeriodStart, setCertPeriodStart] = useState<string>(() => new Date().toISOString().slice(0, 10));
   const [certPeriodEnd, setCertPeriodEnd] = useState<string>(() => new Date().toISOString().slice(0, 10));
+  const [certPdfUrl, setCertPdfUrl] = useState<string>('');
+  const [isUploadingCertPdf, setIsUploadingCertPdf] = useState<boolean>(false);
+  const [certToDelete, setCertToDelete] = useState<ProgressCertificate | null>(null);
   const [expandedChapterCode, setExpandedChapterCode] = useState<string | null>(null);
 
   const handleAddCertificate = async () => {
-    if (certGross <= 0) return;
+    if (Number(certGross) <= 0) {
+      notify('urgent', 'Valor requerido', 'Ingresa el Valor Bruto del Acta.');
+      return;
+    }
     const now = new Date();
     const deadline = new Date(now.getTime() + 48 * 3600 * 1000).toISOString();
     const nextNum = (project.progressCertificates?.length || 0) + 1;
-    const cert: ProgressCertificate = {
-      id: `cert-${Date.now()}`,
-      projectId: project.id,
-      number: `ACTA-${String(nextNum).padStart(3, '0')}`,
-      periodStart: certPeriodStart || now.toISOString().slice(0, 10),
-      periodEnd: certPeriodEnd || now.toISOString().slice(0, 10),
-      grossAmount: certGross,
-      advanceAmortization: certAmort,
-      retentionAmount: certRet,
-      netToBill: Math.max(0, certGross - certAmort - certRet),
-      status: 'aprobada',
-      createdAt: now.toISOString(),
-      billingDeadline48h: deadline,
-    };
+    const netToBill = Math.max(0, Number(certGross || 0) - Number(certAmort || 0) - Number(certRet || 0));
+    const cert: ProgressCertificate & { pdfUrl?: string } = JSON.parse(
+      JSON.stringify({
+        id: `ACT-${Date.now()}`,
+        projectId: project.id,
+        number: `ACTA-${String(nextNum).padStart(3, '0')}`,
+        periodStart: certPeriodStart || now.toISOString().slice(0, 10),
+        periodEnd: certPeriodEnd || now.toISOString().slice(0, 10),
+        grossAmount: Number(certGross),
+        advanceAmortization: Number(certAmort || 0),
+        retentionAmount: Number(certRet || 0),
+        netToBill,
+        pdfUrl: certPdfUrl || '',
+        status: 'aprobada',
+        createdAt: now.toISOString(),
+        billingDeadline48h: deadline,
+      })
+    );
     await updateProject(project.id, {
       progressCertificates: [cert, ...(project.progressCertificates || [])],
     });
     setCertGross(0);
     setCertAmort(0);
     setCertRet(0);
-    notify('success', 'Acta de Corte', `${cert.number} aprobada. Plazo 48h activo para facturar.`);
+    setCertPdfUrl('');
+    notify('info', 'Acta registrada', `${cert.number} aprobada. Neto a facturar: ${formatCOP(netToBill)}.`);
   };
 
   // 4. Subcontratistas
@@ -465,80 +480,221 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
         </div>
       )}
 
-      {subTab === 'actas' && (
-        <div className="space-y-3">
-          <div className="grid grid-cols-1 md:grid-cols-6 gap-2">
-            <input
-              type="date"
-              value={certPeriodStart}
-              title="Inicio Periodo"
-              onChange={(e) => setCertPeriodStart(e.target.value)}
-              className="px-3 py-2 rounded-xl border border-slate-200 text-xs"
-            />
-            <input
-              type="date"
-              value={certPeriodEnd}
-              title="Fin Periodo"
-              onChange={(e) => setCertPeriodEnd(e.target.value)}
-              className="px-3 py-2 rounded-xl border border-slate-200 text-xs"
-            />
-            <input
-              type="number"
-              value={certGross || ''}
-              placeholder="Valor Bruto Acta (COP)"
-              onChange={(e) => setCertGross(Number(e.target.value) || 0)}
-              className="px-3 py-2 rounded-xl border border-slate-200 text-xs"
-            />
-            <input
-              type="number"
-              value={certAmort || ''}
-              placeholder="Amortización Anticipo"
-              onChange={(e) => setCertAmort(Number(e.target.value) || 0)}
-              className="px-3 py-2 rounded-xl border border-slate-200 text-xs"
-            />
-            <input
-              type="number"
-              value={certRet || ''}
-              placeholder="Retegarantía"
-              onChange={(e) => setCertRet(Number(e.target.value) || 0)}
-              className="px-3 py-2 rounded-xl border border-slate-200 text-xs"
-            />
-            <button
-              type="button"
-              onClick={handleAddCertificate}
-              className="px-3 py-2 bg-emerald-600 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              <Plus size={14} /> Aprobar Acta (48h)
-            </button>
-          </div>
-          <div className="space-y-2">
-            {(project.progressCertificates || []).map((c) => (
-              <div key={c.id} className="p-3 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div>
-                  <span className="font-extrabold text-slate-800">{c.number}</span>
-                  <span className="ml-2 text-slate-600">Neto a Facturar: <strong>{formatCOP(c.netToBill)}</strong></span>
-                  <span className="ml-2 text-amber-700 inline-flex items-center gap-1 text-[11px]">
-                    <Clock size={11} /> Límite 48h: {new Date(c.billingDeadline48h).toLocaleString()}
-                  </span>
-                </div>
+      {subTab === 'actas' && (() => {
+        const actas = project.progressCertificates || [];
+        const valorContrato = Number(project.contractAmount || (project as any).contractValueCOP || (project as any).budget || project.budgetPV || 0);
+        const acumuladoActas = actas.reduce((acc, a) => acc + Number(a.grossAmount || 0), 0);
+        const saldoPorCortar = Math.max(0, valorContrato - acumuladoActas);
+        const pctCortado = valorContrato > 0 ? Math.round((acumuladoActas / valorContrato) * 100) : 0;
+        const netToBill = Math.max(0, Number(certGross || 0) - Number(certAmort || 0) - Number(certRet || 0));
+
+        return (
+          <div className="space-y-4">
+            {/* Micro-barra de Saldo del Contrato */}
+            <div className="flex flex-wrap gap-4 text-xs bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5">
+              <span>
+                Valor Contrato: <strong className="text-slate-900">{formatCOP(valorContrato)}</strong>
+              </span>
+              <span>
+                Acumulado Actas: <strong className="text-[#00668F]">{formatCOP(acumuladoActas)} ({pctCortado}%)</strong>
+              </span>
+              <span>
+                Saldo por Cortar: <strong className="text-emerald-700">{formatCOP(saldoPorCortar)}</strong>
+              </span>
+            </div>
+
+            {/* Formulario de Acta de Corte */}
+            <div className="grid grid-cols-1 md:grid-cols-5 gap-3 items-start">
+              <div className="flex flex-col gap-1">
+                <label className="text-[11px] font-bold text-slate-600">Inicio Periodo</label>
+                <input
+                  type="date"
+                  value={certPeriodStart}
+                  onChange={(e) => setCertPeriodStart(e.target.value)}
+                  className="px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                />
+              </div>
+              <div className="flex flex-col gap-1">
+                <label className="text-[11px] font-bold text-slate-600">Fecha Corte</label>
+                <input
+                  type="date"
+                  value={certPeriodEnd}
+                  onChange={(e) => setCertPeriodEnd(e.target.value)}
+                  className="px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                />
+              </div>
+              <div className="flex flex-col gap-1">
+                <label className="text-[11px] font-bold text-slate-600">Valor Bruto Acta (COP)</label>
+                <input
+                  type="number"
+                  value={certGross || ''}
+                  placeholder="0"
+                  onChange={(e) => setCertGross(Number(e.target.value) || 0)}
+                  className="px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                />
+                <span className="text-[10px] font-semibold text-slate-500">{formatCOP(Number(certGross || 0))}</span>
+              </div>
+              <div className="flex flex-col gap-1">
+                <label className="text-[11px] font-bold text-slate-600">Amortización Anticipo</label>
+                <input
+                  type="number"
+                  value={certAmort || ''}
+                  placeholder="0"
+                  onChange={(e) => setCertAmort(Number(e.target.value) || 0)}
+                  className="px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                />
+                <span className="text-[10px] font-semibold text-slate-500">{formatCOP(Number(certAmort || 0))}</span>
+              </div>
+              <div className="flex flex-col gap-1">
+                <label className="text-[11px] font-bold text-slate-600">Retegarantía</label>
+                <input
+                  type="number"
+                  value={certRet || ''}
+                  placeholder="0"
+                  onChange={(e) => setCertRet(Number(e.target.value) || 0)}
+                  className="px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                />
+                <span className="text-[10px] font-semibold text-slate-500">{formatCOP(Number(certRet || 0))}</span>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-900 text-white rounded-xl px-4 py-2.5">
+              <div className="text-xs">
+                Neto a Facturar: <span className="text-emerald-400 font-bold text-sm ml-1">{formatCOP(netToBill)}</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="px-3 py-1.5 rounded-xl border border-slate-600 text-xs font-semibold text-slate-200 flex items-center gap-1.5 cursor-pointer hover:bg-slate-800">
+                  <Upload size={13} />
+                  <span>{isUploadingCertPdf ? 'Subiendo...' : certPdfUrl ? 'PDF Adjuntado' : 'Adjuntar Acta Firmada (PDF)'}</span>
+                  <input
+                    type="file"
+                    accept="application/pdf,image/*"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      setIsUploadingCertPdf(true);
+                      try {
+                        const res = await uploadInventoryDocument(`documentos_erp/${project.id}`, file);
+                        setCertPdfUrl(res.urlArchivo);
+                        notify('info', 'Soporte cargado', 'Acta firmada adjuntada correctamente.');
+                      } catch (err: any) {
+                        notify('urgent', 'Error al subir PDF', err?.message || 'No se pudo subir el archivo.');
+                      } finally {
+                        setIsUploadingCertPdf(false);
+                      }
+                    }}
+                  />
+                </label>
+                {certPdfUrl && (
+                  <a href={certPdfUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-sky-300 underline font-semibold">
+                    Ver PDF
+                  </a>
+                )}
                 <button
                   type="button"
-                  onClick={() =>
-                    navigateWithContext('facturacion', 'create_invoice_from_certificate', {
-                      projectId: project.id,
-                      certificateNumber: c.number,
-                      amount: c.netToBill,
-                    })
-                  }
-                  className="px-3 py-1.5 bg-[#00668F] text-white rounded-lg text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                  onClick={handleAddCertificate}
+                  className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer"
                 >
-                  Enviar a Facturación <ArrowRight size={12} />
+                  <Plus size={14} /> + Aprobar Acta (48h)
                 </button>
               </div>
-            ))}
+            </div>
+
+            {/* Tabla histórica de Actas de Corte */}
+            <div className="overflow-x-auto rounded-xl border border-slate-200">
+              <table className="w-full min-w-[820px] table-fixed text-xs text-left">
+                <thead className="bg-[#0B1E38] text-white text-[11px] uppercase">
+                  <tr>
+                    <th className="px-3 py-2 w-40">Periodo</th>
+                    <th className="px-3 py-2 w-28">Bruto</th>
+                    <th className="px-3 py-2 w-28">Amortización</th>
+                    <th className="px-3 py-2 w-28">Retegarantía</th>
+                    <th className="px-3 py-2 w-32">Neto a Facturar</th>
+                    <th className="px-3 py-2 w-24">Soporte</th>
+                    <th className="px-3 py-2 w-32">Estado</th>
+                    <th className="px-3 py-2 w-14 text-right">Acción</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {actas.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="px-3 py-4 text-center text-slate-400 italic">
+                        Sin actas de corte registradas
+                      </td>
+                    </tr>
+                  ) : (
+                    actas.map((a: any) => (
+                      <tr key={a.id} className="hover:bg-slate-50">
+                        <td className="px-3 py-2 font-mono text-[11px] text-slate-700">
+                          {a.periodStart || a.startDate || '—'} → {a.periodEnd || a.endDate || '—'}
+                        </td>
+                        <td className="px-3 py-2 font-semibold">{formatCOP(Number(a.grossAmount || 0))}</td>
+                        <td className="px-3 py-2 text-slate-600">{formatCOP(Number(a.advanceAmortization || 0))}</td>
+                        <td className="px-3 py-2 text-slate-600">{formatCOP(Number(a.retentionAmount || 0))}</td>
+                        <td className="px-3 py-2 font-bold text-emerald-700">{formatCOP(Number(a.netToBill ?? a.netAmount ?? 0))}</td>
+                        <td className="px-3 py-2">
+                          {a.pdfUrl ? (
+                            <a href={a.pdfUrl} target="_blank" rel="noopener noreferrer" className="text-[#00668F] font-bold hover:underline">
+                              Ver PDF
+                            </a>
+                          ) : (
+                            <span className="text-slate-400">—</span>
+                          )}
+                        </td>
+                        <td className="px-3 py-2">
+                          <select
+                            value={a.status || 'aprobada'}
+                            onChange={async (e) => {
+                              const nextStatus = e.target.value;
+                              const updated = actas.map((item) =>
+                                item.id === a.id ? { ...item, status: nextStatus } : item
+                              );
+                              await updateProject(project.id, { progressCertificates: updated as any });
+                            }}
+                            className="px-2 py-1 rounded-lg border border-slate-200 text-[11px] font-semibold bg-white"
+                          >
+                            <option value="borrador">Borrador</option>
+                            <option value="radicada">Radicada</option>
+                            <option value="aprobada">Aprobada</option>
+                            <option value="facturada">Facturada</option>
+                            <option value="recaudada">Recaudada</option>
+                          </select>
+                        </td>
+                        <td className="px-3 py-2 text-right">
+                          <button
+                            type="button"
+                            onClick={() => setCertToDelete(a)}
+                            title="Eliminar Acta"
+                            className="p-1 rounded-lg text-rose-600 hover:bg-rose-50 cursor-pointer"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            <ConfirmDeleteModal
+              isOpen={Boolean(certToDelete)}
+              onClose={() => setCertToDelete(null)}
+              onConfirm={async () => {
+                if (!certToDelete) return;
+                const updated = actas.filter((item) => item.id !== certToDelete.id);
+                await updateProject(project.id, { progressCertificates: updated });
+                notify('info', 'Acta eliminada', 'El acta de corte fue eliminada.');
+                setCertToDelete(null);
+              }}
+              title="Eliminar Acta de Corte"
+              message={`¿Deseas eliminar permanentemente el acta "${certToDelete?.number || certToDelete?.id || ''}"?`}
+              requireConfirmWord={true}
+            />
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {subTab === 'subcontratistas' && (
         <div className="space-y-3">
