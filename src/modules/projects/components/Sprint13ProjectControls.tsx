@@ -223,6 +223,11 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
   const [glosaModalSupportUrl, setGlosaModalSupportUrl] = useState<string>('');
   const [glosaModalDueDate, setGlosaModalDueDate] = useState<string>('');
   const [isUploadingGlosaPdf, setIsUploadingGlosaPdf] = useState<boolean>(false);
+  const [recaudoTargetActa, setRecaudoTargetActa] = useState<any | null>(null);
+  const [recaudoDate, setRecaudoDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
+  const [recaudoBank, setRecaudoBank] = useState<string>('Bancolombia');
+  const [recaudoReceived, setRecaudoReceived] = useState<number>(0);
+  const [recaudoRetentions, setRecaudoRetentions] = useState<number>(0);
   const [expandedChapterCode, setExpandedChapterCode] = useState<string | null>(null);
 
   useEffect(() => {
@@ -1422,23 +1427,24 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                           )}
                         </td>
                         <td className="px-2 py-2">
-                          <select
-                            value={a.status || 'radicada'}
-                            onChange={async (e) => {
-                              const nextStatus = e.target.value;
-                              const updated = actas.map((item) =>
-                                item.id === a.id ? { ...item, status: nextStatus } : item
-                              );
-                              await updateProject(project.id, { progressCertificates: updated as any });
-                            }}
-                            className="px-2 py-1 rounded-lg border border-slate-200 text-[11px] font-semibold bg-white"
-                          >
-                            <option value="borrador">Borrador</option>
-                            <option value="radicada">Radicada</option>
-                            <option value="aprobada">Aprobada</option>
-                            <option value="facturada">Facturada</option>
-                            <option value="recaudada">Recaudada</option>
-                          </select>
+                          {(() => {
+                            const st = String(a.status || 'radicada').toLowerCase();
+                            const badgeCls =
+                              st === 'borrador'
+                                ? 'bg-slate-700/60 text-slate-200'
+                                : st === 'radicada'
+                                ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                                : st === 'aprobada'
+                                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                                : st === 'facturada'
+                                ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40'
+                                : 'bg-violet-500/20 text-violet-300 border border-violet-500/40';
+                            return (
+                              <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${badgeCls}`}>
+                                {st}
+                              </span>
+                            );
+                          })()}
                         </td>
                         <td className="px-2 py-2 text-right">
                           <div className="flex flex-wrap items-center justify-end gap-1">
@@ -1498,10 +1504,61 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                               <button
                                 type="button"
                                 onClick={async () => {
-                                  const updated = actas.map((item) =>
-                                    item.id === a.id ? { ...item, status: 'facturada' } : item
+                                  if (!a.dianInvoiceNumber || !String(a.dianInvoiceNumber).trim()) {
+                                    notify('urgent', 'Factura DIAN requerida', 'Ingresa el número de Factura DIAN antes de causar la CXC.');
+                                    return;
+                                  }
+                                  const val = String(a.dianInvoiceNumber).trim();
+                                  const nowIso = new Date().toISOString();
+                                  const accountingEntry = {
+                                    debit: [
+                                      { account: '130505', name: 'CXC Clientes', amount: netEffective },
+                                      { account: '280505', name: 'Anticipo', amount: Number(a.advanceAmortization || 0) },
+                                      { account: '1355', name: 'Retegarantía', amount: Number(a.retentionAmount || 0) },
+                                    ],
+                                    credit: [
+                                      { account: '4130', name: 'Ingresos', amount: Number(a.grossAmount || 0) },
+                                      { account: '2408', name: 'IVA Generado', amount: Number(a.ivaAmount || 0) },
+                                    ],
+                                  };
+                                  const updated = actas.map((item: any) =>
+                                    item.id === a.id
+                                      ? {
+                                          ...item,
+                                          status: 'facturada',
+                                          accountingEntry,
+                                          auditLog: [
+                                            ...(item.auditLog || []),
+                                            {
+                                              status: 'facturada',
+                                              user: currentUser?.name || 'Sistema',
+                                              at: nowIso,
+                                              note: `Factura DIAN ${val} causada`,
+                                            },
+                                          ],
+                                        }
+                                      : item
                                   );
-                                  await updateProject(project.id, { progressCertificates: updated as any });
+                                  const days = Number((project as any).paymentTermDays || 30);
+                                  const due = new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
+                                  const nextBillingItems = [...(project.billingItems || [])];
+                                  const existingIdx = nextBillingItems.findIndex((b) => b.id === a.id);
+                                  const bItem: any = {
+                                    id: a.id,
+                                    description: `${a.number || 'Acta'} — Factura ${val}`,
+                                    invoiceNumber: val,
+                                    subtotal: netEffective,
+                                    ivaAmount: Number(a.ivaAmount || 0),
+                                    status: 'invoiced',
+                                    dueDate: due,
+                                  };
+                                  if (existingIdx >= 0) nextBillingItems[existingIdx] = { ...nextBillingItems[existingIdx], ...bItem };
+                                  else nextBillingItems.unshift(bItem);
+
+                                  await updateProject(project.id, {
+                                    progressCertificates: updated as any,
+                                    billingItems: nextBillingItems,
+                                  });
                                   navigateWithContext('contabilidad', 'create_milestone', {
                                     projectId: project.id,
                                     projectCode: project.code,
@@ -1510,8 +1567,8 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                     advanceAmortization: Number(a.advanceAmortization || 0),
                                     retentionAmount: Number(a.retentionAmount || 0),
                                     ivaAmount: Number(a.ivaAmount || 0),
-                                    netToBill: Number(a.netToBill ?? a.netAmount ?? 0),
-                                    amount: Number(a.netToBill ?? a.netAmount ?? 0),
+                                    netToBill: netEffective,
+                                    amount: netEffective,
                                   });
                                 }}
                                 className="px-2 py-1 rounded-lg bg-[#00668F] text-white text-[10px] font-bold hover:bg-[#005070] cursor-pointer whitespace-nowrap"
@@ -1522,12 +1579,12 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                             {a.status === 'facturada' && (
                               <button
                                 type="button"
-                                onClick={async () => {
-                                  const updated = actas.map((item) =>
-                                    item.id === a.id ? { ...item, status: 'recaudada' } : item
-                                  );
-                                  await updateProject(project.id, { progressCertificates: updated as any });
-                                  notify('info', 'Recaudo registrado', `${a.number || 'Acta'} marcada como recaudada.`);
+                                onClick={() => {
+                                  setRecaudoTargetActa(a);
+                                  setRecaudoDate(new Date().toISOString().slice(0, 10));
+                                  setRecaudoBank('Bancolombia');
+                                  setRecaudoReceived(netEffective);
+                                  setRecaudoRetentions(0);
                                 }}
                                 className="px-2 py-1 rounded-lg bg-indigo-600 text-white text-[10px] font-bold hover:bg-indigo-700 cursor-pointer whitespace-nowrap"
                               >
@@ -1782,14 +1839,16 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                             >
                               <History size={13} />
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => setCertToDelete(a)}
-                              title="Eliminar Acta"
-                              className="p-1 rounded-lg text-rose-600 hover:bg-rose-50 cursor-pointer"
-                            >
-                              <Trash2 size={13} />
-                            </button>
+                            {a.status === 'borrador' && (
+                              <button
+                                type="button"
+                                onClick={() => setCertToDelete(a)}
+                                title="Eliminar Acta"
+                                className="p-1 rounded-lg text-rose-600 hover:bg-rose-50 cursor-pointer"
+                              >
+                                <Trash2 size={13} />
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -1996,6 +2055,136 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                       className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer"
                     >
                       Confirmar Glosa
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Modal de Registro de Recaudo Bancario */}
+            {recaudoTargetActa && (
+              <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
+                <div className="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-md max-h-[90vh] overflow-hidden flex flex-col text-white shadow-2xl">
+                  <div className="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
+                    <h3 className="text-sm font-bold">
+                      Registro de Recaudo Bancario — {recaudoTargetActa.number || recaudoTargetActa.id}
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => setRecaudoTargetActa(null)}
+                      className="text-slate-400 hover:text-white text-sm cursor-pointer"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                  <div className="p-5 space-y-4 overflow-y-auto flex-1 text-xs">
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block font-bold text-slate-300 mb-1">Fecha Real de Pago</label>
+                        <input
+                          type="date"
+                          value={recaudoDate}
+                          onChange={(e) => setRecaudoDate(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-bold text-slate-300 mb-1">Cuenta Bancaria Destino</label>
+                        <select
+                          value={recaudoBank}
+                          onChange={(e) => setRecaudoBank(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white"
+                        >
+                          <option value="Bancolombia">Bancolombia</option>
+                          <option value="Davivienda">Davivienda</option>
+                          <option value="Banco de Bogotá">Banco de Bogotá</option>
+                          <option value="BBVA">BBVA</option>
+                          <option value="Banco de Occidente">Banco de Occidente</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block font-bold text-slate-300 mb-1">Valor Recibido en Bancos (COP)</label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={recaudoReceived || ''}
+                          placeholder="0"
+                          onChange={(e) => setRecaudoReceived(Math.max(0, Number(e.target.value) || 0))}
+                          className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono"
+                        />
+                        <span className="block text-[11px] text-emerald-400 mt-1">{formatCOP(recaudoReceived)}</span>
+                      </div>
+                      <div>
+                        <label className="block font-bold text-slate-300 mb-1">Retenciones Practicadas (COP)</label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={recaudoRetentions || ''}
+                          placeholder="0"
+                          onChange={(e) => setRecaudoRetentions(Math.max(0, Number(e.target.value) || 0))}
+                          className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono"
+                        />
+                        <span className="block text-[11px] text-amber-400 mt-1">{formatCOP(recaudoRetentions)}</span>
+                      </div>
+                    </div>
+                    {(() => {
+                      const expected = Math.max(0, Number(recaudoTargetActa.netToBill ?? recaudoTargetActa.netAmount ?? 0) - Number(recaudoTargetActa.glosaAmount || 0));
+                      const diff = expected - (recaudoReceived + recaudoRetentions);
+                      return (
+                        <div className={`p-3 rounded-xl border text-[11px] font-semibold ${diff === 0 ? 'bg-emerald-950/40 border-emerald-700 text-emerald-300' : 'bg-amber-950/40 border-amber-700 text-amber-300'}`}>
+                          Neto Acta: {formatCOP(expected)} · Cuadre (Recibido + Retenciones): {formatCOP(recaudoReceived + recaudoRetentions)} · Diferencia: {formatCOP(diff)}
+                        </div>
+                      );
+                    })()}
+                  </div>
+                  <div className="px-5 py-3 border-t border-slate-800 flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setRecaudoTargetActa(null)}
+                      className="px-4 py-2 rounded-xl border border-slate-700 text-xs font-semibold text-slate-300 hover:bg-slate-800 cursor-pointer"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const nowIso = new Date().toISOString();
+                        const updated = actas.map((item: any) =>
+                          item.id === recaudoTargetActa.id
+                            ? {
+                                ...item,
+                                status: 'recaudada',
+                                paymentDate: recaudoDate,
+                                paymentBank: recaudoBank,
+                                receivedAmount: recaudoReceived,
+                                practicedRetentions: recaudoRetentions,
+                                auditLog: [
+                                  ...(item.auditLog || []),
+                                  {
+                                    status: 'recaudada',
+                                    user: currentUser?.name || 'Sistema',
+                                    at: nowIso,
+                                    note: `Recaudo ${recaudoBank}: ${formatCOP(recaudoReceived)} (+ Ret: ${formatCOP(recaudoRetentions)})`,
+                                  },
+                                ],
+                              }
+                            : item
+                        );
+                        const nextBillingItems = (project.billingItems || []).map((b: any) =>
+                          b.id === recaudoTargetActa.id ? { ...b, status: 'paid', paidAmount: recaudoReceived } : b
+                        );
+                        await updateProject(project.id, {
+                          progressCertificates: updated as any,
+                          billingItems: nextBillingItems,
+                        });
+                        notify('info', 'Recaudo registrado', `${recaudoTargetActa.number || 'Acta'} marcada como recaudada.`);
+                        setRecaudoTargetActa(null);
+                      }}
+                      className="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold cursor-pointer"
+                    >
+                      Confirmar Recaudo
                     </button>
                   </div>
                 </div>
