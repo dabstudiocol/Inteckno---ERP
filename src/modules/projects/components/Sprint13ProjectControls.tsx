@@ -34,6 +34,38 @@ interface Props {
   project: Project;
 }
 
+const numeroALetrasCOP = (valor: number): string => {
+  const n = Math.round(Math.max(0, Number(valor) || 0));
+  if (n === 0) return 'CERO PESOS M/CTE';
+  const u = ['', 'UN', 'DOS', 'TRES', 'CUATRO', 'CINCO', 'SEIS', 'SIETE', 'OCHO', 'NUEVE'];
+  const esp = ['DIEZ', 'ONCE', 'DOCE', 'TRECE', 'CATORCE', 'QUINCE', 'DIECISÉIS', 'DIECISIETE', 'DIECIOCHO', 'DIECINUEVE'];
+  const d = ['', '', 'VEINTE', 'TREINTA', 'CUARENTA', 'CUARENTA', 'SESENTA', 'SETENTA', 'OCHENTA', 'NOVENTA'];
+  const dFix = ['', '', 'VEINTE', 'TREINTA', 'CUARENTA', 'CINCUENTA', 'SESENTA', 'SETENTA', 'OCHENTA', 'NOVENTA'];
+  const c = ['', 'CIENTO', 'DOSCIENTOS', 'TRESCIENTOS', 'CUATROCIENTOS', 'QUINIENTOS', 'SEISCIENTOS', 'SETECIENTOS', 'OCHOCIENTOS', 'NOVECIENTOS'];
+  void d;
+  const centenas = (num: number): string => {
+    if (num === 0) return '';
+    if (num === 100) return 'CIEN';
+    const cen = Math.floor(num / 100);
+    const dec = num % 100;
+    const decStr =
+      dec === 0 ? '' :
+      dec < 10 ? u[dec] :
+      dec < 20 ? esp[dec - 10] :
+      dec < 30 ? (dec === 20 ? 'VEINTE' : `VEINTI${u[dec - 20]}`) :
+      `${dFix[Math.floor(dec / 10)]}${dec % 10 > 0 ? ` Y ${u[dec % 10]}` : ''}`;
+    return `${c[cen]}${cen > 0 && decStr ? ' ' : ''}${decStr}`;
+  };
+  const millones = Math.floor(n / 1000000);
+  const miles = Math.floor((n % 1000000) / 1000);
+  const resto = n % 1000;
+  const parts: string[] = [];
+  if (millones > 0) parts.push(millones === 1 ? 'UN MILLÓN' : `${centenas(millones)} MILLONES`);
+  if (miles > 0) parts.push(miles === 1 ? 'MIL' : `${centenas(miles)} MIL`);
+  if (resto > 0) parts.push(centenas(resto));
+  return `${parts.join(' ')} ${n === 1 ? 'PESO M/CTE' : 'PESOS M/CTE'}`;
+};
+
 const DEFAULT_CLOSURE_ITEMS = [
   { id: 'cl-1', label: 'Entrega de planos As-Built y memorias técnicas', completed: false },
   { id: 'cl-2', label: 'Acta de recibo a satisfacción firmada por cliente', completed: false },
@@ -1577,9 +1609,9 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                 w.document.write(`<!DOCTYPE html>
                                 <html lang="es"><head><meta charset="utf-8" /><title>${a.number || 'Acta de Corte'} — ${project.code}</title>
                                 <style>
-                                  @page { size: letter; margin: 12mm; }
+                                  @page { size: letter; margin: 0; }
                                   * { box-sizing: border-box; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-                                  body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; background: #fff; font-size: 10px; line-height: 1.35; margin: 0; }
+                                  body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; background: #fff; font-size: 10px; line-height: 1.35; margin: 0; padding: 12mm; }
                                   .hdr { display: flex; justify-content: space-between; align-items: stretch; border: 1.5px solid #0B1E38; margin-bottom: 8px; }
                                   .hdr-l { width: 32%; padding: 8px; border-right: 1px solid #cbd5e1; }
                                   .hdr-l img { max-height: 36px; margin-bottom: 4px; }
@@ -1674,7 +1706,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                     <span>(=) VALOR NETO A FACTURAR</span>
                                     <span>${formatCOP(thisNet)}</span>
                                   </div>
-                                  <div style="font-size:9px;margin-bottom:4px;"><strong>SON:</strong> ${formatCOP(thisNet)} PESOS M/CTE.</div>
+                                  <div style="font-size:9px;margin-bottom:4px;"><strong>SON:</strong> ${numeroALetrasCOP(thisNet)} (${formatCOP(thisNet)}).</div>
                                   <div style="font-size:8.5px;color:#475569;margin-bottom:6px;">
                                     Nota tributaria estimada (Tesorería): Retefuente (2%): ${formatCOP(reteFuenteEst)} · ReteICA (${icaRate}‰): ${formatCOP(reteIcaEst)} · ReteIVA: ${formatCOP(reteIvaEst)} · Neto est. bancos: <strong>${formatCOP(netoBancos)}</strong>.
                                   </div>
