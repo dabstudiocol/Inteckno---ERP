@@ -19,6 +19,7 @@ import {
 import { uploadInventoryDocument } from '../../../core/services/bloqueB2Repositories';
 import { ConfirmDeleteModal } from '../../../components/common/ConfirmDeleteModal';
 import { CreatableSelect } from '../../../components/common/CreatableSelect';
+import { INTECKNO_COMPANY_INFO } from '../../../core/config/intecknoCompanyInfo';
 import {
   Project,
   SiteLogEntry,
@@ -1498,27 +1499,226 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                             <button
                               type="button"
                               onClick={() => {
-                                const w = window.open('', '_blank', 'width=900,height=700');
+                                const w = window.open('', '_blank', 'width=960,height=780');
                                 if (!w) return;
-                                w.document.write(`
-                                  <html><head><title>${a.number || 'Acta de Corte'}</title>
-                                  <style>body{font-family:Arial,sans-serif;padding:32px;color:#111;background:#fff}table{width:100%;border-collapse:collapse;margin-top:16px}th,td{border:1px solid #cbd5e1;padding:8px;text-align:left;font-size:12px}th{background:#0B1E38;color:#fff}</style>
-                                  </head><body>
-                                  <h2>ACTA DE CORTE DE OBRA — ${a.number || ''}</h2>
-                                  <p><strong>Proyecto:</strong> ${project.code} — ${project.name}</p>
-                                  <p><strong>Periodo:</strong> ${a.periodStart || ''} a ${a.periodEnd || ''} | <strong>Interventor:</strong> ${a.interventor || '—'}</p>
-                                  <table>
-                                    <tr><th>Concepto</th><th>Valor</th></tr>
-                                    <tr><td>Valor Bruto Acta</td><td>${formatCOP(Number(a.grossAmount || 0))}</td></tr>
-                                    <tr><td>(-) Amortización Anticipo</td><td>${formatCOP(Number(a.advanceAmortization || 0))}</td></tr>
-                                    <tr><td>(-) Retegarantía</td><td>${formatCOP(Number(a.retentionAmount || 0))}</td></tr>
-                                    <tr><td>(-) Estampillas</td><td>${formatCOP(Number(a.stampDuty || 0))}</td></tr>
-                                    <tr><td>(+) IVA</td><td>${formatCOP(Number(a.ivaAmount || 0))}</td></tr>
-                                    <tr><th>Neto a Facturar</th><th>${formatCOP(Number(a.netToBill ?? a.netAmount ?? 0))}</th></tr>
+                                const company = erp.companySettings || {};
+                                const logoUrl = company.logoUrl || '/logo-inteckno.png';
+                                const companyName = company.legalName || INTECKNO_COMPANY_INFO.legalName;
+                                const companyNit = company.nit || INTECKNO_COMPANY_INFO.nit;
+                                const companyAddr = company.address || INTECKNO_COMPANY_INFO.address;
+                                const companyPhone = company.phone || INTECKNO_COMPANY_INFO.phone;
+                                const companyEmail = company.billingEmail || company.email || 'facturacion@inteckno.com';
+
+                                const actTitles: Record<string, string> = {
+                                  anticipo: 'ACTA DE ANTICIPO',
+                                  parcial: 'ACTA DE RECIBO PARCIAL DE OBRA / SUMINISTRO',
+                                  adicional: 'ACTA DE OBRA ADICIONAL / OTROSÍ',
+                                  ajuste_trm: 'ACTA DE AJUSTE TRM',
+                                  final: 'ACTA DE LIQUIDACIÓN FINAL',
+                                };
+                                const docTitle = actTitles[a.actType || 'parcial'] || 'ACTA DE RECIBO PARCIAL DE OBRA / SUMINISTRO';
+
+                                const dStart = a.periodStart ? new Date(`${a.periodStart}T00:00:00`) : null;
+                                const dEnd = a.periodEnd ? new Date(`${a.periodEnd}T00:00:00`) : null;
+                                const daysElapsed = dStart && dEnd ? Math.max(1, Math.round((dEnd.getTime() - dStart.getTime()) / 86400000) + 1) : 0;
+
+                                const thisGross = Number(a.grossAmount || 0);
+                                const thisAmort = Number(a.advanceAmortization || 0);
+                                const thisRet = Number(a.retentionAmount || 0);
+                                const thisStamp = Number(a.stampDuty || 0);
+                                const thisIva = Number(a.ivaAmount || 0);
+                                const thisNet = Math.max(0, Number(a.netToBill ?? a.netAmount ?? 0) - Number(a.glosaAmount || 0));
+
+                                const prevActas = actas.filter((x: any) => x.id !== a.id && x.status !== 'borrador' && (!a.createdAt || (x.createdAt && x.createdAt < a.createdAt)));
+                                const prevGross = prevActas.reduce((s: number, x: any) => s + Number(x.grossAmount || 0), 0);
+                                const totalExec = prevGross + thisGross;
+                                const saldoEjecutar = Math.max(0, valorVigente - totalExec);
+
+                                const prevAmort = prevActas.reduce((s: number, x: any) => s + Number(x.advanceAmortization || 0), 0);
+                                const saldoAmort = Math.max(0, anticipoTotal - (prevAmort + thisAmort));
+                                const prevRet = prevActas.reduce((s: number, x: any) => s + Number(x.retentionAmount || 0), 0);
+                                const totalRet = prevRet + thisRet;
+
+                                const icaRate = Number((project as any).icaRatePerMil || 6.9);
+                                const taxProfile = String((project as any).clientTaxProfile || 'Régimen Común');
+                                const reteIvaApplies = taxProfile === 'Gran Contribuyente' || taxProfile === 'Entidad Estatal';
+                                const reteFuenteEst = Math.round(thisGross * 0.02);
+                                const reteIcaEst = Math.round(thisGross * (icaRate / 1000));
+                                const reteIvaEst = reteIvaApplies ? Math.round(thisIva * 0.15) : 0;
+                                const netoBancos = Math.max(0, thisNet - reteFuenteEst - reteIcaEst - reteIvaEst);
+
+                                const itemsRows = workItems.map((it: any, idx: number) => {
+                                  const key = String(it.id || it.itemCode || it.code || idx);
+                                  const rawQty = Number(it.quantity || it.qty || it.plannedQty || 0);
+                                  const rawPrice = Number(it.unitPrice || it.price || it.budgetedUnitPrice || 0);
+                                  const fb = rawQty === 0 && (workItems.length === 1 || rawPrice === 0) && valorVigente > 0;
+                                  const cantContr = fb ? 1 : rawQty;
+                                  const unitPrice = fb ? Number(it.budgeted || valorVigente) : rawPrice;
+                                  const unitLbl = it.unit || (fb ? 'GLB' : 'UND');
+                                  const prevQ = prevActas.reduce((s: number, x: any) => s + Number((x.itemQuantities && x.itemQuantities[key]) || 0), 0);
+                                  const currQ = Number((a.itemQuantities && a.itemQuantities[key]) || 0);
+                                  const totQ = prevQ + currQ;
+                                  const salQ = Math.max(0, cantContr - totQ);
+                                  const valCurr = Math.round(currQ * unitPrice);
+                                  return `<tr>
+                                    <td>${it.itemCode || it.code || idx + 1}</td>
+                                    <td>${it.name || it.description || 'Ítem'}</td>
+                                    <td class="c">${unitLbl}</td>
+                                    <td class="r">${formatCOP(unitPrice)}</td>
+                                    <td class="r">${cantContr}</td>
+                                    <td class="r">${prevQ}</td>
+                                    <td class="r"><strong>${currQ}</strong></td>
+                                    <td class="r">${totQ}</td>
+                                    <td class="r">${salQ}</td>
+                                    <td class="r"><strong>${formatCOP(valCurr)}</strong></td>
+                                  </tr>`;
+                                }).join('');
+
+                                w.document.write(`<!DOCTYPE html>
+                                <html lang="es"><head><meta charset="utf-8" /><title>${a.number || 'Acta de Corte'} — ${project.code}</title>
+                                <style>
+                                  @page { size: letter; margin: 12mm; }
+                                  * { box-sizing: border-box; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+                                  body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; background: #fff; font-size: 10px; line-height: 1.35; margin: 0; }
+                                  .hdr { display: flex; justify-content: space-between; align-items: stretch; border: 1.5px solid #0B1E38; margin-bottom: 8px; }
+                                  .hdr-l { width: 32%; padding: 8px; border-right: 1px solid #cbd5e1; }
+                                  .hdr-l img { max-height: 36px; margin-bottom: 4px; }
+                                  .hdr-c { width: 42%; padding: 8px; display: flex; flex-direction: column; justify-content: center; text-align: center; border-right: 1px solid #cbd5e1; }
+                                  .hdr-c h1 { font-size: 12px; margin: 0; color: #0B1E38; text-transform: uppercase; }
+                                  .hdr-r { width: 26%; font-size: 9px; }
+                                  .hdr-r table { width: 100%; height: 100%; border-collapse: collapse; }
+                                  .hdr-r td { border-bottom: 1px solid #cbd5e1; padding: 3px 6px; }
+                                  .sec-t { background: #0B1E38; color: #fff; font-weight: bold; font-size: 9.5px; padding: 4px 8px; text-transform: uppercase; margin-top: 8px; }
+                                  table.grid { width: 100%; border-collapse: collapse; margin-bottom: 6px; }
+                                  table.grid th, table.grid td { border: 1px solid #cbd5e1; padding: 4px 6px; font-size: 9.5px; }
+                                  table.grid th { background: #0B1E38; color: #fff; text-align: left; }
+                                  .r { text-align: right !important; }
+                                  .c { text-align: center !important; }
+                                  .avoid { break-inside: avoid; }
+                                  .net-box { background: #ecfdf5; border: 1.5px solid #059669; padding: 6px 10px; font-size: 11px; font-weight: bold; color: #065f46; display: flex; justify-content: space-between; margin: 6px 0; }
+                                  .signs { display: flex; gap: 12px; margin-top: 16px; }
+                                  .sign-col { flex: 1; border-top: 1px solid #334155; padding-top: 6px; text-align: center; font-size: 9px; }
+                                </style></head><body>
+                                <!-- BLOQUE 1 -->
+                                <div class="hdr">
+                                  <div class="hdr-l">
+                                    <img src="${logoUrl}" alt="${companyName}" onerror="this.style.display='none'" />
+                                    <div><strong>${companyName}</strong></div>
+                                    <div>NIT: ${companyNit}</div>
+                                    <div>${companyAddr}</div>
+                                    <div>Tel: ${companyPhone} · ${companyEmail}</div>
+                                  </div>
+                                  <div class="hdr-c">
+                                    <h1>${docTitle}</h1>
+                                    <div style="font-size:9px;color:#475569;margin-top:4px;">Sistema de Gestión de Calidad ISO 9001</div>
+                                  </div>
+                                  <div class="hdr-r">
+                                    <table>
+                                      <tr><td><strong>Código:</strong></td><td>FOR-PRY-005</td></tr>
+                                      <tr><td><strong>Versión:</strong></td><td>01</td></tr>
+                                      <tr><td><strong>Consecutivo:</strong></td><td><strong>${a.number || a.id}</strong></td></tr>
+                                      <tr><td><strong>Fecha Corte:</strong></td><td>${a.periodEnd || '—'}</td></tr>
+                                    </table>
+                                  </div>
+                                </div>
+
+                                <!-- BLOQUE 2 -->
+                                <div class="sec-t">2. Identificación del Contrato y las Partes</div>
+                                <table class="grid">
+                                  <tr>
+                                    <td width="50%"><strong>Cliente / Contratante:</strong> ${project.clientName || '—'} (NIT: ${project.clientNit || '—'})</td>
+                                    <td width="50%"><strong>Contrato / Referencia:</strong> ${a.reference || project.contractCode || '—'}</td>
+                                  </tr>
+                                  <tr>
+                                    <td><strong>Proyecto:</strong> ${project.code} — ${project.name}</td>
+                                    <td><strong>Municipio de Ejecución:</strong> ${(project as any).icaMunicipality || project.location || '—'}</td>
+                                  </tr>
+                                  <tr>
+                                    <td><strong>Periodo Certificado:</strong> ${a.periodStart || '—'} a ${a.periodEnd || '—'} (${daysElapsed} días corridos)</td>
+                                    <td><strong>Interventoría / Aprobador:</strong> ${a.interventor || '—'}</td>
+                                  </tr>
+                                </table>
+
+                                <!-- BLOQUE 3 -->
+                                <div class="sec-t">3. Estado Financiero Acumulado del Contrato</div>
+                                <table class="grid">
+                                  <tr><th>Concepto</th><th class="r">Valor (COP)</th><th class="r">%</th></tr>
+                                  <tr><td>Valor Contrato Inicial</td><td class="r">${formatCOP(contratoInicial)}</td><td class="r">${valorVigente > 0 ? Math.round((contratoInicial / valorVigente) * 100) : 0}%</td></tr>
+                                  <tr><td>(+) Otrosíes Aprobados</td><td class="r">${formatCOP(otrosiesAprobados)}</td><td class="r">${valorVigente > 0 ? Math.round((otrosiesAprobados / valorVigente) * 100) : 0}%</td></tr>
+                                  <tr><td><strong>(=) Valor Total Contrato Vigente</strong></td><td class="r"><strong>${formatCOP(valorVigente)}</strong></td><td class="r"><strong>100%</strong></td></tr>
+                                  <tr><td>(-) Ejecutado Acumulado Anterior</td><td class="r">${formatCOP(prevGross)}</td><td class="r">${valorVigente > 0 ? Math.round((prevGross / valorVigente) * 100) : 0}%</td></tr>
+                                  <tr><td>(-) Valor Bruto Presente Acta</td><td class="r">${formatCOP(thisGross)}</td><td class="r">${valorVigente > 0 ? Math.round((thisGross / valorVigente) * 100) : 0}%</td></tr>
+                                  <tr><td><strong>(=) Ejecutado Acumulado Total</strong></td><td class="r"><strong>${formatCOP(totalExec)}</strong></td><td class="r"><strong>${valorVigente > 0 ? Math.round((totalExec / valorVigente) * 100) : 0}%</strong></td></tr>
+                                  <tr><td><strong>(=) Saldo Contractual por Ejecutar</strong></td><td class="r"><strong>${formatCOP(saldoEjecutar)}</strong></td><td class="r"><strong>${valorVigente > 0 ? Math.round((saldoEjecutar / valorVigente) * 100) : 0}%</strong></td></tr>
+                                </table>
+
+                                <!-- BLOQUE 4 -->
+                                <div class="sec-t">4. Cuadro de Cantidades de Obra / Suministros Ejecutados</div>
+                                <table class="grid">
+                                  <tr><th>Ítem</th><th>Descripción</th><th class="c">Und.</th><th class="r">V. Unitario</th><th class="r">C. Contr.</th><th class="r">Acum. Ant.</th><th class="r">Este Corte</th><th class="r">Acum. Tot.</th><th class="r">Saldo</th><th class="r">Valor Corte</th></tr>
+                                  ${itemsRows || `<tr><td colspan="10" class="c">Corte global sin desglose por ítems</td></tr>`}
+                                  <tr><td colspan="9" class="r"><strong>TOTAL VALOR BRUTO PRESENTE ACTA</strong></td><td class="r"><strong>${formatCOP(thisGross)}</strong></td></tr>
+                                </table>
+
+                                <!-- BLOQUE 5 & 6 -->
+                                <div class="avoid">
+                                  <div class="sec-t">5. Liquidación Financiera y Tributaria del Presente Corte</div>
+                                  <table class="grid">
+                                    <tr><td>Valor Bruto Presente Acta</td><td class="r">${formatCOP(thisGross)}</td></tr>
+                                    <tr><td>(-) Amortización de Anticipo</td><td class="r">-${formatCOP(thisAmort)}</td></tr>
+                                    <tr><td>(-) Retención en Garantía</td><td class="r">-${formatCOP(thisRet)}</td></tr>
+                                    <tr><td>(-) Estampillas / Contribuciones</td><td class="r">-${formatCOP(thisStamp)}</td></tr>
+                                    <tr><td>(+) IVA (${a.taxRegime === 'aiu' ? `Esquema AIU: A ${a.adminPct || 0}% / I ${a.unforeseenPct || 0}% / U ${a.utilityPct || 0}%` : 'IVA Pleno 19%'})</td><td class="r">+${formatCOP(thisIva)}</td></tr>
                                   </table>
-                                  <script>window.print();</script>
-                                  </body></html>
-                                `);
+                                  <div class="net-box">
+                                    <span>(=) VALOR NETO A FACTURAR</span>
+                                    <span>${formatCOP(thisNet)}</span>
+                                  </div>
+                                  <div style="font-size:9px;margin-bottom:4px;"><strong>SON:</strong> ${formatCOP(thisNet)} PESOS M/CTE.</div>
+                                  <div style="font-size:8.5px;color:#475569;margin-bottom:6px;">
+                                    Nota tributaria estimada (Tesorería): Retefuente (2%): ${formatCOP(reteFuenteEst)} · ReteICA (${icaRate}‰): ${formatCOP(reteIcaEst)} · ReteIVA: ${formatCOP(reteIvaEst)} · Neto est. bancos: <strong>${formatCOP(netoBancos)}</strong>.
+                                  </div>
+
+                                  <div class="sec-t">6. Control de Amortización de Anticipo y Retegarantías</div>
+                                  <table class="grid">
+                                    <tr><th>Anticipo Inicial</th><th>Amortizado Ant.</th><th>Amortizado Hoy</th><th>Saldo por Amortizar</th><th>Reteg. Acum. Ant.</th><th>Retenida Hoy</th><th>Total Retegarantía</th></tr>
+                                    <tr>
+                                      <td class="r">${formatCOP(anticipoTotal)}</td>
+                                      <td class="r">${formatCOP(prevAmort)}</td>
+                                      <td class="r">${formatCOP(thisAmort)}</td>
+                                      <td class="r"><strong>${formatCOP(saldoAmort)}</strong></td>
+                                      <td class="r">${formatCOP(prevRet)}</td>
+                                      <td class="r">${formatCOP(thisRet)}</td>
+                                      <td class="r"><strong>${formatCOP(totalRet)}</strong></td>
+                                    </tr>
+                                  </table>
+                                </div>
+
+                                <!-- BLOQUE 7 & 8 -->
+                                <div class="avoid">
+                                  <div class="sec-t">7. Verificación de Soportes Anexos y Observaciones</div>
+                                  <table class="grid">
+                                    <tr>
+                                      <td>☑ Planilla PILA vigente</td>
+                                      <td>☑ Vigencia de Pólizas</td>
+                                      <td>${a.actType === 'anticipo' ? '☐' : '☑'} Memoria de Cantidades</td>
+                                      <td>${a.actType === 'anticipo' ? '☐' : '☑'} Dossier de Calidad / END</td>
+                                    </tr>
+                                    <tr><td colspan="4"><strong>Observaciones / Glosa:</strong> ${a.glosaNote || 'Sin observaciones.'}</td></tr>
+                                  </table>
+
+                                  <div class="sec-t">8. Cláusula de Aceptación y Firmas Autorizadas</div>
+                                  <p style="font-size:8.5px;color:#334155;margin:4px 0 18px 0;">
+                                    Las partes certifican que las cantidades y valores aquí relacionados corresponden a la ejecución real verificada en obra/servicio para el periodo indicado, autorizando la emisión de la factura electrónica correspondiente.
+                                  </p>
+                                  <div class="signs">
+                                    <div class="sign-col"><strong>ELABORÓ</strong><br/>Contratista — ${companyName}</div>
+                                    <div class="sign-col"><strong>REVISÓ Y APROBÓ</strong><br/>Interventoría / Supervisión<br/>${a.interventor || ''}</div>
+                                    <div class="sign-col"><strong>VISTO BUENO</strong><br/>Cliente / Gerencia<br/>${project.clientName || ''}</div>
+                                  </div>
+                                </div>
+                                <script>window.onload = function(){ setTimeout(function(){ window.print(); }, 250); };</script>
+                                </body></html>`);
                                 w.document.close();
                               }}
                               title="Imprimir Acta PDF"
