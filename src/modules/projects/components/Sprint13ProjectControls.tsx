@@ -152,42 +152,94 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
   const [certPdfUrl, setCertPdfUrl] = useState<string>('');
   const [isUploadingCertPdf, setIsUploadingCertPdf] = useState<boolean>(false);
   const [certToDelete, setCertToDelete] = useState<ProgressCertificate | null>(null);
+  const [actType, setActType] = useState<'anticipo' | 'parcial' | 'adicional' | 'ajuste_trm' | 'final'>('parcial');
+  const [actRef, setActRef] = useState<string>('');
+  const [actProgressPct, setActProgressPct] = useState<number>(0);
+  const [actInterventor, setActInterventor] = useState<string>('');
+  const [actTaxRegime, setActTaxRegime] = useState<'iva_pleno' | 'aiu'>('iva_pleno');
+  const [actAdminPct, setActAdminPct] = useState<number>(0);
+  const [actUnforeseenPct, setActUnforeseenPct] = useState<number>(0);
+  const [actUtilityPct, setActUtilityPct] = useState<number>(0);
+  const [actStampDuty, setActStampDuty] = useState<number>(0);
+  const [chkPila, setChkPila] = useState<boolean>(false);
+  const [chkPolizas, setChkPolizas] = useState<boolean>(false);
+  const [chkMemoria, setChkMemoria] = useState<boolean>(false);
+  const [chkDossier, setChkDossier] = useState<boolean>(false);
   const [expandedChapterCode, setExpandedChapterCode] = useState<string | null>(null);
 
   const handleAddCertificate = async () => {
-    if (Number(certGross) <= 0) {
+    const gross = Number(certGross || 0);
+    if (gross <= 0) {
       notify('urgent', 'Valor requerido', 'Ingresa el Valor Bruto del Acta.');
+      return;
+    }
+    const actas = project.progressCertificates || [];
+    const valorContrato = Number(project.contractAmount || (project as any).contractValueCOP || (project as any).budget || project.budgetPV || 0);
+    const acumuladoActas = actas.reduce((acc, a) => acc + Number(a.grossAmount || 0), 0);
+    if (valorContrato > 0 && acumuladoActas + gross > valorContrato) {
+      notify('urgent', 'Excede Valor Contrato', 'El acumulado de actas supera el Valor Contrato.');
+      return;
+    }
+    if (!chkPila || !chkPolizas || !chkMemoria || !chkDossier) {
+      notify('urgent', 'Soportes incompletos', 'Confirma los 4 soportes obligatorios antes de radicar.');
       return;
     }
     const now = new Date();
     const deadline = new Date(now.getTime() + 48 * 3600 * 1000).toISOString();
-    const nextNum = (project.progressCertificates?.length || 0) + 1;
-    const netToBill = Math.max(0, Number(certGross || 0) - Number(certAmort || 0) - Number(certRet || 0));
-    const cert: ProgressCertificate & { pdfUrl?: string } = JSON.parse(
+    const nextNum = actas.length + 1;
+    const ivaCalculado =
+      actTaxRegime === 'aiu'
+        ? Math.round(gross * (Number(actUtilityPct || 0) / 100) * 0.19)
+        : Math.round(gross * 0.19);
+    const netToBill = Math.max(
+      0,
+      gross - Number(certAmort || 0) - Number(certRet || 0) - Number(actStampDuty || 0) + ivaCalculado
+    );
+    const cert: ProgressCertificate & Record<string, any> = JSON.parse(
       JSON.stringify({
         id: `ACT-${Date.now()}`,
         projectId: project.id,
-        number: `ACTA-${String(nextNum).padStart(3, '0')}`,
+        number: `Acta N° ${String(nextNum).padStart(2, '0')}`,
+        actType,
+        reference: actRef.trim(),
+        progressPct: Number(actProgressPct || 0),
+        interventor: actInterventor.trim(),
+        taxRegime: actTaxRegime,
+        adminPct: Number(actAdminPct || 0),
+        unforeseenPct: Number(actUnforeseenPct || 0),
+        utilityPct: Number(actUtilityPct || 0),
+        ivaAmount: ivaCalculado,
+        stampDuty: Number(actStampDuty || 0),
         periodStart: certPeriodStart || now.toISOString().slice(0, 10),
         periodEnd: certPeriodEnd || now.toISOString().slice(0, 10),
-        grossAmount: Number(certGross),
+        grossAmount: gross,
         advanceAmortization: Number(certAmort || 0),
         retentionAmount: Number(certRet || 0),
         netToBill,
         pdfUrl: certPdfUrl || '',
-        status: 'aprobada',
+        dianInvoiceNumber: '',
+        glosaNote: '',
+        status: 'radicada',
         createdAt: now.toISOString(),
         billingDeadline48h: deadline,
       })
     );
     await updateProject(project.id, {
-      progressCertificates: [cert, ...(project.progressCertificates || [])],
+      progressCertificates: [cert, ...actas],
     });
     setCertGross(0);
     setCertAmort(0);
     setCertRet(0);
+    setActStampDuty(0);
+    setActRef('');
+    setActProgressPct(0);
+    setActInterventor('');
     setCertPdfUrl('');
-    notify('info', 'Acta registrada', `${cert.number} aprobada. Neto a facturar: ${formatCOP(netToBill)}.`);
+    setChkPila(false);
+    setChkPolizas(false);
+    setChkMemoria(false);
+    setChkDossier(false);
+    notify('info', 'Acta radicada', `${cert.number} radicada. Neto a facturar: ${formatCOP(netToBill)}.`);
   };
 
   // 4. Subcontratistas
@@ -483,28 +535,124 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
       {subTab === 'actas' && (() => {
         const actas = project.progressCertificates || [];
         const valorContrato = Number(project.contractAmount || (project as any).contractValueCOP || (project as any).budget || project.budgetPV || 0);
+        const advPct = Number((project as any).advancePaymentPercentage || 0);
+        const retPct = Number((project as any).retentionPercentage || 0);
+        const anticipoTotal = Math.round((valorContrato * advPct) / 100);
+        const amortizadoAcum = actas.reduce((acc, a) => acc + Number(a.advanceAmortization || 0), 0);
+        const anticipoPorAmortizar = Math.max(0, anticipoTotal - amortizadoAcum);
+        const retegarantiaAcumulada = actas.reduce((acc, a) => acc + Number(a.retentionAmount || 0), 0);
         const acumuladoActas = actas.reduce((acc, a) => acc + Number(a.grossAmount || 0), 0);
         const saldoPorCortar = Math.max(0, valorContrato - acumuladoActas);
         const pctCortado = valorContrato > 0 ? Math.round((acumuladoActas / valorContrato) * 100) : 0;
-        const netToBill = Math.max(0, Number(certGross || 0) - Number(certAmort || 0) - Number(certRet || 0));
+
+        const gross = Number(certGross || 0);
+        const ivaCalculado =
+          actTaxRegime === 'aiu'
+            ? Math.round(gross * (Number(actUtilityPct || 0) / 100) * 0.19)
+            : Math.round(gross * 0.19);
+        const netToBill = Math.max(
+          0,
+          gross - Number(certAmort || 0) - Number(certRet || 0) - Number(actStampDuty || 0) + ivaCalculado
+        );
+        const nextActaNumber = `Acta N° ${String(actas.length + 1).padStart(2, '0')}`;
+        const isProjectClosed = project.status === 'completed' || (project.status as string) === 'Cerrado';
 
         return (
           <div className="space-y-4">
-            {/* Micro-barra de Saldo del Contrato */}
-            <div className="flex flex-wrap gap-4 text-xs bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5">
-              <span>
-                Valor Contrato: <strong className="text-slate-900">{formatCOP(valorContrato)}</strong>
-              </span>
-              <span>
-                Acumulado Actas: <strong className="text-[#00668F]">{formatCOP(acumuladoActas)} ({pctCortado}%)</strong>
-              </span>
-              <span>
-                Saldo por Cortar: <strong className="text-emerald-700">{formatCOP(saldoPorCortar)}</strong>
-              </span>
+            {/* Micro-barra Superior de Control Contractual */}
+            <div className="flex flex-wrap items-center justify-between gap-3 text-xs bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5">
+              <div className="flex flex-wrap gap-4">
+                <span>
+                  Valor Contrato: <strong className="text-slate-900">{formatCOP(valorContrato)}</strong>
+                </span>
+                <span>
+                  Acumulado Actas: <strong className="text-[#00668F]">{formatCOP(acumuladoActas)} ({pctCortado}%)</strong>
+                </span>
+                <span>
+                  Saldo por Cortar: <strong className="text-emerald-700">{formatCOP(saldoPorCortar)}</strong>
+                </span>
+                <span>
+                  Anticipo por Amortizar: <strong className="text-amber-700">{formatCOP(anticipoPorAmortizar)}</strong>
+                </span>
+                <span>
+                  Retegarantía Acumulada: <strong className="text-indigo-700">{formatCOP(retegarantiaAcumulada)}</strong>
+                </span>
+              </div>
+              {isProjectClosed && retegarantiaAcumulada > 0 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    navigateWithContext('facturacion', 'create_invoice_from_certificate', {
+                      projectId: project.id,
+                      certificateNumber: 'COBRO-RETEGARANTIA',
+                      amount: retegarantiaAcumulada,
+                    })
+                  }
+                  className="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-[11px] font-bold hover:bg-indigo-700 cursor-pointer"
+                >
+                  Cobrar Retegarantía Acumulada
+                </button>
+              )}
             </div>
 
-            {/* Formulario de Acta de Corte */}
+            {/* Identificación, Tipo de Acta y Respaldo de Avance */}
             <div className="grid grid-cols-1 md:grid-cols-5 gap-3 items-start">
+              <div className="flex flex-col gap-1">
+                <label className="text-[11px] font-bold text-slate-600">Consecutivo</label>
+                <div className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-100 text-xs font-extrabold text-[#0B1E38]">
+                  {nextActaNumber}
+                </div>
+              </div>
+              <div className="flex flex-col gap-1">
+                <label className="text-[11px] font-bold text-slate-600">Tipo de Acta</label>
+                <select
+                  value={actType}
+                  onChange={(e) => setActType(e.target.value as any)}
+                  className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold bg-white"
+                >
+                  <option value="anticipo">Acta de Anticipo</option>
+                  <option value="parcial">Acta Parcial de Obra / Suministro</option>
+                  <option value="adicional">Acta de Obra Adicional / Otro Sí</option>
+                  <option value="ajuste_trm">Acta de Ajuste por TRM</option>
+                  <option value="final">Acta Final / Liquidación</option>
+                </select>
+              </div>
+              <div className="flex flex-col gap-1">
+                <label className="text-[11px] font-bold text-slate-600">Referencia Contractual / Radicado</label>
+                <input
+                  type="text"
+                  value={actRef}
+                  placeholder="Ej. RAD-2026-014"
+                  onChange={(e) => setActRef(e.target.value)}
+                  className="px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                />
+              </div>
+              <div className="flex flex-col gap-1">
+                <label className="text-[11px] font-bold text-slate-600">% Avance Certificado del Periodo</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={actProgressPct || ''}
+                  placeholder="0"
+                  onChange={(e) => setActProgressPct(Math.min(100, Math.max(0, Number(e.target.value) || 0)))}
+                  className="px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                />
+              </div>
+              <div className="flex flex-col gap-1">
+                <label className="text-[11px] font-bold text-slate-600">Interventor / Aprobador</label>
+                <input
+                  type="text"
+                  value={actInterventor}
+                  placeholder="Nombre o correo"
+                  onChange={(e) => setActInterventor(e.target.value)}
+                  className="px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                />
+              </div>
+            </div>
+
+            {/* Periodo, Valores y Esquema Tributario */}
+            <div className="grid grid-cols-1 md:grid-cols-6 gap-3 items-start">
               <div className="flex flex-col gap-1">
                 <label className="text-[11px] font-bold text-slate-600">Inicio Periodo</label>
                 <input
@@ -529,10 +677,17 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                   type="number"
                   value={certGross || ''}
                   placeholder="0"
-                  onChange={(e) => setCertGross(Number(e.target.value) || 0)}
+                  onChange={(e) => {
+                    const g = Number(e.target.value) || 0;
+                    setCertGross(g);
+                    if (actType !== 'anticipo') {
+                      setCertAmort(Math.min(anticipoPorAmortizar, Math.round((g * advPct) / 100)));
+                      setCertRet(Math.round((g * retPct) / 100));
+                    }
+                  }}
                   className="px-3 py-2 rounded-xl border border-slate-200 text-xs"
                 />
-                <span className="text-[10px] font-semibold text-slate-500">{formatCOP(Number(certGross || 0))}</span>
+                <span className="text-[10px] font-semibold text-slate-500">{formatCOP(gross)}</span>
               </div>
               <div className="flex flex-col gap-1">
                 <label className="text-[11px] font-bold text-slate-600">Amortización Anticipo</label>
@@ -556,11 +711,103 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                 />
                 <span className="text-[10px] font-semibold text-slate-500">{formatCOP(Number(certRet || 0))}</span>
               </div>
+              <div className="flex flex-col gap-1">
+                <label className="text-[11px] font-bold text-slate-600">Estampillas / Contribuciones (COP)</label>
+                <input
+                  type="number"
+                  value={actStampDuty || ''}
+                  placeholder="0"
+                  onChange={(e) => setActStampDuty(Number(e.target.value) || 0)}
+                  className="px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                />
+                <span className="text-[10px] font-semibold text-slate-500">{formatCOP(Number(actStampDuty || 0))}</span>
+              </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-900 text-white rounded-xl px-4 py-2.5">
-              <div className="text-xs">
-                Neto a Facturar: <span className="text-emerald-400 font-bold text-sm ml-1">{formatCOP(netToBill)}</span>
+            {/* Régimen Tributario (IVA Pleno vs AIU) */}
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-start bg-slate-50 border border-slate-200 rounded-xl p-3">
+              <div className="flex flex-col gap-1">
+                <label className="text-[11px] font-bold text-slate-600">Régimen Tributario</label>
+                <select
+                  value={actTaxRegime}
+                  onChange={(e) => setActTaxRegime(e.target.value as any)}
+                  className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold bg-white"
+                >
+                  <option value="iva_pleno">IVA Pleno 19%</option>
+                  <option value="aiu">Esquema AIU - Art. 462-1 E.T.</option>
+                </select>
+              </div>
+              {actTaxRegime === 'aiu' && (
+                <>
+                  <div className="flex flex-col gap-1">
+                    <label className="text-[11px] font-bold text-slate-600">% Admin (A)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={actAdminPct || ''}
+                      placeholder="0"
+                      onChange={(e) => setActAdminPct(Number(e.target.value) || 0)}
+                      className="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <label className="text-[11px] font-bold text-slate-600">% Imprevistos (I)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={actUnforeseenPct || ''}
+                      placeholder="0"
+                      onChange={(e) => setActUnforeseenPct(Number(e.target.value) || 0)}
+                      className="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <label className="text-[11px] font-bold text-slate-600">% Utilidad (U)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={actUtilityPct || ''}
+                      placeholder="0"
+                      onChange={(e) => setActUtilityPct(Number(e.target.value) || 0)}
+                      className="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white"
+                    />
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* Checklist de Soportes Obligatorios */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2 text-xs bg-amber-50/70 border border-amber-200 rounded-xl p-3">
+              <label className="flex items-center gap-2 cursor-pointer font-semibold text-slate-700">
+                <input type="checkbox" checked={chkPila} onChange={(e) => setChkPila(e.target.checked)} />
+                Planilla PILA / Seguridad Social vigente
+              </label>
+              <label className="flex items-center gap-2 cursor-pointer font-semibold text-slate-700">
+                <input type="checkbox" checked={chkPolizas} onChange={(e) => setChkPolizas(e.target.checked)} />
+                Vigencia de Pólizas verificada
+              </label>
+              <label className="flex items-center gap-2 cursor-pointer font-semibold text-slate-700">
+                <input type="checkbox" checked={chkMemoria} onChange={(e) => setChkMemoria(e.target.checked)} />
+                Memoria de Cantidades / Bitácora LDO firmada
+              </label>
+              <label className="flex items-center gap-2 cursor-pointer font-semibold text-slate-700">
+                <input type="checkbox" checked={chkDossier} onChange={(e) => setChkDossier(e.target.checked)} />
+                Dossier de Calidad / END
+              </label>
+            </div>
+
+            {/* Desglose en tiempo real + Adjunto + Botón Radicar */}
+            <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-900 text-white rounded-xl px-4 py-3">
+              <div className="flex flex-wrap items-center gap-3 text-xs">
+                <span>Bruto: <strong>{formatCOP(gross)}</strong></span>
+                <span className="text-slate-300">(-) Amortización: {formatCOP(Number(certAmort || 0))}</span>
+                <span className="text-slate-300">(-) Retegarantía: {formatCOP(Number(certRet || 0))}</span>
+                <span className="text-slate-300">(-) Estampillas: {formatCOP(Number(actStampDuty || 0))}</span>
+                <span className="text-sky-300">(+) IVA: {formatCOP(ivaCalculado)}</span>
+                <span className="text-emerald-400 font-bold text-sm">(=) Neto a Facturar: {formatCOP(netToBill)}</span>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <label className="px-3 py-1.5 rounded-xl border border-slate-600 text-xs font-semibold text-slate-200 flex items-center gap-1.5 cursor-pointer hover:bg-slate-800">
@@ -596,43 +843,88 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                   onClick={handleAddCertificate}
                   className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer"
                 >
-                  <Plus size={14} /> + Aprobar Acta (48h)
+                  <Plus size={14} /> + Radicar Corte (48h)
                 </button>
               </div>
             </div>
 
             {/* Tabla histórica de Actas de Corte */}
             <div className="overflow-x-auto rounded-xl border border-slate-200">
-              <table className="w-full min-w-[820px] table-fixed text-xs text-left">
+              <table className="w-full min-w-[1100px] table-fixed text-xs text-left">
                 <thead className="bg-[#0B1E38] text-white text-[11px] uppercase">
                   <tr>
-                    <th className="px-3 py-2 w-40">Periodo</th>
-                    <th className="px-3 py-2 w-28">Bruto</th>
-                    <th className="px-3 py-2 w-28">Amortización</th>
-                    <th className="px-3 py-2 w-28">Retegarantía</th>
-                    <th className="px-3 py-2 w-32">Neto a Facturar</th>
-                    <th className="px-3 py-2 w-24">Soporte</th>
-                    <th className="px-3 py-2 w-32">Estado</th>
+                    <th className="px-3 py-2 w-32">N° / Tipo</th>
+                    <th className="px-3 py-2 w-36">Periodo</th>
+                    <th className="px-3 py-2 w-24">Bruto</th>
+                    <th className="px-3 py-2 w-24">Amortización</th>
+                    <th className="px-3 py-2 w-24">Retegarantía</th>
+                    <th className="px-3 py-2 w-28">IVA / Estampillas</th>
+                    <th className="px-3 py-2 w-28">Neto a Facturar</th>
+                    <th className="px-3 py-2 w-40">Interventor / Glosa</th>
+                    <th className="px-3 py-2 w-28">Factura DIAN</th>
+                    <th className="px-3 py-2 w-20">Soporte</th>
+                    <th className="px-3 py-2 w-28">Estado</th>
                     <th className="px-3 py-2 w-14 text-right">Acción</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {actas.length === 0 ? (
                     <tr>
-                      <td colSpan={8} className="px-3 py-4 text-center text-slate-400 italic">
+                      <td colSpan={12} className="px-3 py-4 text-center text-slate-400 italic">
                         Sin actas de corte registradas
                       </td>
                     </tr>
                   ) : (
                     actas.map((a: any) => (
                       <tr key={a.id} className="hover:bg-slate-50">
+                        <td className="px-3 py-2">
+                          <div className="font-bold text-slate-800">{a.number || a.id}</div>
+                          <div className="text-[10px] text-slate-500 uppercase">{a.actType || 'parcial'}</div>
+                        </td>
                         <td className="px-3 py-2 font-mono text-[11px] text-slate-700">
                           {a.periodStart || a.startDate || '—'} → {a.periodEnd || a.endDate || '—'}
                         </td>
                         <td className="px-3 py-2 font-semibold">{formatCOP(Number(a.grossAmount || 0))}</td>
                         <td className="px-3 py-2 text-slate-600">{formatCOP(Number(a.advanceAmortization || 0))}</td>
                         <td className="px-3 py-2 text-slate-600">{formatCOP(Number(a.retentionAmount || 0))}</td>
+                        <td className="px-3 py-2 text-[11px]">
+                          <div className="text-sky-700">IVA: {formatCOP(Number(a.ivaAmount || 0))}</div>
+                          <div className="text-slate-500">Est: {formatCOP(Number(a.stampDuty || 0))}</div>
+                        </td>
                         <td className="px-3 py-2 font-bold text-emerald-700">{formatCOP(Number(a.netToBill ?? a.netAmount ?? 0))}</td>
+                        <td className="px-3 py-2 space-y-1">
+                          <div className="text-[10px] font-semibold text-slate-600 truncate">{a.interventor || 'Sin interventor'}</div>
+                          <input
+                            type="text"
+                            defaultValue={a.glosaNote || ''}
+                            placeholder="Glosa / Obs..."
+                            onBlur={async (e) => {
+                              const val = e.target.value;
+                              if (val === (a.glosaNote || '')) return;
+                              const updated = actas.map((item) =>
+                                item.id === a.id ? { ...item, glosaNote: val } : item
+                              );
+                              await updateProject(project.id, { progressCertificates: updated as any });
+                            }}
+                            className="w-full px-1.5 py-1 rounded border border-slate-200 text-[10px]"
+                          />
+                        </td>
+                        <td className="px-3 py-2">
+                          <input
+                            type="text"
+                            defaultValue={a.dianInvoiceNumber || ''}
+                            placeholder="FE-..."
+                            onBlur={async (e) => {
+                              const val = e.target.value;
+                              if (val === (a.dianInvoiceNumber || '')) return;
+                              const updated = actas.map((item) =>
+                                item.id === a.id ? { ...item, dianInvoiceNumber: val } : item
+                              );
+                              await updateProject(project.id, { progressCertificates: updated as any });
+                            }}
+                            className="w-full px-1.5 py-1 rounded border border-slate-200 text-[10px] font-mono"
+                          />
+                        </td>
                         <td className="px-3 py-2">
                           {a.pdfUrl ? (
                             <a href={a.pdfUrl} target="_blank" rel="noopener noreferrer" className="text-[#00668F] font-bold hover:underline">
@@ -644,7 +936,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                         </td>
                         <td className="px-3 py-2">
                           <select
-                            value={a.status || 'aprobada'}
+                            value={a.status || 'radicada'}
                             onChange={async (e) => {
                               const nextStatus = e.target.value;
                               const updated = actas.map((item) =>
