@@ -133,6 +133,10 @@ export const ProjectDynamicForm: React.FC<ProjectDynamicFormProps> = ({
   const [contractAmount, setContractAmount] = useState<number>(initialData?.contractAmount || 0);
   const [advancePaymentPercentage, setAdvancePaymentPercentage] = useState<number>(initialData?.advancePaymentPercentage || 0);
   const [retentionGuaranteePercentage, setRetentionGuaranteePercentage] = useState<number>(initialData?.retentionGuaranteePercentage || 0);
+  const [icaMunicipality, setIcaMunicipality] = useState((initialData as any)?.icaMunicipality || '');
+  const [icaRatePerMil, setIcaRatePerMil] = useState<number>((initialData as any)?.icaRatePerMil ?? 6.9);
+  const [clientTaxProfile, setClientTaxProfile] = useState<string>((initialData as any)?.clientTaxProfile || 'Régimen Común');
+  const [paymentTermDays, setPaymentTermDays] = useState<number>((initialData as any)?.paymentTermDays ?? 30);
   const [paymentTermsDescription, setPaymentTermsDescription] = useState<string>(
     initialData?.paymentTermsDescription || ''
   );
@@ -327,6 +331,12 @@ export const ProjectDynamicForm: React.FC<ProjectDynamicFormProps> = ({
       advancePaymentPercentage: Number(advancePaymentPercentage) || 0,
       retentionGuaranteePercentage: Number(retentionGuaranteePercentage) || 0,
       paymentTermsDescription: paymentTermsDescription.trim(),
+      ...({
+        icaMunicipality: icaMunicipality.trim(),
+        icaRatePerMil: Number(icaRatePerMil) || 6.9,
+        clientTaxProfile,
+        paymentTermDays: Number(paymentTermDays) || 30,
+      } as any),
       ...(isEditing
         ? {
             actualCostAC: initialData?.actualCostAC ?? 0,
@@ -681,6 +691,64 @@ export const ProjectDynamicForm: React.FC<ProjectDynamicFormProps> = ({
           paymentTermsDescription={paymentTermsDescription}
           setPaymentTermsDescription={setPaymentTermsDescription}
         />
+
+        {/* Configuración Tributaria Territorial (Colombia) */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800">
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+              Municipio de Ejecución (ICA)
+            </label>
+            <input
+              type="text"
+              value={icaMunicipality}
+              onChange={(e) => setIcaMunicipality(e.target.value)}
+              placeholder="Ej. Medellín, Bogotá..."
+              className="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+              Tarifa ReteICA (‰)
+            </label>
+            <input
+              type="number"
+              step="0.01"
+              min={0}
+              value={icaRatePerMil || ''}
+              onChange={(e) => setIcaRatePerMil(Number(e.target.value) || 0)}
+              placeholder="6.9"
+              className="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+              Perfil Tributario del Cliente
+            </label>
+            <select
+              value={clientTaxProfile}
+              onChange={(e) => setClientTaxProfile(e.target.value)}
+              className="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+            >
+              <option value="Régimen Común">Régimen Común</option>
+              <option value="Gran Contribuyente">Gran Contribuyente</option>
+              <option value="Autorretenedor">Autorretenedor</option>
+              <option value="Entidad Estatal">Entidad Estatal</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+              Días de Plazo de Cartera
+            </label>
+            <input
+              type="number"
+              min={0}
+              value={paymentTermDays || ''}
+              onChange={(e) => setPaymentTermDays(Number(e.target.value) || 0)}
+              placeholder="30"
+              className="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+            />
+          </div>
+        </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 rounded-xl bg-sky-950/20 border border-sky-500/20">
           <div>

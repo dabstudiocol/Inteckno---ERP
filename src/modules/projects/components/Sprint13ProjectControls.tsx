@@ -14,6 +14,7 @@ import {
   Trash2,
   Upload,
   Printer,
+  History,
 } from 'lucide-react';
 import { uploadInventoryDocument } from '../../../core/services/bloqueB2Repositories';
 import { ConfirmDeleteModal } from '../../../components/common/ConfirmDeleteModal';
@@ -321,6 +322,14 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
         status: targetStatus,
         createdAt: now.toISOString(),
         billingDeadline48h: deadline,
+        auditLog: [
+          {
+            status: targetStatus,
+            user: currentUser?.name || 'Sistema',
+            at: now.toISOString(),
+            note: targetStatus === 'borrador' ? 'Borrador guardado' : 'Corte radicado (48h)',
+          },
+        ],
       })
     );
     try {
@@ -1106,7 +1115,19 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                   <span className="text-emerald-400 font-bold text-sm">(=) Neto a Facturar: {formatCOP(netToBill)}</span>
                 </div>
                 <div className="text-[11px] text-slate-400">
-                  Retenciones est. Tesorería: Retefuente (2%): {formatCOP(Math.round(gross * 0.02))} · ReteICA (0.69%): {formatCOP(Math.round(gross * 0.0069))} · ReteIVA (15% IVA): {formatCOP(Math.round(ivaCalculado * 0.15))}
+                  {(() => {
+                    const icaRate = Number((project as any).icaRatePerMil || 6.9);
+                    const taxProfile = String((project as any).clientTaxProfile || 'Régimen Común');
+                    const reteIvaApplies = taxProfile === 'Gran Contribuyente' || taxProfile === 'Entidad Estatal';
+                    const reteFuenteEst = Math.round(gross * 0.02);
+                    const reteIcaEst = Math.round(gross * (icaRate / 1000));
+                    const reteIvaEst = reteIvaApplies ? Math.round(ivaCalculado * 0.15) : 0;
+                    return (
+                      <>
+                        Retenciones est. Tesorería: Retefuente (2%): {formatCOP(reteFuenteEst)} · ReteICA ({icaRate}‰): {formatCOP(reteIcaEst)} · ReteIVA ({reteIvaApplies ? '15% IVA' : '0%'}): {formatCOP(reteIvaEst)}
+                      </>
+                    );
+                  })()}
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -1137,6 +1158,18 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                   <a href={certPdfUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-sky-300 underline font-semibold">
                     Ver PDF
                   </a>
+                )}
+                {actType === 'final' && retegarantiaAcumulada > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCertGross((prev) => Number(prev || 0) + retegarantiaAcumulada);
+                      notify('info', 'Retegarantía incluida', `Se sumaron ${formatCOP(retegarantiaAcumulada)} al acta final.`);
+                    }}
+                    className="px-3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold cursor-pointer"
+                  >
+                    Cobrar Retegarantía Acumulada
+                  </button>
                 )}
                 <button
                   type="button"
@@ -1257,16 +1290,63 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                               if (!canEditDian) return;
                               const val = e.target.value.trim();
                               if (val === (a.dianInvoiceNumber || '')) return;
-                              const updated = actas.map((item) =>
+                              const nowIso = new Date().toISOString();
+                              const isNewlyInvoiced = Boolean(val && a.status === 'aprobada');
+                              const accountingEntry = isNewlyInvoiced
+                                ? {
+                                    debit: [
+                                      { account: '130505', name: 'CXC Clientes', amount: netEffective },
+                                      { account: '280505', name: 'Anticipo', amount: Number(a.advanceAmortization || 0) },
+                                      { account: '1355', name: 'Retegarantía', amount: Number(a.retentionAmount || 0) },
+                                    ],
+                                    credit: [
+                                      { account: '4130', name: 'Ingresos', amount: Number(a.grossAmount || 0) },
+                                      { account: '2408', name: 'IVA Generado', amount: Number(a.ivaAmount || 0) },
+                                    ],
+                                  }
+                                : a.accountingEntry;
+                              const updated = actas.map((item: any) =>
                                 item.id === a.id
                                   ? {
                                       ...item,
                                       dianInvoiceNumber: val,
-                                      ...(val && item.status === 'aprobada' ? { status: 'facturada' } : {}),
+                                      ...(isNewlyInvoiced ? { status: 'facturada', accountingEntry } : {}),
+                                      auditLog: [
+                                        ...(item.auditLog || []),
+                                        {
+                                          status: isNewlyInvoiced ? 'facturada' : item.status,
+                                          user: currentUser?.name || 'Sistema',
+                                          at: nowIso,
+                                          note: `Factura DIAN ${val}`,
+                                        },
+                                      ],
                                     }
                                   : item
                               );
-                              await updateProject(project.id, { progressCertificates: updated as any });
+                              let nextBillingItems = [...(project.billingItems || [])];
+                              if (isNewlyInvoiced) {
+                                const days = Number((project as any).paymentTermDays || 30);
+                                const due = new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
+                                const existingIdx = nextBillingItems.findIndex((b) => b.id === a.id);
+                                const bItem: any = {
+                                  id: a.id,
+                                  description: `${a.number || 'Acta'} — Factura ${val}`,
+                                  invoiceNumber: val,
+                                  subtotal: netEffective,
+                                  ivaAmount: Number(a.ivaAmount || 0),
+                                  status: 'invoiced',
+                                  dueDate: due,
+                                };
+                                if (existingIdx >= 0) nextBillingItems[existingIdx] = { ...nextBillingItems[existingIdx], ...bItem };
+                                else nextBillingItems.unshift(bItem);
+                              }
+                              await updateProject(project.id, {
+                                progressCertificates: updated as any,
+                                ...(isNewlyInvoiced ? { billingItems: nextBillingItems } : {}),
+                              });
+                              if (isNewlyInvoiced) {
+                                notify('info', 'Factura DIAN causada', `${val} sincronizada con CXC y PUC.`);
+                              }
                             }}
                             className={`w-full px-1.5 py-1 rounded border border-slate-200 text-[10px] font-mono ${
                               !canEditDian ? 'opacity-50 cursor-not-allowed bg-slate-100' : ''
@@ -1428,6 +1508,24 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                               className="p-1 rounded-lg text-slate-600 hover:bg-slate-100 cursor-pointer"
                             >
                               <Printer size={13} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const log = (a.auditLog || []) as Array<{ status: string; user: string; at: string; note?: string }>;
+                                if (log.length === 0) {
+                                  notify('info', 'Bitácora de Auditoría', 'Sin eventos registrados aún.');
+                                  return;
+                                }
+                                const summary = log
+                                  .map((l) => `${l.at.slice(0, 16).replace('T', ' ')} | ${l.status.toUpperCase()} | ${l.user}${l.note ? ` — ${l.note}` : ''}`)
+                                  .join('\n');
+                                window.alert(`Trazabilidad ${a.number || a.id}:\n\n${summary}`);
+                              }}
+                              title="Ver Bitácora de Auditoría"
+                              className="p-1 rounded-lg text-slate-600 hover:bg-slate-100 cursor-pointer"
+                            >
+                              <History size={13} />
                             </button>
                             <button
                               type="button"
