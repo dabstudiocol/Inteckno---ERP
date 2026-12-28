@@ -221,6 +221,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
   const [glosaModalAmount, setGlosaModalAmount] = useState<number>(0);
   const [glosaModalNote, setGlosaModalNote] = useState<string>('');
   const [glosaModalSupportUrl, setGlosaModalSupportUrl] = useState<string>('');
+  const [glosaModalDueDate, setGlosaModalDueDate] = useState<string>('');
   const [isUploadingGlosaPdf, setIsUploadingGlosaPdf] = useState<boolean>(false);
   const [expandedChapterCode, setExpandedChapterCode] = useState<string | null>(null);
 
@@ -1484,6 +1485,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                     setGlosaModalAmount(Number(a.glosaAmount || 0));
                                     setGlosaModalNote(a.glosaNote || '');
                                     setGlosaModalSupportUrl(a.glosaSupportUrl || '');
+                                    setGlosaModalDueDate(a.glosaDueDate || '');
                                   }}
                                   title="Glosar / Devolver a Borrador"
                                   className="px-2 py-1 rounded-lg bg-amber-600 text-white text-[10px] font-bold hover:bg-amber-700 cursor-pointer whitespace-nowrap"
@@ -1842,17 +1844,28 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                       </select>
                     </div>
                     {glosaModalType === 'parcial' && (
-                      <div>
-                        <label className="block font-bold text-slate-300 mb-1">Valor Glosado (COP)</label>
-                        <input
-                          type="number"
-                          min={0}
-                          value={glosaModalAmount || ''}
-                          placeholder="0"
-                          onChange={(e) => setGlosaModalAmount(Math.max(0, Number(e.target.value) || 0))}
-                          className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono"
-                        />
-                        <span className="block text-[11px] text-amber-400 mt-1">{formatCOP(glosaModalAmount)}</span>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="block font-bold text-slate-300 mb-1">Valor Glosado (COP)</label>
+                          <input
+                            type="number"
+                            min={0}
+                            value={glosaModalAmount || ''}
+                            placeholder="0"
+                            onChange={(e) => setGlosaModalAmount(Math.max(0, Number(e.target.value) || 0))}
+                            className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono"
+                          />
+                          <span className="block text-[11px] text-amber-400 mt-1">{formatCOP(glosaModalAmount)}</span>
+                        </div>
+                        <div>
+                          <label className="block font-bold text-slate-300 mb-1">Fecha Límite Subsanación</label>
+                          <input
+                            type="date"
+                            value={glosaModalDueDate}
+                            onChange={(e) => setGlosaModalDueDate(e.target.value)}
+                            className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white"
+                          />
+                        </div>
                       </div>
                     )}
                     <div>
@@ -1914,28 +1927,58 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                           notify('urgent', 'Motivo requerido', 'Ingresa el motivo de la glosa o devolución.');
                           return;
                         }
+                        const origGross = Number(glosaTargetActa.grossAmount || 0);
+                        if (glosaModalType === 'parcial' && (glosaModalAmount <= 0 || glosaModalAmount >= origGross)) {
+                          notify('urgent', 'Valor glosado inválido', 'El valor glosado debe ser mayor a 0 y menor al Valor Bruto del acta.');
+                          return;
+                        }
                         const finalAmount = glosaModalType === 'parcial' ? glosaModalAmount : 0;
-                        const updated = actas.map((item: any) =>
-                          item.id === glosaTargetActa.id
-                            ? {
-                                ...item,
+                        const nowIso = new Date().toISOString();
+                        const userLbl = currentUser?.name || 'Sistema';
+                        const updated = actas.map((item: any) => {
+                          if (item.id !== glosaTargetActa.id) return item;
+                          const approvedRatio = glosaModalType === 'parcial' && origGross > 0 ? (origGross - finalAmount) / origGross : 1;
+                          const newGross = glosaModalType === 'parcial' ? Math.round(origGross - finalAmount) : origGross;
+                          const newAmort = glosaModalType === 'parcial' ? Math.round(Number(item.advanceAmortization || 0) * approvedRatio) : Number(item.advanceAmortization || 0);
+                          const newRet = glosaModalType === 'parcial' ? Math.round(Number(item.retentionAmount || 0) * approvedRatio) : Number(item.retentionAmount || 0);
+                          const newIva = glosaModalType === 'parcial' ? Math.round(Number(item.ivaAmount || 0) * approvedRatio) : Number(item.ivaAmount || 0);
+                          const newNet = Math.max(0, newGross - newAmort - newRet - Number(item.stampDuty || 0) + newIva);
+                          return {
+                            ...item,
+                            status: 'borrador',
+                            grossAmount: newGross,
+                            advanceAmortization: newAmort,
+                            retentionAmount: newRet,
+                            ivaAmount: newIva,
+                            netToBill: newNet,
+                            glosaType: glosaModalType,
+                            glosaAmount: finalAmount,
+                            glosaNote: glosaModalNote.trim(),
+                            glosaDueDate: glosaModalDueDate || '',
+                            glosaSupportUrl: glosaModalSupportUrl || '',
+                            glosaHistory: [
+                              ...(item.glosaHistory || []),
+                              {
+                                type: glosaModalType,
+                                amount: finalAmount,
+                                note: glosaModalNote.trim(),
+                                dueDate: glosaModalDueDate || '',
+                                attachmentUrl: glosaModalSupportUrl || '',
+                                user: userLbl,
+                                at: nowIso,
+                              },
+                            ],
+                            auditLog: [
+                              ...(item.auditLog || []),
+                              {
                                 status: 'borrador',
-                                glosaType: glosaModalType,
-                                glosaAmount: finalAmount,
-                                glosaNote: glosaModalNote.trim(),
-                                glosaSupportUrl: glosaModalSupportUrl || '',
-                                auditLog: [
-                                  ...(item.auditLog || []),
-                                  {
-                                    status: 'borrador',
-                                    user: currentUser?.name || 'Sistema',
-                                    at: new Date().toISOString(),
-                                    note: `Glosa (${glosaModalType}): ${glosaModalNote.trim()}`,
-                                  },
-                                ],
-                              }
-                            : item
-                        );
+                                user: userLbl,
+                                at: nowIso,
+                                note: `Glosa (${glosaModalType}): ${glosaModalNote.trim()}`,
+                              },
+                            ],
+                          };
+                        });
                         await updateProject(project.id, { progressCertificates: updated as any });
                         notify('info', 'Acta glosada', `${glosaTargetActa.number || 'Acta'} devuelta a borrador.`);
                         setGlosaTargetActa(null);

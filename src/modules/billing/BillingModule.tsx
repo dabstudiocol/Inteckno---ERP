@@ -523,7 +523,33 @@ export const BillingModule: React.FC<BillingModuleProps> = ({ initialView }) => 
               <h3 className="text-base font-bold text-slate-900">Radicar Hito Contractual</h3>
               <button type="button" onClick={() => setIsNewMilestoneModalOpen(false)} className="text-slate-400 cursor-pointer">×</button>
             </div>
-            <form onSubmit={handleCreateMilestoneSubmit} className="space-y-3 text-xs">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const projMs = milestones.filter((m) => m.projectId === msProjectId);
+                const assignedPct = projMs.reduce((s, m) => s + Number(m.percentage || 0), 0);
+                const assignedCop = projMs.reduce((s, m) => s + Number(m.amountCOP || 0), 0);
+                const selProj = projects.find((p) => p.id === msProjectId);
+                const vig = Number(selProj?.contractAmount || (selProj as any)?.contractValueCOP || (selProj as any)?.budget || selProj?.budgetPV || 0);
+                if (assignedPct + Number(msPercentage || 0) > 100 || (vig > 0 && assignedCop + Number(msAmountCOP || 0) > vig)) {
+                  notify('urgent', 'Excede 100% del contrato', 'El acumulado de hitos supera el 100% o el Valor Vigente del proyecto.');
+                  return;
+                }
+                handleCreateMilestoneSubmit(e);
+              }}
+              className="space-y-3 text-xs"
+            >
+              {(() => {
+                const projMs = milestones.filter((m) => m.projectId === msProjectId);
+                const assignedPct = projMs.reduce((s, m) => s + Number(m.percentage || 0), 0);
+                const availablePct = Math.max(0, 100 - assignedPct);
+                return (
+                  <div className="px-3 py-2 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-between text-[11px] font-bold">
+                    <span className="text-slate-700">Asignado: {assignedPct}%</span>
+                    <span className={availablePct > 0 ? 'text-emerald-700' : 'text-rose-700'}>Disponible: {availablePct}%</span>
+                  </div>
+                );
+              })()}
               <div>
                 <label className="block font-bold text-slate-700 mb-1">Proyecto *</label>
                 <select
@@ -545,6 +571,21 @@ export const BillingModule: React.FC<BillingModuleProps> = ({ initialView }) => 
               <div>
                 <label className="block font-bold text-slate-700 mb-1">Concepto del Hito *</label>
                 <input type="text" required value={msTitle} onChange={(e) => setMsTitle(e.target.value)} placeholder="Ej. Anticipo 30% / Entrega Fase 1" className="w-full p-2.5 rounded-xl border border-slate-200" />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Tipo de Hito</label>
+                  <select className="w-full p-2.5 rounded-xl border border-slate-200 bg-white">
+                    <option value="Anticipo">Anticipo</option>
+                    <option value="Avance de Ingeniería / Suministro">Avance de Ingeniería / Suministro</option>
+                    <option value="Montaje / Obra">Montaje / Obra</option>
+                    <option value="Entrega Final / Liquidación">Entrega Final / Liquidación</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Condición / Entregable de Disparo</label>
+                  <input type="text" placeholder="Ej. Aprobación de planos AFC" className="w-full p-2.5 rounded-xl border border-slate-200" />
+                </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
