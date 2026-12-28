@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   ShieldAlert,
   CloudRain,
@@ -13,6 +13,7 @@ import {
   Clock,
   Trash2,
   Upload,
+  Printer,
 } from 'lucide-react';
 import { uploadInventoryDocument } from '../../../core/services/bloqueB2Repositories';
 import { ConfirmDeleteModal } from '../../../components/common/ConfirmDeleteModal';
@@ -152,7 +153,17 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
   const [certGross, setCertGross] = useState<number>(0);
   const [certAmort, setCertAmort] = useState<number>(0);
   const [certRet, setCertRet] = useState<number>(0);
-  const [certPeriodStart, setCertPeriodStart] = useState<string>(() => new Date().toISOString().slice(0, 10));
+  const [certPeriodStart, setCertPeriodStart] = useState<string>(() => {
+    const certs = project.progressCertificates || [];
+    if (certs.length > 0 && certs[0].periodEnd) {
+      const d = new Date(`${certs[0].periodEnd}T00:00:00`);
+      if (!Number.isNaN(d.getTime())) {
+        d.setDate(d.getDate() + 1);
+        return d.toISOString().slice(0, 10);
+      }
+    }
+    return new Date().toISOString().slice(0, 10);
+  });
   const [certPeriodEnd, setCertPeriodEnd] = useState<string>(() => new Date().toISOString().slice(0, 10));
   const [certPdfUrl, setCertPdfUrl] = useState<string>('');
   const [isUploadingCertPdf, setIsUploadingCertPdf] = useState<boolean>(false);
@@ -172,6 +183,34 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
   const [chkDossier, setChkDossier] = useState<boolean>(false);
   const [actItemQtys, setActItemQtys] = useState<Record<string, number>>({});
   const [expandedChapterCode, setExpandedChapterCode] = useState<string | null>(null);
+
+  useEffect(() => {
+    const gross = Number(certGross || 0);
+    if (gross <= 0 || actType === 'anticipo') {
+      setCertAmort(0);
+      setCertRet(0);
+      return;
+    }
+    const actas = project.progressCertificates || [];
+    const contratoInicial = Number(project.contractAmount || (project as any).contractValueCOP || (project as any).budget || project.budgetPV || 0);
+    const otrosiesAprobados = ((project as any).changeOrders || [])
+      .filter((co: any) => ['aprobado', 'approved', 'vigente'].includes(String(co.status || '').toLowerCase()))
+      .reduce((acc: number, co: any) => acc + Number(co.amount || co.valueCOP || 0), 0);
+    const valorVigente = contratoInicial + otrosiesAprobados;
+    const anticipoPct = Number(
+      (project as any).advancePct || (project as any).advancePaymentPercentage || (project as any).advancePercentage || 0
+    );
+    const retegarantiaPct = Number(
+      (project as any).retentionPct || (project as any).retentionPercentage || 0
+    );
+    const anticipoTotal = Math.round((valorVigente * anticipoPct) / 100);
+    const amortizadoAcum = actas.reduce((acc, a) => acc + Number(a.advanceAmortization || 0), 0);
+    const anticipoPorAmortizar = Math.max(0, anticipoTotal - amortizadoAcum);
+    const amortCalc = Math.round(gross * (anticipoPct / 100));
+    const retCalc = Math.round(gross * (retegarantiaPct / 100));
+    setCertAmort(Math.min(anticipoPorAmortizar, amortCalc));
+    setCertRet(retCalc);
+  }, [certGross, actType, project]);
 
   const handleSaveAct = async (targetStatus: 'borrador' | 'radicada') => {
     const gross = Number(certGross || 0);
@@ -200,8 +239,31 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
       return;
     }
     if (targetStatus === 'radicada') {
-      if (!chkPila || !chkPolizas || !chkMemoria || !chkDossier) {
-        notify('urgent', 'Soportes incompletos', 'Confirma los 4 soportes obligatorios antes de radicar.');
+      const hasExpiredPolicy = ((project as any).policies || []).some(
+        (pol: any) => pol.expiryDate && pol.expiryDate < new Date().toISOString().slice(0, 10)
+      );
+      if (hasExpiredPolicy) {
+        notify('urgent', 'Póliza vencida', 'Actualiza las pólizas vencidas del proyecto antes de radicar el acta.');
+        return;
+      }
+      const hasOverlap = actas.some(
+        (a: any) =>
+          ['radicada', 'aprobada', 'facturada', 'recaudada'].includes(a.status) &&
+          a.periodStart &&
+          a.periodEnd &&
+          certPeriodStart <= a.periodEnd &&
+          certPeriodEnd >= a.periodStart
+      );
+      if (hasOverlap) {
+        notify('urgent', 'Periodo traslapado', 'El rango de fechas se cruza con otra acta ya radicada o aprobada.');
+        return;
+      }
+      const missingSupports =
+        actType === 'anticipo'
+          ? !chkPila || !chkPolizas
+          : !chkPila || !chkPolizas || !chkMemoria || !chkDossier;
+      if (missingSupports) {
+        notify('urgent', 'Soportes incompletos', 'Confirma los soportes obligatorios antes de radicar.');
         return;
       }
       const hasOpenCriticalNc = (sstInspections || []).some(
@@ -989,24 +1051,46 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
             )}
 
             {/* Checklist de Soportes Obligatorios */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2 text-xs bg-amber-50/70 border border-amber-200 rounded-xl p-3">
-              <label className="flex items-center gap-2 cursor-pointer font-semibold text-slate-700">
-                <input type="checkbox" checked={chkPila} onChange={(e) => setChkPila(e.target.checked)} />
-                Planilla PILA / Seguridad Social vigente
-              </label>
-              <label className="flex items-center gap-2 cursor-pointer font-semibold text-slate-700">
-                <input type="checkbox" checked={chkPolizas} onChange={(e) => setChkPolizas(e.target.checked)} />
-                Vigencia de Pólizas verificada
-              </label>
-              <label className="flex items-center gap-2 cursor-pointer font-semibold text-slate-700">
-                <input type="checkbox" checked={chkMemoria} onChange={(e) => setChkMemoria(e.target.checked)} />
-                Memoria de Cantidades / Bitácora LDO firmada
-              </label>
-              <label className="flex items-center gap-2 cursor-pointer font-semibold text-slate-700">
-                <input type="checkbox" checked={chkDossier} onChange={(e) => setChkDossier(e.target.checked)} />
-                Dossier de Calidad / END
-              </label>
-            </div>
+            {(() => {
+              const hasExpiredPolicy = ((project as any).policies || []).some(
+                (pol: any) => pol.expiryDate && pol.expiryDate < new Date().toISOString().slice(0, 10)
+              );
+              return (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2 text-xs bg-amber-50/70 border border-amber-200 rounded-xl p-3">
+                  <label className="flex items-center gap-2 cursor-pointer font-semibold text-slate-700">
+                    <input type="checkbox" checked={chkPila} onChange={(e) => setChkPila(e.target.checked)} />
+                    Planilla PILA / Seguridad Social vigente
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer font-semibold text-slate-700">
+                    <input type="checkbox" checked={chkPolizas} onChange={(e) => setChkPolizas(e.target.checked)} />
+                    <span>
+                      Vigencia de Pólizas verificada
+                      {hasExpiredPolicy && (
+                        <span className="ml-1 text-rose-600 font-bold">(Póliza vencida)</span>
+                      )}
+                    </span>
+                  </label>
+                  <label className={`flex items-center gap-2 font-semibold ${actType === 'anticipo' ? 'text-slate-400 cursor-not-allowed' : 'text-slate-700 cursor-pointer'}`}>
+                    <input
+                      type="checkbox"
+                      disabled={actType === 'anticipo'}
+                      checked={chkMemoria}
+                      onChange={(e) => setChkMemoria(e.target.checked)}
+                    />
+                    Memoria de Cantidades / LDO {actType === 'anticipo' && '(Opcional en Anticipo)'}
+                  </label>
+                  <label className={`flex items-center gap-2 font-semibold ${actType === 'anticipo' ? 'text-slate-400 cursor-not-allowed' : 'text-slate-700 cursor-pointer'}`}>
+                    <input
+                      type="checkbox"
+                      disabled={actType === 'anticipo'}
+                      checked={chkDossier}
+                      onChange={(e) => setChkDossier(e.target.checked)}
+                    />
+                    Dossier de Calidad / END {actType === 'anticipo' && '(Opcional en Anticipo)'}
+                  </label>
+                </div>
+              );
+            })()}
 
             {/* Desglose en tiempo real + Adjunto + Botón Radicar */}
             <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-900 text-white rounded-xl px-4 py-3">
@@ -1060,12 +1144,25 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                   Guardar Borrador
                 </button>
                 {(() => {
-                  const canRadicar = chkPila && chkPolizas && chkMemoria && chkDossier && Boolean(certPdfUrl);
+                  const hasExpiredPolicy = ((project as any).policies || []).some(
+                    (pol: any) => pol.expiryDate && pol.expiryDate < new Date().toISOString().slice(0, 10)
+                  );
+                  const supportsOk =
+                    actType === 'anticipo'
+                      ? chkPila && chkPolizas
+                      : chkPila && chkPolizas && chkMemoria && chkDossier;
+                  const canRadicar = supportsOk && Boolean(certPdfUrl) && !hasExpiredPolicy;
                   return (
                     <button
                       type="button"
                       disabled={!canRadicar}
-                      title={!canRadicar ? 'Requiere los 4 soportes marcados y el PDF del acta adjunto' : undefined}
+                      title={
+                        hasExpiredPolicy
+                          ? 'Hay pólizas vencidas en el proyecto'
+                          : !canRadicar
+                          ? 'Requiere los soportes obligatorios marcados y el PDF del acta adjunto'
+                          : undefined
+                      }
                       onClick={() => handleSaveAct('radicada')}
                       className={`px-3.5 py-2 bg-emerald-600 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 ${
                         !canRadicar ? 'opacity-50 cursor-not-allowed' : 'hover:bg-emerald-700 cursor-pointer'
@@ -1201,23 +1298,40 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                               </button>
                             )}
                             {a.status === 'radicada' && (
-                              <button
-                                type="button"
-                                onClick={async () => {
-                                  if (!a.pdfUrl) {
-                                    notify('urgent', 'Soporte requerido', 'Adjunta el PDF firmado antes de aprobar.');
-                                    return;
-                                  }
-                                  const updated = actas.map((item) =>
-                                    item.id === a.id ? { ...item, status: 'aprobada' } : item
-                                  );
-                                  await updateProject(project.id, { progressCertificates: updated as any });
-                                  notify('info', 'Acta aprobada', `${a.number || 'Acta'} aprobada por el cliente.`);
-                                }}
-                                className="px-2 py-1 rounded-lg bg-emerald-600 text-white text-[10px] font-bold hover:bg-emerald-700 cursor-pointer whitespace-nowrap"
-                              >
-                                Aprobar por Cliente
-                              </button>
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    if (!a.pdfUrl) {
+                                      notify('urgent', 'Soporte requerido', 'Adjunta el PDF firmado antes de aprobar.');
+                                      return;
+                                    }
+                                    const updated = actas.map((item) =>
+                                      item.id === a.id ? { ...item, status: 'aprobada' } : item
+                                    );
+                                    await updateProject(project.id, { progressCertificates: updated as any });
+                                    notify('info', 'Acta aprobada', `${a.number || 'Acta'} aprobada por el cliente.`);
+                                  }}
+                                  className="px-2 py-1 rounded-lg bg-emerald-600 text-white text-[10px] font-bold hover:bg-emerald-700 cursor-pointer whitespace-nowrap"
+                                >
+                                  Aprobar por Cliente
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    const reason = window.prompt('Motivo de glosa / devolución:', a.glosaNote || '');
+                                    if (reason === null) return;
+                                    const updated = actas.map((item) =>
+                                      item.id === a.id ? { ...item, status: 'borrador', glosaNote: reason.trim() } : item
+                                    );
+                                    await updateProject(project.id, { progressCertificates: updated as any });
+                                    notify('info', 'Acta glosada', `${a.number || 'Acta'} devuelta a borrador.`);
+                                  }}
+                                  className="px-2 py-1 rounded-lg bg-amber-600 text-white text-[10px] font-bold hover:bg-amber-700 cursor-pointer whitespace-nowrap"
+                                >
+                                  Glosar / Devolver
+                                </button>
+                              </>
                             )}
                             {a.status === 'aprobada' && (
                               <button
@@ -1252,6 +1366,37 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                 Registrar Recaudo
                               </button>
                             )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const w = window.open('', '_blank', 'width=900,height=700');
+                                if (!w) return;
+                                w.document.write(`
+                                  <html><head><title>${a.number || 'Acta de Corte'}</title>
+                                  <style>body{font-family:Arial,sans-serif;padding:32px;color:#111;background:#fff}table{width:100%;border-collapse:collapse;margin-top:16px}th,td{border:1px solid #cbd5e1;padding:8px;text-align:left;font-size:12px}th{background:#0B1E38;color:#fff}</style>
+                                  </head><body>
+                                  <h2>ACTA DE CORTE DE OBRA — ${a.number || ''}</h2>
+                                  <p><strong>Proyecto:</strong> ${project.code} — ${project.name}</p>
+                                  <p><strong>Periodo:</strong> ${a.periodStart || ''} a ${a.periodEnd || ''} | <strong>Interventor:</strong> ${a.interventor || '—'}</p>
+                                  <table>
+                                    <tr><th>Concepto</th><th>Valor</th></tr>
+                                    <tr><td>Valor Bruto Acta</td><td>${formatCOP(Number(a.grossAmount || 0))}</td></tr>
+                                    <tr><td>(-) Amortización Anticipo</td><td>${formatCOP(Number(a.advanceAmortization || 0))}</td></tr>
+                                    <tr><td>(-) Retegarantía</td><td>${formatCOP(Number(a.retentionAmount || 0))}</td></tr>
+                                    <tr><td>(-) Estampillas</td><td>${formatCOP(Number(a.stampDuty || 0))}</td></tr>
+                                    <tr><td>(+) IVA</td><td>${formatCOP(Number(a.ivaAmount || 0))}</td></tr>
+                                    <tr><th>Neto a Facturar</th><th>${formatCOP(Number(a.netToBill ?? a.netAmount ?? 0))}</th></tr>
+                                  </table>
+                                  <script>window.print();</script>
+                                  </body></html>
+                                `);
+                                w.document.close();
+                              }}
+                              title="Imprimir Acta PDF"
+                              className="p-1 rounded-lg text-slate-600 hover:bg-slate-100 cursor-pointer"
+                            >
+                              <Printer size={13} />
+                            </button>
                             <button
                               type="button"
                               onClick={() => setCertToDelete(a)}
