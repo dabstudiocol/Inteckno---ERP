@@ -276,6 +276,10 @@ export const BillingPaymentModal: React.FC<BillingPaymentModalProps> = ({
                 debito: netReceived,
                 credito: 0,
                 saldo: newBal,
+                supportUrl: supportUrl || '',
+                projectCode: milestone.projectCode || '',
+                clientName: (milestone as any).clientName || '',
+                retentionsSummary: { reteFuente, reteIca, reteIva },
               };
               return {
                 ...c,

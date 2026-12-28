@@ -716,12 +716,13 @@ export const Sprint15TreasuryPanel: React.FC = () => {
                                     <th className="p-1.5 text-right">Débito (+)</th>
                                     <th className="p-1.5 text-right">Crédito (-)</th>
                                     <th className="p-1.5 text-right">Saldo</th>
+                                    <th className="p-1.5 text-center">Soporte</th>
                                   </tr>
                                 </thead>
                                 <tbody className="bg-white divide-y divide-slate-100">
                                   {movs.length === 0 ? (
                                     <tr>
-                                      <td colSpan={7} className="p-3 text-center text-slate-400">
+                                      <td colSpan={8} className="p-3 text-center text-slate-400">
                                         Sin movimientos registrados en este libro auxiliar.
                                       </td>
                                     </tr>
@@ -730,11 +731,35 @@ export const Sprint15TreasuryPanel: React.FC = () => {
                                       <tr key={mv.id || mIdx}>
                                         <td className="p-1.5 font-mono">{mv.fecha || '—'}</td>
                                         <td className="p-1.5 font-semibold">{mv.tipo || '—'}</td>
-                                        <td className="p-1.5">{mv.concepto || '—'}</td>
+                                        <td className="p-1.5">
+                                          <div>{mv.concepto || '—'}</div>
+                                          {(mv.clientName || mv.projectCode || mv.retentionsSummary) && (
+                                            <div className="text-[10px] text-slate-400">
+                                              {[mv.clientName, mv.projectCode].filter(Boolean).join(' · ')}
+                                              {mv.retentionsSummary && (mv.retentionsSummary.reteFuente > 0 || mv.retentionsSummary.reteIca > 0 || mv.retentionsSummary.reteIva > 0)
+                                                ? `${mv.clientName || mv.projectCode ? ' · ' : ''}RF: ${formatCOP(mv.retentionsSummary.reteFuente || 0)} | RICA: ${formatCOP(mv.retentionsSummary.reteIca || 0)} | RIVA: ${formatCOP(mv.retentionsSummary.reteIva || 0)}`
+                                                : ''}
+                                            </div>
+                                          )}
+                                        </td>
                                         <td className="p-1.5 font-mono">{mv.referencia || '—'}</td>
                                         <td className="p-1.5 text-right font-mono text-emerald-700">{mv.debito ? formatCOP(mv.debito) : '—'}</td>
                                         <td className="p-1.5 text-right font-mono text-rose-600">{mv.credito ? formatCOP(mv.credito) : '—'}</td>
                                         <td className="p-1.5 text-right font-mono font-bold">{formatCOP(mv.saldo || 0)}</td>
+                                        <td className="p-1.5 text-center">
+                                          {mv.supportUrl ? (
+                                            <a
+                                              href={mv.supportUrl}
+                                              target="_blank"
+                                              rel="noopener noreferrer"
+                                              className="text-sky-600 hover:text-sky-700 underline font-semibold"
+                                            >
+                                              Ver Soporte
+                                            </a>
+                                          ) : (
+                                            '—'
+                                          )}
+                                        </td>
                                       </tr>
                                     ))
                                   )}
