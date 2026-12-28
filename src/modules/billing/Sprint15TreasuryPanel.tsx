@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { doc, onSnapshot, setDoc } from 'firebase/firestore';
 import {
   subscribeGranularCollection,
   saveGranularRecord,
@@ -11,9 +12,13 @@ import {
   CheckCircle2,
   Landmark,
   Upload,
+  ArrowLeftRight,
 } from 'lucide-react';
 import { useErp } from '../../core/storage/erpStore';
 import { formatCOP } from '../../core/services/trmService';
+import { getFirebaseDb } from '../../core/services/firebaseClient';
+import { COLECCIONES_V3 } from '../../core/services/spanishSchemaV3';
+import { CreatableSelect } from '../../components/common/CreatableSelect';
 import type { BankAccount, BankReconciliation } from '../../types/accounting';
 import {
   saveBankAccount,
@@ -54,9 +59,19 @@ export const Sprint15TreasuryPanel: React.FC = () => {
   const [pcCap, setPcCap] = useState<number>(0);
 
   const [bankAccounts, setBankAccounts] = useState<BankAccount[]>([]);
+  const [ssotAccounts, setSsotAccounts] = useState<any[]>([]);
   const [bankName, setBankName] = useState('');
+  const [bankAlias, setBankAlias] = useState('');
+  const [bankType, setBankType] = useState('Cuenta Corriente');
   const [bankNumber, setBankNumber] = useState('');
+  const [bankCurrency, setBankCurrency] = useState<'COP' | 'USD'>('COP');
+  const [bankPuc, setBankPuc] = useState('11100501 - Bancos Nacionales');
   const [bankBalance, setBankBalance] = useState<number>(0);
+  const [bankActive, setBankActive] = useState<boolean>(true);
+  const [showTransferModal, setShowTransferModal] = useState(false);
+  const [transferFromId, setTransferFromId] = useState('');
+  const [transferToId, setTransferToId] = useState('');
+  const [transferAmount, setTransferAmount] = useState<number>(0);
   const [selectedBankId, setSelectedBankId] = useState('');
   const [statementBalance, setStatementBalance] = useState<number>(0);
   const [parsedLinesCount, setParsedLinesCount] = useState<number>(0);
@@ -65,10 +80,20 @@ export const Sprint15TreasuryPanel: React.FC = () => {
     const u1 = subscribeGranularCollection<TravelAdvance>('travel_advances', setAdvances);
     const u2 = subscribeGranularCollection<PettyCashFund>('petty_cash_funds', setFunds);
     const u3 = subscribeBankAccounts(setBankAccounts);
+    const db = getFirebaseDb();
+    const u4 = db
+      ? onSnapshot(doc(db, COLECCIONES_V3.configuracionErp, 'cuentas_bancarias'), (snap) => {
+          if (snap.exists()) {
+            const data = snap.data() as any;
+            setSsotAccounts(Array.isArray(data?.cuentas) ? data.cuentas : []);
+          }
+        })
+      : () => {};
     return () => {
       u1();
       u2();
       if (u3) u3();
+      u4();
     };
   }, []);
 
@@ -138,11 +163,38 @@ export const Sprint15TreasuryPanel: React.FC = () => {
       isActive: true,
       updatedAt: new Date().toISOString(),
     };
-    await saveBankAccount(account, currentUser.id);
-    setBankName('');
-    setBankNumber('');
-    setBankBalance(0);
-    notify('success', 'Cuenta Bancaria Registrada', `${account.bankName} (${account.accountNumber}) guardada.`);
+    if (!bankName.trim() || !bankNumber.trim()) {
+      notify('urgent', 'Campos requeridos', 'Ingresa la Entidad Bancaria y el Número de Cuenta.');
+      return;
+    }
+    const newAccount = {
+      id: `CTA-${Date.now()}`,
+      banco: bankName.trim(),
+      alias: bankAlias.trim() || `${bankName.trim()} ${bankType}`,
+      tipoCuenta: bankType,
+      numeroCuenta: bankNumber.trim(),
+      moneda: bankCurrency,
+      cuentaPuc: bankPuc,
+      saldoLibros: Number(bankBalance || 0),
+      saldoExtracto: Number(bankBalance || 0),
+      activa: bankActive,
+      estado: bankActive ? 'Activa' : 'Inactiva',
+      createdAt: new Date().toISOString(),
+    };
+    const nextAccounts = [...ssotAccounts, newAccount];
+    try {
+      const db = getFirebaseDb();
+      if (!db) throw new Error('Firestore no disponible');
+      const cleanPayload = JSON.parse(JSON.stringify({ cuentas: nextAccounts, updatedAt: new Date().toISOString() }));
+      await setDoc(doc(db, COLECCIONES_V3.configuracionErp, 'cuentas_bancarias'), cleanPayload, { merge: true });
+      setBankName('');
+      setBankAlias('');
+      setBankNumber('');
+      setBankBalance(0);
+      notify('success', 'Cuenta Bancaria Registrada', `${newAccount.banco} (${newAccount.numeroCuenta}) guardada.`);
+    } catch (err: any) {
+      notify('urgent', 'Error al guardar cuenta', err?.message || 'No se pudo guardar en Firestore.');
+    }
   };
 
   const handleImportStatement = async (file: File) => {
@@ -332,15 +384,295 @@ export const Sprint15TreasuryPanel: React.FC = () => {
       )}
 
       {tab === 'bancos' && (
-        <div className="space-y-3 text-xs">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
-            <input value={bankName} placeholder="Banco (ej. Bancolombia)" onChange={(e) => setBankName(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200" />
-            <input value={bankNumber} placeholder="N° Cuenta" onChange={(e) => setBankNumber(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200 font-mono" />
-            <input type="number" value={bankBalance || ''} placeholder="Saldo Libros (COP)" onChange={(e) => setBankBalance(Number(e.target.value) || 0)} className="px-3 py-2 rounded-xl border border-slate-200 text-right font-mono" />
-            <button type="button" onClick={handleAddBankAccount} className="px-3 py-2 bg-[#00668F] text-white rounded-xl font-bold cursor-pointer">
-              + Registrar Cuenta
+        <div className="space-y-4 text-xs">
+          <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-3">
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Entidad Bancaria *</label>
+                <CreatableSelect
+                  value={bankName}
+                  onChange={(v) => setBankName(String(v || ''))}
+                  options={[
+                    'Bancolombia',
+                    'Davivienda',
+                    'Banco de Bogotá',
+                    'BBVA',
+                    'Banco de Occidente',
+                    'Itaú',
+                    'Scotiabank Colpatrias',
+                    'Banco Agrario',
+                    'Fiduciaria Bancolombia',
+                    'Fiduciaria Bogotá',
+                  ].map((b) => ({ value: b, label: b }))}
+                  placeholder="Seleccionar banco..."
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Alias / Nombre Identificador</label>
+                <input
+                  value={bankAlias}
+                  placeholder="Ej. Bancolombia Principal"
+                  onChange={(e) => setBankAlias(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Tipo de Cuenta *</label>
+                <select
+                  value={bankType}
+                  onChange={(e) => setBankType(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
+                >
+                  <option value="Cuenta Corriente">Cuenta Corriente</option>
+                  <option value="Cuenta de Ahorros">Cuenta de Ahorros</option>
+                  <option value="Encargo Fiduciario">Encargo Fiduciario</option>
+                  <option value="Cuenta Compensación Exterior">Cuenta Compensación Exterior</option>
+                </select>
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Número de Cuenta *</label>
+                <input
+                  value={bankNumber}
+                  placeholder="Ej. 123-456789-01"
+                  onChange={(e) => setBankNumber(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono bg-white"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Moneda *</label>
+                <select
+                  value={bankCurrency}
+                  onChange={(e) => setBankCurrency(e.target.value as 'COP' | 'USD')}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
+                >
+                  <option value="COP">COP</option>
+                  <option value="USD">USD</option>
+                </select>
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Cuenta Contable PUC *</label>
+                <select
+                  value={bankPuc}
+                  onChange={(e) => setBankPuc(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
+                >
+                  <option value="11100501 - Bancos Nacionales">11100501 - Bancos Nacionales</option>
+                  <option value="11200501 - Cuentas de Ahorro">11200501 - Cuentas de Ahorro</option>
+                  <option value="11101001 - Bancos del Exterior">11101001 - Bancos del Exterior</option>
+                </select>
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Saldo Inicial en Libros *</label>
+                <input
+                  type="number"
+                  value={bankBalance || ''}
+                  placeholder="0"
+                  onChange={(e) => setBankBalance(Number(e.target.value) || 0)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-right font-mono bg-white"
+                />
+                <span className="block text-[11px] text-slate-500 mt-0.5 text-right">{formatCOP(bankBalance)}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={bankActive}
+                    onChange={(e) => setBankActive(e.target.checked)}
+                    className="rounded"
+                  />
+                  Activa
+                </label>
+                <button
+                  type="button"
+                  onClick={handleAddBankAccount}
+                  className="flex-1 px-3 py-2 bg-[#00668F] text-white rounded-xl font-bold cursor-pointer"
+                >
+                  + Registrar Cuenta
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h4 className="font-extrabold text-slate-800 uppercase tracking-wide text-[11px]">
+              Cuentas Bancarias Registradas ({ssotAccounts.length})
+            </h4>
+            <button
+              type="button"
+              onClick={() => setShowTransferModal(true)}
+              className="px-3 py-1.5 rounded-xl bg-[#0B1E38] text-white font-bold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <ArrowLeftRight size={13} />
+              <span>⇄ Traslado entre Cuentas</span>
             </button>
           </div>
+
+          <div className="overflow-x-auto rounded-xl border border-slate-200">
+            <table className="w-full table-fixed text-[11px]">
+              <thead className="bg-[#0B1E38] text-white">
+                <tr>
+                  <th className="p-2 text-left w-[20%]">Banco / Alias</th>
+                  <th className="p-2 text-left w-[13%]">Tipo</th>
+                  <th className="p-2 text-left w-[12%]">N° Cuenta</th>
+                  <th className="p-2 text-center w-[7%]">Moneda</th>
+                  <th className="p-2 text-left w-[14%]">Cuenta PUC</th>
+                  <th className="p-2 text-right w-[11%]">Saldo Libros</th>
+                  <th className="p-2 text-right w-[11%]">Saldo Extracto</th>
+                  <th className="p-2 text-right w-[6%]">Dif.</th>
+                  <th className="p-2 text-center w-[6%]">Estado</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 bg-white">
+                {ssotAccounts.length === 0 ? (
+                  <tr>
+                    <td colSpan={9} className="p-4 text-center text-slate-400">
+                      Sin cuentas bancarias registradas en Tesorería.
+                    </td>
+                  </tr>
+                ) : (
+                  ssotAccounts.map((acc: any, idx: number) => {
+                    const libros = Number(acc.saldoLibros || 0);
+                    const extracto = Number(acc.saldoExtracto ?? libros);
+                    const dif = extracto - libros;
+                    const isAct = acc.activa !== false && String(acc.estado || 'Activa') !== 'Inactiva';
+                    return (
+                      <tr key={acc.id || idx} className="hover:bg-slate-50">
+                        <td className="p-2 font-bold text-slate-800 truncate">
+                          {acc.banco || 'Banco'}
+                          {acc.alias ? <span className="block text-[10px] font-normal text-slate-500 truncate">{acc.alias}</span> : null}
+                        </td>
+                        <td className="p-2 text-slate-600 truncate">{acc.tipoCuenta || '—'}</td>
+                        <td className="p-2 font-mono text-slate-700 truncate">{acc.numeroCuenta || '—'}</td>
+                        <td className="p-2 text-center font-bold">{acc.moneda || 'COP'}</td>
+                        <td className="p-2 text-slate-600 truncate">{acc.cuentaPuc || '—'}</td>
+                        <td className="p-2 text-right font-mono font-bold text-slate-800">{formatCOP(libros)}</td>
+                        <td className="p-2 text-right font-mono text-slate-700">{formatCOP(extracto)}</td>
+                        <td className={`p-2 text-right font-mono font-bold ${dif === 0 ? 'text-emerald-600' : 'text-amber-600'}`}>
+                          {formatCOP(dif)}
+                        </td>
+                        <td className="p-2 text-center">
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const next = ssotAccounts.map((item: any, i: number) =>
+                                i === idx ? { ...item, activa: !isAct, estado: !isAct ? 'Activa' : 'Inactiva' } : item
+                              );
+                              try {
+                                const db = getFirebaseDb();
+                                if (db) {
+                                  await setDoc(
+                                    doc(db, COLECCIONES_V3.configuracionErp, 'cuentas_bancarias'),
+                                    JSON.parse(JSON.stringify({ cuentas: next, updatedAt: new Date().toISOString() })),
+                                    { merge: true }
+                                  );
+                                }
+                              } catch (err: any) {
+                                notify('urgent', 'Error', err?.message || 'No se pudo actualizar estado.');
+                              }
+                            }}
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold cursor-pointer ${
+                              isAct ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'
+                            }`}
+                          >
+                            {isAct ? 'Activa' : 'Inactiva'}
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {showTransferModal && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+              <div className="bg-white rounded-2xl max-w-md w-full p-5 space-y-3 shadow-xl">
+                <h4 className="font-extrabold text-sm text-slate-900">Traslado entre Cuentas Propias</h4>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Cuenta Origen *</label>
+                  <select
+                    value={transferFromId}
+                    onChange={(e) => setTransferFromId(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
+                  >
+                    <option value="">Seleccionar origen...</option>
+                    {ssotAccounts.map((a: any) => (
+                      <option key={a.id} value={a.id}>{a.banco} — {a.numeroCuenta} ({formatCOP(a.saldoLibros || 0)})</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Cuenta Destino *</label>
+                  <select
+                    value={transferToId}
+                    onChange={(e) => setTransferToId(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
+                  >
+                    <option value="">Seleccionar destino...</option>
+                    {ssotAccounts.filter((a: any) => a.id !== transferFromId).map((a: any) => (
+                      <option key={a.id} value={a.id}>{a.banco} — {a.numeroCuenta} ({formatCOP(a.saldoLibros || 0)})</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Monto a Trasladar (COP) *</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={transferAmount || ''}
+                    placeholder="0"
+                    onChange={(e) => setTransferAmount(Math.max(0, Number(e.target.value) || 0))}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-right font-mono"
+                  />
+                  <span className="block text-[11px] text-slate-500 mt-0.5 text-right">{formatCOP(transferAmount)}</span>
+                </div>
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowTransferModal(false)}
+                    className="px-3 py-1.5 rounded-xl border border-slate-200 text-slate-600 font-semibold cursor-pointer"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!transferFromId || !transferToId || transferFromId === transferToId || transferAmount <= 0) {
+                        notify('urgent', 'Datos inválidos', 'Selecciona origen, destino distinto y un monto mayor a 0.');
+                        return;
+                      }
+                      const next = ssotAccounts.map((a: any) => {
+                        if (a.id === transferFromId) return { ...a, saldoLibros: Number(a.saldoLibros || 0) - transferAmount };
+                        if (a.id === transferToId) return { ...a, saldoLibros: Number(a.saldoLibros || 0) + transferAmount };
+                        return a;
+                      });
+                      try {
+                        const db = getFirebaseDb();
+                        if (db) {
+                          await setDoc(
+                            doc(db, COLECCIONES_V3.configuracionErp, 'cuentas_bancarias'),
+                            JSON.parse(JSON.stringify({ cuentas: next, updatedAt: new Date().toISOString() })),
+                            { merge: true }
+                          );
+                        }
+                        setShowTransferModal(false);
+                        setTransferAmount(0);
+                        notify('success', 'Traslado aplicado', `Se trasladaron ${formatCOP(transferAmount)} entre cuentas.`);
+                      } catch (err: any) {
+                        notify('urgent', 'Error en traslado', err?.message || 'No se pudo guardar el traslado.');
+                      }
+                    }}
+                    className="px-3 py-1.5 rounded-xl bg-[#00668F] text-white font-bold cursor-pointer"
+                  >
+                    Confirmar Traslado
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
           <div className="flex flex-wrap items-center gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200">
             <select value={selectedBankId} onChange={(e) => setSelectedBankId(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200 bg-white">
               <option value="">Seleccionar cuenta para conciliar...</option>
@@ -368,27 +700,39 @@ export const Sprint15TreasuryPanel: React.FC = () => {
         </div>
       )}
 
-      {tab === 'flujo' && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          {[
-            { label: 'Horizonte 30 Días', data: cashflow.d30 },
-            { label: 'Horizonte 60 Días', data: cashflow.d60 },
-            { label: 'Horizonte 90 Días', data: cashflow.d90 },
-          ].map((h) => {
-            const net = h.data.inflows - h.data.outflows;
-            return (
-              <div key={h.label} className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-1.5 text-xs">
-                <p className="font-extrabold text-slate-800 uppercase">{h.label}</p>
-                <p className="text-emerald-700 font-bold">Ingresos CxC Reales: {formatCOP(h.data.inflows)}</p>
-                <p className="text-red-600 font-bold">Egresos CxP + Nómina: {formatCOP(h.data.outflows)}</p>
-                <p className={`text-sm font-extrabold pt-1 border-t border-slate-200 ${net >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
-                  Neto: {formatCOP(net)}
-                </p>
-              </div>
-            );
-          })}
-        </div>
-      )}
+      {tab === 'flujo' && (() => {
+        const cajaHoyBancos = ssotAccounts
+          .filter((a: any) => a.activa !== false && String(a.estado || 'Activa') !== 'Inactiva' && (!a.moneda || String(a.moneda).toUpperCase() === 'COP'))
+          .reduce((acc: number, a: any) => acc + Number(a.saldoLibros || 0), 0);
+        return (
+          <div className="space-y-3">
+            <div className="p-3 rounded-xl bg-sky-50 border border-sky-200 flex items-center justify-between text-xs">
+              <span className="font-bold text-sky-900">Caja Hoy (Bancos Activos COP):</span>
+              <span className="font-mono font-extrabold text-sky-800">{formatCOP(cajaHoyBancos)}</span>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              {[
+                { label: 'Horizonte 30 Días', data: cashflow.d30 },
+                { label: 'Horizonte 60 Días', data: cashflow.d60 },
+                { label: 'Horizonte 90 Días', data: cashflow.d90 },
+              ].map((h) => {
+                const net = cajaHoyBancos + h.data.inflows - h.data.outflows;
+                return (
+                  <div key={h.label} className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-1.5 text-xs">
+                    <p className="font-extrabold text-slate-800 uppercase">{h.label}</p>
+                    <p className="text-sky-700 font-bold">Caja Hoy (Bancos): {formatCOP(cajaHoyBancos)}</p>
+                    <p className="text-emerald-700 font-bold">Ingresos CxC Reales: {formatCOP(h.data.inflows)}</p>
+                    <p className="text-red-600 font-bold">Egresos CxP + Nómina: {formatCOP(h.data.outflows)}</p>
+                    <p className={`text-sm font-extrabold pt-1 border-t border-slate-200 ${net >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
+                      Saldo Proyectado: {formatCOP(net)}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 };
