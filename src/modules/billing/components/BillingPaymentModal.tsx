@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { DollarSign } from 'lucide-react';
-import { doc, onSnapshot } from 'firebase/firestore';
+import { doc, getDoc, onSnapshot, setDoc } from 'firebase/firestore';
 import type { BillingMilestone } from '../../../types';
 import { AttachmentPicker } from '../../../components/common/AttachmentPicker';
 import { postJournalEntryToCloud } from '../services/accountingRepository';
@@ -252,6 +252,43 @@ export const BillingPaymentModal: React.FC<BillingPaymentModalProps> = ({
         })
       );
       await onConfirmPayment(milestone.id, cleanPayload);
+      try {
+        const db = getFirebaseDb();
+        if (db && netReceived > 0) {
+          const refDoc = doc(db, COLECCIONES_V3.configuracionErp, 'cuentas_bancarias');
+          const snap = await getDoc(refDoc);
+          if (snap.exists()) {
+            const data = snap.data() as any;
+            const cuentas = Array.isArray(data?.cuentas) ? data.cuentas : [];
+            const nextCuentas = cuentas.map((c: any) => {
+              if (!c || typeof c !== 'object') return c;
+              const mask = c.numeroCuenta ? ` ***${String(c.numeroCuenta).slice(-4)}` : '';
+              const label = `${c.banco || 'Banco'} - ${c.tipoCuenta || 'Cta.'}${mask} (${c.moneda || 'COP'})`;
+              if (label !== paymentBankAccount) return c;
+              const prevBal = Number(c.saldoLibros || 0);
+              const newBal = prevBal + netReceived;
+              const newMov = {
+                id: `MOV-${Date.now()}`,
+                fecha: paymentDate,
+                tipo: 'Recaudo CXC',
+                concepto: `Recaudo factura ${milestone.invoiceNumber || milestone.id}`,
+                referencia: refNum,
+                debito: netReceived,
+                credito: 0,
+                saldo: newBal,
+              };
+              return {
+                ...c,
+                saldoLibros: newBal,
+                movimientos: [newMov, ...(Array.isArray(c.movimientos) ? c.movimientos : [])],
+              };
+            });
+            await setDoc(refDoc, JSON.parse(JSON.stringify({ cuentas: nextCuentas, updatedAt: new Date().toISOString() })), { merge: true });
+          }
+        }
+      } catch (bankErr) {
+        console.error('Error actualizando saldo bancario:', bankErr);
+      }
       onClose();
     } catch (err: any) {
       notify('urgent', 'Error Contable en Recaudo', err?.message || 'No se pudo contabilizar el recaudo.');

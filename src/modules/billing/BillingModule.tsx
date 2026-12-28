@@ -14,6 +14,7 @@ import {
   Receipt,
   Users,
   Trash2,
+  Phone,
   BookOpen,
   FileMinus2,
 } from 'lucide-react';
@@ -169,6 +170,10 @@ export const BillingModule: React.FC<BillingModuleProps> = ({ initialView }) => 
 
   const [invoiceModalMilestone, setInvoiceModalMilestone] = useState<BillingMilestone | null>(null);
   const [paymentModalMilestone, setPaymentModalMilestone] = useState<BillingMilestone | null>(null);
+  const [crmTarget, setCrmTarget] = useState<BillingMilestone | null>(null);
+  const [crmCallDate, setCrmCallDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [crmPromiseDate, setCrmPromiseDate] = useState('');
+  const [crmNote, setCrmNote] = useState('');
   const [paymentInitialCOP, setPaymentInitialCOP] = useState<number>(0);
   const [isConfigModalOpen, setIsConfigModalOpen] = useState(false);
   const [isRutModalOpen, setIsRutModalOpen] = useState(false);
@@ -241,7 +246,7 @@ export const BillingModule: React.FC<BillingModuleProps> = ({ initialView }) => 
   const tabs: Array<{ id: BillingSubTab; label: string; icon: React.ReactNode }> = [
     { id: 'milestones', label: 'Facturación e Hitos', icon: <FileText size={14} /> },
     { id: 'acts', label: 'Actas Digitales', icon: <FileCheck2 size={14} /> },
-    { id: 'cartera', label: 'Cartera & Cobros', icon: <DollarSign size={14} /> },
+    { id: 'cartera', label: `Cartera & Cobros (${(milestones || []).filter((m) => !m.isPaid).length})`, icon: <DollarSign size={14} /> },
     { id: 'credit_debit_notes', label: 'Notas C/D', icon: <FileMinus2 size={14} /> },
     { id: 'accounting_ledger', label: 'Contabilidad NIIF/PUC', icon: <BookOpen size={14} /> },
     { id: 'zero_digitation', label: 'Cero Digitación RUT', icon: <Zap size={14} /> },
@@ -385,6 +390,19 @@ export const BillingModule: React.FC<BillingModuleProps> = ({ initialView }) => 
                               <CheckCircle2 size={12} /> Recaudar
                             </button>
                           )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCrmTarget(inv);
+                              setCrmCallDate(new Date().toISOString().slice(0, 10));
+                              setCrmPromiseDate('');
+                              setCrmNote('');
+                            }}
+                            title="Registrar gestión de cobranza"
+                            className="p-1.5 rounded-lg bg-sky-50 text-sky-600 hover:bg-sky-100 cursor-pointer"
+                          >
+                            <Phone size={13} />
+                          </button>
                           {!((inv as any).billingItemId || inv.invoiceNumber) ? (
                             <button type="button" onClick={() => setMilestoneToDelete(inv)} className="p-1.5 rounded-lg bg-rose-50 text-rose-600 cursor-pointer">
                               <Trash2 size={13} />
@@ -680,6 +698,66 @@ export const BillingModule: React.FC<BillingModuleProps> = ({ initialView }) => 
 
       <div className="mt-6">
         <Sprint15TreasuryPanel />
+      {crmTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 text-xs">
+          <div className="bg-white rounded-2xl max-w-md w-full p-5 space-y-3 shadow-xl">
+            <h4 className="font-extrabold text-sm text-slate-900">
+              CRM de Cobranza — {crmTarget.invoiceNumber || crmTarget.projectCode}
+            </h4>
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">Fecha de Llamada / Gestión</label>
+              <input
+                type="date"
+                value={crmCallDate}
+                onChange={(e) => setCrmCallDate(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200"
+              />
+            </div>
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">Promesa de Pago</label>
+              <input
+                type="date"
+                value={crmPromiseDate}
+                onChange={(e) => setCrmPromiseDate(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200"
+              />
+            </div>
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">Observación</label>
+              <textarea
+                rows={3}
+                value={crmNote}
+                onChange={(e) => setCrmNote(e.target.value)}
+                placeholder="Detalle de la gestión con el cliente..."
+                className="w-full px-3 py-2 rounded-xl border border-slate-200"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setCrmTarget(null)}
+                className="px-3 py-1.5 rounded-xl border border-slate-200 text-slate-600 font-semibold cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  notify(
+                    'success',
+                    'Gestión de cobranza registrada',
+                    `${crmTarget.invoiceNumber || crmTarget.projectCode}${crmPromiseDate ? ` · Promesa: ${crmPromiseDate}` : ''}`
+                  );
+                  setCrmTarget(null);
+                }}
+                className="px-3 py-1.5 rounded-xl bg-[#00668F] text-white font-bold cursor-pointer"
+              >
+                Guardar Gestión
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       </div>
     </div>
   );

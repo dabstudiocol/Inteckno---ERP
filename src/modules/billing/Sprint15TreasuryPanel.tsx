@@ -79,6 +79,9 @@ export const Sprint15TreasuryPanel: React.FC = () => {
   const [movConcept, setMovConcept] = useState('');
   const [movRef, setMovRef] = useState('');
   const [movAmount, setMovAmount] = useState<number>(0);
+  const [legalizeAdv, setLegalizeAdv] = useState<TravelAdvance | null>(null);
+  const [legalizeSpent, setLegalizeSpent] = useState<number>(0);
+  const [legalizeProjectId, setLegalizeProjectId] = useState<string>('');
   const [selectedBankId, setSelectedBankId] = useState('');
   const [statementBalance, setStatementBalance] = useState<number>(0);
   const [parsedLinesCount, setParsedLinesCount] = useState<number>(0);
@@ -297,6 +300,46 @@ export const Sprint15TreasuryPanel: React.FC = () => {
 
   return (
     <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        {(() => {
+          const dispCop =
+            ssotAccounts
+              .filter((a: any) => a.activa !== false && String(a.estado || 'Activa') !== 'Inactiva' && (!a.moneda || String(a.moneda).toUpperCase() === 'COP'))
+              .reduce((acc: number, a: any) => acc + Number(a.saldoLibros || 0), 0) +
+            funds.reduce((acc, f) => acc + Math.max(0, Number(f.capAmount || 0) - Number(f.spentAmount || 0)), 0);
+          const dispUsd = ssotAccounts
+            .filter((a: any) => a.activa !== false && String(a.estado || 'Activa') !== 'Inactiva' && String(a.moneda).toUpperCase() === 'USD')
+            .reduce((acc: number, a: any) => acc + Number(a.saldoLibros || 0), 0);
+          const antPend = advances
+            .filter((a) => a.status !== 'legalizado')
+            .reduce((acc, a) => acc + Number(a.amountRequested || 0), 0);
+          const cxcPend = (milestones || [])
+            .filter((m: any) => !m.isPaid)
+            .reduce((acc: number, m: any) => acc + Number(m.amountCOP || 0), 0);
+          return (
+            <>
+              <div className="p-3 rounded-xl border border-slate-200 bg-slate-50/70">
+                <span className="block text-[10px] font-bold text-slate-500 uppercase">Disponibilidad Total COP</span>
+                <span className="text-sm font-extrabold text-emerald-700 font-mono">{formatCOP(dispCop)}</span>
+              </div>
+              <div className="p-3 rounded-xl border border-slate-200 bg-slate-50/70">
+                <span className="block text-[10px] font-bold text-slate-500 uppercase">Disponibilidad Total USD</span>
+                <span className="text-sm font-extrabold text-sky-700 font-mono">
+                  USD {dispUsd.toLocaleString('es-CO')}
+                </span>
+              </div>
+              <div className="p-3 rounded-xl border border-slate-200 bg-slate-50/70">
+                <span className="block text-[10px] font-bold text-slate-500 uppercase">Anticipos por Legalizar</span>
+                <span className="text-sm font-extrabold text-amber-600 font-mono">{formatCOP(antPend)}</span>
+              </div>
+              <div className="p-3 rounded-xl border border-slate-200 bg-slate-50/70">
+                <span className="block text-[10px] font-bold text-slate-500 uppercase">Cartera por Recaudar</span>
+                <span className="text-sm font-extrabold text-[#00668F] font-mono">{formatCOP(cxcPend)}</span>
+              </div>
+            </>
+          );
+        })()}
+      </div>
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
         <h3 className="text-sm font-extrabold text-slate-800">
           Tesorería Real, Bancos, Anticipos & Flujo de Caja 30/60/90d
@@ -349,9 +392,22 @@ export const Sprint15TreasuryPanel: React.FC = () => {
               <div className="flex items-center gap-2">
                 <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-bold text-[10px] uppercase">{a.status}</span>
                 {a.status !== 'legalizado' && (
-                  <button type="button" onClick={() => advanceStatus(a.id)} className="px-2.5 py-1 bg-emerald-600 text-white rounded-lg text-[10px] font-bold cursor-pointer">
-                    {a.status === 'solicitado' ? 'Desembolsar' : 'Legalizar'}
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLegalizeAdv(a);
+                        setLegalizeSpent(a.amountRequested || 0);
+                        setLegalizeProjectId('');
+                      }}
+                      className="px-2.5 py-1 bg-[#00668F] text-white rounded-lg text-[10px] font-bold cursor-pointer"
+                    >
+                      Legalizar Gastos
+                    </button>
+                    <button type="button" onClick={() => advanceStatus(a.id)} className="px-2.5 py-1 bg-emerald-600 text-white rounded-lg text-[10px] font-bold cursor-pointer">
+                      {a.status === 'solicitado' ? 'Desembolsar' : 'Legalizar'}
+                    </button>
+                  </>
                 )}
               </div>
             </div>
@@ -383,6 +439,18 @@ export const Sprint15TreasuryPanel: React.FC = () => {
                   <button type="button" onClick={() => signArqueo(f.id)} className="px-2.5 py-1 bg-[#0B1E38] text-white rounded-lg text-[10px] font-bold cursor-pointer">
                     Firmar Arqueo
                   </button>
+                  {f.capAmount > 0 && f.spentAmount / f.capAmount >= 0.7 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void signArqueo(f.id);
+                        notify('info', 'Reembolso de Caja Menor', `Arqueo y solicitud de reembolso generada para ${f.name}.`);
+                      }}
+                      className="px-2.5 py-1 bg-amber-600 text-white rounded-lg text-[10px] font-bold cursor-pointer"
+                    >
+                      Arqueo y Reembolso
+                    </button>
+                  )}
                 </div>
               </div>
             ))
@@ -914,9 +982,100 @@ export const Sprint15TreasuryPanel: React.FC = () => {
                 </div>
               ))}
             </div>
+            {(() => {
+              const items = [
+                { label: '30 Días', inc: cashflow.d30.inflows, out: cashflow.d30.outflows },
+                { label: '60 Días', inc: cashflow.d60.inflows, out: cashflow.d60.outflows },
+                { label: '90 Días', inc: cashflow.d90.inflows, out: cashflow.d90.outflows },
+              ];
+              const maxVal = Math.max(1, ...items.flatMap((i) => [i.inc, i.out]));
+              return (
+                <div className="p-4 rounded-2xl border border-slate-200 bg-white">
+                  <p className="text-[11px] font-extrabold text-slate-700 uppercase mb-3">
+                    Comparativa Ingresos CxC vs Egresos CxP + Nómina
+                  </p>
+                  <svg viewBox="0 0 420 140" className="w-full h-36">
+                    {items.map((it, idx) => {
+                      const xBase = 40 + idx * 130;
+                      const hInc = Math.round((it.inc / maxVal) * 90);
+                      const hOut = Math.round((it.out / maxVal) * 90);
+                      return (
+                        <g key={it.label}>
+                          <rect x={xBase} y={105 - hInc} width={28} height={hInc} rx={4} fill="#10b981" />
+                          <rect x={xBase + 34} y={105 - hOut} width={28} height={hOut} rx={4} fill="#ef4444" />
+                          <text x={xBase + 31} y={125} textAnchor="middle" fontSize="11" fill="#475569" fontWeight="bold">
+                            {it.label}
+                          </text>
+                        </g>
+                      );
+                    })}
+                  </svg>
+                </div>
+              );
+            })()}
           </div>
         );
       })()}
+      {legalizeAdv && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 text-xs">
+          <div className="bg-white rounded-2xl max-w-md w-full p-5 space-y-3 shadow-xl">
+            <h4 className="font-extrabold text-sm text-slate-900">Legalizar Gastos — {legalizeAdv.employeeName}</h4>
+            <p className="text-slate-600">Anticipo entregado: <strong>{formatCOP(legalizeAdv.amountRequested)}</strong></p>
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">Valor Gastado Soportado (COP) *</label>
+              <input
+                type="number"
+                min={0}
+                value={legalizeSpent || ''}
+                placeholder="0"
+                onChange={(e) => setLegalizeSpent(Math.max(0, Number(e.target.value) || 0))}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-right font-mono"
+              />
+              <span className="block text-[11px] text-slate-500 mt-0.5 text-right">{formatCOP(legalizeSpent)}</span>
+            </div>
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">Proyecto / Centro de Costo (opcional)</label>
+              <input
+                value={legalizeProjectId}
+                onChange={(e) => setLegalizeProjectId(e.target.value)}
+                placeholder="Ej. PRY-2026-001"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200"
+              />
+            </div>
+            <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 font-semibold">
+              {legalizeAdv.amountRequested - legalizeSpent >= 0
+                ? `Saldo a devolver a Tesorería: ${formatCOP(legalizeAdv.amountRequested - legalizeSpent)}`
+                : `Saldo a reembolsar al colaborador: ${formatCOP(legalizeSpent - legalizeAdv.amountRequested)}`}
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setLegalizeAdv(null)} className="px-3 py-1.5 rounded-xl border border-slate-200 text-slate-600 font-semibold cursor-pointer">
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  await saveGranularRecord(
+                    'travel_advances',
+                    {
+                      ...legalizeAdv,
+                      amountLegalized: legalizeSpent,
+                      projectId: legalizeProjectId || undefined,
+                      status: 'legalizado',
+                    },
+                    currentUser?.name,
+                    'LEGALIZAR_ANTICIPO'
+                  );
+                  setLegalizeAdv(null);
+                  notify('success', 'Anticipo legalizado', 'Gastos registrados correctamente.');
+                }}
+                className="px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-bold cursor-pointer"
+              >
+                Confirmar Legalización
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
