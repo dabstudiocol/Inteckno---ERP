@@ -590,6 +590,8 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
         );
         const nextActaNumber = `Acta N° ${String(actas.length + 1).padStart(2, '0')}`;
         const isProjectClosed = project.status === 'completed' || (project.status as string) === 'Cerrado';
+        const workItems: any[] = (project as any).projectItems || (project as any).costMatrix || [];
+        const hasWorkItems = workItems.length > 0;
 
         return (
           <div className="space-y-4">
@@ -668,14 +670,18 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                 />
               </div>
               <div className="flex flex-col gap-1">
-                <label className="text-[11px] font-bold text-slate-600">% Avance Certificado del Periodo</label>
+                <label className="text-[11px] font-bold text-slate-600">
+                  % Avance Certificado del Periodo {hasWorkItems && <span className="text-[10px] font-normal text-slate-400">(Calculado desde ítems)</span>}
+                </label>
                 <input
                   type="number"
                   min={0}
                   max={100}
+                  readOnly={hasWorkItems}
                   value={actProgressPct || ''}
                   placeholder="0"
                   onChange={(e) => {
+                    if (hasWorkItems) return;
                     const pct = Math.min(100, Math.max(0, Number(e.target.value) || 0));
                     setActProgressPct(pct);
                     if (valorVigente > 0 && pct > 0) {
@@ -687,7 +693,11 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                       }
                     }
                   }}
-                  className="px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                  className={`px-3 py-2 rounded-xl text-xs ${
+                    hasWorkItems
+                      ? 'bg-slate-900/60 border border-slate-700/50 text-slate-300 cursor-default'
+                      : 'border border-slate-200'
+                  }`}
                 />
               </div>
               <div className="flex flex-col gap-1">
@@ -723,12 +733,16 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                 />
               </div>
               <div className="flex flex-col gap-1">
-                <label className="text-[11px] font-bold text-slate-600">Valor Bruto Acta (COP)</label>
+                <label className="text-[11px] font-bold text-slate-600">
+                  Valor Bruto Acta (COP) {hasWorkItems && <span className="text-[10px] font-normal text-slate-400">(Calculado desde ítems)</span>}
+                </label>
                 <input
                   type="number"
+                  readOnly={hasWorkItems}
                   value={certGross || ''}
                   placeholder="0"
                   onChange={(e) => {
+                    if (hasWorkItems) return;
                     const g = Number(e.target.value) || 0;
                     setCertGross(g);
                     if (actType !== 'anticipo') {
@@ -736,7 +750,11 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                       setCertRet(Math.round((g * retPct) / 100));
                     }
                   }}
-                  className="px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                  className={`px-3 py-2 rounded-xl text-xs ${
+                    hasWorkItems
+                      ? 'bg-slate-900/60 border border-slate-700/50 text-slate-300 cursor-default'
+                      : 'border border-slate-200'
+                  }`}
                 />
                 <span className="text-[10px] font-semibold text-slate-500">{formatCOP(gross)}</span>
               </div>
@@ -831,10 +849,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
             </div>
 
             {/* Tabla intermedia de Cantidades de Obra */}
-            {(() => {
-              const workItems: any[] = (project as any).projectItems || (project as any).costMatrix || [];
-              if (workItems.length === 0) return null;
-              return (
+            {hasWorkItems && (
                 <div className="overflow-x-auto rounded-xl border border-slate-200">
                   <table className="w-full min-w-[780px] table-fixed text-xs text-left">
                     <thead className="bg-[#0B1E38] text-white text-[11px] uppercase">
@@ -851,15 +866,19 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                     <tbody className="divide-y divide-slate-100">
                       {workItems.map((it: any, idx: number) => {
                         const key = String(it.id || it.itemCode || it.code || idx);
-                        const contracted = Number(it.quantity || it.qty || it.plannedQty || 0);
-                        const unitPrice = Number(it.unitPrice || it.price || it.budgetedUnitPrice || 0);
+                        const rawQty = Number(it.quantity || it.qty || it.plannedQty || 0);
+                        const rawUnitPrice = Number(it.unitPrice || it.price || it.budgetedUnitPrice || 0);
+                        const useGlobalFallback = rawQty === 0 && (workItems.length === 1 || rawUnitPrice === 0) && valorVigente > 0;
+                        const contracted = useGlobalFallback ? 1 : rawQty;
+                        const unitPrice = useGlobalFallback ? Number(it.budgeted || valorVigente) : rawUnitPrice;
+                        const unitLabel = it.unit || (useGlobalFallback ? 'GLB' : 'UND');
                         const prevAccum = actas.reduce(
                           (acc: number, a: any) => acc + Number((a.itemQuantities && a.itemQuantities[key]) || 0),
                           0
                         );
                         const maxAllowed = Math.max(0, contracted - prevAccum);
                         const currentQty = Number(actItemQtys[key] || 0);
-                        const saldo = Math.max(0, maxAllowed - currentQty);
+                        const saldo = Math.max(0, Number((maxAllowed - currentQty).toFixed(4)));
                         const subtotal = Math.round(currentQty * unitPrice);
                         return (
                           <tr key={key} className="hover:bg-slate-50">
@@ -867,12 +886,13 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                               {it.itemCode || it.code ? `${it.itemCode || it.code} — ` : ''}
                               {it.name || it.description || 'Ítem'}
                             </td>
-                            <td className="px-3 py-2 text-slate-600">{it.unit || 'UND'}</td>
+                            <td className="px-3 py-2 text-slate-600">{unitLabel}</td>
                             <td className="px-3 py-2 font-mono">{contracted}</td>
                             <td className="px-3 py-2 font-mono text-slate-600">{prevAccum}</td>
                             <td className="px-3 py-2">
                               <input
                                 type="number"
+                                step="0.01"
                                 min={0}
                                 max={maxAllowed}
                                 value={currentQty || ''}
@@ -884,7 +904,10 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                   setActItemQtys(nextQtys);
                                   const nuevoGross = workItems.reduce((sum: number, w: any, wIdx: number) => {
                                     const wKey = String(w.id || w.itemCode || w.code || wIdx);
-                                    const wPrice = Number(w.unitPrice || w.price || w.budgetedUnitPrice || 0);
+                                    const wRawQty = Number(w.quantity || w.qty || w.plannedQty || 0);
+                                    const wRawPrice = Number(w.unitPrice || w.price || w.budgetedUnitPrice || 0);
+                                    const wFallback = wRawQty === 0 && (workItems.length === 1 || wRawPrice === 0) && valorVigente > 0;
+                                    const wPrice = wFallback ? Number(w.budgeted || valorVigente) : wRawPrice;
                                     return sum + Math.round(Number(nextQtys[wKey] || 0) * wPrice);
                                   }, 0);
                                   setCertGross(nuevoGross);
@@ -903,8 +926,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                     </tbody>
                   </table>
                 </div>
-              );
-            })()}
+            )}
 
             {/* Checklist de Soportes Obligatorios */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2 text-xs bg-amber-50/70 border border-amber-200 rounded-xl p-3">
