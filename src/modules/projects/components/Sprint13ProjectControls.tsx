@@ -240,6 +240,13 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
   const [recaudoSupportUrl, setRecaudoSupportUrl] = useState<string>('');
   const [isUploadingRecaudoSupport, setIsUploadingRecaudoSupport] = useState<boolean>(false);
   const [auditModalAct, setAuditModalAct] = useState<any | null>(null);
+  const [creditNoteModalAct, setCreditNoteModalAct] = useState<any | null>(null);
+  const [ncNumber, setNcNumber] = useState<string>('');
+  const [ncCufe, setNcCufe] = useState<string>('');
+  const [ncType, setNcType] = useState<'total' | 'parcial'>('total');
+  const [ncAmount, setNcAmount] = useState<number>(0);
+  const [ncDianConcept, setNcDianConcept] = useState<string>('Anulación de factura electrónica');
+  const [ncObservation, setNcObservation] = useState<string>('');
   const [expandedChapterCode, setExpandedChapterCode] = useState<string | null>(null);
 
   useEffect(() => {
@@ -1692,39 +1699,16 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={async () => {
-                                    const reason = window.prompt('Motivo de Nota Crédito (opcional):', '');
-                                    if (reason === null) return;
-                                    const nowIso = new Date().toISOString();
-                                    const prevInv = a.dianInvoiceNumber || '';
-                                    const updated = actas.map((item: any) =>
-                                      item.id === a.id
-                                        ? {
-                                            ...item,
-                                            status: 'aprobada',
-                                            dianInvoiceNumber: '',
-                                            auditLog: [
-                                              ...(item.auditLog || []),
-                                              {
-                                                status: 'aprobada',
-                                                user: currentUser?.name || 'Sistema',
-                                                at: nowIso,
-                                                note: `Nota Crédito sobre factura ${prevInv}${reason.trim() ? `: ${reason.trim()}` : ''}`,
-                                              },
-                                            ],
-                                          }
-                                        : item
-                                    );
-                                    const nextBillingItems = (project.billingItems || []).map((b: any) =>
-                                      b.id === a.id ? { ...b, status: 'credit_note' } : b
-                                    );
-                                    await updateProject(project.id, {
-                                      progressCertificates: updated as any,
-                                      billingItems: nextBillingItems,
-                                    });
-                                    notify('info', 'Nota Crédito emitida', `${a.number || 'Acta'} devuelta a aprobada para refacturar.`);
+                                  onClick={() => {
+                                    setCreditNoteModalAct(a);
+                                    setNcNumber('');
+                                    setNcCufe('');
+                                    setNcType('total');
+                                    setNcAmount(0);
+                                    setNcDianConcept('Anulación de factura electrónica');
+                                    setNcObservation('');
                                   }}
-                                  title="Anular factura con Nota Crédito y refacturar"
+                                  title="Emitir Nota Crédito DIAN"
                                   className="px-2 py-1 rounded-lg bg-rose-600 text-white text-[10px] font-bold hover:bg-rose-700 cursor-pointer whitespace-nowrap"
                                 >
                                   Nota Crédito
@@ -2613,6 +2597,208 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                       className="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold cursor-pointer"
                     >
                       Confirmar Recaudo
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Modal de Nota Crédito DIAN */}
+            {creditNoteModalAct && (
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+                <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-xl w-full max-h-[90vh] overflow-hidden flex flex-col shadow-2xl">
+                  <div className="px-5 py-3 border-b border-slate-800 flex items-center justify-between">
+                    <div>
+                      <h4 className="font-bold text-sm text-white">
+                        Nota Crédito DIAN — {creditNoteModalAct.number || creditNoteModalAct.id}
+                      </h4>
+                      <p className="text-[11px] text-slate-400">
+                        Factura afectada: {creditNoteModalAct.dianInvoiceNumber || 'Sin número'} · Neto: {formatCOP(Number(creditNoteModalAct.netToBill ?? creditNoteModalAct.netAmount ?? 0))}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setCreditNoteModalAct(null)}
+                      className="text-slate-400 hover:text-white cursor-pointer px-2 py-1"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                  <div className="p-5 space-y-3 overflow-y-auto flex-1 text-xs">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block font-bold text-slate-300 mb-1">Consecutivo Nota Crédito *</label>
+                        <input
+                          type="text"
+                          value={ncNumber}
+                          onChange={(e) => setNcNumber(e.target.value)}
+                          placeholder="Ej. NC-001"
+                          className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-bold text-slate-300 mb-1">CUFE / CUDE (Opcional)</label>
+                        <input
+                          type="text"
+                          value={ncCufe}
+                          onChange={(e) => setNcCufe(e.target.value)}
+                          placeholder="Código CUFE DIAN"
+                          className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono"
+                        />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block font-bold text-slate-300 mb-1">Tipo de Nota Crédito *</label>
+                        <select
+                          value={ncType}
+                          onChange={(e) => setNcType(e.target.value as 'total' | 'parcial')}
+                          className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white"
+                        >
+                          <option value="total">Anulación Total</option>
+                          <option value="parcial">Ajuste Parcial</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block font-bold text-slate-300 mb-1">Concepto Oficial DIAN *</label>
+                        <select
+                          value={ncDianConcept}
+                          onChange={(e) => setNcDianConcept(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white"
+                        >
+                          <option value="Anulación de factura electrónica">Anulación de factura electrónica</option>
+                          <option value="Devolución parcial de bienes/servicios">Devolución parcial de bienes/servicios</option>
+                          <option value="Rebaja o descuento parcial">Rebaja o descuento parcial</option>
+                          <option value="Ajuste de precio">Ajuste de precio</option>
+                        </select>
+                      </div>
+                    </div>
+                    {ncType === 'parcial' && (
+                      <div>
+                        <label className="block font-bold text-slate-300 mb-1">Valor Ajuste Parcial (COP) *</label>
+                        <input
+                          type="number"
+                          min={0}
+                          step="any"
+                          value={ncAmount || ''}
+                          placeholder="0"
+                          onChange={(e) => setNcAmount(Math.max(0, Number(e.target.value) || 0))}
+                          className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono text-right"
+                        />
+                        <span className="block text-[11px] text-amber-400 mt-1 text-right">{formatCOP(ncAmount)}</span>
+                      </div>
+                    )}
+                    <div>
+                      <label className="block font-bold text-slate-300 mb-1">Observación / Justificación</label>
+                      <textarea
+                        rows={3}
+                        value={ncObservation}
+                        onChange={(e) => setNcObservation(e.target.value)}
+                        placeholder="Detalle del motivo fiscal o técnico..."
+                        className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white"
+                      />
+                    </div>
+                  </div>
+                  <div className="px-5 py-3 border-t border-slate-800 flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setCreditNoteModalAct(null)}
+                      className="px-4 py-2 rounded-xl border border-slate-700 text-xs font-semibold text-slate-300 hover:bg-slate-800 cursor-pointer"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const cleanNc = ncNumber.trim();
+                        if (!cleanNc || !ncDianConcept.trim()) {
+                          notify('urgent', 'Campos obligatorios', 'Ingresa el Consecutivo de Nota Crédito y el Concepto DIAN.');
+                          return;
+                        }
+                        const currentNet = Number(creditNoteModalAct.netToBill ?? creditNoteModalAct.netAmount ?? 0);
+                        if (ncType === 'parcial' && (ncAmount <= 0 || ncAmount >= currentNet)) {
+                          notify('urgent', 'Valor inválido', `El ajuste parcial debe ser mayor a $0 y menor a ${formatCOP(currentNet)}.`);
+                          return;
+                        }
+                        const nowIso = new Date().toISOString();
+                        const prevInv = creditNoteModalAct.dianInvoiceNumber || '';
+                        const ncRecord = {
+                          number: cleanNc,
+                          cufe: ncCufe.trim() || undefined,
+                          type: ncType,
+                          amount: ncType === 'total' ? currentNet : ncAmount,
+                          dianConcept: ncDianConcept,
+                          observation: ncObservation.trim() || undefined,
+                          invoiceNumber: prevInv,
+                          user: currentUser?.name || 'Sistema',
+                          at: nowIso,
+                        };
+                        const updated = actas.map((item: any) => {
+                          if (item.id !== creditNoteModalAct.id) return item;
+                          const prevNotes = Array.isArray(item.creditNotes) ? item.creditNotes : [];
+                          if (ncType === 'total') {
+                            return {
+                              ...item,
+                              status: 'aprobada',
+                              dianInvoiceNumber: '',
+                              creditNotes: [...prevNotes, ncRecord],
+                              auditLog: [
+                                ...(item.auditLog || []),
+                                {
+                                  status: 'aprobada',
+                                  user: currentUser?.name || 'Sistema',
+                                  at: nowIso,
+                                  note: `Nota Crédito Total ${cleanNc} (${ncDianConcept}) sobre factura ${prevInv}`,
+                                },
+                              ],
+                            };
+                          }
+                          const nextNet = Math.max(0, currentNet - ncAmount);
+                          return {
+                            ...item,
+                            netToBill: nextNet,
+                            creditNotes: [...prevNotes, ncRecord],
+                            auditLog: [
+                              ...(item.auditLog || []),
+                              {
+                                status: 'facturada',
+                                user: currentUser?.name || 'Sistema',
+                                at: nowIso,
+                                note: `Nota Crédito Parcial ${cleanNc} (-${formatCOP(ncAmount)} · ${ncDianConcept}) sobre factura ${prevInv}`,
+                              },
+                            ],
+                          };
+                        });
+                        const nextBillingItems = (project.billingItems || []).map((b: any) => {
+                          if (b.id !== creditNoteModalAct.id) return b;
+                          if (ncType === 'total') return { ...b, status: 'credit_note' };
+                          return { ...b, subtotal: Math.max(0, Number(b.subtotal || 0) - ncAmount) };
+                        });
+                        try {
+                          await updateProject(
+                            project.id,
+                            JSON.parse(
+                              JSON.stringify({
+                                progressCertificates: updated,
+                                billingItems: nextBillingItems,
+                              })
+                            )
+                          );
+                          notify(
+                            'info',
+                            'Nota Crédito DIAN emitida',
+                            ncType === 'total'
+                              ? `${cleanNc}: factura ${prevInv} anulada y acta devuelta a aprobada.`
+                              : `${cleanNc}: descuento de ${formatCOP(ncAmount)} aplicado a Cartera.`
+                          );
+                          setCreditNoteModalAct(null);
+                        } catch (err: any) {
+                          notify('urgent', 'Error al emitir Nota Crédito', err?.message || 'No se pudo guardar en Firestore.');
+                        }
+                      }}
+                      className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer"
+                    >
+                      Confirmar Nota Crédito
                     </button>
                   </div>
                 </div>
