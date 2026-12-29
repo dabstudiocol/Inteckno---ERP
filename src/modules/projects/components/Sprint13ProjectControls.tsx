@@ -270,6 +270,9 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
   const [subReqPolicy, setSubReqPolicy] = useState<boolean>(false);
   const [subReqHeights, setSubReqHeights] = useState<boolean>(false);
   const [subPolicyExpiry, setSubPolicyExpiry] = useState<string>('');
+  const [subPolicyUrl, setSubPolicyUrl] = useState<string>('');
+  const [subCertExpiry, setSubCertExpiry] = useState<string>('');
+  const [subCertUrl, setSubCertUrl] = useState<string>('');
   const [subContractPdfUrl, setSubContractPdfUrl] = useState<string>('');
   const [subContractPdfName, setSubContractPdfName] = useState<string>('');
   const [hseqModalSub, setHseqModalSub] = useState<any | null>(null);
@@ -565,6 +568,12 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
       pilaValidUntil: subPila || undefined,
       hseqRequirements: { pila: subReqPila, policy: subReqPolicy, heightsWps: subReqHeights },
       policyExpiry: subReqPolicy && subPolicyExpiry ? subPolicyExpiry : undefined,
+      hseqDocs: {
+        policyUrl: subPolicyUrl || undefined,
+        policyExpiry: subPolicyExpiry || undefined,
+        heightsUrl: subCertUrl || undefined,
+        certExpiry: subCertExpiry || undefined,
+      },
       contractPdfUrl: subContractPdfUrl || undefined,
       executedAmount: 0,
       cuts: [],
@@ -609,6 +618,9 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
       setSubStartDate('');
       setSubEndDate('');
       setSubPolicyExpiry('');
+      setSubPolicyUrl('');
+      setSubCertExpiry('');
+      setSubCertUrl('');
       setSubContractPdfUrl('');
       setSubContractPdfName('');
       setSubBlockedReason('');
@@ -3941,7 +3953,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                     Exigir Póliza de Cumplimiento y Salarios
                   </label>
                   {subReqPolicy && (
-                    <div className="inline-flex items-center gap-1.5">
+                    <div className="inline-flex items-center gap-1.5 flex-wrap">
                       <span className="text-[10px] font-bold text-slate-600">Vence Póliza:</span>
                       <input
                         type="date"
@@ -3949,6 +3961,13 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                         onChange={(e) => setSubPolicyExpiry(e.target.value)}
                         className="h-[28px] px-2 rounded-lg border border-slate-300 bg-white text-[11px]"
                       />
+                      <label className={`h-[28px] px-2 rounded-lg border text-[10px] font-bold inline-flex items-center cursor-pointer ${subPolicyUrl ? 'bg-emerald-100 text-emerald-700 border-emerald-400' : 'bg-white text-slate-700 border-slate-300'}`}>
+                        {subPolicyUrl ? '✓ Póliza' : 'Adjuntar Póliza'}
+                        <input type="file" accept=".pdf,image/*" className="hidden" onChange={async (e) => {
+                          const f = e.target.files?.[0]; if (!f) return;
+                          try { const res = await uploadInventoryDocument(`documentos_erp/${project.id}`, f); setSubPolicyUrl(res.urlArchivo); notify('info', 'Póliza adjuntada', 'PDF guardado en Storage.'); } catch (err: any) { notify('urgent', 'Error', err?.message || 'Error subiendo póliza.'); }
+                        }} />
+                      </label>
                       {subPolicyExpiry && subEndDate && subPolicyExpiry < subEndDate && (
                         <span className="text-[10px] text-amber-600 font-bold">Vence antes del fin del contrato</span>
                       )}
@@ -3958,6 +3977,24 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                     <input type="checkbox" checked={subReqHeights} onChange={(e) => setSubReqHeights(e.target.checked)} className="rounded" />
                     Exigir Certificados Alturas / Soldadores (WPS)
                   </label>
+                  {subReqHeights && (
+                    <div className="inline-flex items-center gap-1.5 flex-wrap">
+                      <span className="text-[10px] font-bold text-slate-600">Vence Cert.:</span>
+                      <input
+                        type="date"
+                        value={subCertExpiry}
+                        onChange={(e) => setSubCertExpiry(e.target.value)}
+                        className="h-[28px] px-2 rounded-lg border border-slate-300 bg-white text-[11px]"
+                      />
+                      <label className={`h-[28px] px-2 rounded-lg border text-[10px] font-bold inline-flex items-center cursor-pointer ${subCertUrl ? 'bg-emerald-100 text-emerald-700 border-emerald-400' : 'bg-white text-slate-700 border-slate-300'}`}>
+                        {subCertUrl ? '✓ Cert.' : 'Adjuntar Cert.'}
+                        <input type="file" accept=".pdf,image/*" className="hidden" onChange={async (e) => {
+                          const f = e.target.files?.[0]; if (!f) return;
+                          try { const res = await uploadInventoryDocument(`documentos_erp/${project.id}`, f); setSubCertUrl(res.urlArchivo); notify('info', 'Certificado adjuntado', 'Archivo guardado en Storage.'); } catch (err: any) { notify('urgent', 'Error', err?.message || 'Error subiendo certificado.'); }
+                        }} />
+                      </label>
+                    </div>
+                  )}
                 </div>
                 <div className="flex items-center gap-2">
                   <label
@@ -4078,7 +4115,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                               </span>
                             </td>
                             <td className="p-2 text-center space-y-1">
-                              {s.pilaUrl ? (
+                              {s.pilaUrl && (!s.pilaValidUntil || s.pilaValidUntil >= todayStr) ? (
                                 <div className="flex flex-col items-center gap-0.5">
                                   <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">
                                     PILA Vigente
@@ -4101,18 +4138,26 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                   {pilaExpired ? 'PILA Vencida' : `Vigente ${s.pilaValidUntil}`}
                                 </span>
                               )}
-                              <span className={`block text-[10px] font-semibold ${
-                                s.policyExpiry && s.policyExpiry < todayStr
-                                  ? 'text-rose-600'
-                                  : s.hseqDocs?.policyUrl
-                                    ? 'text-emerald-600'
-                                    : 'text-amber-600'
-                              }`}>
-                                Pólizas: {s.policyExpiry && s.policyExpiry < todayStr ? 'Vencidas' : s.hseqDocs?.policyUrl ? 'Vigente' : 'Pendiente'}
-                              </span>
-                              <span className={`block text-[10px] font-semibold ${s.hseqDocs?.heightsUrl ? 'text-emerald-600' : 'text-amber-600'}`}>
-                                Certificados: {s.hseqDocs?.heightsUrl ? 'Cargado' : 'Pendiente'}
-                              </span>
+                              <div className="text-[10px] font-semibold">
+                                <span className={s.policyExpiry && s.policyExpiry < todayStr ? 'text-rose-600' : s.hseqDocs?.policyUrl ? 'text-emerald-600' : 'text-amber-600'}>
+                                  Pólizas: {s.policyExpiry && s.policyExpiry < todayStr ? 'Vencidas' : s.hseqDocs?.policyUrl ? 'Vigentes' : 'Pendiente'}
+                                </span>
+                                {s.hseqDocs?.policyUrl && (
+                                  <a href={s.hseqDocs.policyUrl} target="_blank" rel="noopener noreferrer" className="ml-1 text-sky-600 underline">
+                                    Ver Póliza
+                                  </a>
+                                )}
+                              </div>
+                              <div className="text-[10px] font-semibold">
+                                <span className={(s.hseqDocs?.heightsUrl || s.hseqDocs?.certUrl) ? 'text-emerald-600' : 'text-amber-600'}>
+                                  Certificados: {(s.hseqDocs?.heightsUrl || s.hseqDocs?.certUrl) ? 'Al día' : 'Pendiente'}
+                                </span>
+                                {(s.hseqDocs?.heightsUrl || s.hseqDocs?.certUrl) && (
+                                  <a href={s.hseqDocs?.heightsUrl || s.hseqDocs?.certUrl} target="_blank" rel="noopener noreferrer" className="ml-1 text-sky-600 underline">
+                                    Ver Certificados
+                                  </a>
+                                )}
+                              </div>
                               <button
                                 type="button"
                                 onClick={() => {
