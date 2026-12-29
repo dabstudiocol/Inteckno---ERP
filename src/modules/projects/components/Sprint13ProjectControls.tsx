@@ -278,7 +278,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
   const [subCertExpiry, setSubCertExpiry] = useState<string>('');
   const [subCertUrl, setSubCertUrl] = useState<string>('');
   const [subCertName, setSubCertName] = useState<string>('');
-  const [subAuthorizedStaffList, setSubAuthorizedStaffList] = useState<Array<{ id: string; name: string; cedula: string; role: string; certificate: string; expiry: string }>>([]);
+  const [subAuthorizedStaffList, setSubAuthorizedStaffList] = useState<Array<{ id: string; name: string; cedula: string; role: string; certificate: string; expiry: string; certUrl?: string; certName?: string }>>([]);
   const [subContractPdfUrl, setSubContractPdfUrl] = useState<string>('');
   const [subContractPdfName, setSubContractPdfName] = useState<string>('');
   const [hseqModalSub, setHseqModalSub] = useState<any | null>(null);
@@ -288,7 +288,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
   const [hseqPolicyUrl, setHseqPolicyUrl] = useState<string>('');
   const [hseqHeightsUrl, setHseqHeightsUrl] = useState<string>('');
   const [hseqAuthorizedStaff, setHseqAuthorizedStaff] = useState<string>('');
-  const [hseqStaffList, setHseqStaffList] = useState<Array<{ id: string; name: string; cedula: string; role: string; certificate: string; expiry: string }>>([]);
+  const [hseqStaffList, setHseqStaffList] = useState<Array<{ id: string; name: string; cedula: string; role: string; certificate: string; expiry: string; certUrl?: string; certName?: string }>>([]);
   const [hseqArlRisk, setHseqArlRisk] = useState<string>('Riesgo IV');
   const [hseqPilaNumber, setHseqPilaNumber] = useState<string>('');
   const [hseqPolicyExpiry, setHseqPolicyExpiry] = useState<string>('');
@@ -2390,13 +2390,34 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                               </select>
                               <input type="date" disabled={!requiresExp} value={requiresExp ? w.expiry : ''} onChange={(e) => setHseqStaffList((p) => p.map((x, i) => i === wIdx ? { ...x, expiry: e.target.value } : x))} className={`px-2 py-1 rounded bg-slate-800 border border-slate-700 text-white ${!requiresExp ? 'opacity-50 cursor-not-allowed' : ''}`} />
                               {(!requiresExp || w.expiry) && <span className={`px-2 py-0.5 rounded font-bold text-[10px] ${expired ? 'bg-rose-950 text-rose-300' : 'bg-emerald-950 text-emerald-300'}`}>{expired ? 'Vencido' : 'Habilitado'}</span>}
+                              <label className={`px-2 py-1 rounded font-bold text-[10px] cursor-pointer inline-flex items-center gap-1 ${w.certUrl ? 'bg-emerald-950 text-emerald-300 border border-emerald-700/60' : 'bg-slate-800 text-sky-300 border border-slate-700 hover:bg-slate-700'}`}>
+                                <span>{w.certUrl ? `✓ ${(w.certName || 'Cert.').slice(0, 12)}` : 'Subir Cert.'}</span>
+                                <input type="file" accept=".pdf,image/*" className="hidden" onChange={async (e) => {
+                                  const f = e.target.files?.[0];
+                                  e.target.value = '';
+                                  if (!f) return;
+                                  try {
+                                    const res = await uploadInventoryDocument(`documentos_erp/${project.id}`, f);
+                                    setHseqStaffList((p) => p.map((x, i) => i === wIdx ? { ...x, certUrl: res.urlArchivo, certName: f.name } : x));
+                                    notify('info', 'Certificado subido', `Certificado de ${w.name || 'trabajador'} guardado.`);
+                                  } catch (err: any) {
+                                    notify('urgent', 'Error', err?.message || 'No se pudo subir el certificado.');
+                                  }
+                                }} />
+                              </label>
+                              {w.certUrl && (
+                                <>
+                                  <a href={w.certUrl} target="_blank" rel="noopener noreferrer" className="text-[10px] text-sky-400 underline">Ver</a>
+                                  <button type="button" onClick={() => setHseqStaffList((p) => p.map((x, i) => i === wIdx ? { ...x, certUrl: undefined, certName: undefined } : x))} className="text-[11px] text-rose-400 font-bold cursor-pointer">×</button>
+                                </>
+                              )}
                             </div>
                           </div>
                         );
                       })}
                       <div className="flex items-center gap-3">
                         <label className="px-3 py-1.5 rounded-lg bg-[#00668F] text-white font-bold cursor-pointer">
-                          {hseqHeightsUrl ? '✓ Reemplazar Certificados' : 'Subir Certificados (PDF / Imagen)'}
+                          {hseqHeightsUrl ? '✓ Reemplazar Certificados' : 'Subir Certificados Consolidados (PDF / Imagen)'}
                           <input type="file" accept=".pdf,image/*" className="hidden" onChange={async (e) => {
                             const f = e.target.files?.[0]; if (!f) return;
                             try { const res = await uploadInventoryDocument(`documentos_erp/${project.id}`, f); setHseqHeightsUrl(res.urlArchivo); notify('info', 'Certificados subidos', 'Archivo guardado en Storage.'); } catch (err: any) { notify('urgent', 'Error', err?.message || 'Error subiendo certificados.'); }
@@ -4225,6 +4246,27 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                               </select>
                               <input type="date" disabled={!requiresExp} value={requiresExp ? w.expiry : ''} onChange={(e) => setSubAuthorizedStaffList((p) => p.map((x, i) => i === wIdx ? { ...x, expiry: e.target.value } : x))} className={`w-24 px-1 py-0.5 rounded border border-slate-300 ${!requiresExp ? 'opacity-50 cursor-not-allowed bg-slate-100' : ''}`} />
                               {(!requiresExp || w.expiry) && <span className={`px-1.5 py-0.5 rounded font-bold ${expired ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}`}>{expired ? 'Vencido' : 'Habilitado'}</span>}
+                              <label className={`px-1.5 py-0.5 rounded font-bold cursor-pointer inline-flex items-center gap-1 border ${w.certUrl ? 'bg-emerald-100 text-emerald-700 border-emerald-300' : 'bg-white text-[#00668F] border-slate-300 hover:bg-slate-100'}`}>
+                                <span>{w.certUrl ? `✓ ${(w.certName || 'Cert.').slice(0, 10)}` : 'Subir Cert.'}</span>
+                                <input type="file" accept=".pdf,image/*" className="hidden" onChange={async (e) => {
+                                  const f = e.target.files?.[0];
+                                  e.target.value = '';
+                                  if (!f) return;
+                                  try {
+                                    const res = await uploadInventoryDocument(`documentos_erp/${project.id}`, f);
+                                    setSubAuthorizedStaffList((p) => p.map((x, i) => i === wIdx ? { ...x, certUrl: res.urlArchivo, certName: f.name } : x));
+                                    notify('info', 'Certificado subido', `Certificado de ${w.name || 'trabajador'} guardado.`);
+                                  } catch (err: any) {
+                                    notify('urgent', 'Error', err?.message || 'No se pudo subir el certificado.');
+                                  }
+                                }} />
+                              </label>
+                              {w.certUrl && (
+                                <>
+                                  <a href={w.certUrl} target="_blank" rel="noopener noreferrer" className="text-sky-600 underline font-semibold">Ver</a>
+                                  <button type="button" onClick={() => setSubAuthorizedStaffList((p) => p.map((x, i) => i === wIdx ? { ...x, certUrl: undefined, certName: undefined } : x))} className="text-rose-600 font-bold cursor-pointer">×</button>
+                                </>
+                              )}
                             </div>
                           </div>
                         );
@@ -4232,7 +4274,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                       <div className="flex items-center gap-1.5">
                         <label className={`h-[30px] px-2.5 rounded-lg border text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer ${subCertUrl ? 'bg-emerald-100 text-emerald-700 border-emerald-400' : 'bg-slate-50 text-slate-700 border-slate-300'}`}>
                           <Upload size={12} />
-                          <span>{subCertUrl ? `✓ ${(subCertName || 'Certificados').slice(0, 14)}` : 'Subir Certificados (PDF / Imagen)'}</span>
+                          <span>{subCertUrl ? `✓ ${(subCertName || 'Certificados').slice(0, 14)}` : 'Subir Certificados Consolidados (PDF / Imagen)'}</span>
                           <input type="file" accept=".pdf,image/*" className="hidden" onChange={async (e) => {
                             const f = e.target.files?.[0]; if (!f) return;
                             try { const res = await uploadInventoryDocument(`documentos_erp/${project.id}`, f); setSubCertUrl(res.urlArchivo); setSubCertName(f.name); notify('info', 'Certificados adjuntados', 'Archivo guardado en Storage.'); } catch (err: any) { notify('urgent', 'Error', err?.message || 'Error subiendo certificados.'); }
@@ -5240,13 +5282,34 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                               </select>
                               <input type="date" disabled={!requiresExp} value={requiresExp ? w.expiry : ''} onChange={(e) => setHseqStaffList((p) => p.map((x, i) => i === wIdx ? { ...x, expiry: e.target.value } : x))} className={`px-2 py-1 rounded bg-slate-800 border border-slate-700 text-white ${!requiresExp ? 'opacity-50 cursor-not-allowed' : ''}`} />
                               {(!requiresExp || w.expiry) && <span className={`px-2 py-0.5 rounded font-bold text-[10px] ${expired ? 'bg-rose-950 text-rose-300' : 'bg-emerald-950 text-emerald-300'}`}>{expired ? 'Vencido' : 'Habilitado'}</span>}
+                              <label className={`px-2 py-1 rounded font-bold text-[10px] cursor-pointer inline-flex items-center gap-1 ${w.certUrl ? 'bg-emerald-950 text-emerald-300 border border-emerald-700/60' : 'bg-slate-800 text-sky-300 border border-slate-700 hover:bg-slate-700'}`}>
+                                <span>{w.certUrl ? `✓ ${(w.certName || 'Cert.').slice(0, 12)}` : 'Subir Cert.'}</span>
+                                <input type="file" accept=".pdf,image/*" className="hidden" onChange={async (e) => {
+                                  const f = e.target.files?.[0];
+                                  e.target.value = '';
+                                  if (!f) return;
+                                  try {
+                                    const res = await uploadInventoryDocument(`documentos_erp/${project.id}`, f);
+                                    setHseqStaffList((p) => p.map((x, i) => i === wIdx ? { ...x, certUrl: res.urlArchivo, certName: f.name } : x));
+                                    notify('info', 'Certificado subido', `Certificado de ${w.name || 'trabajador'} guardado.`);
+                                  } catch (err: any) {
+                                    notify('urgent', 'Error', err?.message || 'No se pudo subir el certificado.');
+                                  }
+                                }} />
+                              </label>
+                              {w.certUrl && (
+                                <>
+                                  <a href={w.certUrl} target="_blank" rel="noopener noreferrer" className="text-[10px] text-sky-400 underline">Ver</a>
+                                  <button type="button" onClick={() => setHseqStaffList((p) => p.map((x, i) => i === wIdx ? { ...x, certUrl: undefined, certName: undefined } : x))} className="text-[11px] text-rose-400 font-bold cursor-pointer">×</button>
+                                </>
+                              )}
                             </div>
                           </div>
                         );
                       })}
                       <div className="flex items-center gap-3">
                         <label className="px-3 py-1.5 rounded-lg bg-[#00668F] text-white font-bold cursor-pointer">
-                          {hseqHeightsUrl ? '✓ Reemplazar Certificados' : 'Subir Certificados (PDF / Imagen)'}
+                          {hseqHeightsUrl ? '✓ Reemplazar Certificados' : 'Subir Certificados Consolidados (PDF / Imagen)'}
                           <input type="file" accept=".pdf,image/*" className="hidden" onChange={async (e) => {
                             const f = e.target.files?.[0]; if (!f) return;
                             try { const res = await uploadInventoryDocument(`documentos_erp/${project.id}`, f); setHseqHeightsUrl(res.urlArchivo); notify('info', 'Certificados subidos', 'Archivo guardado en Storage.'); } catch (err: any) { notify('urgent', 'Error', err?.message || 'Error subiendo certificados.'); }
