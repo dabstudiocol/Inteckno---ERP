@@ -16,7 +16,7 @@ import {
   Printer,
   History,
 } from 'lucide-react';
-import { doc, onSnapshot, setDoc } from 'firebase/firestore';
+import { doc, getDoc, onSnapshot, setDoc } from 'firebase/firestore';
 import { getFirebaseDb } from '../../../core/services/firebaseClient';
 import { COLECCIONES_V3 } from '../../../core/services/spanishSchemaV3';
 import { uploadInventoryDocument } from '../../../core/services/bloqueB2Repositories';
@@ -789,6 +789,36 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                 <span>
                   Saldo por Cortar: <strong className="text-emerald-700">{formatCOP(saldoPorCortar)}</strong>
                 </span>
+                {(() => {
+                  const nowMs = Date.now();
+                  const sinFactura = actas.filter(
+                    (x: any) =>
+                      x.status === 'aprobada' &&
+                      !String(x.dianInvoiceNumber || '').trim() &&
+                      x.approvedAt &&
+                      nowMs - new Date(x.approvedAt).getTime() > 48 * 3600 * 1000
+                  );
+                  const sinRecaudo = actas.filter(
+                    (x: any) =>
+                      x.status === 'facturada' &&
+                      x.createdAt &&
+                      nowMs - new Date(x.createdAt).getTime() > 30 * 86400 * 1000
+                  );
+                  return (
+                    <>
+                      {sinFactura.length > 0 && (
+                        <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/40 text-[10px] font-bold">
+                          {sinFactura[0].number || 'Acta'} aprobada &gt;48h sin Factura DIAN
+                        </span>
+                      )}
+                      {sinRecaudo.length > 0 && (
+                        <span className="px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-400 border border-rose-500/40 text-[10px] font-bold">
+                          {sinRecaudo.length} factura(s) &gt;30 días sin recaudo
+                        </span>
+                      )}
+                    </>
+                  );
+                })()}
                 <span>
                   Anticipo por Amortizar: <strong className="text-amber-700">{formatCOP(anticipoPorAmortizar)}</strong>
                 </span>
@@ -1700,12 +1730,13 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                 <button
                                   type="button"
                                   onClick={() => {
+                                    const hasPayments = (a.paymentHistory || []).length > 0;
                                     setCreditNoteModalAct(a);
                                     setNcNumber('');
                                     setNcCufe('');
-                                    setNcType('total');
+                                    setNcType(hasPayments ? 'parcial' : 'total');
                                     setNcAmount(0);
-                                    setNcDianConcept('Anulación de factura electrónica');
+                                    setNcDianConcept(hasPayments ? 'Rebaja o descuento parcial' : 'Anulación de factura electrónica');
                                     setNcObservation('');
                                   }}
                                   title="Emitir Nota Crédito DIAN"
@@ -2487,6 +2518,8 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                           (acc: number, p: any) => acc + Number(p.grossApplied || 0),
                           0
                         );
+                        const pendingBalance = Math.max(0, expected - previousPaid);
+                        const excessAmount = Math.max(0, grossApplied - pendingBalance);
                         const totalPaidNow = previousPaid + grossApplied;
                         const isFullyPaid = totalPaidNow >= expected;
                         const nextStatus = isFullyPaid ? 'recaudada' : 'facturada';
@@ -2530,6 +2563,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                 practicedRetentions: totalRetentions,
                                 bankFees: recaudoBankFees,
                                 taxCertificatesPending,
+                                ...(excessAmount > 0 ? { overpaymentCredit: excessAmount } : {}),
                                 paymentHistory: [...(item.paymentHistory || []), newPayment],
                                 recaudoInfo: {
                                   receiptNumber,
@@ -2580,10 +2614,57 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                         );
                         try {
                           await updateProject(project.id, cleanPayload);
+                          try {
+                            const db = getFirebaseDb();
+                            if (db && recaudoReceived > 0) {
+                              const refDoc = doc(db, COLECCIONES_V3.configuracionErp, 'cuentas_bancarias');
+                              const snap = await getDoc(refDoc);
+                              if (snap.exists()) {
+                                const data = snap.data() as any;
+                                const cuentas = Array.isArray(data?.cuentas) ? data.cuentas : [];
+                                const nextCuentas = cuentas.map((c: any) => {
+                                  const match =
+                                    typeof c === 'string'
+                                      ? c === recaudoBank
+                                      : `${c.banco || 'Banco'} - ${c.tipoCuenta || 'Cta.'}${c.numeroCuenta ? ` ***${String(c.numeroCuenta).slice(-4)}` : ''} (${c.moneda || 'COP'})` === recaudoBank ||
+                                        c.banco === recaudoBank;
+                                  if (!match || typeof c !== 'object') return c;
+                                  const prevBal = Number(c.saldoLibros || 0);
+                                  const newBal = prevBal + recaudoReceived;
+                                  const newMov = {
+                                    id: `MOV-${Date.now()}`,
+                                    fecha: recaudoDate,
+                                    tipo: 'Recaudo Acta',
+                                    concepto: `Recaudo ${recaudoTargetActa.number || 'Acta'} (${recaudoTargetActa.dianInvoiceNumber || receiptNumber})`,
+                                    referencia: recaudoReference.trim(),
+                                    debito: recaudoReceived,
+                                    credito: 0,
+                                    saldo: newBal,
+                                    supportUrl: recaudoSupportUrl || '',
+                                    clientName: project.clientName || '',
+                                    projectCode: project.code || '',
+                                    retentionsSummary: {
+                                      reteFuente: recaudoRetefuente,
+                                      reteIca: recaudoReteica,
+                                      reteIva: recaudoReteiva,
+                                    },
+                                  };
+                                  return {
+                                    ...c,
+                                    saldoLibros: newBal,
+                                    movimientos: [newMov, ...(Array.isArray(c.movimientos) ? c.movimientos : [])],
+                                  };
+                                });
+                                await setDoc(refDoc, JSON.parse(JSON.stringify({ cuentas: nextCuentas, updatedAt: new Date().toISOString() })), { merge: true });
+                              }
+                            }
+                          } catch (bankErr) {
+                            console.error('Error actualizando saldo bancario:', bankErr);
+                          }
                           notify(
                             'info',
                             isFullyPaid ? 'Recaudo registrado' : 'Abono parcial registrado',
-                            `${recaudoTargetActa.number || 'Acta'}: ${formatCOP(grossApplied)} aplicados.`
+                            `${recaudoTargetActa.number || 'Acta'}: ${formatCOP(grossApplied)} aplicados.${excessAmount > 0 ? ` Saldo a favor (2805): ${formatCOP(excessAmount)}.` : ''}`
                           );
                           setRecaudoTargetActa(null);
                         } catch (err: any) {
@@ -2650,14 +2731,28 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label className="block font-bold text-slate-300 mb-1">Tipo de Nota Crédito *</label>
-                        <select
-                          value={ncType}
-                          onChange={(e) => setNcType(e.target.value as 'total' | 'parcial')}
-                          className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white"
-                        >
-                          <option value="total">Anulación Total</option>
-                          <option value="parcial">Ajuste Parcial</option>
-                        </select>
+                        {(() => {
+                          const paidSoFar = (creditNoteModalAct.paymentHistory || []).reduce((s: number, p: any) => s + Number(p.grossApplied || 0), 0);
+                          return (
+                            <>
+                              <select
+                                value={ncType}
+                                onChange={(e) => setNcType(e.target.value as 'total' | 'parcial')}
+                                className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white"
+                              >
+                                <option value="total" disabled={paidSoFar > 0}>
+                                  Anulación Total {paidSoFar > 0 ? '(Bloqueada: tiene abonos)' : ''}
+                                </option>
+                                <option value="parcial">Ajuste Parcial</option>
+                              </select>
+                              {paidSoFar > 0 && (
+                                <span className="block text-[10px] text-amber-400 mt-1">
+                                  Tiene abonos parciales ({formatCOP(paidSoFar)}); solo aplica Ajuste Parcial.
+                                </span>
+                              )}
+                            </>
+                          );
+                        })()}
                       </div>
                       <div>
                         <label className="block font-bold text-slate-300 mb-1">Concepto Oficial DIAN *</label>
@@ -2719,12 +2814,24 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                           return;
                         }
                         const currentNet = Number(creditNoteModalAct.netToBill ?? creditNoteModalAct.netAmount ?? 0);
-                        if (ncType === 'parcial' && (ncAmount <= 0 || ncAmount >= currentNet)) {
-                          notify('urgent', 'Valor inválido', `El ajuste parcial debe ser mayor a $0 y menor a ${formatCOP(currentNet)}.`);
+                        const paidSoFar = (creditNoteModalAct.paymentHistory || []).reduce((s: number, p: any) => s + Number(p.grossApplied || 0), 0);
+                        const pendingBal = Math.max(0, currentNet - paidSoFar);
+                        if (ncType === 'total' && paidSoFar > 0) {
+                          notify('urgent', 'Anulación bloqueada', 'La factura ya tiene abonos registrados; usa Ajuste Parcial.');
+                          return;
+                        }
+                        if (ncType === 'parcial' && (ncAmount <= 0 || ncAmount > pendingBal)) {
+                          notify('urgent', 'Valor inválido', `El ajuste parcial debe ser mayor a $0 y hasta ${formatCOP(pendingBal)}.`);
                           return;
                         }
                         const nowIso = new Date().toISOString();
                         const prevInv = creditNoteModalAct.dianInvoiceNumber || '';
+                        const ratio = currentNet > 0 ? (ncType === 'total' ? 1 : ncAmount / currentNet) : 0;
+                        const icaRate = Number((project as any).icaRatePerMil || 6.9);
+                        const taxProf = String((project as any).clientTaxProfile || 'Régimen Común');
+                        const rivaApplies = taxProf === 'Gran Contribuyente' || taxProf === 'Entidad Estatal';
+                        const baseGross = Number(creditNoteModalAct.grossAmount || 0);
+                        const baseIva = Number(creditNoteModalAct.ivaAmount || 0);
                         const ncRecord = {
                           number: cleanNc,
                           cufe: ncCufe.trim() || undefined,
@@ -2733,6 +2840,11 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                           dianConcept: ncDianConcept,
                           observation: ncObservation.trim() || undefined,
                           invoiceNumber: prevInv,
+                          retentionsReversed: {
+                            reteFuente: Math.round(baseGross * 0.02 * ratio),
+                            reteIca: Math.round(baseGross * (icaRate / 1000) * ratio),
+                            reteIva: rivaApplies ? Math.round(baseIva * 0.15 * ratio) : 0,
+                          },
                           user: currentUser?.name || 'Sistema',
                           at: nowIso,
                         };
@@ -2868,6 +2980,25 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                         )}
                       </div>
                     )}
+                      {Array.isArray(auditModalAct.creditNotes) && auditModalAct.creditNotes.length > 0 && (() => {
+                        const lastNc = auditModalAct.creditNotes[auditModalAct.creditNotes.length - 1];
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const w = window.open('', '_blank', 'width=820,height=640');
+                              if (!w) return;
+                              w.document.write(`<!doctype html><html><head><title>Nota Crédito ${lastNc.number}</title><style>@page{size:letter;margin:0}body{font-family:Arial,sans-serif;padding:14mm;color:#0f172a;font-size:12px}h2{margin:0 0 8px;color:#0B1E38}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:left}th{background:#0B1E38;color:#fff}.r{text-align:right}</style></head><body><h2>NOTA CRÉDITO DIAN — ${lastNc.number}</h2><p><strong>Proyecto:</strong> ${project.code} — ${project.name}</p><p><strong>Cliente:</strong> ${project.clientName || 'N/A'}</p><p><strong>Factura Afectada:</strong> ${lastNc.invoiceNumber || 'N/A'} | <strong>Tipo:</strong> ${lastNc.type === 'total' ? 'Anulación Total' : 'Ajuste Parcial'}</p><p><strong>Concepto DIAN:</strong> ${lastNc.dianConcept}</p>${lastNc.cufe ? `<p><strong>CUFE:</strong> ${lastNc.cufe}</p>` : ''}<table><thead><tr><th>Concepto</th><th class="r">Valor (COP)</th></tr></thead><tbody><tr><td>Valor Nota Crédito</td><td class="r">${formatCOP(lastNc.amount || 0)}</td></tr><tr><td>ReteFuente Reversada</td><td class="r">${formatCOP(lastNc.retentionsReversed?.reteFuente || 0)}</td></tr><tr><td>ReteICA Reversada</td><td class="r">${formatCOP(lastNc.retentionsReversed?.reteIca || 0)}</td></tr><tr><td>ReteIVA Reversada</td><td class="r">${formatCOP(lastNc.retentionsReversed?.reteIva || 0)}</td></tr></tbody></table><p style="margin-top:16px"><strong>Emitida por:</strong> ${lastNc.user || 'Sistema'} · ${new Date(lastNc.at).toLocaleString('es-CO')}</p></body></html>`);
+                              w.document.close();
+                              w.focus();
+                              w.print();
+                            }}
+                            className="mt-2 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold cursor-pointer"
+                          >
+                            Imprimir Nota Crédito ({lastNc.number})
+                          </button>
+                        );
+                      })()}
                     {(!auditModalAct.auditLog || auditModalAct.auditLog.length === 0) ? (
                       <div className="py-6 text-center text-slate-400 italic">
                         Sin eventos de auditoría registrados aún.
