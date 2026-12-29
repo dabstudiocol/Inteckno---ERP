@@ -323,6 +323,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
   const [subCutAdminCost, setSubCutAdminCost] = useState<number>(0);
   const [subCutFeePct, setSubCutFeePct] = useState<number>(10);
   const [subToDelete, setSubToDelete] = useState<any | null>(null);
+  const [workerToDelete, setWorkerToDelete] = useState<{ list: 'form' | 'hseq'; index: number; name: string } | null>(null);
   const [expandedSubId, setExpandedSubId] = useState<string | null>(null);
   const [expandedChapterCode, setExpandedChapterCode] = useState<string | null>(null);
   const DEFAULT_HSEQ_CARGOS = [
@@ -2372,7 +2373,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                             <div className="flex gap-1.5">
                               <input value={w.name} onChange={(e) => setHseqStaffList((p) => p.map((x, i) => i === wIdx ? { ...x, name: e.target.value } : x))} placeholder="Nombre Completo *" className="flex-1 px-2 py-1 rounded bg-slate-800 border border-slate-700 text-white" />
                               <input value={w.cedula} onChange={(e) => setHseqStaffList((p) => p.map((x, i) => i === wIdx ? { ...x, cedula: e.target.value } : x))} placeholder="N° Cédula *" className="w-28 px-2 py-1 rounded bg-slate-800 border border-slate-700 text-white font-mono" />
-                              <button type="button" onClick={() => setHseqStaffList((p) => p.filter((_, i) => i !== wIdx))} className="px-2 text-rose-400 font-bold cursor-pointer">×</button>
+                              <button type="button" onClick={() => setWorkerToDelete({ list: 'hseq', index: wIdx, name: w.name || 'trabajador' })} className="px-2 text-rose-400 font-bold cursor-pointer">×</button>
                             </div>
                             <div className="flex gap-1.5 items-center flex-wrap">
                               <select value={w.role} onChange={(e) => setHseqStaffList((p) => p.map((x, i) => i === wIdx ? { ...x, role: e.target.value } : x))} className="px-2 py-1 rounded bg-slate-800 border border-slate-700 text-white">
@@ -4228,7 +4229,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                             <div className="flex gap-1">
                               <input value={w.name} onChange={(e) => setSubAuthorizedStaffList((p) => p.map((x, i) => i === wIdx ? { ...x, name: e.target.value } : x))} placeholder="Nombre *" className="flex-1 px-1.5 py-1 rounded border border-slate-300" />
                               <input value={w.cedula} onChange={(e) => setSubAuthorizedStaffList((p) => p.map((x, i) => i === wIdx ? { ...x, cedula: e.target.value } : x))} placeholder="Cédula *" className="w-20 px-1.5 py-1 rounded border border-slate-300 font-mono" />
-                              <button type="button" onClick={() => setSubAuthorizedStaffList((p) => p.filter((_, i) => i !== wIdx))} className="px-1.5 text-rose-600 font-bold cursor-pointer">×</button>
+                              <button type="button" onClick={() => setWorkerToDelete({ list: 'form', index: wIdx, name: w.name || 'trabajador' })} className="px-1.5 text-rose-600 font-bold cursor-pointer">×</button>
                             </div>
                             <div className="flex gap-1 items-center">
                               <select value={w.role} onChange={(e) => setSubAuthorizedStaffList((p) => p.map((x, i) => i === wIdx ? { ...x, role: e.target.value } : x))} className="flex-1 px-1 py-0.5 rounded border border-slate-300 bg-white">
@@ -5261,7 +5262,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                             <div className="flex gap-1.5">
                               <input value={w.name} onChange={(e) => setHseqStaffList((p) => p.map((x, i) => i === wIdx ? { ...x, name: e.target.value } : x))} placeholder="Nombre Completo *" className="flex-1 px-2 py-1 rounded bg-slate-800 border border-slate-700 text-white" />
                               <input value={w.cedula} onChange={(e) => setHseqStaffList((p) => p.map((x, i) => i === wIdx ? { ...x, cedula: e.target.value } : x))} placeholder="N° Cédula *" className="w-28 px-2 py-1 rounded bg-slate-800 border border-slate-700 text-white font-mono" />
-                              <button type="button" onClick={() => setHseqStaffList((p) => p.filter((_, i) => i !== wIdx))} className="px-2 text-rose-400 font-bold cursor-pointer">×</button>
+                              <button type="button" onClick={() => setWorkerToDelete({ list: 'hseq', index: wIdx, name: w.name || 'trabajador' })} className="px-2 text-rose-400 font-bold cursor-pointer">×</button>
                             </div>
                             <div className="flex gap-1.5 items-center flex-wrap">
                               <select value={w.role} onChange={(e) => setHseqStaffList((p) => p.map((x, i) => i === wIdx ? { ...x, role: e.target.value } : x))} className="px-2 py-1 rounded bg-slate-800 border border-slate-700 text-white">
@@ -5744,6 +5745,24 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                 </div>
               </div>
             )}
+
+            <ConfirmDeleteModal
+              isOpen={Boolean(workerToDelete)}
+              title="Eliminar Trabajador Autorizado"
+              itemName={workerToDelete?.name || 'trabajador'}
+              description="Se quitará este trabajador y su certificado de la lista de Personal Autorizado HSEQ."
+              requireConfirmWord={true}
+              onClose={() => setWorkerToDelete(null)}
+              onConfirm={() => {
+                if (!workerToDelete) return;
+                if (workerToDelete.list === 'form') {
+                  setSubAuthorizedStaffList((p) => p.filter((_, i) => i !== workerToDelete.index));
+                } else {
+                  setHseqStaffList((p) => p.filter((_, i) => i !== workerToDelete.index));
+                }
+                setWorkerToDelete(null);
+              }}
+            />
 
             <ConfirmDeleteModal
               isOpen={Boolean(subToDelete)}
