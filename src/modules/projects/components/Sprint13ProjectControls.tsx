@@ -329,6 +329,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
   const [freezeReason, setFreezeReason] = useState<string>('');
   const [freezeDate, setFreezeDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
   const [baselineDetailModal, setBaselineDetailModal] = useState<any | null>(null);
+  const [curvaSModalOpen, setCurvaSModalOpen] = useState<boolean>(false);
   const [lessonsLearnedDraft, setLessonsLearnedDraft] = useState<string>(() => String((project as any).closingChecklist?.lessonsLearned || ''));
   const [expandedSubId, setExpandedSubId] = useState<string | null>(null);
   const [expandedChapterCode, setExpandedChapterCode] = useState<string | null>(null);
@@ -5816,11 +5817,38 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
           const hasDraftCuts = (s.cuts || []).some((c: any) => String(c.status || '').toLowerCase() === 'borrador');
           return s.status !== 'liquidado' || pilaExpired || hasDraftCuts;
         });
+        const certsList = project.progressCertificates || [];
+        const totalFacturado = certsList
+          .filter((a: any) => ['facturada', 'recaudada'].includes(String(a.status || '').toLowerCase()))
+          .reduce((acc: number, a: any) => acc + Number(a.grossAmount || 0), 0);
+        const pctFacturado = ventaBase > 0 ? Math.round((totalFacturado / ventaBase) * 100) : 0;
+        const carteraPendiente = certsList
+          .filter((a: any) => String(a.status || '').toLowerCase() === 'facturada')
+          .reduce((acc: number, a: any) => {
+            const paid = (a.paymentHistory || []).reduce((pAcc: number, p: any) => pAcc + Number(p.grossApplied || p.amount || 0), 0);
+            return acc + Math.max(0, Number(a.netAmount || a.grossAmount || 0) - paid);
+          }, 0);
+        const retegarantiaPorLiberar = certsList
+          .filter((a: any) => !a.retentionReleased)
+          .reduce((acc: number, a: any) => acc + Number(a.retentionAmount || 0), 0);
+
+        const projectAssets = (erp.assets || []).filter(
+          (a: any) =>
+            (a.assignedProjectId === project.id || a.projectId === project.id || a.projectCode === project.code) &&
+            !['bodega', 'disponible', 'devuelto', 'available'].includes(String(a.status || '').toLowerCase())
+        );
+        const hasPendingAssets = projectAssets.length > 0;
+        const openPos = (erp.purchaseOrders || []).filter(
+          (po: any) =>
+            (po.projectId === project.id || po.projectCode === project.code) &&
+            !['recibida', 'cerrada', 'anulada', 'cancelada', 'received', 'closed', 'cancelled'].includes(String(po.status || '').toLowerCase())
+        );
+
         const check1Ok = Boolean(cc.asBuiltUrl);
         const check2Ok = Boolean(cc.clientReceiptUrl);
         const check3Ok = subsWithIssues.length === 0;
-        const check4Ok = Boolean(cc.warehouseCleared || cc.warehouseClearanceUrl);
-        const check5Ok = Boolean((cc.lessonsLearned || lessonsLearnedDraft).trim().length >= 5);
+        const check4Ok = !hasPendingAssets && Boolean(cc.warehouseCleared || cc.warehouseClearanceUrl);
+        const check5Ok = Boolean((cc.lessonsLearned || lessonsLearnedDraft).trim().length >= 5) && carteraPendiente <= 0 && openPos.length === 0;
         const allChecklistOk = check1Ok && check2Ok && check3Ok && check4Ok && check5Ok;
         const isClosed = String(project.status || '') === 'Cerrado / Finalizado';
 
@@ -5926,7 +5954,16 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
 
               {/* Tarjeta de Desviación (Línea Base Activa vs. Real) */}
               <div className="p-3.5 rounded-xl bg-slate-800/70 border border-slate-700 space-y-2.5">
-                <div className="text-[11px] font-bold text-sky-300 uppercase">Desviación EVM (Línea Base Activa vs. Real)</div>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-[11px] font-bold text-sky-300 uppercase">Desviación EVM (Línea Base Activa vs. Real)</div>
+                  <button
+                    type="button"
+                    onClick={() => setCurvaSModalOpen(true)}
+                    className="px-2.5 py-1 rounded-lg bg-slate-900 border border-sky-500/40 text-sky-300 hover:bg-slate-800 text-[10px] font-bold cursor-pointer"
+                  >
+                    📈 Ver Curva S
+                  </button>
+                </div>
                 <div className="grid grid-cols-2 gap-3 text-xs">
                   <div className="p-2.5 rounded-lg bg-slate-900/80 border border-slate-800">
                     <div className="text-[10px] text-slate-400">Costo Real Acumulado</div>
@@ -6025,13 +6062,18 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
               <div className="p-3 rounded-xl bg-slate-800/60 border border-slate-700 space-y-2 text-xs">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-semibold text-slate-100">4. Devolución total de equipos y herramienta a bodega</span>
-                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${check4Ok ? 'bg-emerald-950 text-emerald-300' : 'bg-amber-950 text-amber-300'}`}>
-                    {check4Ok ? '✓ Cumplido' : 'Pendiente'}
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${check4Ok ? 'bg-emerald-950 text-emerald-300' : hasPendingAssets ? 'bg-rose-950 text-rose-300' : 'bg-amber-950 text-amber-300'}`}>
+                    {check4Ok ? '✓ Cumplido' : hasPendingAssets ? `${projectAssets.length} activo(s) sin devolver` : 'Pendiente'}
                   </span>
                 </div>
+                {hasPendingAssets && (
+                  <p className="text-[11px] text-rose-300">
+                    Activos asignados sin devolver a bodega: {projectAssets.map((a: any) => a.name || a.code || a.id).join(', ')}.
+                  </p>
+                )}
                 <div className="flex flex-wrap items-center gap-3">
-                  <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer">
-                    <input type="checkbox" checked={Boolean(cc.warehouseCleared)} onChange={(e) => saveClosingChecklist({ warehouseCleared: e.target.checked })} className="rounded" />
+                  <label className={`inline-flex items-center gap-1.5 text-[11px] ${hasPendingAssets ? 'text-slate-500 cursor-not-allowed' : 'text-slate-300 cursor-pointer'}`}>
+                    <input type="checkbox" disabled={hasPendingAssets} checked={Boolean(cc.warehouseCleared)} onChange={(e) => saveClosingChecklist({ warehouseCleared: e.target.checked })} className="rounded" />
                     <span>Confirmar devolución total a bodega</span>
                   </label>
                   <label className="px-2.5 py-1 rounded-lg bg-slate-700 text-slate-200 text-[11px] font-semibold cursor-pointer">
@@ -6060,27 +6102,14 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                   placeholder="Resumen de lecciones aprendidas y cierre financiero..."
                   className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white text-[11px]"
                 />
-                {(() => {
-                  const certs = project.progressCertificates || [];
-                  const totalFacturado = certs
-                    .filter((a: any) => ['facturada', 'recaudada'].includes(String(a.status || '').toLowerCase()))
-                    .reduce((acc: number, a: any) => acc + Number(a.grossAmount || 0), 0);
-                  const pctFacturado = ventaBase > 0 ? Math.round((totalFacturado / ventaBase) * 100) : 0;
-                  const carteraPendiente = certs
-                    .filter((a: any) => String(a.status || '').toLowerCase() === 'facturada')
-                    .reduce((acc: number, a: any) => {
-                      const paid = (a.paymentHistory || []).reduce((pAcc: number, p: any) => pAcc + Number(p.grossApplied || p.amount || 0), 0);
-                      return acc + Math.max(0, Number(a.netAmount || a.grossAmount || 0) - paid);
-                    }, 0);
-                  const retegarantiaPorLiberar = certs
-                    .filter((a: any) => !a.retentionReleased)
-                    .reduce((acc: number, a: any) => acc + Number(a.retentionAmount || 0), 0);
-                  return (
-                    <div className="text-[10px] text-slate-400">
-                      Facturado: <strong className="text-slate-200">{pctFacturado}%</strong> · Cartera Pendiente: <strong className="text-slate-200">{formatCOP(carteraPendiente)}</strong> · Retegarantía por liberar: <strong className="text-slate-200">{formatCOP(retegarantiaPorLiberar)}</strong>
-                    </div>
-                  );
-                })()}
+                <div className="text-[10px] text-slate-400">
+                  Facturado: <strong className="text-slate-200">{pctFacturado}%</strong> · Cartera Pendiente: <strong className="text-slate-200">{formatCOP(carteraPendiente)}</strong> · Retegarantía por liberar: <strong className="text-slate-200">{formatCOP(retegarantiaPorLiberar)}</strong>
+                </div>
+                {(carteraPendiente > 0 || openPos.length > 0) && (
+                  <p className="text-[11px] text-rose-300">
+                    Bloqueo de cierre financiero: {carteraPendiente > 0 ? `Cartera pendiente (${formatCOP(carteraPendiente)})` : ''} {carteraPendiente > 0 && openPos.length > 0 ? 'y ' : ''} {openPos.length > 0 ? `${openPos.length} OC(s) abiertas sin recibir` : ''}.
+                  </p>
+                )}
               </div>
 
               {/* Botón Maestro: Cerrar y Liquidar Proyecto */}
@@ -6095,6 +6124,21 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                         closedAt: new Date().toISOString(),
                         closingChecklist: { ...cc, lessonsLearned: lessonsLearnedDraft },
                       })));
+                      const db = getFirebaseDb();
+                      if (db) {
+                        const globalRef = doc(db, COLECCIONES_V3.configuracionErp, 'lecciones_aprendidas_proyectos');
+                        await setDoc(globalRef, {
+                          lecciones: [{
+                            projectId: project.id,
+                            projectCode: project.code,
+                            projectName: project.name,
+                            serviceType: (project as any).serviceType || '',
+                            margenRealPct,
+                            lessonsLearned: lessonsLearnedDraft.trim(),
+                            closedAt: new Date().toISOString(),
+                          }],
+                        }, { merge: true });
+                      }
                       notify('info', 'Proyecto Liquidado', 'El proyecto pasó a estado Cerrado / Finalizado y se habilitó la liberación de Retegarantía.');
                     } catch (err: any) {
                       notify('urgent', 'Error', err?.message || 'No se pudo cerrar el proyecto.');
@@ -6208,18 +6252,42 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
               <div className="overflow-x-auto rounded-xl border border-slate-800">
                 <table className="w-full text-[11px]">
                   <thead className="bg-[#0B1E38] text-white">
-                    <tr><th className="p-2 text-left">Ítem</th><th className="p-2 text-right">Presupuestado</th></tr>
+                    <tr>
+                      <th className="p-2 text-left">Ítem WBS</th>
+                      <th className="p-2 text-right">Presupuesto Congelado</th>
+                      <th className="p-2 text-right">Costo Real Ejecutado</th>
+                      <th className="p-2 text-right">Desviación $</th>
+                      <th className="p-2 text-right">Desviación %</th>
+                    </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-800">
                     {(baselineDetailModal.costMatrix || []).length === 0 ? (
-                      <tr><td colSpan={2} className="p-3 text-center text-slate-400">Sin ítems en la matriz de costos.</td></tr>
+                      <tr><td colSpan={5} className="p-3 text-center text-slate-400">Sin ítems en la matriz de costos.</td></tr>
                     ) : (
-                      (baselineDetailModal.costMatrix || []).map((it: any, idx: number) => (
-                        <tr key={it.id || idx}>
-                          <td className="p-2">{it.itemNumber || it.code || idx + 1} — {it.description || it.title || it.name || 'Ítem'}</td>
-                          <td className="p-2 text-right font-mono">{formatCOP(it.budgeted || it.total || 0)}</td>
-                        </tr>
-                      ))
+                      (baselineDetailModal.costMatrix || []).map((it: any, idx: number) => {
+                        const code = it.itemNumber || it.itemCode || it.code || String(idx + 1).padStart(2, '0');
+                        const budgetItem = Number(it.budgeted || it.total || 0);
+                        const realSub = (project.subcontractors || [])
+                          .filter((s: any) => s.budgetItemCode === code)
+                          .reduce((acc: number, s: any) => acc + Number(s.executedAmount || 0), 0);
+                        const realItem = Number(it.actualCost || 0) + realSub;
+                        const diff = realItem - budgetItem;
+                        const diffPct = budgetItem > 0 ? Number(((diff / budgetItem) * 100).toFixed(1)) : 0;
+                        const overrun = diff > 0;
+                        return (
+                          <tr key={it.id || idx} className={overrun ? 'bg-rose-950/20' : ''}>
+                            <td className="p-2">{code} — {it.description || it.title || it.name || 'Ítem'}</td>
+                            <td className="p-2 text-right font-mono">{formatCOP(budgetItem)}</td>
+                            <td className="p-2 text-right font-mono">{formatCOP(realItem)}</td>
+                            <td className={`p-2 text-right font-mono font-bold ${overrun ? 'text-rose-400' : 'text-emerald-400'}`}>
+                              {diff > 0 ? '+' : ''}{formatCOP(diff)}
+                            </td>
+                            <td className={`p-2 text-right font-mono font-bold ${overrun ? 'text-rose-400' : 'text-emerald-400'}`}>
+                              {diff > 0 ? '+' : ''}{diffPct}%
+                            </td>
+                          </tr>
+                        );
+                      })
                     )}
                   </tbody>
                 </table>
@@ -6228,6 +6296,43 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
           </div>
         </div>
       )}
+
+      {/* Modal Curva S */}
+      {curvaSModalOpen && (() => {
+        const ventaRef = Number(project.contractAmount ?? (project as any).contractValueCOP ?? (project as any).budget ?? 0);
+        const costoRef = Number((project as any).plannedBudget ?? (project as any).budgetPV ?? 0);
+        const actasAprob = (project.progressCertificates || [])
+          .filter((a: any) => ['aprobada', 'facturada', 'recaudada'].includes(String(a.status || '').toLowerCase()))
+          .reduce((acc: number, a: any) => acc + Number(a.grossAmount || 0), 0);
+        const realCost = (project.subcontractors || []).reduce((acc: number, s: any) => acc + Number(s.executedAmount || 0), 0);
+        const pctProg = Number((project as any).progress || 0);
+        const pctCert = ventaRef > 0 ? Math.min(100, Math.round((actasAprob / ventaRef) * 100)) : 0;
+        const pctCost = costoRef > 0 ? Math.min(100, Math.round((realCost / costoRef) * 100)) : 0;
+        return (
+          <div className="fixed inset-0 z-[130] flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+            <div className="w-full max-w-2xl max-h-[90vh] overflow-hidden flex flex-col rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl text-slate-100">
+              <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-800">
+                <h4 className="text-sm font-bold text-white">Curva S — Avance Programado vs. Certificado vs. Costo Real</h4>
+                <button type="button" onClick={() => setCurvaSModalOpen(false)} className="text-slate-400 hover:text-white text-lg font-bold cursor-pointer">×</button>
+              </div>
+              <div className="p-5 overflow-y-auto flex-1 space-y-4 text-xs">
+                <svg viewBox="0 0 420 180" className="w-full h-48 bg-slate-950/70 rounded-xl border border-slate-800 p-2">
+                  <line x1="30" y1="150" x2="400" y2="150" stroke="#334155" strokeWidth="1" />
+                  <line x1="30" y1="20" x2="30" y2="150" stroke="#334155" strokeWidth="1" />
+                  <polyline fill="none" stroke="#38bdf8" strokeWidth="2.5" points={`30,150 150,115 270,70 390,${150 - Math.round(pctProg * 1.25)}`} />
+                  <polyline fill="none" stroke="#10b981" strokeWidth="2.5" points={`30,150 150,125 270,85 390,${150 - Math.round(pctCert * 1.25)}`} />
+                  <polyline fill="none" stroke="#f59e0b" strokeWidth="2.5" points={`30,150 150,130 270,95 390,${150 - Math.round(pctCost * 1.25)}`} />
+                </svg>
+                <div className="flex flex-wrap gap-4 justify-center text-[11px]">
+                  <span className="text-sky-400 font-bold">● % Avance Programado: {pctProg}%</span>
+                  <span className="text-emerald-400 font-bold">● % Avance Certificado en Actas: {pctCert}%</span>
+                  <span className="text-amber-400 font-bold">● % Costo Real: {pctCost}%</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 };
