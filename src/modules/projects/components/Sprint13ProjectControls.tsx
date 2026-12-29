@@ -286,6 +286,8 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
   const [amendQty, setAmendQty] = useState<number>(0);
   const [amendEndDate, setAmendEndDate] = useState<string>('');
   const [amendNote, setAmendNote] = useState<string>('');
+  const [amendSupportUrl, setAmendSupportUrl] = useState<string>('');
+  const [cutInvoiceDrafts, setCutInvoiceDrafts] = useState<Record<string, string>>({});
   const [subCutTarget, setSubCutTarget] = useState<any | null>(null);
   const [subCutGross, setSubCutGross] = useState<number>(0);
   const [subCutAmort, setSubCutAmort] = useState<number>(0);
@@ -2239,8 +2241,30 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                         );
                         try {
                           await updateProject(project.id, JSON.parse(JSON.stringify({ subcontractors: nextSubs })));
+                          const db = getFirebaseDb();
+                          if (db) {
+                            await setDoc(
+                              doc(db, COLECCIONES_V3.documentosEdms, `HSEQ-SUB-${hseqModalSub.id}`),
+                              JSON.parse(
+                                JSON.stringify({
+                                  id: `HSEQ-SUB-${hseqModalSub.id}`,
+                                  projectId: project.id,
+                                  projectCode: project.code,
+                                  docScope: 'hseq',
+                                  subcontractorId: hseqModalSub.id,
+                                  subcontractorName: hseqModalSub.name,
+                                  pilaUrl: hseqPilaUrl || undefined,
+                                  policyUrl: hseqPolicyUrl || undefined,
+                                  heightsUrl: hseqHeightsUrl || undefined,
+                                  authorizedStaff: hseqAuthorizedStaff.trim() || undefined,
+                                  updatedAt: new Date().toISOString(),
+                                })
+                              ),
+                              { merge: true }
+                            );
+                          }
                           setHseqModalSub(null);
-                          notify('success', 'Documentos HSEQ guardados', `Expediente actualizado para ${hseqModalSub.name}.`);
+                          notify('success', 'Documentos HSEQ guardados', `Expediente actualizado y sincronizado en EDMS para ${hseqModalSub.name}.`);
                         } catch (err: any) {
                           notify('urgent', 'Error al guardar HSEQ', err?.message || 'No se pudo guardar en Firestore.');
                         }
@@ -2278,8 +2302,31 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                       <input type="date" value={amendEndDate} onChange={(e) => setAmendEndDate(e.target.value)} className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white" />
                     </div>
                     <div>
-                      <label className="block font-bold text-slate-300 mb-1">Justificación</label>
+                      <label className="block font-bold text-slate-300 mb-1">Justificación / Motivo *</label>
                       <input value={amendNote} onChange={(e) => setAmendNote(e.target.value)} placeholder="Motivo del otrosí..." className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white" />
+                    </div>
+                    <div>
+                      <label className="block font-bold text-slate-300 mb-1">Soporte Otrosí (PDF)</label>
+                      <label className="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-200 font-semibold inline-flex items-center gap-1.5 cursor-pointer">
+                        <Upload size={13} />
+                        <span>{amendSupportUrl ? '✓ Soporte PDF cargado' : 'Subir Soporte PDF'}</span>
+                        <input
+                          type="file"
+                          accept=".pdf,image/*"
+                          className="hidden"
+                          onChange={async (e) => {
+                            const f = e.target.files?.[0];
+                            if (!f) return;
+                            try {
+                              const res = await uploadInventoryDocument(`documentos_erp/${project.id}`, f);
+                              setAmendSupportUrl(res.urlArchivo);
+                              notify('info', 'Soporte cargado', 'PDF guardado en Firebase Storage.');
+                            } catch (err: any) {
+                              notify('urgent', 'Error', err?.message || 'No se pudo subir el soporte.');
+                            }
+                          }}
+                        />
+                      </label>
                     </div>
                   </div>
                   <div className="px-5 py-3 border-t border-slate-800 flex justify-end gap-2">
@@ -2287,6 +2334,10 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                     <button
                       type="button"
                       onClick={async () => {
+                        if (!amendNote.trim()) {
+                          notify('urgent', 'Justificación requerida', 'Ingresa el motivo del otrosí antes de guardar.');
+                          return;
+                        }
                         const nextSubs = (project.subcontractors || []).map((item: any) =>
                           item.id === amendModalSub.id
                             ? {
@@ -2296,7 +2347,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                 endDate: amendEndDate || item.endDate,
                                 amendments: [
                                   ...(item.amendments || []),
-                                  { amount: amendAmount, qty: amendQty, endDate: amendEndDate, note: amendNote, at: new Date().toISOString() },
+                                  { amount: amendAmount, qty: amendQty, endDate: amendEndDate, note: amendNote.trim(), supportUrl: amendSupportUrl || undefined, at: new Date().toISOString() },
                                 ],
                               }
                             : item
@@ -2304,6 +2355,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                         try {
                           await updateProject(project.id, JSON.parse(JSON.stringify({ subcontractors: nextSubs })));
                           setAmendModalSub(null);
+                          setAmendSupportUrl('');
                           notify('success', 'Otrosí registrado', `Adición aplicada a ${amendModalSub.name}.`);
                         } catch (err: any) {
                           notify('urgent', 'Error', err?.message || 'No se pudo guardar el otrosí.');
@@ -3968,18 +4020,22 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                       <th className="p-1.5 text-right">Retegarantía</th>
                                       <th className="p-1.5 text-right">Backcharges</th>
                                       <th className="p-1.5 text-right">Neto a Pagar</th>
+                                      <th className="p-1.5 text-center">Estado / Factura</th>
                                       <th className="p-1.5 text-center">PDF</th>
                                     </tr>
                                   </thead>
                                   <tbody className="bg-white divide-y divide-slate-100">
                                     {cutsList.length === 0 ? (
                                       <tr>
-                                        <td colSpan={7} className="p-3 text-center text-slate-400">
+                                        <td colSpan={8} className="p-3 text-center text-slate-400">
                                           Sin cortes registrados para este subcontratista.
                                         </td>
                                       </tr>
                                     ) : (
-                                      cutsList.map((c: any, cIdx: number) => (
+                                      cutsList.map((c: any, cIdx: number) => {
+                                        const cStatus = c.status || 'aprobada';
+                                        const invDraft = cutInvoiceDrafts[c.id] ?? c.invoiceNumber ?? '';
+                                        return (
                                         <tr key={c.id || cIdx}>
                                           <td className="p-1.5 font-mono">{c.date || '—'}</td>
                                           <td className="p-1.5 text-right font-mono font-bold">{formatCOP(c.grossAmount || 0)}</td>
@@ -3987,6 +4043,66 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                           <td className="p-1.5 text-right font-mono text-amber-700">{formatCOP(c.retention || 0)}</td>
                                           <td className="p-1.5 text-right font-mono text-rose-600">{formatCOP(c.backcharge || 0)}</td>
                                           <td className="p-1.5 text-right font-mono font-bold text-emerald-700">{formatCOP(c.netPayable || 0)}</td>
+                                          <td className="p-1.5 text-center">
+                                            {cStatus === 'aprobada' ? (
+                                              <div className="inline-flex items-center gap-1">
+                                                <input
+                                                  type="text"
+                                                  value={invDraft}
+                                                  onChange={(e) => setCutInvoiceDrafts((prev) => ({ ...prev, [c.id]: e.target.value }))}
+                                                  placeholder="N° Factura"
+                                                  className="w-20 px-1.5 py-0.5 rounded border border-slate-300 text-[10px] font-mono"
+                                                />
+                                                <button
+                                                  type="button"
+                                                  onClick={async () => {
+                                                    const inv = invDraft.trim();
+                                                    if (!inv) {
+                                                      notify('urgent', 'Factura requerida', 'Ingresa el número de factura del proveedor.');
+                                                      return;
+                                                    }
+                                                    const days = Number(s.paymentTermDays || 30);
+                                                    const due = new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
+                                                    const nextSubs = (project.subcontractors || []).map((item: any) =>
+                                                      item.id === s.id
+                                                        ? {
+                                                            ...item,
+                                                            cuts: (item.cuts || []).map((ct: any) =>
+                                                              ct.id === c.id ? { ...ct, status: 'facturada', invoiceNumber: inv } : ct
+                                                            ),
+                                                          }
+                                                        : item
+                                                    );
+                                                    const nextPayables = [
+                                                      {
+                                                        id: `CXP-SUB-${c.id}`,
+                                                        subcontractorId: s.id,
+                                                        subcontractorName: s.name,
+                                                        cutId: c.id,
+                                                        invoiceNumber: inv,
+                                                        amount: c.netPayable || 0,
+                                                        dueDate: due,
+                                                        status: 'pendiente',
+                                                      },
+                                                      ...((project as any).subcontractorPayables || []),
+                                                    ];
+                                                    await updateProject(
+                                                      project.id,
+                                                      JSON.parse(JSON.stringify({ subcontractors: nextSubs, subcontractorPayables: nextPayables }))
+                                                    );
+                                                    notify('success', 'Factura radicada', `Factura ${inv} radicada en CxP (vence ${due}).`);
+                                                  }}
+                                                  className="px-1.5 py-0.5 rounded bg-[#00668F] text-white text-[10px] font-bold cursor-pointer"
+                                                >
+                                                  Radicar Factura
+                                                </button>
+                                              </div>
+                                            ) : (
+                                              <span className="px-2 py-0.5 rounded-full bg-sky-100 text-sky-700 text-[10px] font-bold">
+                                                {cStatus === 'pagada' ? 'Pagada' : `Facturada (${c.invoiceNumber || '—'})`}
+                                              </span>
+                                            )}
+                                          </td>
                                           <td className="p-1.5 text-center">
                                             <button
                                               type="button"
@@ -4004,7 +4120,8 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                             </button>
                                           </td>
                                         </tr>
-                                      ))
+                                        );
+                                      })
                                     )}
                                   </tbody>
                                 </table>
@@ -4476,8 +4593,30 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                         );
                         try {
                           await updateProject(project.id, JSON.parse(JSON.stringify({ subcontractors: nextSubs })));
+                          const db = getFirebaseDb();
+                          if (db) {
+                            await setDoc(
+                              doc(db, COLECCIONES_V3.documentosEdms, `HSEQ-SUB-${hseqModalSub.id}`),
+                              JSON.parse(
+                                JSON.stringify({
+                                  id: `HSEQ-SUB-${hseqModalSub.id}`,
+                                  projectId: project.id,
+                                  projectCode: project.code,
+                                  docScope: 'hseq',
+                                  subcontractorId: hseqModalSub.id,
+                                  subcontractorName: hseqModalSub.name,
+                                  pilaUrl: hseqPilaUrl || undefined,
+                                  policyUrl: hseqPolicyUrl || undefined,
+                                  heightsUrl: hseqHeightsUrl || undefined,
+                                  authorizedStaff: hseqAuthorizedStaff.trim() || undefined,
+                                  updatedAt: new Date().toISOString(),
+                                })
+                              ),
+                              { merge: true }
+                            );
+                          }
                           setHseqModalSub(null);
-                          notify('success', 'Documentos HSEQ guardados', `Expediente actualizado para ${hseqModalSub.name}.`);
+                          notify('success', 'Documentos HSEQ guardados', `Expediente actualizado y sincronizado en EDMS para ${hseqModalSub.name}.`);
                         } catch (err: any) {
                           notify('urgent', 'Error al guardar HSEQ', err?.message || 'No se pudo guardar en Firestore.');
                         }
@@ -4515,8 +4654,31 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                       <input type="date" value={amendEndDate} onChange={(e) => setAmendEndDate(e.target.value)} className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white" />
                     </div>
                     <div>
-                      <label className="block font-bold text-slate-300 mb-1">Justificación</label>
+                      <label className="block font-bold text-slate-300 mb-1">Justificación / Motivo *</label>
                       <input value={amendNote} onChange={(e) => setAmendNote(e.target.value)} placeholder="Motivo del otrosí..." className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white" />
+                    </div>
+                    <div>
+                      <label className="block font-bold text-slate-300 mb-1">Soporte Otrosí (PDF)</label>
+                      <label className="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-200 font-semibold inline-flex items-center gap-1.5 cursor-pointer">
+                        <Upload size={13} />
+                        <span>{amendSupportUrl ? '✓ Soporte PDF cargado' : 'Subir Soporte PDF'}</span>
+                        <input
+                          type="file"
+                          accept=".pdf,image/*"
+                          className="hidden"
+                          onChange={async (e) => {
+                            const f = e.target.files?.[0];
+                            if (!f) return;
+                            try {
+                              const res = await uploadInventoryDocument(`documentos_erp/${project.id}`, f);
+                              setAmendSupportUrl(res.urlArchivo);
+                              notify('info', 'Soporte cargado', 'PDF guardado en Firebase Storage.');
+                            } catch (err: any) {
+                              notify('urgent', 'Error', err?.message || 'No se pudo subir el soporte.');
+                            }
+                          }}
+                        />
+                      </label>
                     </div>
                   </div>
                   <div className="px-5 py-3 border-t border-slate-800 flex justify-end gap-2">
@@ -4524,6 +4686,10 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                     <button
                       type="button"
                       onClick={async () => {
+                        if (!amendNote.trim()) {
+                          notify('urgent', 'Justificación requerida', 'Ingresa el motivo del otrosí antes de guardar.');
+                          return;
+                        }
                         const nextSubs = (project.subcontractors || []).map((item: any) =>
                           item.id === amendModalSub.id
                             ? {
@@ -4533,7 +4699,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                 endDate: amendEndDate || item.endDate,
                                 amendments: [
                                   ...(item.amendments || []),
-                                  { amount: amendAmount, qty: amendQty, endDate: amendEndDate, note: amendNote, at: new Date().toISOString() },
+                                  { amount: amendAmount, qty: amendQty, endDate: amendEndDate, note: amendNote.trim(), supportUrl: amendSupportUrl || undefined, at: new Date().toISOString() },
                                 ],
                               }
                             : item
@@ -4541,6 +4707,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                         try {
                           await updateProject(project.id, JSON.parse(JSON.stringify({ subcontractors: nextSubs })));
                           setAmendModalSub(null);
+                          setAmendSupportUrl('');
                           notify('success', 'Otrosí registrado', `Adición aplicada a ${amendModalSub.name}.`);
                         } catch (err: any) {
                           notify('urgent', 'Error', err?.message || 'No se pudo guardar el otrosí.');
