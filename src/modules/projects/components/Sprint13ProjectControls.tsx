@@ -269,6 +269,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
   const [subReqPila, setSubReqPila] = useState<boolean>(true);
   const [subReqPolicy, setSubReqPolicy] = useState<boolean>(false);
   const [subReqHeights, setSubReqHeights] = useState<boolean>(false);
+  const [subPolicyExpiry, setSubPolicyExpiry] = useState<string>('');
   const [subContractPdfUrl, setSubContractPdfUrl] = useState<string>('');
   const [subCutTarget, setSubCutTarget] = useState<any | null>(null);
   const [subCutGross, setSubCutGross] = useState<number>(0);
@@ -536,6 +537,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
       endDate: subEndDate || undefined,
       pilaValidUntil: subPila || undefined,
       hseqRequirements: { pila: subReqPila, policy: subReqPolicy, heightsWps: subReqHeights },
+      policyExpiry: subReqPolicy && subPolicyExpiry ? subPolicyExpiry : undefined,
       contractPdfUrl: subContractPdfUrl || undefined,
       executedAmount: 0,
       cuts: [],
@@ -559,6 +561,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
       setSubPila('');
       setSubStartDate('');
       setSubEndDate('');
+      setSubPolicyExpiry('');
       setSubContractPdfUrl('');
       setSubBlockedReason('');
       notify('success', 'Subcontratista vinculado', `${rec.name} (${nextOs}) guardado en el proyecto.`);
@@ -3218,7 +3221,8 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                       const c = it.itemNumber || it.itemCode || it.code || String(idx + 1).padStart(2, '0');
                       return c === subBudgetItemCode;
                     });
-                    const presItem = Number((selItem as any)?.budgeted || (selItem as any)?.budgetPV || 0);
+                    const rawPresItem = Number((selItem as any)?.budgeted || (selItem as any)?.budgetPV || 0);
+                    const presItem = rawPresItem > 0 ? rawPresItem : Number((project as any).plannedBudget || project.budgetPV || 0);
                     const compSubs = (project.subcontractors || [])
                       .filter((s: any) => s.budgetItemCode === subBudgetItemCode)
                       .reduce((acc: number, s: any) => acc + Number(s.contractAmount || 0) + Number(s.addendumsAmount || 0), 0);
@@ -3486,6 +3490,20 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                     <input type="checkbox" checked={subReqPolicy} onChange={(e) => setSubReqPolicy(e.target.checked)} className="rounded" />
                     Exigir Póliza de Cumplimiento y Salarios
                   </label>
+                  {subReqPolicy && (
+                    <div className="inline-flex items-center gap-1.5">
+                      <span className="text-[10px] font-bold text-slate-600">Vence Póliza:</span>
+                      <input
+                        type="date"
+                        value={subPolicyExpiry}
+                        onChange={(e) => setSubPolicyExpiry(e.target.value)}
+                        className="h-[28px] px-2 rounded-lg border border-slate-300 bg-white text-[11px]"
+                      />
+                      {subPolicyExpiry && subEndDate && subPolicyExpiry < subEndDate && (
+                        <span className="text-[10px] text-amber-600 font-bold">Vence antes del fin del contrato</span>
+                      )}
+                    </div>
+                  )}
                   <label className="inline-flex items-center gap-1.5 cursor-pointer">
                     <input type="checkbox" checked={subReqHeights} onChange={(e) => setSubReqHeights(e.target.checked)} className="rounded" />
                     Exigir Certificados Alturas / Soldadores (WPS)
