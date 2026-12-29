@@ -279,8 +279,13 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
   const [hseqPolicyUrl, setHseqPolicyUrl] = useState<string>('');
   const [hseqHeightsUrl, setHseqHeightsUrl] = useState<string>('');
   const [hseqAuthorizedStaff, setHseqAuthorizedStaff] = useState<string>('');
+  const [hseqArlRisk, setHseqArlRisk] = useState<string>('Riesgo IV');
+  const [hseqPilaNumber, setHseqPilaNumber] = useState<string>('');
+  const [hseqPolicyExpiry, setHseqPolicyExpiry] = useState<string>('');
   const [subCutSupervisor, setSubCutSupervisor] = useState<string>('');
   const [subCutSupportUrl, setSubCutSupportUrl] = useState<string>('');
+  const [subCutPeriodStart, setSubCutPeriodStart] = useState<string>(() => new Date().toISOString().slice(0, 10));
+  const [subCutPeriodEnd, setSubCutPeriodEnd] = useState<string>(() => new Date().toISOString().slice(0, 10));
   const [amendModalSub, setAmendModalSub] = useState<any | null>(null);
   const [amendAmount, setAmendAmount] = useState<number>(0);
   const [amendQty, setAmendQty] = useState<number>(0);
@@ -2170,11 +2175,23 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                       <div className="font-bold text-slate-200">1. Planilla PILA</div>
                       <div className="grid grid-cols-2 gap-2">
                         <div>
+                          <label className="block text-[11px] text-slate-400 mb-1">Nivel de Riesgo ARL</label>
+                          <select value={hseqArlRisk} onChange={(e) => setHseqArlRisk(e.target.value)} className="w-full px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-white">
+                            <option value="Riesgo IV">Riesgo IV</option>
+                            <option value="Riesgo V">Riesgo V</option>
+                            <option value="Riesgo I-III">Riesgo I-III</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-[11px] text-slate-400 mb-1">N° Planilla PILA</label>
+                          <input value={hseqPilaNumber} onChange={(e) => setHseqPilaNumber(e.target.value)} placeholder="Ej. 8492012" className="w-full px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-white font-mono" />
+                        </div>
+                        <div>
                           <label className="block text-[11px] text-slate-400 mb-1">Periodo (Mes/Año)</label>
                           <input value={hseqPilaPeriod} onChange={(e) => setHseqPilaPeriod(e.target.value)} placeholder="Ej. 12/2026" className="w-full px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-white" />
                         </div>
                         <div>
-                          <label className="block text-[11px] text-slate-400 mb-1">Fecha de Pago</label>
+                          <label className="block text-[11px] text-slate-400 mb-1">Fecha de Pago / Vigencia</label>
                           <input type="date" value={hseqPilaPayDate} onChange={(e) => setHseqPilaPayDate(e.target.value)} className="w-full px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-white" />
                         </div>
                       </div>
@@ -2191,6 +2208,10 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                     </div>
                     <div className="p-3 rounded-xl bg-slate-800/60 border border-slate-700 space-y-2">
                       <div className="font-bold text-slate-200">2. PDF Póliza de Cumplimiento y Salarios</div>
+                      <div>
+                        <label className="block text-[11px] text-slate-400 mb-1">Fecha Vencimiento Póliza</label>
+                        <input type="date" value={hseqPolicyExpiry} onChange={(e) => setHseqPolicyExpiry(e.target.value)} className="w-full px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-white" />
+                      </div>
                       <div className="flex items-center gap-3">
                         <label className="px-3 py-1.5 rounded-lg bg-[#00668F] text-white font-bold cursor-pointer">
                           {hseqPolicyUrl ? '✓ Reemplazar Póliza' : 'Subir Póliza (PDF)'}
@@ -2227,11 +2248,16 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                             ? {
                                 ...item,
                                 pilaUrl: hseqPilaUrl || item.pilaUrl,
+                                pilaValidUntil: hseqPilaPayDate || item.pilaValidUntil,
+                                policyExpiry: hseqPolicyExpiry || item.policyExpiry,
                                 hseqDocs: {
+                                  arlRisk: hseqArlRisk,
+                                  pilaNumber: hseqPilaNumber.trim() || undefined,
                                   pilaPeriod: hseqPilaPeriod.trim() || undefined,
                                   pilaPayDate: hseqPilaPayDate || undefined,
                                   pilaUrl: hseqPilaUrl || undefined,
                                   policyUrl: hseqPolicyUrl || undefined,
+                                  policyExpiry: hseqPolicyExpiry || undefined,
                                   heightsUrl: hseqHeightsUrl || undefined,
                                   authorizedStaff: hseqAuthorizedStaff.trim() || undefined,
                                   updatedAt: new Date().toISOString(),
@@ -2286,15 +2312,62 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                     <button type="button" onClick={() => setAmendModalSub(null)} className="text-slate-400 hover:text-white cursor-pointer px-2">✕</button>
                   </div>
                   <div className="p-5 space-y-3 overflow-y-auto flex-1 text-xs">
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-300 mb-1">Fecha Inicio Periodo</label>
+                        <input
+                          type="date"
+                          value={subCutPeriodStart}
+                          onChange={(e) => setSubCutPeriodStart(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-300 mb-1">Fecha Fin Periodo</label>
+                        <input
+                          type="date"
+                          value={subCutPeriodEnd}
+                          onChange={(e) => setSubCutPeriodEnd(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white"
+                        />
+                      </div>
+                    </div>
                     <div>
                       <label className="block font-bold text-slate-300 mb-1">Valor Adición (COP)</label>
-                      <input type="number" min={0} value={amendAmount || ''} placeholder="0" onChange={(e) => setAmendAmount(Math.max(0, Number(e.target.value) || 0))} className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono text-right" />
+                      <input
+                        type="number"
+                        min={0}
+                        value={amendAmount || ''}
+                        placeholder="0"
+                        onChange={(e) => {
+                          const v = Math.max(0, Number(e.target.value) || 0);
+                          setAmendAmount(v);
+                          if (Number(amendModalSub.unitRate || 0) > 0) {
+                            setAmendQty(Number((v / Number(amendModalSub.unitRate)).toFixed(2)));
+                          }
+                        }}
+                        className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono text-right"
+                      />
                       <span className="block text-[11px] text-emerald-400 mt-0.5 text-right">{formatCOP(amendAmount)}</span>
                     </div>
                     {Number(amendModalSub.contractedQty || 0) > 0 && (
                       <div>
                         <label className="block font-bold text-slate-300 mb-1">Cantidad Adicional ({amendModalSub.unit || 'Und'})</label>
-                        <input type="number" min={0} step="any" value={amendQty || ''} placeholder="0" onChange={(e) => setAmendQty(Math.max(0, Number(e.target.value) || 0))} className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono text-right" />
+                        <input
+                          type="number"
+                          min={0}
+                          step="any"
+                          value={amendQty || ''}
+                          placeholder="0"
+                          onChange={(e) => {
+                            const q = Math.max(0, Number(e.target.value) || 0);
+                            setAmendQty(q);
+                            if (Number(amendModalSub.unitRate || 0) > 0) {
+                              setAmendAmount(Math.round(q * Number(amendModalSub.unitRate)));
+                            }
+                          }}
+                          className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono text-right"
+                        />
                       </div>
                     )}
                     <div>
@@ -2337,6 +2410,22 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                         if (!amendNote.trim()) {
                           notify('urgent', 'Justificación requerida', 'Ingresa el motivo del otrosí antes de guardar.');
                           return;
+                        }
+                        if (amendModalSub.budgetItemCode && amendAmount > 0) {
+                          const selItem = (project.costMatrix || []).find((it: any, idx: number) => {
+                            const c = it.itemNumber || it.itemCode || it.code || String(idx + 1).padStart(2, '0');
+                            return c === amendModalSub.budgetItemCode;
+                          });
+                          const rawPres = Number((selItem as any)?.budgeted || (selItem as any)?.budgetPV || 0);
+                          const pres = rawPres > 0 ? rawPres : Number((project as any).plannedBudget || project.budgetPV || 0);
+                          const comp = (project.subcontractors || [])
+                            .filter((s: any) => s.budgetItemCode === amendModalSub.budgetItemCode)
+                            .reduce((acc: number, s: any) => acc + Number(s.contractAmount || 0) + Number(s.addendumsAmount || 0), 0);
+                          const disp = Math.max(0, pres - comp);
+                          if (pres > 0 && amendAmount > disp) {
+                            notify('urgent', 'Techo presupuestal excedido', `El otrosí (${formatCOP(amendAmount)}) supera el disponible del ítem (${formatCOP(disp)}).`);
+                            return;
+                          }
                         }
                         const nextSubs = (project.subcontractors || []).map((item: any) =>
                           item.id === amendModalSub.id
@@ -3034,6 +3123,26 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                     </button>
                   </div>
                   <div className="p-5 space-y-3 overflow-y-auto flex-1 text-xs">
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-300 mb-1">Fecha Inicio Periodo</label>
+                        <input
+                          type="date"
+                          value={subCutPeriodStart}
+                          onChange={(e) => setSubCutPeriodStart(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-300 mb-1">Fecha Fin Periodo</label>
+                        <input
+                          type="date"
+                          value={subCutPeriodEnd}
+                          onChange={(e) => setSubCutPeriodEnd(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white"
+                        />
+                      </div>
+                    </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label className="block font-bold text-slate-300 mb-1">Consecutivo Nota Crédito *</label>
@@ -3883,8 +3992,14 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                   {pilaExpired ? 'PILA Vencida' : `Vigente ${s.pilaValidUntil}`}
                                 </span>
                               )}
-                              <span className={`block text-[10px] font-semibold ${s.hseqDocs?.policyUrl ? 'text-emerald-600' : 'text-amber-600'}`}>
-                                Pólizas: {s.hseqDocs?.policyUrl ? 'Vigente' : 'Pendiente'}
+                              <span className={`block text-[10px] font-semibold ${
+                                s.policyExpiry && s.policyExpiry < todayStr
+                                  ? 'text-rose-600'
+                                  : s.hseqDocs?.policyUrl
+                                    ? 'text-emerald-600'
+                                    : 'text-amber-600'
+                              }`}>
+                                Pólizas: {s.policyExpiry && s.policyExpiry < todayStr ? 'Vencidas' : s.hseqDocs?.policyUrl ? 'Vigente' : 'Pendiente'}
                               </span>
                               <span className={`block text-[10px] font-semibold ${s.hseqDocs?.heightsUrl ? 'text-emerald-600' : 'text-amber-600'}`}>
                                 Certificados: {s.hseqDocs?.heightsUrl ? 'Cargado' : 'Pendiente'}
@@ -3900,6 +4015,9 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                   setHseqPolicyUrl(docs.policyUrl || '');
                                   setHseqHeightsUrl(docs.heightsUrl || '');
                                   setHseqAuthorizedStaff(docs.authorizedStaff || '');
+                                  setHseqArlRisk(docs.arlRisk || 'Riesgo IV');
+                                  setHseqPilaNumber(docs.pilaNumber || '');
+                                  setHseqPolicyExpiry(docs.policyExpiry || s.policyExpiry || '');
                                 }}
                                 className="block mx-auto text-[10px] text-sky-600 hover:underline font-bold cursor-pointer"
                               >
@@ -3951,6 +4069,8 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                     setSubCutFeePct(Number(s.feePct ?? 10));
                                     setSubCutSupervisor('');
                                     setSubCutSupportUrl('');
+                                    setSubCutPeriodStart(new Date().toISOString().slice(0, 10));
+                                    setSubCutPeriodEnd(new Date().toISOString().slice(0, 10));
                                   }}
                                   className="px-2 py-1 rounded-lg bg-[#00668F] text-white text-[10px] font-bold cursor-pointer"
                                 >
@@ -4148,6 +4268,26 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                     </button>
                   </div>
                   <div className="p-5 space-y-3 overflow-y-auto flex-1 text-xs">
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-300 mb-1">Fecha Inicio Periodo</label>
+                        <input
+                          type="date"
+                          value={subCutPeriodStart}
+                          onChange={(e) => setSubCutPeriodStart(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-300 mb-1">Fecha Fin Periodo</label>
+                        <input
+                          type="date"
+                          value={subCutPeriodEnd}
+                          onChange={(e) => setSubCutPeriodEnd(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white"
+                        />
+                      </div>
+                    </div>
                     {(() => {
                       const mod = String(subCutTarget.modality || '');
                       const isUnit = mod.includes('APU') || mod.includes('Hora-Hombre') || mod.includes('Peso');
@@ -4427,12 +4567,37 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                       />
                       <span>Planilla PILA (ARL Riesgo IV/V) y Pólizas vigentes verificadas *</span>
                     </label>
-                    <div className="p-3 rounded-xl bg-emerald-950/40 border border-emerald-700/60 text-emerald-300 font-bold flex justify-between">
-                      <span>Neto a Pagar (CxP):</span>
-                      <span>
-                        {formatCOP(Math.max(0, subCutGross - subCutAmort - subCutRet - subCutBackcharge - subCutReteFuente - subCutReteIca))}
-                      </span>
-                    </div>
+                    {(() => {
+                      const ivaCut =
+                        subCutTarget.taxRegime === 'iva_pleno'
+                          ? Math.round(subCutGross * 0.19)
+                          : subCutTarget.taxRegime === 'aiu'
+                            ? Math.round(subCutGross * (Number(subCutTarget.utilityPct || 0) / 100) * 0.19)
+                            : 0;
+                      const netPayablePreview = Math.max(0, subCutGross + ivaCut - subCutAmort - subCutRet - subCutBackcharge - subCutReteFuente - subCutReteIca);
+                      const pilaVencida = (!subCutTarget.pilaValidUntil || subCutTarget.pilaValidUntil < todayStr) && !subCutTarget.pilaUrl;
+                      const polizaVencida = Boolean(subCutTarget.policyExpiry && subCutTarget.policyExpiry < todayStr);
+                      const hseqBlocked = pilaVencida || polizaVencida;
+                      return (
+                        <>
+                          {ivaCut > 0 && (
+                            <div className="p-2.5 rounded-xl bg-sky-950/40 border border-sky-700/60 text-sky-300 font-semibold flex justify-between">
+                              <span>(+) IVA ({subCutTarget.taxRegime === 'aiu' ? `19% s/U ${subCutTarget.utilityPct || 0}%` : '19%'}):</span>
+                              <span>{formatCOP(ivaCut)}</span>
+                            </div>
+                          )}
+                          {hseqBlocked && (
+                            <div className="p-2.5 rounded-xl bg-rose-950/60 border border-rose-700 text-rose-300 font-bold text-[11px]">
+                              Debe cargar Planilla PILA y Pólizas vigentes en el Gestor HSEQ antes de aprobar el corte.
+                            </div>
+                          )}
+                          <div className="p-3 rounded-xl bg-emerald-950/40 border border-emerald-700/60 text-emerald-300 font-bold flex justify-between">
+                            <span>Neto a Pagar (CxP):</span>
+                            <span>{formatCOP(netPayablePreview)}</span>
+                          </div>
+                        </>
+                      );
+                    })()}
                   </div>
                   <div className="px-5 py-3 border-t border-slate-800 flex justify-end gap-2">
                     <button type="button" onClick={() => setSubCutTarget(null)} className="px-4 py-2 rounded-xl border border-slate-700 text-slate-300 font-semibold cursor-pointer">
@@ -4440,6 +4605,10 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                     </button>
                     <button
                       type="button"
+                      disabled={
+                        ((!subCutTarget.pilaValidUntil || subCutTarget.pilaValidUntil < todayStr) && !subCutTarget.pilaUrl) ||
+                        Boolean(subCutTarget.policyExpiry && subCutTarget.policyExpiry < todayStr)
+                      }
                       onClick={async () => {
                         if (!subCutPilaChecked) {
                           notify('urgent', 'Candado HSEQ / PILA', 'Debes verificar Planilla PILA (ARL Riesgo IV/V) y Pólizas vigentes.');
@@ -4449,11 +4618,20 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                           notify('urgent', 'Valor requerido', 'Ingresa un Valor Bruto del Corte mayor a $0.');
                           return;
                         }
-                        const netPayable = Math.max(0, subCutGross - subCutAmort - subCutRet - subCutBackcharge - subCutReteFuente - subCutReteIca);
+                        const ivaCut =
+                          subCutTarget.taxRegime === 'iva_pleno'
+                            ? Math.round(subCutGross * 0.19)
+                            : subCutTarget.taxRegime === 'aiu'
+                              ? Math.round(subCutGross * (Number(subCutTarget.utilityPct || 0) / 100) * 0.19)
+                              : 0;
+                        const netPayable = Math.max(0, subCutGross + ivaCut - subCutAmort - subCutRet - subCutBackcharge - subCutReteFuente - subCutReteIca);
                         const cutRecord = {
                           id: `CUT-${Date.now()}`,
                           date: new Date().toISOString().slice(0, 10),
+                          periodStart: subCutPeriodStart,
+                          periodEnd: subCutPeriodEnd,
                           grossAmount: subCutGross,
+                          ivaAmount: ivaCut,
                           amortization: subCutAmort,
                           retention: subCutRet,
                           backcharge: subCutBackcharge,
@@ -4522,11 +4700,23 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                       <div className="font-bold text-slate-200">1. Planilla PILA</div>
                       <div className="grid grid-cols-2 gap-2">
                         <div>
+                          <label className="block text-[11px] text-slate-400 mb-1">Nivel de Riesgo ARL</label>
+                          <select value={hseqArlRisk} onChange={(e) => setHseqArlRisk(e.target.value)} className="w-full px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-white">
+                            <option value="Riesgo IV">Riesgo IV</option>
+                            <option value="Riesgo V">Riesgo V</option>
+                            <option value="Riesgo I-III">Riesgo I-III</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-[11px] text-slate-400 mb-1">N° Planilla PILA</label>
+                          <input value={hseqPilaNumber} onChange={(e) => setHseqPilaNumber(e.target.value)} placeholder="Ej. 8492012" className="w-full px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-white font-mono" />
+                        </div>
+                        <div>
                           <label className="block text-[11px] text-slate-400 mb-1">Periodo (Mes/Año)</label>
                           <input value={hseqPilaPeriod} onChange={(e) => setHseqPilaPeriod(e.target.value)} placeholder="Ej. 12/2026" className="w-full px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-white" />
                         </div>
                         <div>
-                          <label className="block text-[11px] text-slate-400 mb-1">Fecha de Pago</label>
+                          <label className="block text-[11px] text-slate-400 mb-1">Fecha de Pago / Vigencia</label>
                           <input type="date" value={hseqPilaPayDate} onChange={(e) => setHseqPilaPayDate(e.target.value)} className="w-full px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-white" />
                         </div>
                       </div>
@@ -4543,6 +4733,10 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                     </div>
                     <div className="p-3 rounded-xl bg-slate-800/60 border border-slate-700 space-y-2">
                       <div className="font-bold text-slate-200">2. PDF Póliza de Cumplimiento y Salarios</div>
+                      <div>
+                        <label className="block text-[11px] text-slate-400 mb-1">Fecha Vencimiento Póliza</label>
+                        <input type="date" value={hseqPolicyExpiry} onChange={(e) => setHseqPolicyExpiry(e.target.value)} className="w-full px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-white" />
+                      </div>
                       <div className="flex items-center gap-3">
                         <label className="px-3 py-1.5 rounded-lg bg-[#00668F] text-white font-bold cursor-pointer">
                           {hseqPolicyUrl ? '✓ Reemplazar Póliza' : 'Subir Póliza (PDF)'}
@@ -4579,11 +4773,16 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                             ? {
                                 ...item,
                                 pilaUrl: hseqPilaUrl || item.pilaUrl,
+                                pilaValidUntil: hseqPilaPayDate || item.pilaValidUntil,
+                                policyExpiry: hseqPolicyExpiry || item.policyExpiry,
                                 hseqDocs: {
+                                  arlRisk: hseqArlRisk,
+                                  pilaNumber: hseqPilaNumber.trim() || undefined,
                                   pilaPeriod: hseqPilaPeriod.trim() || undefined,
                                   pilaPayDate: hseqPilaPayDate || undefined,
                                   pilaUrl: hseqPilaUrl || undefined,
                                   policyUrl: hseqPolicyUrl || undefined,
+                                  policyExpiry: hseqPolicyExpiry || undefined,
                                   heightsUrl: hseqHeightsUrl || undefined,
                                   authorizedStaff: hseqAuthorizedStaff.trim() || undefined,
                                   updatedAt: new Date().toISOString(),
@@ -4638,15 +4837,62 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                     <button type="button" onClick={() => setAmendModalSub(null)} className="text-slate-400 hover:text-white cursor-pointer px-2">✕</button>
                   </div>
                   <div className="p-5 space-y-3 overflow-y-auto flex-1 text-xs">
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-300 mb-1">Fecha Inicio Periodo</label>
+                        <input
+                          type="date"
+                          value={subCutPeriodStart}
+                          onChange={(e) => setSubCutPeriodStart(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-300 mb-1">Fecha Fin Periodo</label>
+                        <input
+                          type="date"
+                          value={subCutPeriodEnd}
+                          onChange={(e) => setSubCutPeriodEnd(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white"
+                        />
+                      </div>
+                    </div>
                     <div>
                       <label className="block font-bold text-slate-300 mb-1">Valor Adición (COP)</label>
-                      <input type="number" min={0} value={amendAmount || ''} placeholder="0" onChange={(e) => setAmendAmount(Math.max(0, Number(e.target.value) || 0))} className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono text-right" />
+                      <input
+                        type="number"
+                        min={0}
+                        value={amendAmount || ''}
+                        placeholder="0"
+                        onChange={(e) => {
+                          const v = Math.max(0, Number(e.target.value) || 0);
+                          setAmendAmount(v);
+                          if (Number(amendModalSub.unitRate || 0) > 0) {
+                            setAmendQty(Number((v / Number(amendModalSub.unitRate)).toFixed(2)));
+                          }
+                        }}
+                        className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono text-right"
+                      />
                       <span className="block text-[11px] text-emerald-400 mt-0.5 text-right">{formatCOP(amendAmount)}</span>
                     </div>
                     {Number(amendModalSub.contractedQty || 0) > 0 && (
                       <div>
                         <label className="block font-bold text-slate-300 mb-1">Cantidad Adicional ({amendModalSub.unit || 'Und'})</label>
-                        <input type="number" min={0} step="any" value={amendQty || ''} placeholder="0" onChange={(e) => setAmendQty(Math.max(0, Number(e.target.value) || 0))} className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono text-right" />
+                        <input
+                          type="number"
+                          min={0}
+                          step="any"
+                          value={amendQty || ''}
+                          placeholder="0"
+                          onChange={(e) => {
+                            const q = Math.max(0, Number(e.target.value) || 0);
+                            setAmendQty(q);
+                            if (Number(amendModalSub.unitRate || 0) > 0) {
+                              setAmendAmount(Math.round(q * Number(amendModalSub.unitRate)));
+                            }
+                          }}
+                          className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono text-right"
+                        />
                       </div>
                     )}
                     <div>
@@ -4689,6 +4935,22 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                         if (!amendNote.trim()) {
                           notify('urgent', 'Justificación requerida', 'Ingresa el motivo del otrosí antes de guardar.');
                           return;
+                        }
+                        if (amendModalSub.budgetItemCode && amendAmount > 0) {
+                          const selItem = (project.costMatrix || []).find((it: any, idx: number) => {
+                            const c = it.itemNumber || it.itemCode || it.code || String(idx + 1).padStart(2, '0');
+                            return c === amendModalSub.budgetItemCode;
+                          });
+                          const rawPres = Number((selItem as any)?.budgeted || (selItem as any)?.budgetPV || 0);
+                          const pres = rawPres > 0 ? rawPres : Number((project as any).plannedBudget || project.budgetPV || 0);
+                          const comp = (project.subcontractors || [])
+                            .filter((s: any) => s.budgetItemCode === amendModalSub.budgetItemCode)
+                            .reduce((acc: number, s: any) => acc + Number(s.contractAmount || 0) + Number(s.addendumsAmount || 0), 0);
+                          const disp = Math.max(0, pres - comp);
+                          if (pres > 0 && amendAmount > disp) {
+                            notify('urgent', 'Techo presupuestal excedido', `El otrosí (${formatCOP(amendAmount)}) supera el disponible del ítem (${formatCOP(disp)}).`);
+                            return;
+                          }
                         }
                         const nextSubs = (project.subcontractors || []).map((item: any) =>
                           item.id === amendModalSub.id
