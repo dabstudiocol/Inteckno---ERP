@@ -4343,7 +4343,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                           pilaValid ? 'bg-emerald-100 text-emerald-700' : pilaExpired ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'
                                         }`}
                                       >
-                                        {pilaValid ? 'PILA Vigente' : pilaExpired ? 'PILA Vencida' : `Vigente ${pilaDate}`}
+                                        {pilaValid ? (pilaDate ? `Vigente ${pilaDate}` : 'PILA Vigente') : pilaExpired ? 'PILA Vencida' : (pilaDate ? `Vigente ${pilaDate}` : 'PILA Vigente')}
                                       </span>
                                       {minDays !== undefined && (
                                         <span className="inline-block px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">
