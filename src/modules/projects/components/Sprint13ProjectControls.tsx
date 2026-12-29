@@ -4252,13 +4252,13 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
               <table className="w-full table-fixed text-[11px]">
                 <thead className="bg-[#0B1E38] text-white">
                   <tr>
-                    <th className="p-2 text-left w-[18%]">Subcontratista / OS</th>
-                    <th className="p-2 text-left w-[18%]">Ítem / Alcance</th>
-                    <th className="p-2 text-right w-[13%]">Valor Vigente</th>
-                    <th className="p-2 text-right w-[13%]">Ejecutado</th>
-                    <th className="p-2 text-center w-[14%]">Cobro vs. Pago</th>
-                    <th className="p-2 text-center w-[12%]">PILA / Pólizas</th>
-                    <th className="p-2 text-center w-[12%]">Acción</th>
+                    <th className="p-2 text-left w-[16%]">Subcontratista / OS</th>
+                    <th className="p-2 text-left w-[15%]">Ítem / Alcance</th>
+                    <th className="p-2 text-right w-[12%]">Valor Vigente</th>
+                    <th className="p-2 text-right w-[12%]">Ejecutado</th>
+                    <th className="p-2 text-center w-[13%]">Cobro vs. Pago</th>
+                    <th className="p-2 text-left w-[18%]">PILA / Pólizas</th>
+                    <th className="p-2 text-center w-[14%]">Acción</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 bg-white">
@@ -4327,125 +4327,126 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                 {backToBackAlert ? `Adelanto (${pctSub}% vs ${pctCobradoCliente}%)` : `OK (${pctSub}%/${pctCobradoCliente}%)`}
                               </span>
                             </td>
-                            <td className="p-2 text-center space-y-1">
-                              {(() => {
-                                const pilaUrl = s.pilaUrl || s.hseqDocs?.pilaUrl || '';
-                                const pilaDate = s.pilaPaidDate || s.hseqDocs?.pilaPaidDate || s.pilaValidUntil || s.hseqDocs?.pilaPayDate || '';
-                                const pilaValid = Boolean(pilaUrl) && (!pilaDate || pilaDate >= todayStr);
-                                return pilaValid ? (
-                                  <div className="flex flex-col items-center gap-0.5">
-                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">
-                                      PILA Vigente
-                                    </span>
-                                    <a
-                                      href={pilaUrl}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="text-[10px] text-sky-600 hover:text-sky-700 underline font-semibold"
-                                    >
-                                      Ver PILA
+                            <td className="p-2 text-left">
+                              <div className="flex flex-col items-start gap-1">
+                                {(() => {
+                                  const pilaUrl = s.pilaUrl || s.hseqDocs?.pilaUrl || '';
+                                  const pilaDate = s.pilaPaidDate || s.hseqDocs?.pilaPaidDate || s.pilaValidUntil || s.hseqDocs?.pilaPayDate || '';
+                                  const pilaValid = Boolean(pilaUrl) && (!pilaDate || pilaDate >= todayStr);
+                                  const daysPila = pilaDate ? Math.ceil((new Date(pilaDate).getTime() - Date.now()) / 86400000) : null;
+                                  const daysPol = s.policyExpiry ? Math.ceil((new Date(s.policyExpiry).getTime() - Date.now()) / 86400000) : null;
+                                  const minDays = [daysPila, daysPol].filter((d): d is number => d !== null && d >= 0 && d <= 5).sort((a, b) => a - b)[0];
+                                  return (
+                                    <div className="flex items-center gap-2 whitespace-nowrap flex-wrap">
+                                      <span
+                                        className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                          pilaValid ? 'bg-emerald-100 text-emerald-700' : pilaExpired ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'
+                                        }`}
+                                      >
+                                        {pilaValid ? 'PILA Vigente' : pilaExpired ? 'PILA Vencida' : `Vigente ${pilaDate}`}
+                                      </span>
+                                      {minDays !== undefined && (
+                                        <span className="inline-block px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">
+                                          Por vencer ({minDays}d)
+                                        </span>
+                                      )}
+                                      {pilaUrl && (
+                                        <a
+                                          href={pilaUrl}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="text-[10px] text-sky-600 hover:text-sky-700 underline font-semibold"
+                                        >
+                                          Ver PILA
+                                        </a>
+                                      )}
+                                    </div>
+                                  );
+                                })()}
+                                <div className="flex items-center gap-2 whitespace-nowrap text-[10px] font-semibold">
+                                  <span className={s.policyExpiry && s.policyExpiry < todayStr ? 'text-rose-600' : s.hseqDocs?.policyUrl ? 'text-emerald-600' : 'text-amber-600'}>
+                                    Pólizas: {s.policyExpiry && s.policyExpiry < todayStr ? 'Vencidas' : s.hseqDocs?.policyUrl ? 'Vigentes' : 'Pendiente'}
+                                  </span>
+                                  {s.hseqDocs?.policyUrl && (
+                                    <a href={s.hseqDocs.policyUrl} target="_blank" rel="noopener noreferrer" className="text-sky-600 underline">
+                                      Ver Póliza
                                     </a>
-                                  </div>
-                                ) : (
-                                  <span
-                                    className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                      pilaExpired ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'
-                                    }`}
+                                  )}
+                                </div>
+                                <div className="flex items-center gap-2 whitespace-nowrap text-[10px] font-semibold">
+                                  <span className={(s.hseqDocs?.heightsUrl || s.hseqDocs?.certUrl) ? 'text-emerald-600' : 'text-amber-600'}>
+                                    Certificados: {(s.hseqDocs?.heightsUrl || s.hseqDocs?.certUrl) ? 'Al día' : 'Pendiente'}
+                                  </span>
+                                  {(s.hseqDocs?.heightsUrl || s.hseqDocs?.certUrl) && (
+                                    <a href={s.hseqDocs?.heightsUrl || s.hseqDocs?.certUrl} target="_blank" rel="noopener noreferrer" className="text-sky-600 underline">
+                                      Ver Certificados
+                                    </a>
+                                  )}
+                                </div>
+                                <div className="flex items-center gap-1.5 whitespace-nowrap text-[10px]">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const docs = s.hseqDocs || {};
+                                      const pilaUrl = s.pilaUrl || docs.pilaUrl || '';
+                                      const pilaDate = s.pilaPaidDate || docs.pilaPaidDate || docs.pilaPayDate || s.pilaValidUntil || '';
+                                      setHseqModalSub(s);
+                                      setHseqPilaPeriod(docs.pilaPeriod || s.pilaPeriod || '');
+                                      setHseqPilaPayDate(pilaDate);
+                                      setHseqPilaUrl(pilaUrl);
+                                      setHseqPolicyUrl(docs.policyUrl || '');
+                                      setHseqHeightsUrl(docs.heightsUrl || '');
+                                      setHseqAuthorizedStaff(docs.authorizedStaff || '');
+                                      setHseqStaffList(Array.isArray(docs.authorizedStaffList) ? docs.authorizedStaffList : []);
+                                      setHseqArlRisk(docs.arlRisk || 'Riesgo IV');
+                                      setHseqPilaNumber(docs.pilaNumber || '');
+                                      setHseqPolicyExpiry(docs.policyExpiry || s.policyExpiry || '');
+                                    }}
+                                    className="text-sky-600 hover:underline font-bold cursor-pointer"
                                   >
-                                    {pilaExpired ? 'PILA Vencida' : `Vigente ${pilaDate}`}
-                                  </span>
-                                );
-                              })()}
-                              <div className="text-[10px] font-semibold">
-                                <span className={s.policyExpiry && s.policyExpiry < todayStr ? 'text-rose-600' : s.hseqDocs?.policyUrl ? 'text-emerald-600' : 'text-amber-600'}>
-                                  Pólizas: {s.policyExpiry && s.policyExpiry < todayStr ? 'Vencidas' : s.hseqDocs?.policyUrl ? 'Vigentes' : 'Pendiente'}
-                                </span>
-                                {s.hseqDocs?.policyUrl && (
-                                  <a href={s.hseqDocs.policyUrl} target="_blank" rel="noopener noreferrer" className="ml-1 text-sky-600 underline">
-                                    Ver Póliza
-                                  </a>
-                                )}
+                                    Gestor HSEQ
+                                  </button>
+                                  <span className="text-slate-300">·</span>
+                                  <label className="text-[#00668F] hover:underline font-semibold cursor-pointer">
+                                    + Cargar PILA
+                                    <input
+                                      type="file"
+                                      accept=".pdf,image/*"
+                                      className="hidden"
+                                      onChange={async (e) => {
+                                        const file = e.target.files?.[0];
+                                        e.target.value = '';
+                                        if (!file) return;
+                                        try {
+                                          const res = await uploadInventoryDocument(`documentos_erp/${project.id}`, file);
+                                          const defaultDate = s.pilaPaidDate || s.hseqDocs?.pilaPaidDate || s.pilaValidUntil || todayStr;
+                                          const nextSubs = (project.subcontractors || []).map((item: any) =>
+                                            item.id === s.id
+                                              ? {
+                                                  ...item,
+                                                  pilaUrl: res.urlArchivo,
+                                                  pilaPaidDate: defaultDate,
+                                                  pilaValidUntil: defaultDate,
+                                                  pilaVerifiedAt: new Date().toISOString(),
+                                                  hseqDocs: {
+                                                    ...(item.hseqDocs || {}),
+                                                    pilaUrl: res.urlArchivo,
+                                                    pilaPaidDate: defaultDate,
+                                                    pilaPayDate: defaultDate,
+                                                  },
+                                                }
+                                              : item
+                                          );
+                                          await updateProject(project.id, JSON.parse(JSON.stringify({ subcontractors: nextSubs })));
+                                          notify('info', 'PILA cargada', 'Planilla PILA guardada correctamente.');
+                                        } catch (err: any) {
+                                          notify('urgent', 'Error al cargar PILA', err?.message || 'No se pudo subir el archivo.');
+                                        }
+                                      }}
+                                    />
+                                  </label>
+                                </div>
                               </div>
-                              <div className="text-[10px] font-semibold">
-                                <span className={(s.hseqDocs?.heightsUrl || s.hseqDocs?.certUrl) ? 'text-emerald-600' : 'text-amber-600'}>
-                                  Certificados: {(s.hseqDocs?.heightsUrl || s.hseqDocs?.certUrl) ? 'Al día' : 'Pendiente'}
-                                </span>
-                                {(s.hseqDocs?.heightsUrl || s.hseqDocs?.certUrl) && (
-                                  <a href={s.hseqDocs?.heightsUrl || s.hseqDocs?.certUrl} target="_blank" rel="noopener noreferrer" className="ml-1 text-sky-600 underline">
-                                    Ver Certificados
-                                  </a>
-                                )}
-                              </div>
-                              {(() => {
-                                const daysPila = s.pilaValidUntil ? Math.ceil((new Date(s.pilaValidUntil).getTime() - Date.now()) / 86400000) : null;
-                                const daysPol = s.policyExpiry ? Math.ceil((new Date(s.policyExpiry).getTime() - Date.now()) / 86400000) : null;
-                                const minDays = [daysPila, daysPol].filter((d): d is number => d !== null && d >= 0 && d <= 5).sort((a, b) => a - b)[0];
-                                return minDays !== undefined ? (
-                                  <span className="inline-block px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">
-                                    Por vencer ({minDays}d)
-                                  </span>
-                                ) : null;
-                              })()}
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const docs = s.hseqDocs || {};
-                                  const pilaUrl = s.pilaUrl || docs.pilaUrl || '';
-                                  const pilaDate = s.pilaPaidDate || docs.pilaPaidDate || docs.pilaPayDate || s.pilaValidUntil || '';
-                                  setHseqModalSub(s);
-                                  setHseqPilaPeriod(docs.pilaPeriod || s.pilaPeriod || '');
-                                  setHseqPilaPayDate(pilaDate);
-                                  setHseqPilaUrl(pilaUrl);
-                                  setHseqPolicyUrl(docs.policyUrl || '');
-                                  setHseqHeightsUrl(docs.heightsUrl || '');
-                                  setHseqAuthorizedStaff(docs.authorizedStaff || '');
-                                  setHseqStaffList(Array.isArray(docs.authorizedStaffList) ? docs.authorizedStaffList : []);
-                                  setHseqArlRisk(docs.arlRisk || 'Riesgo IV');
-                                  setHseqPilaNumber(docs.pilaNumber || '');
-                                  setHseqPolicyExpiry(docs.policyExpiry || s.policyExpiry || '');
-                                }}
-                                className="block mx-auto text-[10px] text-sky-600 hover:underline font-bold cursor-pointer"
-                              >
-                                Gestor HSEQ
-                              </button>
-                              <label className="block text-[10px] text-[#00668F] hover:underline font-semibold cursor-pointer">
-                                + Cargar PILA
-                                <input
-                                  type="file"
-                                  accept=".pdf,image/*"
-                                  className="hidden"
-                                  onChange={async (e) => {
-                                    const file = e.target.files?.[0];
-                                    e.target.value = '';
-                                    if (!file) return;
-                                    try {
-                                      const res = await uploadInventoryDocument(`documentos_erp/${project.id}`, file);
-                                      const defaultDate = s.pilaPaidDate || s.hseqDocs?.pilaPaidDate || s.pilaValidUntil || todayStr;
-                                      const nextSubs = (project.subcontractors || []).map((item: any) =>
-                                        item.id === s.id
-                                          ? {
-                                              ...item,
-                                              pilaUrl: res.urlArchivo,
-                                              pilaPaidDate: defaultDate,
-                                              pilaValidUntil: defaultDate,
-                                              pilaVerifiedAt: new Date().toISOString(),
-                                              hseqDocs: {
-                                                ...(item.hseqDocs || {}),
-                                                pilaUrl: res.urlArchivo,
-                                                pilaPaidDate: defaultDate,
-                                                pilaPayDate: defaultDate,
-                                              },
-                                            }
-                                          : item
-                                      );
-                                      await updateProject(project.id, JSON.parse(JSON.stringify({ subcontractors: nextSubs })));
-                                      notify('info', 'PILA cargada', 'Planilla PILA guardada correctamente.');
-                                    } catch (err: any) {
-                                      notify('urgent', 'Error al cargar PILA', err?.message || 'No se pudo subir el archivo.');
-                                    }
-                                  }}
-                                />
-                              </label>
                             </td>
                             <td className="p-2 text-center">
                               <div className="inline-flex items-center gap-1 flex-wrap justify-center">
