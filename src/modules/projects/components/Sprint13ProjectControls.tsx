@@ -2265,7 +2265,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                             }
                           }}
                           options={bankAccounts.map((b) => ({ value: b, label: b }))}
-                          placeholder="Seleccionar o crear cuenta bancaria..."
+                          placeholder="Seleccionar cuenta bancaria..."
                         />
                       </div>
                     </div>
@@ -2304,7 +2304,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                           </div>
                           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                             <div>
-                              <label className="block font-bold text-slate-300 mb-1">Valor Recibido en Bancos (COP)</label>
+                              <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-300 mb-1">Recibido Banco (COP)</label>
                               <input
                                 type="number"
                                 min={0}
@@ -2316,7 +2316,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                               <span className="block text-[11px] text-emerald-400 mt-1">{formatCOP(recaudoReceived)}</span>
                             </div>
                             <div>
-                              <label className="block font-bold text-slate-300 mb-1">ReteFuente (2%)</label>
+                              <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-300 mb-1">ReteFuente (2%)</label>
                               <input
                                 type="number"
                                 min={0}
@@ -2331,7 +2331,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                               <span className="block text-[11px] text-amber-400 mt-1">{formatCOP(recaudoRetefuente)}</span>
                             </div>
                             <div>
-                              <label className="block font-bold text-slate-300 mb-1">ReteICA ({icaRate}‰)</label>
+                              <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-300 mb-1">ReteICA ({icaRate}‰)</label>
                               <input
                                 type="number"
                                 min={0}
@@ -2346,8 +2346,8 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                               <span className="block text-[11px] text-amber-400 mt-1">{formatCOP(recaudoReteica)}</span>
                             </div>
                             <div>
-                              <label className="block font-bold text-slate-300 mb-1">
-                                ReteIVA ({rivaApplies ? '15% IVA' : '0% si no aplica'})
+                              <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-300 mb-1">
+                                ReteIVA ({rivaApplies ? '15%' : '0%'})
                               </label>
                               <input
                                 type="number"
@@ -2368,7 +2368,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                     })()}
                     <div className="grid grid-cols-2 gap-3">
                       <div>
-                        <label className="block font-bold text-slate-300 mb-1">Referencia / Comprobante *</label>
+                        <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-300 mb-1">Referencia / Comprobante *</label>
                         <input
                           type="text"
                           value={recaudoReference}
@@ -2378,7 +2378,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                         />
                       </div>
                       <div>
-                        <label className="block font-bold text-slate-300 mb-1">Otros Descuentos / Gastos Bancarios (COP)</label>
+                        <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-300 mb-1">Otros Gastos Bancarios</label>
                         <input
                           type="number"
                           min={0}
@@ -2686,6 +2686,9 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                           className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono text-right"
                         />
                         <span className="block text-[11px] text-amber-400 mt-1 text-right">{formatCOP(ncAmount)}</span>
+                        <span className="block text-[11px] text-emerald-400 mt-1 font-semibold">
+                          Nuevo saldo de factura: {formatCOP(Math.max(0, Number(creditNoteModalAct.netToBill ?? creditNoteModalAct.netAmount ?? 0) - Number(ncAmount || 0)))}
+                        </span>
                       </div>
                     )}
                     <div>
