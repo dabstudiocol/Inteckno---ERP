@@ -2239,7 +2239,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                       </div>
                       <div className="flex items-center gap-3">
                         <label className="px-3 py-1.5 rounded-lg bg-[#00668F] text-white font-bold cursor-pointer">
-                          {hseqPilaUrl ? '✓ Reemplazar PILA' : 'Subir PILA (PDF/Img)'}
+                          {hseqPilaUrl ? '✓ Reemplazar PILA' : 'Subir PILA (PDF / Imagen)'}
                           <input type="file" accept=".pdf,image/*" className="hidden" onChange={async (e) => {
                             const f = e.target.files?.[0]; if (!f) return;
                             try { const res = await uploadInventoryDocument(`documentos_erp/${project.id}`, f); setHseqPilaUrl(res.urlArchivo); notify('info', 'PILA subida', 'Archivo guardado en Storage.'); } catch (err: any) { notify('urgent', 'Error', err?.message || 'Error subiendo PILA.'); }
@@ -2270,7 +2270,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                       <input value={hseqAuthorizedStaff} onChange={(e) => setHseqAuthorizedStaff(e.target.value)} placeholder="Nombres del personal autorizado..." className="w-full px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-white" />
                       <div className="flex items-center gap-3">
                         <label className="px-3 py-1.5 rounded-lg bg-[#00668F] text-white font-bold cursor-pointer">
-                          {hseqHeightsUrl ? '✓ Reemplazar Certificados' : 'Subir Certificados (PDF/Img)'}
+                          {hseqHeightsUrl ? '✓ Reemplazar Certificados' : 'Subir Certificados (PDF / Imagen)'}
                           <input type="file" accept=".pdf,image/*" className="hidden" onChange={async (e) => {
                             const f = e.target.files?.[0]; if (!f) return;
                             try { const res = await uploadInventoryDocument(`documentos_erp/${project.id}`, f); setHseqHeightsUrl(res.urlArchivo); notify('info', 'Certificados subidos', 'Archivo guardado en Storage.'); } catch (err: any) { notify('urgent', 'Error', err?.message || 'Error subiendo certificados.'); }
@@ -4015,7 +4015,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                     <th className="p-2 text-left w-[18%]">Ítem / Alcance</th>
                     <th className="p-2 text-right w-[13%]">Valor Vigente</th>
                     <th className="p-2 text-right w-[13%]">Ejecutado</th>
-                    <th className="p-2 text-center w-[14%]">Back-to-Back</th>
+                    <th className="p-2 text-center w-[14%]">Cobro vs. Pago</th>
                     <th className="p-2 text-center w-[12%]">PILA / Pólizas</th>
                     <th className="p-2 text-center w-[12%]">Acción</th>
                   </tr>
@@ -4262,7 +4262,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                       <th className="p-1.5 text-right">Bruto</th>
                                       <th className="p-1.5 text-right">Amortización</th>
                                       <th className="p-1.5 text-right">Retegarantía</th>
-                                      <th className="p-1.5 text-right">Backcharges</th>
+                                      <th className="p-1.5 text-right">Descuentos</th>
                                       <th className="p-1.5 text-right">Neto a Pagar</th>
                                       <th className="p-1.5 text-center">Estado / Factura</th>
                                       <th className="p-1.5 text-center">PDF</th>
@@ -4607,7 +4607,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-300 mb-1">(-) Backcharges (COP)</label>
+                        <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-300 mb-1">(-) Descuentos / Cargos (COP)</label>
                         <input
                           type="number"
                           min={0}
@@ -4618,10 +4618,10 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                         />
                       </div>
                       <div>
-                        <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-300 mb-1">Motivo Backcharge</label>
+                        <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-300 mb-1">Motivo del Descuento</label>
                         <input
                           value={subCutBackchargeReason}
-                          placeholder="Ej. Retrabajo END, daño herramienta"
+                          placeholder="Ej. Retrabajo END, daño de herramienta"
                           onChange={(e) => setSubCutBackchargeReason(e.target.value)}
                           className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white"
                         />
@@ -4665,7 +4665,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                         />
                       </div>
                       <div>
-                        <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-300 mb-1">Soporte Técnico del Corte (PDF/Img)</label>
+                        <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-300 mb-1">Soporte Técnico del Corte (PDF / Imagen)</label>
                         <label className="h-[38px] px-3 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer w-full">
                           <Upload size={13} />
                           <span>{subCutSupportUrl ? '✓ Soporte cargado' : 'Subir Soporte'}</span>
@@ -4890,7 +4890,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                       </div>
                       <div className="flex items-center gap-3">
                         <label className="px-3 py-1.5 rounded-lg bg-[#00668F] text-white font-bold cursor-pointer">
-                          {hseqPilaUrl ? '✓ Reemplazar PILA' : 'Subir PILA (PDF/Img)'}
+                          {hseqPilaUrl ? '✓ Reemplazar PILA' : 'Subir PILA (PDF / Imagen)'}
                           <input type="file" accept=".pdf,image/*" className="hidden" onChange={async (e) => {
                             const f = e.target.files?.[0]; if (!f) return;
                             try { const res = await uploadInventoryDocument(`documentos_erp/${project.id}`, f); setHseqPilaUrl(res.urlArchivo); notify('info', 'PILA subida', 'Archivo guardado en Storage.'); } catch (err: any) { notify('urgent', 'Error', err?.message || 'Error subiendo PILA.'); }
@@ -4921,7 +4921,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                       <input value={hseqAuthorizedStaff} onChange={(e) => setHseqAuthorizedStaff(e.target.value)} placeholder="Nombres del personal autorizado..." className="w-full px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-white" />
                       <div className="flex items-center gap-3">
                         <label className="px-3 py-1.5 rounded-lg bg-[#00668F] text-white font-bold cursor-pointer">
-                          {hseqHeightsUrl ? '✓ Reemplazar Certificados' : 'Subir Certificados (PDF/Img)'}
+                          {hseqHeightsUrl ? '✓ Reemplazar Certificados' : 'Subir Certificados (PDF / Imagen)'}
                           <input type="file" accept=".pdf,image/*" className="hidden" onChange={async (e) => {
                             const f = e.target.files?.[0]; if (!f) return;
                             try { const res = await uploadInventoryDocument(`documentos_erp/${project.id}`, f); setHseqHeightsUrl(res.urlArchivo); notify('info', 'Certificados subidos', 'Archivo guardado en Storage.'); } catch (err: any) { notify('urgent', 'Error', err?.message || 'Error subiendo certificados.'); }
