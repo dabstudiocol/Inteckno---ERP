@@ -256,6 +256,11 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
   const [subPaymentDays, setSubPaymentDays] = useState<number>(30);
   const [subEndDate, setSubEndDate] = useState<string>('');
   const [subBlockedReason, setSubBlockedReason] = useState<string>('');
+  const [subUnit, setSubUnit] = useState<string>('Kg');
+  const [subContractedQty, setSubContractedQty] = useState<number>(0);
+  const [subUnitRate, setSubUnitRate] = useState<number>(0);
+  const [subAdminBase, setSubAdminBase] = useState<number>(0);
+  const [subFeePct, setSubFeePct] = useState<number>(10);
   const [subCutTarget, setSubCutTarget] = useState<any | null>(null);
   const [subCutGross, setSubCutGross] = useState<number>(0);
   const [subCutAmort, setSubCutAmort] = useState<number>(0);
@@ -481,7 +486,14 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
       notify('urgent', 'Proveedor bloqueado', subBlockedReason);
       return;
     }
-    if (!subName.trim() || subAmount <= 0) {
+    const isUnitMod = subModality.includes('APU') || subModality.includes('Hora-Hombre') || subModality.includes('Peso');
+    const isAdminMod = subModality.includes('Administración Delegada');
+    const effectiveContractAmount = isUnitMod
+      ? Math.round(subContractedQty * subUnitRate)
+      : isAdminMod
+        ? Math.round(subAdminBase * (1 + subFeePct / 100))
+        : subAmount;
+    if (!subName.trim() || effectiveContractAmount <= 0) {
       notify('urgent', 'Campos requeridos', 'Selecciona un Proveedor Homologado y un Valor Contratado mayor a $0.');
       return;
     }
@@ -495,7 +507,11 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
       budgetItemCode: subBudgetItemCode || undefined,
       modality: subModality,
       scope: subScope.trim() || undefined,
-      contractAmount: subAmount,
+      unit: isUnitMod ? subUnit : undefined,
+      contractedQty: isUnitMod ? subContractedQty : undefined,
+      unitRate: isUnitMod ? subUnitRate : undefined,
+      feePct: isAdminMod ? subFeePct : undefined,
+      contractAmount: effectiveContractAmount,
       addendumsAmount: subAddendums || 0,
       advancePct: subAdvancePct || 0,
       advancePaid: 0,
@@ -518,6 +534,9 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
       setSubScope('');
       setSubAmount(0);
       setSubAddendums(0);
+      setSubContractedQty(0);
+      setSubUnitRate(0);
+      setSubAdminBase(0);
       setSubAdvancePct(0);
       setSubPila('');
       setSubEndDate('');
@@ -3189,41 +3208,133 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
               </div>
 
               {/* Fila 2 */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-start">
-                <div>
-                  <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-700 mb-1">Alcance Técnico</label>
-                  <input
-                    value={subScope}
-                    placeholder="Ej. Montaje de estructura metálica, soldadura tubería"
-                    onChange={(e) => setSubScope(e.target.value)}
-                    className="w-full h-[38px] px-3 rounded-xl border border-slate-200 bg-white"
-                  />
-                </div>
-                <div>
-                  <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-700 mb-1">Valor Contratado (COP) *</label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={subAmount || ''}
-                    placeholder="0"
-                    onChange={(e) => setSubAmount(Math.max(0, Number(e.target.value) || 0))}
-                    className="w-full h-[38px] px-3 rounded-xl border border-slate-200 bg-white text-right font-mono"
-                  />
-                  <span className="block text-[11px] text-slate-500 mt-0.5 text-right">{formatCOP(subAmount)}</span>
-                </div>
-                <div>
-                  <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-700 mb-1">Otrosíes / Adiciones (COP)</label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={subAddendums || ''}
-                    placeholder="0"
-                    onChange={(e) => setSubAddendums(Math.max(0, Number(e.target.value) || 0))}
-                    className="w-full h-[38px] px-3 rounded-xl border border-slate-200 bg-white text-right font-mono"
-                  />
-                  <span className="block text-[11px] text-slate-500 mt-0.5 text-right">{formatCOP(subAddendums)}</span>
-                </div>
-              </div>
+              {(() => {
+                const isUnitMod = subModality.includes('APU') || subModality.includes('Hora-Hombre') || subModality.includes('Peso');
+                const isAdminMod = subModality.includes('Administración Delegada');
+                const computedAmount = isUnitMod
+                  ? Math.round(subContractedQty * subUnitRate)
+                  : isAdminMod
+                    ? Math.round(subAdminBase * (1 + subFeePct / 100))
+                    : subAmount;
+                return (
+                  <>
+                    {(isUnitMod || isAdminMod) && (
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-start p-3 rounded-xl bg-white border border-slate-200">
+                        {isUnitMod ? (
+                          <>
+                            <div>
+                              <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-700 mb-1">Unidad *</label>
+                              <select
+                                value={subUnit}
+                                onChange={(e) => setSubUnit(e.target.value)}
+                                className="w-full h-[38px] px-3 rounded-xl border border-slate-200 bg-white"
+                              >
+                                <option value="Kg">Kg</option>
+                                <option value="Ton">Ton</option>
+                                <option value="Ml">Ml</option>
+                                <option value="Horas">Horas</option>
+                                <option value="Día Cuadrilla">Día Cuadrilla</option>
+                                <option value="Und">Und</option>
+                              </select>
+                            </div>
+                            <div>
+                              <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-700 mb-1">Cantidad Contratada *</label>
+                              <input
+                                type="number"
+                                min={0}
+                                step="any"
+                                value={subContractedQty || ''}
+                                placeholder="0"
+                                onChange={(e) => setSubContractedQty(Math.max(0, Number(e.target.value) || 0))}
+                                className="w-full h-[38px] px-3 rounded-xl border border-slate-200 bg-white text-right font-mono"
+                              />
+                            </div>
+                            <div>
+                              <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-700 mb-1">Tarifa Unitaria (COP) *</label>
+                              <input
+                                type="number"
+                                min={0}
+                                step="any"
+                                value={subUnitRate || ''}
+                                placeholder="0"
+                                onChange={(e) => setSubUnitRate(Math.max(0, Number(e.target.value) || 0))}
+                                className="w-full h-[38px] px-3 rounded-xl border border-slate-200 bg-white text-right font-mono"
+                              />
+                              <span className="block text-[11px] text-slate-500 mt-0.5 text-right">{formatCOP(subUnitRate)}</span>
+                            </div>
+                          </>
+                        ) : (
+                          <>
+                            <div>
+                              <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-700 mb-1">Presupuesto Base Reembolsable (COP) *</label>
+                              <input
+                                type="number"
+                                min={0}
+                                step="any"
+                                value={subAdminBase || ''}
+                                placeholder="0"
+                                onChange={(e) => setSubAdminBase(Math.max(0, Number(e.target.value) || 0))}
+                                className="w-full h-[38px] px-3 rounded-xl border border-slate-200 bg-white text-right font-mono"
+                              />
+                              <span className="block text-[11px] text-slate-500 mt-0.5 text-right">{formatCOP(subAdminBase)}</span>
+                            </div>
+                            <div>
+                              <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-700 mb-1">% Honorarios / Fee *</label>
+                              <input
+                                type="number"
+                                min={0}
+                                step="any"
+                                value={subFeePct || ''}
+                                placeholder="10"
+                                onChange={(e) => setSubFeePct(Math.max(0, Number(e.target.value) || 0))}
+                                className="w-full h-[38px] px-3 rounded-xl border border-slate-200 bg-white text-right font-mono"
+                              />
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    )}
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-start">
+                      <div>
+                        <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-700 mb-1">Alcance Técnico</label>
+                        <input
+                          value={subScope}
+                          placeholder="Ej. Montaje de estructura metálica, soldadura tubería"
+                          onChange={(e) => setSubScope(e.target.value)}
+                          className="w-full h-[38px] px-3 rounded-xl border border-slate-200 bg-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-700 mb-1">Valor Contratado (COP) *</label>
+                        <input
+                          type="number"
+                          min={0}
+                          readOnly={isUnitMod || isAdminMod}
+                          value={computedAmount || ''}
+                          placeholder="0"
+                          onChange={(e) => setSubAmount(Math.max(0, Number(e.target.value) || 0))}
+                          className={`w-full h-[38px] px-3 rounded-xl border border-slate-200 text-right font-mono ${
+                            isUnitMod || isAdminMod ? 'bg-slate-100 text-slate-600 cursor-not-allowed' : 'bg-white'
+                          }`}
+                        />
+                        <span className="block text-[11px] text-slate-500 mt-0.5 text-right">{formatCOP(computedAmount)}</span>
+                      </div>
+                      <div>
+                        <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-700 mb-1">Otrosíes / Adiciones (COP)</label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={subAddendums || ''}
+                          placeholder="0"
+                          onChange={(e) => setSubAddendums(Math.max(0, Number(e.target.value) || 0))}
+                          className="w-full h-[38px] px-3 rounded-xl border border-slate-200 bg-white text-right font-mono"
+                        />
+                        <span className="block text-[11px] text-slate-500 mt-0.5 text-right">{formatCOP(subAddendums)}</span>
+                      </div>
+                    </div>
+                  </>
+                );
+              })()}
 
               {/* Fila 3 */}
               <div className="grid grid-cols-1 md:grid-cols-5 gap-3 items-start">
@@ -3404,10 +3515,10 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                     setSubCutReteIca(0);
                                     setSubCutPilaChecked(false);
                                     setSubCutQty(0);
-                                    setSubCutUnitRate(0);
+                                    setSubCutUnitRate(Number(s.unitRate || 0));
                                     setSubCutPct(0);
                                     setSubCutAdminCost(0);
-                                    setSubCutFeePct(10);
+                                    setSubCutFeePct(Number(s.feePct ?? 10));
                                   }}
                                   className="px-2 py-1 rounded-lg bg-[#00668F] text-white text-[10px] font-bold cursor-pointer"
                                 >
@@ -3525,95 +3636,122 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                         setSubCutReteIca(Math.round(cleanG * (icaRate / 1000)));
                       };
                       if (isUnit) {
+                        const cantContratada = Number(subCutTarget.contractedQty || 0);
+                        const acumQty = (subCutTarget.cuts || []).reduce((acc: number, c: any) => acc + Number(c.qty || 0), 0);
+                        const dispQty = Math.max(0, cantContratada - acumQty);
+                        const unitLabel = subCutTarget.unit || 'Und';
                         return (
-                          <div className="grid grid-cols-2 gap-3 p-3 rounded-xl bg-slate-800/60 border border-slate-700">
-                            <div>
-                              <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-300 mb-1">Cantidad Ejecutada</label>
-                              <input
-                                type="number"
-                                min={0}
-                                step="any"
-                                value={subCutQty || ''}
-                                placeholder="0"
-                                onChange={(e) => {
-                                  const q = Math.max(0, Number(e.target.value) || 0);
-                                  setSubCutQty(q);
-                                  applyGross(q * subCutUnitRate);
-                                }}
-                                className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono text-right"
-                              />
-                            </div>
-                            <div>
-                              <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-300 mb-1">Tarifa Unitaria (COP)</label>
-                              <input
-                                type="number"
-                                min={0}
-                                step="any"
-                                value={subCutUnitRate || ''}
-                                placeholder="0"
-                                onChange={(e) => {
-                                  const r = Math.max(0, Number(e.target.value) || 0);
-                                  setSubCutUnitRate(r);
-                                  applyGross(subCutQty * r);
-                                }}
-                                className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono text-right"
-                              />
+                          <div className="space-y-2 p-3 rounded-xl bg-slate-800/60 border border-slate-700">
+                            {cantContratada > 0 && (
+                              <div className="text-[11px] text-slate-300 flex flex-wrap gap-3">
+                                <span>Cant. Contratada: <strong>{cantContratada} {unitLabel}</strong></span>
+                                <span>Acumulada: <strong>{acumQty} {unitLabel}</strong></span>
+                                <span className="text-emerald-400">Disponible: <strong>{dispQty} {unitLabel}</strong></span>
+                              </div>
+                            )}
+                            <div className="grid grid-cols-2 gap-3">
+                              <div>
+                                <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-300 mb-1">
+                                  Cantidad Ejecutada ({unitLabel})
+                                </label>
+                                <input
+                                  type="number"
+                                  min={0}
+                                  step="any"
+                                  value={subCutQty || ''}
+                                  placeholder="0"
+                                  onChange={(e) => {
+                                    const q = Math.max(0, Number(e.target.value) || 0);
+                                    setSubCutQty(q);
+                                    applyGross(q * subCutUnitRate);
+                                  }}
+                                  className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono text-right"
+                                />
+                              </div>
+                              <div>
+                                <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-300 mb-1">Tarifa Unitaria (COP)</label>
+                                <input
+                                  type="number"
+                                  min={0}
+                                  step="any"
+                                  value={subCutUnitRate || ''}
+                                  placeholder="0"
+                                  onChange={(e) => {
+                                    const r = Math.max(0, Number(e.target.value) || 0);
+                                    setSubCutUnitRate(r);
+                                    applyGross(subCutQty * r);
+                                  }}
+                                  className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono text-right"
+                                />
+                              </div>
                             </div>
                           </div>
                         );
                       }
                       if (isAdmin) {
+                        const feeVal = Math.round((subCutAdminCost * subCutFeePct) / 100);
                         return (
-                          <div className="grid grid-cols-2 gap-3 p-3 rounded-xl bg-slate-800/60 border border-slate-700">
-                            <div>
-                              <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-300 mb-1">Costos Soportados (COP)</label>
-                              <input
-                                type="number"
-                                min={0}
-                                step="any"
-                                value={subCutAdminCost || ''}
-                                placeholder="0"
-                                onChange={(e) => {
-                                  const c = Math.max(0, Number(e.target.value) || 0);
-                                  setSubCutAdminCost(c);
-                                  applyGross(c * (1 + subCutFeePct / 100));
-                                }}
-                                className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono text-right"
-                              />
+                          <div className="space-y-2 p-3 rounded-xl bg-slate-800/60 border border-slate-700">
+                            <div className="grid grid-cols-2 gap-3">
+                              <div>
+                                <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-300 mb-1">Costos Reembolsables Soportados (COP)</label>
+                                <input
+                                  type="number"
+                                  min={0}
+                                  step="any"
+                                  value={subCutAdminCost || ''}
+                                  placeholder="0"
+                                  onChange={(e) => {
+                                    const c = Math.max(0, Number(e.target.value) || 0);
+                                    setSubCutAdminCost(c);
+                                    applyGross(c * (1 + subCutFeePct / 100));
+                                  }}
+                                  className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono text-right"
+                                />
+                              </div>
+                              <div>
+                                <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-300 mb-1">% Fee Pactado</label>
+                                <input
+                                  type="number"
+                                  min={0}
+                                  step="any"
+                                  value={subCutFeePct || ''}
+                                  placeholder="10"
+                                  onChange={(e) => {
+                                    const f = Math.max(0, Number(e.target.value) || 0);
+                                    setSubCutFeePct(f);
+                                    applyGross(subCutAdminCost * (1 + f / 100));
+                                  }}
+                                  className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono text-right"
+                                />
+                              </div>
                             </div>
-                            <div>
-                              <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-300 mb-1">% Fee Administración</label>
-                              <input
-                                type="number"
-                                min={0}
-                                step="any"
-                                value={subCutFeePct || ''}
-                                placeholder="10"
-                                onChange={(e) => {
-                                  const f = Math.max(0, Number(e.target.value) || 0);
-                                  setSubCutFeePct(f);
-                                  applyGross(subCutAdminCost * (1 + f / 100));
-                                }}
-                                className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono text-right"
-                              />
+                            <div className="text-[11px] text-sky-300 font-semibold">
+                              Fee calculado ({subCutFeePct}%): {formatCOP(feeVal)}
                             </div>
                           </div>
                         );
                       }
+                      const acumPct = valorVig > 0 ? Math.round((Number(subCutTarget.executedAmount || 0) / valorVig) * 100) : 0;
+                      const dispPct = Math.max(0, 100 - acumPct);
                       return (
-                        <div className="p-3 rounded-xl bg-slate-800/60 border border-slate-700">
+                        <div className="space-y-2 p-3 rounded-xl bg-slate-800/60 border border-slate-700">
+                          <div className="text-[11px] text-slate-300 flex flex-wrap gap-3">
+                            <span>Acumulado Anterior: <strong>{acumPct}%</strong></span>
+                            <span className="text-emerald-400">Disponible: <strong>{dispPct}%</strong></span>
+                          </div>
                           <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-300 mb-1">
-                            % Avance del Corte (sobre {formatCOP(valorVig)})
+                            % Avance Certificado del Periodo (sobre {formatCOP(valorVig)})
                           </label>
                           <input
                             type="number"
                             min={0}
-                            max={100}
+                            max={dispPct}
                             step="any"
                             value={subCutPct || ''}
                             placeholder="0"
                             onChange={(e) => {
-                              const p = Math.max(0, Math.min(100, Number(e.target.value) || 0));
+                              const p = Math.max(0, Math.min(dispPct, Number(e.target.value) || 0));
                               setSubCutPct(p);
                               applyGross((valorVig * p) / 100);
                             }}
