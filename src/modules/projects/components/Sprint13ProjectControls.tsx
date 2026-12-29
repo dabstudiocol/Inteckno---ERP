@@ -249,7 +249,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
   const [ncObservation, setNcObservation] = useState<string>('');
   const [subOrderNumber, setSubOrderNumber] = useState<string>('');
   const [subBudgetItemCode, setSubBudgetItemCode] = useState<string>('');
-  const [subModality, setSubModality] = useState<string>('Precio Global Fijo');
+  const [subModality, setSubModality] = useState<string>('Precio Global Fijo (Suma Alzada)');
   const [subScope, setSubScope] = useState<string>('');
   const [subAddendums, setSubAddendums] = useState<number>(0);
   const [subAdvancePct, setSubAdvancePct] = useState<number>(0);
@@ -265,6 +265,11 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
   const [subCutReteFuente, setSubCutReteFuente] = useState<number>(0);
   const [subCutReteIca, setSubCutReteIca] = useState<number>(0);
   const [subCutPilaChecked, setSubCutPilaChecked] = useState<boolean>(false);
+  const [subCutQty, setSubCutQty] = useState<number>(0);
+  const [subCutUnitRate, setSubCutUnitRate] = useState<number>(0);
+  const [subCutPct, setSubCutPct] = useState<number>(0);
+  const [subCutAdminCost, setSubCutAdminCost] = useState<number>(0);
+  const [subCutFeePct, setSubCutFeePct] = useState<number>(10);
   const [subToDelete, setSubToDelete] = useState<any | null>(null);
   const [expandedSubId, setExpandedSubId] = useState<string | null>(null);
   const [expandedChapterCode, setExpandedChapterCode] = useState<string | null>(null);
@@ -3173,10 +3178,12 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                     onChange={(e) => setSubModality(e.target.value)}
                     className="w-full h-[38px] px-3 rounded-xl border border-slate-200 bg-white"
                   >
-                    <option value="Precio Global Fijo">Precio Global Fijo</option>
+                    <option value="Precio Global Fijo (Suma Alzada)">Precio Global Fijo (Suma Alzada)</option>
                     <option value="Precios Unitarios APU">Precios Unitarios APU</option>
                     <option value="Hora-Hombre / Cuadrilla">Hora-Hombre / Cuadrilla</option>
-                    <option value="Por Peso / Longitud">Por Peso / Longitud</option>
+                    <option value="Por Peso / Longitud (Kg / Ton / Ml)">Por Peso / Longitud (Kg / Ton / Ml)</option>
+                    <option value="Por Hito / Entregable Técnico">Por Hito / Entregable Técnico</option>
+                    <option value="Administración Delegada (Costo + Fee)">Administración Delegada (Costo + Fee)</option>
                   </select>
                 </div>
               </div>
@@ -3396,6 +3403,11 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                     setSubCutReteFuente(0);
                                     setSubCutReteIca(0);
                                     setSubCutPilaChecked(false);
+                                    setSubCutQty(0);
+                                    setSubCutUnitRate(0);
+                                    setSubCutPct(0);
+                                    setSubCutAdminCost(0);
+                                    setSubCutFeePct(10);
                                   }}
                                   className="px-2 py-1 rounded-lg bg-[#00668F] text-white text-[10px] font-bold cursor-pointer"
                                 >
@@ -3496,6 +3508,120 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                     </button>
                   </div>
                   <div className="p-5 space-y-3 overflow-y-auto flex-1 text-xs">
+                    {(() => {
+                      const mod = String(subCutTarget.modality || '');
+                      const isUnit = mod.includes('APU') || mod.includes('Hora-Hombre') || mod.includes('Peso');
+                      const isAdmin = mod.includes('Administración Delegada');
+                      const valorVig = Number(subCutTarget.contractAmount || 0) + Number(subCutTarget.addendumsAmount || 0);
+                      const applyGross = (g: number) => {
+                        const cleanG = Math.max(0, Math.round(g));
+                        setSubCutGross(cleanG);
+                        const advPct = Number(subCutTarget.advancePct || 0);
+                        const retPct = Number(subCutTarget.retentionPct || 0);
+                        const icaRate = Number((project as any).icaRatePerMil || 6.9);
+                        setSubCutAmort(Math.round((cleanG * advPct) / 100));
+                        setSubCutRet(Math.round((cleanG * retPct) / 100));
+                        setSubCutReteFuente(Math.round(cleanG * 0.02));
+                        setSubCutReteIca(Math.round(cleanG * (icaRate / 1000)));
+                      };
+                      if (isUnit) {
+                        return (
+                          <div className="grid grid-cols-2 gap-3 p-3 rounded-xl bg-slate-800/60 border border-slate-700">
+                            <div>
+                              <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-300 mb-1">Cantidad Ejecutada</label>
+                              <input
+                                type="number"
+                                min={0}
+                                step="any"
+                                value={subCutQty || ''}
+                                placeholder="0"
+                                onChange={(e) => {
+                                  const q = Math.max(0, Number(e.target.value) || 0);
+                                  setSubCutQty(q);
+                                  applyGross(q * subCutUnitRate);
+                                }}
+                                className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono text-right"
+                              />
+                            </div>
+                            <div>
+                              <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-300 mb-1">Tarifa Unitaria (COP)</label>
+                              <input
+                                type="number"
+                                min={0}
+                                step="any"
+                                value={subCutUnitRate || ''}
+                                placeholder="0"
+                                onChange={(e) => {
+                                  const r = Math.max(0, Number(e.target.value) || 0);
+                                  setSubCutUnitRate(r);
+                                  applyGross(subCutQty * r);
+                                }}
+                                className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono text-right"
+                              />
+                            </div>
+                          </div>
+                        );
+                      }
+                      if (isAdmin) {
+                        return (
+                          <div className="grid grid-cols-2 gap-3 p-3 rounded-xl bg-slate-800/60 border border-slate-700">
+                            <div>
+                              <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-300 mb-1">Costos Soportados (COP)</label>
+                              <input
+                                type="number"
+                                min={0}
+                                step="any"
+                                value={subCutAdminCost || ''}
+                                placeholder="0"
+                                onChange={(e) => {
+                                  const c = Math.max(0, Number(e.target.value) || 0);
+                                  setSubCutAdminCost(c);
+                                  applyGross(c * (1 + subCutFeePct / 100));
+                                }}
+                                className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono text-right"
+                              />
+                            </div>
+                            <div>
+                              <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-300 mb-1">% Fee Administración</label>
+                              <input
+                                type="number"
+                                min={0}
+                                step="any"
+                                value={subCutFeePct || ''}
+                                placeholder="10"
+                                onChange={(e) => {
+                                  const f = Math.max(0, Number(e.target.value) || 0);
+                                  setSubCutFeePct(f);
+                                  applyGross(subCutAdminCost * (1 + f / 100));
+                                }}
+                                className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono text-right"
+                              />
+                            </div>
+                          </div>
+                        );
+                      }
+                      return (
+                        <div className="p-3 rounded-xl bg-slate-800/60 border border-slate-700">
+                          <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-300 mb-1">
+                            % Avance del Corte (sobre {formatCOP(valorVig)})
+                          </label>
+                          <input
+                            type="number"
+                            min={0}
+                            max={100}
+                            step="any"
+                            value={subCutPct || ''}
+                            placeholder="0"
+                            onChange={(e) => {
+                              const p = Math.max(0, Math.min(100, Number(e.target.value) || 0));
+                              setSubCutPct(p);
+                              applyGross((valorVig * p) / 100);
+                            }}
+                            className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono text-right"
+                          />
+                        </div>
+                      );
+                    })()}
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
                         <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-300 mb-1">Valor Bruto Corte (COP) *</label>
