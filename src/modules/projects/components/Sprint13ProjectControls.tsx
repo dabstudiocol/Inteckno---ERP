@@ -271,6 +271,16 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
   const [subReqHeights, setSubReqHeights] = useState<boolean>(false);
   const [subPolicyExpiry, setSubPolicyExpiry] = useState<string>('');
   const [subContractPdfUrl, setSubContractPdfUrl] = useState<string>('');
+  const [subContractPdfName, setSubContractPdfName] = useState<string>('');
+  const [hseqModalSub, setHseqModalSub] = useState<any | null>(null);
+  const [hseqPilaPeriod, setHseqPilaPeriod] = useState<string>('');
+  const [hseqPilaPayDate, setHseqPilaPayDate] = useState<string>('');
+  const [hseqPilaUrl, setHseqPilaUrl] = useState<string>('');
+  const [hseqPolicyUrl, setHseqPolicyUrl] = useState<string>('');
+  const [hseqHeightsUrl, setHseqHeightsUrl] = useState<string>('');
+  const [hseqAuthorizedStaff, setHseqAuthorizedStaff] = useState<string>('');
+  const [subCutSupervisor, setSubCutSupervisor] = useState<string>('');
+  const [subCutSupportUrl, setSubCutSupportUrl] = useState<string>('');
   const [subCutTarget, setSubCutTarget] = useState<any | null>(null);
   const [subCutGross, setSubCutGross] = useState<number>(0);
   const [subCutAmort, setSubCutAmort] = useState<number>(0);
@@ -563,6 +573,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
       setSubEndDate('');
       setSubPolicyExpiry('');
       setSubContractPdfUrl('');
+      setSubContractPdfName('');
       setSubBlockedReason('');
       notify('success', 'Subcontratista vinculado', `${rec.name} (${nextOs}) guardado en el proyecto.`);
     } catch (err: any) {
@@ -2138,6 +2149,106 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
               </table>
             </div>
 
+            {hseqModalSub && (
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+                <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-xl w-full max-h-[90vh] overflow-hidden flex flex-col shadow-2xl">
+                  <div className="px-5 py-3 border-b border-slate-800 flex items-center justify-between">
+                    <h4 className="font-bold text-sm text-white">Gestor Documental HSEQ — {hseqModalSub.name}</h4>
+                    <button type="button" onClick={() => setHseqModalSub(null)} className="text-slate-400 hover:text-white cursor-pointer px-2">
+                      ✕
+                    </button>
+                  </div>
+                  <div className="p-5 space-y-4 overflow-y-auto flex-1 text-xs">
+                    <div className="p-3 rounded-xl bg-slate-800/60 border border-slate-700 space-y-2">
+                      <div className="font-bold text-slate-200">1. Planilla PILA</div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="block text-[11px] text-slate-400 mb-1">Periodo (Mes/Año)</label>
+                          <input value={hseqPilaPeriod} onChange={(e) => setHseqPilaPeriod(e.target.value)} placeholder="Ej. 12/2026" className="w-full px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-white" />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] text-slate-400 mb-1">Fecha de Pago</label>
+                          <input type="date" value={hseqPilaPayDate} onChange={(e) => setHseqPilaPayDate(e.target.value)} className="w-full px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-white" />
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <label className="px-3 py-1.5 rounded-lg bg-[#00668F] text-white font-bold cursor-pointer">
+                          {hseqPilaUrl ? '✓ Reemplazar PILA' : 'Subir PILA (PDF/Img)'}
+                          <input type="file" accept=".pdf,image/*" className="hidden" onChange={async (e) => {
+                            const f = e.target.files?.[0]; if (!f) return;
+                            try { const res = await uploadInventoryDocument(`documentos_erp/${project.id}`, f); setHseqPilaUrl(res.urlArchivo); notify('info', 'PILA subida', 'Archivo guardado en Storage.'); } catch (err: any) { notify('urgent', 'Error', err?.message || 'Error subiendo PILA.'); }
+                          }} />
+                        </label>
+                        {hseqPilaUrl && <a href={hseqPilaUrl} target="_blank" rel="noopener noreferrer" className="text-sky-400 underline">Ver PILA</a>}
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-xl bg-slate-800/60 border border-slate-700 space-y-2">
+                      <div className="font-bold text-slate-200">2. PDF Póliza de Cumplimiento y Salarios</div>
+                      <div className="flex items-center gap-3">
+                        <label className="px-3 py-1.5 rounded-lg bg-[#00668F] text-white font-bold cursor-pointer">
+                          {hseqPolicyUrl ? '✓ Reemplazar Póliza' : 'Subir Póliza (PDF)'}
+                          <input type="file" accept=".pdf,image/*" className="hidden" onChange={async (e) => {
+                            const f = e.target.files?.[0]; if (!f) return;
+                            try { const res = await uploadInventoryDocument(`documentos_erp/${project.id}`, f); setHseqPolicyUrl(res.urlArchivo); notify('info', 'Póliza subida', 'Archivo guardado en Storage.'); } catch (err: any) { notify('urgent', 'Error', err?.message || 'Error subiendo Póliza.'); }
+                          }} />
+                        </label>
+                        {hseqPolicyUrl && <a href={hseqPolicyUrl} target="_blank" rel="noopener noreferrer" className="text-sky-400 underline">Ver Póliza</a>}
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-xl bg-slate-800/60 border border-slate-700 space-y-2">
+                      <div className="font-bold text-slate-200">3. Certificados Alturas / Soldadores (WPS)</div>
+                      <input value={hseqAuthorizedStaff} onChange={(e) => setHseqAuthorizedStaff(e.target.value)} placeholder="Nombres del personal autorizado..." className="w-full px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-white" />
+                      <div className="flex items-center gap-3">
+                        <label className="px-3 py-1.5 rounded-lg bg-[#00668F] text-white font-bold cursor-pointer">
+                          {hseqHeightsUrl ? '✓ Reemplazar Certificados' : 'Subir Certificados (PDF/Img)'}
+                          <input type="file" accept=".pdf,image/*" className="hidden" onChange={async (e) => {
+                            const f = e.target.files?.[0]; if (!f) return;
+                            try { const res = await uploadInventoryDocument(`documentos_erp/${project.id}`, f); setHseqHeightsUrl(res.urlArchivo); notify('info', 'Certificados subidos', 'Archivo guardado en Storage.'); } catch (err: any) { notify('urgent', 'Error', err?.message || 'Error subiendo certificados.'); }
+                          }} />
+                        </label>
+                        {hseqHeightsUrl && <a href={hseqHeightsUrl} target="_blank" rel="noopener noreferrer" className="text-sky-400 underline">Ver Certificados</a>}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="px-5 py-3 border-t border-slate-800 flex justify-end gap-2">
+                    <button type="button" onClick={() => setHseqModalSub(null)} className="px-4 py-2 rounded-xl border border-slate-700 text-slate-300 font-semibold cursor-pointer">Cancelar</button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const nextSubs = (project.subcontractors || []).map((item: any) =>
+                          item.id === hseqModalSub.id
+                            ? {
+                                ...item,
+                                pilaUrl: hseqPilaUrl || item.pilaUrl,
+                                hseqDocs: {
+                                  pilaPeriod: hseqPilaPeriod.trim() || undefined,
+                                  pilaPayDate: hseqPilaPayDate || undefined,
+                                  pilaUrl: hseqPilaUrl || undefined,
+                                  policyUrl: hseqPolicyUrl || undefined,
+                                  heightsUrl: hseqHeightsUrl || undefined,
+                                  authorizedStaff: hseqAuthorizedStaff.trim() || undefined,
+                                  updatedAt: new Date().toISOString(),
+                                },
+                              }
+                            : item
+                        );
+                        try {
+                          await updateProject(project.id, JSON.parse(JSON.stringify({ subcontractors: nextSubs })));
+                          setHseqModalSub(null);
+                          notify('success', 'Documentos HSEQ guardados', `Expediente actualizado para ${hseqModalSub.name}.`);
+                        } catch (err: any) {
+                          notify('urgent', 'Error al guardar HSEQ', err?.message || 'No se pudo guardar en Firestore.');
+                        }
+                      }}
+                      className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer"
+                    >
+                      Guardar Expediente HSEQ
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
             <ConfirmDeleteModal
               isOpen={Boolean(certToDelete)}
               onClose={() => setCertToDelete(null)}
@@ -3510,9 +3621,15 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                   </label>
                 </div>
                 <div className="flex items-center gap-2">
-                  <label className="h-[38px] px-3 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer">
+                  <label
+                    className={`h-[38px] px-3 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer ${
+                      subContractPdfUrl
+                        ? 'bg-emerald-600/20 text-emerald-700 border-emerald-500/40'
+                        : 'border-slate-300 bg-white hover:bg-slate-100 text-slate-700'
+                    }`}
+                  >
                     <Upload size={13} />
-                    <span>{subContractPdfUrl ? 'Contrato PDF Adjunto ✓' : 'Adjuntar Contrato (PDF)'}</span>
+                    <span>{subContractPdfUrl ? `✓ ${subContractPdfName || 'Contrato PDF'}` : 'Adjuntar Contrato (PDF)'}</span>
                     <input
                       type="file"
                       accept=".pdf,image/*"
@@ -3523,6 +3640,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                         try {
                           const res = await uploadInventoryDocument(`documentos_erp/${project.id}`, file);
                           setSubContractPdfUrl(res.urlArchivo);
+                          setSubContractPdfName(file.name);
                           notify('info', 'Contrato adjuntado', 'PDF cargado en Firebase Storage.');
                         } catch (err: any) {
                           notify('urgent', 'Error al subir contrato', err?.message || 'No se pudo subir el archivo.');
@@ -3621,6 +3739,22 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                   {pilaExpired ? 'PILA Vencida' : `Vigente ${s.pilaValidUntil}`}
                                 </span>
                               )}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const docs = s.hseqDocs || {};
+                                  setHseqModalSub(s);
+                                  setHseqPilaPeriod(docs.pilaPeriod || '');
+                                  setHseqPilaPayDate(docs.pilaPayDate || '');
+                                  setHseqPilaUrl(docs.pilaUrl || s.pilaUrl || '');
+                                  setHseqPolicyUrl(docs.policyUrl || '');
+                                  setHseqHeightsUrl(docs.heightsUrl || '');
+                                  setHseqAuthorizedStaff(docs.authorizedStaff || '');
+                                }}
+                                className="block mx-auto text-[10px] text-sky-600 hover:underline font-bold cursor-pointer"
+                              >
+                                Gestor HSEQ
+                              </button>
                               <label className="block text-[10px] text-[#00668F] hover:underline font-semibold cursor-pointer">
                                 + Cargar PILA
                                 <input
@@ -3665,6 +3799,8 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                     setSubCutPct(0);
                                     setSubCutAdminCost(0);
                                     setSubCutFeePct(Number(s.feePct ?? 10));
+                                    setSubCutSupervisor('');
+                                    setSubCutSupportUrl('');
                                   }}
                                   className="px-2 py-1 rounded-lg bg-[#00668F] text-white text-[10px] font-bold cursor-pointer"
                                 >
@@ -3998,6 +4134,43 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                         />
                       </div>
                     </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-300 mb-1">Residente / Supervisor STC</label>
+                        <CreatableSelect
+                          value={subCutSupervisor}
+                          onChange={(v) => setSubCutSupervisor(String(v || ''))}
+                          options={(employees || []).map((e: any) => ({
+                            value: e.name || '',
+                            label: `${e.name || ''}${e.role ? ` (${e.role})` : ''}`,
+                          })).filter((o: any) => o.value)}
+                          placeholder="Seleccionar supervisor..."
+                        />
+                      </div>
+                      <div>
+                        <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-300 mb-1">Soporte Técnico del Corte (PDF/Img)</label>
+                        <label className="h-[38px] px-3 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer w-full">
+                          <Upload size={13} />
+                          <span>{subCutSupportUrl ? '✓ Soporte cargado' : 'Subir Soporte'}</span>
+                          <input
+                            type="file"
+                            accept=".pdf,image/*"
+                            className="hidden"
+                            onChange={async (e) => {
+                              const file = e.target.files?.[0];
+                              if (!file) return;
+                              try {
+                                const res = await uploadInventoryDocument(`documentos_erp/${project.id}`, file);
+                                setSubCutSupportUrl(res.urlArchivo);
+                                notify('info', 'Soporte cargado', 'Archivo subido a Firebase Storage.');
+                              } catch (err: any) {
+                                notify('urgent', 'Error', err?.message || 'No se pudo subir el soporte.');
+                              }
+                            }}
+                          />
+                        </label>
+                      </div>
+                    </div>
                     <label className="flex items-center gap-2 p-3 rounded-xl bg-amber-950/40 border border-amber-700/60 text-amber-200 font-semibold cursor-pointer">
                       <input
                         type="checkbox"
@@ -4041,6 +4214,8 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                           reteFuente: subCutReteFuente,
                           reteIca: subCutReteIca,
                           netPayable,
+                          supervisorName: subCutSupervisor.trim() || undefined,
+                          supportUrl: subCutSupportUrl || undefined,
                           pilaVerified: true,
                           accountingEntry: {
                             debit: [{ account: '73/74', name: 'Costos de Contratos', amount: subCutGross }],
@@ -4080,6 +4255,106 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                       className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer"
                     >
                       Confirmar Corte
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {hseqModalSub && (
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+                <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-xl w-full max-h-[90vh] overflow-hidden flex flex-col shadow-2xl">
+                  <div className="px-5 py-3 border-b border-slate-800 flex items-center justify-between">
+                    <h4 className="font-bold text-sm text-white">Gestor Documental HSEQ — {hseqModalSub.name}</h4>
+                    <button type="button" onClick={() => setHseqModalSub(null)} className="text-slate-400 hover:text-white cursor-pointer px-2">
+                      ✕
+                    </button>
+                  </div>
+                  <div className="p-5 space-y-4 overflow-y-auto flex-1 text-xs">
+                    <div className="p-3 rounded-xl bg-slate-800/60 border border-slate-700 space-y-2">
+                      <div className="font-bold text-slate-200">1. Planilla PILA</div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="block text-[11px] text-slate-400 mb-1">Periodo (Mes/Año)</label>
+                          <input value={hseqPilaPeriod} onChange={(e) => setHseqPilaPeriod(e.target.value)} placeholder="Ej. 12/2026" className="w-full px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-white" />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] text-slate-400 mb-1">Fecha de Pago</label>
+                          <input type="date" value={hseqPilaPayDate} onChange={(e) => setHseqPilaPayDate(e.target.value)} className="w-full px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-white" />
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <label className="px-3 py-1.5 rounded-lg bg-[#00668F] text-white font-bold cursor-pointer">
+                          {hseqPilaUrl ? '✓ Reemplazar PILA' : 'Subir PILA (PDF/Img)'}
+                          <input type="file" accept=".pdf,image/*" className="hidden" onChange={async (e) => {
+                            const f = e.target.files?.[0]; if (!f) return;
+                            try { const res = await uploadInventoryDocument(`documentos_erp/${project.id}`, f); setHseqPilaUrl(res.urlArchivo); notify('info', 'PILA subida', 'Archivo guardado en Storage.'); } catch (err: any) { notify('urgent', 'Error', err?.message || 'Error subiendo PILA.'); }
+                          }} />
+                        </label>
+                        {hseqPilaUrl && <a href={hseqPilaUrl} target="_blank" rel="noopener noreferrer" className="text-sky-400 underline">Ver PILA</a>}
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-xl bg-slate-800/60 border border-slate-700 space-y-2">
+                      <div className="font-bold text-slate-200">2. PDF Póliza de Cumplimiento y Salarios</div>
+                      <div className="flex items-center gap-3">
+                        <label className="px-3 py-1.5 rounded-lg bg-[#00668F] text-white font-bold cursor-pointer">
+                          {hseqPolicyUrl ? '✓ Reemplazar Póliza' : 'Subir Póliza (PDF)'}
+                          <input type="file" accept=".pdf,image/*" className="hidden" onChange={async (e) => {
+                            const f = e.target.files?.[0]; if (!f) return;
+                            try { const res = await uploadInventoryDocument(`documentos_erp/${project.id}`, f); setHseqPolicyUrl(res.urlArchivo); notify('info', 'Póliza subida', 'Archivo guardado en Storage.'); } catch (err: any) { notify('urgent', 'Error', err?.message || 'Error subiendo Póliza.'); }
+                          }} />
+                        </label>
+                        {hseqPolicyUrl && <a href={hseqPolicyUrl} target="_blank" rel="noopener noreferrer" className="text-sky-400 underline">Ver Póliza</a>}
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-xl bg-slate-800/60 border border-slate-700 space-y-2">
+                      <div className="font-bold text-slate-200">3. Certificados Alturas / Soldadores (WPS)</div>
+                      <input value={hseqAuthorizedStaff} onChange={(e) => setHseqAuthorizedStaff(e.target.value)} placeholder="Nombres del personal autorizado..." className="w-full px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-white" />
+                      <div className="flex items-center gap-3">
+                        <label className="px-3 py-1.5 rounded-lg bg-[#00668F] text-white font-bold cursor-pointer">
+                          {hseqHeightsUrl ? '✓ Reemplazar Certificados' : 'Subir Certificados (PDF/Img)'}
+                          <input type="file" accept=".pdf,image/*" className="hidden" onChange={async (e) => {
+                            const f = e.target.files?.[0]; if (!f) return;
+                            try { const res = await uploadInventoryDocument(`documentos_erp/${project.id}`, f); setHseqHeightsUrl(res.urlArchivo); notify('info', 'Certificados subidos', 'Archivo guardado en Storage.'); } catch (err: any) { notify('urgent', 'Error', err?.message || 'Error subiendo certificados.'); }
+                          }} />
+                        </label>
+                        {hseqHeightsUrl && <a href={hseqHeightsUrl} target="_blank" rel="noopener noreferrer" className="text-sky-400 underline">Ver Certificados</a>}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="px-5 py-3 border-t border-slate-800 flex justify-end gap-2">
+                    <button type="button" onClick={() => setHseqModalSub(null)} className="px-4 py-2 rounded-xl border border-slate-700 text-slate-300 font-semibold cursor-pointer">Cancelar</button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const nextSubs = (project.subcontractors || []).map((item: any) =>
+                          item.id === hseqModalSub.id
+                            ? {
+                                ...item,
+                                pilaUrl: hseqPilaUrl || item.pilaUrl,
+                                hseqDocs: {
+                                  pilaPeriod: hseqPilaPeriod.trim() || undefined,
+                                  pilaPayDate: hseqPilaPayDate || undefined,
+                                  pilaUrl: hseqPilaUrl || undefined,
+                                  policyUrl: hseqPolicyUrl || undefined,
+                                  heightsUrl: hseqHeightsUrl || undefined,
+                                  authorizedStaff: hseqAuthorizedStaff.trim() || undefined,
+                                  updatedAt: new Date().toISOString(),
+                                },
+                              }
+                            : item
+                        );
+                        try {
+                          await updateProject(project.id, JSON.parse(JSON.stringify({ subcontractors: nextSubs })));
+                          setHseqModalSub(null);
+                          notify('success', 'Documentos HSEQ guardados', `Expediente actualizado para ${hseqModalSub.name}.`);
+                        } catch (err: any) {
+                          notify('urgent', 'Error al guardar HSEQ', err?.message || 'No se pudo guardar en Firestore.');
+                        }
+                      }}
+                      className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer"
+                    >
+                      Guardar Expediente HSEQ
                     </button>
                   </div>
                 </div>
