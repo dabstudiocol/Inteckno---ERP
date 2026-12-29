@@ -271,11 +271,14 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
   const [subReqHeights, setSubReqHeights] = useState<boolean>(false);
   const [subPolicyExpiry, setSubPolicyExpiry] = useState<string>('');
   const [subPilaUrl, setSubPilaUrl] = useState<string>('');
+  const [subPilaName, setSubPilaName] = useState<string>('');
   const [subPilaPeriod, setSubPilaPeriod] = useState<string>('');
   const [subPolicyUrl, setSubPolicyUrl] = useState<string>('');
+  const [subPolicyName, setSubPolicyName] = useState<string>('');
   const [subCertExpiry, setSubCertExpiry] = useState<string>('');
   const [subCertUrl, setSubCertUrl] = useState<string>('');
-  const [subAuthorizedStaff, setSubAuthorizedStaff] = useState<string>('');
+  const [subCertName, setSubCertName] = useState<string>('');
+  const [subAuthorizedStaffList, setSubAuthorizedStaffList] = useState<Array<{ id: string; name: string; cedula: string; role: string; certificate: string; expiry: string }>>([]);
   const [subContractPdfUrl, setSubContractPdfUrl] = useState<string>('');
   const [subContractPdfName, setSubContractPdfName] = useState<string>('');
   const [hseqModalSub, setHseqModalSub] = useState<any | null>(null);
@@ -285,6 +288,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
   const [hseqPolicyUrl, setHseqPolicyUrl] = useState<string>('');
   const [hseqHeightsUrl, setHseqHeightsUrl] = useState<string>('');
   const [hseqAuthorizedStaff, setHseqAuthorizedStaff] = useState<string>('');
+  const [hseqStaffList, setHseqStaffList] = useState<Array<{ id: string; name: string; cedula: string; role: string; certificate: string; expiry: string }>>([]);
   const [hseqArlRisk, setHseqArlRisk] = useState<string>('Riesgo IV');
   const [hseqPilaNumber, setHseqPilaNumber] = useState<string>('');
   const [hseqPolicyExpiry, setHseqPolicyExpiry] = useState<string>('');
@@ -540,6 +544,10 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
       notify('urgent', 'Campos requeridos', 'Selecciona un Proveedor Homologado y un Valor Contratado mayor a $0.');
       return;
     }
+    if ((subPilaUrl && !subPila) || (subPolicyUrl && !subPolicyExpiry)) {
+      notify('urgent', 'Fecha de vigencia requerida', 'Ingresa la fecha de vigencia/vencimiento del documento adjunto.');
+      return;
+    }
     if (subStartDate && subEndDate && subStartDate > subEndDate) {
       notify('urgent', 'Fechas inválidas', 'La Fecha Inicio Pactada no puede ser mayor a la Fecha Fin Pactada.');
       return;
@@ -580,7 +588,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
         policyExpiry: subPolicyExpiry || undefined,
         heightsUrl: subCertUrl || undefined,
         certExpiry: subCertExpiry || undefined,
-        authorizedStaff: subAuthorizedStaff.trim() || undefined,
+        authorizedStaffList: subAuthorizedStaffList.length > 0 ? subAuthorizedStaffList : undefined,
       },
       contractPdfUrl: subContractPdfUrl || undefined,
       executedAmount: 0,
@@ -627,11 +635,14 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
       setSubEndDate('');
       setSubPolicyExpiry('');
       setSubPilaUrl('');
+      setSubPilaName('');
       setSubPilaPeriod('');
       setSubPolicyUrl('');
+      setSubPolicyName('');
       setSubCertExpiry('');
       setSubCertUrl('');
-      setSubAuthorizedStaff('');
+      setSubCertName('');
+      setSubAuthorizedStaffList([]);
       setSubContractPdfUrl('');
       setSubContractPdfName('');
       setSubBlockedReason('');
@@ -2272,8 +2283,38 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                       </div>
                     </div>
                     <div className="p-3 rounded-xl bg-slate-800/60 border border-slate-700 space-y-2">
-                      <div className="font-bold text-slate-200">3. Certificados Alturas / Soldadores (WPS)</div>
-                      <input value={hseqAuthorizedStaff} onChange={(e) => setHseqAuthorizedStaff(e.target.value)} placeholder="Nombres del personal autorizado..." className="w-full px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-white" />
+                      <div className="flex items-center justify-between">
+                        <div className="font-bold text-slate-200">3. Certificados Alturas / Soldadores (WPS)</div>
+                        <button
+                          type="button"
+                          onClick={() => setHseqStaffList((prev) => [...prev, { id: `TR-${Date.now()}`, name: '', cedula: '', role: 'Soldador Calificado', certificate: 'Alturas Avanzado', expiry: '' }])}
+                          className="text-[11px] font-bold text-sky-400 hover:underline cursor-pointer"
+                        >
+                          + Agregar Trabajador
+                        </button>
+                      </div>
+                      {hseqStaffList.map((w, wIdx) => {
+                        const expired = w.expiry && w.expiry < todayStr;
+                        return (
+                          <div key={w.id} className="p-2 rounded-lg bg-slate-900/70 border border-slate-700 space-y-1.5 text-[11px]">
+                            <div className="flex gap-1.5">
+                              <input value={w.name} onChange={(e) => setHseqStaffList((p) => p.map((x, i) => i === wIdx ? { ...x, name: e.target.value } : x))} placeholder="Nombre Completo *" className="flex-1 px-2 py-1 rounded bg-slate-800 border border-slate-700 text-white" />
+                              <input value={w.cedula} onChange={(e) => setHseqStaffList((p) => p.map((x, i) => i === wIdx ? { ...x, cedula: e.target.value } : x))} placeholder="N° Cédula *" className="w-28 px-2 py-1 rounded bg-slate-800 border border-slate-700 text-white font-mono" />
+                              <button type="button" onClick={() => setHseqStaffList((p) => p.filter((_, i) => i !== wIdx))} className="px-2 text-rose-400 font-bold cursor-pointer">×</button>
+                            </div>
+                            <div className="flex gap-1.5 items-center flex-wrap">
+                              <select value={w.role} onChange={(e) => setHseqStaffList((p) => p.map((x, i) => i === wIdx ? { ...x, role: e.target.value } : x))} className="px-2 py-1 rounded bg-slate-800 border border-slate-700 text-white">
+                                <option>Soldador Calificado</option><option>Armador / Tubero</option><option>Técnico Montaje</option><option>Ayudante</option><option>SISO / HSEQ</option><option>Supervisor</option>
+                              </select>
+                              <select value={w.certificate} onChange={(e) => setHseqStaffList((p) => p.map((x, i) => i === wIdx ? { ...x, certificate: e.target.value } : x))} className="px-2 py-1 rounded bg-slate-800 border border-slate-700 text-white">
+                                <option>Alturas Avanzado</option><option>Soldadura WPS/PQR</option><option>Espacios Confinados</option><option>Izaje / Aparejador</option><option>N/A</option>
+                              </select>
+                              <input type="date" value={w.expiry} onChange={(e) => setHseqStaffList((p) => p.map((x, i) => i === wIdx ? { ...x, expiry: e.target.value } : x))} className="px-2 py-1 rounded bg-slate-800 border border-slate-700 text-white" />
+                              {w.expiry && <span className={`px-2 py-0.5 rounded font-bold text-[10px] ${expired ? 'bg-rose-950 text-rose-300' : 'bg-emerald-950 text-emerald-300'}`}>{expired ? 'Vencido' : 'Habilitado'}</span>}
+                            </div>
+                          </div>
+                        );
+                      })}
                       <div className="flex items-center gap-3">
                         <label className="px-3 py-1.5 rounded-lg bg-[#00668F] text-white font-bold cursor-pointer">
                           {hseqHeightsUrl ? '✓ Reemplazar Certificados' : 'Subir Certificados (PDF / Imagen)'}
@@ -2312,6 +2353,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                   policyExpiry: hseqPolicyExpiry || undefined,
                                   heightsUrl: hseqHeightsUrl || undefined,
                                   authorizedStaff: hseqAuthorizedStaff.trim() || undefined,
+                                  authorizedStaffList: hseqStaffList.length > 0 ? hseqStaffList : undefined,
                                   updatedAt: new Date().toISOString(),
                                 },
                               }
@@ -2335,6 +2377,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                   policyUrl: hseqPolicyUrl || undefined,
                                   heightsUrl: hseqHeightsUrl || undefined,
                                   authorizedStaff: hseqAuthorizedStaff.trim() || undefined,
+                                  authorizedStaffList: hseqStaffList.length > 0 ? hseqStaffList : undefined,
                                   updatedAt: new Date().toISOString(),
                                 })
                               ),
@@ -4020,42 +4063,87 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                         <input value={subPilaPeriod} onChange={(e) => setSubPilaPeriod(e.target.value)} placeholder="Periodo (12/2026)" className="h-[30px] px-2 rounded-lg border border-slate-300 text-[11px]" />
                         <input type="date" title="Fecha Vigencia PILA" value={subPila} onChange={(e) => setSubPila(e.target.value)} className="h-[30px] px-2 rounded-lg border border-slate-300 text-[11px]" />
                       </div>
-                      <label className={`h-[30px] px-2.5 rounded-lg border text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer ${subPilaUrl ? 'bg-emerald-100 text-emerald-700 border-emerald-400' : 'bg-slate-50 text-slate-700 border-slate-300'}`}>
-                        <Upload size={12} />
-                        <span>{subPilaUrl ? '✓ PILA cargada' : 'Subir PILA (PDF / Imagen)'}</span>
-                        <input type="file" accept=".pdf,image/*" className="hidden" onChange={async (e) => {
-                          const f = e.target.files?.[0]; if (!f) return;
-                          try { const res = await uploadInventoryDocument(`documentos_erp/${project.id}`, f); setSubPilaUrl(res.urlArchivo); notify('info', 'PILA adjuntada', 'Archivo guardado en Storage.'); } catch (err: any) { notify('urgent', 'Error', err?.message || 'Error subiendo PILA.'); }
-                        }} />
-                      </label>
+                      <div className="flex items-center gap-1.5">
+                        <label className={`h-[30px] px-2.5 rounded-lg border text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer ${subPilaUrl ? 'bg-emerald-100 text-emerald-700 border-emerald-400' : 'bg-slate-50 text-slate-700 border-slate-300'}`}>
+                          <Upload size={12} />
+                          <span>{subPilaUrl ? `✓ ${(subPilaName || 'PILA').slice(0, 14)}` : 'Subir PILA (PDF / Imagen)'}</span>
+                          <input type="file" accept=".pdf,image/*" className="hidden" onChange={async (e) => {
+                            const f = e.target.files?.[0]; if (!f) return;
+                            try { const res = await uploadInventoryDocument(`documentos_erp/${project.id}`, f); setSubPilaUrl(res.urlArchivo); setSubPilaName(f.name); notify('info', 'PILA adjuntada', 'Archivo guardado en Storage.'); } catch (err: any) { notify('urgent', 'Error', err?.message || 'Error subiendo PILA.'); }
+                          }} />
+                        </label>
+                        {subPilaUrl && (
+                          <button type="button" onClick={() => { setSubPilaUrl(''); setSubPilaName(''); }} className="h-[30px] px-2 rounded-lg bg-rose-50 text-rose-600 font-bold text-xs cursor-pointer">×</button>
+                        )}
+                      </div>
                     </div>
                   )}
                   {subReqPolicy && (
                     <div className="p-2.5 rounded-xl bg-white border border-slate-200 space-y-2">
                       <div className="text-[10px] font-bold text-slate-600 uppercase">Soporte Póliza (Opcional)</div>
                       <input type="date" title="Fecha Vencimiento Póliza" value={subPolicyExpiry} onChange={(e) => setSubPolicyExpiry(e.target.value)} className="w-full h-[30px] px-2 rounded-lg border border-slate-300 text-[11px]" />
-                      <label className={`h-[30px] px-2.5 rounded-lg border text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer ${subPolicyUrl ? 'bg-emerald-100 text-emerald-700 border-emerald-400' : 'bg-slate-50 text-slate-700 border-slate-300'}`}>
-                        <Upload size={12} />
-                        <span>{subPolicyUrl ? '✓ Póliza cargada' : 'Subir Póliza (PDF)'}</span>
-                        <input type="file" accept=".pdf,image/*" className="hidden" onChange={async (e) => {
-                          const f = e.target.files?.[0]; if (!f) return;
-                          try { const res = await uploadInventoryDocument(`documentos_erp/${project.id}`, f); setSubPolicyUrl(res.urlArchivo); notify('info', 'Póliza adjuntada', 'PDF guardado en Storage.'); } catch (err: any) { notify('urgent', 'Error', err?.message || 'Error subiendo póliza.'); }
-                        }} />
-                      </label>
+                      <div className="flex items-center gap-1.5">
+                        <label className={`h-[30px] px-2.5 rounded-lg border text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer ${subPolicyUrl ? 'bg-emerald-100 text-emerald-700 border-emerald-400' : 'bg-slate-50 text-slate-700 border-slate-300'}`}>
+                          <Upload size={12} />
+                          <span>{subPolicyUrl ? `✓ ${(subPolicyName || 'Póliza').slice(0, 14)}` : 'Subir Póliza (PDF)'}</span>
+                          <input type="file" accept=".pdf,image/*" className="hidden" onChange={async (e) => {
+                            const f = e.target.files?.[0]; if (!f) return;
+                            try { const res = await uploadInventoryDocument(`documentos_erp/${project.id}`, f); setSubPolicyUrl(res.urlArchivo); setSubPolicyName(f.name); notify('info', 'Póliza adjuntada', 'PDF guardado en Storage.'); } catch (err: any) { notify('urgent', 'Error', err?.message || 'Error subiendo póliza.'); }
+                          }} />
+                        </label>
+                        {subPolicyUrl && (
+                          <button type="button" onClick={() => { setSubPolicyUrl(''); setSubPolicyName(''); }} className="h-[30px] px-2 rounded-lg bg-rose-50 text-rose-600 font-bold text-xs cursor-pointer">×</button>
+                        )}
+                      </div>
                     </div>
                   )}
                   {subReqHeights && (
                     <div className="p-2.5 rounded-xl bg-white border border-slate-200 space-y-2">
-                      <div className="text-[10px] font-bold text-slate-600 uppercase">Certificados Alturas / WPS (Opcional)</div>
-                      <input value={subAuthorizedStaff} onChange={(e) => setSubAuthorizedStaff(e.target.value)} placeholder="Personal autorizado..." className="w-full h-[30px] px-2 rounded-lg border border-slate-300 text-[11px]" />
-                      <label className={`h-[30px] px-2.5 rounded-lg border text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer ${subCertUrl ? 'bg-emerald-100 text-emerald-700 border-emerald-400' : 'bg-slate-50 text-slate-700 border-slate-300'}`}>
-                        <Upload size={12} />
-                        <span>{subCertUrl ? '✓ Certificados cargados' : 'Subir Certificados (PDF / Imagen)'}</span>
-                        <input type="file" accept=".pdf,image/*" className="hidden" onChange={async (e) => {
-                          const f = e.target.files?.[0]; if (!f) return;
-                          try { const res = await uploadInventoryDocument(`documentos_erp/${project.id}`, f); setSubCertUrl(res.urlArchivo); notify('info', 'Certificados adjuntados', 'Archivo guardado en Storage.'); } catch (err: any) { notify('urgent', 'Error', err?.message || 'Error subiendo certificados.'); }
-                        }} />
-                      </label>
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-bold text-slate-600 uppercase">Certificados Alturas / WPS</span>
+                        <button
+                          type="button"
+                          onClick={() => setSubAuthorizedStaffList((prev) => [...prev, { id: `TR-${Date.now()}`, name: '', cedula: '', role: 'Soldador Calificado', certificate: 'Alturas Avanzado', expiry: '' }])}
+                          className="text-[10px] font-bold text-[#00668F] hover:underline cursor-pointer"
+                        >
+                          + Agregar Trabajador
+                        </button>
+                      </div>
+                      {subAuthorizedStaffList.map((w, wIdx) => {
+                        const expired = w.expiry && w.expiry < todayStr;
+                        return (
+                          <div key={w.id} className="p-1.5 rounded-lg bg-slate-50 border border-slate-200 space-y-1 text-[10px]">
+                            <div className="flex gap-1">
+                              <input value={w.name} onChange={(e) => setSubAuthorizedStaffList((p) => p.map((x, i) => i === wIdx ? { ...x, name: e.target.value } : x))} placeholder="Nombre *" className="flex-1 px-1.5 py-1 rounded border border-slate-300" />
+                              <input value={w.cedula} onChange={(e) => setSubAuthorizedStaffList((p) => p.map((x, i) => i === wIdx ? { ...x, cedula: e.target.value } : x))} placeholder="Cédula *" className="w-20 px-1.5 py-1 rounded border border-slate-300 font-mono" />
+                              <button type="button" onClick={() => setSubAuthorizedStaffList((p) => p.filter((_, i) => i !== wIdx))} className="px-1.5 text-rose-600 font-bold cursor-pointer">×</button>
+                            </div>
+                            <div className="flex gap-1 items-center">
+                              <select value={w.role} onChange={(e) => setSubAuthorizedStaffList((p) => p.map((x, i) => i === wIdx ? { ...x, role: e.target.value } : x))} className="flex-1 px-1 py-0.5 rounded border border-slate-300 bg-white">
+                                <option>Soldador Calificado</option><option>Armador / Tubero</option><option>Técnico Montaje</option><option>Ayudante</option><option>SISO / HSEQ</option><option>Supervisor</option>
+                              </select>
+                              <select value={w.certificate} onChange={(e) => setSubAuthorizedStaffList((p) => p.map((x, i) => i === wIdx ? { ...x, certificate: e.target.value } : x))} className="flex-1 px-1 py-0.5 rounded border border-slate-300 bg-white">
+                                <option>Alturas Avanzado</option><option>Soldadura WPS/PQR</option><option>Espacios Confinados</option><option>Izaje / Aparejador</option><option>N/A</option>
+                              </select>
+                              <input type="date" value={w.expiry} onChange={(e) => setSubAuthorizedStaffList((p) => p.map((x, i) => i === wIdx ? { ...x, expiry: e.target.value } : x))} className="w-24 px-1 py-0.5 rounded border border-slate-300" />
+                              {w.expiry && <span className={`px-1.5 py-0.5 rounded font-bold ${expired ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}`}>{expired ? 'Vencido' : 'Habilitado'}</span>}
+                            </div>
+                          </div>
+                        );
+                      })}
+                      <div className="flex items-center gap-1.5">
+                        <label className={`h-[30px] px-2.5 rounded-lg border text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer ${subCertUrl ? 'bg-emerald-100 text-emerald-700 border-emerald-400' : 'bg-slate-50 text-slate-700 border-slate-300'}`}>
+                          <Upload size={12} />
+                          <span>{subCertUrl ? `✓ ${(subCertName || 'Certificados').slice(0, 14)}` : 'Subir Certificados (PDF / Imagen)'}</span>
+                          <input type="file" accept=".pdf,image/*" className="hidden" onChange={async (e) => {
+                            const f = e.target.files?.[0]; if (!f) return;
+                            try { const res = await uploadInventoryDocument(`documentos_erp/${project.id}`, f); setSubCertUrl(res.urlArchivo); setSubCertName(f.name); notify('info', 'Certificados adjuntados', 'Archivo guardado en Storage.'); } catch (err: any) { notify('urgent', 'Error', err?.message || 'Error subiendo certificados.'); }
+                          }} />
+                        </label>
+                        {subCertUrl && (
+                          <button type="button" onClick={() => { setSubCertUrl(''); setSubCertName(''); }} className="h-[30px] px-2 rounded-lg bg-rose-50 text-rose-600 font-bold text-xs cursor-pointer">×</button>
+                        )}
+                      </div>
                     </div>
                   )}
                 </div>
@@ -4185,6 +4273,16 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                   </a>
                                 )}
                               </div>
+                              {(() => {
+                                const daysPila = s.pilaValidUntil ? Math.ceil((new Date(s.pilaValidUntil).getTime() - Date.now()) / 86400000) : null;
+                                const daysPol = s.policyExpiry ? Math.ceil((new Date(s.policyExpiry).getTime() - Date.now()) / 86400000) : null;
+                                const minDays = [daysPila, daysPol].filter((d): d is number => d !== null && d >= 0 && d <= 5).sort((a, b) => a - b)[0];
+                                return minDays !== undefined ? (
+                                  <span className="inline-block px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">
+                                    Por vencer ({minDays}d)
+                                  </span>
+                                ) : null;
+                              })()}
                               <button
                                 type="button"
                                 onClick={() => {
@@ -4196,6 +4294,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                   setHseqPolicyUrl(docs.policyUrl || '');
                                   setHseqHeightsUrl(docs.heightsUrl || '');
                                   setHseqAuthorizedStaff(docs.authorizedStaff || '');
+                                  setHseqStaffList(Array.isArray(docs.authorizedStaffList) ? docs.authorizedStaffList : []);
                                   setHseqArlRisk(docs.arlRisk || 'Riesgo IV');
                                   setHseqPilaNumber(docs.pilaNumber || '');
                                   setHseqPolicyExpiry(docs.policyExpiry || s.policyExpiry || '');
@@ -4972,8 +5071,38 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                       </div>
                     </div>
                     <div className="p-3 rounded-xl bg-slate-800/60 border border-slate-700 space-y-2">
-                      <div className="font-bold text-slate-200">3. Certificados Alturas / Soldadores (WPS)</div>
-                      <input value={hseqAuthorizedStaff} onChange={(e) => setHseqAuthorizedStaff(e.target.value)} placeholder="Nombres del personal autorizado..." className="w-full px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-white" />
+                      <div className="flex items-center justify-between">
+                        <div className="font-bold text-slate-200">3. Certificados Alturas / Soldadores (WPS)</div>
+                        <button
+                          type="button"
+                          onClick={() => setHseqStaffList((prev) => [...prev, { id: `TR-${Date.now()}`, name: '', cedula: '', role: 'Soldador Calificado', certificate: 'Alturas Avanzado', expiry: '' }])}
+                          className="text-[11px] font-bold text-sky-400 hover:underline cursor-pointer"
+                        >
+                          + Agregar Trabajador
+                        </button>
+                      </div>
+                      {hseqStaffList.map((w, wIdx) => {
+                        const expired = w.expiry && w.expiry < todayStr;
+                        return (
+                          <div key={w.id} className="p-2 rounded-lg bg-slate-900/70 border border-slate-700 space-y-1.5 text-[11px]">
+                            <div className="flex gap-1.5">
+                              <input value={w.name} onChange={(e) => setHseqStaffList((p) => p.map((x, i) => i === wIdx ? { ...x, name: e.target.value } : x))} placeholder="Nombre Completo *" className="flex-1 px-2 py-1 rounded bg-slate-800 border border-slate-700 text-white" />
+                              <input value={w.cedula} onChange={(e) => setHseqStaffList((p) => p.map((x, i) => i === wIdx ? { ...x, cedula: e.target.value } : x))} placeholder="N° Cédula *" className="w-28 px-2 py-1 rounded bg-slate-800 border border-slate-700 text-white font-mono" />
+                              <button type="button" onClick={() => setHseqStaffList((p) => p.filter((_, i) => i !== wIdx))} className="px-2 text-rose-400 font-bold cursor-pointer">×</button>
+                            </div>
+                            <div className="flex gap-1.5 items-center flex-wrap">
+                              <select value={w.role} onChange={(e) => setHseqStaffList((p) => p.map((x, i) => i === wIdx ? { ...x, role: e.target.value } : x))} className="px-2 py-1 rounded bg-slate-800 border border-slate-700 text-white">
+                                <option>Soldador Calificado</option><option>Armador / Tubero</option><option>Técnico Montaje</option><option>Ayudante</option><option>SISO / HSEQ</option><option>Supervisor</option>
+                              </select>
+                              <select value={w.certificate} onChange={(e) => setHseqStaffList((p) => p.map((x, i) => i === wIdx ? { ...x, certificate: e.target.value } : x))} className="px-2 py-1 rounded bg-slate-800 border border-slate-700 text-white">
+                                <option>Alturas Avanzado</option><option>Soldadura WPS/PQR</option><option>Espacios Confinados</option><option>Izaje / Aparejador</option><option>N/A</option>
+                              </select>
+                              <input type="date" value={w.expiry} onChange={(e) => setHseqStaffList((p) => p.map((x, i) => i === wIdx ? { ...x, expiry: e.target.value } : x))} className="px-2 py-1 rounded bg-slate-800 border border-slate-700 text-white" />
+                              {w.expiry && <span className={`px-2 py-0.5 rounded font-bold text-[10px] ${expired ? 'bg-rose-950 text-rose-300' : 'bg-emerald-950 text-emerald-300'}`}>{expired ? 'Vencido' : 'Habilitado'}</span>}
+                            </div>
+                          </div>
+                        );
+                      })}
                       <div className="flex items-center gap-3">
                         <label className="px-3 py-1.5 rounded-lg bg-[#00668F] text-white font-bold cursor-pointer">
                           {hseqHeightsUrl ? '✓ Reemplazar Certificados' : 'Subir Certificados (PDF / Imagen)'}
@@ -5012,6 +5141,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                   policyExpiry: hseqPolicyExpiry || undefined,
                                   heightsUrl: hseqHeightsUrl || undefined,
                                   authorizedStaff: hseqAuthorizedStaff.trim() || undefined,
+                                  authorizedStaffList: hseqStaffList.length > 0 ? hseqStaffList : undefined,
                                   updatedAt: new Date().toISOString(),
                                 },
                               }
@@ -5035,6 +5165,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                   policyUrl: hseqPolicyUrl || undefined,
                                   heightsUrl: hseqHeightsUrl || undefined,
                                   authorizedStaff: hseqAuthorizedStaff.trim() || undefined,
+                                  authorizedStaffList: hseqStaffList.length > 0 ? hseqStaffList : undefined,
                                   updatedAt: new Date().toISOString(),
                                 })
                               ),
