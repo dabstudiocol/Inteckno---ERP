@@ -330,6 +330,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
   const [freezeDate, setFreezeDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
   const [baselineDetailModal, setBaselineDetailModal] = useState<any | null>(null);
   const [curvaSModalOpen, setCurvaSModalOpen] = useState<boolean>(false);
+  const [curvaSHoverIdx, setCurvaSHoverIdx] = useState<number | null>(null);
   const [lessonsLearnedDraft, setLessonsLearnedDraft] = useState<string>(() => String((project as any).closingChecklist?.lessonsLearned || ''));
   const [expandedSubId, setExpandedSubId] = useState<string | null>(null);
   const [expandedChapterCode, setExpandedChapterCode] = useState<string | null>(null);
@@ -6335,20 +6336,106 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
         const pctProg = Number((project as any).progress || 0);
         const pctCert = ventaRef > 0 ? Math.min(100, Math.round((actasAprob / ventaRef) * 100)) : 0;
         const pctCost = costoRef > 0 ? Math.min(100, Math.round((realCost / costoRef) * 100)) : 0;
+
+        const startD = project.startDate ? new Date(`${project.startDate}T00:00:00`) : new Date();
+        const endD = project.endDate ? new Date(`${project.endDate}T00:00:00`) : new Date(startD.getTime() + 90 * 86400000);
+        const monthNames = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+        const months: Array<{ label: string; key: string }> = [];
+        const cursor = new Date(startD.getFullYear(), startD.getMonth(), 1);
+        const endMonth = new Date(endD.getFullYear(), endD.getMonth(), 1);
+        while (cursor <= endMonth && months.length < 24) {
+          const ym = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}`;
+          months.push({ label: `${monthNames[cursor.getMonth()]} ${String(cursor.getFullYear()).slice(2)}`, key: ym });
+          cursor.setMonth(cursor.getMonth() + 1);
+        }
+        if (months.length < 2) {
+          months.push({ label: 'Mes 2', key: todayStr.slice(0, 7) });
+        }
+
+        const currentYm = todayStr.slice(0, 7);
+        let currentIdx = months.findIndex((m) => m.key >= currentYm);
+        if (currentIdx === -1) currentIdx = months.length - 1;
+
+        const n = months.length;
+        const padL = 44;
+        const padR = 20;
+        const padT = 18;
+        const padB = 28;
+        const wSvg = 520;
+        const hSvg = 220;
+        const plotW = wSvg - padL - padR;
+        const plotH = hSvg - padT - padB;
+        const xAt = (i: number) => padL + (n > 1 ? (i / (n - 1)) * plotW : 0);
+        const yAt = (pct: number) => padT + plotH - (Math.max(0, Math.min(100, pct)) / 100) * plotH;
+
+        const progSeries = months.map((_, i) => {
+          if (i === 0) return 0;
+          if (i === n - 1) return 100;
+          const t = i / (n - 1);
+          const s = 1 / (1 + Math.exp(-8 * (t - 0.5)));
+          const s0 = 1 / (1 + Math.exp(4));
+          const s1 = 1 / (1 + Math.exp(-4));
+          return Math.round(((s - s0) / (s1 - s0)) * 100);
+        });
+        const certSeries = months.slice(0, currentIdx + 1).map((_, i) =>
+          currentIdx === 0 ? pctCert : Math.round((i / currentIdx) * pctCert)
+        );
+        const costSeries = months.slice(0, currentIdx + 1).map((_, i) =>
+          currentIdx === 0 ? pctCost : Math.round((i / currentIdx) * pctCost)
+        );
+
+        const progPoints = progSeries.map((p, i) => `${xAt(i)},${yAt(p)}`).join(' ');
+        const certPoints = certSeries.map((p, i) => `${xAt(i)},${yAt(p)}`).join(' ');
+        const costPoints = costSeries.map((p, i) => `${xAt(i)},${yAt(p)}`).join(' ');
+
         return (
           <div className="fixed inset-0 z-[130] flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
             <div className="w-full max-w-2xl max-h-[90vh] overflow-hidden flex flex-col rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl text-slate-100">
               <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-800">
                 <h4 className="text-sm font-bold text-white">Curva S — Avance Programado vs. Certificado vs. Costo Real</h4>
-                <button type="button" onClick={() => setCurvaSModalOpen(false)} className="text-slate-400 hover:text-white text-lg font-bold cursor-pointer">×</button>
+                <button type="button" onClick={() => { setCurvaSModalOpen(false); setCurvaSHoverIdx(null); }} className="text-slate-400 hover:text-white text-lg font-bold cursor-pointer">×</button>
               </div>
-              <div className="p-5 overflow-y-auto flex-1 space-y-4 text-xs">
-                <svg viewBox="0 0 420 180" className="w-full h-48 bg-slate-950/70 rounded-xl border border-slate-800 p-2">
-                  <line x1="30" y1="150" x2="400" y2="150" stroke="#334155" strokeWidth="1" />
-                  <line x1="30" y1="20" x2="30" y2="150" stroke="#334155" strokeWidth="1" />
-                  <polyline fill="none" stroke="#38bdf8" strokeWidth="2.5" points={`30,150 150,115 270,70 390,${150 - Math.round(pctProg * 1.25)}`} />
-                  <polyline fill="none" stroke="#10b981" strokeWidth="2.5" points={`30,150 150,125 270,85 390,${150 - Math.round(pctCert * 1.25)}`} />
-                  <polyline fill="none" stroke="#f59e0b" strokeWidth="2.5" points={`30,150 150,130 270,95 390,${150 - Math.round(pctCost * 1.25)}`} />
+              <div className="p-5 overflow-y-auto flex-1 space-y-4 text-xs relative">
+                {curvaSHoverIdx !== null && (
+                  <div className="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-[11px] flex flex-wrap items-center justify-between gap-2">
+                    <strong className="text-white">{months[curvaSHoverIdx]?.label}</strong>
+                    <span className="text-sky-300">Programado: {formatCOP(Math.round((ventaRef * (progSeries[curvaSHoverIdx] || 0)) / 100))} ({progSeries[curvaSHoverIdx]}%)</span>
+                    <span className="text-emerald-300">Certificado: {curvaSHoverIdx <= currentIdx ? `${formatCOP(Math.round((ventaRef * (certSeries[curvaSHoverIdx] || 0)) / 100))} (${certSeries[curvaSHoverIdx]}%)` : '—'}</span>
+                    <span className="text-amber-300">Costo Real: {curvaSHoverIdx <= currentIdx ? `${formatCOP(Math.round((costoRef * (costSeries[curvaSHoverIdx] || 0)) / 100))} (${costSeries[curvaSHoverIdx]}%)` : '—'}</span>
+                  </div>
+                )}
+                <svg viewBox={`0 0 ${wSvg} ${hSvg}`} className="w-full h-56 bg-slate-950/70 rounded-xl border border-slate-800">
+                  {[0, 25, 50, 75, 100].map((pct) => (
+                    <g key={pct} className="pointer-events-none">
+                      <line x1={padL} y1={yAt(pct)} x2={wSvg - padR} y2={yAt(pct)} stroke="#1e293b" strokeDasharray="3 3" strokeWidth="1" />
+                      <text x={padL - 6} y={yAt(pct) + 3} textAnchor="end" fill="#94a3b8" fontSize="9">{pct}%</text>
+                    </g>
+                  ))}
+                  {months.map((m, i) => (
+                    <text key={m.key} x={xAt(i)} y={hSvg - 8} textAnchor="middle" fill="#94a3b8" fontSize="9" className="pointer-events-none">
+                      {m.label}
+                    </text>
+                  ))}
+                  <polyline fill="none" stroke="#38bdf8" strokeWidth="2.5" points={progPoints} className="pointer-events-none" />
+                  <polyline fill="none" stroke="#10b981" strokeWidth="2.5" points={certPoints} className="pointer-events-none" />
+                  <polyline fill="none" stroke="#f59e0b" strokeWidth="2.5" points={costPoints} className="pointer-events-none" />
+                  {months.map((m, i) => (
+                    <g key={`hit-${m.key}`}>
+                      <circle cx={xAt(i)} cy={yAt(progSeries[i])} r="3" fill="#38bdf8" className="pointer-events-none" />
+                      {i <= currentIdx && <circle cx={xAt(i)} cy={yAt(certSeries[i])} r="3" fill="#10b981" className="pointer-events-none" />}
+                      {i <= currentIdx && <circle cx={xAt(i)} cy={yAt(costSeries[i])} r="3" fill="#f59e0b" className="pointer-events-none" />}
+                      <rect
+                        x={xAt(i) - Math.max(12, plotW / (n * 2))}
+                        y={padT}
+                        width={Math.max(24, plotW / n)}
+                        height={plotH}
+                        fill="transparent"
+                        className="cursor-pointer"
+                        onMouseEnter={() => setCurvaSHoverIdx(i)}
+                        onMouseLeave={() => setCurvaSHoverIdx(null)}
+                      />
+                    </g>
+                  ))}
                 </svg>
                 <div className="flex flex-wrap gap-4 justify-center text-[11px]">
                   <span className="text-sky-400 font-bold">● % Avance Programado: {pctProg}%</span>
