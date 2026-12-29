@@ -271,9 +271,11 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
   const [subReqHeights, setSubReqHeights] = useState<boolean>(false);
   const [subPolicyExpiry, setSubPolicyExpiry] = useState<string>('');
   const [subPilaUrl, setSubPilaUrl] = useState<string>('');
+  const [subPilaPeriod, setSubPilaPeriod] = useState<string>('');
   const [subPolicyUrl, setSubPolicyUrl] = useState<string>('');
   const [subCertExpiry, setSubCertExpiry] = useState<string>('');
   const [subCertUrl, setSubCertUrl] = useState<string>('');
+  const [subAuthorizedStaff, setSubAuthorizedStaff] = useState<string>('');
   const [subContractPdfUrl, setSubContractPdfUrl] = useState<string>('');
   const [subContractPdfName, setSubContractPdfName] = useState<string>('');
   const [hseqModalSub, setHseqModalSub] = useState<any | null>(null);
@@ -571,12 +573,14 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
       hseqRequirements: { pila: subReqPila, policy: subReqPolicy, heightsWps: subReqHeights },
       policyExpiry: subReqPolicy && subPolicyExpiry ? subPolicyExpiry : undefined,
       hseqDocs: {
-        pilaUrl: subPilaUrl || undefined,
+        pilaPeriod: subPilaPeriod.trim() || undefined,
         pilaPayDate: subPila || undefined,
+        pilaUrl: subPilaUrl || undefined,
         policyUrl: subPolicyUrl || undefined,
         policyExpiry: subPolicyExpiry || undefined,
         heightsUrl: subCertUrl || undefined,
         certExpiry: subCertExpiry || undefined,
+        authorizedStaff: subAuthorizedStaff.trim() || undefined,
       },
       contractPdfUrl: subContractPdfUrl || undefined,
       executedAmount: 0,
@@ -623,9 +627,11 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
       setSubEndDate('');
       setSubPolicyExpiry('');
       setSubPilaUrl('');
+      setSubPilaPeriod('');
       setSubPolicyUrl('');
       setSubCertExpiry('');
       setSubCertUrl('');
+      setSubAuthorizedStaff('');
       setSubContractPdfUrl('');
       setSubContractPdfName('');
       setSubBlockedReason('');
@@ -4005,6 +4011,55 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                 </button>
                 </div>
               </div>
+              {(subReqPila || subReqPolicy || subReqHeights) && (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
+                  {subReqPila && (
+                    <div className="p-2.5 rounded-xl bg-white border border-slate-200 space-y-2">
+                      <div className="text-[10px] font-bold text-slate-600 uppercase">Soporte PILA (Opcional)</div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <input value={subPilaPeriod} onChange={(e) => setSubPilaPeriod(e.target.value)} placeholder="Periodo (12/2026)" className="h-[30px] px-2 rounded-lg border border-slate-300 text-[11px]" />
+                        <input type="date" title="Fecha Vigencia PILA" value={subPila} onChange={(e) => setSubPila(e.target.value)} className="h-[30px] px-2 rounded-lg border border-slate-300 text-[11px]" />
+                      </div>
+                      <label className={`h-[30px] px-2.5 rounded-lg border text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer ${subPilaUrl ? 'bg-emerald-100 text-emerald-700 border-emerald-400' : 'bg-slate-50 text-slate-700 border-slate-300'}`}>
+                        <Upload size={12} />
+                        <span>{subPilaUrl ? '✓ PILA cargada' : 'Subir PILA (PDF / Imagen)'}</span>
+                        <input type="file" accept=".pdf,image/*" className="hidden" onChange={async (e) => {
+                          const f = e.target.files?.[0]; if (!f) return;
+                          try { const res = await uploadInventoryDocument(`documentos_erp/${project.id}`, f); setSubPilaUrl(res.urlArchivo); notify('info', 'PILA adjuntada', 'Archivo guardado en Storage.'); } catch (err: any) { notify('urgent', 'Error', err?.message || 'Error subiendo PILA.'); }
+                        }} />
+                      </label>
+                    </div>
+                  )}
+                  {subReqPolicy && (
+                    <div className="p-2.5 rounded-xl bg-white border border-slate-200 space-y-2">
+                      <div className="text-[10px] font-bold text-slate-600 uppercase">Soporte Póliza (Opcional)</div>
+                      <input type="date" title="Fecha Vencimiento Póliza" value={subPolicyExpiry} onChange={(e) => setSubPolicyExpiry(e.target.value)} className="w-full h-[30px] px-2 rounded-lg border border-slate-300 text-[11px]" />
+                      <label className={`h-[30px] px-2.5 rounded-lg border text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer ${subPolicyUrl ? 'bg-emerald-100 text-emerald-700 border-emerald-400' : 'bg-slate-50 text-slate-700 border-slate-300'}`}>
+                        <Upload size={12} />
+                        <span>{subPolicyUrl ? '✓ Póliza cargada' : 'Subir Póliza (PDF)'}</span>
+                        <input type="file" accept=".pdf,image/*" className="hidden" onChange={async (e) => {
+                          const f = e.target.files?.[0]; if (!f) return;
+                          try { const res = await uploadInventoryDocument(`documentos_erp/${project.id}`, f); setSubPolicyUrl(res.urlArchivo); notify('info', 'Póliza adjuntada', 'PDF guardado en Storage.'); } catch (err: any) { notify('urgent', 'Error', err?.message || 'Error subiendo póliza.'); }
+                        }} />
+                      </label>
+                    </div>
+                  )}
+                  {subReqHeights && (
+                    <div className="p-2.5 rounded-xl bg-white border border-slate-200 space-y-2">
+                      <div className="text-[10px] font-bold text-slate-600 uppercase">Certificados Alturas / WPS (Opcional)</div>
+                      <input value={subAuthorizedStaff} onChange={(e) => setSubAuthorizedStaff(e.target.value)} placeholder="Personal autorizado..." className="w-full h-[30px] px-2 rounded-lg border border-slate-300 text-[11px]" />
+                      <label className={`h-[30px] px-2.5 rounded-lg border text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer ${subCertUrl ? 'bg-emerald-100 text-emerald-700 border-emerald-400' : 'bg-slate-50 text-slate-700 border-slate-300'}`}>
+                        <Upload size={12} />
+                        <span>{subCertUrl ? '✓ Certificados cargados' : 'Subir Certificados (PDF / Imagen)'}</span>
+                        <input type="file" accept=".pdf,image/*" className="hidden" onChange={async (e) => {
+                          const f = e.target.files?.[0]; if (!f) return;
+                          try { const res = await uploadInventoryDocument(`documentos_erp/${project.id}`, f); setSubCertUrl(res.urlArchivo); notify('info', 'Certificados adjuntados', 'Archivo guardado en Storage.'); } catch (err: any) { notify('urgent', 'Error', err?.message || 'Error subiendo certificados.'); }
+                        }} />
+                      </label>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             <div className="overflow-x-auto rounded-xl border border-slate-200">
