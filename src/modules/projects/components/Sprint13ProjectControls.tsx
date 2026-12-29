@@ -2354,24 +2354,6 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                     <button type="button" onClick={() => setAmendModalSub(null)} className="text-slate-400 hover:text-white cursor-pointer px-2">✕</button>
                   </div>
                   <div className="p-5 space-y-3 overflow-y-auto flex-1 text-xs">
-                    <div>
-                      <label className="block font-bold text-slate-300 mb-1">Valor Adición (COP)</label>
-                      <input
-                        type="number"
-                        min={0}
-                        value={amendAmount || ''}
-                        placeholder="0"
-                        onChange={(e) => {
-                          const v = Math.max(0, Number(e.target.value) || 0);
-                          setAmendAmount(v);
-                          if (Number(amendModalSub.unitRate || 0) > 0) {
-                            setAmendQty(Number((v / Number(amendModalSub.unitRate)).toFixed(2)));
-                          }
-                        }}
-                        className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono text-right"
-                      />
-                      <span className="block text-[11px] text-emerald-400 mt-0.5 text-right">{formatCOP(amendAmount)}</span>
-                    </div>
                     {Number(amendModalSub.contractedQty || 0) > 0 && (
                       <div>
                         <label className="block font-bold text-slate-300 mb-1">Cantidad Adicional ({amendModalSub.unit || 'Und'})</label>
@@ -2392,6 +2374,26 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                         />
                       </div>
                     )}
+                    <div>
+                      <label className="block font-bold text-slate-300 mb-1">Valor Adición (COP)</label>
+                      <input
+                        type="number"
+                        min={0}
+                        readOnly={Number(amendModalSub.contractedQty || 0) > 0}
+                        value={amendAmount || ''}
+                        placeholder="0"
+                        onChange={(e) => {
+                          const v = Math.max(0, Number(e.target.value) || 0);
+                          setAmendAmount(v);
+                        }}
+                        className={`w-full px-3 py-2 rounded-xl font-mono text-right ${
+                          Number(amendModalSub.contractedQty || 0) > 0
+                            ? 'bg-slate-900/60 border border-slate-700/50 text-slate-300 cursor-default'
+                            : 'bg-slate-800 border border-slate-700 text-white'
+                        }`}
+                      />
+                      <span className="block text-[11px] text-emerald-400 mt-0.5 text-right">{formatCOP(amendAmount)}</span>
+                    </div>
                     <div>
                       <label className="block font-bold text-slate-300 mb-1">Nueva Fecha Fin Pactada</label>
                       <input type="date" value={amendEndDate} onChange={(e) => setAmendEndDate(e.target.value)} className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white" />
@@ -3947,94 +3949,22 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                   </div>
                 </div>
               )}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
-                {/* Tarjeta 1: PILA */}
-                <div className="p-3 rounded-xl bg-white border border-slate-200 space-y-2">
-                  <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-700 cursor-pointer">
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <div className="flex flex-wrap items-center gap-4 text-[11px] font-semibold text-slate-700">
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer">
                     <input type="checkbox" checked={subReqPila} onChange={(e) => setSubReqPila(e.target.checked)} className="rounded" />
-                    PILA / ARL Riesgo IV-V
+                    Exigir Planilla PILA / ARL Riesgo IV-V
                   </label>
-                  {subReqPila && (
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="date"
-                        title="Vigencia PILA"
-                        value={subPila}
-                        onChange={(e) => setSubPila(e.target.value)}
-                        className="flex-1 h-[30px] px-2 rounded-lg border border-slate-300 bg-white text-[11px]"
-                      />
-                      <label className={`h-[30px] px-2.5 rounded-lg border text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap ${subPilaUrl ? 'bg-emerald-100 text-emerald-700 border-emerald-400' : 'bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100'}`}>
-                        <Upload size={12} />
-                        <span>{subPilaUrl ? '✓ PILA' : 'Adjuntar PILA'}</span>
-                        <input type="file" accept=".pdf,image/*" className="hidden" onChange={async (e) => {
-                          const f = e.target.files?.[0]; if (!f) return;
-                          try { const res = await uploadInventoryDocument(`documentos_erp/${project.id}`, f); setSubPilaUrl(res.urlArchivo); notify('info', 'PILA adjuntada', 'Archivo guardado en Storage.'); } catch (err: any) { notify('urgent', 'Error', err?.message || 'Error subiendo PILA.'); }
-                        }} />
-                      </label>
-                    </div>
-                  )}
-                </div>
-
-                {/* Tarjeta 2: Póliza */}
-                <div className="p-3 rounded-xl bg-white border border-slate-200 space-y-2">
-                  <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-700 cursor-pointer">
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer">
                     <input type="checkbox" checked={subReqPolicy} onChange={(e) => setSubReqPolicy(e.target.checked)} className="rounded" />
-                    Póliza Cumplimiento y Salarios
+                    Exigir Póliza de Cumplimiento y Salarios
                   </label>
-                  {subReqPolicy && (
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="date"
-                          title="Vence Póliza"
-                          value={subPolicyExpiry}
-                          onChange={(e) => setSubPolicyExpiry(e.target.value)}
-                          className="flex-1 h-[30px] px-2 rounded-lg border border-slate-300 bg-white text-[11px]"
-                        />
-                        <label className={`h-[30px] px-2.5 rounded-lg border text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap ${subPolicyUrl ? 'bg-emerald-100 text-emerald-700 border-emerald-400' : 'bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100'}`}>
-                          <Upload size={12} />
-                          <span>{subPolicyUrl ? '✓ Póliza' : 'Adjuntar Póliza'}</span>
-                          <input type="file" accept=".pdf,image/*" className="hidden" onChange={async (e) => {
-                            const f = e.target.files?.[0]; if (!f) return;
-                            try { const res = await uploadInventoryDocument(`documentos_erp/${project.id}`, f); setSubPolicyUrl(res.urlArchivo); notify('info', 'Póliza adjuntada', 'PDF guardado en Storage.'); } catch (err: any) { notify('urgent', 'Error', err?.message || 'Error subiendo póliza.'); }
-                          }} />
-                        </label>
-                      </div>
-                      {subPolicyExpiry && subEndDate && subPolicyExpiry < subEndDate && (
-                        <span className="block text-[10px] text-amber-600 font-bold">Vence antes del fin del contrato</span>
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                {/* Tarjeta 3: Certificados */}
-                <div className="p-3 rounded-xl bg-white border border-slate-200 space-y-2">
-                  <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-700 cursor-pointer">
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer">
                     <input type="checkbox" checked={subReqHeights} onChange={(e) => setSubReqHeights(e.target.checked)} className="rounded" />
-                    Certificados Alturas / WPS
+                    Exigir Certificados Alturas / Soldadores (WPS)
                   </label>
-                  {subReqHeights && (
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="date"
-                        title="Vence Certificados"
-                        value={subCertExpiry}
-                        onChange={(e) => setSubCertExpiry(e.target.value)}
-                        className="flex-1 h-[30px] px-2 rounded-lg border border-slate-300 bg-white text-[11px]"
-                      />
-                      <label className={`h-[30px] px-2.5 rounded-lg border text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap ${subCertUrl ? 'bg-emerald-100 text-emerald-700 border-emerald-400' : 'bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100'}`}>
-                        <Upload size={12} />
-                        <span>{subCertUrl ? '✓ Cert.' : 'Adjuntar Cert.'}</span>
-                        <input type="file" accept=".pdf,image/*" className="hidden" onChange={async (e) => {
-                          const f = e.target.files?.[0]; if (!f) return;
-                          try { const res = await uploadInventoryDocument(`documentos_erp/${project.id}`, f); setSubCertUrl(res.urlArchivo); notify('info', 'Certificado adjuntado', 'Archivo guardado en Storage.'); } catch (err: any) { notify('urgent', 'Error', err?.message || 'Error subiendo certificado.'); }
-                        }} />
-                      </label>
-                    </div>
-                  )}
                 </div>
-              </div>
-              <div className="flex items-center justify-end gap-3 pt-1">
+                <div className="flex items-center gap-3">
                 <label
                   className={`h-[38px] px-3 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer ${
                     subContractPdfUrl
@@ -4069,6 +3999,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                 >
                   + Vincular Subcontratista
                 </button>
+                </div>
               </div>
             </div>
 
@@ -4531,15 +4462,10 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                 <input
                                   type="number"
                                   min={0}
-                                  step="any"
+                                  readOnly
                                   value={subCutUnitRate || ''}
                                   placeholder="0"
-                                  onChange={(e) => {
-                                    const r = Math.max(0, Number(e.target.value) || 0);
-                                    setSubCutUnitRate(r);
-                                    applyGross(subCutQty * r);
-                                  }}
-                                  className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono text-right"
+                                  className="w-full px-3 py-2 rounded-xl bg-slate-900/60 border border-slate-700/50 text-slate-300 cursor-default font-mono text-right"
                                 />
                               </div>
                             </div>
@@ -4621,24 +4547,35 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
                         <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-300 mb-1">Valor Bruto Corte (COP) *</label>
-                        <input
-                          type="number"
-                          min={0}
-                          value={subCutGross || ''}
-                          placeholder="0"
-                          onChange={(e) => {
-                            const g = Math.max(0, Number(e.target.value) || 0);
-                            setSubCutGross(g);
-                            const advPct = Number(subCutTarget.advancePct || 0);
-                            const retPct = Number(subCutTarget.retentionPct || 0);
-                            const icaRate = Number((project as any).icaRatePerMil || 6.9);
-                            setSubCutAmort(Math.round((g * advPct) / 100));
-                            setSubCutRet(Math.round((g * retPct) / 100));
-                            setSubCutReteFuente(Math.round(g * 0.02));
-                            setSubCutReteIca(Math.round(g * (icaRate / 1000)));
-                          }}
-                          className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono text-right"
-                        />
+                        {(() => {
+                          const mod = String(subCutTarget.modality || '');
+                          const isUnitMod = mod.includes('APU') || mod.includes('Hora-Hombre') || mod.includes('Peso');
+                          return (
+                            <input
+                              type="number"
+                              min={0}
+                              readOnly={isUnitMod}
+                              value={subCutGross || ''}
+                              placeholder="0"
+                              onChange={(e) => {
+                                const g = Math.max(0, Number(e.target.value) || 0);
+                                setSubCutGross(g);
+                                const advPct = Number(subCutTarget.advancePct || 0);
+                                const retPct = Number(subCutTarget.retentionPct || 0);
+                                const icaRate = Number((project as any).icaRatePerMil || 6.9);
+                                setSubCutAmort(Math.round((g * advPct) / 100));
+                                setSubCutRet(Math.round((g * retPct) / 100));
+                                setSubCutReteFuente(Math.round(g * 0.02));
+                                setSubCutReteIca(Math.round(g * (icaRate / 1000)));
+                              }}
+                              className={`w-full px-3 py-2 rounded-xl font-mono text-right ${
+                                isUnitMod
+                                  ? 'bg-slate-900/60 border border-slate-700/50 text-slate-300 cursor-default'
+                                  : 'bg-slate-800 border border-slate-700 text-white'
+                              }`}
+                            />
+                          );
+                        })()}
                         <span className="block text-[11px] text-emerald-400 mt-0.5 text-right">{formatCOP(subCutGross)}</span>
                       </div>
                       <div>
@@ -4747,15 +4684,28 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                         </label>
                       </div>
                     </div>
-                    <label className="flex items-center gap-2 p-3 rounded-xl bg-amber-950/40 border border-amber-700/60 text-amber-200 font-semibold cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={subCutPilaChecked}
-                        onChange={(e) => setSubCutPilaChecked(e.target.checked)}
-                        className="rounded"
-                      />
-                      <span>Planilla PILA (ARL Riesgo IV/V) y Pólizas vigentes verificadas *</span>
-                    </label>
+                    {(() => {
+                      const pilaOk = !subCutTarget.hseqRequirements?.pila || (Boolean(subCutTarget.pilaUrl || subCutTarget.hseqDocs?.pilaUrl) && (!subCutTarget.pilaValidUntil || subCutTarget.pilaValidUntil >= todayStr));
+                      const policyOk = !subCutTarget.hseqRequirements?.policy || (Boolean(subCutTarget.hseqDocs?.policyUrl) && (!subCutTarget.policyExpiry || subCutTarget.policyExpiry >= todayStr));
+                      const certOk = !subCutTarget.hseqRequirements?.heightsWps || Boolean(subCutTarget.hseqDocs?.heightsUrl || subCutTarget.hseqDocs?.certUrl);
+                      const isHseqCompliant = pilaOk && policyOk && certOk;
+                      return (
+                        <div className={`p-3 rounded-xl border text-xs font-semibold flex items-center gap-2 ${isHseqCompliant ? 'bg-emerald-950/40 border-emerald-700/60 text-emerald-300' : 'bg-rose-950/50 border-rose-700 text-rose-300'}`}>
+                          <input
+                            type="checkbox"
+                            checked={isHseqCompliant || subCutPilaChecked}
+                            readOnly={isHseqCompliant}
+                            onChange={(e) => setSubCutPilaChecked(e.target.checked)}
+                            className="rounded"
+                          />
+                          <span>
+                            {isHseqCompliant
+                              ? '✓ Planilla PILA, Pólizas y Certificados HSEQ verificados y vigentes'
+                              : 'Debe cargar Planilla PILA y Pólizas vigentes en el Gestor HSEQ antes de aprobar el corte.'}
+                          </span>
+                        </div>
+                      );
+                    })()}
                     {(() => {
                       const ivaCut =
                         subCutTarget.taxRegime === 'iva_pleno'
@@ -5039,24 +4989,6 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                     <button type="button" onClick={() => setAmendModalSub(null)} className="text-slate-400 hover:text-white cursor-pointer px-2">✕</button>
                   </div>
                   <div className="p-5 space-y-3 overflow-y-auto flex-1 text-xs">
-                    <div>
-                      <label className="block font-bold text-slate-300 mb-1">Valor Adición (COP)</label>
-                      <input
-                        type="number"
-                        min={0}
-                        value={amendAmount || ''}
-                        placeholder="0"
-                        onChange={(e) => {
-                          const v = Math.max(0, Number(e.target.value) || 0);
-                          setAmendAmount(v);
-                          if (Number(amendModalSub.unitRate || 0) > 0) {
-                            setAmendQty(Number((v / Number(amendModalSub.unitRate)).toFixed(2)));
-                          }
-                        }}
-                        className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono text-right"
-                      />
-                      <span className="block text-[11px] text-emerald-400 mt-0.5 text-right">{formatCOP(amendAmount)}</span>
-                    </div>
                     {Number(amendModalSub.contractedQty || 0) > 0 && (
                       <div>
                         <label className="block font-bold text-slate-300 mb-1">Cantidad Adicional ({amendModalSub.unit || 'Und'})</label>
@@ -5077,6 +5009,26 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                         />
                       </div>
                     )}
+                    <div>
+                      <label className="block font-bold text-slate-300 mb-1">Valor Adición (COP)</label>
+                      <input
+                        type="number"
+                        min={0}
+                        readOnly={Number(amendModalSub.contractedQty || 0) > 0}
+                        value={amendAmount || ''}
+                        placeholder="0"
+                        onChange={(e) => {
+                          const v = Math.max(0, Number(e.target.value) || 0);
+                          setAmendAmount(v);
+                        }}
+                        className={`w-full px-3 py-2 rounded-xl font-mono text-right ${
+                          Number(amendModalSub.contractedQty || 0) > 0
+                            ? 'bg-slate-900/60 border border-slate-700/50 text-slate-300 cursor-default'
+                            : 'bg-slate-800 border border-slate-700 text-white'
+                        }`}
+                      />
+                      <span className="block text-[11px] text-emerald-400 mt-0.5 text-right">{formatCOP(amendAmount)}</span>
+                    </div>
                     <div>
                       <label className="block font-bold text-slate-300 mb-1">Nueva Fecha Fin Pactada</label>
                       <input type="date" value={amendEndDate} onChange={(e) => setAmendEndDate(e.target.value)} className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white" />
