@@ -2312,26 +2312,6 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                     <button type="button" onClick={() => setAmendModalSub(null)} className="text-slate-400 hover:text-white cursor-pointer px-2">✕</button>
                   </div>
                   <div className="p-5 space-y-3 overflow-y-auto flex-1 text-xs">
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-300 mb-1">Fecha Inicio Periodo</label>
-                        <input
-                          type="date"
-                          value={subCutPeriodStart}
-                          onChange={(e) => setSubCutPeriodStart(e.target.value)}
-                          className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white"
-                        />
-                      </div>
-                      <div>
-                        <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-300 mb-1">Fecha Fin Periodo</label>
-                        <input
-                          type="date"
-                          value={subCutPeriodEnd}
-                          onChange={(e) => setSubCutPeriodEnd(e.target.value)}
-                          className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white"
-                        />
-                      </div>
-                    </div>
                     <div>
                       <label className="block font-bold text-slate-300 mb-1">Valor Adición (COP)</label>
                       <input
@@ -4837,26 +4817,6 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                     <button type="button" onClick={() => setAmendModalSub(null)} className="text-slate-400 hover:text-white cursor-pointer px-2">✕</button>
                   </div>
                   <div className="p-5 space-y-3 overflow-y-auto flex-1 text-xs">
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-300 mb-1">Fecha Inicio Periodo</label>
-                        <input
-                          type="date"
-                          value={subCutPeriodStart}
-                          onChange={(e) => setSubCutPeriodStart(e.target.value)}
-                          className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white"
-                        />
-                      </div>
-                      <div>
-                        <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-300 mb-1">Fecha Fin Periodo</label>
-                        <input
-                          type="date"
-                          value={subCutPeriodEnd}
-                          onChange={(e) => setSubCutPeriodEnd(e.target.value)}
-                          className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white"
-                        />
-                      </div>
-                    </div>
                     <div>
                       <label className="block font-bold text-slate-300 mb-1">Valor Adición (COP)</label>
                       <input
