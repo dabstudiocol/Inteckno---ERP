@@ -4271,19 +4271,6 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                           </div>
                         );
                       })}
-                      <div className="flex items-center gap-1.5">
-                        <label className={`h-[30px] px-2.5 rounded-lg border text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer ${subCertUrl ? 'bg-emerald-100 text-emerald-700 border-emerald-400' : 'bg-slate-50 text-slate-700 border-slate-300'}`}>
-                          <Upload size={12} />
-                          <span>{subCertUrl ? `✓ ${(subCertName || 'Certificados').slice(0, 14)}` : 'Subir Certificados Consolidados (PDF / Imagen)'}</span>
-                          <input type="file" accept=".pdf,image/*" className="hidden" onChange={async (e) => {
-                            const f = e.target.files?.[0]; if (!f) return;
-                            try { const res = await uploadInventoryDocument(`documentos_erp/${project.id}`, f); setSubCertUrl(res.urlArchivo); setSubCertName(f.name); notify('info', 'Certificados adjuntados', 'Archivo guardado en Storage.'); } catch (err: any) { notify('urgent', 'Error', err?.message || 'Error subiendo certificados.'); }
-                          }} />
-                        </label>
-                        {subCertUrl && (
-                          <button type="button" onClick={() => { setSubCertUrl(''); setSubCertName(''); }} className="h-[30px] px-2 rounded-lg bg-rose-50 text-rose-600 font-bold text-xs cursor-pointer">×</button>
-                        )}
-                      </div>
                     </div>
                   )}
                 </div>
@@ -4416,14 +4403,24 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                   )}
                                 </div>
                                 <div className="flex items-center gap-2 whitespace-nowrap text-[10px] font-semibold">
-                                  <span className={(s.hseqDocs?.heightsUrl || s.hseqDocs?.certUrl) ? 'text-emerald-600' : 'text-amber-600'}>
-                                    Certificados: {(s.hseqDocs?.heightsUrl || s.hseqDocs?.certUrl) ? 'Al día' : 'Pendiente'}
-                                  </span>
-                                  {(s.hseqDocs?.heightsUrl || s.hseqDocs?.certUrl) && (
-                                    <a href={s.hseqDocs?.heightsUrl || s.hseqDocs?.certUrl} target="_blank" rel="noopener noreferrer" className="text-sky-600 underline">
-                                      Ver Certificados
-                                    </a>
-                                  )}
+                                  {(() => {
+                                    const staffCertUrl = Array.isArray(s.hseqDocs?.authorizedStaffList)
+                                      ? s.hseqDocs.authorizedStaffList.find((w: any) => Boolean(w.certUrl))?.certUrl
+                                      : undefined;
+                                    const certHref = s.hseqDocs?.heightsUrl || s.hseqDocs?.certUrl || staffCertUrl;
+                                    return (
+                                      <>
+                                        <span className={certHref ? 'text-emerald-600' : 'text-amber-600'}>
+                                          Certificados: {certHref ? 'Al día' : 'Pendiente'}
+                                        </span>
+                                        {certHref && (
+                                          <a href={certHref} target="_blank" rel="noopener noreferrer" className="text-sky-600 underline">
+                                            Ver Certificados
+                                          </a>
+                                        )}
+                                      </>
+                                    );
+                                  })()}
                                 </div>
                                 <div className="flex items-center gap-1.5 whitespace-nowrap text-[10px]">
                                   <button
