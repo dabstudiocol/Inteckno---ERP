@@ -266,6 +266,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
   const [subCutReteIca, setSubCutReteIca] = useState<number>(0);
   const [subCutPilaChecked, setSubCutPilaChecked] = useState<boolean>(false);
   const [subToDelete, setSubToDelete] = useState<any | null>(null);
+  const [expandedSubId, setExpandedSubId] = useState<string | null>(null);
   const [expandedChapterCode, setExpandedChapterCode] = useState<string | null>(null);
 
   useEffect(() => {
@@ -3303,85 +3304,179 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                       const pctSub = valorVigente > 0 ? Math.round((ejecutado / valorVigente) * 100) : 0;
                       const backToBackAlert = pctSub > pctCobradoCliente;
                       const pilaExpired = !s.pilaValidUntil || s.pilaValidUntil < todayStr;
+                      const isSubExpanded = expandedSubId === s.id;
+                      const cutsList: any[] = Array.isArray(s.cuts) ? s.cuts : [];
                       return (
-                        <tr key={s.id} className="hover:bg-slate-50">
-                          <td className="p-2 font-bold text-slate-800 truncate">
-                            {s.name}
-                            <span className="block text-[10px] font-normal text-slate-500 truncate">
-                              {s.orderNumber || 'OS-01'} · NIT: {s.nit || 'N/D'}
-                            </span>
-                          </td>
-                          <td className="p-2 text-slate-600 truncate">
-                            {s.budgetItemCode || 'General'}
-                            {s.scope ? <span className="block text-[10px] text-slate-400 truncate">{s.scope}</span> : null}
-                          </td>
-                          <td className="p-2 text-right font-mono font-bold text-slate-800">{formatCOP(valorVigente)}</td>
-                          <td className="p-2 text-right font-mono text-emerald-700 font-bold">
-                            {formatCOP(ejecutado)}
-                            <span className="block text-[10px] text-slate-400">{pctSub}%</span>
-                          </td>
-                          <td className="p-2 text-center">
-                            <span
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                backToBackAlert ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'
-                              }`}
-                            >
-                              {backToBackAlert ? `Adelanto (${pctSub}% vs ${pctCobradoCliente}%)` : `OK (${pctSub}%/${pctCobradoCliente}%)`}
-                            </span>
-                          </td>
-                          <td className="p-2 text-center">
-                            <span
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                pilaExpired ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'
-                              }`}
-                            >
-                              {pilaExpired ? 'PILA Vencida' : `Vigente ${s.pilaValidUntil}`}
-                            </span>
-                          </td>
-                          <td className="p-2 text-center">
-                            <div className="inline-flex items-center gap-1">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setSubCutTarget(s);
-                                  setSubCutGross(0);
-                                  setSubCutAmort(0);
-                                  setSubCutRet(0);
-                                  setSubCutBackcharge(0);
-                                  setSubCutBackchargeReason('');
-                                  setSubCutReteFuente(0);
-                                  setSubCutReteIca(0);
-                                  setSubCutPilaChecked(false);
-                                }}
-                                className="px-2 py-1 rounded-lg bg-[#00668F] text-white text-[10px] font-bold cursor-pointer"
+                        <React.Fragment key={s.id}>
+                          <tr className="hover:bg-slate-50">
+                            <td className="p-2 font-bold text-slate-800 truncate">
+                              {s.name}
+                              <span className="block text-[10px] font-normal text-slate-500 truncate">
+                                {s.orderNumber || 'OS-01'} · NIT: {s.nit || 'N/D'}
+                              </span>
+                            </td>
+                            <td className="p-2 text-slate-600 truncate">
+                              {s.budgetItemCode || 'General'}
+                              {s.scope ? <span className="block text-[10px] text-slate-400 truncate">{s.scope}</span> : null}
+                            </td>
+                            <td className="p-2 text-right font-mono font-bold text-slate-800">{formatCOP(valorVigente)}</td>
+                            <td className="p-2 text-right font-mono text-emerald-700 font-bold">
+                              {formatCOP(ejecutado)}
+                              <span className="block text-[10px] text-slate-400">{pctSub}%</span>
+                            </td>
+                            <td className="p-2 text-center">
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                  backToBackAlert ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'
+                                }`}
                               >
-                                + Corte
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const lastCut = (s.cuts || [])[(s.cuts || []).length - 1];
-                                  const w = window.open('', '_blank', 'width=820,height=640');
-                                  if (!w) return;
-                                  w.document.write(`<!doctype html><html><head><title>Corte Subcontratista ${s.orderNumber || s.name}</title><style>@page{size:letter;margin:0}body{font-family:Arial,sans-serif;padding:14mm;color:#0f172a;font-size:12px}h2{margin:0 0 8px;color:#0B1E38}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:left}th{background:#0B1E38;color:#fff}.r{text-align:right}</style></head><body><h2>ACTA DE CORTE SUBCONTRATISTA — ${INTECKNO_COMPANY_INFO.legalName}</h2><p><strong>Proyecto:</strong> ${project.code} — ${project.name}</p><p><strong>Subcontratista:</strong> ${s.name} (NIT: ${s.nit || 'N/D'}) | <strong>Orden:</strong> ${s.orderNumber || 'OS-01'}</p><p><strong>Alcance:</strong> ${s.scope || s.modality || 'Servicios técnicos'}</p><table><thead><tr><th>Concepto</th><th class="r">Valor (COP)</th></tr></thead><tbody><tr><td>Valor Bruto del Corte</td><td class="r">${formatCOP(lastCut?.grossAmount || ejecutado)}</td></tr><tr><td>(-) Amortización Anticipo</td><td class="r">${formatCOP(lastCut?.amortization || 0)}</td></tr><tr><td>(-) Retegarantía</td><td class="r">${formatCOP(lastCut?.retention || 0)}</td></tr><tr><td>(-) Backcharges / Descuentos</td><td class="r">${formatCOP(lastCut?.backcharge || 0)}</td></tr><tr><td>(-) ReteFuente + ReteICA</td><td class="r">${formatCOP((lastCut?.reteFuente || 0) + (lastCut?.reteIca || 0))}</td></tr><tr><th>Neto a Pagar</th><th class="r">${formatCOP(lastCut?.netPayable || ejecutado)}</th></tr></tbody></table><div style="margin-top:36px;display:flex;justify-content:space-between"><div>_________________________<br/>Residente STC</div><div>_________________________<br/>Representante Subcontratista</div></div></body></html>`);
-                                  w.document.close();
-                                  w.focus();
-                                  w.print();
-                                }}
-                                className="px-2 py-1 rounded-lg bg-slate-700 text-white text-[10px] font-bold cursor-pointer"
-                              >
-                                PDF
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setSubToDelete(s)}
-                                className="p-1 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 cursor-pointer"
-                              >
-                                <Trash2 size={12} />
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
+                                {backToBackAlert ? `Adelanto (${pctSub}% vs ${pctCobradoCliente}%)` : `OK (${pctSub}%/${pctCobradoCliente}%)`}
+                              </span>
+                            </td>
+                            <td className="p-2 text-center space-y-1">
+                              {s.pilaUrl ? (
+                                <div className="flex flex-col items-center gap-0.5">
+                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">
+                                    PILA Vigente
+                                  </span>
+                                  <a
+                                    href={s.pilaUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="text-[10px] text-sky-600 hover:text-sky-700 underline font-semibold"
+                                  >
+                                    Ver PILA
+                                  </a>
+                                </div>
+                              ) : (
+                                <span
+                                  className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                    pilaExpired ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'
+                                  }`}
+                                >
+                                  {pilaExpired ? 'PILA Vencida' : `Vigente ${s.pilaValidUntil}`}
+                                </span>
+                              )}
+                              <label className="block text-[10px] text-[#00668F] hover:underline font-semibold cursor-pointer">
+                                + Cargar PILA
+                                <input
+                                  type="file"
+                                  accept=".pdf,image/*"
+                                  className="hidden"
+                                  onChange={async (e) => {
+                                    const file = e.target.files?.[0];
+                                    if (!file) return;
+                                    try {
+                                      const res = await uploadInventoryDocument(`documentos_erp/${project.id}`, file);
+                                      const nextSubs = (project.subcontractors || []).map((item: any) =>
+                                        item.id === s.id
+                                          ? { ...item, pilaUrl: res.urlArchivo, pilaVerifiedAt: new Date().toISOString() }
+                                          : item
+                                      );
+                                      await updateProject(project.id, JSON.parse(JSON.stringify({ subcontractors: nextSubs })));
+                                      notify('success', 'PILA cargada', `Planilla PILA guardada para ${s.name}.`);
+                                    } catch (err: any) {
+                                      notify('urgent', 'Error al cargar PILA', err?.message || 'No se pudo subir el archivo.');
+                                    }
+                                  }}
+                                />
+                              </label>
+                            </td>
+                            <td className="p-2 text-center">
+                              <div className="inline-flex items-center gap-1 flex-wrap justify-center">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSubCutTarget(s);
+                                    setSubCutGross(0);
+                                    setSubCutAmort(0);
+                                    setSubCutRet(0);
+                                    setSubCutBackcharge(0);
+                                    setSubCutBackchargeReason('');
+                                    setSubCutReteFuente(0);
+                                    setSubCutReteIca(0);
+                                    setSubCutPilaChecked(false);
+                                  }}
+                                  className="px-2 py-1 rounded-lg bg-[#00668F] text-white text-[10px] font-bold cursor-pointer"
+                                >
+                                  + Corte
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setExpandedSubId(isSubExpanded ? null : s.id)}
+                                  className="px-2 py-1 rounded-lg bg-slate-200 text-slate-700 text-[10px] font-bold cursor-pointer"
+                                >
+                                  Cortes ({cutsList.length})
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setSubToDelete(s)}
+                                  className="p-1 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 cursor-pointer"
+                                >
+                                  <Trash2 size={12} />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                          {isSubExpanded && (
+                            <tr>
+                              <td colSpan={7} className="bg-slate-50/90 p-3 border-t border-slate-200">
+                                <div className="font-extrabold text-slate-700 uppercase text-[10px] mb-2">
+                                  Historial de Cortes — {s.name} ({s.orderNumber || 'OS'})
+                                </div>
+                                <table className="w-full text-[10px] border border-slate-200 rounded-lg overflow-hidden">
+                                  <thead className="bg-slate-200/70 text-slate-700">
+                                    <tr>
+                                      <th className="p-1.5 text-left">Fecha</th>
+                                      <th className="p-1.5 text-right">Bruto</th>
+                                      <th className="p-1.5 text-right">Amortización</th>
+                                      <th className="p-1.5 text-right">Retegarantía</th>
+                                      <th className="p-1.5 text-right">Backcharges</th>
+                                      <th className="p-1.5 text-right">Neto a Pagar</th>
+                                      <th className="p-1.5 text-center">PDF</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody className="bg-white divide-y divide-slate-100">
+                                    {cutsList.length === 0 ? (
+                                      <tr>
+                                        <td colSpan={7} className="p-3 text-center text-slate-400">
+                                          Sin cortes registrados para este subcontratista.
+                                        </td>
+                                      </tr>
+                                    ) : (
+                                      cutsList.map((c: any, cIdx: number) => (
+                                        <tr key={c.id || cIdx}>
+                                          <td className="p-1.5 font-mono">{c.date || '—'}</td>
+                                          <td className="p-1.5 text-right font-mono font-bold">{formatCOP(c.grossAmount || 0)}</td>
+                                          <td className="p-1.5 text-right font-mono text-amber-700">{formatCOP(c.amortization || 0)}</td>
+                                          <td className="p-1.5 text-right font-mono text-amber-700">{formatCOP(c.retention || 0)}</td>
+                                          <td className="p-1.5 text-right font-mono text-rose-600">{formatCOP(c.backcharge || 0)}</td>
+                                          <td className="p-1.5 text-right font-mono font-bold text-emerald-700">{formatCOP(c.netPayable || 0)}</td>
+                                          <td className="p-1.5 text-center">
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                const w = window.open('', '_blank', 'width=820,height=640');
+                                                if (!w) return;
+                                                w.document.write(`<!doctype html><html><head><title>Corte Subcontratista ${s.orderNumber || s.name}</title><style>@page{size:letter;margin:0}body{font-family:Arial,sans-serif;padding:14mm;color:#0f172a;font-size:12px}h2{margin:0 0 8px;color:#0B1E38}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:left}th{background:#0B1E38;color:#fff}.r{text-align:right}</style></head><body><h2>ACTA DE CORTE SUBCONTRATISTA — ${INTECKNO_COMPANY_INFO.legalName}</h2><p><strong>Proyecto:</strong> ${project.code} — ${project.name}</p><p><strong>Subcontratista:</strong> ${s.name} (NIT: ${s.nit || 'N/D'}) | <strong>Orden:</strong> ${s.orderNumber || 'OS-01'} | <strong>Fecha:</strong> ${c.date || '—'}</p><p><strong>Alcance:</strong> ${s.scope || s.modality || 'Servicios técnicos'}</p><table><thead><tr><th>Concepto</th><th class="r">Valor (COP)</th></tr></thead><tbody><tr><td>Valor Bruto del Corte</td><td class="r">${formatCOP(c.grossAmount || 0)}</td></tr><tr><td>(-) Amortización Anticipo</td><td class="r">${formatCOP(c.amortization || 0)}</td></tr><tr><td>(-) Retegarantía</td><td class="r">${formatCOP(c.retention || 0)}</td></tr><tr><td>(-) Backcharges / Descuentos</td><td class="r">${formatCOP(c.backcharge || 0)}</td></tr><tr><td>(-) ReteFuente + ReteICA</td><td class="r">${formatCOP((c.reteFuente || 0) + (c.reteIca || 0))}</td></tr><tr><th>Neto a Pagar</th><th class="r">${formatCOP(c.netPayable || 0)}</th></tr></tbody></table><div style="margin-top:36px;display:flex;justify-content:space-between"><div>_________________________<br/>Residente STC</div><div>_________________________<br/>Representante Subcontratista</div></div></body></html>`);
+                                                w.document.close();
+                                                w.focus();
+                                                w.print();
+                                              }}
+                                              className="px-2 py-0.5 rounded bg-slate-700 text-white text-[10px] font-bold cursor-pointer"
+                                            >
+                                              PDF
+                                            </button>
+                                          </td>
+                                        </tr>
+                                      ))
+                                    )}
+                                  </tbody>
+                                </table>
+                              </td>
+                            </tr>
+                          )}
+                        </React.Fragment>
                       );
                     })
                   )}
