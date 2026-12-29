@@ -5943,7 +5943,14 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                 </div>
                 <div className="flex items-center justify-between text-[11px] pt-1 border-t border-slate-700/70">
                   <span className="text-slate-300">Margen Base: <strong className="text-white">{margenBasePct}%</strong></span>
-                  <span className="text-slate-300">Margen Real Actual: <strong className={margenRealPct >= margenBasePct ? 'text-emerald-400' : 'text-amber-400'}>{margenRealPct}%</strong></span>
+                  <span className="text-slate-300">
+                    Margen Real Actual:{' '}
+                    {costoRealAcum <= 0 ? (
+                      <strong className="text-slate-400">N/A (Sin costos causados)</strong>
+                    ) : (
+                      <strong className={margenRealPct >= margenBasePct ? 'text-emerald-400' : 'text-amber-400'}>{margenRealPct}%</strong>
+                    )}
+                  </span>
                 </div>
               </div>
             </div>
@@ -6053,6 +6060,27 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                   placeholder="Resumen de lecciones aprendidas y cierre financiero..."
                   className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white text-[11px]"
                 />
+                {(() => {
+                  const certs = project.progressCertificates || [];
+                  const totalFacturado = certs
+                    .filter((a: any) => ['facturada', 'recaudada'].includes(String(a.status || '').toLowerCase()))
+                    .reduce((acc: number, a: any) => acc + Number(a.grossAmount || 0), 0);
+                  const pctFacturado = ventaBase > 0 ? Math.round((totalFacturado / ventaBase) * 100) : 0;
+                  const carteraPendiente = certs
+                    .filter((a: any) => String(a.status || '').toLowerCase() === 'facturada')
+                    .reduce((acc: number, a: any) => {
+                      const paid = (a.paymentHistory || []).reduce((pAcc: number, p: any) => pAcc + Number(p.grossApplied || p.amount || 0), 0);
+                      return acc + Math.max(0, Number(a.netAmount || a.grossAmount || 0) - paid);
+                    }, 0);
+                  const retegarantiaPorLiberar = certs
+                    .filter((a: any) => !a.retentionReleased)
+                    .reduce((acc: number, a: any) => acc + Number(a.retentionAmount || 0), 0);
+                  return (
+                    <div className="text-[10px] text-slate-400">
+                      Facturado: <strong className="text-slate-200">{pctFacturado}%</strong> · Cartera Pendiente: <strong className="text-slate-200">{formatCOP(carteraPendiente)}</strong> · Retegarantía por liberar: <strong className="text-slate-200">{formatCOP(retegarantiaPorLiberar)}</strong>
+                    </div>
+                  );
+                })()}
               </div>
 
               {/* Botón Maestro: Cerrar y Liquidar Proyecto */}
