@@ -634,12 +634,15 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
       startDate: subStartDate || undefined,
       endDate: subEndDate || undefined,
       pilaValidUntil: subPila || undefined,
+      pilaPaidDate: subPila || undefined,
+      pilaPeriod: subPilaPeriod.trim() || undefined,
       pilaUrl: subPilaUrl || undefined,
       hseqRequirements: { pila: subReqPila, policy: subReqPolicy, heightsWps: subReqHeights },
       policyExpiry: subReqPolicy && subPolicyExpiry ? subPolicyExpiry : undefined,
       hseqDocs: {
         pilaPeriod: subPilaPeriod.trim() || undefined,
         pilaPayDate: subPila || undefined,
+        pilaPaidDate: subPila || undefined,
         pilaUrl: subPilaUrl || undefined,
         policyUrl: subPolicyUrl || undefined,
         policyExpiry: subPolicyExpiry || undefined,
@@ -4321,29 +4324,34 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                               </span>
                             </td>
                             <td className="p-2 text-center space-y-1">
-                              {s.pilaUrl && (!s.pilaValidUntil || s.pilaValidUntil >= todayStr) ? (
-                                <div className="flex flex-col items-center gap-0.5">
-                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">
-                                    PILA Vigente
-                                  </span>
-                                  <a
-                                    href={s.pilaUrl}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="text-[10px] text-sky-600 hover:text-sky-700 underline font-semibold"
+                              {(() => {
+                                const pilaUrl = s.pilaUrl || s.hseqDocs?.pilaUrl || '';
+                                const pilaDate = s.pilaPaidDate || s.hseqDocs?.pilaPaidDate || s.pilaValidUntil || s.hseqDocs?.pilaPayDate || '';
+                                const pilaValid = Boolean(pilaUrl) && (!pilaDate || pilaDate >= todayStr);
+                                return pilaValid ? (
+                                  <div className="flex flex-col items-center gap-0.5">
+                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">
+                                      PILA Vigente
+                                    </span>
+                                    <a
+                                      href={pilaUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="text-[10px] text-sky-600 hover:text-sky-700 underline font-semibold"
+                                    >
+                                      Ver PILA
+                                    </a>
+                                  </div>
+                                ) : (
+                                  <span
+                                    className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                      pilaExpired ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'
+                                    }`}
                                   >
-                                    Ver PILA
-                                  </a>
-                                </div>
-                              ) : (
-                                <span
-                                  className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                    pilaExpired ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'
-                                  }`}
-                                >
-                                  {pilaExpired ? 'PILA Vencida' : `Vigente ${s.pilaValidUntil}`}
-                                </span>
-                              )}
+                                    {pilaExpired ? 'PILA Vencida' : `Vigente ${pilaDate}`}
+                                  </span>
+                                );
+                              })()}
                               <div className="text-[10px] font-semibold">
                                 <span className={s.policyExpiry && s.policyExpiry < todayStr ? 'text-rose-600' : s.hseqDocs?.policyUrl ? 'text-emerald-600' : 'text-amber-600'}>
                                   Pólizas: {s.policyExpiry && s.policyExpiry < todayStr ? 'Vencidas' : s.hseqDocs?.policyUrl ? 'Vigentes' : 'Pendiente'}
@@ -4378,10 +4386,12 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                 type="button"
                                 onClick={() => {
                                   const docs = s.hseqDocs || {};
+                                  const pilaUrl = s.pilaUrl || docs.pilaUrl || '';
+                                  const pilaDate = s.pilaPaidDate || docs.pilaPaidDate || docs.pilaPayDate || s.pilaValidUntil || '';
                                   setHseqModalSub(s);
-                                  setHseqPilaPeriod(docs.pilaPeriod || '');
-                                  setHseqPilaPayDate(docs.pilaPayDate || '');
-                                  setHseqPilaUrl(docs.pilaUrl || s.pilaUrl || '');
+                                  setHseqPilaPeriod(docs.pilaPeriod || s.pilaPeriod || '');
+                                  setHseqPilaPayDate(pilaDate);
+                                  setHseqPilaUrl(pilaUrl);
                                   setHseqPolicyUrl(docs.policyUrl || '');
                                   setHseqHeightsUrl(docs.heightsUrl || '');
                                   setHseqAuthorizedStaff(docs.authorizedStaff || '');
@@ -4934,7 +4944,9 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                       </div>
                     </div>
                     {(() => {
-                      const pilaOk = !subCutTarget.hseqRequirements?.pila || (Boolean(subCutTarget.pilaUrl || subCutTarget.hseqDocs?.pilaUrl) && (!subCutTarget.pilaValidUntil || subCutTarget.pilaValidUntil >= todayStr));
+                      const pilaUrl = subCutTarget.pilaUrl || subCutTarget.hseqDocs?.pilaUrl || '';
+                      const pilaDate = subCutTarget.pilaPaidDate || subCutTarget.hseqDocs?.pilaPaidDate || subCutTarget.pilaValidUntil || subCutTarget.hseqDocs?.pilaPayDate || '';
+                      const pilaOk = !subCutTarget.hseqRequirements?.pila || (Boolean(pilaUrl) && (!pilaDate || pilaDate >= todayStr));
                       const policyOk = !subCutTarget.hseqRequirements?.policy || (Boolean(subCutTarget.hseqDocs?.policyUrl) && (!subCutTarget.policyExpiry || subCutTarget.policyExpiry >= todayStr));
                       const certOk = !subCutTarget.hseqRequirements?.heightsWps || Boolean(subCutTarget.hseqDocs?.heightsUrl || subCutTarget.hseqDocs?.certUrl);
                       const isHseqCompliant = pilaOk && policyOk && certOk;
