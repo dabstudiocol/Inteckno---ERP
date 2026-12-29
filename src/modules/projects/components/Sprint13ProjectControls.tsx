@@ -281,6 +281,11 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
   const [hseqAuthorizedStaff, setHseqAuthorizedStaff] = useState<string>('');
   const [subCutSupervisor, setSubCutSupervisor] = useState<string>('');
   const [subCutSupportUrl, setSubCutSupportUrl] = useState<string>('');
+  const [amendModalSub, setAmendModalSub] = useState<any | null>(null);
+  const [amendAmount, setAmendAmount] = useState<number>(0);
+  const [amendQty, setAmendQty] = useState<number>(0);
+  const [amendEndDate, setAmendEndDate] = useState<string>('');
+  const [amendNote, setAmendNote] = useState<string>('');
   const [subCutTarget, setSubCutTarget] = useState<any | null>(null);
   const [subCutGross, setSubCutGross] = useState<number>(0);
   const [subCutAmort, setSubCutAmort] = useState<number>(0);
@@ -2249,6 +2254,70 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
               </div>
             )}
 
+            {amendModalSub && (
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+                <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full max-h-[90vh] overflow-hidden flex flex-col shadow-2xl">
+                  <div className="px-5 py-3 border-b border-slate-800 flex items-center justify-between">
+                    <h4 className="font-bold text-sm text-white">Otrosí / Adición — {amendModalSub.name}</h4>
+                    <button type="button" onClick={() => setAmendModalSub(null)} className="text-slate-400 hover:text-white cursor-pointer px-2">✕</button>
+                  </div>
+                  <div className="p-5 space-y-3 overflow-y-auto flex-1 text-xs">
+                    <div>
+                      <label className="block font-bold text-slate-300 mb-1">Valor Adición (COP)</label>
+                      <input type="number" min={0} value={amendAmount || ''} placeholder="0" onChange={(e) => setAmendAmount(Math.max(0, Number(e.target.value) || 0))} className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono text-right" />
+                      <span className="block text-[11px] text-emerald-400 mt-0.5 text-right">{formatCOP(amendAmount)}</span>
+                    </div>
+                    {Number(amendModalSub.contractedQty || 0) > 0 && (
+                      <div>
+                        <label className="block font-bold text-slate-300 mb-1">Cantidad Adicional ({amendModalSub.unit || 'Und'})</label>
+                        <input type="number" min={0} step="any" value={amendQty || ''} placeholder="0" onChange={(e) => setAmendQty(Math.max(0, Number(e.target.value) || 0))} className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono text-right" />
+                      </div>
+                    )}
+                    <div>
+                      <label className="block font-bold text-slate-300 mb-1">Nueva Fecha Fin Pactada</label>
+                      <input type="date" value={amendEndDate} onChange={(e) => setAmendEndDate(e.target.value)} className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white" />
+                    </div>
+                    <div>
+                      <label className="block font-bold text-slate-300 mb-1">Justificación</label>
+                      <input value={amendNote} onChange={(e) => setAmendNote(e.target.value)} placeholder="Motivo del otrosí..." className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white" />
+                    </div>
+                  </div>
+                  <div className="px-5 py-3 border-t border-slate-800 flex justify-end gap-2">
+                    <button type="button" onClick={() => setAmendModalSub(null)} className="px-4 py-2 rounded-xl border border-slate-700 text-slate-300 font-semibold cursor-pointer">Cancelar</button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const nextSubs = (project.subcontractors || []).map((item: any) =>
+                          item.id === amendModalSub.id
+                            ? {
+                                ...item,
+                                addendumsAmount: Number(item.addendumsAmount || 0) + amendAmount,
+                                contractedQty: Number(item.contractedQty || 0) + amendQty,
+                                endDate: amendEndDate || item.endDate,
+                                amendments: [
+                                  ...(item.amendments || []),
+                                  { amount: amendAmount, qty: amendQty, endDate: amendEndDate, note: amendNote, at: new Date().toISOString() },
+                                ],
+                              }
+                            : item
+                        );
+                        try {
+                          await updateProject(project.id, JSON.parse(JSON.stringify({ subcontractors: nextSubs })));
+                          setAmendModalSub(null);
+                          notify('success', 'Otrosí registrado', `Adición aplicada a ${amendModalSub.name}.`);
+                        } catch (err: any) {
+                          notify('urgent', 'Error', err?.message || 'No se pudo guardar el otrosí.');
+                        }
+                      }}
+                      className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold cursor-pointer"
+                    >
+                      Guardar Otrosí
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
             <ConfirmDeleteModal
               isOpen={Boolean(certToDelete)}
               onClose={() => setCertToDelete(null)}
@@ -3688,6 +3757,8 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                       const pilaExpired = !s.pilaValidUntil || s.pilaValidUntil < todayStr;
                       const isSubExpanded = expandedSubId === s.id;
                       const cutsList: any[] = Array.isArray(s.cuts) ? s.cuts : [];
+                      const retAcum = cutsList.reduce((acc: number, c: any) => acc + Number(c.retention || 0), 0);
+                      const execQty = cutsList.reduce((acc: number, c: any) => acc + Number(c.qty || 0), 0);
                       return (
                         <React.Fragment key={s.id}>
                           <tr className="hover:bg-slate-50">
@@ -3696,15 +3767,36 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                               <span className="block text-[10px] font-normal text-slate-500 truncate">
                                 {s.orderNumber || 'OS-01'} · NIT: {s.nit || 'N/D'}
                               </span>
+                              <span className="block text-[10px] font-normal text-slate-400 truncate">
+                                {s.modality || 'Global'} • {s.startDate || '—'} → {s.endDate || '—'}
+                              </span>
+                              {s.contractPdfUrl && (
+                                <a href={s.contractPdfUrl} target="_blank" rel="noopener noreferrer" className="text-[10px] text-sky-600 underline font-semibold">
+                                  Ver Contrato PDF
+                                </a>
+                              )}
                             </td>
                             <td className="p-2 text-slate-600 truncate">
                               {s.budgetItemCode || 'General'}
                               {s.scope ? <span className="block text-[10px] text-slate-400 truncate">{s.scope}</span> : null}
                             </td>
-                            <td className="p-2 text-right font-mono font-bold text-slate-800">{formatCOP(valorVigente)}</td>
+                            <td className="p-2 text-right font-mono font-bold text-slate-800">
+                              {formatCOP(valorVigente)}
+                              <span className="block text-[10px] font-normal text-slate-500">
+                                Saldo: {formatCOP(Math.max(0, valorVigente - ejecutado))}
+                              </span>
+                              <span className="block text-[10px] font-normal text-amber-600">
+                                Reteg. acum: {formatCOP(retAcum)}
+                              </span>
+                            </td>
                             <td className="p-2 text-right font-mono text-emerald-700 font-bold">
                               {formatCOP(ejecutado)}
                               <span className="block text-[10px] text-slate-400">{pctSub}%</span>
+                              {Number(s.contractedQty || 0) > 0 && (
+                                <span className="block text-[10px] font-normal text-slate-500">
+                                  {execQty} / {s.contractedQty} {s.unit || ''}
+                                </span>
+                              )}
                             </td>
                             <td className="p-2 text-center">
                               <span
@@ -3739,6 +3831,12 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                   {pilaExpired ? 'PILA Vencida' : `Vigente ${s.pilaValidUntil}`}
                                 </span>
                               )}
+                              <span className={`block text-[10px] font-semibold ${s.hseqDocs?.policyUrl ? 'text-emerald-600' : 'text-amber-600'}`}>
+                                Pólizas: {s.hseqDocs?.policyUrl ? 'Vigente' : 'Pendiente'}
+                              </span>
+                              <span className={`block text-[10px] font-semibold ${s.hseqDocs?.heightsUrl ? 'text-emerald-600' : 'text-amber-600'}`}>
+                                Certificados: {s.hseqDocs?.heightsUrl ? 'Cargado' : 'Pendiente'}
+                              </span>
                               <button
                                 type="button"
                                 onClick={() => {
@@ -3815,11 +3913,43 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => setSubToDelete(s)}
-                                  className="p-1 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 cursor-pointer"
+                                  onClick={() => {
+                                    setAmendModalSub(s);
+                                    setAmendAmount(0);
+                                    setAmendQty(0);
+                                    setAmendEndDate(s.endDate || '');
+                                    setAmendNote('');
+                                  }}
+                                  className="px-2 py-1 rounded-lg bg-amber-600 text-white text-[10px] font-bold cursor-pointer"
                                 >
-                                  <Trash2 size={12} />
+                                  + Otrosí
                                 </button>
+                                {pctSub >= 100 && s.status !== 'liquidado' && (
+                                  <button
+                                    type="button"
+                                    onClick={async () => {
+                                      const nextSubs = (project.subcontractors || []).map((item: any) =>
+                                        item.id === s.id
+                                          ? { ...item, status: 'liquidado', retentionReleased: true, liquidatedAt: new Date().toISOString() }
+                                          : item
+                                      );
+                                      await updateProject(project.id, JSON.parse(JSON.stringify({ subcontractors: nextSubs })));
+                                      notify('success', 'Subcontrato liquidado', `${s.name} marcado como Liquidado.`);
+                                    }}
+                                    className="px-2 py-1 rounded-lg bg-emerald-600 text-white text-[10px] font-bold cursor-pointer"
+                                  >
+                                    Liquidar
+                                  </button>
+                                )}
+                                {cutsList.length === 0 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setSubToDelete(s)}
+                                    className="p-1 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 cursor-pointer"
+                                  >
+                                    <Trash2 size={12} />
+                                  </button>
+                                )}
                               </div>
                             </td>
                           </tr>
@@ -4355,6 +4485,70 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                       className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer"
                     >
                       Guardar Expediente HSEQ
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {amendModalSub && (
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+                <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full max-h-[90vh] overflow-hidden flex flex-col shadow-2xl">
+                  <div className="px-5 py-3 border-b border-slate-800 flex items-center justify-between">
+                    <h4 className="font-bold text-sm text-white">Otrosí / Adición — {amendModalSub.name}</h4>
+                    <button type="button" onClick={() => setAmendModalSub(null)} className="text-slate-400 hover:text-white cursor-pointer px-2">✕</button>
+                  </div>
+                  <div className="p-5 space-y-3 overflow-y-auto flex-1 text-xs">
+                    <div>
+                      <label className="block font-bold text-slate-300 mb-1">Valor Adición (COP)</label>
+                      <input type="number" min={0} value={amendAmount || ''} placeholder="0" onChange={(e) => setAmendAmount(Math.max(0, Number(e.target.value) || 0))} className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono text-right" />
+                      <span className="block text-[11px] text-emerald-400 mt-0.5 text-right">{formatCOP(amendAmount)}</span>
+                    </div>
+                    {Number(amendModalSub.contractedQty || 0) > 0 && (
+                      <div>
+                        <label className="block font-bold text-slate-300 mb-1">Cantidad Adicional ({amendModalSub.unit || 'Und'})</label>
+                        <input type="number" min={0} step="any" value={amendQty || ''} placeholder="0" onChange={(e) => setAmendQty(Math.max(0, Number(e.target.value) || 0))} className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono text-right" />
+                      </div>
+                    )}
+                    <div>
+                      <label className="block font-bold text-slate-300 mb-1">Nueva Fecha Fin Pactada</label>
+                      <input type="date" value={amendEndDate} onChange={(e) => setAmendEndDate(e.target.value)} className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white" />
+                    </div>
+                    <div>
+                      <label className="block font-bold text-slate-300 mb-1">Justificación</label>
+                      <input value={amendNote} onChange={(e) => setAmendNote(e.target.value)} placeholder="Motivo del otrosí..." className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white" />
+                    </div>
+                  </div>
+                  <div className="px-5 py-3 border-t border-slate-800 flex justify-end gap-2">
+                    <button type="button" onClick={() => setAmendModalSub(null)} className="px-4 py-2 rounded-xl border border-slate-700 text-slate-300 font-semibold cursor-pointer">Cancelar</button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const nextSubs = (project.subcontractors || []).map((item: any) =>
+                          item.id === amendModalSub.id
+                            ? {
+                                ...item,
+                                addendumsAmount: Number(item.addendumsAmount || 0) + amendAmount,
+                                contractedQty: Number(item.contractedQty || 0) + amendQty,
+                                endDate: amendEndDate || item.endDate,
+                                amendments: [
+                                  ...(item.amendments || []),
+                                  { amount: amendAmount, qty: amendQty, endDate: amendEndDate, note: amendNote, at: new Date().toISOString() },
+                                ],
+                              }
+                            : item
+                        );
+                        try {
+                          await updateProject(project.id, JSON.parse(JSON.stringify({ subcontractors: nextSubs })));
+                          setAmendModalSub(null);
+                          notify('success', 'Otrosí registrado', `Adición aplicada a ${amendModalSub.name}.`);
+                        } catch (err: any) {
+                          notify('urgent', 'Error', err?.message || 'No se pudo guardar el otrosí.');
+                        }
+                      }}
+                      className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold cursor-pointer"
+                    >
+                      Guardar Otrosí
                     </button>
                   </div>
                 </div>
