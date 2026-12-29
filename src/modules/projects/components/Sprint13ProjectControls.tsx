@@ -247,6 +247,25 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
   const [ncAmount, setNcAmount] = useState<number>(0);
   const [ncDianConcept, setNcDianConcept] = useState<string>('Anulación de factura electrónica');
   const [ncObservation, setNcObservation] = useState<string>('');
+  const [subOrderNumber, setSubOrderNumber] = useState<string>('');
+  const [subBudgetItemCode, setSubBudgetItemCode] = useState<string>('');
+  const [subModality, setSubModality] = useState<string>('Precio Global Fijo');
+  const [subScope, setSubScope] = useState<string>('');
+  const [subAddendums, setSubAddendums] = useState<number>(0);
+  const [subAdvancePct, setSubAdvancePct] = useState<number>(0);
+  const [subPaymentDays, setSubPaymentDays] = useState<number>(30);
+  const [subEndDate, setSubEndDate] = useState<string>('');
+  const [subBlockedReason, setSubBlockedReason] = useState<string>('');
+  const [subCutTarget, setSubCutTarget] = useState<any | null>(null);
+  const [subCutGross, setSubCutGross] = useState<number>(0);
+  const [subCutAmort, setSubCutAmort] = useState<number>(0);
+  const [subCutRet, setSubCutRet] = useState<number>(0);
+  const [subCutBackcharge, setSubCutBackcharge] = useState<number>(0);
+  const [subCutBackchargeReason, setSubCutBackchargeReason] = useState<string>('');
+  const [subCutReteFuente, setSubCutReteFuente] = useState<number>(0);
+  const [subCutReteIca, setSubCutReteIca] = useState<number>(0);
+  const [subCutPilaChecked, setSubCutPilaChecked] = useState<boolean>(false);
+  const [subToDelete, setSubToDelete] = useState<any | null>(null);
   const [expandedChapterCode, setExpandedChapterCode] = useState<string | null>(null);
 
   useEffect(() => {
@@ -452,26 +471,55 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
   const [subPila, setSubPila] = useState('');
 
   const handleAddSubcontractor = async () => {
-    if (!subName.trim()) return;
-    const rec: SubcontractorRecord = {
+    if (subBlockedReason) {
+      notify('urgent', 'Proveedor bloqueado', subBlockedReason);
+      return;
+    }
+    if (!subName.trim() || subAmount <= 0) {
+      notify('urgent', 'Campos requeridos', 'Selecciona un Proveedor Homologado y un Valor Contratado mayor a $0.');
+      return;
+    }
+    const nextOs = subOrderNumber.trim() || `OS-${String((project.subcontractors || []).length + 1).padStart(2, '0')}`;
+    const rec: any = {
       id: `sub-${Date.now()}`,
       projectId: project.id,
       name: subName.trim(),
       nit: subNit.trim(),
+      orderNumber: nextOs,
+      budgetItemCode: subBudgetItemCode || undefined,
+      modality: subModality,
+      scope: subScope.trim() || undefined,
       contractAmount: subAmount,
+      addendumsAmount: subAddendums || 0,
+      advancePct: subAdvancePct || 0,
       advancePaid: 0,
       retentionPct: Math.max(0, Math.min(100, subRetentionPct)),
-      pilaValidUntil: subPila,
+      paymentTermDays: subPaymentDays || 30,
+      endDate: subEndDate || undefined,
+      pilaValidUntil: subPila || undefined,
+      executedAmount: 0,
       cuts: [],
     };
-    await updateProject(project.id, {
-      subcontractors: [rec, ...(project.subcontractors || [])],
-    });
-    setSubName('');
-    setSubNit('');
-    setSubAmount(0);
-    setSubPila('');
-    notify('success', 'Subcontratista', `${rec.name} vinculado al proyecto.`);
+    try {
+      await updateProject(
+        project.id,
+        JSON.parse(JSON.stringify({ subcontractors: [rec, ...(project.subcontractors || [])] }))
+      );
+      setSubName('');
+      setSubNit('');
+      setSubOrderNumber('');
+      setSubBudgetItemCode('');
+      setSubScope('');
+      setSubAmount(0);
+      setSubAddendums(0);
+      setSubAdvancePct(0);
+      setSubPila('');
+      setSubEndDate('');
+      setSubBlockedReason('');
+      notify('success', 'Subcontratista vinculado', `${rec.name} (${nextOs}) guardado en el proyecto.`);
+    } catch (err: any) {
+      notify('urgent', 'Error al vincular', err?.message || 'No se pudo guardar en Firestore.');
+    }
   };
 
   // 5. Líneas Base WBS & Checklist de Cierre
@@ -3034,76 +3082,522 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
         );
       })()}
 
-      {subTab === 'subcontratistas' && (
-        <div className="space-y-3">
-          <div className="grid grid-cols-1 md:grid-cols-6 gap-2">
-            <input
-              value={subName}
-              placeholder="Razón Social Subcontratista"
-              onChange={(e) => setSubName(e.target.value)}
-              className="px-3 py-2 rounded-xl border border-slate-200 text-xs"
-            />
-            <input
-              value={subNit}
-              placeholder="NIT"
-              onChange={(e) => setSubNit(e.target.value)}
-              className="px-3 py-2 rounded-xl border border-slate-200 text-xs"
-            />
-            <input
-              type="number"
-              value={subAmount || ''}
-              placeholder="Valor Minuta (COP)"
-              onChange={(e) => setSubAmount(Number(e.target.value) || 0)}
-              className="px-3 py-2 rounded-xl border border-slate-200 text-xs"
-            />
-            <input
-              type="number"
-              value={subRetentionPct || ''}
-              placeholder="% Retegarantía"
-              title="Porcentaje de Retegarantía (%)"
-              onChange={(e) => setSubRetentionPct(Number(e.target.value) || 0)}
-              className="px-3 py-2 rounded-xl border border-slate-200 text-xs"
-            />
-            <input
-              type="date"
-              value={subPila}
-              title="Vigencia Planilla PILA"
-              onChange={(e) => setSubPila(e.target.value)}
-              className="px-3 py-2 rounded-xl border border-slate-200 text-xs"
-            />
-            <button
-              type="button"
-              onClick={handleAddSubcontractor}
-              className="px-3 py-2 bg-[#00668F] text-white rounded-xl text-xs font-bold cursor-pointer"
-            >
-              + Vincular Subcontratista
-            </button>
-          </div>
-          <div className="space-y-2">
-            {(project.subcontractors || []).map((s) => {
-              const pilaExpired = !s.pilaValidUntil || s.pilaValidUntil < todayStr;
-              return (
-                <div key={s.id} className="p-3 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <div>
-                    <span className="font-extrabold text-slate-800">{s.name}</span>
-                    <span className="ml-2 text-slate-500">NIT: {s.nit || 'N/D'}</span>
-                    <span className="ml-2 font-bold text-slate-700">{formatCOP(s.contractAmount)}</span>
-                  </div>
-                  <span
-                    className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold ${
-                      pilaExpired ? 'bg-red-100 text-red-800' : 'bg-emerald-100 text-emerald-800'
-                    }`}
-                  >
-                    {pilaExpired
-                      ? `PAGO BLOQUEADO — PILA Vencida (${s.pilaValidUntil || 'Sin fecha'})`
-                      : `PILA Vigente hasta ${s.pilaValidUntil}`}
-                  </span>
+      {subTab === 'subcontratistas' && (() => {
+        const supplierOptions = (partners || [])
+          .filter((p: any) => {
+            const t = String(p.type || p.tipo || p.role || '').toLowerCase();
+            return t === 'supplier' || t === 'proveedor' || p.isSupplier || p.esProveedor;
+          })
+          .map((p: any) => ({
+            value: p.name || p.razonSocial || p.nombre || '',
+            label: `${p.name || p.razonSocial || p.nombre || ''}${p.nit || p.taxId ? ` (${p.nit || p.taxId})` : ''}`,
+            raw: p,
+          }))
+          .filter((o: any) => o.value);
+
+        const contratoVigenteCliente =
+          Number(project.contractAmount || (project as any).contractValueCOP || (project as any).budget || project.budgetPV || 0) +
+          ((project as any).changeOrders || [])
+            .filter((co: any) => ['aprobado', 'approved', 'vigente'].includes(String(co.status || '').toLowerCase()))
+            .reduce((acc: number, co: any) => acc + Number(co.amount || co.valueCOP || 0), 0);
+        const cobradoCliente = (project.progressCertificates || [])
+          .filter((c: any) => c.status !== 'borrador')
+          .reduce((acc: number, c: any) => acc + Number(c.grossAmount || 0), 0);
+        const pctCobradoCliente = contratoVigenteCliente > 0 ? Math.round((cobradoCliente / contratoVigenteCliente) * 100) : 0;
+
+        return (
+          <div className="space-y-4 text-xs">
+            <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-3">
+              {/* Fila 1 */}
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-start">
+                <div>
+                  <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-700 mb-1">Proveedor Homologado *</label>
+                  <CreatableSelect
+                    value={subName}
+                    onChange={(val) => {
+                      const clean = String(val || '').trim();
+                      setSubName(clean);
+                      const found = (partners || []).find(
+                        (p: any) => (p.name || p.razonSocial || p.nombre || '').toLowerCase() === clean.toLowerCase()
+                      );
+                      if (found) {
+                        setSubNit(String((found as any).nit || (found as any).taxId || (found as any).documentNumber || ''));
+                        const sagExp = (found as any).sagrilaftExpired || (found as any).sagrilaftStatus === 'vencido';
+                        const rutExp = (found as any).rutExpired;
+                        const ssExp = (found as any).socialSecurityExpired;
+                        if (sagExp || rutExp || ssExp) {
+                          setSubBlockedReason('Proveedor con SAGRILAFT, RUT o Seguridad Social vencidos. Actualiza en Terceros.');
+                        } else {
+                          setSubBlockedReason('');
+                        }
+                      } else {
+                        setSubBlockedReason('');
+                      }
+                    }}
+                    options={supplierOptions}
+                    placeholder="Seleccionar proveedor..."
+                  />
+                  {subBlockedReason && (
+                    <span className="block text-[10px] text-rose-600 font-bold mt-1">{subBlockedReason}</span>
+                  )}
                 </div>
-              );
-            })}
+                <div>
+                  <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-700 mb-1">N° Orden de Servicio</label>
+                  <input
+                    value={subOrderNumber}
+                    placeholder={`OS-${String((project.subcontractors || []).length + 1).padStart(2, '0')}`}
+                    onChange={(e) => setSubOrderNumber(e.target.value)}
+                    className="w-full h-[38px] px-3 rounded-xl border border-slate-200 bg-white font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-700 mb-1">Ítem Presupuestal</label>
+                  <select
+                    value={subBudgetItemCode}
+                    onChange={(e) => setSubBudgetItemCode(e.target.value)}
+                    className="w-full h-[38px] px-3 rounded-xl border border-slate-200 bg-white"
+                  >
+                    <option value="">Seleccionar ítem...</option>
+                    {(project.costMatrix || []).map((it: any) => (
+                      <option key={it.code} value={it.code}>
+                        {it.code} — {it.description}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-700 mb-1">Modalidad *</label>
+                  <select
+                    value={subModality}
+                    onChange={(e) => setSubModality(e.target.value)}
+                    className="w-full h-[38px] px-3 rounded-xl border border-slate-200 bg-white"
+                  >
+                    <option value="Precio Global Fijo">Precio Global Fijo</option>
+                    <option value="Precios Unitarios APU">Precios Unitarios APU</option>
+                    <option value="Hora-Hombre / Cuadrilla">Hora-Hombre / Cuadrilla</option>
+                    <option value="Por Peso / Longitud">Por Peso / Longitud</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Fila 2 */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-start">
+                <div>
+                  <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-700 mb-1">Alcance Técnico</label>
+                  <input
+                    value={subScope}
+                    placeholder="Ej. Montaje de estructura metálica, soldadura tubería"
+                    onChange={(e) => setSubScope(e.target.value)}
+                    className="w-full h-[38px] px-3 rounded-xl border border-slate-200 bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-700 mb-1">Valor Contratado (COP) *</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={subAmount || ''}
+                    placeholder="0"
+                    onChange={(e) => setSubAmount(Math.max(0, Number(e.target.value) || 0))}
+                    className="w-full h-[38px] px-3 rounded-xl border border-slate-200 bg-white text-right font-mono"
+                  />
+                  <span className="block text-[11px] text-slate-500 mt-0.5 text-right">{formatCOP(subAmount)}</span>
+                </div>
+                <div>
+                  <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-700 mb-1">Otrosíes / Adiciones (COP)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={subAddendums || ''}
+                    placeholder="0"
+                    onChange={(e) => setSubAddendums(Math.max(0, Number(e.target.value) || 0))}
+                    className="w-full h-[38px] px-3 rounded-xl border border-slate-200 bg-white text-right font-mono"
+                  />
+                  <span className="block text-[11px] text-slate-500 mt-0.5 text-right">{formatCOP(subAddendums)}</span>
+                </div>
+              </div>
+
+              {/* Fila 3 */}
+              <div className="grid grid-cols-1 md:grid-cols-5 gap-3 items-start">
+                <div>
+                  <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-700 mb-1">% Anticipo Pactado</label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={subAdvancePct || ''}
+                    placeholder="0"
+                    onChange={(e) => setSubAdvancePct(Math.max(0, Math.min(100, Number(e.target.value) || 0)))}
+                    className="w-full h-[38px] px-3 rounded-xl border border-slate-200 bg-white text-right font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-700 mb-1">% Retegarantía</label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={subRetentionPct || ''}
+                    placeholder="5"
+                    onChange={(e) => setSubRetentionPct(Math.max(0, Math.min(100, Number(e.target.value) || 0)))}
+                    className="w-full h-[38px] px-3 rounded-xl border border-slate-200 bg-white text-right font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-700 mb-1">Plazo Pago (días)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={subPaymentDays || ''}
+                    placeholder="30"
+                    onChange={(e) => setSubPaymentDays(Math.max(0, Number(e.target.value) || 0))}
+                    className="w-full h-[38px] px-3 rounded-xl border border-slate-200 bg-white text-right font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-700 mb-1">Fecha Fin Pactada</label>
+                  <input
+                    type="date"
+                    value={subEndDate}
+                    onChange={(e) => setSubEndDate(e.target.value)}
+                    className="w-full h-[38px] px-3 rounded-xl border border-slate-200 bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-transparent select-none mb-1">&nbsp;</label>
+                  <button
+                    type="button"
+                    onClick={handleAddSubcontractor}
+                    className="w-full h-[38px] px-3 bg-[#00668F] hover:bg-[#005070] text-white rounded-xl text-xs font-bold cursor-pointer"
+                  >
+                    + Vincular Subcontratista
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto rounded-xl border border-slate-200">
+              <table className="w-full table-fixed text-[11px]">
+                <thead className="bg-[#0B1E38] text-white">
+                  <tr>
+                    <th className="p-2 text-left w-[18%]">Subcontratista / OS</th>
+                    <th className="p-2 text-left w-[18%]">Ítem / Alcance</th>
+                    <th className="p-2 text-right w-[13%]">Valor Vigente</th>
+                    <th className="p-2 text-right w-[13%]">Ejecutado</th>
+                    <th className="p-2 text-center w-[14%]">Back-to-Back</th>
+                    <th className="p-2 text-center w-[12%]">PILA / Pólizas</th>
+                    <th className="p-2 text-center w-[12%]">Acción</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 bg-white">
+                  {(project.subcontractors || []).length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="p-4 text-center text-slate-400">
+                        Sin subcontratistas vinculados al proyecto.
+                      </td>
+                    </tr>
+                  ) : (
+                    (project.subcontractors || []).map((s: any) => {
+                      const valorVigente = Number(s.contractAmount || 0) + Number(s.addendumsAmount || 0);
+                      const ejecutado = Number(s.executedAmount || 0);
+                      const pctSub = valorVigente > 0 ? Math.round((ejecutado / valorVigente) * 100) : 0;
+                      const backToBackAlert = pctSub > pctCobradoCliente;
+                      const pilaExpired = !s.pilaValidUntil || s.pilaValidUntil < todayStr;
+                      return (
+                        <tr key={s.id} className="hover:bg-slate-50">
+                          <td className="p-2 font-bold text-slate-800 truncate">
+                            {s.name}
+                            <span className="block text-[10px] font-normal text-slate-500 truncate">
+                              {s.orderNumber || 'OS-01'} · NIT: {s.nit || 'N/D'}
+                            </span>
+                          </td>
+                          <td className="p-2 text-slate-600 truncate">
+                            {s.budgetItemCode || 'General'}
+                            {s.scope ? <span className="block text-[10px] text-slate-400 truncate">{s.scope}</span> : null}
+                          </td>
+                          <td className="p-2 text-right font-mono font-bold text-slate-800">{formatCOP(valorVigente)}</td>
+                          <td className="p-2 text-right font-mono text-emerald-700 font-bold">
+                            {formatCOP(ejecutado)}
+                            <span className="block text-[10px] text-slate-400">{pctSub}%</span>
+                          </td>
+                          <td className="p-2 text-center">
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                backToBackAlert ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'
+                              }`}
+                            >
+                              {backToBackAlert ? `Adelanto (${pctSub}% vs ${pctCobradoCliente}%)` : `OK (${pctSub}%/${pctCobradoCliente}%)`}
+                            </span>
+                          </td>
+                          <td className="p-2 text-center">
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                pilaExpired ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'
+                              }`}
+                            >
+                              {pilaExpired ? 'PILA Vencida' : `Vigente ${s.pilaValidUntil}`}
+                            </span>
+                          </td>
+                          <td className="p-2 text-center">
+                            <div className="inline-flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSubCutTarget(s);
+                                  setSubCutGross(0);
+                                  setSubCutAmort(0);
+                                  setSubCutRet(0);
+                                  setSubCutBackcharge(0);
+                                  setSubCutBackchargeReason('');
+                                  setSubCutReteFuente(0);
+                                  setSubCutReteIca(0);
+                                  setSubCutPilaChecked(false);
+                                }}
+                                className="px-2 py-1 rounded-lg bg-[#00668F] text-white text-[10px] font-bold cursor-pointer"
+                              >
+                                + Corte
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const lastCut = (s.cuts || [])[(s.cuts || []).length - 1];
+                                  const w = window.open('', '_blank', 'width=820,height=640');
+                                  if (!w) return;
+                                  w.document.write(`<!doctype html><html><head><title>Corte Subcontratista ${s.orderNumber || s.name}</title><style>@page{size:letter;margin:0}body{font-family:Arial,sans-serif;padding:14mm;color:#0f172a;font-size:12px}h2{margin:0 0 8px;color:#0B1E38}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:left}th{background:#0B1E38;color:#fff}.r{text-align:right}</style></head><body><h2>ACTA DE CORTE SUBCONTRATISTA — ${INTECKNO_COMPANY_INFO.legalName}</h2><p><strong>Proyecto:</strong> ${project.code} — ${project.name}</p><p><strong>Subcontratista:</strong> ${s.name} (NIT: ${s.nit || 'N/D'}) | <strong>Orden:</strong> ${s.orderNumber || 'OS-01'}</p><p><strong>Alcance:</strong> ${s.scope || s.modality || 'Servicios técnicos'}</p><table><thead><tr><th>Concepto</th><th class="r">Valor (COP)</th></tr></thead><tbody><tr><td>Valor Bruto del Corte</td><td class="r">${formatCOP(lastCut?.grossAmount || ejecutado)}</td></tr><tr><td>(-) Amortización Anticipo</td><td class="r">${formatCOP(lastCut?.amortization || 0)}</td></tr><tr><td>(-) Retegarantía</td><td class="r">${formatCOP(lastCut?.retention || 0)}</td></tr><tr><td>(-) Backcharges / Descuentos</td><td class="r">${formatCOP(lastCut?.backcharge || 0)}</td></tr><tr><td>(-) ReteFuente + ReteICA</td><td class="r">${formatCOP((lastCut?.reteFuente || 0) + (lastCut?.reteIca || 0))}</td></tr><tr><th>Neto a Pagar</th><th class="r">${formatCOP(lastCut?.netPayable || ejecutado)}</th></tr></tbody></table><div style="margin-top:36px;display:flex;justify-content:space-between"><div>_________________________<br/>Residente STC</div><div>_________________________<br/>Representante Subcontratista</div></div></body></html>`);
+                                  w.document.close();
+                                  w.focus();
+                                  w.print();
+                                }}
+                                className="px-2 py-1 rounded-lg bg-slate-700 text-white text-[10px] font-bold cursor-pointer"
+                              >
+                                PDF
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setSubToDelete(s)}
+                                className="p-1 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 cursor-pointer"
+                              >
+                                <Trash2 size={12} />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            {subCutTarget && (
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+                <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-xl w-full max-h-[90vh] overflow-hidden flex flex-col shadow-2xl">
+                  <div className="px-5 py-3 border-b border-slate-800 flex items-center justify-between">
+                    <h4 className="font-bold text-sm text-white">
+                      Registrar Corte — {subCutTarget.name} ({subCutTarget.orderNumber || 'OS'})
+                    </h4>
+                    <button type="button" onClick={() => setSubCutTarget(null)} className="text-slate-400 hover:text-white cursor-pointer px-2">
+                      ✕
+                    </button>
+                  </div>
+                  <div className="p-5 space-y-3 overflow-y-auto flex-1 text-xs">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-300 mb-1">Valor Bruto Corte (COP) *</label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={subCutGross || ''}
+                          placeholder="0"
+                          onChange={(e) => {
+                            const g = Math.max(0, Number(e.target.value) || 0);
+                            setSubCutGross(g);
+                            const advPct = Number(subCutTarget.advancePct || 0);
+                            const retPct = Number(subCutTarget.retentionPct || 0);
+                            const icaRate = Number((project as any).icaRatePerMil || 6.9);
+                            setSubCutAmort(Math.round((g * advPct) / 100));
+                            setSubCutRet(Math.round((g * retPct) / 100));
+                            setSubCutReteFuente(Math.round(g * 0.02));
+                            setSubCutReteIca(Math.round(g * (icaRate / 1000)));
+                          }}
+                          className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono text-right"
+                        />
+                        <span className="block text-[11px] text-emerald-400 mt-0.5 text-right">{formatCOP(subCutGross)}</span>
+                      </div>
+                      <div>
+                        <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-300 mb-1">(-) Amort. Anticipo</label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={subCutAmort || ''}
+                          placeholder="0"
+                          onChange={(e) => setSubCutAmort(Math.max(0, Number(e.target.value) || 0))}
+                          className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono text-right"
+                        />
+                      </div>
+                      <div>
+                        <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-300 mb-1">(-) Retegarantía</label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={subCutRet || ''}
+                          placeholder="0"
+                          onChange={(e) => setSubCutRet(Math.max(0, Number(e.target.value) || 0))}
+                          className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono text-right"
+                        />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-300 mb-1">(-) Backcharges (COP)</label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={subCutBackcharge || ''}
+                          placeholder="0"
+                          onChange={(e) => setSubCutBackcharge(Math.max(0, Number(e.target.value) || 0))}
+                          className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono text-right"
+                        />
+                      </div>
+                      <div>
+                        <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-300 mb-1">Motivo Backcharge</label>
+                        <input
+                          value={subCutBackchargeReason}
+                          placeholder="Ej. Retrabajo END, daño herramienta"
+                          onChange={(e) => setSubCutBackchargeReason(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white"
+                        />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-300 mb-1">(-) ReteFuente (2% / 4%)</label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={subCutReteFuente || ''}
+                          placeholder="0"
+                          onChange={(e) => setSubCutReteFuente(Math.max(0, Number(e.target.value) || 0))}
+                          className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono text-right"
+                        />
+                      </div>
+                      <div>
+                        <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-300 mb-1">(-) ReteICA</label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={subCutReteIca || ''}
+                          placeholder="0"
+                          onChange={(e) => setSubCutReteIca(Math.max(0, Number(e.target.value) || 0))}
+                          className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono text-right"
+                        />
+                      </div>
+                    </div>
+                    <label className="flex items-center gap-2 p-3 rounded-xl bg-amber-950/40 border border-amber-700/60 text-amber-200 font-semibold cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={subCutPilaChecked}
+                        onChange={(e) => setSubCutPilaChecked(e.target.checked)}
+                        className="rounded"
+                      />
+                      <span>Planilla PILA (ARL Riesgo IV/V) y Pólizas vigentes verificadas *</span>
+                    </label>
+                    <div className="p-3 rounded-xl bg-emerald-950/40 border border-emerald-700/60 text-emerald-300 font-bold flex justify-between">
+                      <span>Neto a Pagar (CxP):</span>
+                      <span>
+                        {formatCOP(Math.max(0, subCutGross - subCutAmort - subCutRet - subCutBackcharge - subCutReteFuente - subCutReteIca))}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="px-5 py-3 border-t border-slate-800 flex justify-end gap-2">
+                    <button type="button" onClick={() => setSubCutTarget(null)} className="px-4 py-2 rounded-xl border border-slate-700 text-slate-300 font-semibold cursor-pointer">
+                      Cancelar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!subCutPilaChecked) {
+                          notify('urgent', 'Candado HSEQ / PILA', 'Debes verificar Planilla PILA (ARL Riesgo IV/V) y Pólizas vigentes.');
+                          return;
+                        }
+                        if (subCutGross <= 0) {
+                          notify('urgent', 'Valor requerido', 'Ingresa un Valor Bruto del Corte mayor a $0.');
+                          return;
+                        }
+                        const netPayable = Math.max(0, subCutGross - subCutAmort - subCutRet - subCutBackcharge - subCutReteFuente - subCutReteIca);
+                        const cutRecord = {
+                          id: `CUT-${Date.now()}`,
+                          date: new Date().toISOString().slice(0, 10),
+                          grossAmount: subCutGross,
+                          amortization: subCutAmort,
+                          retention: subCutRet,
+                          backcharge: subCutBackcharge,
+                          backchargeReason: subCutBackchargeReason.trim() || undefined,
+                          reteFuente: subCutReteFuente,
+                          reteIca: subCutReteIca,
+                          netPayable,
+                          pilaVerified: true,
+                          accountingEntry: {
+                            debit: [{ account: '73/74', name: 'Costos de Contratos', amount: subCutGross }],
+                            credit: [
+                              { account: '2205/2335', name: 'CxP Subcontratistas', amount: netPayable },
+                              { account: '1330', name: 'Anticipos', amount: subCutAmort },
+                              { account: '2380', name: 'Retegarantía', amount: subCutRet },
+                              { account: '2365/2368', name: 'Retenciones', amount: subCutReteFuente + subCutReteIca },
+                            ],
+                          },
+                        };
+                        const nextSubs = (project.subcontractors || []).map((item: any) =>
+                          item.id === subCutTarget.id
+                            ? {
+                                ...item,
+                                executedAmount: Number(item.executedAmount || 0) + subCutGross,
+                                cuts: [...(item.cuts || []), cutRecord],
+                              }
+                            : item
+                        );
+                        const nextCostMatrix = (project.costMatrix || []).map((it: any) =>
+                          subCutTarget.budgetItemCode && it.code === subCutTarget.budgetItemCode
+                            ? { ...it, executedAC: Number(it.executedAC || 0) + subCutGross }
+                            : it
+                        );
+                        try {
+                          await updateProject(
+                            project.id,
+                            JSON.parse(JSON.stringify({ subcontractors: nextSubs, costMatrix: nextCostMatrix }))
+                          );
+                          setSubCutTarget(null);
+                          notify('success', 'Corte registrado', `Corte de ${formatCOP(subCutGross)} aplicado a ${subCutTarget.name}.`);
+                        } catch (err: any) {
+                          notify('urgent', 'Error al guardar corte', err?.message || 'No se pudo guardar en Firestore.');
+                        }
+                      }}
+                      className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer"
+                    >
+                      Confirmar Corte
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <ConfirmDeleteModal
+              isOpen={Boolean(subToDelete)}
+              title="Eliminar Subcontratista"
+              message={`¿Seguro que deseas eliminar a ${subToDelete?.name || ''}?`}
+              requireConfirmWord={true}
+              onClose={() => setSubToDelete(null)}
+              onConfirm={async () => {
+                if (!subToDelete) return;
+                const nextSubs = (project.subcontractors || []).filter((x: any) => x.id !== subToDelete.id);
+                await updateProject(project.id, JSON.parse(JSON.stringify({ subcontractors: nextSubs })));
+                setSubToDelete(null);
+                notify('info', 'Subcontratista eliminado', 'Registro eliminado del proyecto.');
+              }}
+            />
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {subTab === 'wbs_cierre' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
