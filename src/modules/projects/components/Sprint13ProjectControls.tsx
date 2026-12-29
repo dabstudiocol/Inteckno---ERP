@@ -4693,6 +4693,10 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                       const policyOk = !subCutTarget.hseqRequirements?.policy || (Boolean(subCutTarget.hseqDocs?.policyUrl) && (!subCutTarget.policyExpiry || subCutTarget.policyExpiry >= todayStr));
                       const certOk = !subCutTarget.hseqRequirements?.heightsWps || Boolean(subCutTarget.hseqDocs?.heightsUrl || subCutTarget.hseqDocs?.certUrl);
                       const isHseqCompliant = pilaOk && policyOk && certOk;
+                      const missingHseq: string[] = [];
+                      if (!pilaOk) missingHseq.push('Planilla PILA vigente');
+                      if (!policyOk) missingHseq.push('Póliza de Cumplimiento y Salarios vigente');
+                      if (!certOk) missingHseq.push('Certificados Alturas / Soldadores (WPS)');
                       return (
                         <div className={`p-3 rounded-xl border text-xs font-semibold flex items-center gap-2 ${isHseqCompliant ? 'bg-emerald-950/40 border-emerald-700/60 text-emerald-300' : 'bg-rose-950/50 border-rose-700 text-rose-300'}`}>
                           {isHseqCompliant && (
@@ -4706,7 +4710,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                           <span>
                             {isHseqCompliant
                               ? '✓ Planilla PILA, Pólizas y Certificados HSEQ verificados y vigentes'
-                              : 'Debe cargar Planilla PILA y Pólizas vigentes en el Gestor HSEQ antes de aprobar el corte.'}
+                              : `Bloqueo HSEQ: Falta cargar ${missingHseq.join(' y ')} en el Gestor HSEQ antes de aprobar el corte.`}
                           </span>
                         </div>
                       );
