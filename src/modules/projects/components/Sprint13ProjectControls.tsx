@@ -261,6 +261,15 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
   const [subUnitRate, setSubUnitRate] = useState<number>(0);
   const [subAdminBase, setSubAdminBase] = useState<number>(0);
   const [subFeePct, setSubFeePct] = useState<number>(10);
+  const [subTaxRegime, setSubTaxRegime] = useState<'no_responsable' | 'iva_pleno' | 'aiu'>('no_responsable');
+  const [subAiuA, setSubAiuA] = useState<number>(10);
+  const [subAiuI, setSubAiuI] = useState<number>(5);
+  const [subAiuU, setSubAiuU] = useState<number>(5);
+  const [subStartDate, setSubStartDate] = useState<string>('');
+  const [subReqPila, setSubReqPila] = useState<boolean>(true);
+  const [subReqPolicy, setSubReqPolicy] = useState<boolean>(false);
+  const [subReqHeights, setSubReqHeights] = useState<boolean>(false);
+  const [subContractPdfUrl, setSubContractPdfUrl] = useState<string>('');
   const [subCutTarget, setSubCutTarget] = useState<any | null>(null);
   const [subCutGross, setSubCutGross] = useState<number>(0);
   const [subCutAmort, setSubCutAmort] = useState<number>(0);
@@ -497,6 +506,10 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
       notify('urgent', 'Campos requeridos', 'Selecciona un Proveedor Homologado y un Valor Contratado mayor a $0.');
       return;
     }
+    if (subStartDate && subEndDate && subStartDate > subEndDate) {
+      notify('urgent', 'Fechas inválidas', 'La Fecha Inicio Pactada no puede ser mayor a la Fecha Fin Pactada.');
+      return;
+    }
     const nextOs = subOrderNumber.trim() || `OS-${String((project.subcontractors || []).length + 1).padStart(2, '0')}`;
     const rec: any = {
       id: `sub-${Date.now()}`,
@@ -511,14 +524,19 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
       contractedQty: isUnitMod ? subContractedQty : undefined,
       unitRate: isUnitMod ? subUnitRate : undefined,
       feePct: isAdminMod ? subFeePct : undefined,
+      taxRegime: subTaxRegime,
+      ...(subTaxRegime === 'aiu' ? { adminPct: subAiuA, unforeseenPct: subAiuI, utilityPct: subAiuU } : {}),
       contractAmount: effectiveContractAmount,
       addendumsAmount: subAddendums || 0,
       advancePct: subAdvancePct || 0,
       advancePaid: 0,
       retentionPct: Math.max(0, Math.min(100, subRetentionPct)),
       paymentTermDays: subPaymentDays || 30,
+      startDate: subStartDate || undefined,
       endDate: subEndDate || undefined,
       pilaValidUntil: subPila || undefined,
+      hseqRequirements: { pila: subReqPila, policy: subReqPolicy, heightsWps: subReqHeights },
+      contractPdfUrl: subContractPdfUrl || undefined,
       executedAmount: 0,
       cuts: [],
     };
@@ -539,7 +557,9 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
       setSubAdminBase(0);
       setSubAdvancePct(0);
       setSubPila('');
+      setSubStartDate('');
       setSubEndDate('');
+      setSubContractPdfUrl('');
       setSubBlockedReason('');
       notify('success', 'Subcontratista vinculado', `${rec.name} (${nextOs}) guardado en el proyecto.`);
     } catch (err: any) {
@@ -3193,6 +3213,25 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                       );
                     })}
                   </select>
+                  {subBudgetItemCode && (() => {
+                    const selItem = (project.costMatrix || []).find((it: any, idx: number) => {
+                      const c = it.itemNumber || it.itemCode || it.code || String(idx + 1).padStart(2, '0');
+                      return c === subBudgetItemCode;
+                    });
+                    const presItem = Number((selItem as any)?.budgeted || (selItem as any)?.budgetPV || 0);
+                    const compSubs = (project.subcontractors || [])
+                      .filter((s: any) => s.budgetItemCode === subBudgetItemCode)
+                      .reduce((acc: number, s: any) => acc + Number(s.contractAmount || 0) + Number(s.addendumsAmount || 0), 0);
+                    const dispItem = Math.max(0, presItem - compSubs);
+                    return (
+                      <div className="mt-1 text-[10px] text-slate-600">
+                        Presup: <strong>{formatCOP(presItem)}</strong> · Comp: <strong>{formatCOP(compSubs)}</strong> · Disp: <strong className="text-emerald-700">{formatCOP(dispItem)}</strong>
+                        {subAmount > dispItem && presItem > 0 && (
+                          <span className="block text-rose-600 font-bold">Supera el disponible del ítem</span>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
                 <div>
                   <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-700 mb-1">Modalidad *</label>
@@ -3354,7 +3393,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
               })()}
 
               {/* Fila 3 */}
-              <div className="grid grid-cols-1 md:grid-cols-5 gap-3 items-start">
+              <div className="grid grid-cols-1 md:grid-cols-6 gap-3 items-start">
                 <div>
                   <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-700 mb-1">% Anticipo Pactado</label>
                   <input
@@ -3380,6 +3419,18 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                   />
                 </div>
                 <div>
+                  <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-700 mb-1">Régimen / IVA</label>
+                  <select
+                    value={subTaxRegime}
+                    onChange={(e) => setSubTaxRegime(e.target.value as 'no_responsable' | 'iva_pleno' | 'aiu')}
+                    className="w-full h-[38px] px-3 rounded-xl border border-slate-200 bg-white"
+                  >
+                    <option value="no_responsable">No Responsable (0%)</option>
+                    <option value="iva_pleno">IVA Pleno (19%)</option>
+                    <option value="aiu">IVA AIU (19% s/U)</option>
+                  </select>
+                </div>
+                <div>
                   <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-700 mb-1">Plazo Pago (días)</label>
                   <input
                     type="number"
@@ -3391,6 +3442,15 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                   />
                 </div>
                 <div>
+                  <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-700 mb-1">Fecha Inicio Pactada</label>
+                  <input
+                    type="date"
+                    value={subStartDate}
+                    onChange={(e) => setSubStartDate(e.target.value)}
+                    className="w-full h-[38px] px-3 rounded-xl border border-slate-200 bg-white"
+                  />
+                </div>
+                <div>
                   <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-700 mb-1">Fecha Fin Pactada</label>
                   <input
                     type="date"
@@ -3399,12 +3459,63 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                     className="w-full h-[38px] px-3 rounded-xl border border-slate-200 bg-white"
                   />
                 </div>
-                <div>
-                  <label className="block text-[11px] text-transparent select-none mb-1">&nbsp;</label>
+              </div>
+              {subTaxRegime === 'aiu' && (
+                <div className="grid grid-cols-3 gap-3 p-2.5 rounded-xl bg-white border border-slate-200">
+                  <div>
+                    <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-700 mb-1">% A (Admin.)</label>
+                    <input type="number" min={0} value={subAiuA || ''} placeholder="10" onChange={(e) => setSubAiuA(Math.max(0, Number(e.target.value) || 0))} className="w-full h-[34px] px-2 rounded-lg border border-slate-200 text-right font-mono" />
+                  </div>
+                  <div>
+                    <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-700 mb-1">% I (Imprev.)</label>
+                    <input type="number" min={0} value={subAiuI || ''} placeholder="5" onChange={(e) => setSubAiuI(Math.max(0, Number(e.target.value) || 0))} className="w-full h-[34px] px-2 rounded-lg border border-slate-200 text-right font-mono" />
+                  </div>
+                  <div>
+                    <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-700 mb-1">% U (Utilidad)</label>
+                    <input type="number" min={0} value={subAiuU || ''} placeholder="5" onChange={(e) => setSubAiuU(Math.max(0, Number(e.target.value) || 0))} className="w-full h-[34px] px-2 rounded-lg border border-slate-200 text-right font-mono" />
+                  </div>
+                </div>
+              )}
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <div className="flex flex-wrap items-center gap-4 text-[11px] font-semibold text-slate-700">
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                    <input type="checkbox" checked={subReqPila} onChange={(e) => setSubReqPila(e.target.checked)} className="rounded" />
+                    Exigir Planilla PILA / ARL Riesgo IV-V
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                    <input type="checkbox" checked={subReqPolicy} onChange={(e) => setSubReqPolicy(e.target.checked)} className="rounded" />
+                    Exigir Póliza de Cumplimiento y Salarios
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                    <input type="checkbox" checked={subReqHeights} onChange={(e) => setSubReqHeights(e.target.checked)} className="rounded" />
+                    Exigir Certificados Alturas / Soldadores (WPS)
+                  </label>
+                </div>
+                <div className="flex items-center gap-2">
+                  <label className="h-[38px] px-3 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer">
+                    <Upload size={13} />
+                    <span>{subContractPdfUrl ? 'Contrato PDF Adjunto ✓' : 'Adjuntar Contrato (PDF)'}</span>
+                    <input
+                      type="file"
+                      accept=".pdf,image/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        try {
+                          const res = await uploadInventoryDocument(`documentos_erp/${project.id}`, file);
+                          setSubContractPdfUrl(res.urlArchivo);
+                          notify('info', 'Contrato adjuntado', 'PDF cargado en Firebase Storage.');
+                        } catch (err: any) {
+                          notify('urgent', 'Error al subir contrato', err?.message || 'No se pudo subir el archivo.');
+                        }
+                      }}
+                    />
+                  </label>
                   <button
                     type="button"
                     onClick={handleAddSubcontractor}
-                    className="w-full h-[38px] px-3 bg-[#00668F] hover:bg-[#005070] text-white rounded-xl text-xs font-bold cursor-pointer"
+                    className="h-[38px] px-4 bg-[#00668F] hover:bg-[#005070] text-white rounded-xl text-xs font-bold cursor-pointer whitespace-nowrap"
                   >
                     + Vincular Subcontratista
                   </button>
