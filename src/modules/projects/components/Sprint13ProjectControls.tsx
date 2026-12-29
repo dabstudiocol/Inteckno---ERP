@@ -3194,7 +3194,13 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                   <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-700 mb-1">Modalidad *</label>
                   <select
                     value={subModality}
-                    onChange={(e) => setSubModality(e.target.value)}
+                    onChange={(e) => {
+                      const m = e.target.value;
+                      setSubModality(m);
+                      if (m.includes('Hora-Hombre')) setSubUnit('Horas');
+                      else if (m.includes('Peso')) setSubUnit('Kg');
+                      else if (m.includes('APU')) setSubUnit('Und');
+                    }}
                     className="w-full h-[38px] px-3 rounded-xl border border-slate-200 bg-white"
                   >
                     <option value="Precio Global Fijo (Suma Alzada)">Precio Global Fijo (Suma Alzada)</option>
@@ -3232,6 +3238,8 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                 <option value="Kg">Kg</option>
                                 <option value="Ton">Ton</option>
                                 <option value="Ml">Ml</option>
+                                <option value="M2">M2</option>
+                                <option value="M3">M3</option>
                                 <option value="Horas">Horas</option>
                                 <option value="Día Cuadrilla">Día Cuadrilla</option>
                                 <option value="Und">Und</option>
@@ -3313,11 +3321,16 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                           value={computedAmount || ''}
                           placeholder="0"
                           onChange={(e) => setSubAmount(Math.max(0, Number(e.target.value) || 0))}
-                          className={`w-full h-[38px] px-3 rounded-xl border border-slate-200 text-right font-mono ${
-                            isUnitMod || isAdminMod ? 'bg-slate-100 text-slate-600 cursor-not-allowed' : 'bg-white'
+                          className={`w-full h-[38px] px-3 rounded-xl text-right font-mono ${
+                            isUnitMod || isAdminMod
+                              ? 'bg-slate-900/60 border border-slate-700/50 text-slate-300 cursor-default'
+                              : 'border border-slate-200 bg-white'
                           }`}
                         />
                         <span className="block text-[11px] text-slate-500 mt-0.5 text-right">{formatCOP(computedAmount)}</span>
+                        {(isUnitMod || isAdminMod) && (
+                          <span className="block text-[10px] text-slate-400 text-right">Calculado automáticamente</span>
+                        )}
                       </div>
                       <div>
                         <label className="whitespace-nowrap truncate block text-[11px] font-bold text-slate-700 mb-1">Otrosíes / Adiciones (COP)</label>
