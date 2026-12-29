@@ -325,6 +325,63 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
   const [subToDelete, setSubToDelete] = useState<any | null>(null);
   const [expandedSubId, setExpandedSubId] = useState<string | null>(null);
   const [expandedChapterCode, setExpandedChapterCode] = useState<string | null>(null);
+  const DEFAULT_HSEQ_CARGOS = [
+    { id: 'CARGO-1', nombre: 'Soldador Calificado', exige_vencimiento: false, activo: true },
+    { id: 'CARGO-2', nombre: 'Armador / Tubero', exige_vencimiento: false, activo: true },
+    { id: 'CARGO-3', nombre: 'Técnico Montaje', exige_vencimiento: false, activo: true },
+    { id: 'CARGO-4', nombre: 'Ayudante', exige_vencimiento: false, activo: true },
+    { id: 'CARGO-5', nombre: 'SISO / HSEQ', exige_vencimiento: false, activo: true },
+    { id: 'CARGO-6', nombre: 'Supervisor', exige_vencimiento: false, activo: true },
+  ];
+  const DEFAULT_HSEQ_CERTIFICADOS = [
+    { id: 'CERT-1', nombre: 'Alturas Avanzado', exige_vencimiento: true, activo: true },
+    { id: 'CERT-2', nombre: 'Soldadura WPS/PQR', exige_vencimiento: true, activo: true },
+    { id: 'CERT-3', nombre: 'Espacios Confinados', exige_vencimiento: true, activo: true },
+    { id: 'CERT-4', nombre: 'Izaje / Aparejador', exige_vencimiento: true, activo: true },
+    { id: 'CERT-5', nombre: 'N/A', exige_vencimiento: false, activo: true },
+  ];
+  const [hseqCargos, setHseqCargos] = useState<Array<{ id: string; nombre: string; exige_vencimiento: boolean; activo: boolean }>>(DEFAULT_HSEQ_CARGOS);
+  const [hseqCertificados, setHseqCertificados] = useState<Array<{ id: string; nombre: string; exige_vencimiento: boolean; activo: boolean }>>(DEFAULT_HSEQ_CERTIFICADOS);
+  const [hseqCatalogModalOpen, setHseqCatalogModalOpen] = useState<boolean>(false);
+  const [newCargoName, setNewCargoName] = useState<string>('');
+  const [newCertName, setNewCertName] = useState<string>('');
+  const [newCertRequiresExpiry, setNewCertRequiresExpiry] = useState<boolean>(true);
+
+  useEffect(() => {
+    const db = getFirebaseDb();
+    if (!db) return;
+    const catRef = doc(db, COLECCIONES_V3.configuracionErp, 'catalogos_hseq');
+    const unsub = onSnapshot(catRef, (snap) => {
+      if (snap.exists()) {
+        const data = snap.data() as any;
+        if (Array.isArray(data?.cargos) && data.cargos.length > 0) setHseqCargos(data.cargos);
+        if (Array.isArray(data?.certificados) && data.certificados.length > 0) setHseqCertificados(data.certificados);
+      } else {
+        setDoc(catRef, { cargos: DEFAULT_HSEQ_CARGOS, certificados: DEFAULT_HSEQ_CERTIFICADOS }, { merge: true }).catch(() => {});
+      }
+    });
+    return () => unsub();
+  }, []);
+
+  const saveHseqCatalogs = async (
+    nextCargos: Array<{ id: string; nombre: string; exige_vencimiento: boolean; activo: boolean }>,
+    nextCerts: Array<{ id: string; nombre: string; exige_vencimiento: boolean; activo: boolean }>
+  ) => {
+    setHseqCargos(nextCargos);
+    setHseqCertificados(nextCerts);
+    const db = getFirebaseDb();
+    if (!db) return;
+    try {
+      await setDoc(doc(db, COLECCIONES_V3.configuracionErp, 'catalogos_hseq'), { cargos: nextCargos, certificados: nextCerts }, { merge: true });
+    } catch (err: any) {
+      notify('urgent', 'Error', err?.message || 'No se pudo guardar el catálogo HSEQ.');
+    }
+  };
+
+  const certRequiresExpiry = (certName: string) => {
+    const found = hseqCertificados.find((c) => c.nombre === certName);
+    return found ? found.exige_vencimiento !== false : certName !== 'N/A';
+  };
 
   useEffect(() => {
     const db = getFirebaseDb();
@@ -2283,18 +2340,28 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                       </div>
                     </div>
                     <div className="p-3 rounded-xl bg-slate-800/60 border border-slate-700 space-y-2">
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-2">
                         <div className="font-bold text-slate-200">3. Certificados Alturas / Soldadores (WPS)</div>
-                        <button
-                          type="button"
-                          onClick={() => setHseqStaffList((prev) => [...prev, { id: `TR-${Date.now()}`, name: '', cedula: '', role: 'Soldador Calificado', certificate: 'Alturas Avanzado', expiry: '' }])}
-                          className="text-[11px] font-bold text-sky-400 hover:underline cursor-pointer"
-                        >
-                          + Agregar Trabajador
-                        </button>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setHseqCatalogModalOpen(true)}
+                            className="text-[11px] font-semibold text-slate-300 hover:text-white cursor-pointer"
+                          >
+                            ⚙️ Editar listas
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setHseqStaffList((prev) => [...prev, { id: `TR-${Date.now()}`, name: '', cedula: '', role: hseqCargos.find((c) => c.activo)?.nombre || 'Soldador Calificado', certificate: hseqCertificados.find((c) => c.activo)?.nombre || 'Alturas Avanzado', expiry: '' }])}
+                            className="text-[11px] font-bold text-sky-400 hover:underline cursor-pointer"
+                          >
+                            + Agregar Trabajador
+                          </button>
+                        </div>
                       </div>
                       {hseqStaffList.map((w, wIdx) => {
-                        const expired = w.expiry && w.expiry < todayStr;
+                        const requiresExp = certRequiresExpiry(w.certificate);
+                        const expired = requiresExp && w.expiry && w.expiry < todayStr;
                         return (
                           <div key={w.id} className="p-2 rounded-lg bg-slate-900/70 border border-slate-700 space-y-1.5 text-[11px]">
                             <div className="flex gap-1.5">
@@ -2304,13 +2371,20 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                             </div>
                             <div className="flex gap-1.5 items-center flex-wrap">
                               <select value={w.role} onChange={(e) => setHseqStaffList((p) => p.map((x, i) => i === wIdx ? { ...x, role: e.target.value } : x))} className="px-2 py-1 rounded bg-slate-800 border border-slate-700 text-white">
-                                <option>Soldador Calificado</option><option>Armador / Tubero</option><option>Técnico Montaje</option><option>Ayudante</option><option>SISO / HSEQ</option><option>Supervisor</option>
+                                {hseqCargos.filter((c) => c.activo).map((c) => (
+                                  <option key={c.id} value={c.nombre}>{c.nombre}</option>
+                                ))}
                               </select>
-                              <select value={w.certificate} onChange={(e) => setHseqStaffList((p) => p.map((x, i) => i === wIdx ? { ...x, certificate: e.target.value } : x))} className="px-2 py-1 rounded bg-slate-800 border border-slate-700 text-white">
-                                <option>Alturas Avanzado</option><option>Soldadura WPS/PQR</option><option>Espacios Confinados</option><option>Izaje / Aparejador</option><option>N/A</option>
+                              <select value={w.certificate} onChange={(e) => {
+                                const val = e.target.value;
+                                setHseqStaffList((p) => p.map((x, i) => i === wIdx ? { ...x, certificate: val, expiry: certRequiresExpiry(val) ? x.expiry : '' } : x));
+                              }} className="px-2 py-1 rounded bg-slate-800 border border-slate-700 text-white">
+                                {hseqCertificados.filter((c) => c.activo).map((c) => (
+                                  <option key={c.id} value={c.nombre}>{c.nombre}</option>
+                                ))}
                               </select>
-                              <input type="date" value={w.expiry} onChange={(e) => setHseqStaffList((p) => p.map((x, i) => i === wIdx ? { ...x, expiry: e.target.value } : x))} className="px-2 py-1 rounded bg-slate-800 border border-slate-700 text-white" />
-                              {w.expiry && <span className={`px-2 py-0.5 rounded font-bold text-[10px] ${expired ? 'bg-rose-950 text-rose-300' : 'bg-emerald-950 text-emerald-300'}`}>{expired ? 'Vencido' : 'Habilitado'}</span>}
+                              <input type="date" disabled={!requiresExp} value={requiresExp ? w.expiry : ''} onChange={(e) => setHseqStaffList((p) => p.map((x, i) => i === wIdx ? { ...x, expiry: e.target.value } : x))} className={`px-2 py-1 rounded bg-slate-800 border border-slate-700 text-white ${!requiresExp ? 'opacity-50 cursor-not-allowed' : ''}`} />
+                              {(!requiresExp || w.expiry) && <span className={`px-2 py-0.5 rounded font-bold text-[10px] ${expired ? 'bg-rose-950 text-rose-300' : 'bg-emerald-950 text-emerald-300'}`}>{expired ? 'Vencido' : 'Habilitado'}</span>}
                             </div>
                           </div>
                         );
@@ -4099,18 +4173,28 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                   )}
                   {subReqHeights && (
                     <div className="p-2.5 rounded-xl bg-white border border-slate-200 space-y-2">
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-2">
                         <span className="text-[10px] font-bold text-slate-600 uppercase">Certificados Alturas / WPS</span>
-                        <button
-                          type="button"
-                          onClick={() => setSubAuthorizedStaffList((prev) => [...prev, { id: `TR-${Date.now()}`, name: '', cedula: '', role: 'Soldador Calificado', certificate: 'Alturas Avanzado', expiry: '' }])}
-                          className="text-[10px] font-bold text-[#00668F] hover:underline cursor-pointer"
-                        >
-                          + Agregar Trabajador
-                        </button>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setHseqCatalogModalOpen(true)}
+                            className="text-[10px] font-semibold text-slate-600 hover:text-slate-900 cursor-pointer"
+                          >
+                            ⚙️ Editar listas
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setSubAuthorizedStaffList((prev) => [...prev, { id: `TR-${Date.now()}`, name: '', cedula: '', role: hseqCargos.find((c) => c.activo)?.nombre || 'Soldador Calificado', certificate: hseqCertificados.find((c) => c.activo)?.nombre || 'Alturas Avanzado', expiry: '' }])}
+                            className="text-[10px] font-bold text-[#00668F] hover:underline cursor-pointer"
+                          >
+                            + Agregar Trabajador
+                          </button>
+                        </div>
                       </div>
                       {subAuthorizedStaffList.map((w, wIdx) => {
-                        const expired = w.expiry && w.expiry < todayStr;
+                        const requiresExp = certRequiresExpiry(w.certificate);
+                        const expired = requiresExp && w.expiry && w.expiry < todayStr;
                         return (
                           <div key={w.id} className="p-1.5 rounded-lg bg-slate-50 border border-slate-200 space-y-1 text-[10px]">
                             <div className="flex gap-1">
@@ -4120,13 +4204,20 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                             </div>
                             <div className="flex gap-1 items-center">
                               <select value={w.role} onChange={(e) => setSubAuthorizedStaffList((p) => p.map((x, i) => i === wIdx ? { ...x, role: e.target.value } : x))} className="flex-1 px-1 py-0.5 rounded border border-slate-300 bg-white">
-                                <option>Soldador Calificado</option><option>Armador / Tubero</option><option>Técnico Montaje</option><option>Ayudante</option><option>SISO / HSEQ</option><option>Supervisor</option>
+                                {hseqCargos.filter((c) => c.activo).map((c) => (
+                                  <option key={c.id} value={c.nombre}>{c.nombre}</option>
+                                ))}
                               </select>
-                              <select value={w.certificate} onChange={(e) => setSubAuthorizedStaffList((p) => p.map((x, i) => i === wIdx ? { ...x, certificate: e.target.value } : x))} className="flex-1 px-1 py-0.5 rounded border border-slate-300 bg-white">
-                                <option>Alturas Avanzado</option><option>Soldadura WPS/PQR</option><option>Espacios Confinados</option><option>Izaje / Aparejador</option><option>N/A</option>
+                              <select value={w.certificate} onChange={(e) => {
+                                const val = e.target.value;
+                                setSubAuthorizedStaffList((p) => p.map((x, i) => i === wIdx ? { ...x, certificate: val, expiry: certRequiresExpiry(val) ? x.expiry : '' } : x));
+                              }} className="flex-1 px-1 py-0.5 rounded border border-slate-300 bg-white">
+                                {hseqCertificados.filter((c) => c.activo).map((c) => (
+                                  <option key={c.id} value={c.nombre}>{c.nombre}</option>
+                                ))}
                               </select>
-                              <input type="date" value={w.expiry} onChange={(e) => setSubAuthorizedStaffList((p) => p.map((x, i) => i === wIdx ? { ...x, expiry: e.target.value } : x))} className="w-24 px-1 py-0.5 rounded border border-slate-300" />
-                              {w.expiry && <span className={`px-1.5 py-0.5 rounded font-bold ${expired ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}`}>{expired ? 'Vencido' : 'Habilitado'}</span>}
+                              <input type="date" disabled={!requiresExp} value={requiresExp ? w.expiry : ''} onChange={(e) => setSubAuthorizedStaffList((p) => p.map((x, i) => i === wIdx ? { ...x, expiry: e.target.value } : x))} className={`w-24 px-1 py-0.5 rounded border border-slate-300 ${!requiresExp ? 'opacity-50 cursor-not-allowed bg-slate-100' : ''}`} />
+                              {(!requiresExp || w.expiry) && <span className={`px-1.5 py-0.5 rounded font-bold ${expired ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}`}>{expired ? 'Vencido' : 'Habilitado'}</span>}
                             </div>
                           </div>
                         );
@@ -5071,18 +5162,28 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                       </div>
                     </div>
                     <div className="p-3 rounded-xl bg-slate-800/60 border border-slate-700 space-y-2">
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-2">
                         <div className="font-bold text-slate-200">3. Certificados Alturas / Soldadores (WPS)</div>
-                        <button
-                          type="button"
-                          onClick={() => setHseqStaffList((prev) => [...prev, { id: `TR-${Date.now()}`, name: '', cedula: '', role: 'Soldador Calificado', certificate: 'Alturas Avanzado', expiry: '' }])}
-                          className="text-[11px] font-bold text-sky-400 hover:underline cursor-pointer"
-                        >
-                          + Agregar Trabajador
-                        </button>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setHseqCatalogModalOpen(true)}
+                            className="text-[11px] font-semibold text-slate-300 hover:text-white cursor-pointer"
+                          >
+                            ⚙️ Editar listas
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setHseqStaffList((prev) => [...prev, { id: `TR-${Date.now()}`, name: '', cedula: '', role: hseqCargos.find((c) => c.activo)?.nombre || 'Soldador Calificado', certificate: hseqCertificados.find((c) => c.activo)?.nombre || 'Alturas Avanzado', expiry: '' }])}
+                            className="text-[11px] font-bold text-sky-400 hover:underline cursor-pointer"
+                          >
+                            + Agregar Trabajador
+                          </button>
+                        </div>
                       </div>
                       {hseqStaffList.map((w, wIdx) => {
-                        const expired = w.expiry && w.expiry < todayStr;
+                        const requiresExp = certRequiresExpiry(w.certificate);
+                        const expired = requiresExp && w.expiry && w.expiry < todayStr;
                         return (
                           <div key={w.id} className="p-2 rounded-lg bg-slate-900/70 border border-slate-700 space-y-1.5 text-[11px]">
                             <div className="flex gap-1.5">
@@ -5092,13 +5193,20 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                             </div>
                             <div className="flex gap-1.5 items-center flex-wrap">
                               <select value={w.role} onChange={(e) => setHseqStaffList((p) => p.map((x, i) => i === wIdx ? { ...x, role: e.target.value } : x))} className="px-2 py-1 rounded bg-slate-800 border border-slate-700 text-white">
-                                <option>Soldador Calificado</option><option>Armador / Tubero</option><option>Técnico Montaje</option><option>Ayudante</option><option>SISO / HSEQ</option><option>Supervisor</option>
+                                {hseqCargos.filter((c) => c.activo).map((c) => (
+                                  <option key={c.id} value={c.nombre}>{c.nombre}</option>
+                                ))}
                               </select>
-                              <select value={w.certificate} onChange={(e) => setHseqStaffList((p) => p.map((x, i) => i === wIdx ? { ...x, certificate: e.target.value } : x))} className="px-2 py-1 rounded bg-slate-800 border border-slate-700 text-white">
-                                <option>Alturas Avanzado</option><option>Soldadura WPS/PQR</option><option>Espacios Confinados</option><option>Izaje / Aparejador</option><option>N/A</option>
+                              <select value={w.certificate} onChange={(e) => {
+                                const val = e.target.value;
+                                setHseqStaffList((p) => p.map((x, i) => i === wIdx ? { ...x, certificate: val, expiry: certRequiresExpiry(val) ? x.expiry : '' } : x));
+                              }} className="px-2 py-1 rounded bg-slate-800 border border-slate-700 text-white">
+                                {hseqCertificados.filter((c) => c.activo).map((c) => (
+                                  <option key={c.id} value={c.nombre}>{c.nombre}</option>
+                                ))}
                               </select>
-                              <input type="date" value={w.expiry} onChange={(e) => setHseqStaffList((p) => p.map((x, i) => i === wIdx ? { ...x, expiry: e.target.value } : x))} className="px-2 py-1 rounded bg-slate-800 border border-slate-700 text-white" />
-                              {w.expiry && <span className={`px-2 py-0.5 rounded font-bold text-[10px] ${expired ? 'bg-rose-950 text-rose-300' : 'bg-emerald-950 text-emerald-300'}`}>{expired ? 'Vencido' : 'Habilitado'}</span>}
+                              <input type="date" disabled={!requiresExp} value={requiresExp ? w.expiry : ''} onChange={(e) => setHseqStaffList((p) => p.map((x, i) => i === wIdx ? { ...x, expiry: e.target.value } : x))} className={`px-2 py-1 rounded bg-slate-800 border border-slate-700 text-white ${!requiresExp ? 'opacity-50 cursor-not-allowed' : ''}`} />
+                              {(!requiresExp || w.expiry) && <span className={`px-2 py-0.5 rounded font-bold text-[10px] ${expired ? 'bg-rose-950 text-rose-300' : 'bg-emerald-950 text-emerald-300'}`}>{expired ? 'Vencido' : 'Habilitado'}</span>}
                             </div>
                           </div>
                         );
@@ -5407,6 +5515,138 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                     >
                       Confirmar Liquidación
                     </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {hseqCatalogModalOpen && (
+              <div className="fixed inset-0 z-[130] flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+                <div className="w-full max-w-3xl max-h-[90vh] overflow-hidden flex flex-col rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl text-slate-100">
+                  <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-800">
+                    <h4 className="text-sm font-bold text-white">Catálogos HSEQ — Cargos y Certificados</h4>
+                    <button type="button" onClick={() => setHseqCatalogModalOpen(false)} className="text-slate-400 hover:text-white text-lg font-bold leading-none cursor-pointer">
+                      ×
+                    </button>
+                  </div>
+                  <div className="p-5 overflow-y-auto flex-1 grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                    <div className="p-3.5 rounded-xl bg-slate-800/60 border border-slate-700 space-y-3">
+                      <div className="font-bold text-slate-200">Cargos en Obra</div>
+                      <div className="flex gap-1.5">
+                        <input
+                          value={newCargoName}
+                          onChange={(e) => setNewCargoName(e.target.value)}
+                          placeholder="Nuevo cargo..."
+                          className="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const nombre = newCargoName.trim();
+                            if (!nombre) return;
+                            const next = [...hseqCargos, { id: `CARGO-${Date.now()}`, nombre, exige_vencimiento: false, activo: true }];
+                            saveHseqCatalogs(next, hseqCertificados);
+                            setNewCargoName('');
+                          }}
+                          className="px-3 py-1.5 rounded-lg bg-[#00668F] text-white font-bold cursor-pointer"
+                        >
+                          Agregar
+                        </button>
+                      </div>
+                      <div className="space-y-1.5 max-h-60 overflow-y-auto">
+                        {hseqCargos.map((c, idx) => (
+                          <div key={c.id} className="flex items-center gap-2 p-1.5 rounded-lg bg-slate-900/70 border border-slate-700">
+                            <input
+                              value={c.nombre}
+                              onChange={(e) => {
+                                const next = hseqCargos.map((item, i) => i === idx ? { ...item, nombre: e.target.value } : item);
+                                saveHseqCatalogs(next, hseqCertificados);
+                              }}
+                              className="flex-1 px-2 py-1 rounded bg-slate-800 border border-slate-700 text-white"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const next = hseqCargos.map((item, i) => i === idx ? { ...item, activo: !item.activo } : item);
+                                saveHseqCatalogs(next, hseqCertificados);
+                              }}
+                              className={`px-2 py-1 rounded text-[10px] font-bold cursor-pointer ${c.activo ? 'bg-emerald-950 text-emerald-300' : 'bg-slate-700 text-slate-400'}`}
+                            >
+                              {c.activo ? 'Activo' : 'Inactivo'}
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="p-3.5 rounded-xl bg-slate-800/60 border border-slate-700 space-y-3">
+                      <div className="font-bold text-slate-200">Tipos de Certificados</div>
+                      <div className="space-y-1.5">
+                        <div className="flex gap-1.5">
+                          <input
+                            value={newCertName}
+                            onChange={(e) => setNewCertName(e.target.value)}
+                            placeholder="Nuevo certificado..."
+                            className="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const nombre = newCertName.trim();
+                              if (!nombre) return;
+                              const next = [...hseqCertificados, { id: `CERT-${Date.now()}`, nombre, exige_vencimiento: newCertRequiresExpiry, activo: true }];
+                              saveHseqCatalogs(hseqCargos, next);
+                              setNewCertName('');
+                            }}
+                            className="px-3 py-1.5 rounded-lg bg-[#00668F] text-white font-bold cursor-pointer"
+                          >
+                            Agregar
+                          </button>
+                        </div>
+                        <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer">
+                          <input type="checkbox" checked={newCertRequiresExpiry} onChange={(e) => setNewCertRequiresExpiry(e.target.checked)} className="rounded" />
+                          <span>Exige fecha de vencimiento</span>
+                        </label>
+                      </div>
+                      <div className="space-y-1.5 max-h-60 overflow-y-auto">
+                        {hseqCertificados.map((c, idx) => (
+                          <div key={c.id} className="p-1.5 rounded-lg bg-slate-900/70 border border-slate-700 space-y-1">
+                            <div className="flex items-center gap-2">
+                              <input
+                                value={c.nombre}
+                                onChange={(e) => {
+                                  const next = hseqCertificados.map((item, i) => i === idx ? { ...item, nombre: e.target.value } : item);
+                                  saveHseqCatalogs(hseqCargos, next);
+                                }}
+                                className="flex-1 px-2 py-1 rounded bg-slate-800 border border-slate-700 text-white"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const next = hseqCertificados.map((item, i) => i === idx ? { ...item, activo: !item.activo } : item);
+                                  saveHseqCatalogs(hseqCargos, next);
+                                }}
+                                className={`px-2 py-1 rounded text-[10px] font-bold cursor-pointer ${c.activo ? 'bg-emerald-950 text-emerald-300' : 'bg-slate-700 text-slate-400'}`}
+                              >
+                                {c.activo ? 'Activo' : 'Inactivo'}
+                              </button>
+                            </div>
+                            <label className="inline-flex items-center gap-1.5 text-[10px] text-slate-400 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={c.exige_vencimiento}
+                                onChange={(e) => {
+                                  const next = hseqCertificados.map((item, i) => i === idx ? { ...item, exige_vencimiento: e.target.checked } : item);
+                                  saveHseqCatalogs(hseqCargos, next);
+                                }}
+                                className="rounded"
+                              />
+                              <span>Exige vencimiento</span>
+                            </label>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
