@@ -324,6 +324,12 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
   const [subCutFeePct, setSubCutFeePct] = useState<number>(10);
   const [subToDelete, setSubToDelete] = useState<any | null>(null);
   const [workerToDelete, setWorkerToDelete] = useState<{ list: 'form' | 'hseq'; index: number; name: string } | null>(null);
+  const [freezeModalOpen, setFreezeModalOpen] = useState<boolean>(false);
+  const [freezeName, setFreezeName] = useState<string>('');
+  const [freezeReason, setFreezeReason] = useState<string>('');
+  const [freezeDate, setFreezeDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
+  const [baselineDetailModal, setBaselineDetailModal] = useState<any | null>(null);
+  const [lessonsLearnedDraft, setLessonsLearnedDraft] = useState<string>(() => String((project as any).closingChecklist?.lessonsLearned || ''));
   const [expandedSubId, setExpandedSubId] = useState<string | null>(null);
   const [expandedChapterCode, setExpandedChapterCode] = useState<string | null>(null);
   const DEFAULT_HSEQ_CARGOS = [
@@ -5782,42 +5788,415 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
         );
       })()}
 
-      {subTab === 'wbs_cierre' && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <h4 className="text-xs font-extrabold text-slate-800 uppercase">Líneas Base WBS Congeladas</h4>
+      {subTab === 'wbs_cierre' && (() => {
+        const baselines: any[] = Array.isArray((project as any).baselines) ? (project as any).baselines : [];
+        const activeBaseline = baselines.find((b) => b.status === 'Activa') || baselines[0] || null;
+        const costoBase = Number(activeBaseline?.costoBase ?? (project as any).plannedBudget ?? (project as any).budgetPV ?? 0);
+        const ventaBase = Number(activeBaseline?.ventaBase ?? project.contractAmount ?? (project as any).contractValueCOP ?? (project as any).budget ?? 0);
+        const margenBasePct = ventaBase > 0 ? Number((((ventaBase - costoBase) / ventaBase) * 100).toFixed(1)) : 0;
+
+        const costoSubcontratos = (project.subcontractors || []).reduce((acc: number, s: any) => acc + Number(s.executedAmount || 0), 0);
+        const costoCompras = ((project as any).threeWayMatches || []).reduce((acc: number, m: any) => acc + Number(m.invoiceAmount || m.amount || 0), 0);
+        const costoOts = ((project as any).workOrders || []).reduce((acc: number, o: any) => acc + Number(o.actualCost || o.cost || 0), 0);
+        const costoRealAcum = costoSubcontratos + costoCompras + costoOts;
+
+        const actasAprobadas = (project.progressCertificates || [])
+          .filter((a: any) => ['aprobada', 'facturada', 'recaudada'].includes(String(a.status || '').toLowerCase()))
+          .reduce((acc: number, a: any) => acc + Number(a.grossAmount || 0), 0);
+
+        const variacionCosto = costoRealAcum - costoBase;
+        const variacionPct = costoBase > 0 ? Number(((variacionCosto / costoBase) * 100).toFixed(1)) : 0;
+        const margenRealPct = actasAprobadas > 0 ? Number((((actasAprobadas - costoRealAcum) / actasAprobadas) * 100).toFixed(1)) : 0;
+
+        const cc: any = (project as any).closingChecklist || {};
+        const subsList = project.subcontractors || [];
+        const subsWithIssues = subsList.filter((s: any) => {
+          const pilaDate = s.pilaPaidDate || s.hseqDocs?.pilaPaidDate || s.pilaValidUntil || s.hseqDocs?.pilaPayDate || '';
+          const pilaExpired = Boolean(pilaDate && pilaDate < todayStr);
+          const hasDraftCuts = (s.cuts || []).some((c: any) => String(c.status || '').toLowerCase() === 'borrador');
+          return s.status !== 'liquidado' || pilaExpired || hasDraftCuts;
+        });
+        const check1Ok = Boolean(cc.asBuiltUrl);
+        const check2Ok = Boolean(cc.clientReceiptUrl);
+        const check3Ok = subsWithIssues.length === 0;
+        const check4Ok = Boolean(cc.warehouseCleared || cc.warehouseClearanceUrl);
+        const check5Ok = Boolean((cc.lessonsLearned || lessonsLearnedDraft).trim().length >= 5);
+        const allChecklistOk = check1Ok && check2Ok && check3Ok && check4Ok && check5Ok;
+        const isClosed = String(project.status || '') === 'Cerrado / Finalizado';
+
+        const saveClosingChecklist = async (patch: Record<string, any>) => {
+          const nextCc = { ...cc, ...patch };
+          try {
+            await updateProject(project.id, JSON.parse(JSON.stringify({ closingChecklist: nextCc })));
+          } catch (err: any) {
+            notify('urgent', 'Error al guardar checklist', err?.message || 'No se pudo guardar en Firestore.');
+          }
+        };
+
+        const handlePrintFinalReport = () => {
+          const win = window.open('', '_blank', 'width=900,height=700');
+          if (!win) return;
+          const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Informe Final de Liquidación - ${project.code}</title>
+            <style>@page { size: letter; margin: 0; } body { font-family: Arial, sans-serif; color: #0f172a; padding: 14mm; font-size: 12px; }
+            .hdr { background: #0B1E38; color: #fff; padding: 14px 18px; border-radius: 6px; margin-bottom: 16px; }
+            table { width: 100%; border-collapse: collapse; margin: 12px 0; } th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; }
+            th { background: #0B1E38; color: #fff; } .ok { color: #059669; font-weight: bold; }</style></head><body>
+            <div class="hdr"><h2 style="margin:0">INTECKNO S.A.S. — INFORME FINAL DE LIQUIDACIÓN EPC</h2>
+            <p style="margin:4px 0 0">Proyecto: ${project.code} — ${project.name} | Estado: ${project.status}</p></div>
+            <table><tr><th>Concepto</th><th>Valor</th></tr>
+            <tr><td>Venta Base (Contrato)</td><td>${formatCOP(ventaBase)}</td></tr>
+            <tr><td>Costo Base (Línea Base)</td><td>${formatCOP(costoBase)}</td></tr>
+            <tr><td>Costo Real Acumulado</td><td>${formatCOP(costoRealAcum)}</td></tr>
+            <tr><td>Actas de Corte Aprobadas</td><td>${formatCOP(actasAprobadas)}</td></tr>
+            <tr><td>Variación de Costo</td><td>${formatCOP(variacionCosto)} (${variacionPct}%)</td></tr>
+            <tr><td>Margen Base vs. Margen Real</td><td>${margenBasePct}% vs. ${margenRealPct}%</td></tr></table>
+            <h4>Checklist de Cierre</h4><ul>
+            <li>Planos As-Built y Memorias: <span class="ok">${check1Ok ? 'Cumplido' : 'Pendiente'}</span></li>
+            <li>Acta de Recibo a Satisfacción: <span class="ok">${check2Ok ? 'Cumplido' : 'Pendiente'}</span></li>
+            <li>Paz y Salvo Subcontratistas y PILA: <span class="ok">${check3Ok ? 'Cumplido' : 'Pendiente'}</span></li>
+            <li>Devolución Equipos y Herramienta: <span class="ok">${check4Ok ? 'Cumplido' : 'Pendiente'}</span></li>
+            <li>Lecciones Aprendidas: ${cc.lessonsLearned || lessonsLearnedDraft || '—'}</li></ul>
+            <script>window.onload = () => { window.print(); };</script></body></html>`;
+          win.document.write(html);
+          win.document.close();
+        };
+
+        return (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {/* Columna Izquierda: Líneas Base WBS Congeladas y Control EVM */}
+            <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800 text-slate-100 space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="text-xs font-extrabold text-white uppercase tracking-wide">Líneas Base WBS Congeladas</h4>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFreezeName(`LB-${String(baselines.length + 1).padStart(2, '0')} Línea Base`);
+                    setFreezeReason('');
+                    setFreezeDate(todayStr);
+                    setFreezeModalOpen(true);
+                  }}
+                  className="px-3 py-1.5 bg-[#00668F] hover:bg-[#005577] text-white rounded-lg text-[11px] font-bold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Lock size={12} /> Congelar Línea Base
+                </button>
+              </div>
+
+              <div className="overflow-x-auto rounded-xl border border-slate-800">
+                <table className="w-full text-[11px]">
+                  <thead className="bg-[#0B1E38] text-white">
+                    <tr>
+                      <th className="p-2 text-left">Versión</th>
+                      <th className="p-2 text-left">Fecha</th>
+                      <th className="p-2 text-right">Costo Base</th>
+                      <th className="p-2 text-right">Venta Base</th>
+                      <th className="p-2 text-right">Margen</th>
+                      <th className="p-2 text-center">Estado</th>
+                      <th className="p-2 text-center">Detalle</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800 bg-slate-950/60">
+                    {baselines.length === 0 ? (
+                      <tr>
+                        <td colSpan={7} className="p-4 text-center text-slate-400">Sin líneas base congeladas.</td>
+                      </tr>
+                    ) : (
+                      baselines.map((b: any) => (
+                        <tr key={b.id}>
+                          <td className="p-2 font-bold text-white">{b.name}</td>
+                          <td className="p-2 text-slate-300">{b.cutoffDate || (b.frozenAt ? b.frozenAt.slice(0, 10) : '—')}</td>
+                          <td className="p-2 text-right font-mono">{formatCOP(b.costoBase || 0)}</td>
+                          <td className="p-2 text-right font-mono">{formatCOP(b.ventaBase || 0)}</td>
+                          <td className="p-2 text-right font-mono">{b.margenBasePct ?? 0}%</td>
+                          <td className="p-2 text-center">
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${b.status === 'Activa' ? 'bg-emerald-950 text-emerald-300' : 'bg-slate-800 text-slate-400'}`}>
+                              {b.status || 'Histórica'}
+                            </span>
+                          </td>
+                          <td className="p-2 text-center">
+                            <button type="button" onClick={() => setBaselineDetailModal(b)} className="text-sky-400 hover:underline font-semibold cursor-pointer">
+                              Ver Detalle
+                            </button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Tarjeta de Desviación (Línea Base Activa vs. Real) */}
+              <div className="p-3.5 rounded-xl bg-slate-800/70 border border-slate-700 space-y-2.5">
+                <div className="text-[11px] font-bold text-sky-300 uppercase">Desviación EVM (Línea Base Activa vs. Real)</div>
+                <div className="grid grid-cols-2 gap-3 text-xs">
+                  <div className="p-2.5 rounded-lg bg-slate-900/80 border border-slate-800">
+                    <div className="text-[10px] text-slate-400">Costo Real Acumulado</div>
+                    <div className="text-sm font-extrabold text-white">{formatCOP(costoRealAcum)}</div>
+                    <div className="text-[10px] text-slate-400 mt-0.5">Base: {formatCOP(costoBase)}</div>
+                  </div>
+                  <div className="p-2.5 rounded-lg bg-slate-900/80 border border-slate-800">
+                    <div className="text-[10px] text-slate-400">Variación de Costo ($ / %)</div>
+                    <div className={`text-sm font-extrabold ${variacionCosto > 0 ? 'text-rose-400' : 'text-emerald-400'}`}>
+                      {variacionCosto > 0 ? '+' : ''}{formatCOP(variacionCosto)} ({variacionPct}%)
+                    </div>
+                    <div className="text-[10px] text-slate-400 mt-0.5">Actas Aprobadas: {formatCOP(actasAprobadas)}</div>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between text-[11px] pt-1 border-t border-slate-700/70">
+                  <span className="text-slate-300">Margen Base: <strong className="text-white">{margenBasePct}%</strong></span>
+                  <span className="text-slate-300">Margen Real Actual: <strong className={margenRealPct >= margenBasePct ? 'text-emerald-400' : 'text-amber-400'}>{margenRealPct}%</strong></span>
+                </div>
+              </div>
+            </div>
+
+            {/* Columna Derecha: Checklist Obligatorio de Cierre */}
+            <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800 text-slate-100 space-y-3">
+              <h4 className="text-xs font-extrabold text-white uppercase tracking-wide">Checklist Obligatorio de Cierre</h4>
+
+              {/* 1. As-Built */}
+              <div className="p-3 rounded-xl bg-slate-800/60 border border-slate-700 space-y-2 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-slate-100">1. Entrega de planos As-Built y memorias técnicas</span>
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${check1Ok ? 'bg-emerald-950 text-emerald-300' : 'bg-amber-950 text-amber-300'}`}>
+                    {check1Ok ? '✓ Cumplido' : 'Pendiente PDF'}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <label className="px-2.5 py-1 rounded-lg bg-[#00668F] text-white text-[11px] font-bold cursor-pointer">
+                    {cc.asBuiltUrl ? '✓ Reemplazar As-Built (PDF)' : 'Subir As-Built (PDF)'}
+                    <input type="file" accept=".pdf,image/*" className="hidden" onChange={async (e) => {
+                      const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
+                      try { const res = await uploadInventoryDocument(`documentos_erp/${project.id}`, f); await saveClosingChecklist({ asBuiltUrl: res.urlArchivo }); notify('info', 'As-Built guardado', 'PDF cargado correctamente.'); } catch (err: any) { notify('urgent', 'Error', err?.message || 'Error subiendo PDF.'); }
+                    }} />
+                  </label>
+                  {cc.asBuiltUrl && <a href={cc.asBuiltUrl} target="_blank" rel="noopener noreferrer" className="text-sky-400 underline text-[11px]">Ver PDF</a>}
+                </div>
+              </div>
+
+              {/* 2. Acta de Recibo + Póliza Estabilidad */}
+              <div className="p-3 rounded-xl bg-slate-800/60 border border-slate-700 space-y-2 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-slate-100">2. Acta de recibo a satisfacción firmada por cliente</span>
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${check2Ok ? 'bg-emerald-950 text-emerald-300' : 'bg-amber-950 text-amber-300'}`}>
+                    {check2Ok ? '✓ Cumplido' : 'Pendiente Acta'}
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="px-2.5 py-1 rounded-lg bg-[#00668F] text-white text-[11px] font-bold cursor-pointer">
+                    {cc.clientReceiptUrl ? '✓ Reemplazar Acta (PDF)' : 'Subir Acta Firmada (PDF)'}
+                    <input type="file" accept=".pdf,image/*" className="hidden" onChange={async (e) => {
+                      const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
+                      try { const res = await uploadInventoryDocument(`documentos_erp/${project.id}`, f); await saveClosingChecklist({ clientReceiptUrl: res.urlArchivo }); notify('info', 'Acta guardada', 'Acta firmada cargada.'); } catch (err: any) { notify('urgent', 'Error', err?.message || 'Error subiendo acta.'); }
+                    }} />
+                  </label>
+                  {cc.clientReceiptUrl && <a href={cc.clientReceiptUrl} target="_blank" rel="noopener noreferrer" className="text-sky-400 underline text-[11px]">Ver Acta</a>}
+                  <label className="px-2.5 py-1 rounded-lg bg-slate-700 text-slate-200 text-[11px] font-semibold cursor-pointer">
+                    {cc.stabilityPolicyUrl ? '✓ Póliza Estabilidad' : 'Póliza Estabilidad (Opcional)'}
+                    <input type="file" accept=".pdf,image/*" className="hidden" onChange={async (e) => {
+                      const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
+                      try { const res = await uploadInventoryDocument(`documentos_erp/${project.id}`, f); await saveClosingChecklist({ stabilityPolicyUrl: res.urlArchivo }); notify('info', 'Póliza guardada', 'Póliza de estabilidad cargada.'); } catch (err: any) { notify('urgent', 'Error', err?.message || 'Error subiendo póliza.'); }
+                    }} />
+                  </label>
+                </div>
+              </div>
+
+              {/* 3. Paz y salvo subcontratistas y PILA */}
+              <div className="p-3 rounded-xl bg-slate-800/60 border border-slate-700 space-y-1 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-slate-100">3. Paz y salvo de subcontratistas y planillas PILA</span>
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${check3Ok ? 'bg-emerald-950 text-emerald-300' : 'bg-rose-950 text-rose-300'}`}>
+                    {check3Ok ? '✓ Cumplido' : `${subsWithIssues.length} pendiente(s)`}
+                  </span>
+                </div>
+                {!check3Ok && (
+                  <p className="text-[11px] text-amber-300">
+                    Falta liquidar o actualizar PILA en: {subsWithIssues.map((s: any) => s.name).join(', ')}.
+                  </p>
+                )}
+              </div>
+
+              {/* 4. Devolución equipos y herramienta */}
+              <div className="p-3 rounded-xl bg-slate-800/60 border border-slate-700 space-y-2 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-slate-100">4. Devolución total de equipos y herramienta a bodega</span>
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${check4Ok ? 'bg-emerald-950 text-emerald-300' : 'bg-amber-950 text-amber-300'}`}>
+                    {check4Ok ? '✓ Cumplido' : 'Pendiente'}
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-3">
+                  <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer">
+                    <input type="checkbox" checked={Boolean(cc.warehouseCleared)} onChange={(e) => saveClosingChecklist({ warehouseCleared: e.target.checked })} className="rounded" />
+                    <span>Confirmar devolución total a bodega</span>
+                  </label>
+                  <label className="px-2.5 py-1 rounded-lg bg-slate-700 text-slate-200 text-[11px] font-semibold cursor-pointer">
+                    {cc.warehouseClearanceUrl ? '✓ Paz y Salvo Almacén' : 'Adjuntar Paz y Salvo (PDF)'}
+                    <input type="file" accept=".pdf,image/*" className="hidden" onChange={async (e) => {
+                      const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
+                      try { const res = await uploadInventoryDocument(`documentos_erp/${project.id}`, f); await saveClosingChecklist({ warehouseClearanceUrl: res.urlArchivo, warehouseCleared: true }); notify('info', 'Paz y salvo guardado', 'Documento de almacén cargado.'); } catch (err: any) { notify('urgent', 'Error', err?.message || 'Error subiendo PDF.'); }
+                    }} />
+                  </label>
+                </div>
+              </div>
+
+              {/* 5. Lecciones aprendidas y cierre financiero */}
+              <div className="p-3 rounded-xl bg-slate-800/60 border border-slate-700 space-y-2 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-slate-100">5. Lecciones aprendidas y cierre financiero</span>
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${check5Ok ? 'bg-emerald-950 text-emerald-300' : 'bg-amber-950 text-amber-300'}`}>
+                    {check5Ok ? '✓ Cumplido' : 'Pendiente'}
+                  </span>
+                </div>
+                <textarea
+                  rows={2}
+                  value={lessonsLearnedDraft}
+                  onChange={(e) => setLessonsLearnedDraft(e.target.value)}
+                  onBlur={() => saveClosingChecklist({ lessonsLearned: lessonsLearnedDraft })}
+                  placeholder="Resumen de lecciones aprendidas y cierre financiero..."
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white text-[11px]"
+                />
+              </div>
+
+              {/* Botón Maestro: Cerrar y Liquidar Proyecto */}
+              <div className="pt-2 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={!allChecklistOk || isClosed}
+                  onClick={async () => {
+                    try {
+                      await updateProject(project.id, JSON.parse(JSON.stringify({
+                        status: 'Cerrado / Finalizado',
+                        closedAt: new Date().toISOString(),
+                        closingChecklist: { ...cc, lessonsLearned: lessonsLearnedDraft },
+                      })));
+                      notify('info', 'Proyecto Liquidado', 'El proyecto pasó a estado Cerrado / Finalizado y se habilitó la liberación de Retegarantía.');
+                    } catch (err: any) {
+                      notify('urgent', 'Error', err?.message || 'No se pudo cerrar el proyecto.');
+                    }
+                  }}
+                  className={`flex-1 py-2.5 px-4 rounded-xl text-xs font-extrabold text-white transition ${
+                    !allChecklistOk || isClosed
+                      ? 'bg-emerald-700/40 opacity-50 cursor-not-allowed'
+                      : 'bg-emerald-600 hover:bg-emerald-500 cursor-pointer'
+                  }`}
+                >
+                  {isClosed ? '✓ Proyecto Cerrado y Liquidado' : '🏆 Cerrar y Liquidar Proyecto'}
+                </button>
+                {isClosed && (
+                  <button
+                    type="button"
+                    onClick={handlePrintFinalReport}
+                    className="py-2.5 px-4 rounded-xl bg-[#00668F] hover:bg-[#005577] text-white text-xs font-bold cursor-pointer"
+                  >
+                    Descargar Informe Final de Liquidación (PDF)
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* Modal Congelar Línea Base */}
+      {freezeModalOpen && (
+        <div className="fixed inset-0 z-[130] flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md max-h-[90vh] overflow-hidden flex flex-col rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl text-slate-100">
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-800">
+              <h4 className="text-sm font-bold text-white">Congelar Línea Base WBS</h4>
+              <button type="button" onClick={() => setFreezeModalOpen(false)} className="text-slate-400 hover:text-white text-lg font-bold cursor-pointer">×</button>
+            </div>
+            <div className="p-5 overflow-y-auto flex-1 space-y-3 text-xs">
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-300 mb-1">Nombre / Versión *</label>
+                <input value={freezeName} onChange={(e) => setFreezeName(e.target.value)} placeholder="Ej. LB-01 Línea Base Original" className="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-white" />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-300 mb-1">Motivo / Referencia</label>
+                <input value={freezeReason} onChange={(e) => setFreezeReason(e.target.value)} placeholder="Ej. Adjudicación Contrato / Otrosí #1" className="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-white" />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-300 mb-1">Fecha de Corte</label>
+                <input type="date" value={freezeDate} onChange={(e) => setFreezeDate(e.target.value)} className="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-white" />
+              </div>
+            </div>
+            <div className="px-5 py-3 border-t border-slate-800 flex justify-end gap-2">
+              <button type="button" onClick={() => setFreezeModalOpen(false)} className="px-4 py-2 rounded-lg bg-slate-800 text-slate-300 text-xs font-semibold cursor-pointer">Cancelar</button>
               <button
                 type="button"
-                onClick={handleFreezeWbsBaseline}
-                className="px-3 py-1.5 bg-[#0B1E38] text-white rounded-lg text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                onClick={async () => {
+                  if (!freezeName.trim()) {
+                    notify('urgent', 'Nombre requerido', 'Ingresa el nombre o versión de la línea base.');
+                    return;
+                  }
+                  const costoBase = Number((project as any).plannedBudget ?? (project as any).budgetPV ?? 0);
+                  const ventaBase = Number(project.contractAmount ?? (project as any).contractValueCOP ?? (project as any).budget ?? 0);
+                  const margenBasePct = ventaBase > 0 ? Number((((ventaBase - costoBase) / ventaBase) * 100).toFixed(1)) : 0;
+                  const newBl = {
+                    id: `LB-${Date.now()}`,
+                    name: freezeName.trim(),
+                    reason: freezeReason.trim() || 'Congelación de Línea Base',
+                    cutoffDate: freezeDate || todayStr,
+                    frozenAt: new Date().toISOString(),
+                    costoBase,
+                    ventaBase,
+                    margenBasePct,
+                    endDate: project.endDate || '',
+                    costMatrix: project.costMatrix || [],
+                    status: 'Activa',
+                  };
+                  const prevList = Array.isArray((project as any).baselines) ? (project as any).baselines : [];
+                  const nextBaselines = [newBl, ...prevList.map((b: any) => ({ ...b, status: 'Histórica' }))];
+                  try {
+                    await updateProject(project.id, JSON.parse(JSON.stringify({ baselines: nextBaselines })));
+                    setFreezeModalOpen(false);
+                    notify('info', 'Línea Base Congelada', `${newBl.name} guardada como Activa.`);
+                  } catch (err: any) {
+                    notify('urgent', 'Error', err?.message || 'No se pudo guardar la línea base.');
+                  }
+                }}
+                className="px-4 py-2 rounded-lg bg-[#00668F] text-white text-xs font-bold cursor-pointer"
               >
-                <Lock size={12} /> Congelar Línea Base
+                Guardar Línea Base
               </button>
             </div>
-            {(project.wbsBaselines || []).map((b) => (
-              <div key={b.id} className="p-2.5 rounded-xl border border-slate-200 text-xs flex justify-between">
-                <span className="font-bold text-slate-800">{b.name} ({b.tasksCount} tareas)</span>
-                <span className="text-slate-500">{new Date(b.frozenAt).toLocaleDateString()}</span>
-              </div>
-            ))}
           </div>
+        </div>
+      )}
 
-          <div className="space-y-2">
-            <h4 className="text-xs font-extrabold text-slate-800 uppercase">Checklist Obligatorio de Cierre</h4>
-            {closureList.map((c) => (
-              <label key={c.id} className="flex items-center gap-2 text-xs p-2 rounded-lg border border-slate-200 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={c.completed}
-                  onChange={() => toggleClosureItem(c.id)}
-                />
-                <span className={c.completed ? 'line-through text-slate-400' : 'text-slate-800 font-medium'}>
-                  {c.label}
-                </span>
-                {c.completed && <CheckCircle2 size={14} className="text-emerald-600 ml-auto" />}
-              </label>
-            ))}
+      {/* Modal Detalle de Línea Base */}
+      {baselineDetailModal && (
+        <div className="fixed inset-0 z-[130] flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+          <div className="w-full max-w-2xl max-h-[90vh] overflow-hidden flex flex-col rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl text-slate-100">
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-800">
+              <h4 className="text-sm font-bold text-white">Detalle Línea Base — {baselineDetailModal.name}</h4>
+              <button type="button" onClick={() => setBaselineDetailModal(null)} className="text-slate-400 hover:text-white text-lg font-bold cursor-pointer">×</button>
+            </div>
+            <div className="p-5 overflow-y-auto flex-1 space-y-3 text-xs">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                <div className="p-2.5 rounded-lg bg-slate-800/70"><span className="text-slate-400 block text-[10px]">Fecha Corte</span><strong>{baselineDetailModal.cutoffDate}</strong></div>
+                <div className="p-2.5 rounded-lg bg-slate-800/70"><span className="text-slate-400 block text-[10px]">Costo Base</span><strong>{formatCOP(baselineDetailModal.costoBase || 0)}</strong></div>
+                <div className="p-2.5 rounded-lg bg-slate-800/70"><span className="text-slate-400 block text-[10px]">Venta Base</span><strong>{formatCOP(baselineDetailModal.ventaBase || 0)}</strong></div>
+                <div className="p-2.5 rounded-lg bg-slate-800/70"><span className="text-slate-400 block text-[10px]">Margen Base</span><strong>{baselineDetailModal.margenBasePct ?? 0}%</strong></div>
+              </div>
+              <div className="text-[11px] text-slate-300">Motivo: {baselineDetailModal.reason || '—'}</div>
+              <div className="overflow-x-auto rounded-xl border border-slate-800">
+                <table className="w-full text-[11px]">
+                  <thead className="bg-[#0B1E38] text-white">
+                    <tr><th className="p-2 text-left">Ítem</th><th className="p-2 text-right">Presupuestado</th></tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800">
+                    {(baselineDetailModal.costMatrix || []).length === 0 ? (
+                      <tr><td colSpan={2} className="p-3 text-center text-slate-400">Sin ítems en la matriz de costos.</td></tr>
+                    ) : (
+                      (baselineDetailModal.costMatrix || []).map((it: any, idx: number) => (
+                        <tr key={it.id || idx}>
+                          <td className="p-2">{it.itemNumber || it.code || idx + 1} — {it.description || it.title || it.name || 'Ítem'}</td>
+                          <td className="p-2 text-right font-mono">{formatCOP(it.budgeted || it.total || 0)}</td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </div>
         </div>
       )}
