@@ -3183,11 +3183,15 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                     className="w-full h-[38px] px-3 rounded-xl border border-slate-200 bg-white"
                   >
                     <option value="">Seleccionar ítem...</option>
-                    {(project.costMatrix || []).map((it: any) => (
-                      <option key={it.code} value={it.code}>
-                        {it.code} — {it.description}
-                      </option>
-                    ))}
+                    {(project.costMatrix || []).map((it: any, idx: number) => {
+                      const code = it.itemNumber || it.itemCode || it.code || String(idx + 1).padStart(2, '0');
+                      const label = it.description || it.title || it.name || 'Suministros y Mano de Obra Técnica';
+                      return (
+                        <option key={it.id || idx} value={code}>
+                          {code} — {label}
+                        </option>
+                      );
+                    })}
                   </select>
                 </div>
                 <div>
