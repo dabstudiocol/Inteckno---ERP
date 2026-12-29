@@ -2318,7 +2318,9 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                         <label className="px-3 py-1.5 rounded-lg bg-[#00668F] text-white font-bold cursor-pointer">
                           {hseqPilaUrl ? '✓ Reemplazar PILA' : 'Subir PILA (PDF / Imagen)'}
                           <input type="file" accept=".pdf,image/*" className="hidden" onChange={async (e) => {
-                            const f = e.target.files?.[0]; if (!f) return;
+                            const f = e.target.files?.[0];
+                            e.target.value = '';
+                            if (!f) return;
                             try { const res = await uploadInventoryDocument(`documentos_erp/${project.id}`, f); setHseqPilaUrl(res.urlArchivo); notify('info', 'PILA subida', 'Archivo guardado en Storage.'); } catch (err: any) { notify('urgent', 'Error', err?.message || 'Error subiendo PILA.'); }
                           }} />
                         </label>
@@ -4145,7 +4147,9 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                           <Upload size={12} />
                           <span>{subPilaUrl ? `✓ ${(subPilaName || 'PILA').slice(0, 14)}` : 'Subir PILA (PDF / Imagen)'}</span>
                           <input type="file" accept=".pdf,image/*" className="hidden" onChange={async (e) => {
-                            const f = e.target.files?.[0]; if (!f) return;
+                            const f = e.target.files?.[0];
+                            e.target.value = '';
+                            if (!f) return;
                             try { const res = await uploadInventoryDocument(`documentos_erp/${project.id}`, f); setSubPilaUrl(res.urlArchivo); setSubPilaName(f.name); notify('info', 'PILA adjuntada', 'Archivo guardado en Storage.'); } catch (err: any) { notify('urgent', 'Error', err?.message || 'Error subiendo PILA.'); }
                           }} />
                         </label>
@@ -4412,16 +4416,30 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                   className="hidden"
                                   onChange={async (e) => {
                                     const file = e.target.files?.[0];
+                                    e.target.value = '';
                                     if (!file) return;
                                     try {
                                       const res = await uploadInventoryDocument(`documentos_erp/${project.id}`, file);
+                                      const defaultDate = s.pilaPaidDate || s.hseqDocs?.pilaPaidDate || s.pilaValidUntil || todayStr;
                                       const nextSubs = (project.subcontractors || []).map((item: any) =>
                                         item.id === s.id
-                                          ? { ...item, pilaUrl: res.urlArchivo, pilaVerifiedAt: new Date().toISOString() }
+                                          ? {
+                                              ...item,
+                                              pilaUrl: res.urlArchivo,
+                                              pilaPaidDate: defaultDate,
+                                              pilaValidUntil: defaultDate,
+                                              pilaVerifiedAt: new Date().toISOString(),
+                                              hseqDocs: {
+                                                ...(item.hseqDocs || {}),
+                                                pilaUrl: res.urlArchivo,
+                                                pilaPaidDate: defaultDate,
+                                                pilaPayDate: defaultDate,
+                                              },
+                                            }
                                           : item
                                       );
                                       await updateProject(project.id, JSON.parse(JSON.stringify({ subcontractors: nextSubs })));
-                                      notify('success', 'PILA cargada', `Planilla PILA guardada para ${s.name}.`);
+                                      notify('info', 'PILA cargada', 'Planilla PILA guardada correctamente.');
                                     } catch (err: any) {
                                       notify('urgent', 'Error al cargar PILA', err?.message || 'No se pudo subir el archivo.');
                                     }
@@ -5149,7 +5167,9 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                         <label className="px-3 py-1.5 rounded-lg bg-[#00668F] text-white font-bold cursor-pointer">
                           {hseqPilaUrl ? '✓ Reemplazar PILA' : 'Subir PILA (PDF / Imagen)'}
                           <input type="file" accept=".pdf,image/*" className="hidden" onChange={async (e) => {
-                            const f = e.target.files?.[0]; if (!f) return;
+                            const f = e.target.files?.[0];
+                            e.target.value = '';
+                            if (!f) return;
                             try { const res = await uploadInventoryDocument(`documentos_erp/${project.id}`, f); setHseqPilaUrl(res.urlArchivo); notify('info', 'PILA subida', 'Archivo guardado en Storage.'); } catch (err: any) { notify('urgent', 'Error', err?.message || 'Error subiendo PILA.'); }
                           }} />
                         </label>
