@@ -293,6 +293,11 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
   const [amendNote, setAmendNote] = useState<string>('');
   const [amendSupportUrl, setAmendSupportUrl] = useState<string>('');
   const [cutInvoiceDrafts, setCutInvoiceDrafts] = useState<Record<string, string>>({});
+  const [liquidateModalSub, setLiquidateModalSub] = useState<any | null>(null);
+  const [liqPazYSalvoUrl, setLiqPazYSalvoUrl] = useState<string>('');
+  const [liqQuality, setLiqQuality] = useState<number>(5);
+  const [liqTimeliness, setLiqTimeliness] = useState<number>(5);
+  const [liqHseq, setLiqHseq] = useState<number>(5);
   const [subCutTarget, setSubCutTarget] = useState<any | null>(null);
   const [subCutGross, setSubCutGross] = useState<number>(0);
   const [subCutAmort, setSubCutAmort] = useState<number>(0);
@@ -565,9 +570,29 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
       cuts: [],
     };
     try {
+      const nextAdvanceRequests =
+        subAdvancePct > 0
+          ? [
+              {
+                id: `ANT-SUB-${Date.now()}`,
+                subcontractorId: rec.id,
+                subcontractorName: rec.name,
+                orderNumber: nextOs,
+                amount: Math.round((effectiveContractAmount * subAdvancePct) / 100),
+                status: 'condicionado_poliza',
+                createdAt: new Date().toISOString(),
+              },
+              ...((project as any).subcontractorAdvanceRequests || []),
+            ]
+          : (project as any).subcontractorAdvanceRequests;
       await updateProject(
         project.id,
-        JSON.parse(JSON.stringify({ subcontractors: [rec, ...(project.subcontractors || [])] }))
+        JSON.parse(
+          JSON.stringify({
+            subcontractors: [rec, ...(project.subcontractors || [])],
+            ...(nextAdvanceRequests ? { subcontractorAdvanceRequests: nextAdvanceRequests } : {}),
+          })
+        )
       );
       setSubName('');
       setSubNit('');
@@ -2439,6 +2464,94 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
               </div>
             )}
 
+            {liquidateModalSub && (
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+                <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full max-h-[90vh] overflow-hidden flex flex-col shadow-2xl">
+                  <div className="px-5 py-3 border-b border-slate-800 flex items-center justify-between">
+                    <h4 className="font-bold text-sm text-white">Liquidación Final &amp; ISO 9001 — {liquidateModalSub.name}</h4>
+                    <button type="button" onClick={() => setLiquidateModalSub(null)} className="text-slate-400 hover:text-white cursor-pointer px-2">✕</button>
+                  </div>
+                  <div className="p-5 space-y-3 overflow-y-auto flex-1 text-xs">
+                    <div>
+                      <label className="block font-bold text-slate-300 mb-1">Paz y Salvo Laboral / HSEQ (PDF) *</label>
+                      <label className="px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 font-semibold inline-flex items-center gap-1.5 cursor-pointer">
+                        <Upload size={13} />
+                        <span>{liqPazYSalvoUrl ? '✓ Paz y Salvo cargado' : 'Subir Paz y Salvo (PDF)'}</span>
+                        <input
+                          type="file"
+                          accept=".pdf,image/*"
+                          className="hidden"
+                          onChange={async (e) => {
+                            const f = e.target.files?.[0];
+                            if (!f) return;
+                            try {
+                              const res = await uploadInventoryDocument(`documentos_erp/${project.id}`, f);
+                              setLiqPazYSalvoUrl(res.urlArchivo);
+                              notify('info', 'Paz y Salvo cargado', 'Archivo guardado en Firebase Storage.');
+                            } catch (err: any) {
+                              notify('urgent', 'Error', err?.message || 'No se pudo subir el Paz y Salvo.');
+                            }
+                          }}
+                        />
+                      </label>
+                    </div>
+                    <div className="p-3 rounded-xl bg-slate-800/60 border border-slate-700 space-y-2">
+                      <div className="font-bold text-slate-200">Evaluación de Desempeño ISO 9001 (1 a 5)</div>
+                      <div className="grid grid-cols-3 gap-2">
+                        <div>
+                          <label className="block text-[10px] text-slate-400 mb-1">Calidad Técnica</label>
+                          <input type="number" min={1} max={5} value={liqQuality} onChange={(e) => setLiqQuality(Math.max(1, Math.min(5, Number(e.target.value) || 5)))} className="w-full px-2 py-1 rounded bg-slate-800 border border-slate-700 text-white text-center font-mono" />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] text-slate-400 mb-1">Plazos</label>
+                          <input type="number" min={1} max={5} value={liqTimeliness} onChange={(e) => setLiqTimeliness(Math.max(1, Math.min(5, Number(e.target.value) || 5)))} className="w-full px-2 py-1 rounded bg-slate-800 border border-slate-700 text-white text-center font-mono" />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] text-slate-400 mb-1">HSEQ</label>
+                          <input type="number" min={1} max={5} value={liqHseq} onChange={(e) => setLiqHseq(Math.max(1, Math.min(5, Number(e.target.value) || 5)))} className="w-full px-2 py-1 rounded bg-slate-800 border border-slate-700 text-white text-center font-mono" />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="px-5 py-3 border-t border-slate-800 flex justify-end gap-2">
+                    <button type="button" onClick={() => setLiquidateModalSub(null)} className="px-4 py-2 rounded-xl border border-slate-700 text-slate-300 font-semibold cursor-pointer">Cancelar</button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!liqPazYSalvoUrl) {
+                          notify('urgent', 'Paz y Salvo requerido', 'Debes cargar el Paz y Salvo Laboral / HSEQ antes de liquidar.');
+                          return;
+                        }
+                        const avg = Number(((liqQuality + liqTimeliness + liqHseq) / 3).toFixed(2));
+                        const nextSubs = (project.subcontractors || []).map((item: any) =>
+                          item.id === liquidateModalSub.id
+                            ? {
+                                ...item,
+                                status: 'liquidado',
+                                retentionReleased: true,
+                                pazYSalvoUrl: liqPazYSalvoUrl,
+                                liquidatedAt: new Date().toISOString(),
+                                isoEvaluation: { quality: liqQuality, timeliness: liqTimeliness, hseq: liqHseq, average: avg },
+                              }
+                            : item
+                        );
+                        try {
+                          await updateProject(project.id, JSON.parse(JSON.stringify({ subcontractors: nextSubs })));
+                          setLiquidateModalSub(null);
+                          notify('success', 'Subcontrato liquidado', `${liquidateModalSub.name} liquidado (ISO 9001: ${avg}/5).`);
+                        } catch (err: any) {
+                          notify('urgent', 'Error', err?.message || 'No se pudo liquidar el subcontrato.');
+                        }
+                      }}
+                      className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer"
+                    >
+                      Confirmar Liquidación
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
             <ConfirmDeleteModal
               isOpen={Boolean(certToDelete)}
               onClose={() => setCertToDelete(null)}
@@ -3476,6 +3589,22 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
 
         return (
           <div className="space-y-4 text-xs">
+            {(() => {
+              const subs = project.subcontractors || [];
+              const pilaAlerts = subs.filter((s: any) => s.status !== 'liquidado' && (!s.pilaValidUntil || s.pilaValidUntil < todayStr) && !s.pilaUrl);
+              const otrosiAlerts = subs.filter((s: any) => Number(s.contractAmount || 0) > 0 && Number(s.addendumsAmount || 0) / Number(s.contractAmount) > 0.2);
+              if (pilaAlerts.length === 0 && otrosiAlerts.length === 0) return null;
+              return (
+                <div className="p-3 rounded-xl bg-amber-950/30 border border-amber-600/50 text-amber-200 flex flex-wrap gap-3 items-center text-[11px] font-semibold">
+                  {pilaAlerts.length > 0 && (
+                    <span>⚠ Alerta PILA: {pilaAlerts.length} subcontratista(s) sin planilla vigente (cortes bloqueados).</span>
+                  )}
+                  {otrosiAlerts.length > 0 && (
+                    <span className="text-rose-300">⚠ Alerta Gerencia: {otrosiAlerts.length} subcontratista(s) con Otrosíes &gt; 20% del contrato inicial.</span>
+                  )}
+                </div>
+              );
+            })()}
             <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-3">
               {/* Fila 1 */}
               <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-start">
@@ -4079,14 +4208,12 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                                 {pctSub >= 100 && s.status !== 'liquidado' && (
                                   <button
                                     type="button"
-                                    onClick={async () => {
-                                      const nextSubs = (project.subcontractors || []).map((item: any) =>
-                                        item.id === s.id
-                                          ? { ...item, status: 'liquidado', retentionReleased: true, liquidatedAt: new Date().toISOString() }
-                                          : item
-                                      );
-                                      await updateProject(project.id, JSON.parse(JSON.stringify({ subcontractors: nextSubs })));
-                                      notify('success', 'Subcontrato liquidado', `${s.name} marcado como Liquidado.`);
+                                    onClick={() => {
+                                      setLiquidateModalSub(s);
+                                      setLiqPazYSalvoUrl('');
+                                      setLiqQuality(5);
+                                      setLiqTimeliness(5);
+                                      setLiqHseq(5);
                                     }}
                                     className="px-2 py-1 rounded-lg bg-emerald-600 text-white text-[10px] font-bold cursor-pointer"
                                   >
@@ -4646,10 +4773,23 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                             ? { ...it, executedAC: Number(it.executedAC || 0) + subCutGross }
                             : it
                         );
+                        const nextReceipts = [
+                          {
+                            id: `EA-SUB-${cutRecord.id}`,
+                            orderNumber: subCutTarget.orderNumber || 'OS',
+                            subcontractorId: subCutTarget.id,
+                            subcontractorName: subCutTarget.name,
+                            cutId: cutRecord.id,
+                            approvedAmount: subCutGross,
+                            status: 'pendiente_factura',
+                            createdAt: new Date().toISOString(),
+                          },
+                          ...((project as any).serviceReceipts || []),
+                        ];
                         try {
                           await updateProject(
                             project.id,
-                            JSON.parse(JSON.stringify({ subcontractors: nextSubs, costMatrix: nextCostMatrix }))
+                            JSON.parse(JSON.stringify({ subcontractors: nextSubs, costMatrix: nextCostMatrix, serviceReceipts: nextReceipts }))
                           );
                           setSubCutTarget(null);
                           notify('success', 'Corte registrado', `Corte de ${formatCOP(subCutGross)} aplicado a ${subCutTarget.name}.`);
@@ -4938,6 +5078,94 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                       className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold cursor-pointer"
                     >
                       Guardar Otrosí
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {liquidateModalSub && (
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+                <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full max-h-[90vh] overflow-hidden flex flex-col shadow-2xl">
+                  <div className="px-5 py-3 border-b border-slate-800 flex items-center justify-between">
+                    <h4 className="font-bold text-sm text-white">Liquidación Final &amp; ISO 9001 — {liquidateModalSub.name}</h4>
+                    <button type="button" onClick={() => setLiquidateModalSub(null)} className="text-slate-400 hover:text-white cursor-pointer px-2">✕</button>
+                  </div>
+                  <div className="p-5 space-y-3 overflow-y-auto flex-1 text-xs">
+                    <div>
+                      <label className="block font-bold text-slate-300 mb-1">Paz y Salvo Laboral / HSEQ (PDF) *</label>
+                      <label className="px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 font-semibold inline-flex items-center gap-1.5 cursor-pointer">
+                        <Upload size={13} />
+                        <span>{liqPazYSalvoUrl ? '✓ Paz y Salvo cargado' : 'Subir Paz y Salvo (PDF)'}</span>
+                        <input
+                          type="file"
+                          accept=".pdf,image/*"
+                          className="hidden"
+                          onChange={async (e) => {
+                            const f = e.target.files?.[0];
+                            if (!f) return;
+                            try {
+                              const res = await uploadInventoryDocument(`documentos_erp/${project.id}`, f);
+                              setLiqPazYSalvoUrl(res.urlArchivo);
+                              notify('info', 'Paz y Salvo cargado', 'Archivo guardado en Firebase Storage.');
+                            } catch (err: any) {
+                              notify('urgent', 'Error', err?.message || 'No se pudo subir el Paz y Salvo.');
+                            }
+                          }}
+                        />
+                      </label>
+                    </div>
+                    <div className="p-3 rounded-xl bg-slate-800/60 border border-slate-700 space-y-2">
+                      <div className="font-bold text-slate-200">Evaluación de Desempeño ISO 9001 (1 a 5)</div>
+                      <div className="grid grid-cols-3 gap-2">
+                        <div>
+                          <label className="block text-[10px] text-slate-400 mb-1">Calidad Técnica</label>
+                          <input type="number" min={1} max={5} value={liqQuality} onChange={(e) => setLiqQuality(Math.max(1, Math.min(5, Number(e.target.value) || 5)))} className="w-full px-2 py-1 rounded bg-slate-800 border border-slate-700 text-white text-center font-mono" />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] text-slate-400 mb-1">Plazos</label>
+                          <input type="number" min={1} max={5} value={liqTimeliness} onChange={(e) => setLiqTimeliness(Math.max(1, Math.min(5, Number(e.target.value) || 5)))} className="w-full px-2 py-1 rounded bg-slate-800 border border-slate-700 text-white text-center font-mono" />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] text-slate-400 mb-1">HSEQ</label>
+                          <input type="number" min={1} max={5} value={liqHseq} onChange={(e) => setLiqHseq(Math.max(1, Math.min(5, Number(e.target.value) || 5)))} className="w-full px-2 py-1 rounded bg-slate-800 border border-slate-700 text-white text-center font-mono" />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="px-5 py-3 border-t border-slate-800 flex justify-end gap-2">
+                    <button type="button" onClick={() => setLiquidateModalSub(null)} className="px-4 py-2 rounded-xl border border-slate-700 text-slate-300 font-semibold cursor-pointer">Cancelar</button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!liqPazYSalvoUrl) {
+                          notify('urgent', 'Paz y Salvo requerido', 'Debes cargar el Paz y Salvo Laboral / HSEQ antes de liquidar.');
+                          return;
+                        }
+                        const avg = Number(((liqQuality + liqTimeliness + liqHseq) / 3).toFixed(2));
+                        const nextSubs = (project.subcontractors || []).map((item: any) =>
+                          item.id === liquidateModalSub.id
+                            ? {
+                                ...item,
+                                status: 'liquidado',
+                                retentionReleased: true,
+                                pazYSalvoUrl: liqPazYSalvoUrl,
+                                liquidatedAt: new Date().toISOString(),
+                                isoEvaluation: { quality: liqQuality, timeliness: liqTimeliness, hseq: liqHseq, average: avg },
+                              }
+                            : item
+                        );
+                        try {
+                          await updateProject(project.id, JSON.parse(JSON.stringify({ subcontractors: nextSubs })));
+                          setLiquidateModalSub(null);
+                          notify('success', 'Subcontrato liquidado', `${liquidateModalSub.name} liquidado (ISO 9001: ${avg}/5).`);
+                        } catch (err: any) {
+                          notify('urgent', 'Error', err?.message || 'No se pudo liquidar el subcontrato.');
+                        }
+                      }}
+                      className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer"
+                    >
+                      Confirmar Liquidación
                     </button>
                   </div>
                 </div>
