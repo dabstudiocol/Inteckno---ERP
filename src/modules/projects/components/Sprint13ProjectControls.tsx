@@ -2285,6 +2285,10 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                     <button
                       type="button"
                       onClick={async () => {
+                        if (hseqPilaUrl && !hseqPilaPayDate) {
+                          notify('urgent', 'Fecha de vigencia requerida', 'Ingresa la Fecha de Pago / Vigencia de la Planilla PILA.');
+                          return;
+                        }
                         const nextSubs = (project.subcontractors || []).map((item: any) =>
                           item.id === hseqModalSub.id
                             ? {
@@ -4691,13 +4695,14 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                       const isHseqCompliant = pilaOk && policyOk && certOk;
                       return (
                         <div className={`p-3 rounded-xl border text-xs font-semibold flex items-center gap-2 ${isHseqCompliant ? 'bg-emerald-950/40 border-emerald-700/60 text-emerald-300' : 'bg-rose-950/50 border-rose-700 text-rose-300'}`}>
-                          <input
-                            type="checkbox"
-                            checked={isHseqCompliant || subCutPilaChecked}
-                            readOnly={isHseqCompliant}
-                            onChange={(e) => setSubCutPilaChecked(e.target.checked)}
-                            className="rounded"
-                          />
+                          {isHseqCompliant && (
+                            <input
+                              type="checkbox"
+                              checked={true}
+                              readOnly
+                              className="rounded"
+                            />
+                          )}
                           <span>
                             {isHseqCompliant
                               ? '✓ Planilla PILA, Pólizas y Certificados HSEQ verificados y vigentes'
@@ -4745,8 +4750,9 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                     <button
                       type="button"
                       disabled={
-                        ((!subCutTarget.pilaValidUntil || subCutTarget.pilaValidUntil < todayStr) && !subCutTarget.pilaUrl) ||
-                        Boolean(subCutTarget.policyExpiry && subCutTarget.policyExpiry < todayStr)
+                        (subCutTarget.hseqRequirements?.pila && (!Boolean(subCutTarget.pilaUrl || subCutTarget.hseqDocs?.pilaUrl) || Boolean(subCutTarget.pilaValidUntil && subCutTarget.pilaValidUntil < todayStr))) ||
+                        (subCutTarget.hseqRequirements?.policy && (!Boolean(subCutTarget.hseqDocs?.policyUrl) || Boolean(subCutTarget.policyExpiry && subCutTarget.policyExpiry < todayStr))) ||
+                        (subCutTarget.hseqRequirements?.heightsWps && !Boolean(subCutTarget.hseqDocs?.heightsUrl || subCutTarget.hseqDocs?.certUrl))
                       }
                       onClick={async () => {
                         if (!subCutPilaChecked) {
@@ -4829,7 +4835,13 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                           notify('urgent', 'Error al guardar corte', err?.message || 'No se pudo guardar en Firestore.');
                         }
                       }}
-                      className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer"
+                      className={`px-4 py-2 rounded-xl bg-emerald-600 text-white font-bold ${
+                        (subCutTarget.hseqRequirements?.pila && (!Boolean(subCutTarget.pilaUrl || subCutTarget.hseqDocs?.pilaUrl) || Boolean(subCutTarget.pilaValidUntil && subCutTarget.pilaValidUntil < todayStr))) ||
+                        (subCutTarget.hseqRequirements?.policy && (!Boolean(subCutTarget.hseqDocs?.policyUrl) || Boolean(subCutTarget.policyExpiry && subCutTarget.policyExpiry < todayStr))) ||
+                        (subCutTarget.hseqRequirements?.heightsWps && !Boolean(subCutTarget.hseqDocs?.heightsUrl || subCutTarget.hseqDocs?.certUrl))
+                          ? 'opacity-50 cursor-not-allowed'
+                          : 'hover:bg-emerald-700 cursor-pointer'
+                      }`}
                     >
                       Confirmar Corte
                     </button>
@@ -4920,6 +4932,10 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                     <button
                       type="button"
                       onClick={async () => {
+                        if (hseqPilaUrl && !hseqPilaPayDate) {
+                          notify('urgent', 'Fecha de vigencia requerida', 'Ingresa la Fecha de Pago / Vigencia de la Planilla PILA.');
+                          return;
+                        }
                         const nextSubs = (project.subcontractors || []).map((item: any) =>
                           item.id === hseqModalSub.id
                             ? {
