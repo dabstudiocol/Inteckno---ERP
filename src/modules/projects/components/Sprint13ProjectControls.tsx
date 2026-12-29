@@ -5805,8 +5805,10 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
           .filter((a: any) => ['aprobada', 'facturada', 'recaudada'].includes(String(a.status || '').toLowerCase()))
           .reduce((acc: number, a: any) => acc + Number(a.grossAmount || 0), 0);
 
-        const variacionCosto = costoRealAcum - costoBase;
-        const variacionPct = costoBase > 0 ? Number(((variacionCosto / costoBase) * 100).toFixed(1)) : 0;
+        const pctAvance = ventaBase > 0 ? Math.min(1, actasAprobadas / ventaBase) : 0;
+        const ev = Math.round(costoBase * pctAvance);
+        const variacionCosto = ev - costoRealAcum;
+        const variacionPct = ev > 0 ? Math.round((variacionCosto / ev) * 100) : 0;
         const margenRealPct = actasAprobadas > 0 ? Number((((actasAprobadas - costoRealAcum) / actasAprobadas) * 100).toFixed(1)) : 0;
 
         const cc: any = (project as any).closingChecklist || {};
@@ -5848,7 +5850,7 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
         const check2Ok = Boolean(cc.clientReceiptUrl);
         const check3Ok = subsWithIssues.length === 0;
         const check4Ok = !hasPendingAssets && Boolean(cc.warehouseCleared || cc.warehouseClearanceUrl);
-        const check5Ok = Boolean((cc.lessonsLearned || lessonsLearnedDraft).trim().length >= 5) && carteraPendiente <= 0 && openPos.length === 0;
+        const check5Ok = Boolean((cc.lessonsLearned || lessonsLearnedDraft).trim().length >= 5) && carteraPendiente <= 0 && openPos.length === 0 && (pctFacturado >= 100 || Boolean(cc.earlyCloseConfirmed));
         const allChecklistOk = check1Ok && check2Ok && check3Ok && check4Ok && check5Ok;
         const isClosed = String(project.status || '') === 'Cerrado / Finalizado';
 
@@ -5955,24 +5957,33 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
               {/* Tarjeta de Desviación (Línea Base Activa vs. Real) */}
               <div className="p-3.5 rounded-xl bg-slate-800/70 border border-slate-700 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="text-[11px] font-bold text-sky-300 uppercase">Desviación EVM (Línea Base Activa vs. Real)</div>
+                  <div className="text-[11px] font-bold text-sky-300 uppercase">
+                    {baselines.length === 0
+                      ? 'DESVIACIÓN EVM (CONTRA PRESUPUESTO ACTUAL — SIN LÍNEA BASE CONGELADA)'
+                      : 'Desviación EVM (Línea Base Activa vs. Real)'}
+                  </div>
                   <button
                     type="button"
                     onClick={() => setCurvaSModalOpen(true)}
-                    className="px-2.5 py-1 rounded-lg bg-slate-900 border border-sky-500/40 text-sky-300 hover:bg-slate-800 text-[10px] font-bold cursor-pointer"
+                    className="px-2.5 py-1 rounded-lg bg-slate-900 border border-sky-500/40 text-sky-300 hover:bg-slate-800 text-[10px] font-bold cursor-pointer shrink-0"
                   >
                     📈 Ver Curva S
                   </button>
                 </div>
+                {baselines.length === 0 && (
+                  <div className="text-[10px] text-amber-300 bg-amber-950/40 border border-amber-700/40 rounded-lg px-2.5 py-1">
+                    Se recomienda pulsar <strong>Congelar Línea Base</strong> para fijar la referencia contractual oficial.
+                  </div>
+                )}
                 <div className="grid grid-cols-2 gap-3 text-xs">
                   <div className="p-2.5 rounded-lg bg-slate-900/80 border border-slate-800">
-                    <div className="text-[10px] text-slate-400">Costo Real Acumulado</div>
+                    <div className="text-[10px] text-slate-400">Costo Real Acumulado (AC)</div>
                     <div className="text-sm font-extrabold text-white">{formatCOP(costoRealAcum)}</div>
-                    <div className="text-[10px] text-slate-400 mt-0.5">Base: {formatCOP(costoBase)}</div>
+                    <div className="text-[10px] text-slate-400 mt-0.5">EV a la fecha: {formatCOP(ev)}</div>
                   </div>
                   <div className="p-2.5 rounded-lg bg-slate-900/80 border border-slate-800">
-                    <div className="text-[10px] text-slate-400">Variación de Costo ($ / %)</div>
-                    <div className={`text-sm font-extrabold ${variacionCosto > 0 ? 'text-rose-400' : 'text-emerald-400'}`}>
+                    <div className="text-[10px] text-slate-400">Variación de Costo (EV - AC)</div>
+                    <div className={`text-sm font-extrabold ${variacionCosto < 0 ? 'text-rose-400' : 'text-emerald-400'}`}>
                       {variacionCosto > 0 ? '+' : ''}{formatCOP(variacionCosto)} ({variacionPct}%)
                     </div>
                     <div className="text-[10px] text-slate-400 mt-0.5">Actas Aprobadas: {formatCOP(actasAprobadas)}</div>
@@ -6105,9 +6116,25 @@ export const Sprint13ProjectControls: React.FC<Props> = ({ project }) => {
                 <div className="text-[10px] text-slate-400">
                   Facturado: <strong className="text-slate-200">{pctFacturado}%</strong> · Cartera Pendiente: <strong className="text-slate-200">{formatCOP(carteraPendiente)}</strong> · Retegarantía por liberar: <strong className="text-slate-200">{formatCOP(retegarantiaPorLiberar)}</strong>
                 </div>
-                {(carteraPendiente > 0 || openPos.length > 0) && (
+                {pctFacturado < 100 && (
+                  <label className="inline-flex items-center gap-1.5 text-[11px] text-amber-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(cc.earlyCloseConfirmed)}
+                      onChange={(e) => saveClosingChecklist({ earlyCloseConfirmed: e.target.checked })}
+                      className="rounded"
+                    />
+                    <span>Cierre anticipado / Liquidación bilateral con saldo no ejecutado</span>
+                  </label>
+                )}
+                {(carteraPendiente > 0 || openPos.length > 0 || (pctFacturado < 100 && !cc.earlyCloseConfirmed)) && (
                   <p className="text-[11px] text-rose-300">
-                    Bloqueo de cierre financiero: {carteraPendiente > 0 ? `Cartera pendiente (${formatCOP(carteraPendiente)})` : ''} {carteraPendiente > 0 && openPos.length > 0 ? 'y ' : ''} {openPos.length > 0 ? `${openPos.length} OC(s) abiertas sin recibir` : ''}.
+                    Bloqueo de cierre financiero:{' '}
+                    {[
+                      carteraPendiente > 0 ? `Cartera pendiente (${formatCOP(carteraPendiente)})` : '',
+                      openPos.length > 0 ? `${openPos.length} OC(s) abiertas sin recibir` : '',
+                      pctFacturado < 100 && !cc.earlyCloseConfirmed ? `Facturado ${pctFacturado}% (< 100%) sin cierre anticipado` : '',
+                    ].filter(Boolean).join(' · ')}.
                   </p>
                 )}
               </div>
